@@ -59,6 +59,7 @@ export * from './projectLinkState';
 export * from './projectLinkStatus';
 export * from './projectPage';
 export * from './projectPageGathering';
+export * from './reminderRequest';
 export * from './responseCounts';
 export * from './responseStatus';
 export * from './responseValues';

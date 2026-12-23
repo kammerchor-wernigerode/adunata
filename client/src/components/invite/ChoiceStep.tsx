@@ -32,6 +32,7 @@ type ChoiceStepProps = {
   sectionNames: Map<number, string>
   projects: ListedProject[]
   options: GatheringOption[]
+  historyEntry: string
   choice: Choice
   onChange: (update: (current: Choice) => Choice) => void
   onContinue: () => void
@@ -41,12 +42,17 @@ const announcePause = 500
 
 const noMembers = new Set<string>()
 
-export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, choice, onChange, onContinue }: ChoiceStepProps) {
+export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyEntry, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [applied, setApplied] = useState('')
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
   const [shownSelected, setShownSelected] = useState(choice.ticked)
+  const [shownEntry, setShownEntry] = useState(historyEntry)
+  if (shownEntry !== historyEntry) {
+    setShownEntry(historyEntry)
+    setShownSelected(choice.ticked)
+  }
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
@@ -60,6 +66,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const term = choice.search.trim()
   const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id))) : active
   const rows = inView.filter((member) => matchesName(member, choice.search))
+  const emptyList = (active.length === 0 && 'invite-no-active') || (inView.length === 0 && 'invite-none-selected')
   const selection = term
     ? translate('invite-status-search', { selected: ticked.length, found: active.filter((member) => matchesName(member, term)).length, term })
     : translate('invite-status', { selected: ticked.length, total: active.length })
@@ -79,15 +86,23 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     }
   }, [])
 
-  function change(next: Partial<Choice>) {
+  function clearNotices() {
     setApplied('')
     setPreselectionFailed(false)
     setNoneChosen(false)
+  }
+
+  function change(next: Partial<Choice>) {
+    clearNotices()
     onChange((current) => ({ ...current, ...next }))
   }
 
   function tick(id: string, on: boolean) {
-    change({ ticked: on ? [...choice.ticked, id] : choice.ticked.filter((other) => other !== id) })
+    clearNotices()
+    onChange((current) => {
+      const others = current.ticked.filter((other) => other !== id)
+      return { ...current, ticked: on ? [...others, id] : others }
+    })
   }
 
   function view(next: Choice['view']) {
@@ -186,7 +201,8 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
           </Button>
         )}
       </FieldSet>
-      {rows.length === 0 && term && (
+      {emptyList && <p>{translate(emptyList)}</p>}
+      {!emptyList && rows.length === 0 && (
         <div className="flex flex-col items-start gap-3">
           <p>{translate('members-empty-search', { term })}</p>
           <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={resetSearch}>

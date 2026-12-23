@@ -168,7 +168,7 @@ pub async fn ask_members<T, S, P, I>(
     instance: &I,
     _: &OrganizerProof,
     project: ProjectId,
-    chosen: Option<&[MemberId]>,
+    chosen: &[MemberId],
 ) -> Outcome<usize>
 where
     T: Transactions,
@@ -188,7 +188,7 @@ async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     instance: &I,
     connection: &mut C,
     project: ProjectId,
-    chosen: Option<&[MemberId]>,
+    chosen: &[MemberId],
 ) -> Outcome<usize> {
     let Some((planned, mut open)) =
         held_project(suppliers, connection, project, instance.today()).await?
@@ -201,10 +201,7 @@ async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     }
     let mut line_up = line_up_of(store, connection, project).await?;
     let mut candidates = suppliers.active_members(connection).await?;
-    candidates.retain(|member| {
-        !line_up.holds(member.id)
-            && chosen.map_or(!line_up.asks(member.id), |ids| ids.contains(&member.id))
-    });
+    candidates.retain(|member| !line_up.holds(member.id) && chosen.contains(&member.id));
     let ids: Vec<MemberId> = candidates.iter().map(|member| member.id).collect();
     let held = suppliers.hold_members(connection, &ids).await?;
     let mut candidates = members_as_held(suppliers, connection, &held).await?;
@@ -718,7 +715,7 @@ mod tests {
     const PASSION: ProjectId = ProjectId(7);
     const ANNA: MemberId = MemberId(4);
 
-    fn asks(ports: &Ports, chosen: Option<&[MemberId]>) -> Outcome<usize> {
+    fn asks(ports: &Ports, chosen: &[MemberId]) -> Outcome<usize> {
         run(ask_members(
             ports,
             ports,
@@ -780,7 +777,7 @@ mod tests {
             .with_project(7, &[5])
             .with_asked(7, 6, &[])
             .with_placed(1, 4);
-        assert_eq!(asks(&ports, None).unwrap(), Ok(1));
+        assert_eq!(asks(&ports, &members(&[4, 5, 8])).unwrap(), Ok(1));
         assert_eq!(
             ports.journal(),
             Journal::of(&[
@@ -805,7 +802,7 @@ mod tests {
             .with_gathering(gathering(1, &[7]))
             .with_project(7, &[5])
             .with_asked(7, 4, &[]);
-        assert_eq!(asks(&ports, Some(&members(&[4, 5, 8]))).unwrap(), Ok(1));
+        assert_eq!(asks(&ports, &members(&[4, 5, 8])).unwrap(), Ok(1));
         assert!(
             ports
                 .journal()
@@ -823,7 +820,7 @@ mod tests {
             .with_taken_out(2, 4, TakenOut::ByHand)
             .with_taken_out(1, 5, TakenOut::ByHand)
             .with_taken_out(2, 5, TakenOut::WithLineUp);
-        assert_eq!(asks(&ports, None).unwrap(), Ok(1));
+        assert_eq!(asks(&ports, &members(&[4, 5])).unwrap(), Ok(1));
         assert!(
             ports
                 .journal()
@@ -837,12 +834,15 @@ mod tests {
             .with_gathering(in_phase(Phase::DeadlinePassed, gathering(1, &[7])))
             .with_project(7, &[]);
         assert_eq!(
-            asks(&ports, None).unwrap(),
+            asks(&ports, &members(&[4])).unwrap(),
             Err(LineUpRefusal::NoOpenGathering)
         );
         assert!(!ports.journal().holds("commit"));
         let unknown = Ports::with_members(&[4]);
-        assert_eq!(asks(&unknown, None).unwrap(), Err(LineUpRefusal::NotFound));
+        assert_eq!(
+            asks(&unknown, &members(&[4])).unwrap(),
+            Err(LineUpRefusal::NotFound)
+        );
         assert_eq!(unknown.journal(), Journal::of(&["hold project 7"]));
     }
 
@@ -890,7 +890,7 @@ mod tests {
             .with_gathering(gathering(1, &[7]))
             .with_project(7, &[])
             .failing_at("queue first mail of project 7 naming 1 with secret-1 for 4");
-        assert!(asks(&ports, None).is_err());
+        assert!(asks(&ports, &members(&[4])).is_err());
         assert!(!ports.journal().holds("commit"));
     }
 

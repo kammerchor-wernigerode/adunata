@@ -12,7 +12,7 @@ use utoipa_axum::routes;
 use web::{ErrorCode, Wired, action, field_error, invalid};
 
 use crate::representation::{
-    InvitationRequest, InvitationStatus, Invited, MailState, ResponseCounts,
+    InvitationRequest, InvitationStatus, Invited, MailState, ReminderRequest, ResponseCounts,
 };
 use crate::wiring::{answered, found};
 use crate::{Organizer, Tables, Wiring};
@@ -479,10 +479,10 @@ async fn stop_asking<S: Wiring>(
     params(("id" = i64, Path, description = "Id of the project")),
     request_body = InvitationRequest,
     responses(
-        (status = 201, description = "Members asked for the project with a new link in place of an old one and their mail queued. An asked member gets the mail \"Invite again\", any other member the first mail of the project. Skips members who are inactive or in the line-up, and members taken off by hand at every gathering the mail would name. Without `memberIds` it also skips asked members. The answer counts the invited members of both kinds", body = Invited),
+        (status = 201, description = "Members asked for the project with a new link in place of an old one and their mail queued. An asked member gets the mail \"Invite again\", any other member the first mail of the project. Skips members who are inactive or in the line-up, and members taken off by hand at every gathering the mail would name. The answer counts the invited members of both kinds", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
-        (status = 422, description = "No gathering of the project takes responses", body = web::ValidationErrors),
+        (status = 422, description = "`memberIds` is missing or empty, or no gathering of the project takes responses", body = web::ValidationErrors),
     )
 )]
 async fn invite_to_project<S: Wiring>(
@@ -491,6 +491,11 @@ async fn invite_to_project<S: Wiring>(
     Path(id): Path<i64>,
     Json(request): Json<InvitationRequest>,
 ) -> Response {
+    let use_case = "invite members to a project";
+    let chosen = match request.chosen() {
+        Ok(chosen) => chosen,
+        Err(error) => return action(use_case, invalid(vec![error])),
+    };
     let asked = application::ask_members(
         &state.transactions(),
         &Tables,
@@ -498,20 +503,17 @@ async fn invite_to_project<S: Wiring>(
         &state.instance(),
         &organizer,
         ProjectId(id),
-        request.chosen().as_deref(),
+        &chosen,
     )
     .await;
-    action(
-        "invite members to a project",
-        answered(asked, refused, invited),
-    )
+    action(use_case, answered(asked, refused, invited))
 }
 
 #[utoipa::path(
     post,
     path = "/api/projects/{id}/reminders",
     params(("id" = i64, Path, description = "Id of the project")),
-    request_body = InvitationRequest,
+    request_body = ReminderRequest,
     responses(
         (status = 201, description = "The reminder of the project queued for each active member of the line-up who has no response at one or more gatherings of the project that take responses, with a new link to the project in place of an old one. With `memberIds` only those members among them. The answer counts the queued reminders and is 0 with nobody to remind", body = Invited),
         (status = 401, description = "No valid organizer session"),
@@ -522,7 +524,7 @@ async fn remind_line_up<S: Wiring>(
     Organizer(organizer): Organizer,
     Wired(state): Wired<S>,
     Path(id): Path<i64>,
-    Json(request): Json<InvitationRequest>,
+    Json(request): Json<ReminderRequest>,
 ) -> Response {
     let reminded = application::remind_line_up(
         &state.transactions(),

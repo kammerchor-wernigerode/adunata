@@ -1253,13 +1253,17 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Probe", 3, 4).await;
-            for action in ["invitations", "cancellation"] {
+            let requests = [
+                ("invitations", everyone(&pool).await),
+                ("cancellation", Value::Null),
+            ];
+            for (action, body) in requests {
                 let state = AppState {
                     ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
                     ..api::testing::state(pool.clone())
                 };
                 let path = format!("/api/gatherings/{weekend}/{action}");
-                let (status, _) = send(state, &cookie, "POST", &path, &json!({})).await;
+                let (status, _) = send(state, &cookie, "POST", &path, &body).await;
                 assert!(status.is_success(), "{action}: {status}");
             }
             let mails: Vec<(String, String)> =
@@ -1328,6 +1332,37 @@ mod tests {
             .await
         }
 
+        async fn everyone(pool: &PgPool) -> Value {
+            let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM roster.members ORDER BY id")
+                .fetch_all(pool)
+                .await
+                .unwrap();
+            json!({ "memberIds": ids })
+        }
+
+        #[tokio::test]
+        async fn invitation_without_members_is_refused_and_reaches_nobody() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            for body in [json!({}), json!({ "memberIds": [] })] {
+                for gathering in [weekend, weekend + 1] {
+                    let (status, refusal) = invite(&pool, &cookie, gathering, body.clone()).await;
+                    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+                    assert_eq!(
+                        refusal,
+                        json!({ "errors": [{ "field": "memberIds", "code": "required" }] })
+                    );
+                }
+            }
+            let (status, _) = invite(&pool, "", weekend, json!({})).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            assert_eq!(invitations(&pool, weekend).await, Vec::<String>::new());
+            assert_eq!(mails(&pool).await, 0);
+        }
+
         #[tokio::test]
         async fn invite_everyone() {
             let database = fresh_database().await;
@@ -1340,7 +1375,7 @@ mod tests {
                     .await
                     .unwrap();
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            let (status, body) = invite(&pool, &cookie, weekend, json!({})).await;
+            let (status, body) = invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             assert_eq!(status, StatusCode::CREATED);
             assert_eq!(body, json!({ "count": 3 }));
             assert_eq!(
@@ -1357,7 +1392,7 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             member(&pool, "Clara", "de").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            let (status, _) = invite(&pool, &cookie, weekend, json!({})).await;
+            let (status, _) = invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             assert_eq!(status, StatusCode::CREATED);
             let unreachable = delivery::testing::delivery(1);
             delivery::deliver_due(&pool, &unreachable).await.unwrap();
@@ -1401,9 +1436,9 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             member(&pool, "Clara", "de").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             member(&pool, "Johannes", "en").await;
-            let (_, body) = invite(&pool, &cookie, weekend, json!({})).await;
+            let (_, body) = invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             assert_eq!(body, json!({ "count": 1 }));
             assert_eq!(
                 invitations(&pool, weekend).await,
@@ -1738,7 +1773,7 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             member(&pool, "Johannes", "en").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             let (status, _) = send(
                 api::testing::state(pool.clone()),
                 &cookie,
@@ -1828,7 +1863,7 @@ mod tests {
                 &Value::Null,
             )
             .await;
-            let (status, body) = invite(&pool, &cookie, weekend, json!({})).await;
+            let (status, body) = invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(
                 body,
@@ -1843,7 +1878,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let past = gathering(&pool, "Herbstcamp", -10, -8).await;
-            let (status, body) = invite(&pool, &cookie, past, json!({})).await;
+            let (status, body) = invite(&pool, &cookie, past, everyone(&pool).await).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(
                 body,
@@ -1901,7 +1936,7 @@ mod tests {
             member(&pool, "Clara", "de").await;
             member(&pool, "Johannes", "en").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             remind(&pool, &cookie, weekend).await;
             send(
                 api::testing::state(pool.clone()),
@@ -1956,7 +1991,7 @@ mod tests {
             member(&pool, "Johannes", "en").await;
             member(&pool, "Robert", "de").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             answer(&pool, weekend, "Root", "accepted").await;
             answer(&pool, weekend, "Robert", "tentative").await;
             sqlx::query("UPDATE roster.members SET active = false WHERE first_name = 'Johannes'")
@@ -2001,7 +2036,7 @@ mod tests {
             member(&pool, "Clara", "de").await;
             member(&pool, "Johannes", "en").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             answer(&pool, weekend, "Root", "accepted").await;
             sqlx::query("UPDATE participation.invitations SET secret_hash = NULL WHERE member_id = (SELECT id FROM roster.members WHERE first_name = 'Clara')")
                 .execute(&pool)
@@ -2025,7 +2060,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             answer(&pool, weekend, "Root", "accepted").await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(status, StatusCode::CREATED);
@@ -2039,7 +2074,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             let before = secret_hash(&pool, weekend, "Root").await;
             sqlx::query(
                 "UPDATE planning.gatherings SET first_day = $2, last_day = $3 WHERE id = $1",
@@ -2079,7 +2114,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 0, 2).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             let before = secret_hash(&pool, weekend, "Root").await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -2097,7 +2132,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 1, 2).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(status, StatusCode::CREATED);
             assert_eq!(body, json!({ "count": 1 }));
@@ -2118,7 +2153,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             set_deadline(&pool, weekend, 10).await;
             let before = secret_hash(&pool, weekend, "Root").await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
@@ -2137,7 +2172,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            invite(&pool, &cookie, weekend, json!({})).await;
+            invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             set_deadline(&pool, weekend, 9).await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(status, StatusCode::CREATED);
@@ -2151,7 +2186,7 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             set_deadline(&pool, weekend, 10).await;
-            let (status, _) = invite(&pool, &cookie, weekend, json!({})).await;
+            let (status, _) = invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             assert_eq!(status, StatusCode::CREATED);
             let (_, list) = send(
                 api::testing::state(pool.clone()),
@@ -2179,7 +2214,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 0, 2).await;
-            let (status, _) = invite(&pool, &cookie, weekend, json!({})).await;
+            let (status, _) = invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             assert_eq!(status, StatusCode::CREATED);
             let (_, list) = send(
                 api::testing::state(pool.clone()),

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import {
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
+import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
@@ -341,6 +342,38 @@ describe('selection of members for a project', () => {
     expect(statusLine().textContent).toBe('2 of 5 active members selected')
   })
 
+  it('writes no change of the choice to the history and keeps the choice on a reload', async () => {
+    const { router } = openChoice({ projects: [project(8, 'Passion', 3)] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Lea Vogel/ }))
+    const push = vi.spyOn(router.history, 'push')
+    const replace = vi.spyOn(router.history, 'replace')
+    await userEvent.click(box(/Ben Adler/))
+    await applyPreselection(/Passion \(3\)/)
+    await waitFor(() => expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true'))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'mia')
+    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+    cleanup()
+    forgetChoicesInMemory()
+    renderApp(router.history)
+    await waitFor(() => expect(statusLine().textContent).toBe('4 selected, 1 match “mia”'))
+    expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('keeps a changed choice from "Invite again" on a reload', async () => {
+    const { router } = openChoice({ asked: [ben, lea] })
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Asked (2)' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Invite again' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
+    cleanup()
+    forgetChoicesInMemory()
+    renderApp(router.history)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 5 active members selected'))
+    expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Lea Vogelinvited again'])
+  })
+
   it('shows the choice without ticks when going back after a send', async () => {
     const sent = recordInvite()
     const { router } = openChoice()
@@ -355,6 +388,29 @@ describe('selection of members for a project', () => {
     await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
     expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
     expect(sent).toEqual([{ memberIds: [2, 4] }])
+  })
+
+  it.each(['on the page of the project', 'on another page'])('keeps the choice usable when going back after a second send that ended %s', async (end) => {
+    recordInvite()
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.')
+    router.history.back()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Lea Vogel/ }))
+    await continueToCheck()
+    const release = holdInvite()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    const elsewhere = end === 'on another page'
+    if (elsewhere) await router.navigate({ to: '/gatherings' })
+    release()
+    await screen.findByText('One member invited.')
+    router.history.go(elsewhere ? -3 : -1)
+    await waitFor(() => expect(statusLine().textContent).toBe('0 of 5 active members selected'))
+    await userEvent.click(box(/Ben Adler/))
+    expect(statusLine().textContent).toBe('1 of 5 active members selected')
+    expect(box(/Ben Adler/).getAttribute('aria-checked')).toBe('true')
   })
 
   it('shows the choice without ticks when going back after a send from "Invite again"', async () => {
