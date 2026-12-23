@@ -14,5 +14,5 @@
 
 ## 3. Documentation
 
-- [x] 3.1 In `docs/operating/configuration.md`, add the limit of 254 characters to the row of `organizer-mail` and the limit of 100 characters to the rows of both names. In `docs/operating/installation.md`, section "First organizer", say that Adunata checks the mail address and the names at every start while the address is set, so a value that is too long also stops it. Verify that both files name the rules of the delta spec.
-- [x] 3.2 In `docs/arc42/08-cross-cutting-concepts.md`, section "Configuration", add the concept from design.md without the numbers. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 3.1 In `docs/operating/configuration.md`, add the limit of 254 characters to the row of `organizer-mail`, say there that Adunata also refuses an address to which mail delivery cannot send, and add the limit of 100 characters to the rows of both names. In `docs/operating/installation.md`, section "First organizer", say that Adunata checks the mail address and the names at every start while the address is set, so a value that is too long also stops it. Verify that both files name the rules of the delta spec.
+- [x] 3.2 In `docs/arc42/08-cross-cutting-concepts.md`, section "Configuration", add the concept from design.md without the numbers and let the paragraph on the text fields of the HTTP API link to it. Verify that `python3 dev/markdown_links.py` prints nothing.

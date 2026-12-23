@@ -44,8 +44,8 @@ The parser of `lettre` stays, because it refuses addresses that Roster accepts, 
 
 ### Documentation
 
-- Section 8 of `docs/arc42/`, "Configuration", gains the concept that the binary checks the names and the mail address of the first organizer by the rules of the domain of Roster, because they become a member. Its sentence on control characters under the text fields of the HTTP API stays true.
-- `docs/operating/configuration.md` names the limits in the rows of the three settings. `docs/operating/installation.md` says that the check at every start covers the mail address and the length too.
+- Section 8 of `docs/arc42/`, "Configuration", gains the concept that the binary checks the names and the mail address of the first organizer by the rules of the domain of Roster, because they become a member, and that the address must also pass the mail parser that delivery uses. The paragraph on the text fields of the HTTP API links to that section for the names of the first organizer instead of repeating the rule.
+- `docs/operating/configuration.md` names the limits in the rows of the three settings and says that the mail address must also be one to which mail delivery can send. `docs/operating/installation.md` says that the check at every start covers the mail address and the length too.
 - No decision needs a record. Section 8 holds the subject, and no existing record changes.
 
 ## Risks / Trade-offs
