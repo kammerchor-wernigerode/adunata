@@ -13,6 +13,8 @@
 - [x] 2.3 Describe both headers in the concept mail delivery in `docs/arc42/08-cross-cutting-concepts.md`, as `design.md` says under "Affected sections of arc42". Verify that `python3 dev/markdown_links.py` prints nothing.
 - [x] 2.4 Send a contact mail address with an international domain in its ASCII form and refuse one with characters outside ASCII before the at sign in `load_contact_mail` in `server/src/configuration.rs`. Verify with an integration test in `server/src/delivery.rs` that `Reply-To` holds the ASCII form and with unit tests in `server/src/configuration.rs` that the configuration keeps the international domain as written and refuses the other address.
 - [x] 2.5 Advise in the row of `ADNT_CONTACT_MAIL` in `docs/operating/configuration.md` an address that only organizers read, with the reason, and name the refused addresses. Verify by reading the row.
+- [x] 2.6 Convert the domain with the crate `idna` as `lettre` does. Verify with a unit test in `server/src/configuration.rs` that `orga@bücher.123` is accepted and that `orga@bücher%41.example` keeps its `%41` in the ASCII form.
+- [x] 2.7 Name the readers and the refused addresses in the description of `contact.mail` in `nix/module.nix` too. Say in the concept mail delivery that Delivery takes the address at start-up, that `Reply-To` carries the ASCII form and why the `Message-ID` keeps the domain of the sender as written. Verify by reading both texts.
 
 ## 3. Reply lines
 

@@ -32,4 +32,5 @@ None.
 - Wiring: `server/src/delivery.rs`, `server/src/participation.rs`, `server/src/api.rs`, `server/src/main.rs` and `server/src/configuration.rs`
 - Texts: `server/locales/en.ftl` and `server/locales/de.ftl`
 - Documentation: `docs/operating/configuration.md`, `docs/arc42/08-cross-cutting-concepts.md` and the description of `contact.mail` in `nix/module.nix`
-- No change of the database schema, the HTTP API, the client or the dependencies
+- Dependencies: the binary names the crate `idna` in `server/Cargo.toml`, which `lettre` already brings in
+- No change of the database schema, the HTTP API or the client
