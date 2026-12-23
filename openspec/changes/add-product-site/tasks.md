@@ -42,6 +42,7 @@
 - [x] 6.1 Add the row for `site/`, the sentence on the language of the site and the site in the rule for licenses to `AGENTS.md`. Add a section on running, building and testing the site to `CONTRIBUTING.md`. Verify that the commands of the section run as written and that `python3 dev/markdown_links.py` prints nothing.
 - [x] 6.2 Let `dev/comments.py` read Astro files. Verify with a test that it counts comments in markup, script and style.
 - [x] 6.3 Add `site/*` to `human_paths` in `factory/config.json` and exclude `site/dist` and `site/.astro` in the module of the IDE. Verify that `factory/config.json` is valid JSON.
+- [x] 6.4 Say in the section on updates of `docs/operating/installation.md` that the database schema may change without a migration before the first stable release. Verify the exit status against `server/src/database.rs`.
 
 ## 7. Integration
 

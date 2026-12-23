@@ -37,6 +37,7 @@ None.
 - `.github/workflows/advisories.yaml` and `.github/dependabot.yml` gain the site.
 - `client/scripts/check-licenses.mjs` accepts the file of exceptions as an argument, so that the site can use the same list of approved licenses.
 - `dev/comments.py` reads Astro files, `factory/config.json` names `site/*` in `human_paths` and the module of the IDE excludes the built site.
+- The installation guide says what a change of the database schema before the first stable release means for an update, as the notice on the second page does.
 - `AGENTS.md`, `CONTRIBUTING.md` and `docs/maintenance/` describe the site, its checks and the settings of the repository for GitHub Pages. A sentence about advisories in section 11 of `docs/arc42/` becomes more precise.
 - Outside the repository: a DNS record for the subdomain, the settings for GitHub Pages and two additions to the imprint and the privacy notice of the association's website. A maintainer does these by hand.
 - No change to server, client, database or any existing capability.
