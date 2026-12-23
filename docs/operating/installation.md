@@ -214,8 +214,10 @@ The command reads the same settings as the server, so pass it the same `--config
 
 ```sh
 pid=$(systemctl show --property=MainPID --value adunata)
+binary=$(readlink "/proc/$pid/exe")
+runuser=$(type -P runuser)
 mapfile -d '' -t settings < "/proc/$pid/environ"
-runuser --user adunata -- env --ignore-environment "${settings[@]}" "$(readlink "/proc/$pid/exe")" grant-organizer organizer@example.org Ada Lovelace
+(export "${settings[@]}"; "$runuser" --user adunata -- "$binary" grant-organizer organizer@example.org Ada Lovelace)
 ```
 
 ### Check readiness
