@@ -87,6 +87,17 @@ Both pages SHALL be readable at every width from 360 px to 1440 px without scrol
 - **WHEN** a reader opens either page at a width of 360 px
 - **THEN** the page does not scroll sideways and no text is cut off
 
+### Requirement: No jump while loading
+The layout of both pages SHALL stay in place while the typeface and the pictures load.
+
+#### Scenario: The typeface arrives late
+- **WHEN** the typeface arrives after the browser has shown the text
+- **THEN** no line of the page moves
+
+#### Scenario: A picture arrives late
+- **WHEN** a picture of the application arrives after the text
+- **THEN** it fills a space that the page already holds for it
+
 ### Requirement: Accessible pages
 Both pages SHALL have no violation of the rules of axe in light and in dark mode. Every link SHALL show a visible focus when a keyboard reaches it. Text SHALL have a contrast of at least 4.5 to 1 against its ground.
 

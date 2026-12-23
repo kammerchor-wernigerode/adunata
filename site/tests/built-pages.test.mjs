@@ -60,6 +60,6 @@ test('no stylesheet loads anything from another host', () => {
 })
 
 test('the license text of the typeface ships next to its font files', () => {
-  assert.notDeepEqual(builtFiles('.woff2').filter((file) => file.startsWith('_astro/familjen-grotesk')), [])
-  assert.match(read('_astro/familjen-grotesk-license.txt'), /SIL OPEN FONT LICENSE Version 1\.1/)
+  assert.notDeepEqual(builtFiles('.woff2').filter((file) => file.startsWith('_astro/fonts/')), [])
+  assert.match(read('_astro/fonts/familjen-grotesk-license.txt'), /SIL OPEN FONT LICENSE Version 1\.1/)
 })

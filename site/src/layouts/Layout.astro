@@ -1,5 +1,5 @@
 ---
-import '@fontsource-variable/familjen-grotesk'
+import { Font } from 'astro:assets'
 import ChoirMark from '../assets/choir-mark.svg'
 import GitHubMark from '../assets/github-mark.svg'
 import Wordmark from '../assets/wordmark.svg'
@@ -22,6 +22,7 @@ const isFirstPage = link.href !== '/'
     <meta name="color-scheme" content="light dark">
     <title>{title}</title>
     <meta name="description" content={description}>
+    <Font cssVariable="--typeface" preload />
   </head>
   <body>
     <header>
@@ -79,7 +80,7 @@ const isFirstPage = link.href !== '/'
     overflow-wrap: break-word;
     background: var(--ground);
     color: var(--text);
-    font: 400 1.1875rem/1.5 "Familjen Grotesk Variable", system-ui, sans-serif;
+    font: 400 1.1875rem/1.5 var(--typeface);
   }
 
   header, main, footer {

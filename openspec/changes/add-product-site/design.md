@@ -48,7 +48,7 @@ Alternative: Keeping the CSS cut keeps the designs' markup, but every reader loa
 
 ### The typeface is a package, its license ships with the build
 
-`@fontsource-variable/familjen-grotesk` supplies the font file, and the layout imports its stylesheet. A hook of the build in `astro.config.mjs` copies the file `LICENSE` of the package into the built site, as the client does for its fonts in `client/vite.config.ts`.
+`@fontsource-variable/familjen-grotesk` supplies the font file. The fonts of Astro read the Latin file from the package, preload it and derive a fallback from Arial with the same metrics. `font-display: optional` keeps the browser from changing the typeface after it has shown the text, because even with equal metrics a line may break at another word and move everything below it. The cost is that the first page of a visit over a slow connection may stay in the fallback. A hook of the build in `astro.config.mjs` copies the file `LICENSE` of the package into the built site, as the client does for its fonts in `client/vite.config.ts`.
 
 ### A test reads the built pages
 

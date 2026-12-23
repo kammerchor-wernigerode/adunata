@@ -18,6 +18,8 @@
 - [x] 3.3 Build `src/pages/index.astro` with the accepted texts, the alternative texts and the styles of the approved design. Each picture is a `picture` element with WebP from Astro's image service, a source for the dark scheme, and width and height. Verify with captures at 360, 390, 768, 1280 and 1440 px in light and dark that the built page matches the approved design, does not scroll sideways and has no violation of axe, and compare each picture with its PNG for blurred text.
 - [x] 3.4 Verify in a browser that the links between the two pages work in both directions on the built site and that a page load makes requests to the host of the site only.
 
+- [x] 3.5 Load the typeface through the fonts of Astro with preload, a fallback of the same metrics and `font-display: optional`. Verify with a delayed font file and delayed pictures at 390, 768 and 1280 px that the browser reports no layout shift.
+
 ## 4. Test of the built pages
 
 - [x] 4.1 Add the test file under `site/tests/` for `node --test` as the design describes: both pages exist, German is the declared language, no resource comes from another host, the foot holds its two links, the license text of the typeface is present. Verify that `pnpm run test` passes after a build and that each assertion fails when its rule is broken, for example with a stylesheet from a CDN in the layout.
