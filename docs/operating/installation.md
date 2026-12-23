@@ -269,4 +269,6 @@ The SBOM lists the crates compiled into the server and the packages of the clien
 
 The SBOM leaves out two parts that the [license notices](#license-notices) cover, so a scanner reports nothing about them. One is the Rust standard library in the server, whose version `licenses.txt` names. The other is the code copied from shadcn into the client. The SBOM lists only the installed package `shadcn`, which can have another version than the copied code.
 
+The packages of the client carry no license in the SBOM, so a license scanner reports their license as unknown. [`licenses.txt`](#license-notices) names the license of each package that reaches the browser.
+
 The scope of a client package tells whether it reaches the browser. A package with the scope `required` is part of the client that browsers load. A package with the scope `excluded` is not, for example because only build and test use it. A scanner that ignores the scope reports vulnerabilities of these packages too.
