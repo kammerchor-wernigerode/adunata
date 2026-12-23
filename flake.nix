@@ -240,7 +240,7 @@
                   inherit (entry) name;
                   version = versionOf entry;
                   licenses = licenseIdsOf entry;
-                  cpe = entry.package.meta.identifiers.cpe or null;
+                  cpe = entry.cpe or (entry.package.meta.identifiers.cpe or null);
                 }) imagePackages
               )
             )
@@ -451,6 +451,7 @@
             {
               name = "xgcc";
               package = pkgs.stdenv.cc.cc;
+              cpe = null;
               license = "GPL-3.0-or-later WITH GCC-exception-3.1";
               licenseFiles = [
                 "GPL-3.0.txt"
