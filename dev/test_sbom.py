@@ -85,8 +85,10 @@ class Sbom(unittest.TestCase):
         self.assertEqual(listed["pkg:nix/gcc@15.2.0"]["licenses"], [{"expression": license_expression}])
 
     def test_order_of_the_input_does_not_change_the_document(self):
+        ordered = sbom()
         reordered = sbom(crates=CRATES[::-1], client=CLIENT[::-1], bundled=BUNDLED[::-1])
-        self.assertEqual(sbom().stdout, reordered.stdout)
+        self.assertEqual((ordered.returncode, reordered.returncode), (0, 0), ordered.stderr + reordered.stderr)
+        self.assertEqual(ordered.stdout, reordered.stdout)
 
     def test_other_content_gets_another_serial_number(self):
         numbers = {json.loads(result.stdout)["serialNumber"] for result in (sbom(), sbom(crates=[]))}
