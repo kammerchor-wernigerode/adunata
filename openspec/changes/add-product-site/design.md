@@ -4,7 +4,7 @@
 
 See `proposal.md` for the motivation. Both pages exist as approved designs outside the repository: static HTML with inline styles, drawings as inline SVG and pictures of the application cut from full captures by CSS. The first page comes from a template and two Python scripts. The second page is one file. The texts are accepted and the designs passed checks for sideways scroll and axe at 390 px and 1280 px in light and dark mode.
 
-The repository builds server and client through the flake. The job `changes` of `.github/workflows/ci.yaml` decides from the changed paths whether the long jobs run, and the ruleset of `main` requires only the check `Verdict`. The check `editorconfig` of the flake reads every tracked file, and `dev/comments.py` reads every `.mjs` and `.ts` file.
+The repository builds server and client through the flake. The job `changes` of `.github/workflows/ci.yaml` decides from the changed paths whether the long jobs run, and the ruleset of `main` requires only the check `Verdict`. The check `editorconfig` of the flake reads every tracked file, and `dev/comments.py` reads every `.mjs` and `.ts` file, but no `.astro` file.
 
 The owner decided three things before this design. The site is an Astro project. Its build runs apart from Nix so that it is not coupled to the client. Both pages get a foot with links to the imprint and the privacy notice of the association's website.
 
@@ -32,9 +32,11 @@ The owner decided three things before this design. The site is an Astro project.
 
 Alternatives: Plain static files need no dependency, but the two pages would repeat head, colours and foot. The Jekyll build that GitHub Pages runs itself needs no workflow, but it reads only the root or `/docs` of a branch, so the source would live on a branch that the checks of `main` do not see.
 
-### One layout, two pages, no script in the browser
+### One layout, three pages, no script in the browser
 
-`src/layouts/` holds one layout with the document head, the typeface, the colour tokens, the head of the page and the foot. `src/pages/index.astro` and `src/pages/selbst-betreiben.astro` hold the content and the styles that only that page uses. The link in the head differs per page, so the layout takes it as a property. The drawings of the first page become SVG files that the page inlines. The styles come from the approved designs unchanged, apart from what the shared layout needs and the names of classes and variables, which are English as all code. Astro ships no JavaScript for these pages, and the configuration adds none.
+`src/layouts/` holds one layout with the document head, the typeface, the colour tokens, the head of the page and the foot. `src/pages/index.astro` and `src/pages/selbst-betreiben.astro` hold the content and the styles that only that page uses. `src/pages/404.astro` is the page that GitHub Pages shows for an unknown address. Its drawing shares the rules for lines with those of the first page in `src/styles/drawing.css`. The link in the head differs per page, so the layout takes it as a property. The drawings of the first page become SVG files that the page inlines. The styles come from the approved designs unchanged, apart from what the shared layout needs and the names of classes and variables, which are English as all code. Astro ships no JavaScript for these pages, and the configuration adds none.
+
+The built pages differ from the approved designs in three places. Pictures cut for the phone stay at 390 px, because they looked too large and soft between 430 and 767 px. Below 352 px the marks move closer together and long words break at a syllable, so the pages also work at 320 px. Text at twice its size wraps the head instead of squeezing the wordmark.
 
 `astro.config.mjs` sets `site` to the public address and no `base`. The settings of the repository hold the host name, because GitHub ignores a file `CNAME` when a workflow publishes the site.
 
@@ -55,9 +57,15 @@ The layout writes the canonical address, the Open Graph properties and the keywo
 
 ### Links to the guides follow the latest release
 
-The guides on `main` may describe settings that no release has yet. The links therefore name the commit of the latest stable release. The build takes it from the variable `DOCS_REVISION` and falls back to `main`, so a local build needs no network. The workflow `site` asks GitHub for the release and runs again after each run of the workflow `release`. The job `site` of `CI` sets the variable to its own commit, so a link that names `main` by hand fails the test of a pull request. `llms.txt` holds the same links, so the build writes it.
+The guides on `main` may describe settings that no release has yet. The links therefore name the commit of the latest stable release. The build takes it from the variable `DOCS_REVISION` and falls back to `main`, so a local build needs no network. The workflow `site` asks GitHub for the release and runs again after each run of the workflow `release`. The job `site` of `CI` sets the variable to its own commit, so a link that names `main` by hand fails the test of a pull request. It then builds and tests with `main` too, because that variant is online until the first stable release. `llms.txt` links the same guides as raw text, so the build writes it.
 
 Alternative: A commit written into the pages by hand needs a pull request after every release, and nothing fails when someone forgets it.
+
+### A notice until the first stable release
+
+Both pages say that Adunata is still in development. The build shows the notice while `DOCS_REVISION` is `main`, which means that no stable release exists. So the run of the workflow `site` after the first stable release removes it. A hatched bar marks the notice, because hatching already stands for a tentative answer in the drawings and pictures. `llms.txt` carries the notice of the second page. The test expects the notice for `main` and its absence for a commit.
+
+Alternative: Publishing the site only with the first stable release needs no notice, but nobody could judge Adunata until then.
 
 ### Pictures come in cut, Astro makes the formats
 
@@ -67,21 +75,23 @@ The pictures hold flat colours and text, so lossless WebP is smaller than lossy 
 
 Alternative: Keeping the CSS cut keeps the designs' markup, but every reader loads full captures to see a part of each.
 
-### The typeface is a package, its license ships with the build
+### The typeface is a package, licenses ship in one file
 
-`@fontsource-variable/familjen-grotesk` supplies the font file. The fonts of Astro read the Latin file from the package, preload it and derive a fallback from Arial with the same metrics. `font-display: optional` keeps the browser from changing the typeface after it has shown the text, because even with equal metrics a line may break at another word and move everything below it. The cost is that the first page of a visit over a slow connection may stay in the fallback. A hook of the build in `astro.config.mjs` copies the file `LICENSE` of the package into the built site, as the client does for its fonts in `client/vite.config.ts`.
+`@fontsource-variable/familjen-grotesk` supplies the font file. The fonts of Astro read the Latin file from the package, preload it and derive a fallback from Arial with the same metrics. `font-display: optional` keeps the browser from changing the typeface after it has shown the text, because even with equal metrics a line may break at another word and move everything below it. The cost is that the first page of a visit over a slow connection may stay in the fallback.
+
+A hook of the build in `astro.config.mjs` writes `licenses.txt` with the license of the typeface from its package and the license of Octicons from `site/licenses/`, because the mark of GitHub in the head comes from there. Adunata serves its third-party notices under the same name. No `rel="license"` points to the file, because that relation names the license of the page itself.
 
 ### A test reads the built pages
 
-`site/tests/` holds one test file for `node --test` that reads the built HTML and CSS. It fails when a page is missing, when a page asks another host for a style, a font, a picture or a script, when the foot lacks one of its two links, when a page lacks German as its language and when the license text of the typeface is missing. It also fails when a page is missing in the sitemap or in `llms.txt` and when a file that the head or the manifest names does not exist. The same holds for a guide that the site links. These are rules that a later change breaks without anyone seeing it, for example by adding a font from a CDN. The test needs no package. `pnpm run test` builds nothing, so CI runs it after `pnpm run build`.
+`site/tests/` holds one test file for `node --test` that reads the built HTML and CSS. It fails when a page is missing, when a page asks another host for a style, a font, a picture or a script, when the foot lacks one of its two links, when a page lacks German as its language and when the license text of the typeface is missing. It also fails when a page is missing in the sitemap or in `llms.txt` and when a file that the head or the manifest names does not exist. The same holds for a guide that the release behind the links lacks, and the test asks Git for it. `astro check` finds what the build lets pass, such as a capture of the application without an alternative text. These are rules that a later change breaks without anyone seeing it, for example by adding a font from a CDN. The test needs no package. `pnpm run test` builds nothing, so CI runs it after `pnpm run build`.
 
 Sideways scroll, axe and the look are checked once when this change is applied, with the captures of the approved designs as the measure. A permanent browser test would bring Playwright and its browsers into the site for two pages that rarely change.
 
 ### CI builds the site in a job of `CI`, a second workflow publishes it
 
-The job `changes` adds `site/` to the paths that no build of server or client reads and gains an output `site`. It is `true` when a file under `site/`, one of the two workflow files, `docs/operating/`, `client/scripts/check-licenses.mjs` or `server/deny.toml` changed and in every case where `code` is `true` because the range is unknown. A new job `site` runs when that output is `true`: checkout, `pnpm/action-setup`, `actions/setup-node` with the version from `site/package.json`, then `pnpm install --frozen-lockfile`, `pnpm run lint:licenses`, `pnpm run build` and `pnpm run test` in `site/`. `Verdict` needs the job and fails unless it succeeded or was skipped with `site` being `false`.
+The job `changes` adds `site/` to the paths that no build of server or client reads and gains an output `site`. It is `true` when a file under `site/`, one of the two workflow files, `docs/operating/`, `client/scripts/check-licenses.mjs` or `server/deny.toml` changed and in every case where `code` is `true` because the range is unknown. A new job `site` runs when that output is `true`: checkout, `pnpm/action-setup`, `actions/setup-node` with the version from `site/package.json`, then `pnpm install --frozen-lockfile`, `pnpm run lint:licenses`, `pnpm run check`, `pnpm run build` and `pnpm run test` in `site/`. `Verdict` needs the job and fails unless it succeeded or was skipped with `site` being `false`.
 
-`.github/workflows/site.yaml` runs on a push to `main` that changes `site/` or the workflow itself, after each run of the workflow `release` and on a manual start. It builds with the same commands, uploads the result with `actions/upload-pages-artifact` and publishes it with `actions/deploy-pages` in the environment `github-pages`. One run at a time may publish. Every action is pinned to a commit, as in the other workflows.
+`.github/workflows/site.yaml` runs on a push to `main` that changes `site/` or the workflow itself, after each run of the workflow `release` and on a manual start. It builds with the same commands, uploads the result with `actions/upload-pages-artifact` and publishes it with `actions/deploy-pages` in the environment `github-pages`. One run at a time may publish. A published change is public at once under the domain of the association, so `human_paths` in `factory/config.json` names `site/*` and the software factory waits for a person. Every action is pinned to a commit, as in the other workflows.
 
 The commands live in `site/package.json`, so both workflows repeat only the four steps of the setup. A reusable workflow for four steps would add a file and an indirection.
 
@@ -89,7 +99,7 @@ Alternatives: A build only in `site.yaml` cannot be part of the required check, 
 
 ### Licenses and advisories of the packages of the site
 
-`client/scripts/check-licenses.mjs` takes the path of the file of exceptions as an optional third argument and keeps the client's file as its default. The name in an exception may hold a `*`, because sharp brings its library in one package per platform and an exception that matches no package fails the check. `site/package.json` gets a script `lint:licenses` that calls it with `site/license-exceptions.json`. The list of approved licenses stays in `server/deny.toml`, its one home. This is the only place where the site reads a file of the client.
+`client/scripts/check-licenses.mjs` takes the path of the file of exceptions as an optional third argument and keeps the client's file as its default. The name in an exception may hold a `*`, because sharp brings its library in one package per platform and an exception that matches no package fails the check. `site/package.json` gets a script `lint:licenses` that calls it with `site/license-exceptions.json`. The list of approved licenses stays in `server/deny.toml`, its one home. This is the only place where the site reads a file of the client. The check needs Linux or macOS, because the packages of sharp for Windows have other names.
 
 The workflow `advisories` gains a step that runs `pnpm audit --audit-level high` in `site/` and the lock file of the site in its paths. The site gets no file of exceptions for advisories until one is needed. `overrides` in `site/pnpm-workspace.yaml` lifts `css-what` and `domutils`, which come in through Astro, to the versions that fix their advisories. `.github/dependabot.yml` gains an entry for npm in `/site` with the same schedule, cooldown and groups as the client.
 
@@ -101,7 +111,7 @@ Alternative: No automatic license check for the site would remove the coupling, 
 
 ### Architecture documentation and decision records
 
-No section of `docs/arc42/` changes. The site is no building block of Adunata, runs on no instance and takes part in no runtime scenario. It is a publication about the product, so neither the context view nor the deployment view of the system gains an element.
+The site adds nothing to `docs/arc42/`. Only the risk about advisories in section 11 now says that it speaks of what Adunata ships, because the lock file of the site is scanned too. The site is no building block of Adunata, runs on no instance and takes part in no runtime scenario. It is a publication about the product, so neither the context view nor the deployment view of the system gains an element.
 
 |Decision|Record|Reason|
 |-|-|-|
@@ -113,10 +123,12 @@ No section of `docs/arc42/` changes. The site is no building block of Adunata, r
 ## Risks / Trade-offs
 
 - [The pictures show the interface of the day they were taken, and a redesign of the application is under way] → The pictures are files that a later change replaces. This change names the missing script as a non-goal.
-- [`dev/comments.py` and the check `editorconfig` read the files of the site] → The site holds no comments and follows `.editorconfig`. Long lines of SVG paths break no rule of it.
-- [The site and the client pin pnpm separately, and only the client's pin is compared with nixpkgs] → The site pins 12.29.0, because `pnpm audit` also checks the pinned pnpm and 12.9.0, the version in nixpkgs, has a critical advisory. `docs/maintenance/dependency-updates.md` says that a maintainer updates the pin of the site by hand.
+- [`dev/comments.py` and the check `editorconfig` read the files of the site] → `dev/comments.py` learns to read Astro files. The site holds no comments and follows `.editorconfig`. Long lines of SVG paths break no rule of it.
+- [The site and the client pin pnpm separately, and only the client's pin is compared with the flake] → The site pins 12.29.0, because `pnpm audit` also checks the pinned pnpm and versions before 12.10.0 have a critical advisory. `docs/maintenance/dependency-updates.md` says that a maintainer updates the pin of the site by hand.
 - [The first run of `site` fails while GitHub Pages is off] → The migration plan turns it on before the merge.
 - [The two links meet the legal duty only when the association's imprint covers the subdomain and its privacy notice names the site and GitHub Pages] → The migration plan lists both additions. They happen outside the repository.
+- [A guide that gets a new name is missing in the latest release until the next one] → The publication stops before the upload. `docs/maintenance/ci.md` says to leave a file under the old name until a stable release holds the new one.
+- [A failure of the job `site` on `main` holds back the image of that commit, because `publish` needs a successful run of `CI`] → `docs/maintenance/ci.md` names the remedy.
 - [A change of `client/scripts/check-licenses.mjs` can break the check of the site] → The job `site` runs when that script changes.
 
 ## Migration Plan
@@ -125,7 +137,7 @@ No section of `docs/arc42/` changes. The site is no building block of Adunata, r
 2. A maintainer enters the custom domain in the settings and adds the DNS record afterwards. In the other order, someone else could claim the subdomain on GitHub Pages. The domain has to work before the first publication, because the pages hold addresses from the root of the host and find neither styles nor pictures below the path that GitHub assigns.
 3. The pull request is merged, and the workflow `site` publishes the site. A maintainer turns on enforced HTTPS once the certificate exists.
 4. The association adds to its imprint that it covers the subdomain and to its privacy notice a section on the site and GitHub Pages.
-5. Rollback: revert the pull request. The last published state stays online until a maintainer removes the site in the settings.
+5. Rollback: revert the pull request. The last published state stays online until a maintainer removes the DNS record and then the site in the settings. In the other order, someone else could claim the subdomain.
 
 ## Open Questions
 

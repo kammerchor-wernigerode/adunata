@@ -17,6 +17,25 @@ The product site SHALL consist of a first page at `/` and a second page at `/sel
 - **WHEN** a reader opens `/selbst-betreiben`
 - **THEN** the site serves the second page with German as its declared language and a title and a description that differ from those of the first page
 
+### Requirement: An unknown address leads back
+The site SHALL answer an unknown address with a page of its own in German that says that the page does not exist and links to the first and to the second page. This page SHALL have the head and the foot of the other pages and SHALL not appear in the sitemap.
+
+#### Scenario: A reader follows a wrong address
+- **WHEN** a reader opens `/selbst-betreiben/` with a slash at the end or any other unknown address
+- **THEN** the site shows its error page with the status 404
+- **AND** a link leads to each of the two pages
+
+### Requirement: The pages say that Adunata is in development
+Until the first stable release exists, both pages and `llms.txt` SHALL say that Adunata is still in development. The second page and `llms.txt` SHALL also say that no stable release binary exists, that the database schema may change so that an update does not keep existing data and that the container image `nightly` suits test instances and not production. Once a stable release exists, the published site SHALL not show these statements.
+
+#### Scenario: No stable release exists
+- **WHEN** a reader opens either page before the first stable release
+- **THEN** the page says that Adunata is still in development
+
+#### Scenario: The first stable release
+- **WHEN** the first stable release is published
+- **THEN** both pages lose the notice without a further step by a person
+
 ### Requirement: The first page tells a planner what Adunata does
 The first page SHALL say for whom Adunata is made and what it shows to a person who plans. It SHALL show what a person who plans sees in Adunata with pictures of the application. It SHALL say that Adunata runs on a server of the group itself, that this needs a person who knows servers and that Adunata is open source and free.
 
@@ -118,15 +137,15 @@ Both pages SHALL have no violation of the rules of axe in light and in dark mode
 - **THEN** it reports no violation
 
 ### Requirement: Nothing loads from another host
-The site SHALL serve its typeface, its pictures and its styles itself. A page SHALL make no request to another host while it loads. The site SHALL set no cookie and run no script that reports the visit to anyone. The site SHALL ship the license text of each typeface it serves.
+The site SHALL serve its typeface, its pictures and its styles itself. A page SHALL make no request to another host while it loads. The site SHALL set no cookie and run no script that reports the visit to anyone. The site SHALL serve the license text of its typeface and of each other third-party part it ships.
 
 #### Scenario: A page loads
 - **WHEN** a browser loads either page
 - **THEN** every request goes to the host of the site
 
-#### Scenario: The license of the typeface
-- **WHEN** the site is built
-- **THEN** the built site holds the license text of the typeface next to the font file
+#### Scenario: The licenses of third-party parts
+- **WHEN** a reader opens `/licenses.txt`
+- **THEN** it holds the license texts of the typeface and of the mark of GitHub
 
 ### Requirement: Readable for search engines, agents and browsers
 The site SHALL serve a `robots.txt` that allows every crawler and names a sitemap, a sitemap that lists both pages, an `llms.txt` that summarizes Adunata and links to both pages and to the guides in the repository, a `humans.txt` that names the association and a web app manifest with name and icons. Each file SHALL follow its published format. Each page SHALL declare its canonical address, its keywords and the title, description and picture that a link to it shows when someone shares it.
@@ -155,7 +174,7 @@ The site SHALL be reachable over HTTPS at `adunata.kammerchor-wernigerode.de`. T
 - **THEN** the published site does not show it
 
 ### Requirement: A broken site does not reach main
-A pull request that changes the site SHALL be checked by a build of the site and by its tests. The check that the ruleset of `main` requires SHALL fail when that build or a test fails.
+A pull request that changes the site SHALL be checked by a build of the site, by its tests and by a check of its types. The check that the ruleset of `main` requires SHALL fail when one of them fails. A pull request of the software factory that changes the site SHALL wait for the approval of a person.
 
 #### Scenario: A pull request breaks the build of the site
 - **WHEN** a pull request changes the site so that its build fails
@@ -164,3 +183,7 @@ A pull request that changes the site SHALL be checked by a build of the site and
 #### Scenario: A pull request changes only the site
 - **WHEN** a pull request changes only files of the site
 - **THEN** CI builds and tests the site and skips the builds and tests of server and client
+
+#### Scenario: The software factory changes the site
+- **WHEN** a pull request of the software factory changes a file of the site
+- **THEN** the factory does not merge it before a person approves it
