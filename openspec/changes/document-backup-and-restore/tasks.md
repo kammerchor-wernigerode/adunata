@@ -9,9 +9,9 @@
 
 ## 2. Proof of the restore
 
-- [ ] 2.1 Add the subtest that design.md describes to `nix/test.nix` with the commands of the guide for NixOS, and verify that it passes with `nix build .#checks.x86_64-linux.nixosVmTest` on Linux or `nix build .#vmChecks.nixos` on macOS with a Linux builder. Without either, verify that the test evaluates and say in the build report that only CI has run it
-- [ ] 2.2 Compare the commands in `docs/operating/backup.md` and `nix/test.nix` and verify that they differ in nothing but the path of the dump
-- [ ] 2.3 Add the restored backup to the row "Installation" of the section "Testing" in `docs/arc42/08-cross-cutting-concepts.md` and verify that the row matches the subtest
+- [x] 2.1 Add the subtest that design.md describes to `nix/test.nix` with the commands of the guide for NixOS, and verify that it passes with `nix build .#checks.x86_64-linux.nixosVmTest` on Linux or `nix build .#vmChecks.nixos` on macOS with a Linux builder. Without either, verify that the test evaluates and say in the build report that only CI has run it
+- [x] 2.2 Compare the commands in `docs/operating/backup.md` and `nix/test.nix` and verify that they differ in nothing but the path of the dump
+- [x] 2.3 Add the restored backup to the row "Installation" of the section "Testing" in `docs/arc42/08-cross-cutting-concepts.md` and verify that the row matches the subtest
 
 ## 3. Architecture documentation
 
