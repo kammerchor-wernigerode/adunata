@@ -35,11 +35,14 @@ function readOrFail(file: string, reason: string): string {
 function installedPackage(name: string, directory: string): Notice {
   const manifest = JSON.parse(readOrFail(`${directory}/package.json`, `client/notices.json names ${name}`)) as { version: string; license?: string }
   const licenseFile = ['LICENSE', 'LICENSE.md'].map((file) => `${directory}/${file}`).find((file) => existsSync(fromClient(file)))
+  const thirdPartyFile = `${directory}/THIRD-PARTY-LICENSE`
+  const texts = [readOrFail(licenseFile ?? `${directory}/LICENSE`, `${name} reaches the browser`)]
+  if (existsSync(fromClient(thirdPartyFile))) texts.push(readOrFail(thirdPartyFile, `${name} derives code from others`))
   return {
     name,
     version: manifest.version,
     identifier: manifest.license,
-    text: readOrFail(licenseFile ?? `${directory}/LICENSE`, `${name} reaches the browser`),
+    text: texts.join('\n\n'),
   }
 }
 

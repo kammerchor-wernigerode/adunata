@@ -214,9 +214,10 @@ function recordingNotices(record: (bundlerPackages: Set<string>, notices: string
       order: 'post',
       handler(_, bundle) {
         const moduleIds = Object.values(bundle).flatMap((output) => (output.type === 'chunk' ? output.moduleIds : []))
-        const virtualIds = moduleIds.filter((id) => id.startsWith('\0'))
+        const packageNames = moduleIds.flatMap((id) => /^\0((?:@[^/]+\/)?[^/]+)\//.exec(id)?.[1] ?? [])
         const licenses = bundle['licenses.txt']
-        record(new Set(virtualIds.map((id) => id.slice(1, id.indexOf('/')))), licenses?.type === 'asset' ? String(licenses.source) : '')
+        if (licenses?.type !== 'asset') throw new Error('The bundle holds no licenses.txt')
+        record(new Set(packageNames), String(licenses.source))
       },
     },
   }
@@ -345,7 +346,9 @@ describe('client build', () => {
       }),
     ])
     expect(bundlerPackages).toContain('vite')
-    for (const name of bundlerPackages) expect(notices).toMatch(new RegExp(`^${name} \\d`, 'm'))
+    const namesInNotices = Array.from(notices.matchAll(/^(\S+) \d\S* \(/gm), ([, name]) => name)
+    expect(namesInNotices).toEqual(expect.arrayContaining([...bundlerPackages]))
+    expect(notices).toContain('Copyright (c) 2020 Evan Wallace')
   }, buildTimeout)
 
   it('keeps the gate as its last plugin', async () => {
