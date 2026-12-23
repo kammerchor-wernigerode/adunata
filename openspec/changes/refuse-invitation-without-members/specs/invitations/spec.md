@@ -72,6 +72,10 @@ Each step SHALL have its own entry in the browser history, and the Back key and 
 - **WHEN** an organizer ticks a member, leaves the step "Choice" through "Cancel" and presses the button that opens the choice again
 - **THEN** the step "Choice" shows without a tick, and going back in the history to the first step "Choice" shows it with the tick
 
+#### Scenario: Back to a choice in the view "Selected"
+- **WHEN** an organizer ticks a member, switches the view to "Selected", leaves through "Cancel", opens the choice again and goes back in the history to the first step "Choice"
+- **THEN** the view "Selected" lists the ticked member and the text "Nobody is selected yet." does not show
+
 #### Scenario: Check without a tick
 - **WHEN** an organizer opens the address of the step "Check" without any tick
 - **THEN** the page shows the step "Choice"

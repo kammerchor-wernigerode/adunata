@@ -22,3 +22,9 @@
 ## 4. Whole change
 
 - [x] 4.1 Run `client/e2e/invitation.e2e.ts` and `client/e2e/project.e2e.ts` through `pnpm run e2e` as `CONTRIBUTING.md` describes and verify that both pass, because they tick, continue and send in a real browser.
+
+## 5. Findings of the review
+
+- [x] 5.1 Force a new history entry in the cleanup after a send to a project, as design.md describes. Verify with a test that sends twice with a return to the choice in between, for a send that ends on the page of the project and one that ends on another page, and with the same steps in a real browser.
+- [x] 5.2 Start the rows of the view "Selected" anew when the history entry changes. Verify in the integration test of the invite page of a gathering that going back to an entry in the view "Selected" lists its ticks.
+- [x] 5.3 Remove the older stored choice before each write. Verify with a test that a refused write brings back no older choice.

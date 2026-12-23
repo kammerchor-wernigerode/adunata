@@ -20,7 +20,7 @@ See proposal.md for the motivation.
 **Non-Goals:**
 
 - The reminder of a project, the other routes of `invitations`, the choice for a gathering in a project and the preselection "Line-up of a project".
-- The way the invite page of a project cleans up after a send. `inviteFlow` and `-sentInvitations.ts` stay.
+- The marks of sent invitations. `inviteFlow` and `-sentInvitations.ts` stay.
 
 ## Decisions
 
@@ -47,9 +47,11 @@ A new module in `client/src/components/invite/` keeps the choice of each history
 - **Read**: the stored choice of the entry, else its `state.invite`, else the empty choice. `state.invite` becomes the choice an entry starts with, so "Continue", "Invite again" and the cleanup after a send keep passing it as today.
 - **Change**: store the updated choice under the key of the entry and notify the page through `useSyncExternalStore`, the pattern of `-sentInvitations.ts`. Nothing navigates. The function takes the entry from `router.history.location`, which is current at once, and applies the update to the latest stored choice, because a preselection may finish after another tick.
 - **Address of "Check" without a tick**: the first change replaces the entry once with `search: {}` and the updated choice as `state.invite`, as `change` does today. Without it the first tick would open the step "Check". The page of a project keeps passing `inviteFlow` there.
-- **Storage that fails**: the memory holds the choice until a reload. A stored value that cannot be read or has another shape counts as none.
+- **Storage that fails**: the memory holds the choice until a reload. A write first removes the older value, so a write that fails never brings back ticks that the organizer removed. A stored value that cannot be read or has another shape counts as none.
 
-The key of an entry survives a reload, "Back" and "Forward" and changes only when the entry is replaced. Changes no longer replace it, so the key is stable while an organizer ticks. An entry that is replaced after a send gets a new key and with it an empty choice. `inviteFlow` still falls back to the key of the "Choice" entry, so the cleanup after a send works unchanged.
+The key of an entry survives a reload, "Back" and "Forward" and changes only when the entry is replaced. Changes no longer replace it, so the key is stable while an organizer ticks. An entry that is replaced after a send gets a new key and with it an empty choice. `inviteFlow` still falls back to the key of the "Choice" entry.
+
+The cleanup after a send replaces the entry through `router.history.replace` and not through `navigate`. The router skips a `navigate` to the same address with the same state. Ticks no longer change the state, so after a second send from the same entry the skipped write would leave the old key, which is marked as sent, and the step "Choice" would take no tick any more. A `flush` follows, because the browser history of the router merges a replace and a push of the same tick into one push.
 
 Stored choices are not deleted one by one. They hold ids, the search and the view, are small and end with the tab. The history keeps the same data today.
 
@@ -66,7 +68,9 @@ No record. Section 8, "User interface", holds the subject and gets the rule.
 
 `ChoiceStep` decides from the outside in. Without an active member it shows "No active members yet." Then, when the view holds nobody before the search applies, it shows "Nobody is selected yet." Only then comes the text of the search with "Reset search". Resetting the search would bring no row back in the first two cases, so the button would lead nowhere.
 
-The view "Selected" keeps the row of a member whose tick is removed until the view changes. While such a row shows, the list is not empty and shows no text.
+The issue decides that both texts have no button. For the view "Selected" this is an exception to the requirement "Empty list after filter or search" of `user-interface`, so that capability records it.
+
+The view "Selected" keeps the row of a member whose tick is removed until the view or the history entry changes. A new entry starts with the rows of its own ticks, because the step stays mounted when the history moves between two entries of the same page. While such a row shows, the list is not empty and shows no text.
 
 The texts are two new messages in `en.ftl` and `de.ftl`. They need no live region, because the status line announces the counts already.
 

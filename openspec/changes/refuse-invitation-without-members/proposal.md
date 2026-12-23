@@ -21,7 +21,8 @@ None.
 ### Modified Capabilities
 
 - `invitations`: A request to invite names its members. The steps keep the choice without a write to the history per change. An empty list of the step "Choice" has a text.
-- `projects`: The requirement that a request without `memberIds` invites every active member goes. A request to invite to a project names its members.
+- `projects`: The requirement that a request without `memberIds` invites every active member goes. A request to invite to a project names its members. The step "Choice" stays usable after any number of sends from the same entry of the history.
+- `user-interface`: The empty view "Selected" of an invitation is an exception to the rule that an empty list offers a button that resets search and filters.
 
 ## Impact
 
