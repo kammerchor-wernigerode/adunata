@@ -228,7 +228,13 @@ fn without_a_command_the_binary_prints_its_help() {
     ] {
         let (code, _, error) = run(&[], variables);
         assert_eq!(code, Some(2));
-        for command in ["serve", "grant-organizer", "healthcheck", "openapi"] {
+        for command in [
+            "serve",
+            "grant-organizer",
+            "config",
+            "healthcheck",
+            "openapi",
+        ] {
             assert!(error.contains(command), "{error}");
         }
         assert!(error.contains("Usage: adunata"), "{error}");
@@ -472,4 +478,33 @@ fn healthcheck_accepts_confinement_settings() {
     ]);
     assert_eq!(code, Some(1));
     assert!(log.contains("cannot be reached"), "{log}");
+}
+
+#[test]
+fn config_checks_its_arguments_before_the_configuration_and_the_database() {
+    let settings = [
+        ("ADNT_HTTP_PUBLIC_URL", "https://adunata.example.org"),
+        ("ADNT_DATABASE_URL", UNREACHABLE_DATABASE),
+        ("ADNT_SMTP_HOST", "mail.example.org"),
+        ("ADNT_MAIL_SENDER", "Adunata <adunata@example.org>"),
+        ("ADNT_LOCALIZATION_TIME_ZONE", "Europe/Berlin"),
+        ("ADNT_MAIL_CONFINE", "true"),
+        ("ADNT_MAIL_CONFINE_TO", "test@example.org"),
+    ];
+    for (arguments, variables, code) in [
+        (vec!["config", "ensemble.title"], &[][..], 2),
+        (vec!["config", "retention.comment-days", "soon"], &[], 2),
+        (vec!["config", "smtp.password", "s3cret"], &[], 78),
+        (vec!["config", "--list"], &[], 78),
+        (vec!["config", "smtp.password", "s3cret"], &settings, 75),
+        (vec!["config", "smtp.port"], &settings, 75),
+    ] {
+        let (found, output, error) = run(&arguments, variables);
+        assert_eq!(found, Some(code), "{arguments:?}: {output}{error}");
+        assert!(!format!("{output}{error}").contains("s3cret"));
+        if code == 2 {
+            assert_eq!(output, "", "{arguments:?}");
+            assert!(error.contains(arguments[1]), "{error}");
+        }
+    }
 }

@@ -216,14 +216,14 @@ Set `ADNT_BOOTSTRAP_ORGANIZER_MAIL` with both names, as the [configuration refer
 
 ## Commands
 
-The binary runs the server with `adunata serve`, which the image, the example unit and the NixOS module call. `adunata --help` lists every command and `adunata help <command>` explains one. `serve` and `grant-organizer` exit with a status from `sysexits.h` for the failures that a supervisor handles differently. The log names the cause.
+The binary runs the server with `adunata serve`, which the image, the example unit and the NixOS module call. `adunata --help` lists every command and `adunata help <command>` explains one. `serve`, `grant-organizer` and `config` exit with a status from `sysexits.h` for the failures that a supervisor handles differently. The log names the cause.
 
 |Status|Meaning|
 |-|-|
 |0|The command succeeded.|
-|1|Any other failure, such as a wrong database password, a missing privilege in the database or a listen address in use.|
-|2|The arguments are wrong.|
-|65|The data in the database does not fit this release, such as a schema that a newer release migrated or a migration that fails on the data. For a command other than `serve`, a schema that is behind the release counts as well.|
+|1|Any other failure, such as a wrong database password, a missing privilege in the database or a listen address in use. For `config`, a setting that it cannot change counts as well.|
+|2|The arguments are wrong. For `config`, an unknown setting and a value that the setting refuses count as well.|
+|65|The data in the database does not fit this release, such as a schema that a newer release migrated or a migration that fails on the data. An invalid value of a [setting in the database](configuration.md#settings-in-the-database) counts as well. For a command other than `serve`, a schema that is behind the release counts as well.|
 |75|The connection to the database failed for a reason that may pass, such as a database that does not answer yet or that shuts down. A socket path that does not exist counts as well, because Adunata cannot tell it from a socket that does not exist yet.|
 |78|The configuration is invalid.|
 
@@ -245,6 +245,21 @@ mapfile -d '' -t settings < "/proc/$pid/environ"
 (export "${settings[@]}"; "$runuser" --user adunata -- "$binary" grant-organizer organizer@example.org Ada Lovelace)
 ```
 
+### Read and change settings
+
+`adunata config` shows the settings and changes those that [can live in the database](configuration.md#settings-in-the-database) while the server runs:
+
+```sh
+adunata config --list
+adunata config ensemble.name "Vocal Ensemble"
+```
+
+The command reads the same settings as the server, so run it with the settings of the service, as for [`grant-organizer`](#recover-organizer-access). Otherwise it shows other values and misses the settings that the service locks. Like that command it needs a database that the server of the same release has started against. In a container run it with `docker compose exec adunata adunata config --list`. With the release binary run it as the service user with the settings of the service. On NixOS run the block for `grant-organizer` as root in Bash with this last line:
+
+```sh
+(export "${settings[@]}"; "$runuser" --user adunata -- "$binary" config --list)
+```
+
 ### Check readiness
 
 `adunata healthcheck` asks the instance on `ADNT_HTTP_LISTEN_ADDRESS` for its [health](#health). It asks the loopback address of the same family when the instance listens on every interface, such as `0.0.0.0` or `::`. It exits with 0 when the instance is ready. It exits with 1 when the instance is not ready, cannot be reached, sends no answer within ten seconds or when the configuration is invalid. On failure it writes one line with the cause and never a setting value. It reads the same settings as the server and is meant as the healthcheck of a [container](#container).
@@ -257,7 +272,7 @@ mapfile -d '' -t settings < "/proc/$pid/environ"
 
 `adunata serve --dev` with `ADNT_MAIL_CONFINE=true` and `ADNT_MAIL_CONFINE_TO` set to a mailbox of yours collects the mail of the instance there. Every mail then goes to that mailbox instead of its recipient, including mail that waited in the outbox before the start. The header `X-Original-To` names the original recipient. Subject and content stay as a member would see them. The mailbox therefore receives the personal links of members and the sign-in links of organizers and each of these links works. Anyone who can read the mailbox can therefore act as any member or sign in as any organizer. At start `serve` logs the warning `mail confinement is on`. It exits with status 78 when `confine-to` is missing or no valid mail address.
 
-`serve` without `--dev` refuses to start with status 78 when either setting is present, even `ADNT_MAIL_CONFINE=false`. A configuration with the settings therefore never starts without the option. An instance without the settings sends to its recipients, with or without `--dev`. `--dev` alone changes nothing. It has no guard on the public URL or the listen address and works with or without `--local`. `healthcheck` and `grant-organizer` accept both settings. Turning confinement off later delivers the mail still waiting in the outbox to its recipients.
+`serve` without `--dev` refuses to start with status 78 when either setting is present, even `ADNT_MAIL_CONFINE=false`. A configuration with the settings therefore never starts without the option. An instance without the settings sends to its recipients, with or without `--dev`. `--dev` alone changes nothing. It has no guard on the public URL or the listen address and works with or without `--local`. `healthcheck`, `grant-organizer` and `config` accept both settings. Turning confinement off later delivers the mail still waiting in the outbox to its recipients.
 
 ## Updates
 

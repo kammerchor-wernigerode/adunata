@@ -1,0 +1,498 @@
+use clap::Args;
+
+use crate::configuration::{
+    Applying, CHANGEABLE, Configuration, Origin, StoredSettings, checked, setting_keys,
+};
+use crate::settings::{self, Changes, Unusable};
+use crate::{database, exit_status_of_refusal};
+
+pub const WRONG_ARGUMENTS: i32 = 2;
+const REFUSED: i32 = 1;
+
+#[derive(Args)]
+pub struct ConfigArguments {
+    /// Print every setting with its key, its value and its source, separated by tabs
+    #[arg(long)]
+    list: bool,
+    /// Remove the setting from the database
+    #[arg(long, value_name = "TABLE.KEY")]
+    unset: Option<String>,
+    /// Setting as its table and key, such as ensemble.name
+    #[arg(value_name = "TABLE.KEY")]
+    key: Option<String>,
+    /// Value to store in the database, prints the current value when left out
+    #[arg(allow_hyphen_values = true)]
+    value: Option<String>,
+    #[arg(hide = true, allow_hyphen_values = true)]
+    surplus: Vec<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Request {
+    Read(String),
+    List,
+    Write { key: String, value: String },
+    Unset(String),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Refusal {
+    Logged(i32),
+    Unchangeable(String),
+}
+
+impl Refusal {
+    pub fn report(self) -> i32 {
+        match self {
+            Self::Logged(status) => status,
+            Self::Unchangeable(message) => {
+                eprintln!("{message}");
+                REFUSED
+            }
+        }
+    }
+}
+
+impl From<Unusable> for Refusal {
+    fn from(unusable: Unusable) -> Self {
+        unusable.log();
+        Self::Logged(unusable.exit_status())
+    }
+}
+
+impl From<sqlx::Error> for Refusal {
+    fn from(error: sqlx::Error) -> Self {
+        Unusable::Unreadable(error).into()
+    }
+}
+
+impl ConfigArguments {
+    pub fn request(self) -> Result<Request, String> {
+        if !self.surplus.is_empty() {
+            return Err(
+                "a setting takes one value, so put quotes around a value with spaces".to_owned(),
+            );
+        }
+        match (self.list, self.unset, self.key, self.value) {
+            (true, None, None, None) => Ok(Request::List),
+            (false, Some(key), None, None) => known(key).map(Request::Unset),
+            (false, None, Some(key), None) => known(key).map(Request::Read),
+            (false, None, Some(key), Some(value)) => write(known(key)?, &value),
+            _ => Err(
+                "expected a setting, a setting with a value, --unset with a setting or --list"
+                    .to_owned(),
+            ),
+        }
+    }
+}
+
+fn known(key: String) -> Result<String, String> {
+    if setting_keys().contains(&key) {
+        return Ok(key);
+    }
+    let name = key.split('=').next().unwrap_or_default();
+    Err(format!("{name} is no setting"))
+}
+
+fn write(key: String, value: &str) -> Result<Request, String> {
+    if value.trim().is_empty() {
+        return Err(format!(
+            "{key} needs a value, adunata config --unset {key} removes it from the database"
+        ));
+    }
+    if !CHANGEABLE.contains(&key.as_str()) {
+        let value = String::new();
+        return Ok(Request::Write { key, value });
+    }
+    match checked(&key, value) {
+        Ok(value) => Ok(Request::Write {
+            key,
+            value: value.unwrap_or_default(),
+        }),
+        Err(expected) => Err(format!("{key} must be {expected}")),
+    }
+}
+
+pub async fn answer(request: Request, configuration: Configuration) -> Result<String, Refusal> {
+    let pool = database::connect_to_current_schema(configuration.database)
+        .await
+        .map_err(|error| Refusal::Logged(exit_status_of_refusal(&error)))?;
+    let given = configuration.given;
+    let change = match request {
+        Request::Read(key) => {
+            let applying = printable(&key, given.applying(&key, &settings::read(&pool).await?))?;
+            return Ok(applying
+                .value
+                .map_or_else(String::new, |value| value + "\n"));
+        }
+        Request::List => {
+            let stored: StoredSettings = settings::read(&pool).await?;
+            return setting_keys()
+                .into_iter()
+                .map(|key| {
+                    let Applying { value, origin } =
+                        printable(&key, given.applying(&key, &stored))?;
+                    Ok(format!("{key}\t{}\t{origin}\n", value.unwrap_or_default()))
+                })
+                .collect();
+        }
+        Request::Write { key, value } => (key, Some(value)),
+        Request::Unset(key) => (key, None),
+    };
+    let key = change.0.as_str();
+    let changeable = CHANGEABLE.contains(&key);
+    if given.locks(key) || !changeable {
+        let origin = given.applying(key, &StoredSettings::default()).origin;
+        let way_out = if changeable {
+            ""
+        } else {
+            ". Only the environment or the configuration file can set it"
+        };
+        return Err(Refusal::Unchangeable(format!(
+            "{key} stays as it is, because its value comes from this source: {origin}{way_out}"
+        )));
+    }
+    settings::store(&mut *pool.acquire().await?, &Changes::from([change])).await?;
+    Ok(String::new())
+}
+
+fn printable(key: &str, applying: Applying) -> Result<Applying, Refusal> {
+    if applying.origin == Origin::Database
+        && let Some(Err(expected)) = applying.value.as_deref().map(|value| checked(key, value))
+    {
+        return Err(
+            Unusable::Invalid(vec![format!("{key} in the database must be {expected}")]).into(),
+        );
+    }
+    Ok(applying)
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser;
+
+    use super::*;
+
+    #[derive(Parser)]
+    struct Line {
+        #[arg(long)]
+        config: Option<String>,
+        #[command(flatten)]
+        arguments: ConfigArguments,
+    }
+
+    fn request(arguments: &[&str]) -> Result<Request, String> {
+        let line = ["config"].iter().chain(arguments);
+        Line::try_parse_from(line)
+            .map_err(|error| error.to_string())?
+            .arguments
+            .request()
+    }
+
+    #[test]
+    fn each_form_is_understood() {
+        let key = "retention.comment-days".to_owned();
+        assert_eq!(request(&["--list"]), Ok(Request::List));
+        assert_eq!(request(&[&key]), Ok(Request::Read(key.clone())));
+        assert_eq!(request(&["--unset", &key]), Ok(Request::Unset(key.clone())));
+        let value = "never".to_owned();
+        assert_eq!(
+            request(&[&key, "never"]),
+            Ok(Request::Write {
+                key: key.clone(),
+                value
+            })
+        );
+    }
+
+    #[test]
+    fn option_after_the_value_is_no_part_of_it() {
+        let line = [
+            "config",
+            "ensemble.name",
+            "Lindenhall",
+            "--config",
+            "a.toml",
+        ];
+        let line = Line::try_parse_from(line).unwrap();
+        assert_eq!(line.config.as_deref(), Some("a.toml"));
+        assert_eq!(line.arguments.value.as_deref(), Some("Lindenhall"));
+    }
+
+    #[test]
+    fn wrong_arguments_name_the_key_and_the_format() {
+        for (arguments, part) in [
+            (vec!["ensemble.title"], "ensemble.title is no setting"),
+            (
+                vec!["--unset", "ensemble.title"],
+                "ensemble.title is no setting",
+            ),
+            (
+                vec!["retention.comment-days", "soon"],
+                "retention.comment-days must be a whole number of days or never",
+            ),
+            (
+                vec!["retention.comment-days", "-1"],
+                "retention.comment-days must be a whole number of days or never",
+            ),
+            (vec!["ensemble.name", ""], "--unset ensemble.name"),
+            (vec!["ensemble.name", "  "], "--unset ensemble.name"),
+            (vec![], "expected a setting"),
+            (vec!["--list", "ensemble.name"], "expected a setting"),
+            (vec!["ensemble.name", "--list"], "expected a setting"),
+            (
+                vec!["--list", "--unset", "ensemble.name"],
+                "expected a setting",
+            ),
+        ] {
+            let message = request(&arguments).unwrap_err();
+            assert!(message.contains(part), "{arguments:?}: {message}");
+        }
+    }
+
+    #[test]
+    fn wrong_arguments_never_repeat_a_value() {
+        for arguments in [
+            vec!["smtp.password=s3cret"],
+            vec!["smtp.password", "--", "one", "s3cret"],
+            vec!["smtp.password", "one", "s3cret"],
+            vec!["smtp.password", "one", "-s3cret"],
+            vec!["--unset", "smtp.password", "s3cret"],
+            vec!["contact.mail", "s3cret"],
+        ] {
+            let message = request(&arguments).unwrap_err();
+            assert!(!message.contains("s3cret"), "{arguments:?}: {message}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod integration {
+    use axum::body::{Body, to_bytes};
+    use axum::http::Request as HttpRequest;
+    use serde_json::{Value, json};
+    use sqlx::PgPool;
+    use tower::ServiceExt;
+
+    use super::*;
+    use crate::api;
+    use crate::configuration::testing::configuration;
+    use crate::database::testing::{database_one_migration_behind, fresh_database};
+    use crate::settings::testing::set;
+    use crate::test_logs::logged_while;
+
+    fn read(key: &str) -> Request {
+        Request::Read(key.to_owned())
+    }
+
+    fn write(key: &str, value: &str) -> Request {
+        super::write(key.to_owned(), value).unwrap()
+    }
+
+    fn unset(key: &str) -> Request {
+        Request::Unset(key.to_owned())
+    }
+
+    async fn answer_with(
+        pool: &PgPool,
+        environment: &[(&str, &str)],
+        request: Request,
+    ) -> Result<String, Refusal> {
+        let options = pool.connect_options().as_ref().clone();
+        answer(request, configuration(environment, options)).await
+    }
+
+    async fn stored(pool: &PgPool) -> Vec<(String, String)> {
+        sqlx::query_as("SELECT name, value FROM configuration.settings ORDER BY name")
+            .fetch_all(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn written_value_applies_until_it_is_removed() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let key = "retention.comment-days";
+        for (request, output) in [
+            (write(key, "never"), ""),
+            (read(key), "never\n"),
+            (unset(key), ""),
+            (read(key), "30\n"),
+            (unset(key), ""),
+            (read("ensemble.name"), ""),
+            (read("smtp.port"), "587\n"),
+        ] {
+            let form = format!("{request:?}");
+            assert_eq!(
+                answer_with(&pool, &[], request).await,
+                Ok(output.to_owned()),
+                "{form}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn list_names_every_setting_with_value_and_source() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        set(&pool, "retention.comment-days", Some("90")).await;
+        let list = answer_with(&pool, &[], Request::List).await.unwrap();
+        let lines: Vec<&str> = list.lines().collect();
+        assert_eq!(lines.len(), setting_keys().len());
+        for line in [
+            "smtp.host\tmail.example.org\tenvironment",
+            "retention.comment-days\t90\tdatabase",
+            "smtp.port\t587\tdefault",
+            "ensemble.name\t\tdefault",
+            "smtp.password\tnot set\tdefault",
+        ] {
+            assert!(lines.contains(&line), "{line:?} is missing in {list}");
+        }
+    }
+
+    #[tokio::test]
+    async fn no_output_holds_a_password() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let file = std::env::temp_dir().join(format!("adunata-config-{}", std::process::id()));
+        std::fs::write(&file, "s3cret").unwrap();
+        let path = file.to_str().unwrap();
+        for url in [
+            "postgres://adunata:s3cret@db.example.org/adunata",
+            "postgres://adunata@db.example.org/adunata?password=s3cret",
+        ] {
+            let environment = [
+                ("ADNT_DATABASE_URL", url),
+                ("ADNT_DATABASE_PASSWORD", "s3cret"),
+                ("ADNT_SMTP_USERNAME", "mailer"),
+                ("ADNT_SMTP_PASSWORD_FILE", path),
+            ];
+            let list = answer_with(&pool, &environment, Request::List)
+                .await
+                .unwrap();
+            assert!(!list.contains("s3cret"), "{list}");
+            for line in [
+                "database.password\tset\tenvironment\n".to_owned(),
+                "smtp.password\tset\tenvironment\n".to_owned(),
+                format!("smtp.password-file\t{path}\tenvironment\n"),
+            ] {
+                assert!(list.contains(&line), "{line:?} is missing in {list}");
+            }
+            let url = answer_with(&pool, &environment, read("database.url"))
+                .await
+                .unwrap();
+            assert!(url.contains("***") && !url.contains("s3cret"), "{url}");
+            assert_eq!(
+                answer_with(&pool, &environment, read("smtp.password")).await,
+                Ok("set\n".to_owned())
+            );
+        }
+        std::fs::remove_file(&file).unwrap();
+    }
+
+    #[tokio::test]
+    async fn refusal_names_setting_and_source_and_changes_nothing() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        set(&pool, "ensemble.name", Some("Stored")).await;
+        let environment = [("ADNT_ENSEMBLE_NAME", "Lindenhall")];
+        let start = "Only the environment or the configuration file can set it";
+        for (request, parts) in [
+            (
+                write("ensemble.name", "Other"),
+                ["ensemble.name", "environment"],
+            ),
+            (unset("ensemble.name"), ["ensemble.name", "environment"]),
+            (write("smtp.port", "25"), ["smtp.port", "default"]),
+            (write("smtp.port", "25"), ["smtp.port", start]),
+            (unset("smtp.host"), ["smtp.host", start]),
+            (write("smtp.password", "s3cret"), ["smtp.password", start]),
+        ] {
+            let Err(Refusal::Unchangeable(message)) =
+                answer_with(&pool, &environment, request).await
+            else {
+                panic!("{parts:?} must be refused");
+            };
+            for part in parts {
+                assert!(message.contains(part), "{part} is missing in {message}");
+            }
+            assert!(!message.contains("s3cret"), "{message}");
+        }
+        assert_eq!(
+            stored(&pool).await,
+            [("ensemble.name".to_owned(), "Stored".to_owned())]
+        );
+    }
+
+    #[tokio::test]
+    async fn invalid_stored_value_is_never_printed_and_can_be_repaired() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let key = "retention.comment-days";
+        set(&pool, key, Some("soon")).await;
+        for request in [read(key), Request::List] {
+            let (outcome, records) = logged_while(answer_with(&pool, &[], request)).await;
+            assert_eq!(outcome, Err(Refusal::Logged(65)));
+            let log = Value::from(records).to_string();
+            assert!(log.contains(key) && !log.contains("soon"), "{log}");
+        }
+        assert_eq!(
+            answer_with(&pool, &[], read("retention.response-days")).await,
+            Ok("365\n".to_owned())
+        );
+        assert_eq!(answer_with(&pool, &[], unset(key)).await, Ok(String::new()));
+        assert_eq!(
+            answer_with(&pool, &[], read(key)).await,
+            Ok("30\n".to_owned())
+        );
+    }
+
+    #[tokio::test]
+    async fn running_server_shows_a_written_value_in_the_next_request() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let router = api::router(api::testing::state(pool.clone()));
+        let links = async || {
+            let request = HttpRequest::get("/api/legal-links")
+                .body(Body::empty())
+                .unwrap();
+            let response = router.clone().oneshot(request).await.unwrap();
+            let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            serde_json::from_slice::<Value>(&bytes).unwrap()
+        };
+        assert_eq!(links().await, json!({}));
+        answer_with(&pool, &[], write("ensemble.name", "Lindenhall"))
+            .await
+            .unwrap();
+        assert_eq!(links().await, json!({ "ensembleName": "Lindenhall" }));
+    }
+
+    #[tokio::test]
+    async fn every_form_refuses_a_database_of_another_release() {
+        let behind = database_one_migration_behind().await;
+        let ahead = fresh_database().await;
+        let pools = [
+            PgPool::connect_with(behind.options()).await.unwrap(),
+            ahead.pool(),
+        ];
+        sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (9999, 'from a newer release', true, '\\x00', 0)")
+            .execute(&pools[1])
+            .await
+            .unwrap();
+        for pool in pools {
+            for request in [
+                read("smtp.port"),
+                Request::List,
+                write("ensemble.name", "Lindenhall"),
+                write("smtp.port", "25"),
+                unset("ensemble.name"),
+            ] {
+                assert_eq!(
+                    answer_with(&pool, &[], request).await,
+                    Err(Refusal::Logged(65))
+                );
+            }
+        }
+    }
+}

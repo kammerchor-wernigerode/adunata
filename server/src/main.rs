@@ -2,6 +2,7 @@ mod access;
 mod actions;
 mod api;
 mod client;
+mod config_command;
 mod configuration;
 mod database;
 mod delivery;
@@ -32,6 +33,7 @@ use std::time::Duration;
 
 use access_application::Applicant;
 use clap::{CommandFactory, Parser, Subcommand};
+use config_command::ConfigArguments;
 use configuration::{Changeable, Configuration, FirstOrganizer};
 use settings::CurrentSettings;
 use tokio::net::TcpListener;
@@ -78,6 +80,10 @@ enum Command {
         #[arg(value_parser = name)]
         last_name: String,
     },
+    /// Read or change the settings
+    ///
+    /// Prints the value of a setting, stores one in the database or removes it from there. A setting in the environment or the configuration file wins over the database and cannot change here. The server of the same release must have started against the database before, because only `serve` migrates it. Reads the same settings as `serve`.
+    Config(ConfigArguments),
     /// Check whether the instance on the listen address is ready
     ///
     /// Asks the health endpoint of the instance on `ADNT_HTTP_LISTEN_ADDRESS`, or on the loopback address when it listens on every interface. Exits with 0 when the instance is ready and with 1 otherwise, including no answer within ten seconds. Meant as the healthcheck of a container. Reads the same settings as `serve`.
@@ -129,6 +135,7 @@ async fn main() {
                 std::process::exit(status);
             }
         }
+        Command::Config(arguments) => config(arguments, file.as_deref()).await,
         Command::Healthcheck => healthcheck(file.as_deref()).await,
         Command::Openapi => {
             let document = api::document()
@@ -146,6 +153,17 @@ fn configuration(file: Option<&str>) -> Configuration {
         }
         std::process::exit(INVALID_CONFIGURATION);
     })
+}
+
+async fn config(arguments: ConfigArguments, file: Option<&str>) {
+    let request = arguments.request().unwrap_or_else(|message| {
+        eprintln!("{message}");
+        std::process::exit(config_command::WRONG_ARGUMENTS);
+    });
+    match config_command::answer(request, configuration(file)).await {
+        Ok(output) => print!("{output}"),
+        Err(refusal) => std::process::exit(refusal.report()),
+    }
 }
 
 /// Exits with 1 and one line that names the cause unless the instance is ready. The line never holds a setting value, so the problems of an invalid configuration stay with `serve`.

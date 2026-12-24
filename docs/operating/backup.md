@@ -1,6 +1,6 @@
 # Backup and restore
 
-A backup of an instance has three parts: the database, the settings and the secrets. Adunata keeps no other data that needs a backup.
+A backup of an instance has three parts: the database, the settings and the secrets. The database also holds the [settings that changed while Adunata ran](configuration.md#settings-in-the-database). Adunata keeps no other data that needs a backup.
 
 A backup holds [personal data](personal-data.md). It also holds the content of mail that still waited for delivery, including personal links and sign-in links. Anyone who can read it can use these links. Protect a backup as well as the database itself. The same goes for the copy of the secrets.
 
@@ -63,6 +63,7 @@ A restore takes the instance back to the moment of the backup:
 
 - Every answer and every change since then is lost.
 - Whatever someone deleted or revoked since then is back, including personal links.
+- The [settings in the database](configuration.md#settings-in-the-database) are back at their values from then, including the retention periods.
 - Links that Adunata created since then no longer work, such as those in invitations, reminders and sign-in mails. Organizers send the invitations again to members who hold such a link.
 - Mail that waited at the time of the backup goes out again once Adunata starts, even if Adunata had already sent it after the backup.
 - Adunata deletes restored data such as responses, comments and line-ups as soon as it starts if their [retention period](configuration.md#settings) has ended by today.
@@ -143,7 +144,7 @@ docker compose exec -T postgres pg_restore --username=adunata --single-transacti
 
 ### 4. Start Adunata
 
-From here on, Adunata sends the waiting mail and deletes expired data, as the list under [Restore](#restore) says. To keep that data, raise the retention periods in the settings before you start Adunata.
+From here on, Adunata sends the waiting mail and deletes expired data, as the list under [Restore](#restore) says. To keep that data, raise the retention periods in the environment or the configuration file before you start Adunata. They win over the periods in the restored database.
 
 If you only try out a backup, turn on [mail confinement](installation.md#mail-confinement) before you start Adunata. It needs two settings and the option `--dev` in the command of the service. On NixOS, set both settings as variables in `systemd.services.adunata.environment` and replace `systemd.services.adunata.serviceConfig.ExecStart` with `lib.mkForce`. Make these and all other changes to the settings in one rebuild, because the rebuild can start Adunata. Without confinement the waiting mail with its sign-in links and personal links goes to the real recipients.
 

@@ -24,12 +24,12 @@
 
 ## 4. Command
 
-- [ ] 4.1 Add the subcommand `config` with reading, writing, `--unset` and `--list`. Verify with tests for each form, for the order of the exit statuses in design.md and for refusals that leave the database unchanged
-- [ ] 4.2 Mask secrets in every output, and verify with tests for both passwords, for a password file, for both places of a password in `database.url` and for a refused password argument
-- [ ] 4.3 Verify with an integration test that a write of the command shows in the next request to a router that was already running, and that the command exits with 65 against a database behind and one ahead of the release
-- [ ] 4.4 Describe the command and the database as a source in `docs/operating/configuration.md`, mark the seven settings in its table without breaking `dev/test_nixos_module.py`, and update the introduction, the list of sources and the meaning of the default language
-- [ ] 4.5 Add the command to `docs/operating/installation.md` with the note that it reads the same settings as the server and with the call for the container, the release binary and NixOS, and extend its table of exit statuses. Name the command in the technical context of `docs/arc42/03-context-and-scope.md`. Verify the links
-- [ ] 4.6 Say in `docs/operating/backup.md` that the dump of the database holds the settings stored there and that a restore brings them back, and in `docs/operating/personal-data.md` that `contact.mail` can live in the database. Verify the links
+- [x] 4.1 Add the subcommand `config` with reading, writing, `--unset` and `--list`. Verify with tests for each form, for the order of the exit statuses in design.md and for refusals that leave the database unchanged
+- [x] 4.2 Mask secrets in every output, and verify with tests for both passwords, for a password file, for both places of a password in `database.url` and for a refused password argument
+- [x] 4.3 Verify with an integration test that a write of the command shows in the next request to a router that was already running, and that the command exits with 65 against a database behind and one ahead of the release
+- [x] 4.4 Describe the command and the database as a source in `docs/operating/configuration.md`, mark the seven settings in its table without breaking `dev/test_nixos_module.py`, and update the introduction, the list of sources and the meaning of the default language
+- [x] 4.5 Add the command to `docs/operating/installation.md` with the note that it reads the same settings as the server and with the call for the container, the release binary and NixOS, and extend its table of exit statuses. Name the command in the technical context of `docs/arc42/03-context-and-scope.md`. Verify the links
+- [x] 4.6 Say in `docs/operating/backup.md` that the dump of the database holds the settings stored there and that a restore brings them back, and in `docs/operating/personal-data.md` that `contact.mail` can live in the database. Verify the links
 
 ## 5. Page "Settings"
 
