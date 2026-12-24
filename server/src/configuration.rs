@@ -1204,7 +1204,10 @@ fn optional_link(
         setting,
         "an absolute HTTP or HTTPS URL such as https://example.org/privacy",
         Some(&value),
-        |value| is_web_address(value).then(|| value.replace(' ', "%20")),
+        |value| {
+            let address = value.trim();
+            is_web_address(address).then(|| address.replace(' ', "%20"))
+        },
     )
 }
 
@@ -2430,6 +2433,22 @@ mod tests {
             );
             assert!(problems.len() > 1, "{problems:?}");
         }
+    }
+
+    #[test]
+    fn spaces_around_an_address_of_a_page_stay_out_of_its_link() {
+        let mut variables = required();
+        variables.insert("ADNT_LEGAL_PRIVACY_URL", "https://example.org ".to_owned());
+        variables.insert(
+            "ADNT_LEGAL_IMPRINT_URL",
+            " https://example.org/our imprint ".to_owned(),
+        );
+        let links = changeable(&load(&variables).unwrap()).legal_links;
+        assert_eq!(links.privacy.as_deref(), Some("https://example.org"));
+        assert_eq!(
+            links.imprint.as_deref(),
+            Some("https://example.org/our%20imprint")
+        );
     }
 
     #[test]
