@@ -38,7 +38,7 @@ The operating documentation SHALL describe for each supported installation metho
 
 #### Scenario: Current database stays until the restore worked
 - **WHEN** an operator follows the restore in the guide on a host whose database still exists
-- **THEN** the old database stays under another name until the operator deletes it, and the guide says how to return to it and to the release that ran before, without deleting the restored one
+- **THEN** the old database stays under another name until the operator deletes it, and the guide says how to return to it and to the release that ran before, without deleting the restored one and without keeping settings that the operator changed only for the restore
 
 #### Scenario: Old database of an earlier restore is left
 - **WHEN** an operator follows the restore in the guide and a database with the name for the old database already exists
@@ -68,7 +68,7 @@ The operating documentation SHALL describe an update that needs no backup. It SH
 
 #### Scenario: Read the section about updates
 - **WHEN** an operator reads the section about updates in the installation guide
-- **THEN** it neither asks for a backup nor recommends one, and it says that a failed migration leaves no partial change in the database
+- **THEN** it neither asks for a backup nor recommends one, and it says that a failed migration leaves no partial change in the database and that the migrations before it stay applied
 
 #### Scenario: Older release after an update
 - **WHEN** an operator reads in that section how to go back to an older release
