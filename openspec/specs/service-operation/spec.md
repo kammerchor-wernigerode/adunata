@@ -41,7 +41,7 @@ Adunata SHALL serve the browser client and its API from one process on one port.
 - **THEN** the same process answers the request
 
 ### Requirement: Database migration on start
-Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL refuse to start if a migration fails or if the database schema is newer than it supports.
+Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL refuse to start if a migration fails or if the database schema is newer than it supports. Only the command `serve` SHALL apply migrations.
 
 #### Scenario: Start against an empty database
 - **WHEN** Adunata starts against an empty PostgreSQL database
@@ -119,11 +119,15 @@ The release archive SHALL contain the same notice files next to `LICENSE`.
 - **THEN** it contains `licenses.txt` and `licenses-rust.html` with the same content the binary serves
 
 ### Requirement: Third-party notices in the OCI image
-The OCI image SHALL contain the notices of the binary and, for each package from nixpkgs in its runtime closure, the license text and a reference to the exact source the package was built from.
+The OCI image SHALL contain the license text of Adunata, the notices of the binary and, for each package from nixpkgs in its runtime closure, the license text and a reference to the exact source the package was built from.
 
 #### Scenario: Inspect the image
 - **WHEN** an operator copies the license directory out of the OCI image as the operating guide describes
 - **THEN** they find the notices of the binary and an entry for each package from nixpkgs in the image, such as glibc and the CA bundle, with its license text and source reference
+
+#### Scenario: License of Adunata in the image
+- **WHEN** an operator copies the license directory out of the OCI image as the operating guide describes
+- **THEN** it holds the file `LICENSE` with the same content as `LICENSE` in the release archive
 
 ### Requirement: Exit status of a failed start
 The commands `serve` and `grant-organizer` SHALL exit with 78 when the configuration is invalid, with 65 when the data in the database does not fit this build and with 75 when the connection to the database fails for a temporary reason. Wrong arguments SHALL exit with 2 and every other failure with 1. The log SHALL name the cause.
@@ -210,7 +214,7 @@ The tag `nightly` SHALL point to the index of the newest commit on `main` that h
 - **THEN** the tag `nightly` stays on the newer commit
 
 ### Requirement: Releases
-A release SHALL publish, under the version of the project, exactly the image and the archives that passed every check for its commit, without building them again. It SHALL attach the archives of both architectures with their SHA-256 checksums. Its version SHALL be the same in its tag, in the tags and the annotation `org.opencontainers.image.version` of its image and in the output of `adunata --version`.
+A release SHALL publish, under the version of the project, exactly the image and the archives that passed every check for its commit, without building them again. It SHALL attach the archives of both architectures and the SBOM of each archive with their SHA-256 checksums. Its version SHALL be the same in its tag, in the tags and the annotation `org.opencontainers.image.version` of its image and in the output of `adunata --version`.
 
 #### Scenario: Version of a release
 - **WHEN** an operator installs the release `v1.2.0` and runs `adunata --version`
@@ -218,7 +222,7 @@ A release SHALL publish, under the version of the project, exactly the image and
 
 #### Scenario: Checksums of a release
 - **WHEN** an operator downloads the archives of a release
-- **THEN** the release holds a file with the SHA-256 checksum of each archive
+- **THEN** the release holds a file `SHA256SUMS` with the SHA-256 checksum of each archive and of the SBOM of each archive
 
 #### Scenario: Tag does not match the version
 - **WHEN** someone pushes the tag `v1.2.0` on a commit whose project version is not `1.2.0`
@@ -441,3 +445,246 @@ When an action that creates, changes, cancels or deletes a gathering or that cre
 #### Scenario: Database fails while a project is read
 - **WHEN** an organizer reads a project and the database fails
 - **THEN** the answer has status 500 and holds only an identifier, and the log holds one entry with the same identifier
+
+### Requirement: Schema check of other commands
+A command other than `serve` that uses the database, such as `grant-organizer`, SHALL never change the schema. Before it reads or changes any other data, it SHALL check that the schema matches its release. If it does not match, the command SHALL change nothing and exit with status 65, and the log SHALL name the cause.
+
+#### Scenario: Database behind the release
+- **WHEN** an operator runs `grant-organizer` against a database that lacks migrations of this release
+- **THEN** it exits with status 65, the log names the version of the database and the version that the release needs and says to start the server of this release first, and schema, members and roles stay unchanged
+
+#### Scenario: Database without a schema
+- **WHEN** an operator runs `grant-organizer` against an empty database
+- **THEN** it exits with status 65 with the message for a database behind the release, which names version 0 for the database, and the database stays empty
+
+#### Scenario: Database ahead of the release
+- **WHEN** an operator runs `grant-organizer` against a database that a newer release migrated
+- **THEN** it exits with status 65 and the same message as `serve`, and schema, members and roles stay unchanged
+
+#### Scenario: Applied migration with other content
+- **WHEN** an operator runs `grant-organizer` against a database that holds an applied migration which the release does not have or has with other content
+- **THEN** it exits with status 65, and schema, members and roles stay unchanged
+
+#### Scenario: Database matches the release
+- **WHEN** an operator runs `grant-organizer` against a database that the server of the same release has migrated
+- **THEN** the member is an active organizer and the command exits with status 0
+
+### Requirement: Settings of the NixOS module
+The NixOS module SHALL have an option for each setting in the table of settings of the configuration reference. The plain passwords of the database and the mail server and the two settings of mail confinement SHALL be the only exceptions. An optional setting whose option is unset SHALL stay out of the environment of the service, unless the option has a default.
+
+#### Scenario: Name of the ensemble
+- **WHEN** an operator sets `services.adunata.ensemble.name` to `Vocal Ensemble Lindenhall`
+- **THEN** `GET /api/legal-links` of the instance returns `ensembleName` as `Vocal Ensemble Lindenhall`
+
+#### Scenario: Percent sign in the name of the ensemble
+- **WHEN** an operator sets `services.adunata.ensemble.name` to `100 %Lindenhall`
+- **THEN** `GET /api/legal-links` of the instance returns `ensembleName` as `100 %Lindenhall`
+
+#### Scenario: Name of the ensemble not set
+- **WHEN** an operator leaves `services.adunata.ensemble.name` unset
+- **THEN** the unit of the service sets no `ADNT_ENSEMBLE_NAME`
+
+#### Scenario: Reference names a setting that the module lacks
+- **WHEN** a contributor adds a setting to the table of settings of the configuration reference and neither sets its variable in the module nor adds an exception with a reason
+- **THEN** the checks before a push fail with and without Nix, and the message names the variable
+
+### Requirement: Configuration file of the NixOS module
+The NixOS module SHALL have an option for the path of a configuration file. The service SHALL read the file even when only root may read it. A setting that the module passes from an option, including the default of an option, SHALL win over the same setting in the file. When a configuration file is named, the module SHALL refuse an option whose value is empty, because Adunata takes an empty variable as not set.
+
+#### Scenario: File that only root may read
+- **WHEN** an operator sets `services.adunata.configFile` to a file that belongs to root with mode `0600` and sets `imprint-url` in the table `legal`
+- **AND** leaves `services.adunata.legal.imprintUrl` unset
+- **THEN** Adunata starts and `GET /api/legal-links` returns that address as `imprintUrl`
+
+#### Scenario: Option and file set the same setting
+- **WHEN** the file sets `name` in the table `ensemble` and `services.adunata.ensemble.name` holds another name
+- **THEN** `GET /api/legal-links` returns the name from the option
+
+#### Scenario: Default of an option and the file
+- **WHEN** the file sets `listen-address` in the table `http` to `127.0.0.1:9000` and the operator leaves `services.adunata.http.listenAddress` at its default
+- **THEN** Adunata listens on `127.0.0.1:8080`
+
+#### Scenario: Empty option next to a file
+- **WHEN** an operator sets `services.adunata.configFile` and sets `services.adunata.http.trustedProxies` to an empty list
+- **THEN** the evaluation of the configuration fails, and the message names `ADNT_HTTP_TRUSTED_PROXIES`
+
+#### Scenario: No file named
+- **WHEN** an operator leaves `services.adunata.configFile` unset
+- **THEN** the unit of the service sets no `ADNT_CONFIG_FILE` and loads no credential for it
+
+### Requirement: Retention periods of the NixOS module
+The options of the NixOS module for the retention periods SHALL have no default, so that the periods in the configuration file apply when the options are unset.
+
+#### Scenario: Retention periods in the file
+- **WHEN** the file sets `comment-days` in the table `retention` to `never` and the operator leaves `services.adunata.retention.commentDays` unset
+- **THEN** the unit of the service sets no `ADNT_RETENTION_COMMENT_DAYS`, and Adunata keeps the comments
+
+### Requirement: Documented backup
+The operating documentation SHALL describe how an operator backs up an instance for each supported installation method. It SHALL name the database, the settings and the secrets as the parts of a backup and say where each method keeps them. It SHALL say that a backup needs the same protection as the database.
+
+#### Scenario: Parts of a backup
+- **WHEN** an operator reads the guide for backup and restore
+- **THEN** it names the database, the settings and the secrets and says for NixOS, the container and the release binary where settings and secrets live
+
+#### Scenario: Back up a running instance
+- **WHEN** an operator runs the backup command of the guide for their installation method while Adunata runs
+- **THEN** they get one file with all data of the instance, which only their user can read, and Adunata keeps running
+
+#### Scenario: Backup over an existing file
+- **WHEN** an operator runs the backup command and a dump from an earlier backup exists that others can read
+- **THEN** only the operator's user can read the new dump, and the earlier dump stays as it is when the backup fails
+
+#### Scenario: Two backups at the same time
+- **WHEN** an operator runs the backup command while another run of it in the same directory has not finished
+- **THEN** each run writes to a file of its own, and `adunata.dump` always holds one complete backup
+
+#### Scenario: Confidential content
+- **WHEN** an operator reads what a backup holds
+- **THEN** the guide says that it holds personal data and the content of waiting mail with its personal links, and that it needs the same protection as the database
+
+### Requirement: Documented restore
+The operating documentation SHALL describe for each supported installation method how an operator restores a backup into an empty database. An instance of the release that wrote the backup SHALL start on the restored database and hold the data of the backup.
+
+#### Scenario: Start on a restored database
+- **WHEN** an operator restores a backup into an empty database as the guide describes and starts the release that wrote it
+- **THEN** the health endpoint reports ready, the instance holds the data of the backup and the database user of Adunata owns every restored table and schema of Adunata
+
+#### Scenario: Settings and secrets on a new host
+- **WHEN** an operator follows the restore in the guide on a new host
+- **THEN** the settings and secrets of the backup are in place before Adunata starts, and no later step overwrites them
+
+#### Scenario: Current database stays until the restore worked
+- **WHEN** an operator follows the restore in the guide on a host whose database still exists
+- **THEN** the old database stays under another name until the operator deletes it, and the guide says how to return to it and to the release that ran before, without deleting the restored one and without keeping settings that the operator changed only for the restore
+
+#### Scenario: Old database of an earlier restore is left
+- **WHEN** an operator follows the restore in the guide and a database with the name for the old database already exists
+- **THEN** the commands stop before they change a database, and the guide says to look at the data of the leftover database before deleting it
+
+#### Scenario: Effects of the time since the backup
+- **WHEN** an operator reads the restore in the guide
+- **THEN** it says before the step that starts the instance that links created after the backup no longer work and that Adunata deletes restored data whose retention period has ended
+
+#### Scenario: Release for a restore
+- **WHEN** an operator reads the restore in the guide
+- **THEN** it says that the release must be the one that wrote the backup or a newer one and that an older release exits with status 65 if the backup holds a migration that it does not know
+
+### Requirement: Waiting mail after a restore
+Adunata SHALL send mail that waited in the outbox at the time of the backup after a restore, even when it had sent that mail after the backup. The operating documentation SHALL say so.
+
+#### Scenario: Mail sent between backup and restore
+- **WHEN** a mail waits at the time of the backup, Adunata delivers it afterwards and an operator then restores the backup and starts the instance
+- **THEN** the mail server receives the mail a second time
+
+#### Scenario: Notice in the guide
+- **WHEN** an operator reads the restore in the guide
+- **THEN** it says before the step that starts the instance that waiting mail goes out again and how to keep it from the real recipients when they only try out a backup
+
+### Requirement: Update without a backup
+The operating documentation SHALL describe an update that needs no backup. It SHALL say what a failed migration leaves behind and link to the guide for backup and restore.
+
+#### Scenario: Read the section about updates
+- **WHEN** an operator reads the section about updates in the installation guide
+- **THEN** it neither asks for a backup nor recommends one, and it says that a failed migration leaves no partial change in the database and that the migrations before it stay applied
+
+#### Scenario: Older release after an update
+- **WHEN** an operator reads in that section how to go back to an older release
+- **THEN** it says that the older release does not start on the migrated database and links to the restore for an operator who has a backup
+
+### Requirement: SBOM of each artifact
+Each OCI image per architecture and each release archive SHALL have one SBOM in CycloneDX as JSON that the build of the artifact produces. It SHALL name Adunata with its version and list each third-party crate compiled into the server for the target of the build and each client package that `client/pnpm-lock.yaml` resolves for the client, including transitive and peer dependencies. Tools of the build, such as compilers and pnpm, SHALL NOT be listed.
+
+#### Scenario: Crates of the server
+- **WHEN** an operator reads the SBOM of an artifact
+- **THEN** it lists each third-party crate that `licenses.txt` of the same artifact names and that is compiled for the target of the build, with its version and package URL
+
+#### Scenario: Crate that is not compiled
+- **WHEN** `server/Cargo.lock` holds a crate that no enabled feature compiles for the target, such as `sqlx-mysql`
+- **THEN** the SBOM does not list it
+
+#### Scenario: Packages of the client
+- **WHEN** an operator compares the SBOM with the packages of the client in `client/pnpm-lock.yaml`
+- **THEN** the SBOM lists each of them with its version and package URL, and it does not list pnpm
+
+#### Scenario: Schema
+- **WHEN** the build produces an SBOM that violates the JSON schema of its CycloneDX version
+- **THEN** the checks of the build fail
+
+#### Scenario: Same input
+- **WHEN** the same commit is built twice for the same architecture
+- **THEN** both SBOMs are byte for byte the same
+
+### Requirement: Role of a client package in the SBOM
+The SBOM SHALL tell for each client package whether it is part of the bundle that browsers load. A package in the bundle SHALL have the scope `required` and every other package, which only build and test use or whose code the bundle leaves out, the scope `excluded`.
+
+#### Scenario: Package in the bundle
+- **WHEN** an operator looks up `react` in the SBOM
+- **THEN** its scope is `required`
+
+#### Scenario: Tool for build and test
+- **WHEN** an operator looks up `vitest` in the SBOM
+- **THEN** its scope is `excluded`
+
+#### Scenario: Development dependency that reaches the browser
+- **WHEN** a package is a development dependency but reaches the browser through the stylesheet, such as `tailwindcss`
+- **THEN** its scope is `required`
+
+#### Scenario: Runtime code of the bundler
+- **WHEN** the bundler adds runtime code of its own to the bundle, as `vite` and `rolldown` do
+- **THEN** the scope of its package is `required`
+
+### Requirement: System packages in the SBOM of the image
+The SBOM of an OCI image SHALL list each package from nixpkgs in the runtime closure of the image with its version. The SBOM of a release archive SHALL list none, because the distribution provides glibc and libgcc_s.
+
+#### Scenario: Read the SBOM of the image
+- **WHEN** an operator reads the SBOM of the image
+- **THEN** it lists the packages that have a directory with license texts in `/share/licenses`, such as glibc and the CA bundle
+
+#### Scenario: New package in the image
+- **WHEN** a package from nixpkgs enters the runtime closure of the image without an entry in its SBOM
+- **THEN** the checks of the build fail and name the package
+
+### Requirement: Places of the SBOM
+The release archive SHALL contain its SBOM as `sbom.cdx.json` next to `licenses.txt`, and the OCI image SHALL contain its own as `/share/licenses/sbom.cdx.json`. A release SHALL hold the SBOM of each archive as `adunata-<system>.cdx.json`, with the same bytes as the file in the archive.
+
+#### Scenario: SBOM of a downloaded archive
+- **WHEN** an operator downloads `adunata-x86_64-linux.tar.gz` and `adunata-x86_64-linux.cdx.json` of a release and unpacks the archive
+- **THEN** `sbom.cdx.json` from the archive equals the downloaded SBOM
+
+#### Scenario: SBOM of an image
+- **WHEN** an operator copies the license directory out of the OCI image as the operating guide describes
+- **THEN** it contains `sbom.cdx.json`
+
+### Requirement: Attestations of published artifacts
+For each commit that gets an index `sha-<commit>`, signed attestations SHALL exist for the build provenance and for the SBOM of both release archives and of both image manifests, bound to the digest of each artifact. They SHALL exist before the index does. The attested SBOM SHALL equal the SBOM inside the artifact.
+
+#### Scenario: Verify an archive
+- **WHEN** an operator verifies a release archive as the operating guide describes
+- **THEN** the verification succeeds and names the workflow of this repository that published the archive
+
+#### Scenario: Verify an image
+- **WHEN** an operator verifies the manifest of a version for their architecture as the operating guide describes
+- **THEN** the verification succeeds, although the index of the version is another one than the index of the commit
+
+#### Scenario: Replaced archive
+- **WHEN** someone replaces an archive and `SHA256SUMS` of a release and an operator verifies that archive
+- **THEN** the verification fails
+
+#### Scenario: Attestation fails
+- **WHEN** an attestation of a commit cannot be created
+- **THEN** the commit gets no index and `nightly` stays where it is
+
+### Requirement: Verified attestations before a release
+A release SHALL publish nothing until the build provenance and the SBOM of both archives and both image manifests are verified as attested by the workflow `publish` on `main` of this repository. A check of a tag without publishing SHALL verify them too.
+
+#### Scenario: Attestation missing
+- **WHEN** someone pushes a tag on a commit for which one of these attestations does not exist
+- **THEN** nothing is published and the release workflow names the artifact and the kind of attestation
+
+#### Scenario: Attested SBOM differs
+- **WHEN** the attested SBOM of an archive or an image differs from the SBOM inside it, or the SBOM file next to an archive differs from the SBOM in the archive
+- **THEN** nothing is published and the release workflow names the archive or the image
+
+#### Scenario: Check without publishing
+- **WHEN** a maintainer starts the release workflow by hand for a commit that meets every other condition of a release
+- **THEN** it verifies the same attestations and publishes nothing

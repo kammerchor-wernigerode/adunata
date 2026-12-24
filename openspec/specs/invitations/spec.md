@@ -65,7 +65,7 @@ The step "Check" SHALL name the count and the names of the chosen members per se
 - **THEN** the step "Check" shows "These are all active members who are not invited yet."
 
 ### Requirement: Browser history of the invitation steps
-Each step SHALL have its own entry in the browser history, and the Back key and a reload SHALL keep the step and every tick.
+Each step SHALL have its own entry in the browser history, and the Back key and a reload SHALL keep the step, every tick, the search and the view.
 
 #### Scenario: Back key keeps the ticks
 - **WHEN** an organizer with two ticks opens the step "Check" and presses the Back key of the browser
@@ -74,6 +74,18 @@ Each step SHALL have its own entry in the browser history, and the Back key and 
 #### Scenario: Reload keeps the step
 - **WHEN** an organizer reloads the page in the step "Check"
 - **THEN** the step "Check" shows with the same members
+
+#### Scenario: Reload keeps the choice
+- **WHEN** an organizer ticks two members, enters a search, switches the view to "Selected" and reloads the page in the step "Choice"
+- **THEN** the step "Choice" shows with both ticks, the search and the view "Selected"
+
+#### Scenario: New invitation starts empty
+- **WHEN** an organizer ticks a member, leaves the step "Choice" through "Cancel" and presses the button that opens the choice again
+- **THEN** the step "Choice" shows without a tick, and going back in the history to the first step "Choice" shows it with the tick
+
+#### Scenario: Back to a choice in the view "Selected"
+- **WHEN** an organizer ticks a member, switches the view to "Selected", leaves through "Cancel", opens the choice again and goes back in the history to the first step "Choice"
+- **THEN** the view "Selected" lists the ticked member and the text "Nobody is selected yet." does not show
 
 #### Scenario: Check without a tick
 - **WHEN** an organizer opens the address of the step "Check" without any tick
@@ -311,19 +323,26 @@ The reminder mail SHALL be written in the member's language. Its subject SHALL s
 - **THEN** the subject of the mail starts with `Reminder: Probenwochenende, `
 
 ### Requirement: Reminder mail
-The body of the reminder mail SHALL follow the invitation mail, with the head of a mail about a gathering, the new personal link as the button "Answer now", in German "Jetzt antworten", and the links to the privacy notice and the imprint when the operator configured them. In place of the request to answer it SHALL say that no answer has arrived yet, with the last day to answer when there is one, and that a reply to the mail does not reach Adunata.
+The body of the reminder mail SHALL follow the invitation mail, with the head of a mail about a gathering, the new personal link as the button "Answer now", in German "Jetzt antworten", and the links to the privacy notice and the imprint when the operator configured them. In place of the request to answer it SHALL say that no answer has arrived yet, with the last day to answer when there is one, and how to answer.
 
 #### Scenario: Reminder content
 - **WHEN** Adunata reminds a member and the operator configured a privacy notice and an imprint
 - **THEN** the mail says that no answer has arrived yet and contains the title, location, span, the new personal link and both legal links
 
-#### Scenario: Reply by mail
-- **WHEN** Adunata reminds a member whose language is German and the operator set no name of the ensemble
-- **THEN** the HTML part holds "Answer with the button. A reply to this mail does not reach Adunata.", in German "Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an." and the plain text part holds "Answer through the link. A reply to this mail does not reach Adunata.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
-
 #### Scenario: Reminder without a deadline
 - **WHEN** Adunata reminds a member whose language is German for a gathering without a deadline
 - **THEN** the sentence after the greeting reads "we have no answer from you yet.", in German "von dir ist noch keine Antwort eingegangen."
+
+### Requirement: Reply lines of the reminder mail
+When the operator set neither the name of the ensemble nor a contact mail address, the reminder mail SHALL say that a reply to the mail does not reach Adunata. With a contact mail address, its reply lines SHALL follow the requirement on the reply lines with a contact mail address in the capability `mail-delivery`.
+
+#### Scenario: Reply by mail
+- **WHEN** Adunata reminds a member whose language is German and the operator set neither the name of the ensemble nor a contact mail address
+- **THEN** the HTML part holds "Answer with the button. A reply to this mail does not reach Adunata.", in German "Antworte über den Button. Eine Antwort auf diese Mail kommt bei Adunata nicht an." and the plain text part holds "Answer through the link. A reply to this mail does not reach Adunata.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
+
+#### Scenario: Reply by mail with a contact mail address
+- **WHEN** Adunata reminds a member and the operator set a contact mail address
+- **THEN** the HTML part holds "Answer with the button.", in German "Antworte über den Button.", the plain text part holds "Answer through the link.", in German "Antworte über den Link.", and neither part holds "A reply to this mail", in German "Eine Antwort auf diese Mail"
 
 ### Requirement: Project in the head of the reminder mail
 For a gathering in one or more projects its head SHALL show "Part of {names}", in German "Teil von {names}", in both parts as the invitation mail does.
@@ -335,10 +354,10 @@ For a gathering in one or more projects its head SHALL show "Part of {names}", i
 - **AND** a member whose language is German gets the German texts instead: the place line "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", the full date "Friday, March 12 to Sunday, March 14, 2027", in German "Freitag, 12. bis Sonntag, 14. März 2027", the fourth line "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027", and the greeting after the empty line "Hello Mehmet,", in German "Hallo Mehmet,", and the HTML part shows "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
 
 ### Requirement: Reminder mail with the name of the ensemble
-When the operator set the name of the ensemble, the reply lines of the reminder mail SHALL follow the requirement on the reply lines of the reminder with the name in the capability `mail-delivery`.
+When the operator set the name of the ensemble and no contact mail address, the reply lines of the reminder mail SHALL follow the requirement on the reply lines of the reminder with the name in the capability `mail-delivery`.
 
 #### Scenario: Reply by mail with the name
-- **WHEN** Adunata reminds a member and the operator set the name of the ensemble
+- **WHEN** Adunata reminds a member and the operator set the name of the ensemble and no contact mail address
 - **THEN** the reply lines of the reminder hold no "Adunata"
 
 ### Requirement: Reminders end at the deadline
@@ -607,3 +626,52 @@ The address `/gatherings/<id>/invite`, with or without the step "Check", SHALL o
 #### Scenario: Gathering without a project
 - **WHEN** an organizer opens `/gatherings/<id>/invite` for an upcoming gathering without a project
 - **THEN** the step "Choice" opens
+
+### Requirement: Invitation to a gathering names its members
+`POST /api/gatherings/{id}/invitations` SHALL name at least one member in `memberIds`. Adunata SHALL refuse a request without `memberIds` or with an empty list with status 422 and the code `required` on the field `memberIds`, whichever gathering it addresses, and SHALL create no invitation and queue no mail. A request without a valid organizer session SHALL still get status 401.
+
+#### Scenario: Request without members
+- **WHEN** an organizer sends `POST /api/gatherings/{id}/invitations` with the body `{}` for an open gathering while two active members are not invited
+- **THEN** Adunata answers with status 422 and `{"errors":[{"field":"memberIds","code":"required"}]}`, creates no invitation and queues no mail
+
+#### Scenario: Request with an empty list
+- **WHEN** an organizer sends `POST /api/gatherings/{id}/invitations` with the body `{"memberIds":[]}` for an open gathering while two active members are not invited
+- **THEN** Adunata answers with status 422 and `{"errors":[{"field":"memberIds","code":"required"}]}`, creates no invitation and queues no mail
+
+### Requirement: Changes of the choice and the browser history
+In the step "Choice" a tick, an edit of the search, a switch of the view and an applied preselection SHALL take effect without a write to the browser history. Only the first change at an address that names the step "Check" without a tick SHALL write once, to turn the address into that of the step "Choice".
+
+#### Scenario: Many ticks in a row
+- **WHEN** an organizer ticks 150 members in a row in the step "Choice"
+- **THEN** all 150 members are ticked, the status line counts 150 selected members and the client has neither added nor replaced an entry of the history since the first tick
+
+#### Scenario: Search, view and preselection
+- **WHEN** an organizer edits the search, switches the view to "Selected" and back and applies a preselection in the step "Choice"
+- **THEN** each change shows and the client has neither added nor replaced an entry of the history
+
+#### Scenario: First tick at the address of the step "Check"
+- **WHEN** an organizer opens the address of the step "Check" without any tick and ticks two members one after the other
+- **THEN** the page stays on the step "Choice" with both ticks, the address no longer names the step "Check" and the client replaced one entry of the history
+
+### Requirement: Empty list of the step "Choice"
+When the step "Choice" has no active member to list, it SHALL show "No active members yet.", in German "Noch keine aktiven Mitglieder.", in place of the rows, whatever the search and the view are. Otherwise, when the view "Selected" holds nobody, it SHALL show "Nobody is selected yet.", in German "Noch niemand ausgewählt.", in place of the rows, whatever the search is. Both SHALL be plain text without a button.
+
+#### Scenario: No active member
+- **WHEN** an organizer opens the step "Choice" while no member is active
+- **THEN** the place of the rows shows "No active members yet." without a button
+
+#### Scenario: Nobody selected
+- **WHEN** an organizer without a tick switches the view to "Selected"
+- **THEN** the place of the rows shows "Nobody is selected yet." without a button
+
+#### Scenario: Nobody selected with a search
+- **WHEN** an organizer without a tick enters "xyz" in the search and switches the view to "Selected"
+- **THEN** the place of the rows shows "Nobody is selected yet." and neither the text about the search nor "Reset search"
+
+#### Scenario: Search without a hit
+- **WHEN** an organizer enters "xyz" in the search of the view "All" and no active member matches
+- **THEN** the place of the rows shows "No member matches the search “xyz”." with the button "Reset search"
+
+#### Scenario: Last tick removed in the view "Selected"
+- **WHEN** an organizer with one ticked member removes that tick in the view "Selected"
+- **THEN** the row of the member stays without a tick and the text "Nobody is selected yet." does not show

@@ -30,7 +30,7 @@ See proposal.md for the motivation.
 
 The document lists `memberIds` of `InvitationRequest` as required with at least one item. When reading a request, a missing list counts as an empty one, so one check answers both cases with the same field error. A plain required field would let the framework answer a missing list with status 422 and a text instead of a field error. A `memberIds` of `null` or of another type is malformed JSON for this type. The framework refuses it with status 422 as on every other route.
 
-No record. The concept [validation and error handling](../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling) in section 8 already covers it and stays unchanged.
+No record. The concept [validation and error handling](../../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling) in section 8 already covers it and stays unchanged.
 
 ### The adapter refuses, and the use cases take a plain list
 

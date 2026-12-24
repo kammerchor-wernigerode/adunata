@@ -51,7 +51,7 @@ Adunata takes an empty variable as not set, so an option with an empty value, su
 
 Leaving a variable out when its option has the default value was the alternative. It would make a value in the file win or lose depending on whether the operator wrote down the default, and it would change what the module does today.
 
-This needs no record, because [ADR 0014](../../../docs/decisions/0014-optional-configuration-file-in-toml.md) and the section on configuration in section 8 already hold the order of the sources, and this changes neither.
+This needs no record, because [ADR 0014](../../../../docs/decisions/0014-optional-configuration-file-in-toml.md) and the section on configuration in section 8 already hold the order of the sources, and this changes neither.
 
 ### Four settings stay without an option
 
@@ -81,7 +81,7 @@ The check is tooling, so it needs neither a record nor a place in the architectu
 
 ### Architecture documentation
 
-Only section 7 changes. The row for NixOS in [`docs/arc42/07-deployment-view.md`](../../../docs/arc42/07-deployment-view.md) says that passwords and an optional configuration file arrive as systemd credentials.
+Only section 7 changes. The row for NixOS in [`docs/arc42/07-deployment-view.md`](../../../../docs/arc42/07-deployment-view.md) says that passwords and an optional configuration file arrive as systemd credentials.
 
 ## Risks / Trade-offs
 
