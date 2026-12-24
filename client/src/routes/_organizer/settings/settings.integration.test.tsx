@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getCurrentSessionMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getListMembersMockHandler, getListSectionsMockHandler } from '@/api/generated/api.msw'
 import type { FieldError, InstanceSettings, Member, Setting, SettingChanges } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
@@ -52,7 +52,7 @@ function instance({ stored = {}, locked = {}, mailPasswordSet = true, refusals =
   })
   server.use(
     getCurrentSessionMockHandler(ada),
-    http.get('*/api/legal-links', () => HttpResponse.json({ ensembleName: database['ensemble.name'] })),
+    http.get('*/api/legal-links', () => HttpResponse.json({ ensembleName: database['ensemble.name'], privacyUrl: database['legal.privacy-url'], imprintUrl: database['legal.imprint-url'] })),
     http.get('*/api/settings', () => HttpResponse.json(settings())),
     http.patch('*/api/settings', async ({ request }) => {
       const { changes } = (await request.json()) as SettingChanges
@@ -73,6 +73,11 @@ function instance({ stored = {}, locked = {}, mailPasswordSet = true, refusals =
 const field = (name: string) => screen.findByRole<HTMLInputElement>('textbox', { name })
 const checkbox = (name: string) => screen.findByRole<HTMLButtonElement>('checkbox', { name })
 const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+
+const footerAddresses = () =>
+  within(screen.getByRole('contentinfo'))
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href'))
 
 async function enter(name: string, value: string) {
   const input = await field(name)
@@ -187,6 +192,44 @@ describe('page "Settings"', () => {
     expect(await screen.findByText('The operator has set this value. It cannot be changed here.')).toBeTruthy()
   })
 
+  it('locks a field that the operator has set in the meantime and saves the other values', async () => {
+    const locked: Record<string, string> = {}
+    const requests = instance({ locked, refusals: [[{ field: 'contact.mail', code: 'locked' }]] })
+    renderApp('/settings')
+    await enter('Name of the ensemble', 'Vocal Ensemble')
+    await enter('Contact mail address', 'orga@example.org')
+    locked['contact.mail'] = 'operator@example.org'
+    await userEvent.click(save())
+    expect(await screen.findByText('The operator has set this value. It cannot be changed here.')).toBeTruthy()
+    const mail = await field('Contact mail address')
+    expect(mail.value).toBe('operator@example.org')
+    expect(mail.disabled).toBe(true)
+    await waitFor(() => expect(document.activeElement).toBe(save()))
+    await userEvent.click(save())
+    await saved()
+    expect(requests[1]).toEqual([{ key: 'ensemble.name', value: 'Vocal Ensemble' }])
+  })
+
+  it('marks "never" as invalid when the server refuses it', async () => {
+    instance({ refusals: [[{ field: 'retention.comment-days', code: 'invalid' }]] })
+    renderApp('/settings')
+    const never = await checkbox('Never delete comments')
+    await userEvent.click(never)
+    await userEvent.click(save())
+    await waitFor(() => expect(never.getAttribute('aria-invalid')).toBe('true'))
+    await waitFor(() => expect(document.activeElement).toBe(never))
+  })
+
+  it('drops the old privacy address from the footer when the imprint shared it', async () => {
+    const shared = 'https://example.org/legal'
+    instance({ stored: { 'legal.privacy-url': shared, 'legal.imprint-url': shared } })
+    renderApp('/settings')
+    await enter('Address of the privacy notice', 'https://example.org/privacy')
+    await userEvent.click(save())
+    await saved()
+    await waitFor(() => expect(footerAddresses()).toEqual(['https://example.org/privacy', shared]))
+  })
+
   it('sends no locked setting and drops the message of days that never replaces', async () => {
     const requests = instance({ stored: { 'retention.response-days': '90' }, locked: { 'ensemble.name': 'Vocal Ensemble', 'retention.comment-days': '30' } })
     renderApp('/settings')
@@ -277,6 +320,20 @@ describe('question before a shorter retention period', () => {
     await userEvent.click(save())
     await saved()
     await enter('Days until comments are deleted', '60')
+    await userEvent.click(save())
+    expect(await screen.findByRole('alertdialog')).toBeTruthy()
+  })
+
+  it('compares with the period that applies when the organizer comes back to the page', async () => {
+    instance({ stored: { 'retention.comment-days': '30' } })
+    server.use(getListMembersMockHandler([]), getListSectionsMockHandler([]))
+    const { router } = renderApp('/settings')
+    await field('Days until comments are deleted')
+    await act(() => router.navigate({ to: '/settings/sections' }))
+    instance({ stored: { 'retention.comment-days': '365' } })
+    await act(() => router.navigate({ to: '/settings' }))
+    expect((await field('Days until comments are deleted')).value).toBe('365')
+    await enter('Days until comments are deleted', '90')
     await userEvent.click(save())
     expect(await screen.findByRole('alertdialog')).toBeTruthy()
   })

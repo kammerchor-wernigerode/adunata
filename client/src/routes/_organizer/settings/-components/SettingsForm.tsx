@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, type BaseSyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
-import { changeSettings, getLegalLinksQueryKey, getReadSettingsQueryKey } from '@/api/generated/api'
+import { changeSettings, getLegalLinksQueryKey, getReadSettingsQueryKey, readSettings } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Setting } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
 import { QuestionDialog } from '@/components/QuestionDialog'
@@ -15,6 +15,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useTranslate } from '@/l10n/translate'
 import { orFallback } from '@/lib/succeeded'
+import { LockedText } from './LockedText'
 import { PeriodField } from './PeriodField'
 import { settingErrorMessage } from './settingErrorMessage'
 import { SettingField } from './SettingField'
@@ -78,6 +79,7 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
       return true
     }
     if (result?.status === 422) {
+      if (result.data.errors.some(({ code }) => code === 'locked')) await showLocks()
       report(result.data.errors)
       return true
     }
@@ -88,13 +90,26 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
     return false
   }
 
+  async function showLocks() {
+    const read = await orFallback(() => readSettings(), undefined)
+    if (read?.status !== 200) return
+    const locked = read.data.settings.filter(({ source }) => source === 'operator')
+    const values = valuesOf(locked)
+    setShown(shown.map((setting) => settingOf(locked, setting.key) ?? setting))
+    for (const { key } of locked) {
+      const name = nameOf(key)
+      if (name) form.setValue(name, values[name])
+      if (name && isPeriod(name)) form.setValue(`${name}Never`, values[`${name}Never`])
+    }
+  }
+
   function report(problems: ServerFieldError[]) {
     const refused = new Map(problems.map(({ field, code }) => [nameOf(field), code]))
     for (const [name, code] of refused) {
       if (name) form.setError(name, { type: 'server', message: settingErrorMessage(translate, name, code) })
       else setOutcome('failed')
     }
-    const first = (Object.keys(settingKeys) as SettingName[]).find((name) => refused.has(name))
+    const first = (Object.keys(settingKeys) as SettingName[]).find((name) => refused.has(name) && refused.get(name) !== 'locked')
     const target = first ? `${id}-${controlOf(first)}` : saveId
     focusAfterSave.focus(target)
     focusAfterQuestion.current = target
@@ -116,16 +131,16 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
         <Section endedByBar className="pb-4">
           <FieldGroup>
             <SettingField {...fieldOf('ensembleName')} label={translate('settings-ensemble-name')}>
-              {(control) => <Input {...control} autoComplete="off" {...form.register('ensembleName')} />}
+              {(control) => (control.disabled ? <LockedText {...control} {...form.register('ensembleName')} /> : <Input {...control} autoComplete="off" {...form.register('ensembleName')} />)}
             </SettingField>
             <SettingField {...fieldOf('contactMail')} label={translate('settings-contact-mail')}>
-              {(control) => <Input {...control} type="email" autoComplete="off" {...form.register('contactMail')} />}
+              {(control) => (control.disabled ? <LockedText {...control} {...form.register('contactMail')} /> : <Input {...control} type="email" autoComplete="off" {...form.register('contactMail')} />)}
             </SettingField>
             <SettingField {...fieldOf('privacyUrl')} label={translate('settings-privacy-url')}>
-              {(control) => <Input {...control} type="url" autoComplete="off" {...form.register('privacyUrl')} />}
+              {(control) => (control.disabled ? <LockedText {...control} {...form.register('privacyUrl')} /> : <Input {...control} type="url" autoComplete="off" {...form.register('privacyUrl')} />)}
             </SettingField>
             <SettingField {...fieldOf('imprintUrl')} label={translate('settings-imprint-url')}>
-              {(control) => <Input {...control} type="url" autoComplete="off" {...form.register('imprintUrl')} />}
+              {(control) => (control.disabled ? <LockedText {...control} {...form.register('imprintUrl')} /> : <Input {...control} type="url" autoComplete="off" {...form.register('imprintUrl')} />)}
             </SettingField>
             <SettingField
               {...fieldOf('defaultLanguage')}

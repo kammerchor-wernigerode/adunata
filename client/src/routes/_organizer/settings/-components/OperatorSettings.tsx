@@ -4,6 +4,7 @@ import { Section } from '@/components/Section'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
+import { LockedText } from './LockedText'
 import { settingOf } from './settingValues'
 
 const labels = {
@@ -17,6 +18,8 @@ const labels = {
   'smtp.username': 'settings-smtp-username',
 }
 
+const numbers = new Set(['mail.max-attempts', 'smtp.port'])
+
 export function OperatorSettings({ settings, mailPasswordSet }: InstanceSettings) {
   const id = useId()
   const translate = useTranslate()
@@ -29,7 +32,11 @@ export function OperatorSettings({ settings, mailPasswordSet }: InstanceSettings
         {Object.entries(labels).map(([key, label]) => (
           <Field key={key}>
             <FieldLabel htmlFor={`${id}-${key}`}>{translate(label)}</FieldLabel>
-            <Input id={`${id}-${key}`} disabled value={settingOf(settings, key)?.value ?? ''} />
+            {numbers.has(key) ? (
+              <Input id={`${id}-${key}`} className="max-w-20" disabled value={settingOf(settings, key)?.value ?? ''} />
+            ) : (
+              <LockedText id={`${id}-${key}`} value={settingOf(settings, key)?.value ?? ''} />
+            )}
           </Field>
         ))}
         <p>{translate(mailPasswordSet ? 'settings-password-set' : 'settings-password-not-set')}</p>

@@ -8,7 +8,10 @@ import { OperatorSettings } from './-components/OperatorSettings'
 import { SettingsForm } from './-components/SettingsForm'
 
 export const Route = createFileRoute('/_organizer/settings/')({
-  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getReadSettingsQueryOptions()),
+  loader: {
+    handler: ({ context: { queryClient } }) => queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: { staleTime: 0 } })),
+    staleReloadMode: 'blocking',
+  },
   staticData: { width: 'reading' },
   component: SettingsPage,
 })
