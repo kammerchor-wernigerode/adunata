@@ -43,5 +43,5 @@
 
 ## 6. NixOS module
 
-- [ ] 6.1 Give `localization.defaultLanguage` in `nix/module.nix` the default `null`, set its variable only when the option is set and let the descriptions of the seven options name the page and the command. Verify in `nix/test.nix` that a unit without these options sets none of the seven variables
-- [ ] 6.2 Update the paragraph on `services.adunata.configFile` in `docs/operating/installation.md`, which counts `default-language` among the keys without effect in the file, and verify the links
+- [x] 6.1 Give `localization.defaultLanguage` in `nix/module.nix` the default `null`, set its variable only when the option is set and let the descriptions of the seven options name the page and the command. Verify in `nix/test.nix` that a unit without these options sets none of the seven variables
+- [x] 6.2 Update the paragraph on `services.adunata.configFile` in `docs/operating/installation.md`, which counts `default-language` among the keys without effect in the file, and verify the links

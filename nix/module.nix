@@ -124,12 +124,14 @@ in
 
     localization = {
       defaultLanguage = lib.mkOption {
-        type = lib.types.enum [
-          "de"
-          "en"
-        ];
-        default = "en";
-        description = "Language of the first organizer and of members that grant-organizer creates.";
+        type = lib.types.nullOr (
+          lib.types.enum [
+            "de"
+            "en"
+          ]
+        );
+        default = null;
+        description = "Language of the first organizer and of members that grant-organizer creates. When null, the configuration file, the page Settings or adunata config can set it. Without a value it is en.";
       };
 
       timeZone = lib.mkOption {
@@ -143,13 +145,13 @@ in
       commentDays = lib.mkOption {
         type = lib.types.nullOr (lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]));
         default = null;
-        description = "Days after the last day of a gathering until Adunata clears the comments of its responses, or never. When null, the configuration file decides, and without a value there it is 30 days.";
+        description = "Days after the last day of a gathering until Adunata clears the comments of its responses, or never. When null, the configuration file, the page Settings or adunata config can set it. Without a value it is 30 days.";
       };
 
       responseDays = lib.mkOption {
         type = lib.types.nullOr (lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]));
         default = null;
-        description = "Days after the last day of a gathering until Adunata deletes its invitations and responses, or never. When null, the configuration file decides, and without a value there it is 365 days.";
+        description = "Days after the last day of a gathering until Adunata deletes its invitations and responses, or never. When null, the configuration file, the page Settings or adunata config can set it. Without a value it is 365 days.";
       };
     };
 
@@ -158,14 +160,14 @@ in
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "https://choir.example.org/privacy";
-        description = "Address of the privacy notice that every page and every invitation mail links.";
+        description = "Address of the privacy notice that every page and every invitation mail links. When null, the configuration file, the page Settings or adunata config can set it.";
       };
 
       imprintUrl = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "https://choir.example.org/imprint";
-        description = "Address of the imprint that every page and every invitation mail links.";
+        description = "Address of the imprint that every page and every invitation mail links. When null, the configuration file, the page Settings or adunata config can set it.";
       };
     };
 
@@ -173,14 +175,14 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "orga@example.org";
-      description = "Contact mail address of the instance. Answers to a mail of Adunata go to this address, and the page of an invalid personal link shows it publicly. Use one that only organizers read and no mailing list of the members, because an answer can quote a personal link, which works without a password. Adunata does not start with an address that has characters outside ASCII before the at sign.";
+      description = "Contact mail address of the instance. Answers to a mail of Adunata go to this address, and the page of an invalid personal link shows it publicly. Use one that only organizers read and no mailing list of the members, because an answer can quote a personal link, which works without a password. Adunata does not start with an address that has characters outside ASCII before the at sign. When null, the configuration file, the page Settings or adunata config can set it.";
     };
 
     ensemble.name = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "Vocal Ensemble Lindenhall";
-      description = "Name of the ensemble that pages and mails show in place of Adunata. It is public.";
+      description = "Name of the ensemble that pages and mails show in place of Adunata. It is public. When null, the configuration file, the page Settings or adunata config can set it.";
     };
 
     bootstrap = {
@@ -252,8 +254,10 @@ in
         ADNT_SMTP_ENCRYPTION = cfg.smtp.encryption;
         ADNT_MAIL_SENDER = cfg.mail.sender;
         ADNT_MAIL_MAX_ATTEMPTS = toString cfg.mail.maxAttempts;
-        ADNT_LOCALIZATION_DEFAULT_LANGUAGE = cfg.localization.defaultLanguage;
         ADNT_LOCALIZATION_TIME_ZONE = cfg.localization.timeZone;
+      }
+      // lib.optionalAttrs (cfg.localization.defaultLanguage != null) {
+        ADNT_LOCALIZATION_DEFAULT_LANGUAGE = cfg.localization.defaultLanguage;
       }
       // lib.optionalAttrs (cfg.retention.commentDays != null) {
         ADNT_RETENTION_COMMENT_DAYS = toString cfg.retention.commentDays;
