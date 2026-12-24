@@ -2016,6 +2016,25 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn ended_sessions_go_without_usable_settings() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        signed_in_organizer(&pool).await;
+        sqlx::query("UPDATE access.sessions SET expires_at = now() - interval '1 second'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let state = api::testing::state(pool.clone());
+        set(&pool, "retention.comment-days", Some("soon")).await;
+        delete_expired_data_once(&state).await;
+        let sessions: i64 = sqlx::query_scalar("SELECT count(*) FROM access.sessions")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(sessions, 0);
+    }
+
+    #[tokio::test]
     async fn open_a_valid_link() {
         let database = fresh_database().await;
         let pool = database.pool();

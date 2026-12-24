@@ -244,6 +244,9 @@ async fn delete_expired_data(state: api::AppState, interval: Duration) {
 }
 
 async fn delete_expired_data_once(state: &api::AppState) {
+    if let Err(error) = access::delete_expired(&state.pool).await {
+        tracing::error!(%error, "ended sessions and sign-in links could not be deleted");
+    }
     let retention = match state.current.refresh(&state.pool).await {
         Ok(changeable) => changeable.retention,
         Err(unusable) => {
@@ -258,9 +261,6 @@ async fn delete_expired_data_once(state: &api::AppState) {
         participation::delete_expired(&state.pool, &settings, retention, today).await
     {
         tracing::error!(%error, "expired personal data could not be deleted");
-    }
-    if let Err(error) = access::delete_expired(&state.pool).await {
-        tracing::error!(%error, "ended sessions and sign-in links could not be deleted");
     }
 }
 
