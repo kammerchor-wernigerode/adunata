@@ -123,8 +123,8 @@ impl<T: Texts> Letters<T> {
         let (reply_text, ask_html) = match kind {
             InvitationMailKind::Invitation => (String::new(), paragraph("0 0 20px", &request)),
             InvitationMailKind::Reminder => {
-                let by_link = text(&self.ensemble_variant("reminder-mail-reply-link"));
-                let by_button = text(&self.ensemble_variant("reminder-mail-reply-button"));
+                let by_link = text(&self.reply_variant("reminder-mail-reply-link"));
+                let by_button = text(&self.reply_variant("reminder-mail-reply-button"));
                 let ask = paragraph("0 0 12px", &request) + &paragraph("0 0 20px", &by_button);
                 (format!("{by_link}\n\n"), ask)
             }

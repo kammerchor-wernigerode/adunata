@@ -88,7 +88,11 @@ impl fmt::Display for DeliveryFailure {
 }
 
 pub trait Mailer: Sync {
-    fn send(&self, letter: &Letter) -> impl Future<Output = Result<(), DeliveryFailure>> + Send;
+    fn send(
+        &self,
+        identifier: &str,
+        letter: &Letter,
+    ) -> impl Future<Output = Result<(), DeliveryFailure>> + Send;
 }
 
 pub trait Clock<C>: Sync {

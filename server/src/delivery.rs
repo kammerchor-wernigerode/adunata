@@ -6,7 +6,7 @@ use roster_adapters::Database;
 use sqlx::PgPool;
 use use_case::Failure;
 
-use crate::configuration::{Encryption, Smtp};
+use crate::configuration::{Encryption, Smtp, ascii_address};
 
 const BATCH_SIZE: usize = 10;
 
@@ -20,11 +20,13 @@ impl Delivery {
         smtp: &Smtp,
         sender: Mailbox,
         max_attempts: u32,
+        reply_to: Option<lettre::Address>,
         confine_to: Option<lettre::Address>,
     ) -> Result<Self, lettre::transport::smtp::Error> {
         let mailer = SmtpMailer {
             transport: delivery_adapters::transport(&server_of(smtp))?,
             sender,
+            reply_to: reply_to.and_then(|address| ascii_address(&address)),
             confine_to,
             time_limit: delivery_adapters::TIME_LIMIT,
         };
@@ -113,16 +115,17 @@ pub mod testing {
     }
 
     pub fn delivery(port: u16) -> Delivery {
-        delivery_with(port, Encryption::None, None)
+        delivery_with(port, Encryption::None, None, None)
     }
 
     pub fn delivery_with(
         port: u16,
         encryption: Encryption,
+        reply_to: Option<lettre::Address>,
         confine_to: Option<lettre::Address>,
     ) -> Delivery {
         let sender = "Adunata <adunata@example.org>".parse().unwrap();
-        Delivery::new(&smtp(port, encryption), sender, 3, confine_to).unwrap()
+        Delivery::new(&smtp(port, encryption), sender, 3, reply_to, confine_to).unwrap()
     }
 
     pub fn unique_token() -> String {
@@ -272,7 +275,7 @@ mod tests {
         fn confined_delivery() -> Delivery {
             let redirect = "test@example.org".parse().unwrap();
             let port = setting_port("ADNT_SMTP_PORT");
-            delivery_with(port, Encryption::None, Some(redirect))
+            delivery_with(port, Encryption::None, None, Some(redirect))
         }
 
         async fn recipient_at(pool: &PgPool, address: &str) -> Recipient {
@@ -608,6 +611,141 @@ mod tests {
             assert!(mailpit_headers(&token).await.get("X-Original-To").is_none());
         }
 
+        #[tokio::test]
+        async fn answers_go_to_the_contact_mail_address() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_test_mail(&pool, &token).await;
+            let contact = "orga@example.org".parse().unwrap();
+            let port = setting_port("ADNT_SMTP_PORT");
+            let answered = delivery_with(port, Encryption::None, Some(contact), None);
+            deliver_due(&pool, &answered).await.unwrap();
+            let headers = mailpit_headers(&token).await;
+            assert_eq!(headers["Reply-To"], serde_json::json!(["orga@example.org"]));
+            assert_eq!(
+                mailpit_message(&token).await["From"]["Address"],
+                "adunata@example.org"
+            );
+        }
+
+        #[tokio::test]
+        async fn international_domain_of_the_contact_mail_address_is_sent_in_ascii() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_test_mail(&pool, &token).await;
+            let contact = "orga@bücher.example".parse().unwrap();
+            let port = setting_port("ADNT_SMTP_PORT");
+            let answered = delivery_with(port, Encryption::None, Some(contact), None);
+            deliver_due(&pool, &answered).await.unwrap();
+            assert_eq!(
+                mailpit_headers(&token).await["Reply-To"],
+                serde_json::json!(["orga@xn--bcher-kva.example"])
+            );
+        }
+
+        #[tokio::test]
+        async fn answers_to_confined_mail_go_to_the_contact_mail_address() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_member_mail(&pool, &token).await;
+            let contact = "orga@example.org".parse().unwrap();
+            let redirect = "test@example.org".parse().unwrap();
+            let port = setting_port("ADNT_SMTP_PORT");
+            let confined = delivery_with(port, Encryption::None, Some(contact), Some(redirect));
+            deliver_due(&pool, &confined).await.unwrap();
+            let headers = mailpit_headers(&token).await;
+            assert_eq!(headers["To"], serde_json::json!(["test@example.org"]));
+            assert_eq!(headers["Reply-To"], serde_json::json!(["orga@example.org"]));
+            assert_eq!(
+                headers["X-Original-To"],
+                serde_json::json!(["ada@example.org"])
+            );
+        }
+
+        #[tokio::test]
+        async fn mail_without_a_contact_mail_address_has_no_reply_to() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_test_mail(&pool, &token).await;
+            deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
+                .await
+                .unwrap();
+            assert!(mailpit_headers(&token).await.get("Reply-To").is_none());
+        }
+
+        async fn message_ids(token: &str) -> Vec<String> {
+            let port = setting_port("MAILPIT_UI_PORT");
+            let search = mailpit_get(port, &format!("/api/v1/search?query={token}")).await;
+            let mut ids = Vec::new();
+            for found in search["messages"].as_array().unwrap() {
+                let id = found["ID"].as_str().unwrap();
+                let raw = mailpit_raw(port, &format!("/api/v1/message/{id}/raw")).await;
+                let raw = String::from_utf8(raw).unwrap();
+                let (headers, _) = raw.split_once("\r\n\r\n").unwrap();
+                ids.extend(headers.lines().filter_map(|line| {
+                    let (name, value) = line.split_once(": ")?;
+                    name.eq_ignore_ascii_case("Message-ID")
+                        .then(|| value.to_owned())
+                }));
+            }
+            ids
+        }
+
+        #[tokio::test]
+        async fn mails_of_one_transaction_have_message_ids_of_their_own() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            let recipient = recipient_at(&pool, "organizer@example.org").await;
+            let mut transaction = pool.begin().await.unwrap();
+            for subject in ["First", "Second"] {
+                let mail = NewMessage {
+                    recipient: recipient.clone(),
+                    reference: None,
+                    preheader: "Preheader".to_owned(),
+                    subject: format!("{subject} {token}"),
+                    text: format!("Plain {token}"),
+                    html: format!("<p>Rich {token}</p>"),
+                    language: "en".to_owned(),
+                    calendar: None,
+                };
+                queue(&mut transaction, &mail).await.unwrap();
+            }
+            transaction.commit().await.unwrap();
+            deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
+                .await
+                .unwrap();
+            let ids = message_ids(&token).await;
+            assert_eq!(ids.len(), 2, "{ids:?}");
+            assert_ne!(ids[0], ids[1]);
+            for id in ids {
+                assert!(id.starts_with('<') && id.ends_with("@example.org>"), "{id}");
+            }
+        }
+
+        #[tokio::test]
+        async fn mail_sent_a_second_time_keeps_its_message_id() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_test_mail(&pool, &token).await;
+            let mailpit = delivery(setting_port("ADNT_SMTP_PORT"));
+            deliver_due(&pool, &mailpit).await.unwrap();
+            sqlx::query("UPDATE delivery.messages SET sent_at = NULL, next_attempt_at = now(), recipient = 'organizer@example.org', subject = $1, text_body = $1, html_body = $1")
+                .bind(format!("Response {token}"))
+                .execute(&pool)
+                .await
+                .unwrap();
+            deliver_due(&pool, &mailpit).await.unwrap();
+            let ids = message_ids(&token).await;
+            assert_eq!(ids.len(), 2, "{ids:?}");
+            assert_eq!(ids[0], ids[1]);
+        }
+
         async fn mailpit_count(token: &str) -> u64 {
             let port = setting_port("MAILPIT_UI_PORT");
             let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
@@ -742,7 +880,7 @@ mod tests {
             let token = unique_token();
             enqueue_test_mail(&pool, &token).await;
             let port = setting_port("ADNT_SMTP_PORT");
-            let encrypted = delivery_with(port, Encryption::StartTls, None);
+            let encrypted = delivery_with(port, Encryption::StartTls, None, None);
             let logs = captured_logs();
             deliver_due(&pool, &encrypted).await.unwrap();
             assert_eq!(state(&pool).await, (1, false, false));

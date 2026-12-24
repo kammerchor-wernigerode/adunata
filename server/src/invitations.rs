@@ -170,7 +170,7 @@ mod tests {
         let mail = invitation_mail(&member, &gathering, &named(), MailKind::Reminder);
         assert!(
             mail.html
-                .contains("Antworte über den Knopf. Eine Antwort auf diese Mail kommt nicht an."),
+                .contains("Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an."),
             "{}",
             mail.html
         );
@@ -181,6 +181,38 @@ mod tests {
             mail.text
         );
         assert!(!mail.html.contains("Adunata") && !mail.text.contains("Adunata"));
+    }
+
+    #[test]
+    fn reminder_with_a_contact_mail_address() {
+        let (mut member, gathering) = sample();
+        for (language, by_button, by_link, sentence) in [
+            (
+                "de",
+                "Antworte über den Button.</p>",
+                "Antworte über den Link.\n\n",
+                "Eine Antwort auf diese Mail",
+            ),
+            (
+                "en",
+                "Answer with the button.</p>",
+                "Answer through the link.\n\n",
+                "A reply to this mail",
+            ),
+        ] {
+            language.clone_into(&mut member.language);
+            for settings in [api::testing::settings(), named()] {
+                let settings = Settings {
+                    contact_mail: Some("orga@example.org".parse().unwrap()),
+                    ..settings
+                };
+                let mail = invitation_mail(&member, &gathering, &settings, MailKind::Reminder);
+                assert!(mail.html.contains(by_button), "{}", mail.html);
+                assert!(mail.text.contains(by_link), "{}", mail.text);
+                assert!(!mail.html.contains(sentence), "{}", mail.html);
+                assert!(!mail.text.contains(sentence), "{}", mail.text);
+            }
+        }
     }
 
     #[test]
@@ -1043,7 +1075,7 @@ mod tests {
         let mail = invitation(&member, &gathering, MailKind::Reminder);
         assert!(
             mail.html.contains(
-                "Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
+                "Antworte über den Button. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
             ),
             "{}",
             mail.html

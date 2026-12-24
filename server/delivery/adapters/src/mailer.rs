@@ -45,13 +45,14 @@ pub fn transport(server: &SmtpServer) -> Result<SmtpTransport, Error> {
 pub struct SmtpMailer {
     pub transport: SmtpTransport,
     pub sender: Mailbox,
+    pub reply_to: Option<Address>,
     pub confine_to: Option<Address>,
     pub time_limit: Duration,
 }
 
 impl Mailer for SmtpMailer {
-    async fn send(&self, letter: &Letter) -> Result<(), DeliveryFailure> {
-        let message = self.message(letter)?;
+    async fn send(&self, identifier: &str, letter: &Letter) -> Result<(), DeliveryFailure> {
+        let message = self.message(identifier, letter)?;
         match tokio::time::timeout(self.time_limit, self.transport.send(message)).await {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(error)) => Err(DeliveryFailure(failure_kind(&error))),
@@ -61,12 +62,18 @@ impl Mailer for SmtpMailer {
 }
 
 impl SmtpMailer {
-    fn message(&self, letter: &Letter) -> Result<Message, DeliveryFailure> {
+    fn message(&self, identifier: &str, letter: &Letter) -> Result<Message, DeliveryFailure> {
         let address: Address = letter
             .address
             .parse()
             .map_err(|_| DeliveryFailure("invalid recipient".to_owned()))?;
-        let builder = Message::builder().from(self.sender.clone());
+        let builder = Message::builder()
+            .from(self.sender.clone())
+            .raw_header(self.message_id(identifier));
+        let builder = match &self.reply_to {
+            Some(contact) => builder.reply_to(Mailbox::new(None, contact.clone())),
+            None => builder,
+        };
         let builder = match &self.confine_to {
             Some(redirect) => {
                 builder
@@ -82,6 +89,15 @@ impl SmtpMailer {
             .subject(&letter.subject)
             .multipart(body(letter))
             .map_err(|_| DeliveryFailure("invalid message".to_owned()))
+    }
+
+    fn message_id(&self, identifier: &str) -> HeaderValue {
+        let id = format!("<{identifier}@{}>", self.sender.email.domain());
+        HeaderValue::dangerous_new_pre_encoded(
+            HeaderName::new_from_ascii_str("Message-ID"),
+            id.clone(),
+            id,
+        )
     }
 }
 
@@ -140,6 +156,31 @@ mod tests {
         fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
             Some(&self.0)
         }
+    }
+
+    #[test]
+    fn an_international_domain_stays_readable_in_the_message_id() {
+        let mailer = SmtpMailer {
+            transport: SmtpTransport::builder_dangerous("localhost").build(),
+            sender: "Adunata <adunata@bücher.example>".parse().unwrap(),
+            reply_to: None,
+            confine_to: None,
+            time_limit: TIME_LIMIT,
+        };
+        let letter = Letter {
+            address: "anna@example.org".to_owned(),
+            name: None,
+            subject: "Subject".to_owned(),
+            text: "Text".to_owned(),
+            html: "HTML".to_owned(),
+            calendar: None,
+        };
+        let sent = mailer.message("7.42", &letter).unwrap().formatted();
+        let sent = String::from_utf8(sent).unwrap();
+        assert!(
+            sent.contains("Message-ID: <7.42@bücher.example>\r\n"),
+            "{sent}"
+        );
     }
 
     #[test]
