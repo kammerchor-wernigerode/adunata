@@ -70,6 +70,13 @@ A value for the database SHALL pass the same check as the same value in the envi
 - **WHEN** an operator runs `adunata config legal.privacy-url` with `https://example.org/privacy` followed by a tab as the value
 - **THEN** the command refuses the value and the database is unchanged
 
+### Requirement: Longest values
+Whichever source sets it, Adunata SHALL refuse an address of a page with more than 2000 characters and a number of days with more than 10 digits.
+
+#### Scenario: Address that is too long
+- **WHEN** an organizer sends a privacy address of 2001 characters
+- **THEN** the server answers with status 422, names the field `legal.privacy-url` with the code `tooLong` and stores nothing
+
 ### Requirement: Invalid value in the database
 When a changeable setting applies from the database and its stored value fails the check, `serve` and `grant-organizer` SHALL exit with status 65. The log SHALL name the setting and the database as its source but not the value. An invalid stored value of a locked setting SHALL have no effect.
 
@@ -111,6 +118,10 @@ When a running server cannot read the settings from the database, it SHALL answe
 - **WHEN** the database stops answering after the server read a privacy address from it
 - **THEN** `GET /api/legal-links` still returns that address
 
+#### Scenario: Database lost right after a save
+- **WHEN** an organizer saves a privacy address and the database stops answering before the next request
+- **THEN** `GET /api/legal-links` returns the saved address
+
 ### Requirement: Access to the settings
 Only an organizer SHALL be able to read or change the settings through the API. Every organizer SHALL be able to change every changeable setting that is not locked.
 
@@ -139,6 +150,17 @@ A change through the API SHALL touch only the settings it names and SHALL store 
 #### Scenario: Default stays a default
 - **WHEN** an organizer saves a new name while no source sets a retention period
 - **THEN** the database holds the name and no retention period
+
+### Requirement: Confirmation of a shorter period
+A change through the API that shortens a retention period SHALL say for that period that the organizer confirmed the earlier deletion. Without it the server SHALL answer with status 422, name the setting with the code `unconfirmed` and store nothing of the change. It SHALL compare with the period that applies at the moment of the save, also when another save runs at the same time. The command SHALL need no confirmation.
+
+#### Scenario: Period made longer in the meantime
+- **WHEN** an organizer opens the page while 30 days apply for the comments, another one saves 365 and the first one then sends 90 without a confirmation
+- **THEN** the server answers with status 422 and 365 days still apply
+
+#### Scenario: Confirmation of another period
+- **WHEN** a change shortens both periods and confirms only the one of the comments
+- **THEN** the server names `retention.response-days` with the code `unconfirmed` and stores neither period
 
 ### Requirement: Log entry for each action on the settings
 For each read or change of the settings by an organizer, Adunata SHALL write one log entry that names the action and the status of its answer. The entry SHALL contain no value of a setting. A technical error SHALL store nothing, SHALL answer with status 500 and a unique identifier, and SHALL put that identifier into the log.
@@ -190,8 +212,15 @@ Each retention period SHALL have a field for a whole number of days and a checkb
 - **WHEN** an organizer ticks "Never delete comments" and saves
 - **THEN** the database holds `never` for `retention.comment-days`
 
+### Requirement: Comments and their responses
+The checkbox "Never delete comments" SHALL have the description "Deleting a response always deletes its comment too.", in German "Mit einer Rückmeldung wird immer auch ihr Kommentar gelöscht."
+
+#### Scenario: Comments kept longer than responses
+- **WHEN** an organizer opens the page while no operator locks the period of the comments
+- **THEN** the checkbox "Never delete comments" has that description
+
 ### Requirement: Check in the client
-The form SHALL check each changed value before it sends anything. It SHALL refuse a name of more than 60 characters or with a control character, an address of a page that is no absolute HTTP or HTTPS URL, an incomplete mail address or one with characters outside ASCII before the at sign, and a period that is no whole number from 0 to 4294967295. It SHALL show an error at each refused field and put the focus on the first one.
+The form SHALL check each changed value before it sends anything. It SHALL refuse a value with a control character, a name of more than 60 characters, an address of a page that is no absolute HTTP or HTTPS URL or has more than 2000 characters, an incomplete mail address or one with characters outside ASCII before the at sign, and a period that is no whole number from 0 to 4294967295. It SHALL show an error at each refused field and put the focus on the first one.
 
 #### Scenario: Two invalid fields
 - **WHEN** an organizer enters `example.org/imprint` as the imprint address and `1.5` as the days of the comments and presses "Save", in German "Speichern"
@@ -216,14 +245,21 @@ After a save the form SHALL stay open, show the values that the server reports a
 - **THEN** the page says "Saved." and the header shows "Vocal Ensemble Lindenhall"
 
 ### Requirement: Text of the question about a shorter period
-The question about a shorter retention period SHALL have the title "Delete data earlier?", in German "Daten früher löschen?", and the description "Adunata then deletes data of past gatherings earlier. Deleted data does not come back.", in German "Adunata löscht Daten vergangener Treffen dann früher. Gelöschte Daten kommen nicht zurück." Its confirming button SHALL read "Save", in German "Speichern".
+The question about a shorter retention period SHALL have the title "Delete data earlier?", in German "Daten früher löschen?", and a description that names the data. When only the period of the comments gets shorter, it SHALL read "Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.", in German "Adunata löscht Kommentare zu vergangenen Treffen dann früher. Gelöschte Daten kommen nicht zurück." Its confirming button SHALL read "Save", in German "Speichern".
 
 #### Scenario: Open question
-- **WHEN** an organizer with an English interface shortens a period and presses "Save"
+- **WHEN** an organizer with an English interface shortens the period of the comments and presses "Save"
 - **THEN** a dialog with the role `alertdialog` shows this title, this description and the buttons "Back" and "Save"
 
+### Requirement: Question about the responses
+When the period of the responses gets shorter, alone or with the one of the comments, the description SHALL read "Adunata then deletes invitations, responses and comments of past gatherings earlier, and also line-ups, links and mails of past projects. Deleted data does not come back.", in German "Adunata löscht Einladungen, Rückmeldungen und Kommentare vergangener Treffen dann früher, ebenso Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück."
+
+#### Scenario: Data of projects
+- **WHEN** an organizer shortens both periods and presses "Save"
+- **THEN** the question names the line-ups, links and mails of past projects
+
 ### Requirement: Question before a shorter retention period
-A press on "Save" that shortens a retention period SHALL send nothing and SHALL open that question. Only its confirming button SHALL save. In everything else the question SHALL follow the requirements of the capability user-interface for a question before a destructive action.
+A press on "Save" that shortens a retention period the page shows SHALL send nothing and SHALL open that question. Only its confirming button SHALL save. In everything else the question SHALL follow the requirements of the capability user-interface for a question before a destructive action.
 
 #### Scenario: Fewer days
 - **WHEN** 90 days apply for the comments and an organizer enters 30 and presses "Save"
@@ -248,6 +284,13 @@ A press on "Save" that shortens a retention period SHALL send nothing and SHALL 
 #### Scenario: Refusal after the confirmation
 - **WHEN** the organizer confirms the question and the server refuses a value with status 422
 - **THEN** the question closes, the error stands at its field and that field has the focus
+
+### Requirement: Question after a change in the meantime
+When the server answers that a period is not confirmed, the page SHALL read the periods again and SHALL ask with the sentence "The period has changed in the meantime.", in German "Die Frist hat sich inzwischen geändert.", also when the question is already open.
+
+#### Scenario: Longer than the page shows
+- **WHEN** the page shows 30 days for the comments, another organizer has saved 365 since and the organizer enters 90 and presses "Save"
+- **THEN** nothing is stored and the question opens with "The period has changed in the meantime."
 
 ### Requirement: Command that reads a setting
 `adunata config <table>.<key>` SHALL print the value that applies, and nothing else, as one line to standard output and exit with 0. It SHALL accept every setting of the configuration reference. For a setting that no source sets and that has no default, it SHALL print nothing and exit with 0.
@@ -275,7 +318,7 @@ A press on "Save" that shortens a retention period SHALL send nothing and SHALL 
 - **THEN** the list holds the lines `smtp.host`, `mail.example.org`, `environment` and `retention.comment-days`, `90`, `database` and `smtp.port`, `587`, `default`, each with tabs between the three parts
 
 ### Requirement: One line for each printed setting
-The command SHALL print a control character in a value, such as a line break, as a space, both in the list and when it reads a single setting. So each setting takes at most one line.
+The command SHALL print a control character in a value, such as a line break, as a space, both in the list and when it reads a single setting. It SHALL leave out line breaks at the end of a value. So each setting takes at most one line.
 
 #### Scenario: Value of several lines
 - **WHEN** the environment sets `http.trusted-proxies` to two networks with a comma and a line break between them

@@ -21,6 +21,7 @@
 - [x] 3.2 Add the code `locked` in `server/web` and `PATCH /api/settings`. Verify with integration tests for a locked setting, a refused value next to a valid one, a removed value, a change that leaves other settings alone, a request without a session and a log entry without values
 - [x] 3.3 Regenerate the OpenAPI document and the client as `CONTRIBUTING.md` describes, and verify that the contract checks pass
 - [x] 3.4 Update the black box of the binary in `docs/arc42/05-building-block-view.md` and verify the links
+- [x] 3.5 Refuse a shorter retention period without its confirmation with the code `unconfirmed`, under a lock on the table. Verify with integration tests for a missing confirmation, for a confirmation of only the other period and for another save at the same time
 
 ## 4. Command
 
@@ -40,6 +41,7 @@
 - [x] 5.5 Show the values of the server and "Saved." after a save and refresh the legal links, and verify with a test that the header shows the new name
 - [x] 5.6 Link the page from `client/src/routes/_organizer/settings/sections/index.tsx`, also in its empty state, and verify with a test in both states
 - [x] 5.7 Verify the page at 320 px, at 390 px with text at 200 % and at 1280 px in both colour schemes and both languages. It scrolls only vertically and every label is whole
+- [x] 5.8 Ask when the server refuses an unconfirmed period. Verify with integration tests for a period that got longer while the page was open and for a question that is already open
 
 ## 6. NixOS module
 
