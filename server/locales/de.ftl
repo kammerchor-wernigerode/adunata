@@ -655,6 +655,7 @@ settings-default-language = Standardsprache
 settings-default-language-none = Standard
 settings-comment-days = Tage bis zum Löschen der Kommentare
 settings-comments-never = Kommentare nie löschen
+settings-comments-never-hint = Mit einer Rückmeldung wird immer auch ihr Kommentar gelöscht.
 settings-response-days = Tage bis zum Löschen der Rückmeldungen
 settings-responses-never = Rückmeldungen nie löschen
 settings-default = Ohne Angabe: { $value }.

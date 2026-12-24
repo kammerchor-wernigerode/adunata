@@ -1,6 +1,6 @@
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
 import { SettingField } from './SettingField'
@@ -11,15 +11,17 @@ type PeriodFieldProps = {
   name: PeriodName
   label: string
   neverLabel: string
+  neverHint?: string
   defaultDays: number
   locked: boolean
   error: string | undefined
   form: UseFormReturn<SettingsValues>
 }
 
-export function PeriodField({ id, name, label, neverLabel, defaultDays, locked, error, form }: PeriodFieldProps) {
+export function PeriodField({ id, name, label, neverLabel, neverHint, defaultDays, locked, error, form }: PeriodFieldProps) {
   const translate = useTranslate()
   const never = useWatch({ control: form.control, name: `${name}Never` })
+  const neverDescriptions = locked ? [`${id}-locked`] : [neverHint && `${id}-never-hint`, error && `${id}-error`].filter(Boolean)
   return (
     <>
       <SettingField id={id} label={label} locked={locked} hint={translate('settings-default-days', { days: defaultDays })} error={error}>
@@ -36,12 +38,15 @@ export function PeriodField({ id, name, label, neverLabel, defaultDays, locked, 
               disabled={locked}
               checked={value}
               aria-invalid={never && error ? true : undefined}
-              aria-describedby={locked ? `${id}-locked` : error && `${id}-error`}
+              aria-describedby={neverDescriptions.join(' ') || undefined}
               onCheckedChange={(checked) => onChange(checked === true)}
             />
           )}
         />
-        <FieldLabel htmlFor={`${id}Never`}>{neverLabel}</FieldLabel>
+        <FieldContent>
+          <FieldLabel htmlFor={`${id}Never`}>{neverLabel}</FieldLabel>
+          {neverHint && <FieldDescription id={`${id}-never-hint`}>{neverHint}</FieldDescription>}
+        </FieldContent>
       </Field>
     </>
   )

@@ -165,6 +165,7 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
               name="commentDays"
               label={translate('settings-comment-days')}
               neverLabel={translate('settings-comments-never')}
+              neverHint={translate('settings-comments-never-hint')}
               defaultDays={Number(settingOf(shown, settingKeys.commentDays)?.default)}
               form={form}
             />

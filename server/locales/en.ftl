@@ -658,6 +658,7 @@ settings-default-language = Default language
 settings-default-language-none = Default
 settings-comment-days = Days until comments are deleted
 settings-comments-never = Never delete comments
+settings-comments-never-hint = Deleting a response always deletes its comment too.
 settings-response-days = Days until responses are deleted
 settings-responses-never = Never delete responses
 settings-default = Without a value: { $value }.
