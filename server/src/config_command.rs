@@ -294,11 +294,11 @@ mod tests {
             ),
             (
                 vec!["retention.comment-days", "soon"],
-                "retention.comment-days must be a whole number of days or never",
+                "retention.comment-days must be never or a whole number of days from 0",
             ),
             (
                 vec!["retention.comment-days", "-1"],
-                "retention.comment-days must be a whole number of days or never",
+                "retention.comment-days must be never or a whole number of days from 0",
             ),
             (vec!["ensemble.name", "--json"], "starts with a dash"),
             (vec!["contact.mail", "-q"], "starts with a dash"),

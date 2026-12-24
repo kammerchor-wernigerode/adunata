@@ -28,6 +28,8 @@ const MASK: &str = "***";
 const MAX_ENSEMBLE_NAME_LENGTH: usize = 60;
 const MAX_WEB_ADDRESS_LENGTH: usize = 2000;
 const MAX_PERIOD_LENGTH: usize = 10;
+const PERIOD_FORMAT: &str =
+    "never or a whole number of days from 0 to 4294967295 with at most 10 digits";
 
 pub const CHANGEABLE: [&str; 7] = [
     "ensemble.name",
@@ -1215,7 +1217,7 @@ fn load_retention(problems: &mut Vec<Problem>, variable: Source) -> Option<Reten
         parse(
             problems,
             setting,
-            "a whole number of days or never",
+            PERIOD_FORMAT,
             Some(with_default(variable, setting, default).as_str()),
             RetentionPeriod::parse,
         )
@@ -1725,7 +1727,9 @@ mod tests {
             .collect();
         assert_eq!(
             messages,
-            ["retention.comment-days in the database must be a whole number of days or never"]
+            [format!(
+                "retention.comment-days in the database must be {PERIOD_FORMAT}"
+            )]
         );
         variables.insert("ADNT_RETENTION_COMMENT_DAYS", "10".to_owned());
         let changeable = load(&variables).unwrap().given.changeable(&rows).unwrap();
@@ -2327,7 +2331,7 @@ mod tests {
                 problems(&variables),
                 vec![Problem::Malformed {
                     setting: "ADNT_RETENTION_COMMENT_DAYS",
-                    expected: "a whole number of days or never"
+                    expected: PERIOD_FORMAT
                 }],
                 "{value} must be rejected"
             );
