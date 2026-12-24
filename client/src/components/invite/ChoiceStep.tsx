@@ -32,7 +32,7 @@ type ChoiceStepProps = {
   sectionNames: Map<number, string>
   projects: ListedProject[]
   options: GatheringOption[]
-  historyEntry: string
+  historyEntry: number
   choice: Choice
   onChange: (update: (current: Choice) => Choice) => void
   onContinue: () => void
@@ -52,10 +52,12 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   if (shownEntry !== historyEntry) {
     setShownEntry(historyEntry)
     setShownSelected(choice.ticked)
+    clearNotices()
   }
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
+  const latestEntry = useRef(historyEntry)
   const latestTicks = useRef(choice.ticked)
   const tickable = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
   const eligible = new Set([...tickable].filter((id) => !reinvitable.has(id)))
@@ -74,6 +76,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
+    latestEntry.current = historyEntry
     latestTicks.current = choice.ticked
     latestEligible.current = eligible
     latestUnpreselected.current = unpreselected
@@ -121,7 +124,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
 
   async function applyLoaded(memberIds: Promise<number[] | undefined>) {
     const loaded = await memberIds.catch(() => undefined)
-    if (!mounted.current) return
+    if (!mounted.current || latestEntry.current !== historyEntry) return
     if (!loaded) {
       setApplied('')
       setPreselectionFailed(true)

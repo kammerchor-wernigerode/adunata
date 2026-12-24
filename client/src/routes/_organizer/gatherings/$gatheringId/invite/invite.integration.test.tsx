@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
-import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
+import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions, listInvitations } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -152,6 +152,17 @@ async function sendToAda(view: 'All' | 'Selected' = 'All') {
   await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
   await screen.findByText('One member invited.')
   return router
+}
+
+async function goBackToEntryOfCheck(router: Awaited<ReturnType<typeof sendToAda>>) {
+  router.history.back()
+  await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
+  expect(router.state.location.search).toEqual({ step: 'check' })
+}
+
+async function goBackToEntryOfChoice(router: Awaited<ReturnType<typeof sendToAda>>) {
+  router.history.back()
+  await waitFor(() => expect(router.state.location.state.checkFromChoice).toBeUndefined())
 }
 
 describe('choice of members to invite', () => {
@@ -625,6 +636,69 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
     expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByText('Hannah Grünewald')).toBeNull()
+  })
+
+  it('drops the sentence about an applied preselection when the history moves to another choice', async () => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 applied. 1 of 3 active members selected'))
+    await goBackToEntryOfChoice(router)
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+  })
+
+  it('drops the alert about a missing tick when the history moves to another choice', async () => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByText('Choose at least one member.')).toBeTruthy()
+    await goBackToEntryOfChoice(router)
+    expect(screen.queryByText('Choose at least one member.')).toBeNull()
+  })
+
+  it('drops the alert about a failed preselection when the history moves to another choice', async () => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    server.use(http.get('*/api/gatherings/6/invitations', () => new HttpResponse(null, { status: 500 })))
+    await applyPreselection(/Summer concert/)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await goBackToEntryOfChoice(router)
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('drops a preselection that loads after the history moved to another choice', async () => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    const pending: (() => void)[] = []
+    server.use(
+      http.get(
+        '*/api/gatherings/6/invitations',
+        async () => {
+          await new Promise<void>((resolve) => pending.push(resolve))
+          return HttpResponse.json([invitation(6, hannah)])
+        },
+        { once: true },
+      ),
+    )
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await goBackToEntryOfChoice(router)
+    await act(async () => {
+      for (const answer of pending) answer()
+      await listInvitations(6)
+    })
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+    expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('keeps the notice and the focus when a preselection turns the address of the check into that of the choice', async () => {
+    const { router } = openChoice({}, '/gatherings/5/invite?step=check')
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    const trigger = screen.getByRole('button', { name: /Apply a preselection/ })
+    await applyPreselection(/All active members \(3\)/)
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(statusLine().textContent).toBe('3 applied. 3 of 3 active members selected')
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
   it('says that no member is active whatever the search and the view are', async () => {

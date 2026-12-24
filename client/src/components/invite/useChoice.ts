@@ -7,7 +7,8 @@ export const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
 
 export function useChoice(leaveCheck: (choice: Choice) => void) {
   const router = useRouter()
-  const { key = '', invite } = useRouterState({ select: (state) => state.location.state })
+  const step = useRouterState({ select: ({ location: { search } }) => ('step' in search && search.step === 'check' ? 'check' : undefined) })
+  const { key = '', invite, __TSR_index: position } = useRouterState({ select: (state) => state.location.state })
   const stored = useSyncExternalStore(subscribeChoices, () => storedChoice(key))
 
   function change(update: (current: Choice) => Choice) {
@@ -18,5 +19,5 @@ export function useChoice(leaveCheck: (choice: Choice) => void) {
     else storeChoice(entry, next)
   }
 
-  return { entry: key, choice: stored ?? invite ?? emptyChoice, change }
+  return { step, entry: position, choice: stored ?? invite ?? emptyChoice, change }
 }
