@@ -111,15 +111,17 @@ impl CurrentSettings {
         let number = self.start_read();
         let stored = read(pool).await.map_err(Unusable::Unreadable)?;
         let read = self.given.changeable(&stored);
-        let stored = self.usable(stored);
-        if let Ok(changeable) = self.given.changeable(&stored) {
-            self.keep(Known {
-                number,
-                stored,
-                changeable,
-            });
-        }
+        self.keep(number, stored);
         read.map_err(|problems| invalid_values(&problems))
+    }
+
+    async fn refresh_after_change(&self, pool: &PgPool, committed: StoredSettings) {
+        if let Err(unusable) = self.refresh(pool).await {
+            unusable.log();
+            if let Unusable::Unreadable(_) = unusable {
+                self.keep(self.start_read(), committed);
+            }
+        }
     }
 
     fn usable(&self, stored: StoredSettings) -> StoredSettings {
@@ -130,10 +132,18 @@ impl CurrentSettings {
         self.started_reads.fetch_add(1, Ordering::SeqCst) + 1
     }
 
-    fn keep(&self, read: Known) {
+    fn keep(&self, number: u64, stored: StoredSettings) {
         let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
-        if read.number > known.number {
-            *known = read;
+        if number <= known.number {
+            return;
+        }
+        let stored = stored.with_last_values_for_invalid_ones(&known.stored);
+        if let Ok(changeable) = self.given.changeable(&stored) {
+            *known = Known {
+                number,
+                stored,
+                changeable,
+            };
         }
     }
 
@@ -323,7 +333,15 @@ async fn change_settings(
     let given = &state.current.given;
     let response = match accepted(given, change.changes) {
         Ok(changes) => match store_all(&state.pool, &changes).await {
-            Ok(stored) => Json(shown(given, &state.current.usable(stored))).into_response(),
+            Ok(stored) => {
+                let stored = state.current.usable(stored);
+                let answer = Json(shown(given, &stored)).into_response();
+                state
+                    .current
+                    .refresh_after_change(&state.pool, stored)
+                    .await;
+                answer
+            }
             Err(error) => failed(Failure::new(error)),
         },
         Err(errors) => invalid(errors),
@@ -364,23 +382,28 @@ mod tests {
     use super::testing::current;
     use super::*;
 
+    fn named(name: &str) -> StoredSettings {
+        StoredSettings::new(vec![("ensemble.name".to_owned(), name.to_owned())])
+    }
+
     #[test]
     fn older_read_that_finishes_last_does_not_bring_back_an_old_value() {
         let current = current(GivenSettings::default(), &[]);
-        let read = |number, name: &str| {
-            let stored = StoredSettings::new(vec![("ensemble.name".to_owned(), name.to_owned())]);
-            let changeable = GivenSettings::default().changeable(&stored).unwrap();
-            Known {
-                number,
-                stored,
-                changeable,
-            }
-        };
         let older = current.start_read();
         let newer = current.start_read();
-        current.keep(read(newer, "New"));
-        current.keep(read(older, "Old"));
+        current.keep(newer, named("New"));
+        current.keep(older, named("Old"));
         assert_eq!(current.last().ensemble_name.as_deref(), Some("New"));
+    }
+
+    #[test]
+    fn invalid_value_falls_back_to_the_value_that_a_parallel_read_brought() {
+        let current = current(GivenSettings::default(), &[("ensemble.name", "First")]);
+        let older = current.start_read();
+        let newer = current.start_read();
+        current.keep(older, named("Second"));
+        current.keep(newer, named("Bell\u{7}"));
+        assert_eq!(current.last().ensemble_name.as_deref(), Some("Second"));
     }
 }
 
@@ -688,6 +711,20 @@ mod integration {
                     "https://example.org/imprint".to_owned()
                 ),
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn saved_value_stays_when_the_database_is_lost_right_after_the_save() {
+        let instance = instance(&[]).await;
+        let address = "https://example.org/privacy";
+        instance
+            .change(&[("legal.privacy-url", json!(address))])
+            .await;
+        instance.pool.close().await;
+        assert_eq!(
+            instance.legal_links().await,
+            json!({ "privacyUrl": address })
         );
     }
 
