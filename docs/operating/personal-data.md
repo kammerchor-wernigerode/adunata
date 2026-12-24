@@ -151,4 +151,4 @@ This data stays after a deletion, so check each place yourself:
 - the [old database](backup.md#5-delete-the-old-database) that a restore keeps under another name until you delete it
 - logs of the reverse proxy, the mail server and the host
 - the settings in the table [`bootstrap`](configuration.md#settings) if they name the person. If the instance has no active organizer at start-up, Adunata creates the member again from them.
-- the settings [`contact.mail`](configuration.md#settings) and [`mail.sender`](configuration.md#settings) if they name the person. An organizer changes `contact.mail` on the page "All settings", unless the environment or the configuration file sets it. The page of an invalid link keeps showing the first and every mail keeps carrying the second until you change them.
+- the settings [`contact.mail`](configuration.md#settings) and [`mail.sender`](configuration.md#settings) if they name the person. An organizer changes `contact.mail` on the page "Settings", unless the environment or the configuration file sets it. The page of an invalid link keeps showing the first and every mail keeps carrying the second until you change them.

@@ -260,6 +260,32 @@ The command reads the same settings as the server, so run it with the settings o
 (export "${settings[@]}"; "$runuser" --user adunata -- "$binary" config --list)
 ```
 
+The command prints the values to standard output. Its log goes to standard error, so a script reads only the values.
+
+#### Change a setting while the server is down
+
+An invalid value in the database stops the start with status 65, and the calls above need a running service. These calls work without one.
+
+In a container, start a second container of the same service for the command:
+
+```sh
+docker compose run --rm adunata adunata config --unset retention.comment-days
+```
+
+With the release binary, run the command as above as the service user with the settings of the service.
+
+On NixOS, let the unit run the command once before it starts the server. The command then gets the settings, the passwords and the configuration file of the unit. Run this block as root:
+
+```sh
+binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\(.*\) serve$/\1/p')
+mkdir -p /run/systemd/system/adunata.service.d
+printf '[Service]\nExecStartPre=%s\n' "$binary config --unset retention.comment-days" > /run/systemd/system/adunata.service.d/repair.conf
+systemctl daemon-reload
+systemctl restart adunata
+rm /run/systemd/system/adunata.service.d/repair.conf
+systemctl daemon-reload
+```
+
 ### Check readiness
 
 `adunata healthcheck` asks the instance on `ADNT_HTTP_LISTEN_ADDRESS` for its [health](#health). It asks the loopback address of the same family when the instance listens on every interface, such as `0.0.0.0` or `::`. It exits with 0 when the instance is ready. It exits with 1 when the instance is not ready, cannot be reached, sends no answer within ten seconds or when the configuration is invalid. On failure it writes one line with the cause and never a setting value. It reads the same settings as the server and is meant as the healthcheck of a [container](#container).

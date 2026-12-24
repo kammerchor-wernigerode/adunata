@@ -74,7 +74,7 @@ A file with a secret or with the personal data of the first organizer belongs to
 
 ## Settings in the database
 
-These settings can change without a restart: `ensemble.name`, `contact.mail`, `legal.privacy-url`, `legal.imprint-url`, `localization.default-language`, `retention.comment-days` and `retention.response-days`. Organizers change them on the page "All settings", which the page "Sections" links. Operators change them with the command `adunata config`. Both store the value in the database, and the running server uses it from the next request, the next mail and the next deletion on.
+These settings can change without a restart: `ensemble.name`, `contact.mail`, `legal.privacy-url`, `legal.imprint-url`, `localization.default-language`, `retention.comment-days` and `retention.response-days`. Organizers change them on the page "Settings". They reach it through "Settings" in the header and then "All settings". Operators change them with the command `adunata config`. Both store the value in the database, and the running server uses it from the next request, the next mail and the next deletion on.
 
 A value in the environment or the configuration file wins over the database and locks the setting. The page then shows it without a way to change it, and the command refuses to change it. To hand a setting over to the organizers, remove it from the environment and the file and restart Adunata.
 
@@ -87,7 +87,7 @@ A value in the environment or the configuration file wins over the database and 
 
 The command reads every setting but changes only the seven above. It never prints a password. For `database.password` and `smtp.password` it prints only `set` or `not set`, and it masks a password in `database.url`. It asks no question before a shorter retention period, and the next deletion within an hour then deletes data that has expired. The [installation guide](installation.md#read-and-change-settings) says how to run it for each way of installing and which status it exits with.
 
-If a value in the database is invalid, `serve` exits with status 65 and names the setting. Repair it with `adunata config`, which can store or remove a value even then.
+If a value in the database is invalid, `serve` exits with status 65 and names the setting. Repair it with `adunata config`, which can store or remove a value even then. The installation guide gives the [calls that work while the server is down](installation.md#change-a-setting-while-the-server-is-down). While a server already runs, only the setting with the invalid value keeps its last value, and Adunata deletes no gathering data that has expired until you repair it.
 
 ## Secrets
 
