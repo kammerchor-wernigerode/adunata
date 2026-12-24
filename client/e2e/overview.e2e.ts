@@ -97,13 +97,15 @@ async function insideRoundedEdge(chip: Locator): Promise<boolean> {
   })
 }
 
-test('long name of a section wraps inside its button in the staffing block', async ({ page }) => {
+test('long name of a section wraps inside its button in the staffing block and in the row of a member', async ({ page }) => {
   await openOverview(page)
   const button = buttonOf(page)
+  const sectionInRow = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Grace Hopper' }) }).getByText(longName, { exact: true })
   for (const [width, fontSize] of sizes) {
     await resize(page, width, fontSize)
     expect(await layoutOf(button), `${width} px with text at ${fontSize}`).toEqual(whole)
     await expect(button).toHaveText(longName)
+    expect(await layoutOf(sectionInRow), `row of the member at ${width} px with text at ${fontSize}`).toEqual(whole)
   }
   const sentence = page.getByRole('listitem').filter({ has: button }).locator(':scope > span').first()
   const [buttonBox, sentenceBox] = [await button.boundingBox(), await sentence.boundingBox()]
@@ -125,29 +127,26 @@ test('long name of a section wraps inside its chip in the filters', async ({ pag
   }
 })
 
-test('long name of a section wraps in the count above the list while its filter is on', async ({ page }) => {
+test('long name of a section wraps in button, chip, count and heading while its filter is on and the rows are grouped by section', async ({ page }) => {
   await openOverview(page)
   await buttonOf(page).click()
-  const count = page.getByText(`1 of 1 invitations: ${longName}`, { exact: true })
+  await page.getByRole('combobox', { name: 'Group by' }).selectOption('Section')
+  const places = {
+    button: buttonOf(page),
+    chip: chipOf(page),
+    count: page.getByText(`1 of 1 invitations: ${longName}`, { exact: true }),
+    heading: page.getByRole('heading', { name: `${longName} (1)`, exact: true }),
+  }
+  await expect(places.button).toHaveAttribute('aria-pressed', 'true')
   for (const [width, fontSize] of sizes) {
     await resize(page, width, fontSize)
     await openFilters(page, width)
-    for (const place of [buttonOf(page), chipOf(page)]) {
-      await expect(place).toHaveAttribute('aria-pressed', 'true')
-      expect(await layoutOf(place), `${width} px with text at ${fontSize}`).toEqual(whole)
+    const at = `${width} px with text at ${fontSize}`
+    await expect(places.chip).toHaveAttribute('aria-pressed', 'true')
+    for (const [name, place] of Object.entries(places)) {
+      expect(await layoutOf(place), `${name} at ${at}`).toEqual(whole)
     }
-    const mark = await chipOf(page).locator('svg').evaluate((icon) => icon.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize))
-    expect(mark, `width of the check mark in rem at ${width} px with text at ${fontSize}`).toBeCloseTo(0.875, 2)
-    expect(await layoutOf(count), `count at ${width} px with text at ${fontSize}`).toEqual(whole)
-  }
-})
-
-test('long name of a section wraps in the heading of its group', async ({ page }) => {
-  await openOverview(page)
-  await page.getByRole('combobox', { name: 'Group by' }).selectOption('Section')
-  const heading = page.getByRole('heading', { name: `${longName} (1)`, exact: true })
-  for (const [width, fontSize] of sizes) {
-    await resize(page, width, fontSize)
-    expect(await layoutOf(heading), `${width} px with text at ${fontSize}`).toEqual(whole)
+    const mark = await places.chip.locator('svg').evaluate((icon) => icon.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize))
+    expect(mark, `width of the check mark in rem at ${at}`).toBeCloseTo(0.875, 2)
   }
 })
