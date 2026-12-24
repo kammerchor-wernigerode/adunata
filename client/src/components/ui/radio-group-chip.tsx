@@ -29,4 +29,6 @@ function RadioGroupChip({
 
 const chipOnPage = "bg-background"
 
-export { RadioGroupChip, chipClassName, chipOnPage }
+const wrappingChip = "max-w-full rounded-4xl text-left wrap-anywhere"
+
+export { RadioGroupChip, chipClassName, chipOnPage, wrappingChip }

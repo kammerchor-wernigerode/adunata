@@ -159,6 +159,20 @@ async function labelGaps(page: Page): Promise<number[]> {
 
 type Member = { id: number; firstName: string; lastName: string; mail: string; language: string; active: boolean; sectionId?: number | null }
 
+async function brokenWords(button: Locator): Promise<string[]> {
+  return button.evaluate((element) => {
+    const text = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!
+    return [...text.textContent!.matchAll(/\S+/g)]
+      .filter((word) => {
+        const range = document.createRange()
+        range.setStart(text, word.index)
+        range.setEnd(text, word.index + word[0].length)
+        return new Set([...range.getClientRects()].map((line) => line.top)).size > 1
+      })
+      .map(([word]) => word)
+  })
+}
+
 /** Checks the staffing block: three columns in a wide page, folded with more than 6 sections on a phone at 200 %, no name that overflows, a section of more than 25 members on one page width and the boxes in forced colours. */
 async function checkStaffing(page: Page, count: number): Promise<void> {
   const block = page.getByRole('region', { name: 'Staffing', exact: true })
@@ -193,6 +207,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   await expect(fold, `unfolded with ${count} sections`).toHaveAttribute('aria-expanded', 'true')
   for (const button of await block.getByRole('button', { name: /filter list$/ }).all()) {
     expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth), `name without overflow with ${count} sections`).toBe(true)
+    expect(await brokenWords(button), `words broken inside with ${count} sections`).toEqual([])
   }
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),

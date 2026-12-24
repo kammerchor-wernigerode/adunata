@@ -22,7 +22,7 @@ export function OverviewList({ gathering, rows, sections, grouping }: { gatherin
         .filter((group) => group.rows.length > 0)
         .map((group) => (
           <div key={group.key} className="flex flex-col gap-2">
-            <h2 className="mt-3 text-base">{translate('overview-group-heading', { name: group.name, count: group.rows.length })}</h2>
+            <h2 className="mt-3 text-base wrap-anywhere">{translate('overview-group-heading', { name: group.name, count: group.rows.length })}</h2>
             <RowList gathering={gathering} rows={group.rows} sections={grouping === 'section' ? [] : sections} />
           </div>
         ))}

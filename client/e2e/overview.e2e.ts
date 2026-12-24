@@ -1,0 +1,153 @@
+/// <reference lib="dom" />
+import { expect, test, type Locator, type Page } from './fixtures.ts'
+
+test.use({ locale: 'en-US' })
+
+const longName = 'W'.repeat(100)
+const organizer = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organizer@example.org', language: 'en', active: true, organizer: true }
+const gathering = {
+  id: 5,
+  title: 'Rehearsal weekend',
+  places: ['Drübeck Abbey'],
+  firstDay: '2027-03-12',
+  lastDay: '2027-03-14',
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+  projectIds: [],
+  projects: [],
+}
+const pendingRow = { invitationId: 1, firstName: 'Grace', lastName: 'Hopper', sectionId: 1, status: 'pending', outsideSpan: false, linkActive: true, notified: true, active: true, mail: 'sent' }
+const overview = {
+  rows: [pendingRow],
+  totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
+  sections: [{ id: 1, name: longName }],
+  cancellationMails: 1,
+}
+const wide = 1280
+const sizes = [
+  [320, '100%'],
+  [390, '200%'],
+  [wide, '100%'],
+] as const
+const whole = { fits: true, textInside: true, onScreen: true }
+
+async function openOverview(page: Page): Promise<void> {
+  await page.route('**/api/session', (route) => route.fulfill({ json: organizer }))
+  await page.route('**/api/members', (route) => route.fulfill({ json: [organizer] }))
+  await page.route('**/api/sections', (route) => route.fulfill({ json: overview.sections }))
+  await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: gathering }))
+  await page.route('**/api/gatherings/5/invitations', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ json: overview }))
+  await page.goto('/gatherings/5')
+  await expect(page.getByRole('link', { name: 'Grace Hopper' })).toBeVisible()
+}
+
+async function resize(page: Page, width: number, fontSize: string): Promise<void> {
+  await page.setViewportSize({ width, height: 844 })
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size
+  }, fontSize)
+  await page.evaluate(() => document.fonts.ready)
+  for (const name of [/^Staffing/, /^More filters/]) {
+    await expect(page.getByRole('button', { name })).toBeVisible({ visible: width < wide })
+  }
+}
+
+async function openFilters(page: Page, width: number): Promise<void> {
+  const moreFilters = page.getByRole('button', { name: /^More filters/ })
+  if (width < wide && (await moreFilters.getAttribute('aria-expanded')) === 'false') await moreFilters.click()
+  await expect(chipOf(page)).toBeVisible()
+}
+
+function buttonOf(page: Page): Locator {
+  return page.getByRole('button', { name: `${longName}, filter list`, exact: true })
+}
+
+function chipOf(page: Page): Locator {
+  return page.getByRole('toolbar', { name: 'Sections' }).getByRole('button', { name: `${longName} 1`, exact: true })
+}
+
+async function layoutOf(element: Locator) {
+  return element.evaluate((target) => {
+    const viewport = document.documentElement.clientWidth
+    const text = document.createRange()
+    text.selectNodeContents(target)
+    const [box, textBox] = [target.getBoundingClientRect(), text.getBoundingClientRect()]
+    const quarterLine = parseFloat(getComputedStyle(target).lineHeight) / 4
+    return {
+      fits: document.documentElement.scrollWidth <= viewport,
+      textInside: textBox.left >= box.left - 1 && textBox.right <= box.right + 1 && textBox.top >= box.top - quarterLine && textBox.bottom <= box.bottom + quarterLine,
+      onScreen: box.left >= 0 && box.right <= viewport,
+    }
+  })
+}
+
+async function insideRoundedEdge(chip: Locator): Promise<boolean> {
+  return chip.evaluate((target) => {
+    const box = target.getBoundingClientRect()
+    const radius = Math.min(parseFloat(getComputedStyle(target).borderTopLeftRadius), box.width / 2, box.height / 2)
+    const text = document.createRange()
+    text.selectNodeContents(target)
+    const intoCorner = (distance: number) => Math.max(0, radius - distance)
+    return [...text.getClientRects()]
+      .filter((line) => line.width > 0)
+      .every((line) => Math.hypot(intoCorner(Math.min(line.left - box.left, box.right - line.right)), intoCorner(Math.min(line.top - box.top, box.bottom - line.bottom))) <= radius)
+  })
+}
+
+test('long name of a section wraps inside its button in the staffing block', async ({ page }) => {
+  await openOverview(page)
+  const button = buttonOf(page)
+  for (const [width, fontSize] of sizes) {
+    await resize(page, width, fontSize)
+    expect(await layoutOf(button), `${width} px with text at ${fontSize}`).toEqual(whole)
+    await expect(button).toHaveText(longName)
+  }
+  const sentence = page.getByRole('listitem').filter({ has: button }).locator(':scope > span').first()
+  const [buttonBox, sentenceBox] = [await button.boundingBox(), await sentence.boundingBox()]
+  expect(buttonBox!.x + buttonBox!.width, 'button left of the sentence').toBeLessThanOrEqual(sentenceBox!.x)
+})
+
+test('long name of a section wraps inside its chip in the filters', async ({ page }) => {
+  await openOverview(page)
+  const chip = chipOf(page)
+  const content = page.getByText('1 invitation', { exact: true })
+  for (const [width, fontSize] of sizes) {
+    await resize(page, width, fontSize)
+    await openFilters(page, width)
+    const at = `${width} px with text at ${fontSize}`
+    expect(await layoutOf(chip), at).toEqual(whole)
+    expect(await insideRoundedEdge(chip), `name inside the rounded edge at ${at}`).toBe(true)
+    const [chipBox, contentBox] = [await chip.boundingBox(), await content.boundingBox()]
+    expect(chipBox!.x + chipBox!.width, `chip inside the content at ${at}`).toBeLessThanOrEqual(contentBox!.x + contentBox!.width + 1)
+  }
+})
+
+test('long name of a section wraps in the count above the list while its filter is on', async ({ page }) => {
+  await openOverview(page)
+  await buttonOf(page).click()
+  const count = page.getByText(`1 of 1 invitations: ${longName}`, { exact: true })
+  for (const [width, fontSize] of sizes) {
+    await resize(page, width, fontSize)
+    await openFilters(page, width)
+    for (const place of [buttonOf(page), chipOf(page)]) {
+      await expect(place).toHaveAttribute('aria-pressed', 'true')
+      expect(await layoutOf(place), `${width} px with text at ${fontSize}`).toEqual(whole)
+    }
+    const mark = await chipOf(page).locator('svg').evaluate((icon) => icon.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize))
+    expect(mark, `width of the check mark in rem at ${width} px with text at ${fontSize}`).toBeCloseTo(0.875, 2)
+    expect(await layoutOf(count), `count at ${width} px with text at ${fontSize}`).toEqual(whole)
+  }
+})
+
+test('long name of a section wraps in the heading of its group', async ({ page }) => {
+  await openOverview(page)
+  await page.getByRole('combobox', { name: 'Group by' }).selectOption('Section')
+  const heading = page.getByRole('heading', { name: `${longName} (1)`, exact: true })
+  for (const [width, fontSize] of sizes) {
+    await resize(page, width, fontSize)
+    expect(await layoutOf(heading), `${width} px with text at ${fontSize}`).toEqual(whole)
+  }
+})

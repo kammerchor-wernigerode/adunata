@@ -104,7 +104,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
                 variant="link"
                 aria-pressed={pressed}
                 aria-label={translate('staffing-filter', { section: name })}
-                className="min-h-8 shrink justify-start text-left whitespace-normal hyphens-none"
+                className="h-auto min-h-11 shrink justify-start text-left whitespace-normal wrap-anywhere hyphens-none"
                 onClick={() =>
                   onFilter({ ...criteria, sections: pressed ? criteria.sections.filter((section) => section !== key) : [...criteria.sections, key] })
                 }
