@@ -48,7 +48,7 @@ A changeable setting that the environment or the configuration file sets SHALL b
 - **THEN** the name from the environment applies while the variable is set, and the name from the database applies afterwards
 
 ### Requirement: Check of a value for the database
-A value for the database SHALL pass the same check as the same value in the environment. Adunata SHALL store nothing of a change that holds a value it refuses. It SHALL store the name of the ensemble without spaces at both ends. The link to the privacy notice or the imprint SHALL leave out spaces at both ends of its address, whichever source sets it. Adunata SHALL refuse an address with a control character, such as a tab or a line break, also at its ends.
+A value for the database SHALL pass the same check as the same value in the environment. Adunata SHALL store nothing of a change that holds a value it refuses. It SHALL store the name of the ensemble without spaces at both ends. The link to the privacy notice or the imprint SHALL leave out spaces at both ends of its address, also non-breaking ones, whichever source sets it. Adunata SHALL refuse an address with a control character, such as a tab or a line break, also at its ends.
 
 #### Scenario: Refused value among valid ones
 - **WHEN** an organizer sends a valid name and the privacy address `example.org/privacy` in one change
@@ -60,6 +60,10 @@ A value for the database SHALL pass the same check as the same value in the envi
 
 #### Scenario: Space at the end of an address
 - **WHEN** the environment sets `legal.privacy-url` to `https://example.org/privacy` followed by a space
+- **THEN** `GET /api/legal-links` returns `https://example.org/privacy` as the address of the privacy notice
+
+#### Scenario: Non-breaking space at the end of an address
+- **WHEN** an operator stores `https://example.org/privacy` followed by a non-breaking space for `legal.privacy-url`
 - **THEN** `GET /api/legal-links` returns `https://example.org/privacy` as the address of the privacy notice
 
 #### Scenario: Tab at the end of an address
@@ -270,12 +274,13 @@ A press on "Save" that shortens a retention period SHALL send nothing and SHALL 
 - **WHEN** the environment sets `smtp.host` to `mail.example.org`, the database holds `90` for `retention.comment-days` and no source sets `smtp.port`
 - **THEN** the list holds the lines `smtp.host`, `mail.example.org`, `environment` and `retention.comment-days`, `90`, `database` and `smtp.port`, `587`, `default`, each with tabs between the three parts
 
-### Requirement: One line for each listed setting
-The list SHALL show a control character in a value, such as a line break, as a space, so that each setting keeps its one line.
+### Requirement: One line for each printed setting
+The command SHALL print a control character in a value, such as a line break, as a space, both in the list and when it reads a single setting. So each setting takes at most one line.
 
 #### Scenario: Value of several lines
 - **WHEN** the environment sets `http.trusted-proxies` to two networks with a comma and a line break between them
 - **THEN** the list holds both networks in the one line of `http.trusted-proxies`
+- **AND** `adunata config http.trusted-proxies` prints both networks as one line
 
 ### Requirement: No secret from the command
 The command SHALL never print a secret. For `database.password` and `smtp.password` it SHALL print `set` or `not set`, also when the password comes from a file, with the source that decides about the password. In `database.url` it SHALL replace a password with `***`. A refusal SHALL never repeat the value that the operator passed.
