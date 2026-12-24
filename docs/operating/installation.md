@@ -41,6 +41,10 @@ Add Adunata to the inputs of your system flake and import its module:
 
 By default the module creates a local PostgreSQL database named `adunata` and connects through its Unix socket without a password. Set `services.adunata.database.createLocally = false` and `services.adunata.database.url` to use another database. The module passes password files to the service as systemd credentials, so the service user never reads them directly.
 
+Set `services.adunata.ensemble.name` to show the name of your ensemble in place of "Adunata" on pages and in mails. The name is public.
+
+Set `services.adunata.configFile` to the path of a [configuration file](configuration.md#configuration-file) to take settings from it. An option of the module wins over the same key in the file, even when the option only has its default. So these keys have no effect in the file: `public-url`, `listen-address` and `trusted-proxies` in `http`, `url` in `database`, `host`, `port` and `encryption` in `smtp`, `sender` and `max-attempts` in `mail` and `default-language` and `time-zone` in `localization`. The options in `services.adunata.retention` have no default, so the retention periods in the file apply unless you set these options. An option with an empty value would lose against the file, so NixOS refuses to build a configuration that has such an option next to the file. The module passes the file as a systemd credential too, so it may belong to root with mode `0600`. Write the path of a file with a secret as a string, such as `"/etc/adunata/adunata.toml"`. A path without quotes copies the file into the Nix store, where every local user can read it. Name password files in `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` and not in the file, because the service user may not be able to read a path that the file names. After a change to the file, run `systemctl restart adunata`, because NixOS does not notice the change. A message in the log that names `/run/credentials/adunata.service/configuration` means this file.
+
 The service runs as a dynamic user with a hardened sandbox. `systemctl status adunata` shows its state and `journalctl -u adunata` its logs.
 
 systemd restarts the service five seconds after a failure, but not after status 65 or 78, see [Commands](#commands). The module sets this policy, so override it with `lib.mkForce`. For example, add this module to `modules` to restart after 65 too:
@@ -151,7 +155,7 @@ services:
       - ./database-ca.crt:/etc/adunata/database-ca.crt:ro
 ```
 
-The image carries the license notices in `/share/licenses`. Next to the notices of the binary it holds, for each system package in the image such as glibc and the CA bundle, the license texts and the source the package was built from. The directory also holds the [SBOM](#sbom) of the image. The image has no shell, so copy the directory out of it:
+The image carries the license text of Adunata as `LICENSE` and the license notices in `/share/licenses`. Next to the notices of the binary the directory holds, for each system package in the image such as glibc and the CA bundle, the license texts and the source the package was built from. The directory also holds the [SBOM](#sbom) of the image. The image has no shell, so copy the directory out of it:
 
 ```sh
 docker create --name adunata-licenses ghcr.io/kammerchor-wernigerode/adunata:latest
@@ -231,7 +235,15 @@ An operator who lost access to every organizer mailbox makes another member an o
 adunata grant-organizer organizer@example.org Ada Lovelace
 ```
 
-The command reads the same settings as the server, so pass it the same `--config` or `ADNT_CONFIG_FILE` if the service uses a [configuration file](configuration.md#configuration-file). It connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that the server of the same release has started against, because only `serve` migrates the database. Otherwise it changes nothing and exits with status 65. In a container run it with `docker compose exec adunata adunata grant-organizer …` or the equivalent of your platform. On NixOS and with the release binary run it as the service user with the settings of the service.
+The command reads the same settings as the server, so pass it the same `--config` or `ADNT_CONFIG_FILE` if the service uses a [configuration file](configuration.md#configuration-file). It connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that the server of the same release has started against, because only `serve` migrates the database. Otherwise it changes nothing and exits with status 65. In a container run it with `docker compose exec adunata adunata grant-organizer …` or the equivalent of your platform. With the release binary run it as the service user with the settings of the service. On NixOS run it in Bash as root while the service runs. It then takes the settings, the passwords and the configuration file from the running service:
+
+```sh
+pid=$(systemctl show --property=MainPID --value adunata)
+binary=$(readlink "/proc/$pid/exe")
+runuser=$(type -P runuser)
+mapfile -d '' -t settings < "/proc/$pid/environ"
+(export "${settings[@]}"; "$runuser" --user adunata -- "$binary" grant-organizer organizer@example.org Ada Lovelace)
+```
 
 ### Check readiness
 
@@ -259,7 +271,7 @@ Before the first stable release, the database schema may change in a way that no
 
 ## License notices
 
-Every installation serves the license texts and copyright notices of the third-party code in Adunata without authentication. `/licenses.txt` covers the crates of the server and the packages and copied code of the client, and `/licenses-rust.html` covers the Rust standard library. The release archive and the image carry the same files. The image also carries the notices of its system packages, see [Container](#container).
+Every installation serves the license texts and copyright notices of the third-party code in Adunata without authentication. `/licenses.txt` covers the crates of the server and the packages and copied code of the client, and `/licenses-rust.html` covers the Rust standard library. The release archive and the image carry the same files. The image also carries the license text of Adunata and the notices of its system packages, see [Container](#container).
 
 ## SBOM
 

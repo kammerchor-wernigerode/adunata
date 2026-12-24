@@ -522,6 +522,7 @@
             dir=$out/share/licenses
             mkdir -p "$dir"
             cp ${clientWithNotices}/licenses.txt ${clientWithNotices}/licenses-rust.html "$dir/"
+            cp ${./LICENSE} "$dir/LICENSE"
             cp ${imageSbom} "$dir/sbom.cdx.json"
             ${pkgs.lib.concatMapStrings imagePackageNotice imagePackages}
           '';
