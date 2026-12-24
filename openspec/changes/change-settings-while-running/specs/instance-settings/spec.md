@@ -71,11 +71,15 @@ A value for the database SHALL pass the same check as the same value in the envi
 - **THEN** the command refuses the value and the database is unchanged
 
 ### Requirement: Longest values
-Whichever source sets it, Adunata SHALL refuse an address of a page with more than 2000 characters and a number of days with more than 10 digits.
+Whichever source sets it, Adunata SHALL refuse an address of a page with more than 2000 characters and a number of days with more than 10 digits. Spaces around an address SHALL not count, and the database SHALL hold the address without them.
 
 #### Scenario: Address that is too long
 - **WHEN** an organizer sends a privacy address of 2001 characters
 - **THEN** the server answers with status 422, names the field `legal.privacy-url` with the code `tooLong` and stores nothing
+
+#### Scenario: Longest address with a space at its end
+- **WHEN** a client of the API sends a privacy address of 2000 characters followed by a space
+- **THEN** the server stores the address without the space
 
 ### Requirement: Invalid value in the database
 When a changeable setting applies from the database and its stored value fails the check, `serve` and `grant-organizer` SHALL exit with status 65. The log SHALL name the setting and the database as its source but not the value. An invalid stored value of a locked setting SHALL have no effect.
@@ -121,6 +125,10 @@ When a running server cannot read the settings from the database, it SHALL answe
 #### Scenario: Database lost right after a save
 - **WHEN** an organizer saves a privacy address and the database stops answering before the next request
 - **THEN** `GET /api/legal-links` returns the saved address
+
+#### Scenario: Two saves and a failed read
+- **WHEN** two organizers save one after the other, the server reads the settings after the second save and the read after the first save then fails
+- **THEN** the values of the second save stay the last ones
 
 ### Requirement: Access to the settings
 Only an organizer SHALL be able to read or change the settings through the API. Every organizer SHALL be able to change every changeable setting that is not locked.
@@ -286,11 +294,15 @@ A press on "Save" that shortens a retention period the page shows SHALL send not
 - **THEN** the question closes, the error stands at its field and that field has the focus
 
 ### Requirement: Question after a change in the meantime
-When the server answers that a period is not confirmed, the page SHALL read the periods again and SHALL ask with the sentence "The period has changed in the meantime.", in German "Die Frist hat sich inzwischen geändert.", also when the question is already open.
+When the server answers that a period is not confirmed, the page SHALL read the periods again and SHALL ask with the sentence "The period has changed in the meantime.", in German "Die Frist hat sich inzwischen geändert.", also when the question is already open. A period that the organizer did not change SHALL then show the value just read.
 
 #### Scenario: Longer than the page shows
 - **WHEN** the page shows 30 days for the comments, another organizer has saved 365 since and the organizer enters 90 and presses "Save"
 - **THEN** nothing is stored and the question opens with "The period has changed in the meantime."
+
+#### Scenario: Other period changed as well
+- **WHEN** the organizer changed only the period of the comments, another organizer has changed both periods since and the organizer confirms that question
+- **THEN** the page sends only the period of the comments, and the period of the responses keeps the value of the other organizer
 
 ### Requirement: Command that reads a setting
 `adunata config <table>.<key>` SHALL print the value that applies, and nothing else, as one line to standard output and exit with 0. It SHALL accept every setting of the configuration reference. For a setting that no source sets and that has no default, it SHALL print nothing and exit with 0.

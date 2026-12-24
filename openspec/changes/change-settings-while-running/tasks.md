@@ -42,6 +42,7 @@
 - [x] 5.6 Link the page from `client/src/routes/_organizer/settings/sections/index.tsx`, also in its empty state, and verify with a test in both states
 - [x] 5.7 Verify the page at 320 px, at 390 px with text at 200 % and at 1280 px in both colour schemes and both languages. It scrolls only vertically and every label is whole
 - [x] 5.8 Ask when the server refuses an unconfirmed period. Verify with integration tests for a period that got longer while the page was open and for a question that is already open
+- [x] 5.9 Show the value just read for a period that the organizer did not change. Verify with an integration test in which another organizer changes both periods and the page sends only one
 
 ## 6. NixOS module
 

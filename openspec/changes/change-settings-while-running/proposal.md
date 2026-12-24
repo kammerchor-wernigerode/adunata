@@ -26,7 +26,7 @@ An operator sets every setting through the environment or the configuration file
 
 ## Impact
 
-- Server: `configuration.rs`, `main.rs`, `api.rs`, `legal.rs`, `access.rs`, `participation.rs` and `delivery.rs` in `server/src/`, a new module for the settings, one migration, one new error code in `server/web` and the catalogs in `server/locales/`.
+- Server: `configuration.rs`, `main.rs`, `api.rs`, `legal.rs`, `access.rs`, `participation.rs` and `delivery.rs` in `server/src/`, a new module for the settings, one migration, two new error codes in `server/web` and the catalogs in `server/locales/`.
 - API: `GET /api/settings` and `PATCH /api/settings`, both for organizers only. The generated client changes with them.
 - Client: a new route `/settings` and a link on the page "Sections".
 - NixOS: `nix/module.nix` and `nix/test.nix`.
