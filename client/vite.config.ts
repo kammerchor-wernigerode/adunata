@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { inspect, stripVTControlCharacters } from 'node:util'
 import tailwindcss from '@tailwindcss/vite'
@@ -11,6 +12,7 @@ import notices from './notices.json' with { type: 'json' }
 const fonts = ['literata', 'source-sans-3']
 const bundledLicensesFile = '.vite/licenses.json'
 const noticesFile = 'licenses.txt'
+const bundledPackagesFile = 'node_modules/.bundled-packages.json'
 
 type Notice = {
   name: string
@@ -30,16 +32,27 @@ function readOrFail(file: string, reason: string): string {
   return readFileSync(fromClient(file), 'utf-8').trim()
 }
 
-function installedPackage(name: string): Notice {
-  const directory = `node_modules/${name}`
+function installedPackage(name: string, directory: string): Notice {
   const manifest = JSON.parse(readOrFail(`${directory}/package.json`, `client/notices.json names ${name}`)) as { version: string; license?: string }
   const licenseFile = ['LICENSE', 'LICENSE.md'].map((file) => `${directory}/${file}`).find((file) => existsSync(fromClient(file)))
+  const thirdPartyFile = `${directory}/THIRD-PARTY-LICENSE`
+  const texts = [readOrFail(licenseFile ?? `${directory}/LICENSE`, `${name} reaches the browser`)]
+  if (existsSync(fromClient(thirdPartyFile))) texts.push(readOrFail(thirdPartyFile, `${name} derives code from others`))
   return {
     name,
     version: manifest.version,
     identifier: manifest.license,
-    text: readOrFail(licenseFile ?? `${directory}/LICENSE`, `${name} reaches the browser through the stylesheet`),
+    text: texts.join('\n\n'),
   }
+}
+
+function stylesheetPackage(name: string): Notice {
+  return installedPackage(name, `node_modules/${name}`)
+}
+
+function bundlerPackage(name: string): Notice {
+  const vite = createRequire(fromClient('package.json')).resolve('vite/package.json')
+  return installedPackage(name, path.dirname(createRequire(vite).resolve(`${name}/package.json`)))
 }
 
 function withSuppliedText(notice: Notice): Notice {
@@ -70,21 +83,25 @@ function section(notice: Notice): string {
   return `${notice.name} ${notice.version} (${notice.identifier ?? 'no identifier'})\n\n${notice.text}`
 }
 
-/** Joins the licenses of the bundled packages with the notices of client/notices.json into licenses.txt. */
+/** Joins the licenses of the bundled packages with the notices of client/notices.json into licenses.txt and lists the packages for the SBOM. */
 function thirdPartyNotices(): Plugin {
   return {
     name: 'third-party-notices',
     generateBundle: {
       order: 'post',
-      handler(_, bundle) {
+      handler(options, bundle) {
         const bundled = bundle[bundledLicensesFile]
         if (bundled?.type !== 'asset') {
           throw new Error(`Vite wrote no ${bundledLicensesFile}`)
         }
         delete bundle[bundledLicensesFile]
         const packages = (JSON.parse(String(bundled.source)) as Notice[]).map(withSuppliedText)
-        const stylesheetPackages = notices.stylesheetPackages.map(installedPackage)
-        const sections = [...[...packages, ...stylesheetPackages].map(section), ...copiedCode()]
+        packages.push(...notices.stylesheetPackages.map(stylesheetPackage), ...notices.bundlerPackages.map(bundlerPackage))
+        const sections = [...packages.map(section), ...copiedCode()]
+        if (options.dir === fromClient('dist')) {
+          const namesAndVersions = packages.map(({ name, version }) => ({ name, version }))
+          writeFileSync(fromClient(bundledPackagesFile), JSON.stringify(namesAndVersions))
+        }
         this.emitFile({
           type: 'asset',
           fileName: noticesFile,

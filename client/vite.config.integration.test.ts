@@ -206,6 +206,23 @@ function keptLoggerWarning(keptText: string, text: string): Plugin {
   }
 }
 
+function recordingNotices(record: (bundlerPackages: Set<string>, notices: string) => void): Plugin {
+  return {
+    name: 'recording-notices',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const moduleIds = Object.values(bundle).flatMap((output) => (output.type === 'chunk' ? output.moduleIds : []))
+        const packageNames = moduleIds.flatMap((id) => /^\0((?:@[^/]+\/)?[^/]+)\//.exec(id)?.[1] ?? [])
+        const licenses = bundle['licenses.txt']
+        if (licenses?.type !== 'asset') throw new Error('The bundle holds no licenses.txt')
+        record(new Set(packageNames), String(licenses.source))
+      },
+    },
+  }
+}
+
 async function flattened(options: PluginOption[]): Promise<Plugin[]> {
   const plugins: Plugin[] = []
   for (const option of options) {
@@ -317,6 +334,21 @@ describe('client build', () => {
   it('fails on a warning when rolldown notes slow plugins', async () => {
     const failure = await failureOf(buildWith([emptyApp(), slowTransform(slowness), warning('warning of slow build 5e6b')]))
     expect(listedWarnings(failure)).toEqual([expect.stringContaining('warning of slow build 5e6b')])
+  }, buildTimeout)
+
+  it('names each package whose runtime code the bundler adds to the client in the notices', async () => {
+    let bundlerPackages = new Set<string>()
+    let notices = ''
+    await buildWith([
+      recordingNotices((packages, text) => {
+        bundlerPackages = packages
+        notices = text
+      }),
+    ])
+    expect(bundlerPackages).toContain('vite')
+    const namesInNotices = Array.from(notices.matchAll(/^(\S+) \d\S* \(/gm), ([, name]) => name)
+    expect(namesInNotices).toEqual(expect.arrayContaining([...bundlerPackages]))
+    expect(notices).toContain('Copyright (c) 2020 Evan Wallace')
   }, buildTimeout)
 
   it('keeps the gate as its last plugin', async () => {

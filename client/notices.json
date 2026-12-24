@@ -10,6 +10,7 @@
     }
   ],
   "stylesheetPackages": ["tailwindcss", "tw-animate-css", "shadcn", "@fontsource-variable/literata", "@fontsource-variable/source-sans-3"],
+  "bundlerPackages": ["vite", "rolldown"],
   "licenseTexts": {
     "@fluent/bundle": "licenses/fluent-bundle.txt",
     "react-remove-scroll-bar": "licenses/react-remove-scroll-bar.txt"
