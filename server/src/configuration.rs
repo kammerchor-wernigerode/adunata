@@ -1204,7 +1204,7 @@ fn optional_link(
         setting,
         "an absolute HTTP or HTTPS URL such as https://example.org/privacy",
         Some(&value),
-        |value| is_web_address(value).then(|| value.to_owned()),
+        |value| is_web_address(value).then(|| value.replace(' ', "%20")),
     )
 }
 
@@ -1251,9 +1251,10 @@ fn load_ensemble_name(problems: &mut Vec<Problem>, variable: Source) -> Option<S
 }
 
 fn is_web_address(value: &str) -> bool {
-    value
-        .parse::<Uri>()
-        .is_ok_and(|uri| matches!(uri.scheme_str(), Some("http" | "https")) && uri.host().is_some())
+    let names_the_web = value.split_once("://").is_some_and(|(scheme, _)| {
+        scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+    });
+    names_the_web && !value.chars().any(char::is_control) && url::Url::parse(value).is_ok()
 }
 
 fn load_first_organizer(problems: &mut Vec<Problem>, variable: Source) -> Option<FirstOrganizer> {
@@ -1711,6 +1712,15 @@ mod tests {
             checked("retention.response-days", "4294967295"),
             Ok(Some("4294967295".to_owned()))
         );
+        for address in [
+            "https://bücher.example/privacy",
+            "https://example.org/privacy notice",
+        ] {
+            assert_eq!(
+                checked("legal.privacy-url", address),
+                Ok(Some(address.to_owned()))
+            );
+        }
     }
 
     #[test]
@@ -2011,7 +2021,7 @@ mod tests {
         );
         variables.insert(
             "ADNT_LEGAL_IMPRINT_URL",
-            "https://choir.example.org/imprint".to_owned(),
+            "https://choir.example.org/our imprint".to_owned(),
         );
         variables.insert(
             "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
@@ -2031,6 +2041,10 @@ mod tests {
         assert_eq!(
             changeable(&configuration).legal_links.privacy.as_deref(),
             Some("https://choir.example.org/privacy")
+        );
+        assert_eq!(
+            changeable(&configuration).legal_links.imprint.as_deref(),
+            Some("https://choir.example.org/our%20imprint")
         );
         assert_eq!(
             configuration.first_organizer,
