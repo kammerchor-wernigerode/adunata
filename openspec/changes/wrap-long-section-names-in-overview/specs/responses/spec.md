@@ -14,11 +14,11 @@ The overview SHALL show a section name of 100 characters without a space whole w
 - **THEN** the button in the staffing block shows all 100 letters inside its column and does not reach into the sentence beside it, the chip shows all 100 letters inside its own edges, and `document.documentElement.scrollWidth` is not larger than its `clientWidth`
 
 #### Scenario: Filter of the section is on
-- **WHEN** the organizer presses the name of that section in the staffing block at each of the three sizes
+- **WHEN** the organizer presses the name of that section in the staffing block and views the overview at each of the three sizes
 - **THEN** the button and the chip with their check marks and the count above the list show the whole name, and the page scrolls only vertically
 
 #### Scenario: Grouped by section
-- **WHEN** the organizer chooses "Section", in German "Register", in "Group by", in German "Gruppieren nach", at each of the three sizes
+- **WHEN** the organizer chooses "Section", in German "Register", in "Group by", in German "Gruppieren nach", and views the overview at each of the three sizes
 - **THEN** the heading of the group shows the whole name followed by "(1)", and the page scrolls only vertically
 
 #### Scenario: Row of a member
