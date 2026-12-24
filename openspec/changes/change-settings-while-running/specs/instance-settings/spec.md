@@ -85,11 +85,15 @@ A request that reaches a running server after a change was stored SHALL see the 
 - **THEN** the next `GET /api/legal-links` has no field `contactMail`
 
 ### Requirement: Settings that cannot be read
-When a running server cannot read the settings from the database or finds an invalid one, it SHALL answer requests with the last values it read. The deletion of expired data SHALL skip that run and SHALL never fall back to a default period. The log SHALL name the failure and no value.
+When a running server cannot read the settings from the database, it SHALL answer requests with the last values it read. When it finds an invalid value, only that setting SHALL keep its last value. In both cases the deletion after a retention period SHALL skip that run and SHALL never fall back to a default period, while ended sessions and sign-in links SHALL still be deleted. The log SHALL name the failure and no value.
 
 #### Scenario: Deletion while the settings are unreadable
 - **WHEN** the database holds `never` for `retention.comment-days` and reading the settings fails at the start of an hourly run
 - **THEN** the run deletes no comment and no response, and a later run that reads them keeps the comments
+
+#### Scenario: Change next to an invalid value
+- **WHEN** someone writes `soon` for `retention.comment-days` into the database of a running server by hand and an organizer then saves a new name
+- **THEN** the next `GET /api/legal-links` holds the new name and the next hourly run deletes no comment
 
 #### Scenario: Legal links while the database is down
 - **WHEN** the database stops answering after the server read a privacy address from it
@@ -290,6 +294,10 @@ The command SHALL exit with status 2 for an unknown key, for a value that a chan
 #### Scenario: Unknown key
 - **WHEN** an operator runs `adunata config ensemble.title`
 - **THEN** the command exits with 2 and names `ensemble.title`
+
+#### Scenario: Option the command does not offer
+- **WHEN** an operator runs `adunata config ensemble.name --json`
+- **THEN** the command exits with 2 and changes nothing
 
 #### Scenario: Refused value
 - **WHEN** an operator runs `adunata config retention.comment-days soon` while no source locks the setting

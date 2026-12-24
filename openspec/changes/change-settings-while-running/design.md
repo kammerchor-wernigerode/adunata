@@ -57,7 +57,7 @@ Documented in section 8, Configuration. No record.
 
 ### Failure to read never shortens a period
 
-If a read fails or a stored value is invalid, a request uses the last values and the log names the failure. This keeps `GET /api/legal-links` independent of the database, as it is today. The hourly deletion skips the whole run, because falling back to the default of 30 days would destroy comments that `never` protects. At start there are no last values, so an invalid stored value ends `serve` with status 65, which means that the data does not fit the release and which the supervisors do not restart. The operator repairs it with `adunata config`, which can therefore write and unset without resolving the other settings.
+If a read fails, a request uses the last values and the log names the failure. If a stored value is invalid, only its setting keeps the last value and the others apply, because a change that was saved would otherwise have no effect. This keeps `GET /api/legal-links` independent of the database, as it is today. The hourly deletion of Participation skips its run in both cases, because falling back to the default of 30 days would destroy comments that `never` protects. Access deletes ended sessions and sign-in links in every run, because that needs no setting. At start there are no last values, so an invalid stored value ends `serve` with status 65, which means that the data does not fit the release and which the supervisors do not restart. The operator repairs it with `adunata config`, which can therefore write and unset without resolving the other settings.
 
 Documented in section 8, Configuration and Retention of personal data.
 
@@ -77,13 +77,13 @@ The prototype draws no page for the settings, so the page follows the existing f
 
 The issue keeps the navigation as it is, and its entry "Settings" opens the sections. Without a link nobody would find the new page, so the page "Sections" gets one line with a link. No entry of the navigation is marked as current on `/settings`, which #406 can settle.
 
-The question compares the period that applied when the page loaded with the period after the save. The server does not enforce the question, and the command does not ask, because a script must be able to run it.
+The question compares the period that applied when the page loaded with the period after the save. The page therefore waits for a fresh read each time an organizer opens it. The server does not enforce the question, and the command does not ask, because a script must be able to run it.
 
 ### Command
 
 `adunata config` follows the grammar of the issue. It first checks its arguments and a new value (status 2), then the configuration (78), then the connection and the schema (75 or 65) and last whether the setting can change (1). So every form behaves as `grant-organizer` does against another schema, even one that only reads the environment. A refused value counts as a wrong argument, as a wrong mail address of `grant-organizer` does.
 
-The value and the list go to standard output as plain text, separated by tabs, so a script can read them. Refusals go to standard error. Problems of the configuration and the database stay log entries, as for `grant-organizer`. The password in `database.url` can sit in the user part or in the query, and both are masked. The path in a `password-file` setting is no secret and is printed.
+The value and the list go to standard output as plain text, separated by tabs, so a script can read them. Refusals go to standard error. Problems of the configuration and the database stay log entries, as for `grant-organizer`, but this command writes its log to standard error, so that a warning never mixes with a value. A value that starts with a dash and is no number counts as an option that the command does not offer, because it would otherwise store a mistyped option as a name. The password in `database.url` can sit in the user part or in the query, and both are masked. The path in a `password-file` setting is no secret and is printed.
 
 An operator who runs the command without the environment of the service sees other locks than the server. The installation guide therefore gives the call for each way of installing.
 
@@ -96,10 +96,10 @@ An operator who runs the command without the environment of the service sees oth
 |Section|Change|
 |-|-|
 |3, Technical context|The row of the operator names the command `adunata config`.|
-|5, Building block view|The black box of the binary names the settings that change while Adunata runs, their module and their routes.|
+|5, Building block view|The black box of the binary names the settings that change while Adunata runs and their module.|
 |8, Ownership of tables|The binary owns the schema `configuration` and names no schema of a context.|
 |8, Configuration|The database as a source, locks, the read on use, the failure rule and the rejected alternatives. The sentence that the binary reads all settings once at start changes.|
-|8, Retention of personal data|A run without readable settings is skipped.|
+|8, Retention of personal data|Participation deletes nothing in a run without usable settings.|
 
 No decision needs a record in `docs/decisions/`, because each has a section above and none changes an existing record.
 
@@ -112,4 +112,4 @@ No decision needs a record in `docs/decisions/`, because each has a section abov
 
 ## Migration Plan
 
-`serve` applies the migration. The new table is empty, so every instance keeps its values. On NixOS the default language stays `en` through the default of Adunata. An older release refuses the migrated database as after any migration.
+`serve` applies the migration. The new table is empty, so every instance keeps its values, with one exception. The NixOS module no longer sets the default language, so a `default-language` in the configuration file of such an instance starts to apply, and an unsupported one stops the service with status 78. Without one the language stays `en` through the default of Adunata. An older release refuses the migrated database as after any migration.
