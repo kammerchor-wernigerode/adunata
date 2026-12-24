@@ -1,9 +1,20 @@
-import { useRouter, useRouterState } from '@tanstack/react-router'
+import { type HistoryState, type RouterHistory, useRouter, useRouterState } from '@tanstack/react-router'
 import { useSyncExternalStore } from 'react'
 import type { Choice } from './ChoiceStep'
 import { storeChoice, storedChoice, subscribeChoices } from './storedChoices'
 
 export const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
+
+function keepInHistoryEntry(history: RouterHistory, entry: string, invite: Choice) {
+  try {
+    history.flush()
+    const state = window.history.state as (HistoryState & { key?: string }) | null
+    if (state?.key !== entry) return
+    History.prototype.replaceState.call(window.history, { ...state, invite }, '')
+  } catch {
+    return
+  }
+}
 
 export function useChoice(leaveCheck: (choice: Choice) => void) {
   const router = useRouter()
@@ -16,7 +27,7 @@ export function useChoice(leaveCheck: (choice: Choice) => void) {
     const entry = state.key ?? ''
     const next = update(storedChoice(entry) ?? state.invite ?? emptyChoice)
     if (search.step === 'check') leaveCheck(next)
-    else storeChoice(entry, next)
+    else if (!storeChoice(entry, next)) keepInHistoryEntry(router.history, entry, next)
   }
 
   return { step, entry: position, choice: stored ?? invite ?? emptyChoice, change }

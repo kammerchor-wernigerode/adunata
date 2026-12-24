@@ -36,7 +36,7 @@ declare module '@tanstack/react-router' {
     saved?: string
     /** The gathering just created from the page of a project or saved from the step "Check the change", which the page of the project or the overview of the gathering names in its alert. The page of the project also names the number of members who stand at it, if that number is known. */
     savedGathering?: { title: string; firstDay: string; lastDay: string; invitationCount?: number }
-    /** The ticks, search and view that an entry of the choice of members to invite starts with. Later changes live in the session storage. */
+    /** The ticks, search and view that an entry of the choice of members to invite starts with. Later changes live in the session storage, or here when the browser refuses to write to it. */
     invite?: { ticked: string[]; search: string; view: 'all' | 'selected' }
     /** Whether the step "Check" of the invitation was opened from the step "Choice", so that going back returns to that entry. */
     checkFromChoice?: boolean

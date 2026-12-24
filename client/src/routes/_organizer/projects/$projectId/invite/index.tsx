@@ -48,7 +48,7 @@ function flowOf(state: ParsedLocation['state']) {
   return state.inviteFlow ?? state.key
 }
 
-/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage. */
+/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
   const translate = useTranslate()
   const { locale } = useLocale()

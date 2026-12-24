@@ -19,6 +19,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { setupApiServer } from '@/testing/server'
 import { forgetSentInMemory } from './-sentInvitations'
 
@@ -67,7 +68,7 @@ function inLineUp(person: Member): LineUpMember {
 
 type Setup = { name?: string; upcoming?: ProjectGathering[]; lineUp?: Member[]; asked?: Member[]; projects?: ListedProject[]; invitees?: Member[] }
 
-function openChoice({ name = 'Weihnachtsoratorium', upcoming = three, lineUp = [clara], asked = [ben], projects = [], invitees = [] }: Setup = {}) {
+function handlers({ name = 'Weihnachtsoratorium', upcoming = three, lineUp = [clara], asked = [ben], projects = [], invitees = [] }: Setup = {}) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(miriam),
@@ -88,6 +89,10 @@ function openChoice({ name = 'Weihnachtsoratorium', upcoming = three, lineUp = [
     ),
     http.get('*/api/projects/7/line-up/:memberId', () => new HttpResponse(null, { status: 404 })),
   )
+}
+
+function openChoice(setup: Setup = {}) {
+  handlers(setup)
   return renderApp('/projects/7/invite')
 }
 
@@ -372,6 +377,20 @@ describe('selection of members for a project', () => {
     renderApp(router.history)
     await waitFor(() => expect(statusLine().textContent).toBe('1 of 5 active members selected'))
     expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Lea Vogelinvited again'])
+  })
+
+  it('keeps a tick removed after "Invite again" on a reload while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({ asked: [ben, mia] })
+    const rendered = renderInBrowser('/projects/7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Asked (2)' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Invite again' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
+    reloadInBrowser(rendered)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 5 active members selected'))
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }))
+    expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true')
+    expect(box(/Ben Adler/).getAttribute('aria-checked')).toBe('false')
   })
 
   it('shows the choice without ticks when going back after a send', async () => {

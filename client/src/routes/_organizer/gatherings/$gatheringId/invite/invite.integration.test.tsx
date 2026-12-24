@@ -24,6 +24,7 @@ import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject,
 import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 
@@ -699,6 +700,38 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}))
     expect(statusLine().textContent).toBe('3 applied. 3 of 3 active members selected')
     await waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+
+  it('keeps ticks, search and view on a reload while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({})
+    const rendered = renderInBrowser('/gatherings/5/invite')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'han')
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    reloadInBrowser(rendered)
+    await waitFor(() => expect(statusLine().textContent).toBe('2 selected, 1 match “han”'))
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value).toBe('han')
+    expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
+  })
+
+  it('updates the current entry of the history and adds none while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({})
+    const { router } = renderInBrowser('/gatherings/5')
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invite', params: { gatheringId: '5' } }))
+    const entries = window.history.length
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    expect(statusLine().textContent).toBe('2 of 3 active members selected')
+    expect(window.history.state).toMatchObject({ invite: { ticked: ['3', '2'] } })
+    expect(window.location.pathname + window.location.search).toBe('/gatherings/5/invite')
+    expect(window.history.length).toBe(entries)
+    router.history.back()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
   })
 
   it('says that no member is active whatever the search and the view are', async () => {
