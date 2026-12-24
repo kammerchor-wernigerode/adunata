@@ -552,6 +552,26 @@ describe('selection of members for a project', () => {
     expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
   })
 
+  it('marks the members just invited as asked when a reload without session storage brings their ticks back', async () => {
+    refuseSessionStorage()
+    const release = holdInvite()
+    handlers()
+    const rendered = renderInBrowser('/projects/7/invite')
+    await sendFromProject(rendered.router)
+    await rendered.router.navigate({ to: '/gatherings' })
+    release()
+    await screen.findByText('2 members invited.')
+    handlers({ asked: [ben, mia] })
+    forgetSentInMemory()
+    const { router } = reloadInBrowser(rendered)
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    router.history.go(-3)
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(statusLine().textContent).toBe('2 of 5 active members selected'))
+    expect((await row('Mia Lorenz')).textContent).toContain('invited again')
+    expect((await row('Ben Adler')).textContent).toContain('invited again')
+  })
+
   it('shows the choice without ticks when going back after a send whose choice changed after "Continue"', async () => {
     recordInvite()
     const { router } = openChoice()
