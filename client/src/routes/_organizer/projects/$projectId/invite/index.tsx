@@ -60,7 +60,7 @@ function InvitePage() {
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
   const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
-  const { step, entry, choice: shownChoice, change } = useChoice(leaveCheck)
+  const { step, entry, choice: shownChoice, change, keepBeforeCheck } = useChoice(leaveCheck)
   const choice = sent ? emptyChoice : shownChoice
   const project = useGetProject(id)
   const projectGatherings = useListProjectGatherings(id)
@@ -131,6 +131,7 @@ function InvitePage() {
   }
 
   function toCheck() {
+    keepBeforeCheck()
     void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true, inviteFlow: flowOf(previous) }) })
   }
 

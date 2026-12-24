@@ -50,7 +50,7 @@ function InvitePage() {
   const id = Number(gatheringId)
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const { step, entry, choice, change } = useChoice(leaveCheck)
+  const { step, entry, choice, change, keepBeforeCheck } = useChoice(leaveCheck)
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const gathering = useGetGathering(id)
   const members = useListMembers()
@@ -100,6 +100,7 @@ function InvitePage() {
   }
 
   function toCheck() {
+    keepBeforeCheck()
     void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true }) })
   }
 

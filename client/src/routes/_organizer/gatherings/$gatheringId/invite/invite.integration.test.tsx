@@ -171,6 +171,11 @@ async function goForwardToEntryOfCheck(router: Awaited<ReturnType<typeof sendToA
   await waitFor(() => expect(router.state.location.state.checkFromChoice).toBe(true))
 }
 
+function setClockBack(hours: number) {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - hours * 3_600_000 })
+  onTestFinished(() => void vi.useRealTimers())
+}
+
 describe('choice of members to invite', () => {
   it('starts with every active member unticked and sends nothing', async () => {
     const sent = recordInvite()
@@ -746,8 +751,7 @@ describe('choice of members to invite', () => {
   it('leaves the limit of the browser on history writes to the router while the session storage refuses writes', async () => {
     refuseSessionStorage()
     handlers({})
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 3_600_000 })
-    onTestFinished(() => void vi.useRealTimers())
+    setClockBack(1)
     renderInBrowser('/gatherings/5/invite')
     const checkbox = await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
     const write = vi.spyOn(History.prototype, 'replaceState')
@@ -758,6 +762,23 @@ describe('choice of members to invite', () => {
     vi.setSystemTime(Date.now() + 30_000)
     fireEvent.click(checkbox)
     expect(window.history.state).toMatchObject({ invite: { ticked: [] } })
+  })
+
+  it('keeps a tick removed beyond the limit on history writes once the organizer continues', async () => {
+    refuseSessionStorage()
+    handlers({})
+    setClockBack(2)
+    const rendered = renderInBrowser('/gatherings/5/invite')
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    for (let press = 0; press < 50; press += 1) fireEvent.click(box(/Hannah Grünewald/))
+    expect(window.history.state).toMatchObject({ invite: { ticked: ['3', '2'] } })
+    await continueToCheck()
+    const { router } = reloadInBrowser(rendered)
+    await screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
+    await goBackToEntryOfChoice(router)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+    expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
   })
 
   it('says that no member is active whatever the search and the view are', async () => {

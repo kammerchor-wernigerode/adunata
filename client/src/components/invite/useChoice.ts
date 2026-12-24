@@ -18,7 +18,6 @@ function mayWriteToHistory() {
 }
 
 function keepInHistoryEntry(history: RouterHistory, entry: string, invite: Choice) {
-  if (!mayWriteToHistory()) return
   try {
     history.flush()
     const state = window.history.state as (HistoryState & { key?: string }) | null
@@ -40,8 +39,14 @@ export function useChoice(leaveCheck: (choice: Choice) => void) {
     const entry = state.key ?? ''
     const next = update(storedChoice(entry) ?? state.invite ?? emptyChoice)
     if (search.step === 'check') leaveCheck(next)
-    else if (!storeChoice(entry, next)) keepInHistoryEntry(router.history, entry, next)
+    else if (!storeChoice(entry, next) && mayWriteToHistory()) keepInHistoryEntry(router.history, entry, next)
   }
 
-  return { step, entry: position, choice: stored ?? invite ?? emptyChoice, change }
+  function keepBeforeCheck() {
+    const entry = router.history.location.state.key ?? ''
+    const latest = storedChoice(entry)
+    if (latest && !storeChoice(entry, latest)) keepInHistoryEntry(router.history, entry, latest)
+  }
+
+  return { step, entry: position, choice: stored ?? invite ?? emptyChoice, change, keepBeforeCheck }
 }
