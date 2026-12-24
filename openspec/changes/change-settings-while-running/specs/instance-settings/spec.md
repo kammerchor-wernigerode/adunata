@@ -48,7 +48,7 @@ A changeable setting that the environment or the configuration file sets SHALL b
 - **THEN** the name from the environment applies while the variable is set, and the name from the database applies afterwards
 
 ### Requirement: Check of a value for the database
-A value for the database SHALL pass the same check as the same value in the environment. Adunata SHALL store nothing of a change that holds a value it refuses. It SHALL store the name of the ensemble without spaces at both ends.
+A value for the database SHALL pass the same check as the same value in the environment. Adunata SHALL store nothing of a change that holds a value it refuses. It SHALL store the name of the ensemble without spaces at both ends. The link to the privacy notice or the imprint SHALL leave out spaces at both ends of its address, whichever source sets it.
 
 #### Scenario: Refused value among valid ones
 - **WHEN** an organizer sends a valid name and the privacy address `example.org/privacy` in one change
@@ -57,6 +57,10 @@ A value for the database SHALL pass the same check as the same value in the envi
 #### Scenario: Values that the environment refuses
 - **WHEN** a change holds a name of 61 characters, a contact mail address `büro@example.org`, the language `fr` or the retention period `-1`
 - **THEN** the page's route and the command each refuse the value
+
+#### Scenario: Space at the end of an address
+- **WHEN** the environment sets `legal.privacy-url` to `https://example.org/privacy` followed by a space
+- **THEN** `GET /api/legal-links` returns `https://example.org/privacy` as the address of the privacy notice
 
 ### Requirement: Invalid value in the database
 When a changeable setting applies from the database and its stored value fails the check, `serve` and `grant-organizer` SHALL exit with status 65. The log SHALL name the setting and the database as its source but not the value. An invalid stored value of a locked setting SHALL have no effect.
@@ -249,7 +253,7 @@ A press on "Save" that shortens a retention period SHALL send nothing and SHALL 
 - **THEN** the command prints nothing and exits with 0
 
 ### Requirement: Command that writes a setting
-`adunata config <table>.<key> <value>` SHALL store the value in the database. `adunata config --unset <table>.<key>` SHALL remove it from there and SHALL succeed when the database holds none. Both SHALL print nothing and exit with 0. The command SHALL refuse an empty value and point to `--unset`.
+`adunata config <table>.<key> <value>` SHALL store the value in the database. `adunata config --unset <table>.<key>` SHALL remove it from there and SHALL succeed when the database holds none. Both SHALL print nothing and exit with 0. For a changeable setting the command SHALL refuse an empty value and point to `--unset`.
 
 #### Scenario: Write and remove
 - **WHEN** an operator runs `adunata config retention.comment-days never` and later `adunata config --unset retention.comment-days`
@@ -304,7 +308,7 @@ The command SHALL exit with status 2 for an unknown key, for a value that a chan
 - **THEN** the command exits with 2, says that a whole number of days or `never` is expected and changes nothing
 
 ### Requirement: Configuration and database of the command
-Every form of the command SHALL read the same environment and configuration file as `serve`. It SHALL exit with 78 when that configuration is invalid, with 65 when the schema does not match its release and with 75 when the connection to the database fails for a temporary reason, as `grant-organizer` does. It SHALL exit with 65 when it would print a value from the database that fails its check.
+Every form of the command SHALL read the same environment and configuration file as `serve`. It SHALL exit with 78 when that configuration is invalid, with 65 when the schema does not match its release and with 75 when the connection to the database fails for a temporary reason, as `grant-organizer` does. It SHALL exit with 65 when it would print a value from the database that fails its check. It SHALL exit with 1 when it cannot write its output, unless the reader has closed it.
 
 #### Scenario: Database behind or ahead of the release
 - **WHEN** an operator runs any form of the command with valid arguments against a database that is behind or ahead of the release
