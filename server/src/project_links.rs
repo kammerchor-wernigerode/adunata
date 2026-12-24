@@ -464,7 +464,7 @@ mod tests {
             (
                 "de",
                 "Wirkst du nicht mit, musst du nichts tun. ",
-                "Antworte über den Knopf.</p>",
+                "Antworte über den Button.</p>",
                 "Antworte über den Link.\n\n",
                 "Eine Antwort auf diese Mail",
             ),

@@ -170,7 +170,7 @@ mod tests {
         let mail = invitation_mail(&member, &gathering, &named(), MailKind::Reminder);
         assert!(
             mail.html
-                .contains("Antworte über den Knopf. Eine Antwort auf diese Mail kommt nicht an."),
+                .contains("Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an."),
             "{}",
             mail.html
         );
@@ -189,7 +189,7 @@ mod tests {
         for (language, by_button, by_link, sentence) in [
             (
                 "de",
-                "Antworte über den Knopf.</p>",
+                "Antworte über den Button.</p>",
                 "Antworte über den Link.\n\n",
                 "Eine Antwort auf diese Mail",
             ),
@@ -1075,7 +1075,7 @@ mod tests {
         let mail = invitation(&member, &gathering, MailKind::Reminder);
         assert!(
             mail.html.contains(
-                "Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
+                "Antworte über den Button. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
             ),
             "{}",
             mail.html
