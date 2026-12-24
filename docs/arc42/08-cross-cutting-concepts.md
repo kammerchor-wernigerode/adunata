@@ -263,7 +263,7 @@ The client holds no logic of the domain except the doubled check of input, see [
 |A successful save is announced through an element with `role="status"`.|A screen reader reports the result.|
 |A status region whose text follows typing, such as the count of a search, announces only once typing has paused.|A screen reader does not repeat the text on each key press.|
 |A page that keeps unsaved input across a reload and "Back" stores each change in the session storage under its history entry. It writes to the history only for a step of its own.|Browsers limit how often a page writes to the history, and no input may get lost.|
-|A dialog that sends a request uses the hook `useDialogSubmission`. While the send runs, the dialog ignores Escape, a click outside and "Back". It closes itself after a successful send. A question before a destructive action uses the alert dialog of the component `QuestionDialog`, which never closes on a click outside. The component `DestructiveQuestion` adds the button that opens it.|A failed send always shows its alert. A stray click does not dismiss a question about a loss.|
+|A dialog that sends a request uses the hook `useDialogSubmission`. While the send runs, the dialog ignores Escape, a click outside and "Back". It closes itself after a successful send. A question before a destructive action uses the alert dialog of the component `QuestionDialog`, which follows the same rules with the hook `useSubmission` and never closes on a click outside. The component `DestructiveQuestion` adds the button that opens it.|A failed send always shows its alert. A stray click does not dismiss a question about a loss.|
 
 The [testing concept](#testing) says which level of tests checks these rules.
 
