@@ -2,9 +2,11 @@ import { createBrowserHistory } from '@tanstack/react-router'
 import { cleanup } from '@testing-library/react'
 import { onTestFinished, vi } from 'vitest'
 import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
+import { forgetHistoryWrites } from '@/components/invite/useChoice'
 import { renderApp } from './app'
 
 function renderOnBrowserHistory() {
+  forgetHistoryWrites()
   const history = createBrowserHistory()
   onTestFinished(() => history.destroy())
   return renderApp(history)

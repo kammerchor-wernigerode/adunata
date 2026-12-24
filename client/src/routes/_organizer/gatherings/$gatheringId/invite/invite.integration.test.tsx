@@ -171,8 +171,8 @@ async function goForwardToEntryOfCheck(router: Awaited<ReturnType<typeof sendToA
   await waitFor(() => expect(router.state.location.state.checkFromChoice).toBe(true))
 }
 
-function setClockBack(hours: number) {
-  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - hours * 3_600_000 })
+function stopClock() {
+  vi.useFakeTimers({ toFake: ['Date'] })
   onTestFinished(() => void vi.useRealTimers())
 }
 
@@ -751,7 +751,7 @@ describe('choice of members to invite', () => {
   it('leaves the limit of the browser on history writes to the router while the session storage refuses writes', async () => {
     refuseSessionStorage()
     handlers({})
-    setClockBack(1)
+    stopClock()
     renderInBrowser('/gatherings/5/invite')
     const checkbox = await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
     const write = vi.spyOn(History.prototype, 'replaceState')
@@ -765,10 +765,26 @@ describe('choice of members to invite', () => {
     expect(window.history.state).toMatchObject({ invite: { ticked: [] } })
   })
 
+  it('counts no history write that the browser refused while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({})
+    stopClock()
+    renderInBrowser('/gatherings/5/invite')
+    const checkbox = await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
+    const write = vi.spyOn(History.prototype, 'replaceState').mockImplementation(() => {
+      throw new Error('refused')
+    })
+    onTestFinished(() => write.mockRestore())
+    for (let press = 0; press < 50; press += 1) fireEvent.click(checkbox)
+    write.mockRestore()
+    fireEvent.click(checkbox)
+    expect(window.history.state).toMatchObject({ invite: { ticked: ['3'] } })
+  })
+
   it('keeps a tick removed beyond the limit on history writes once the organizer continues', async () => {
     refuseSessionStorage()
     handlers({})
-    setClockBack(2)
+    stopClock()
     const rendered = renderInBrowser('/gatherings/5/invite')
     fireEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     for (let press = 0; press < 50; press += 1) fireEvent.click(box(/Hannah Grünewald/))

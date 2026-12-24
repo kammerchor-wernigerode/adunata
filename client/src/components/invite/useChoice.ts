@@ -9,23 +9,30 @@ const historyWriteLimit = 50
 const historyWritePeriod = 30_000
 let historyWrites: number[] = []
 
-function mayWriteToHistory() {
+function recentHistoryWrites() {
   const now = Date.now()
-  historyWrites = historyWrites.filter((time) => Math.abs(now - time) < historyWritePeriod)
-  if (historyWrites.length >= historyWriteLimit) return false
-  historyWrites.push(now)
-  return true
+  return historyWrites.filter((time) => Math.abs(now - time) < historyWritePeriod)
 }
 
-function keepInHistoryEntry(history: RouterHistory, entry: string, invite: Choice) {
+export function forgetHistoryWrites() {
+  historyWrites = []
+}
+
+function keepInHistoryEntry(history: RouterHistory, entry: string, invite: Choice): boolean {
   try {
     history.flush()
     const state = window.history.state as (HistoryState & { key?: string }) | null
-    if (state?.key !== entry) return
+    if (state?.key !== entry) return false
     History.prototype.replaceState.call(window.history, { ...state, invite }, '')
+    return true
   } catch {
-    return
+    return false
   }
+}
+
+function keepWithinLimit(history: RouterHistory, entry: string, invite: Choice) {
+  const recent = recentHistoryWrites()
+  if (recent.length < historyWriteLimit && keepInHistoryEntry(history, entry, invite)) historyWrites = [...recent, Date.now()]
 }
 
 export function useChoice(leaveCheck: (choice: Choice) => void) {
@@ -39,7 +46,7 @@ export function useChoice(leaveCheck: (choice: Choice) => void) {
     const entry = state.key ?? ''
     const next = update(storedChoice(entry) ?? state.invite ?? emptyChoice)
     if (search.step === 'check') leaveCheck(next)
-    else if (!storeChoice(entry, next) && mayWriteToHistory()) keepInHistoryEntry(router.history, entry, next)
+    else if (!storeChoice(entry, next)) keepWithinLimit(router.history, entry, next)
   }
 
   function keepBeforeCheck() {
