@@ -1,0 +1,62 @@
+# Design
+
+## Context
+
+See proposal.md for the motivation. `ChoiceStep` serves the invitation to a gathering and to a project. It stays mounted while the history moves between two entries that both show the step "Choice".
+
+- `useChoice` reads the choice of an entry from `storedChoices.ts`, which keeps it in memory and in the session storage under the key of the entry. Without a stored choice it falls back to `invite` in the state of the entry. `writeChoice` swallows a refused write, so a reload finds nothing stored and shows the choice the entry started with.
+- The first change at the address of the step "Check" calls `leaveCheck`, which replaces the entry. The router gives the replacement a new key and keeps its position `__TSR_index`.
+- `ChoiceStep` resets `shownSelected` when the key changes, but not `applied`, `preselectionFailed` and `noneChosen`.
+- The rows of the view "Selected" come from `shownSelected` without the filter `tickable` that the status line uses.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One fix in the shared step for both kinds of invitation.
+- The page keeps its notices and its focus when the first change replaces the entry.
+
+**Non-Goals:**
+
+- No change to how the marker of a sent project invitation is stored in `-sentInvitations.ts`.
+- No notice to the organizer that the browser refuses to store.
+- No removal of ticks of invited members from stored choices. The page ignores them, as it does today.
+
+## Decisions
+
+### Filter the rows of the view "Selected" by `tickable`
+
+`inView` takes only members of `shownSelected` who are in `tickable`. The empty text follows, because it depends on `inView`. A member whose tick is removed while the view is open stays tickable and keeps the row. Filtering when `shownSelected` is set was the alternative. It misses a member who gets invited while the view is open and the lists load again.
+
+### Identify the entry by its position in the history
+
+`useChoice` returns the position `state.__TSR_index` as `entry`, and `ChoiceStep` resets the three notices together with `shownSelected` when it changes. A replacement keeps the position, and a move between two entries always changes it. So the notice of a preselection applied at the address of the step "Check" survives without a special case. The key of the entry stays the key of the stored choice.
+
+Alternatives: A remount per entry loses the notice and the focus, as the issue states. A marker in the state that `leaveCheck` passes on would have to be removed again on each way to a new entry.
+
+### Drop a preselection that finishes after a move
+
+`applyLoaded` remembers the entry at its start and does nothing when another one is shown at its end, next to the check for an unmounted step. Otherwise its ticks and its notice would land on a selection it was not chosen for. A replacement keeps the position, so a tick set at the address of the step "Check" while the preselection loads does not drop it.
+
+### Fall back to the state of the history entry
+
+`storeChoice` reports whether the session storage took the choice. When it did not, `useChoice` writes the choice as `invite` into the state of the current entry, where a reload reads it already. `storeChoice` still updates the memory first, so the page renders at once. A later write that succeeds wins after a reload, and a refused write leaves no older choice behind, because `writeChoice` removes it first.
+
+The write calls `router.history.flush()` and then `History.prototype.replaceState` on `window.history` with the current state plus `invite`, without a new address. It happens only while `window.history.state` carries the key of the entry. A thrown error is caught, because browsers limit how often a page writes.
+
+- `router.history.replace` and `navigate` were the alternatives. Each gives the entry a new key and starts a navigation, which runs the loaders again and lets the search field lag behind the typing.
+- `window.history.replaceState` is the version the router has wrapped. It starts a navigation too, so the call goes to the prototype.
+- Writing to the history on every change, also with a working storage, would run into the limit of browsers.
+- Starting empty after a reload would keep a removed tick away but lose every other change.
+
+### Architecture documentation
+
+Section 8 of arc42, `docs/arc42/08-cross-cutting-concepts.md`, holds the rule that unsaved input lives in the session storage and that a page writes to the history only for a step of its own. The rule gains the fallback. No other section changes.
+
+No decision needs a record. The fallback has its place in section 8, and the other decisions are details of one component.
+
+## Risks / Trade-offs
+
+- [The browser refuses the session storage and also limits writes to the history] → The memory keeps the choice until a reload, and the next accepted write holds the whole choice.
+- [`__TSR_index` is a field of the router] → It is part of the exported type of the state, so a removal fails the type check.
+- [Without session storage, the marker of a sent project invitation is lost on a reload, and the entry of the step "Choice" can now show its ticks again] → The entry of the step "Check" already behaves so today. The rows of asked members say "invited again".
