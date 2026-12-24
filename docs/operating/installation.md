@@ -141,7 +141,7 @@ services:
       - ./database-ca.crt:/etc/adunata/database-ca.crt:ro
 ```
 
-The image carries the license notices in `/share/licenses`. Next to the notices of the binary it holds, for each system package in the image such as glibc and the CA bundle, the license texts and the source the package was built from. The image has no shell, so copy the directory out of it:
+The image carries the license text of Adunata as `LICENSE` and the license notices in `/share/licenses`. Next to the notices of the binary the directory holds, for each system package in the image such as glibc and the CA bundle, the license texts and the source the package was built from. The image has no shell, so copy the directory out of it:
 
 ```sh
 docker create --name adunata-licenses ghcr.io/kammerchor-wernigerode/adunata:latest
@@ -246,4 +246,4 @@ Before the first stable release, the database schema may change in a way that no
 
 ## License notices
 
-Every installation serves the license texts and copyright notices of the third-party code in Adunata without authentication. `/licenses.txt` covers the crates of the server and the packages and copied code of the client, and `/licenses-rust.html` covers the Rust standard library. The release archive and the image carry the same files. The image also carries the notices of its system packages, see [Container](#container).
+Every installation serves the license texts and copyright notices of the third-party code in Adunata without authentication. `/licenses.txt` covers the crates of the server and the packages and copied code of the client, and `/licenses-rust.html` covers the Rust standard library. The release archive and the image carry the same files. The image also carries the license text of Adunata and the notices of its system packages, see [Container](#container).
