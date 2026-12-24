@@ -92,6 +92,9 @@ function SectionListPage() {
     <>
       <PageTitle title={translate('sections-title')} action={sectionList && sectionList.length > 0 ? add : undefined} />
       <p className="-mt-2 text-muted-foreground">{translate('sections-hint')}</p>
+      <p>
+        <Link to="/settings">{translate('settings-all')}</Link>
+      </p>
       {saved && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
           {translate('sections-saved', { name: saved })}

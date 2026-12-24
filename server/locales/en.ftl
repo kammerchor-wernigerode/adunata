@@ -648,6 +648,42 @@ member-delete-title = Delete { $name }?
 member-delete-consequence = This also removes all invitations, responses and waiting mail of { $name }.
 member-cancel = Cancel
 
+settings-title = Settings
+settings-all = All settings
+settings-ensemble-name = Name of the ensemble
+settings-contact-mail = Contact mail address
+settings-privacy-url = Address of the privacy notice
+settings-imprint-url = Address of the imprint
+settings-default-language = Default language
+settings-default-language-none = Default
+settings-comment-days = Days until comments are deleted
+settings-comments-never = Never delete comments
+settings-response-days = Days until responses are deleted
+settings-responses-never = Never delete responses
+settings-default = Without a value: { $value }.
+settings-default-days = { $days ->
+        [one] Without a value: 1 day.
+       *[other] Without a value: { $days } days.
+    }
+settings-locked = The operator set this value.
+settings-operator-title = Set by the operator
+settings-public-url = Public address
+settings-time-zone = Time zone
+settings-mail-sender = Sender of the mails
+settings-mail-attempts = Attempts to deliver a mail
+settings-smtp-host = Host of the mail server
+settings-smtp-port = Port of the mail server
+settings-smtp-encryption = Encryption of the mail server
+settings-smtp-username = User name on the mail server
+settings-password-set = A password is set.
+settings-password-not-set = No password is set.
+settings-question-title = Delete data earlier?
+settings-question-text = Adunata then deletes data of past gatherings earlier. Deleted data does not come back.
+error-setting-locked = The operator has set this value. It cannot be changed here.
+error-setting-mail = Enter an address such as orga@example.org, without umlauts or accents before the at sign.
+error-setting-url = Enter a full address that starts with https:// or http://.
+error-setting-days = Enter a whole number from 0 to 4294967295.
+
 sections-title = Sections
 sections-add = Add section
 sections-hint = This order applies wherever Adunata shows sections.

@@ -284,6 +284,17 @@ describe('list of sections', () => {
   })
 })
 
+describe('way to the settings', () => {
+  it.each([
+    ['the list', choir()],
+    ['the empty state', []],
+  ])('leads from %s to the page of all settings', async (_state, sections) => {
+    signedIn(sections)
+    renderApp('/settings/sections')
+    expect((await screen.findByRole('link', { name: 'All settings' })).getAttribute('href')).toBe('/settings')
+  })
+})
+
 describe('form of a section', () => {
   it('saves a new section and confirms it on the list', async () => {
     signedIn()

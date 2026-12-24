@@ -17,6 +17,7 @@ import { Route as SignInIndexRouteImport } from './routes/sign-in/index'
 import { Route as OrganizerGatheringsIndexRouteImport } from './routes/_organizer/gatherings/index'
 import { Route as OrganizerGatheringsGatheringIdRouteRouteImport } from './routes/_organizer/gatherings/$gatheringId/route'
 import { Route as OrganizerMembersIndexRouteImport } from './routes/_organizer/members/index'
+import { Route as OrganizerSettingsIndexRouteImport } from './routes/_organizer/settings/index'
 import { Route as OrganizerGatheringsGatheringIdIndexRouteImport } from './routes/_organizer/gatherings/$gatheringId/index'
 import { Route as OrganizerGatheringsNewIndexRouteImport } from './routes/_organizer/gatherings/new/index'
 import { Route as OrganizerMembersMemberIdIndexRouteImport } from './routes/_organizer/members/$memberId/index'
@@ -74,6 +75,11 @@ const OrganizerGatheringsGatheringIdRouteRoute =
 const OrganizerMembersIndexRoute = OrganizerMembersIndexRouteImport.update({
   id: '/members/',
   path: '/members/',
+  getParentRoute: () => OrganizerRouteRoute,
+} as any)
+const OrganizerSettingsIndexRoute = OrganizerSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
   getParentRoute: () => OrganizerRouteRoute,
 } as any)
 const OrganizerGatheringsGatheringIdIndexRoute =
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/gatherings/$gatheringId': typeof OrganizerGatheringsGatheringIdRouteRouteWithChildren
   '/gatherings/': typeof OrganizerGatheringsIndexRoute
   '/members/': typeof OrganizerMembersIndexRoute
+  '/settings/': typeof OrganizerSettingsIndexRoute
   '/gatherings/$gatheringId/': typeof OrganizerGatheringsGatheringIdIndexRoute
   '/gatherings/new/': typeof OrganizerGatheringsNewIndexRoute
   '/members/$memberId/': typeof OrganizerMembersMemberIdIndexRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInIndexRoute
   '/gatherings': typeof OrganizerGatheringsIndexRoute
   '/members': typeof OrganizerMembersIndexRoute
+  '/settings': typeof OrganizerSettingsIndexRoute
   '/gatherings/$gatheringId': typeof OrganizerGatheringsGatheringIdIndexRoute
   '/gatherings/new': typeof OrganizerGatheringsNewIndexRoute
   '/members/$memberId': typeof OrganizerMembersMemberIdIndexRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/_organizer/gatherings/$gatheringId': typeof OrganizerGatheringsGatheringIdRouteRouteWithChildren
   '/_organizer/gatherings/': typeof OrganizerGatheringsIndexRoute
   '/_organizer/members/': typeof OrganizerMembersIndexRoute
+  '/_organizer/settings/': typeof OrganizerSettingsIndexRoute
   '/_organizer/gatherings/$gatheringId/': typeof OrganizerGatheringsGatheringIdIndexRoute
   '/_organizer/gatherings/new/': typeof OrganizerGatheringsNewIndexRoute
   '/_organizer/members/$memberId/': typeof OrganizerMembersMemberIdIndexRoute
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/gatherings/$gatheringId'
     | '/gatherings/'
     | '/members/'
+    | '/settings/'
     | '/gatherings/$gatheringId/'
     | '/gatherings/new/'
     | '/members/$memberId/'
@@ -293,6 +303,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/gatherings'
     | '/members'
+    | '/settings'
     | '/gatherings/$gatheringId'
     | '/gatherings/new'
     | '/members/$memberId'
@@ -320,6 +331,7 @@ export interface FileRouteTypes {
     | '/_organizer/gatherings/$gatheringId'
     | '/_organizer/gatherings/'
     | '/_organizer/members/'
+    | '/_organizer/settings/'
     | '/_organizer/gatherings/$gatheringId/'
     | '/_organizer/gatherings/new/'
     | '/_organizer/members/$memberId/'
@@ -403,6 +415,13 @@ declare module '@tanstack/react-router' {
       path: '/members'
       fullPath: '/members/'
       preLoaderRoute: typeof OrganizerMembersIndexRouteImport
+      parentRoute: typeof OrganizerRouteRoute
+    }
+    '/_organizer/settings/': {
+      id: '/_organizer/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof OrganizerSettingsIndexRouteImport
       parentRoute: typeof OrganizerRouteRoute
     }
     '/_organizer/gatherings/$gatheringId/': {
@@ -558,6 +577,7 @@ interface OrganizerRouteRouteChildren {
   OrganizerGatheringsGatheringIdRouteRoute: typeof OrganizerGatheringsGatheringIdRouteRouteWithChildren
   OrganizerGatheringsIndexRoute: typeof OrganizerGatheringsIndexRoute
   OrganizerMembersIndexRoute: typeof OrganizerMembersIndexRoute
+  OrganizerSettingsIndexRoute: typeof OrganizerSettingsIndexRoute
   OrganizerGatheringsNewIndexRoute: typeof OrganizerGatheringsNewIndexRoute
   OrganizerMembersMemberIdIndexRoute: typeof OrganizerMembersMemberIdIndexRoute
   OrganizerMembersNewIndexRoute: typeof OrganizerMembersNewIndexRoute
@@ -577,6 +597,7 @@ const OrganizerRouteRouteChildren: OrganizerRouteRouteChildren = {
     OrganizerGatheringsGatheringIdRouteRouteWithChildren,
   OrganizerGatheringsIndexRoute: OrganizerGatheringsIndexRoute,
   OrganizerMembersIndexRoute: OrganizerMembersIndexRoute,
+  OrganizerSettingsIndexRoute: OrganizerSettingsIndexRoute,
   OrganizerGatheringsNewIndexRoute: OrganizerGatheringsNewIndexRoute,
   OrganizerMembersMemberIdIndexRoute: OrganizerMembersMemberIdIndexRoute,
   OrganizerMembersNewIndexRoute: OrganizerMembersNewIndexRoute,

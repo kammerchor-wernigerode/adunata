@@ -34,12 +34,12 @@
 ## 5. Page "Settings"
 
 - [x] 5.1 Extract the dialog of `DestructiveQuestion.tsx` so that a form can open it, and verify that the existing tests of the question pass unchanged
-- [ ] 5.2 Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the spec quotes them, with a message for the code `locked`, and verify that the checks of the catalogs pass
-- [ ] 5.3 Add the route `client/src/routes/_organizer/settings/index.tsx` with the form for the seven settings, the check in the client, the locked fields and the section "Set by the operator". Verify with integration tests for the empty field with its default, a locked field with its accessible description, two invalid fields, a refusal of the server, a request that holds only changed settings, an emptied field and both states of the password
-- [ ] 5.4 Open the question before a shorter period. Verify with integration tests for fewer days, `never` to the default, a longer period, "Back", an invalid value next to a shorter period and a refusal after the confirmation
-- [ ] 5.5 Show the values of the server and "Saved." after a save and refresh the legal links, and verify with a test that the header shows the new name
-- [ ] 5.6 Link the page from `client/src/routes/_organizer/settings/sections/index.tsx`, also in its empty state, and verify with a test in both states
-- [ ] 5.7 Verify the page at 320 px, at 390 px with text at 200 % and at 1280 px in both colour schemes and both languages. It scrolls only vertically and every label is whole
+- [x] 5.2 Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the spec quotes them, with a message for the code `locked`, and verify that the checks of the catalogs pass
+- [x] 5.3 Add the route `client/src/routes/_organizer/settings/index.tsx` with the form for the seven settings, the check in the client, the locked fields and the section "Set by the operator". Verify with integration tests for the empty field with its default, a locked field with its accessible description, two invalid fields, a refusal of the server, a request that holds only changed settings, an emptied field and both states of the password
+- [x] 5.4 Open the question before a shorter period. Verify with integration tests for fewer days, `never` to the default, a longer period, "Back", an invalid value next to a shorter period and a refusal after the confirmation
+- [x] 5.5 Show the values of the server and "Saved." after a save and refresh the legal links, and verify with a test that the header shows the new name
+- [x] 5.6 Link the page from `client/src/routes/_organizer/settings/sections/index.tsx`, also in its empty state, and verify with a test in both states
+- [x] 5.7 Verify the page at 320 px, at 390 px with text at 200 % and at 1280 px in both colour schemes and both languages. It scrolls only vertically and every label is whole
 
 ## 6. NixOS module
 

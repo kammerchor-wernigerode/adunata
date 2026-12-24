@@ -645,6 +645,42 @@ member-delete-title = { $name } löschen?
 member-delete-consequence = Das entfernt auch alle Einladungen, Rückmeldungen und wartenden Mails von { $name }.
 member-cancel = Abbrechen
 
+settings-title = Einstellungen
+settings-all = Alle Einstellungen
+settings-ensemble-name = Name des Ensembles
+settings-contact-mail = Mailadresse für Kontakt
+settings-privacy-url = Adresse der Datenschutzerklärung
+settings-imprint-url = Adresse des Impressums
+settings-default-language = Standardsprache
+settings-default-language-none = Standard
+settings-comment-days = Tage bis zum Löschen der Kommentare
+settings-comments-never = Kommentare nie löschen
+settings-response-days = Tage bis zum Löschen der Rückmeldungen
+settings-responses-never = Rückmeldungen nie löschen
+settings-default = Ohne Angabe: { $value }.
+settings-default-days = { $days ->
+        [one] Ohne Angabe: 1 Tag.
+       *[other] Ohne Angabe: { $days } Tage.
+    }
+settings-locked = Diesen Wert hat der Betreiber gesetzt.
+settings-operator-title = Vom Betreiber gesetzt
+settings-public-url = Öffentliche Adresse
+settings-time-zone = Zeitzone
+settings-mail-sender = Absender der Mails
+settings-mail-attempts = Versuche, eine Mail zuzustellen
+settings-smtp-host = Host des Mailservers
+settings-smtp-port = Port des Mailservers
+settings-smtp-encryption = Verschlüsselung des Mailservers
+settings-smtp-username = Benutzername am Mailserver
+settings-password-set = Ein Passwort ist gesetzt.
+settings-password-not-set = Kein Passwort ist gesetzt.
+settings-question-title = Daten früher löschen?
+settings-question-text = Adunata löscht Daten vergangener Treffen dann früher. Gelöschte Daten kommen nicht zurück.
+error-setting-locked = Der Betreiber hat diesen Wert gesetzt. Er lässt sich hier nicht ändern.
+error-setting-mail = Gib eine Adresse wie orga@example.org ein, ohne Umlaute oder Akzente vor dem At-Zeichen.
+error-setting-url = Gib eine vollständige Adresse ein, die mit https:// oder http:// beginnt.
+error-setting-days = Gib eine ganze Zahl von 0 bis 4294967295 ein.
+
 sections-title = Register
 sections-add = Register hinzufügen
 sections-hint = Die Reihenfolge gilt überall, wo Adunata Register zeigt.
