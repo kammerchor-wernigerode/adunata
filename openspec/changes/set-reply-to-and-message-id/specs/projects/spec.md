@@ -28,7 +28,7 @@ The HTML part SHALL show top down the hidden preheader, the frame with the name 
 - **THEN** the HTML part holds, in this order, the hidden preheader, the name of the ensemble, "Weihnachtsoratorium 2027" in the only `h1`, "2 open gatherings", "Hello Mehmet,", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "Answer with the button. A reply to this mail does not arrive." and the button "Answer now" with `/project#<secret>`
 
 ### Requirement: Sentence before the button of the reminder of a project
-The sentence before the button SHALL be `reminder-mail-reply-button`, or `reminder-mail-reply-button-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer with the button.", in German "Antworte über den Knopf.".
+The sentence before the button SHALL be `reminder-mail-reply-button`, or `reminder-mail-reply-button-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer with the button.", in German "Antworte über den Button.".
 
 #### Scenario: Without the name of the ensemble
 - **WHEN** Adunata sends the reminder on an instance without the name of the ensemble and without a contact mail address
@@ -36,7 +36,7 @@ The sentence before the button SHALL be `reminder-mail-reply-button`, or `remind
 
 #### Scenario: With a contact mail address
 - **WHEN** Adunata sends the reminder on an instance with a contact mail address
-- **THEN** the sentence before the button reads "Answer with the button.", in German "Antworte über den Knopf."
+- **THEN** the sentence before the button reads "Answer with the button.", in German "Antworte über den Button."
 
 ### Requirement: Plain text part of the reminder of a project
 The plain text part SHALL follow the order of the HTML part without the preheader, with the full link in place of the button, a line `---` in place of the rule and the blocks of the gatherings of the mail of a project. The sentence before the link SHALL be `reminder-mail-reply-link`, or `reminder-mail-reply-link-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer through the link.", in German "Antworte über den Link.". The name of the ensemble SHALL start the part as `mail-delivery` requires for every mail.

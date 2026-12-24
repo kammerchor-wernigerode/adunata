@@ -11,7 +11,7 @@ The body of the reminder mail SHALL follow the invitation mail, with the head of
 
 #### Scenario: Reply by mail
 - **WHEN** Adunata reminds a member whose language is German and the operator set neither the name of the ensemble nor a contact mail address
-- **THEN** the HTML part holds "Answer with the button. A reply to this mail does not reach Adunata.", in German "Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an." and the plain text part holds "Answer through the link. A reply to this mail does not reach Adunata.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
+- **THEN** the HTML part holds "Answer with the button. A reply to this mail does not reach Adunata.", in German "Antworte über den Button. Eine Antwort auf diese Mail kommt bei Adunata nicht an." and the plain text part holds "Answer through the link. A reply to this mail does not reach Adunata.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
 
 #### Scenario: Reminder without a deadline
 - **WHEN** Adunata reminds a member whose language is German for a gathering without a deadline
@@ -19,7 +19,7 @@ The body of the reminder mail SHALL follow the invitation mail, with the head of
 
 #### Scenario: Reply by mail with a contact mail address
 - **WHEN** Adunata reminds a member and the operator set a contact mail address
-- **THEN** the HTML part holds "Answer with the button.", in German "Antworte über den Knopf.", the plain text part holds "Answer through the link.", in German "Antworte über den Link.", and neither part holds "A reply to this mail", in German "Eine Antwort auf diese Mail"
+- **THEN** the HTML part holds "Answer with the button.", in German "Antworte über den Button.", the plain text part holds "Answer through the link.", in German "Antworte über den Link.", and neither part holds "A reply to this mail", in German "Eine Antwort auf diese Mail"
 
 ### Requirement: Reminder mail with the name of the ensemble
 When the operator set the name of the ensemble and no contact mail address, the reply lines of the reminder mail SHALL follow the requirement on the reply lines of the reminder with the name in the capability `mail-delivery`.

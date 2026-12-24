@@ -9,7 +9,8 @@ A member who answers a mail of Adunata writes to the sender address, a mailbox t
 - Every mail carries `Reply-To` with the contact mail address of the instance when `ADNT_CONTACT_MAIL` is set. Without the setting no mail carries the header. The header carries an international domain in its ASCII form.
 - Adunata refuses to start when the contact mail address has characters outside ASCII before the at sign, because a mail server may refuse a mail with such a header.
 - Every mail carries a `Message-ID` under the domain of the sender address. It is unique for each mail and stays the same when Adunata sends a mail again.
-- With a contact mail address the reply lines of the reminders and of the mail "Invite again" read only "Answer with the button.", in German "Antworte über den Knopf.", and "Answer through the link.", in German "Antworte über den Link.". The sentence that a reply does not arrive would be wrong then. Without a contact mail address the lines stay as they are.
+- With a contact mail address the reply lines of the reminders and of the mail "Invite again" read only "Answer with the button.", in German "Antworte über den Button.", and "Answer through the link.", in German "Antworte über den Link.". The sentence that a reply does not arrive would be wrong then. Without a contact mail address the lines stay as they are.
+- The German texts that name a button say "Button" instead of "Knopf": the reply lines, the page that confirms a sign-in and an alternative text of the product site.
 - The configuration reference says that answers go to the contact mail address and that only organizers should read it.
 
 ## Capabilities
@@ -30,7 +31,7 @@ None.
 - Delivery: `server/delivery/domain/src/message.rs`, the port `Mailer` in `server/delivery/application/src/ports.rs`, its caller `deliver.rs` and the adapter `server/delivery/adapters/src/mailer.rs`
 - Participation: `letters.rs`, `invitation_letter.rs` and `project_letter.rs` in `server/participation/adapters/src/`
 - Wiring: `server/src/delivery.rs`, `server/src/participation.rs`, `server/src/api.rs`, `server/src/main.rs` and `server/src/configuration.rs`
-- Texts: `server/locales/en.ftl` and `server/locales/de.ftl`
+- Texts: `server/locales/en.ftl`, `server/locales/de.ftl` and `site/src/pages/index.astro`
 - Documentation: `docs/operating/configuration.md`, `docs/arc42/08-cross-cutting-concepts.md` and the description of `contact.mail` in `nix/module.nix`
 - Dependencies: the binary names the crate `idna` in `server/Cargo.toml`, which `lettre` already brings in
 - No change of the database schema, the HTTP API or the client

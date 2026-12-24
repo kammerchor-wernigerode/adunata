@@ -37,16 +37,16 @@ Every mail SHALL carry exactly one header `Message-ID` that Adunata sets itself.
 - **THEN** both copies carry the same `Message-ID`
 
 ### Requirement: Reply lines with a contact mail address
-When the operator set a contact mail address, the reply line of the HTML part SHALL read "Answer with the button.", in German "Antworte über den Knopf.", and the reply line of the plain text part SHALL read "Answer through the link.", in German "Antworte über den Link.". This SHALL hold for every mail with a reply line, with and without the name of the ensemble.
+When the operator set a contact mail address, the reply line of the HTML part SHALL read "Answer with the button.", in German "Antworte über den Button.", and the reply line of the plain text part SHALL read "Answer through the link.", in German "Antworte über den Link.". This SHALL hold for every mail with a reply line, with and without the name of the ensemble.
 
 #### Scenario: Reminder with a contact mail address
 - **WHEN** the operator set a contact mail address and Adunata sends a reminder of a gathering, a reminder of a project and a mail "Invite again", once with and once without the name of the ensemble
-- **THEN** each HTML part holds "Answer with the button.", in German "Antworte über den Knopf.", each plain text part holds "Answer through the link.", in German "Antworte über den Link.", and no part says that a reply does not arrive or does not reach Adunata
+- **THEN** each HTML part holds "Answer with the button.", in German "Antworte über den Button.", each plain text part holds "Answer through the link.", in German "Antworte über den Link.", and no part says that a reply does not arrive or does not reach Adunata
 
 ## MODIFIED Requirements
 
 ### Requirement: Reply lines of the reminder with the name
-When the operator set the name of the ensemble and no contact mail address, the reply line of the reminder SHALL read "Answer with the button. A reply to this mail does not arrive.", in German "Antworte über den Knopf. Eine Antwort auf diese Mail kommt nicht an.". Its other reply line SHALL read "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.". With neither of the two, the reply lines SHALL name "Adunata".
+When the operator set the name of the ensemble and no contact mail address, the reply line of the reminder SHALL read "Answer with the button. A reply to this mail does not arrive.", in German "Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an.". Its other reply line SHALL read "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.". With neither of the two, the reply lines SHALL name "Adunata".
 
 #### Scenario: Reminder with the name
 - **WHEN** the operator set a name and no contact mail address and Adunata sends a reminder
