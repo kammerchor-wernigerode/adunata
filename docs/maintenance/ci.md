@@ -15,7 +15,7 @@ The job `changes` runs first. If a pull request or a push changes only files tha
 |`editorconfig`|Every file|
 |`markdownLinks`|Every Markdown file|
 |`structure`|The building block view|
-|`scriptTests`|The building block view, which the tests of `dev/structure.py` copy|
+|`scriptTests`|The building block view, which the tests of `dev/structure.py` copy, and the configuration reference, which `dev/test_nixos_module.py` compares with the NixOS module|
 |`comments`|Every script, Astro file and Nix file|
 |`nixFormatting`|Every Nix file|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|

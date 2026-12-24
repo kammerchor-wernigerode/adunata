@@ -8,6 +8,9 @@ package:
 let
   cfg = config.services.adunata;
   localDatabaseUrl = "postgres:///adunata?host=/run/postgresql&user=adunata";
+  emptyVariables = lib.filter (
+    name: lib.hasPrefix "ADNT_" name && config.systemd.services.adunata.environment.${name} == ""
+  ) (lib.attrNames config.systemd.services.adunata.environment);
 in
 {
   options.services.adunata = {
@@ -18,6 +21,13 @@ in
       default = package pkgs;
       defaultText = lib.literalExpression "the package of this flake";
       description = "The Adunata package to run.";
+    };
+
+    configFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      example = "/etc/adunata/adunata.toml";
+      description = "Configuration file in TOML. It may belong to root with mode 0600. An option of this module, including its default, wins over the same key in the file. Give the path of a file with a secret as a string, because a path literal copies the file into the Nix store, where every local user can read it.";
     };
 
     http = {
@@ -131,15 +141,15 @@ in
 
     retention = {
       commentDays = lib.mkOption {
-        type = lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]);
-        default = 30;
-        description = "Days after the last day of a gathering until Adunata clears the comments of its responses, or never.";
+        type = lib.types.nullOr (lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]));
+        default = null;
+        description = "Days after the last day of a gathering until Adunata clears the comments of its responses, or never. When null, the configuration file decides, and without a value there it is 30 days.";
       };
 
       responseDays = lib.mkOption {
-        type = lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]);
-        default = 365;
-        description = "Days after the last day of a gathering until Adunata deletes its invitations and responses, or never.";
+        type = lib.types.nullOr (lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]));
+        default = null;
+        description = "Days after the last day of a gathering until Adunata deletes its invitations and responses, or never. When null, the configuration file decides, and without a value there it is 365 days.";
       };
     };
 
@@ -164,6 +174,13 @@ in
       default = null;
       example = "orga@example.org";
       description = "Contact mail address that the page of an invalid personal link shows publicly.";
+    };
+
+    ensemble.name = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "Vocal Ensemble Lindenhall";
+      description = "Name of the ensemble that pages and mails show in place of Adunata. It is public.";
     };
 
     bootstrap = {
@@ -201,6 +218,10 @@ in
           lib.all lib.id unset || !lib.any lib.id unset;
         message = "services.adunata.bootstrap needs organizerMail, organizerFirstName and organizerLastName together or none of them.";
       }
+      {
+        assertion = cfg.configFile == null || emptyVariables == [ ];
+        message = "services.adunata.configFile needs a value in every option that is set, because Adunata takes an empty variable as not set and the file would win over it. Empty: ${lib.concatStringsSep ", " emptyVariables}.";
+      }
     ];
 
     services.postgresql = lib.mkIf cfg.database.createLocally {
@@ -233,7 +254,11 @@ in
         ADNT_MAIL_MAX_ATTEMPTS = toString cfg.mail.maxAttempts;
         ADNT_LOCALIZATION_DEFAULT_LANGUAGE = cfg.localization.defaultLanguage;
         ADNT_LOCALIZATION_TIME_ZONE = cfg.localization.timeZone;
+      }
+      // lib.optionalAttrs (cfg.retention.commentDays != null) {
         ADNT_RETENTION_COMMENT_DAYS = toString cfg.retention.commentDays;
+      }
+      // lib.optionalAttrs (cfg.retention.responseDays != null) {
         ADNT_RETENTION_RESPONSE_DAYS = toString cfg.retention.responseDays;
       }
       // lib.optionalAttrs (cfg.smtp.username != null) { ADNT_SMTP_USERNAME = cfg.smtp.username; }
@@ -244,6 +269,9 @@ in
         ADNT_LEGAL_IMPRINT_URL = cfg.legal.imprintUrl;
       }
       // lib.optionalAttrs (cfg.contact.mail != null) { ADNT_CONTACT_MAIL = cfg.contact.mail; }
+      // lib.optionalAttrs (cfg.ensemble.name != null) {
+        ADNT_ENSEMBLE_NAME = lib.replaceStrings [ "%" ] [ "%%" ] cfg.ensemble.name;
+      }
       // lib.optionalAttrs (cfg.bootstrap.organizerMail != null) {
         ADNT_BOOTSTRAP_ORGANIZER_MAIL = cfg.bootstrap.organizerMail;
         ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME = cfg.bootstrap.organizerFirstName;
@@ -254,6 +282,9 @@ in
       }
       // lib.optionalAttrs (cfg.smtp.passwordFile != null) {
         ADNT_SMTP_PASSWORD_FILE = "%d/smtp-password";
+      }
+      // lib.optionalAttrs (cfg.configFile != null) {
+        ADNT_CONFIG_FILE = "%d/configuration";
       };
 
       serviceConfig = {
@@ -265,7 +296,8 @@ in
         User = "adunata";
         LoadCredential =
           lib.optional (cfg.database.passwordFile != null) "database-password:${cfg.database.passwordFile}"
-          ++ lib.optional (cfg.smtp.passwordFile != null) "smtp-password:${cfg.smtp.passwordFile}";
+          ++ lib.optional (cfg.smtp.passwordFile != null) "smtp-password:${cfg.smtp.passwordFile}"
+          ++ lib.optional (cfg.configFile != null) "configuration:${cfg.configFile}";
         UMask = "0077";
         NoNewPrivileges = true;
         ProtectSystem = "strict";
