@@ -1,0 +1,115 @@
+# Design
+
+## Context
+
+See [proposal.md](proposal.md) for the motivation. `Configuration::load` in `server/src/configuration.rs` takes a list of sources and returns typed values. `server/src/main.rs` copies these values into `AppState`, `participation::Settings`, `delivery::Delivery` and the loop `delete_expired_data`, where they stay fixed for the life of the process. `legal_links`, `contact_mail` and `ensemble_name` sit in `AppState` as plain fields, and the synchronous methods of `Wiring` in `access.rs` and `participation.rs` read them. Mails are written into the outbox by the request, except for the header `Reply-To`, which the mailer adds at delivery.
+
+`connect_to_current_schema` in `server/src/database.rs` holds the schema check of `grant-organizer`. Configuration is no context in the building block view, so it has no crates of its own.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One check and one order of sources for start, page and command.
+- No path by which a failed read deletes data earlier than an organizer or operator asked for.
+
+**Non-Goals:**
+
+- Changing a setting of the start while Adunata runs.
+- A history of changes or a record of who changed a value.
+- Watching the environment or the configuration file for changes.
+
+## Decisions
+
+Decisions that the issue makes are marked "from the issue". The rest are calls of this design.
+
+### Order of the sources and the seven settings (from the issue)
+
+The order is environment, configuration file, database, default. Only the seven settings may come from the database. Nothing is imported, and every setting can still be set in the environment and the file. A value in one of these locks the setting.
+
+The files `.env.local` and `.env` of a development build are sources of the operator too, so they rank above the database and lock. The alternative, ranking them below the database, would make them the only file that a page can override.
+
+Documented in section 8, Configuration. It adds a source to [ADR 0014](../../../docs/decisions/0014-optional-configuration-file-in-toml.md) without changing what that record decides, so it needs no record.
+
+### Resolution in two steps
+
+The start reads environment and files as today and reports all their problems at once with status 78, before it touches the database. That includes the seven settings where these sources set them. `Configuration` keeps, for every setting, the given text and the source that set it. A second step resolves the seven settings from these texts and the rows of the database. It runs the existing functions such as `load_retention`, `load_contact_mail` and `load_ensemble_name` with the database as the last source, so one check serves every source. Page, `--list` and the check before a write use the same functions. A problem of a value from the database names the key, such as `retention.comment-days`, because no variable is involved.
+
+A name of only spaces already counts as not set. The resolution treats it so in each source, so it falls through to the next one and does not lock the setting with an empty value.
+
+### A table with one row per setting
+
+A migration creates the schema `configuration` with the table `settings`. It has the column `name` as primary key, such as `ensemble.name`, with a check for the seven names, and the column `value` as text that is not empty. A missing row means that the database does not set the setting. The value is text in the spelling of the environment, so it passes the same parser. The check on the names keeps a secret or a setting of the start out even if the code has a mistake.
+
+One row with a typed column per setting was rejected, because it needs a second set of checks and a mapping for each column. The binary owns the schema, because configuration belongs to no context. A context of its own was rejected, because it has no domain and every context would depend on it.
+
+Documented in section 8, Ownership of tables. No record, because that section holds the subject.
+
+### Read on use instead of a notification
+
+`AppState` holds a shared handle to the last resolved values instead of three plain fields. A layer around the API routes reads the seven rows and refreshes the handle before the handler runs, so each request sees every change that was stored before it began. The routes for health and for the catalogs need no setting and stay outside the layer. The loop of mail delivery reads before each pass and sets `reply_to` from the result. The hourly deletion reads before each run. `serve` reads once after the migration, before it creates the first organizer, and `grant-organizer` reads after its schema check.
+
+Two requests can finish their reads in another order than they began. The handle therefore numbers each read when it starts and keeps a result only if no later read has stored one. Without this, a slow old read could bring back an old value for a request that began after the change.
+
+The price is one small query per API request and one per delivery pass, which is every two seconds. `LISTEN` and `NOTIFY` was rejected, because it needs a connection of its own, breaks silently behind some connection poolers and needs a second path for a lost connection. Polling on a timer was rejected, because a change would then take effect after an unknown delay and a test would have to wait.
+
+Documented in section 8, Configuration. No record.
+
+### Failure to read never shortens a period
+
+If a read fails or a stored value is invalid, a request uses the last values and the log names the failure. This keeps `GET /api/legal-links` independent of the database, as it is today. The hourly deletion skips the whole run, because falling back to the default of 30 days would destroy comments that `never` protects. At start there are no last values, so an invalid stored value ends `serve` with status 65, which means that the data does not fit the release and which the supervisors do not restart. The operator repairs it with `adunata config`, which can therefore write and unset without resolving the other settings.
+
+Documented in section 8, Configuration and Retention of personal data.
+
+### API
+
+`GET /api/settings` returns a list of entries with `key`, `value`, `default` and `source`, and a flag for the password of the mail server. `source` is `operator`, `database` or `default`, because the page needs no finer answer. Building the answer from an explicit list of keys means that a new setting stays hidden until someone adds it.
+
+`PATCH /api/settings` takes a list of changes with a key of the seven and a value, where `null` or an empty text removes it. It checks every change first and then stores all in one transaction. It answers with the same body as the read. A refusal has status 422 and the shape of `web::ValidationErrors`, with the key as the field. The new code `locked` joins `invalid` and `tooLong`. Sending only changed settings keeps two organizers from undoing each other and keeps defaults out of the database. `PUT` of all seven was rejected for that reason.
+
+The routes live in the binary, next to the legal links, and call the session check of Access through `access_adapters::check`. They use `web::action`, so the existing layer logs them.
+
+### Page
+
+The prototype draws no page for the settings, so the page follows the existing forms. It uses the reading width, `PageTitle`, `Section`, the shadcn fields, `ActionBar` and the patterns of `MemberForm.tsx` for refused saves and focus. The changeable settings come first in one section, the settings of the start follow in a second one. The confirmation uses the parts of `alert-dialog` and the looks and focus rules of `DestructiveQuestion`. That component binds the question to its own trigger, so extract its dialog into a shared part that a form can open, rather than copy it.
+
+`never` is a checkbox, because a person should not have to know the word that the configuration uses. An unlocked field is empty while the default applies, and its description names the default. Prefilling the default was rejected, because an organizer could then not tell a chosen 30 from the default.
+
+The issue keeps the navigation as it is, and its entry "Settings" opens the sections. Without a link nobody would find the new page, so the page "Sections" gets one line with a link. No entry of the navigation is marked as current on `/settings`, which #406 can settle.
+
+The question compares the period that applied when the page loaded with the period after the save. The server does not enforce the question, and the command does not ask, because a script must be able to run it.
+
+### Command
+
+`adunata config` follows the grammar of the issue. It first checks its arguments and a new value (status 2), then the configuration (78), then the connection and the schema (75 or 65) and last whether the setting can change (1). So every form behaves as `grant-organizer` does against another schema, even one that only reads the environment. A refused value counts as a wrong argument, as a wrong mail address of `grant-organizer` does.
+
+The value and the list go to standard output as plain text, separated by tabs, so a script can read them. Refusals go to standard error. Problems of the configuration and the database stay log entries, as for `grant-organizer`. The password in `database.url` can sit in the user part or in the query, and both are masked. The path in a `password-file` setting is no secret and is printed.
+
+An operator who runs the command without the environment of the service sees other locks than the server. The installation guide therefore gives the call for each way of installing.
+
+### NixOS module (from the issue)
+
+`localization.defaultLanguage` becomes nullable with the default `null`, like the other six options, and its variable moves to `lib.optionalAttrs`.
+
+## Architecture documentation
+
+|Section|Change|
+|-|-|
+|3, Technical context|The row of the operator names the command `adunata config`.|
+|5, Building block view|The black box of the binary names the settings that change while Adunata runs, their module and their routes.|
+|8, Ownership of tables|The binary owns the schema `configuration` and names no schema of a context.|
+|8, Configuration|The database as a source, locks, the read on use, the failure rule and the rejected alternatives. The sentence that the binary reads all settings once at start changes.|
+|8, Retention of personal data|A run without readable settings is skipped.|
+
+No decision needs a record in `docs/decisions/`, because each has a section above and none changes an existing record.
+
+## Risks / Trade-offs
+
+- [An organizer shortens a period by mistake and data is gone after at most an hour] → The question names the consequence. An operator can lock the period.
+- [Any organizer can change the contact address and the legal links, which are public] → This is what the issue asks for. The check allows only `http` and `https` links, and an operator can lock each setting.
+- [A lost database makes `GET /api/legal-links` wait for the connection timeout of five seconds] → It then answers with the last values. No other page works without the database either.
+- [A restored backup brings its settings back, retention periods included] → The backup guide says so.
+
+## Migration Plan
+
+`serve` applies the migration. The new table is empty, so every instance keeps its values. On NixOS the default language stays `en` through the default of Adunata. An older release refuses the migrated database as after any migration.
