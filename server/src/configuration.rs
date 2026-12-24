@@ -110,6 +110,17 @@ impl StoredSettings {
                 .collect(),
         )
     }
+
+    pub fn with_last_values_for_invalid_ones(self, last: &Self) -> Self {
+        let usable = self.0.into_iter().filter_map(|(key, value)| {
+            let value = match checked(&key, &value) {
+                Ok(_) => value,
+                Err(_) => last.0.get(&key)?.clone(),
+            };
+            Some((key, value))
+        });
+        Self(usable.collect())
+    }
 }
 
 #[derive(Clone, Default)]

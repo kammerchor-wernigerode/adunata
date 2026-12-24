@@ -110,16 +110,20 @@ impl CurrentSettings {
     pub async fn refresh(&self, pool: &PgPool) -> Result<Changeable, Unusable> {
         let number = self.start_read();
         let stored = read(pool).await.map_err(Unusable::Unreadable)?;
-        let changeable = self
-            .given
-            .changeable(&stored)
-            .map_err(|problems| invalid_values(&problems))?;
-        self.keep(Known {
-            number,
-            stored,
-            changeable: changeable.clone(),
-        });
-        Ok(changeable)
+        let read = self.given.changeable(&stored);
+        let stored = self.usable(stored);
+        if let Ok(changeable) = self.given.changeable(&stored) {
+            self.keep(Known {
+                number,
+                stored,
+                changeable,
+            });
+        }
+        read.map_err(|problems| invalid_values(&problems))
+    }
+
+    fn usable(&self, stored: StoredSettings) -> StoredSettings {
+        stored.with_last_values_for_invalid_ones(&self.known().stored)
     }
 
     fn start_read(&self) -> u64 {
@@ -319,7 +323,7 @@ async fn change_settings(
     let given = &state.current.given;
     let response = match accepted(given, change.changes) {
         Ok(changes) => match store_all(&state.pool, &changes).await {
-            Ok(stored) => Json(shown(given, &stored)).into_response(),
+            Ok(stored) => Json(shown(given, &state.current.usable(stored))).into_response(),
             Err(error) => failed(Failure::new(error)),
         },
         Err(errors) => invalid(errors),
@@ -533,6 +537,28 @@ mod integration {
         assert!(!log.contains("nowhere"), "{log}");
         instance.pool.close().await;
         assert_eq!(instance.legal_links().await, links);
+    }
+
+    #[tokio::test]
+    async fn invalid_value_holds_back_only_its_own_setting() {
+        let instance = instance(&[]).await;
+        set(&instance.pool, "retention.comment-days", Some("90")).await;
+        set(&instance.pool, "contact.mail", Some("orga@example.org")).await;
+        instance.legal_links().await;
+        set(&instance.pool, "retention.comment-days", Some("soon")).await;
+        set(&instance.pool, "contact.mail", None).await;
+        let (status, body) = instance
+            .change(&[("ensemble.name", json!("Lindenhall"))])
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(entry(&body, "retention.comment-days")["value"], "90");
+        assert_eq!(
+            instance.legal_links().await,
+            json!({ "ensembleName": "Lindenhall" })
+        );
+        let (_, body) = instance.send("GET", "/api/settings", &Value::Null).await;
+        assert_eq!(entry(&body, "retention.comment-days")["value"], "90");
+        assert_eq!(entry(&body, "ensemble.name")["value"], "Lindenhall");
     }
 
     #[tokio::test]
