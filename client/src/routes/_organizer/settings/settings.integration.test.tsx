@@ -210,6 +210,18 @@ describe('page "Settings"', () => {
     expect(requests[1]).toEqual([{ key: 'ensemble.name', value: 'Vocal Ensemble' }])
   })
 
+  it('puts the focus on a refused field that stays open because its lock could not be read', async () => {
+    instance({ refusals: [[{ field: 'contact.mail', code: 'locked' }]] })
+    renderApp('/settings')
+    await enter('Contact mail address', 'orga@example.org')
+    server.use(http.get('*/api/settings', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(save())
+    expect(await screen.findByText('The operator has set this value. It cannot be changed here.')).toBeTruthy()
+    const mail = await field('Contact mail address')
+    expect(mail.disabled).toBe(false)
+    await waitFor(() => expect(document.activeElement).toBe(mail))
+  })
+
   it('marks "never" as invalid when the server refuses it', async () => {
     instance({ refusals: [[{ field: 'retention.comment-days', code: 'invalid' }]] })
     renderApp('/settings')

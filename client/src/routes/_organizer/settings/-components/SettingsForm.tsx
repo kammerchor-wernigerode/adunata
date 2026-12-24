@@ -79,8 +79,8 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
       return true
     }
     if (result?.status === 422) {
-      if (result.data.errors.some(({ code }) => code === 'locked')) await showLocks()
-      report(result.data.errors)
+      const locked = result.data.errors.some(({ code }) => code === 'locked') ? await showLocks() : []
+      report(result.data.errors, locked)
       return true
     }
     if (result?.status === 401) {
@@ -90,9 +90,9 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
     return false
   }
 
-  async function showLocks() {
+  async function showLocks(): Promise<Setting[]> {
     const read = await orFallback(() => readSettings(), undefined)
-    if (read?.status !== 200) return
+    if (read?.status !== 200) return []
     const locked = read.data.settings.filter(({ source }) => source === 'operator')
     const values = valuesOf(locked)
     setShown(shown.map((setting) => settingOf(locked, setting.key) ?? setting))
@@ -101,15 +101,16 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
       if (name) form.setValue(name, values[name])
       if (name && isPeriod(name)) form.setValue(`${name}Never`, values[`${name}Never`])
     }
+    return locked
   }
 
-  function report(problems: ServerFieldError[]) {
+  function report(problems: ServerFieldError[], locked: Setting[] = []) {
     const refused = new Map(problems.map(({ field, code }) => [nameOf(field), code]))
     for (const [name, code] of refused) {
       if (name) form.setError(name, { type: 'server', message: settingErrorMessage(translate, name, code) })
       else setOutcome('failed')
     }
-    const first = (Object.keys(settingKeys) as SettingName[]).find((name) => refused.has(name) && refused.get(name) !== 'locked')
+    const first = (Object.keys(settingKeys) as SettingName[]).find((name) => refused.has(name) && !settingOf(locked, settingKeys[name]))
     const target = first ? `${id}-${controlOf(first)}` : saveId
     focusAfterSave.focus(target)
     focusAfterQuestion.current = target
