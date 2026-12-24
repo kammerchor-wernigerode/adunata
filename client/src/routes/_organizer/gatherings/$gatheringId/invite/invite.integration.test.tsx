@@ -166,6 +166,11 @@ async function goBackToEntryOfChoice(router: Awaited<ReturnType<typeof sendToAda
   await waitFor(() => expect(router.state.location.state.checkFromChoice).toBeUndefined())
 }
 
+async function goForwardToEntryOfCheck(router: Awaited<ReturnType<typeof sendToAda>>) {
+  router.history.forward()
+  await waitFor(() => expect(router.state.location.state.checkFromChoice).toBe(true))
+}
+
 describe('choice of members to invite', () => {
   it('starts with every active member unticked and sends nothing', async () => {
     const sent = recordInvite()
@@ -667,7 +672,10 @@ describe('choice of members to invite', () => {
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 
-  it('drops a preselection that loads after the history moved to another choice', async () => {
+  it.each([
+    { moves: 'to another choice', forward: false },
+    { moves: 'to another choice and back again', forward: true },
+  ])('drops a preselection that loads after the history moved $moves', async ({ forward }) => {
     const router = await sendToAda()
     await goBackToEntryOfCheck(router)
     const pending: (() => void)[] = []
@@ -684,6 +692,7 @@ describe('choice of members to invite', () => {
     await applyPreselection(/Summer concert/)
     await waitFor(() => expect(pending).toHaveLength(1))
     await goBackToEntryOfChoice(router)
+    if (forward) await goForwardToEntryOfCheck(router)
     await act(async () => {
       for (const answer of pending) answer()
       await listInvitations(6)

@@ -58,6 +58,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
   const latestEntry = useRef(historyEntry)
+  const moves = useRef(0)
   const latestTicks = useRef(choice.ticked)
   const tickable = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
   const eligible = new Set([...tickable].filter((id) => !reinvitable.has(id)))
@@ -76,6 +77,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
+    if (latestEntry.current !== historyEntry) moves.current += 1
     latestEntry.current = historyEntry
     latestTicks.current = choice.ticked
     latestEligible.current = eligible
@@ -123,8 +125,9 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   }
 
   async function applyLoaded(memberIds: Promise<number[] | undefined>) {
+    const movesAtStart = moves.current
     const loaded = await memberIds.catch(() => undefined)
-    if (!mounted.current || latestEntry.current !== historyEntry) return
+    if (!mounted.current || moves.current !== movesAtStart) return
     if (!loaded) {
       setApplied('')
       setPreselectionFailed(true)
