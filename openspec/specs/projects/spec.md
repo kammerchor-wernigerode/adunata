@@ -2167,15 +2167,18 @@ The request of the mail "Invite again" SHALL read "we are asking once more wheth
 - **THEN** the plain text part holds the German form of the request "we are asking once more whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich noch einmal, ob du bei {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.", and the German forms of `project-mail-join` and `reminder-mail-reply-link`, the full link in place of the button, `---` in place of the rule and not the preheader
 
 ### Requirement: Reply sentence of the mail "Invite again"
-The HTML part SHALL use `reminder-mail-reply-button`, "Answer with the button. A reply to this mail does not reach Adunata.", and the plain text part SHALL use `reminder-mail-reply-link`, "Answer through the link. A reply to this mail does not reach Adunata.". When the operator set the name of the ensemble, they SHALL use the variants `-ensemble`, "Answer with the button. A reply to this mail does not arrive." and "Answer through the link. A reply to this mail does not arrive.". When the operator set a contact mail address, both parts SHALL instead follow the requirement on the reply lines with a contact mail address in the capability `mail-delivery`.
-
-#### Scenario: HTML part with the name of the ensemble
-- **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 to an English-speaking member on an instance with the name of the ensemble and without a contact mail address
-- **THEN** the HTML part holds the hidden preheader "We are asking once more whether you take part.", the name of the project in the only `h1`, the request "we are asking once more whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come.", the sentence "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button. A reply to this mail does not arrive.", the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the named gatherings and the sentence about the calendar file, and no description of the project
+When the operator set neither the name of the ensemble nor a contact mail address, the HTML part SHALL use `reminder-mail-reply-button`, "Answer with the button. A reply to this mail does not reach Adunata.", and the plain text part SHALL use `reminder-mail-reply-link`, "Answer through the link. A reply to this mail does not reach Adunata.". With a contact mail address, both parts SHALL follow the requirement on the reply lines with a contact mail address in the capability `mail-delivery`.
 
 #### Scenario: Reply sentence with a contact mail address
 - **WHEN** Adunata sends the mail "Invite again" to an English-speaking member on an instance with a contact mail address
 - **THEN** the paragraph before the button reads "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button." and the plain text part holds the same sentences with "Answer through the link." at the end
+
+### Requirement: Reply sentence of the mail "Invite again" with the name of the ensemble
+When the operator set the name of the ensemble and no contact mail address, the HTML part and the plain text part SHALL use the variants `-ensemble`, "Answer with the button. A reply to this mail does not arrive." and "Answer through the link. A reply to this mail does not arrive.".
+
+#### Scenario: HTML part with the name of the ensemble
+- **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 to an English-speaking member on an instance with the name of the ensemble and without a contact mail address
+- **THEN** the HTML part holds the hidden preheader "We are asking once more whether you take part.", the name of the project in the only `h1`, the request "we are asking once more whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come.", the sentence "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button. A reply to this mail does not arrive.", the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the named gatherings and the sentence about the calendar file, and no description of the project
 
 ### Requirement: Layout of the mail "Invite again"
 Everything else SHALL follow "HTML part of the mail of a project", "Plain text part of the mail of a project" and "Calendar file of the mail of a project", with no description, no place and no day strip in its head, one row per named gathering and one calendar file with one `VEVENT` per named gathering.
@@ -2901,7 +2904,7 @@ The sentence before the button SHALL be `reminder-mail-reply-button`, or `remind
 - **THEN** the sentence before the button reads "Answer with the button.", in German "Antworte über den Button."
 
 ### Requirement: Plain text part of the reminder of a project
-The plain text part SHALL follow the order of the HTML part without the preheader, with the full link in place of the button, a line `---` in place of the rule and the blocks of the gatherings of the mail of a project. The sentence before the link SHALL be `reminder-mail-reply-link`, or `reminder-mail-reply-link-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer through the link.", in German "Antworte über den Link.". The name of the ensemble SHALL start the part as `mail-delivery` requires for every mail.
+The plain text part SHALL follow the order of the HTML part without the preheader, with the full link in place of the button, a line `---` in place of the rule and the blocks of the gatherings of the mail of a project. The name of the ensemble SHALL start the part as `mail-delivery` requires for every mail.
 
 #### Scenario: English plain text with one gathering
 - **WHEN** Adunata sends the reminder of Weihnachtsoratorium 2027 naming only "Generalprobe" in St. Sylvestri on Friday, December 17, 2027 with the last day to answer December 1, 2027 to the English-speaking member Clara on an instance without the name of the ensemble and without a contact mail address
@@ -2910,6 +2913,9 @@ The plain text part SHALL follow the order of the HTML part without the preheade
 #### Scenario: German plain text with the name of the ensemble
 - **WHEN** Adunata sends the same reminder to a German-speaking member on an instance with the name of the ensemble and without a contact mail address
 - **THEN** the plain text part starts with the name of the ensemble and an empty line, then holds "Weihnachtsoratorium 2027", "one open gathering", in German "ein offenes Treffen", the request in German and "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.", before the link
+
+### Requirement: Sentence before the link of the reminder of a project
+The sentence before the link in the plain text part SHALL be `reminder-mail-reply-link`, or `reminder-mail-reply-link-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer through the link.", in German "Antworte über den Link.".
 
 #### Scenario: Plain text with a contact mail address
 - **WHEN** Adunata sends the reminder on an instance with a contact mail address

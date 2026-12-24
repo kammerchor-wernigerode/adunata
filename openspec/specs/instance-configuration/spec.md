@@ -353,7 +353,7 @@ The option `--dev` alone SHALL change nothing, SHALL apply no guard to the publi
 - **THEN** the option behaves the same
 
 ### Requirement: Contact mail address
-The operator SHALL be able to set one contact mail address of the instance through the setting `mail` in the table `contact`, whose variable is `ADNT_CONTACT_MAIL`. The setting SHALL be optional. Adunata SHALL refuse to start with status 78 when the setting holds no valid mail address or an address with characters outside ASCII before the at sign, and report it together with every other problem. The route `GET /api/legal-links` SHALL return the address as `contactMail` without a sign-in when it is set and omit the field when it is not.
+The operator SHALL be able to set one contact mail address of the instance through the setting `mail` in the table `contact`, whose variable is `ADNT_CONTACT_MAIL`. The setting SHALL be optional. The route `GET /api/legal-links` SHALL return the address as `contactMail` without a sign-in when it is set and omit the field when it is not.
 
 #### Scenario: Address set
 - **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=orga@example.org`
@@ -363,14 +363,6 @@ The operator SHALL be able to set one contact mail address of the instance throu
 - **WHEN** neither the environment nor the configuration file sets the contact mail address, or the configuration file sets `mail` in the table `contact` to an empty string
 - **THEN** Adunata starts and the body of `GET /api/legal-links` has no field `contactMail`
 
-#### Scenario: Invalid address
-- **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=not an address`
-- **THEN** Adunata exits with status 78 before it touches the database, with a message that names `ADNT_CONTACT_MAIL` among all other problems
-
-#### Scenario: Characters outside ASCII before the at sign
-- **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=büro@example.org`
-- **THEN** Adunata exits with status 78 before it touches the database, with a message that names `ADNT_CONTACT_MAIL`
-
 #### Scenario: International domain
 - **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=orga@bücher.example`
 - **THEN** `GET /api/legal-links` returns `contactMail` as `orga@bücher.example`
@@ -378,6 +370,17 @@ The operator SHALL be able to set one contact mail address of the instance throu
 #### Scenario: Address from the configuration file
 - **WHEN** the configuration file sets `mail = "orga@example.org"` in the table `contact`
 - **THEN** `GET /api/legal-links` returns `contactMail` as `orga@example.org`
+
+### Requirement: Refused contact mail address
+Adunata SHALL refuse to start with status 78 when the setting of the contact mail address holds no valid mail address or an address with characters outside ASCII before the at sign, and report it together with every other problem.
+
+#### Scenario: Invalid address
+- **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=not an address`
+- **THEN** Adunata exits with status 78 before it touches the database, with a message that names `ADNT_CONTACT_MAIL` among all other problems
+
+#### Scenario: Characters outside ASCII before the at sign
+- **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=büro@example.org`
+- **THEN** Adunata exits with status 78 before it touches the database, with a message that names `ADNT_CONTACT_MAIL`
 
 ### Requirement: Name of the ensemble
 The operator SHALL be able to set the name of the ensemble through the setting `name` in the table `ensemble`, whose variable is `ADNT_ENSEMBLE_NAME`. The setting SHALL be optional. Adunata SHALL trim spaces at both ends of the value and SHALL treat an empty value as not set. No setting SHALL override `sender` in the table `mail`.

@@ -233,11 +233,18 @@ When the operator set the name of the ensemble, the sentence of the sign-in mail
 - **THEN** the button reads "Jetzt anmelden"
 
 ### Requirement: Reply lines of the reminder with the name
-When the operator set the name of the ensemble and no contact mail address, the reply line of the reminder SHALL read "Answer with the button. A reply to this mail does not arrive.", in German "Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an.". Its other reply line SHALL read "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.". With neither of the two, the reply lines SHALL name "Adunata".
+When the operator set the name of the ensemble and no contact mail address, the reply line of the reminder SHALL read "Answer with the button. A reply to this mail does not arrive.", in German "Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an.". Its other reply line SHALL read "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.".
 
 #### Scenario: Reminder with the name
 - **WHEN** the operator set a name and no contact mail address and Adunata sends a reminder
 - **THEN** the reply line reads at its end "A reply to this mail does not arrive.", in German "Eine Antwort auf diese Mail kommt nicht an.", and the reply lines hold no "Adunata"
+
+### Requirement: Reply lines of the reminder without the name
+When the operator set neither the name of the ensemble nor a contact mail address, the reply lines of the reminder SHALL name "Adunata".
+
+#### Scenario: Reminder without the name
+- **WHEN** the operator set neither a name nor a contact mail address and Adunata sends a reminder
+- **THEN** both reply lines read at their end "A reply to this mail does not reach Adunata.", in German "Eine Antwort auf diese Mail kommt bei Adunata nicht an."
 
 ### Requirement: Subjects of invitation, reminder and cancellation with the name
 The subjects of invitation, reminder and cancellation SHALL stay as they are when the operator set the name of the ensemble.
