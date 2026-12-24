@@ -97,6 +97,10 @@ async function insideRoundedEdge(chip: Locator): Promise<boolean> {
   })
 }
 
+async function checkMarkWidth(control: Locator): Promise<number> {
+  return control.locator('svg').evaluate((icon) => icon.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize))
+}
+
 test('long name of a section wraps inside its button in the staffing block and in the row of a member', async ({ page }) => {
   await openOverview(page)
   const button = buttonOf(page)
@@ -146,7 +150,8 @@ test('long name of a section wraps in button, chip, count and heading while its 
     for (const [name, place] of Object.entries(places)) {
       expect(await layoutOf(place), `${name} at ${at}`).toEqual(whole)
     }
-    const mark = await places.chip.locator('svg').evaluate((icon) => icon.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize))
-    expect(mark, `width of the check mark in rem at ${at}`).toBeCloseTo(0.875, 2)
+    for (const [name, place, size] of [['button', places.button, 1], ['chip', places.chip, 0.875]] as const) {
+      expect(await checkMarkWidth(place), `width of the check mark in rem in the ${name} at ${at}`).toBeCloseTo(size, 2)
+    }
   }
 })
