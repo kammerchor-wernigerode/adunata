@@ -127,6 +127,11 @@ class Structure(unittest.TestCase):
         problem = self.problem("roster-adapters", "planning.gatherings", "Planning")
         self.assertIn("through a port of roster-application", problem)
 
+    def test_an_adapter_that_names_the_schema_of_the_binary_fails(self):
+        self.append("server/roster/adapters/src/postgres.rs", '\npub const SETTINGS: &str = "SELECT value FROM configuration.settings";\n')
+        problem = self.problem("roster-adapters", "configuration.settings", "of the binary")
+        self.assertIn("Let the binary pass the value", problem)
+
     def test_a_schema_after_an_escaped_quote_fails(self):
         self.append("server/roster/adapters/src/postgres.rs", '\npub const GATHERINGS: &str = "SELECT \\" planning.gatherings";\n')
         self.problem("roster-adapters", "planning.gatherings")

@@ -32,6 +32,7 @@ IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?Organizer
 NAMES_OF_APPLICATION = re.compile(r"\b(\w+)_application::(?:\{([^}]*)\}|(\w+))")
 NAME_FOR_EVENTS = re.compile(r"\w+Events?|Refused")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
+SCHEMA_NAME_OF_THE_BINARY = re.compile(r"\bconfiguration\.[a-z_]+")
 PLACE_ROW = re.compile(r"^\|Place in the source code\|(.*)\|$")
 SERVER_PATH = re.compile(r"`(server(?:/[a-z0-9_-]+)*)/?`")
 
@@ -232,6 +233,10 @@ def check_schemas(root, all_crates):
                         problems.append(
                             f"{relative(root, file)} of {crate.name} names {match.group(0)} of the context {match.group(1).capitalize()}. {rule}, see {TABLES}. Call a use case of {match.group(1).capitalize()}{way} instead."
                         )
+                for match in SCHEMA_NAME_OF_THE_BINARY.finditer(literal) if crate.context else ():
+                    problems.append(
+                        f"{relative(root, file)} of {crate.name} names {match.group(0)} of the binary. {rule}, see {TABLES}. Let the binary pass the value to {crate.name} instead."
+                    )
     return problems
 
 
