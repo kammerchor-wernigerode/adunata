@@ -69,7 +69,8 @@ Adunata takes each setting from the first of these sources that sets it:
 
 Adunata refuses to start when the file cannot be read or parsed. It then reports only that problem, with the line and the column of a parse error but never the content of the line. An unknown table or key and a value of the wrong type stop the start as well. Their message names the file and the key, such as `smtp.port`, but not the value. Adunata reports a value of the right type that it rejects, such as `port = 99999`, under the name of its variable, such as `ADNT_SMTP_PORT`.
 
-A file with a secret or with the personal data of the first organizer belongs to the user that runs Adunata, with mode `0600`. Keep a file under version control free of both. Use `password-file` keys there and leave out the table `bootstrap`.
+A file with a secret or with the personal data of the first organizer belongs to the user that runs Adunata, with mode `0600`. On NixOS the file that `services.adunata.configFile` names may belong to root. Keep a file under version control free of both. Use `password-file` keys there and leave out the table `bootstrap`. On NixOS name password files in the `passwordFile` options of the module instead of `password-file` keys, see [NixOS](installation.md#nixos).
+
 ## Secrets
 
 Adunata takes each secret either as a plain value, such as `ADNT_SMTP_PASSWORD`, or from a file whose path the matching `_FILE` setting names. Both forms work in the environment and in the configuration file. A secret comes from the first source that sets either form, so a plain value in the environment wins over a `password-file` in the configuration file. One source must not set both forms of the same secret. Adunata then refuses to start and names both settings.

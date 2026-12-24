@@ -6,6 +6,8 @@
   image,
 }:
 let
+  inherit (pkgs) lib;
+
   testCertificates =
     pkgs.runCommand "adunata-test-certificates" { nativeBuildInputs = [ (toolsOf pkgs).openssl ]; }
       ''
@@ -50,6 +52,50 @@ let
   trustsTestAuthority = {
     security.pki.certificateFiles = [ "${testCertificates}/authority.crt" ];
   };
+
+  evaluated =
+    settings:
+    (import (pkgs.path + "/nixos/lib/eval-config.nix") {
+      system = "${pkgs.stdenv.hostPlatform.parsed.cpu.name}-linux";
+      modules = [
+        module
+        {
+          system.stateVersion = lib.trivial.release;
+          services.adunata = {
+            enable = true;
+            http.publicUrl = "http://localhost:8080";
+            localization.timeZone = "Europe/Berlin";
+            mail.sender = "Adunata <adunata@example.org>";
+            smtp.host = "127.0.0.1";
+          }
+          // settings;
+        }
+      ];
+    }).config;
+
+  unitWithoutOptionalSettings =
+    let
+      unit = (evaluated { }).systemd.services.adunata;
+    in
+    {
+      variables = lib.filter (lib.hasPrefix "ADNT_") (lib.attrNames unit.environment);
+      credentials = unit.serviceConfig.LoadCredential;
+    };
+
+  refusalsOfEmptyOption =
+    settings:
+    map (refusal: refusal.message) (
+      lib.filter (entry: !entry.assertion && lib.hasPrefix "services.adunata" entry.message)
+        (evaluated (
+          {
+            http = {
+              publicUrl = "http://localhost:8080";
+              trustedProxies = [ ];
+            };
+          }
+          // settings
+        )).assertions
+    );
 in
 pkgs.testers.runNixOSTest {
   name = "adunata";
@@ -64,8 +110,23 @@ pkgs.testers.runNixOSTest {
           postgresqlWithTls
           trustsTestAuthority
         ];
+        environment.etc."adunata/adunata.toml" = {
+          mode = "0600";
+          text = ''
+            [http]
+            listen-address = "127.0.0.1:9000"
+
+            [legal]
+            imprint-url = "https://choir.example.org/imprint"
+
+            [ensemble]
+            name = "Name from the file"
+          '';
+        };
         services.adunata = {
           enable = true;
+          configFile = "/etc/adunata/adunata.toml";
+          ensemble.name = "100 %Lindenhall";
           http.publicUrl = "http://localhost:8080";
           localization.timeZone = "Europe/Berlin";
           mail.sender = "Adunata <adunata@example.org>";
@@ -186,11 +247,31 @@ pkgs.testers.runNixOSTest {
             f"curl --fail --silent http://127.0.0.1:8025/api/v1/messages | grep --quiet '\"total\":{total},'", timeout=90
         )
 
+    with subtest("Module without configuration file and ensemble name"):
+        unit = json.loads(${builtins.toJSON (builtins.toJSON unitWithoutOptionalSettings)})
+        assert "ADNT_HTTP_PUBLIC_URL" in unit["variables"], unit
+        assert not {"ADNT_CONFIG_FILE", "ADNT_ENSEMBLE_NAME"} & set(unit["variables"]), unit
+        assert not {"ADNT_RETENTION_COMMENT_DAYS", "ADNT_RETENTION_RESPONSE_DAYS"} & set(unit["variables"]), "the default retention periods win over the configuration file"
+        assert unit["credentials"] == [], unit
+
+    with subtest("Module refuses an empty option next to a configuration file"):
+        refusals = json.loads(${
+          builtins.toJSON (
+            builtins.toJSON (refusalsOfEmptyOption {
+              configFile = "/etc/adunata/adunata.toml";
+            })
+          )
+        })
+        assert len(refusals) == 1 and "ADNT_HTTP_TRUSTED_PROXIES" in refusals[0], refusals
+        assert json.loads(${builtins.toJSON (builtins.toJSON (refusalsOfEmptyOption { }))}) == []
+
     start_all()
 
     with subtest("Install on NixOS"):
         nixos.wait_for_unit("adunata.service")
-        nixos.wait_for_open_port(8080)
+        nixos.wait_until_succeeds("nc -z 127.0.0.1 8080 || nc -z 127.0.0.1 9000")
+        status, _ = nixos.execute("nc -z 127.0.0.1 8080")
+        assert status == 0, "listen-address in the configuration file wins over the default of the module"
         assert_serves_adunata(nixos)
         assert_serves_notices(nixos)
         applied = nixos.succeed("sudo -u postgres psql -d adunata -tAc 'SELECT count(*) FROM _sqlx_migrations WHERE success'")
@@ -198,6 +279,12 @@ pkgs.testers.runNixOSTest {
         exposure = nixos.succeed("systemd-analyze security adunata.service | tail -1")
         print(exposure)
         assert not database_connection_encrypted(nixos), "the Unix socket must stay plain"
+
+    with subtest("Configuration file and ensemble name on NixOS"):
+        nixos.succeed("stat --format '%U %a' --dereference /etc/adunata/adunata.toml | grep -x 'root 600'")
+        links = json.loads(nixos.succeed("curl --fail --silent http://127.0.0.1:8080/api/legal-links"))
+        assert links["imprintUrl"] == "https://choir.example.org/imprint", links
+        assert links["ensembleName"] == "100 %Lindenhall", links
 
     with subtest("Mail over TLS on NixOS, trusted through the host's store"):
         request_sign_in(nixos)
