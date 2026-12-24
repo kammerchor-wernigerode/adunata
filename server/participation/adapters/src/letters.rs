@@ -15,6 +15,7 @@ pub struct Letters<T> {
     pub project_page: String,
     pub privacy_notice: Option<String>,
     pub imprint: Option<String>,
+    pub has_contact_mail: bool,
     pub ensemble_name: Option<String>,
 }
 
@@ -81,8 +82,14 @@ impl<T: Texts> Letters<T> {
         }
     }
 
-    pub fn ensemble_variant(&self, id: &str) -> String {
-        let suffix = self.ensemble_name.as_ref().map_or("", |_| "-ensemble");
+    pub fn reply_variant(&self, id: &str) -> String {
+        let suffix = if self.has_contact_mail {
+            "-contact"
+        } else if self.ensemble_name.is_some() {
+            "-ensemble"
+        } else {
+            ""
+        };
         format!("{id}{suffix}")
     }
 

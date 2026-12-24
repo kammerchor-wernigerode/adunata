@@ -104,7 +104,7 @@ The binary embeds its migrations. On start, it compares the newest migration app
 
 Only the start migrates. Every other command that uses the database, such as `grant-organizer`, compares the applied migrations with the ones it knows and only reads for that. If they do not match, it changes nothing and exits with the same status as a refused start. A command that migrated could change the schema under a running older release, and that release would then refuse its next start.
 
-Migrations only move forward, and a released migration never changes. Going back to an older release means restoring a backup.
+Migrations only move forward, and a released migration never changes. Each one runs in a transaction of its own together with its entry in the table of applied migrations. A migration that fails therefore leaves no partial change, so an update needs no backup. The migrations before it in the same update stay applied, so the older release may no longer start. An older release starts again on a [restored backup](../operating/backup.md#restore) that it wrote.
 
 Waiting for a database connection is capped at five seconds, so a lost database shows up quickly in the health status.
 
@@ -271,6 +271,12 @@ A message that waits follows its member. Roster announces a new name or address,
 
 Each mail has a plain text part and an HTML part with the same visible content and the same links, so it reads completely in any mail client. A mail about a gathering also carries its calendar file as the attachment `gathering.ics`, see [ADR 0026](../decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md).
 
+Delivery sets the address for answers and the `Message-ID` of every mail, whichever context sends it. Answers go to the contact mail address of the instance, if it has one. Delivery takes that address from the configuration at start-up and does not store it with the message, so a mail that waits across a restart carries the address in force when it is sent.
+
+The header `Reply-To` carries an international domain in its ASCII form. No address of the envelope tells the mail server to expect other characters there, so a strict server could refuse every mail. A part before the at sign has no such form. Adunata therefore refuses to start with a contact mail address that has characters outside ASCII there. Without the header, answers would go to the sender and the operator would not notice.
+
+The `Message-ID` consists of the id of the message in the outbox, the time it was queued and the domain of the sender address. It is the same for each attempt, so a mail program or a mail server can recognise a second copy. The outbox already holds both values, so the `Message-ID` needs no column of its own. An international domain of the sender stays as written there, as in `From`, because the envelope holds the same address and Adunata sends such a mail only to a mail server that supports SMTPUTF8.
+
 The connection to the mail server is encrypted with STARTTLS unless the operator chooses implicit TLS or, explicitly, no encryption. Adunata checks the server certificate against the certificate authorities in the trust store of the host, see [ADR 0016](../decisions/0016-trust-store-of-the-host-for-mail-server-certificates.md). The [configuration reference](../operating/configuration.md#certificate-authorities) names the store each way of running Adunata uses.
 
 A failed delivery is logged with the outbox entry and the kind of failure, as [logging](#logging) describes. Mail that failed for good stays in the outbox with its failure time. One attempt has a time limit of two minutes, so a mail server that stops answering never holds a message for good. An attempt that ends at the limit counts as failed, although the mail server may have accepted the mail in that moment. The next attempt then sends the mail a second time. A second copy is less harmful than none, as [ADR 0006](../decisions/0006-outbox-for-mail.md) says for a stop of the process.
@@ -303,7 +309,7 @@ Tests run at several levels. Each level checks what the level below cannot see.
 |Client integration|A page works when someone drives it like a user, against mocks that Orval generates from the OpenAPI document. Each page passes the accessibility checks of axe. The build of the client fails on a warning. [`members.integration.test.tsx`](../../client/src/routes/_organizer/members/members.integration.test.tsx) and [`vite.config.integration.test.ts`](../../client/vite.config.integration.test.ts) are examples.|
 |Contract|The tracked OpenAPI document matches the server. The generated client code matches the document.|
 |End to end|A few complete flows work in a browser against the real binary, PostgreSQL and a mail server for tests. This level checks what needs computed colors and a layout, which are contrast, both color schemes and reflow on a narrow screen with enlarged text. It also checks the Content Security Policy, because every test fails once a page reports a violation of it. [`invitation.e2e.ts`](../../client/e2e/invitation.e2e.ts) is an example.|
-|Installation|Each supported way to run Adunata starts in a virtual machine, migrates the database, reports healthy and serves the client. [`nix/test.nix`](../../nix/test.nix) defines it.|
+|Installation|Each supported way to run Adunata starts in a virtual machine, migrates the database, reports healthy and serves the client. On NixOS an instance also starts on a restored backup and holds its data. [`nix/test.nix`](../../nix/test.nix) defines it.|
 
 A unit test has no input or output. It uses no database, no mail server, no socket, no file and no router. The domain and the application have no input or output either, so their tests run without a service. The tests of the adapters and of the binary need services. Every test with a service is an integration test. On the server an integration test lives in a module named `integration` or in `server/tests/`, which the build uses to tell the two apart. On the client an integration test lives in a file named `*.integration.test.ts` or `*.integration.test.tsx`.
 

@@ -30,7 +30,7 @@ where
     let State::Waiting { letter, .. } = &message.state else {
         return Ok(None);
     };
-    let outcome = mailer.send(letter).await;
+    let outcome = mailer.send(&message.identifier(), letter).await;
     match outcome {
         Ok(()) => message.accepted(now),
         Err(_) => message.attempt_failed(now, max_attempts),

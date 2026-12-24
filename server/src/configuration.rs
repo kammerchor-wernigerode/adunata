@@ -933,10 +933,26 @@ fn load_contact_mail(problems: &mut Vec<Problem>, variable: Source) -> Option<le
     parse(
         problems,
         "ADNT_CONTACT_MAIL",
-        "a mail address such as orga@example.org",
+        "a mail address such as orga@example.org, with only ASCII characters before the at sign",
         Some(&value),
-        |value| value.parse::<lettre::Address>().ok(),
+        |value| {
+            value
+                .parse::<lettre::Address>()
+                .ok()
+                .filter(|address| ascii_address(address).is_some())
+        },
     )
+}
+
+pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
+    if !address.user().is_ascii() {
+        return None;
+    }
+    if address.domain().is_ascii() {
+        return Some(address.clone());
+    }
+    let domain = idna::domain_to_ascii(address.domain()).ok()?;
+    lettre::Address::new(address.user(), domain).ok()
 }
 
 fn load_ensemble_name(problems: &mut Vec<Problem>, variable: Source) -> Option<String> {
@@ -1846,6 +1862,49 @@ mod tests {
     }
 
     #[test]
+    fn contact_mail_with_an_international_domain_stays_readable() {
+        let mut variables = required();
+        variables.insert("ADNT_CONTACT_MAIL", "orga@bücher.example".to_owned());
+        let configuration = load(&variables).expect("configuration must be accepted");
+        assert_eq!(
+            configuration.contact_mail.map(|mail| mail.to_string()),
+            Some("orga@bücher.example".to_owned())
+        );
+    }
+
+    #[test]
+    fn international_domain_is_converted_for_reply_to_as_lettre_reads_it() {
+        for (value, sent) in [
+            ("orga@bücher.123", "orga@xn--bcher-kva.123"),
+            ("orga@bücher%41.example", "orga@xn--bcher%41-65a.example"),
+        ] {
+            let mut variables = required();
+            variables.insert("ADNT_CONTACT_MAIL", value.to_owned());
+            let configuration = load(&variables).expect("configuration must be accepted");
+            assert_eq!(
+                ascii_address(&configuration.contact_mail.unwrap()).map(|mail| mail.to_string()),
+                Some(sent.to_owned())
+            );
+        }
+    }
+
+    #[test]
+    fn contact_mail_that_no_header_can_carry_in_ascii() {
+        for value in ["büro@example.org", "büro@bücher.example"] {
+            let mut variables = required();
+            variables.insert("ADNT_CONTACT_MAIL", value.to_owned());
+            assert_eq!(
+                problems(&variables),
+                vec![Problem::Malformed {
+                    setting: "ADNT_CONTACT_MAIL",
+                    expected: "a mail address such as orga@example.org, with only ASCII characters before the at sign"
+                }],
+                "{value} must be rejected"
+            );
+        }
+    }
+
+    #[test]
     fn malformed_contact_mail_among_other_problems() {
         let mut variables = required();
         variables.remove("ADNT_HTTP_PUBLIC_URL");
@@ -1853,7 +1912,7 @@ mod tests {
         let problems = problems(&variables);
         assert!(problems.contains(&Problem::Malformed {
             setting: "ADNT_CONTACT_MAIL",
-            expected: "a mail address such as orga@example.org"
+            expected: "a mail address such as orga@example.org, with only ASCII characters before the at sign"
         }));
         assert!(problems.len() > 1, "{problems:?}");
     }
