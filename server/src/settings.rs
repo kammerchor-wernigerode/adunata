@@ -108,7 +108,10 @@ impl CurrentSettings {
     }
 
     pub async fn refresh(&self, pool: &PgPool) -> Result<Changeable, Unusable> {
-        let number = self.start_read();
+        self.refresh_as(self.start_read(), pool).await
+    }
+
+    async fn refresh_as(&self, number: u64, pool: &PgPool) -> Result<Changeable, Unusable> {
         let stored = read(pool).await.map_err(Unusable::Unreadable)?;
         let read = self.given.changeable(&stored);
         self.keep(number, stored);
@@ -116,10 +119,11 @@ impl CurrentSettings {
     }
 
     async fn refresh_after_change(&self, pool: &PgPool, committed: StoredSettings) {
-        if let Err(unusable) = self.refresh(pool).await {
+        let number = self.start_read();
+        if let Err(unusable) = self.refresh_as(number, pool).await {
             unusable.log();
             if let Unusable::Unreadable(_) = unusable {
-                self.keep(self.start_read(), committed);
+                self.keep(number, committed);
             }
         }
     }
@@ -402,6 +406,10 @@ pub mod testing {
         CurrentSettings::new(given, StoredSettings::new(rows)).expect("test settings must be valid")
     }
 
+    pub fn named(name: &str) -> StoredSettings {
+        StoredSettings::new(vec![("ensemble.name".to_owned(), name.to_owned())])
+    }
+
     pub async fn set(pool: &PgPool, key: &str, value: Option<&str>) {
         let changes = Changes::from([(key.to_owned(), value.map(str::to_owned))]);
         store(&mut pool.acquire().await.unwrap(), &changes)
@@ -412,12 +420,8 @@ pub mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::current;
+    use super::testing::{current, named};
     use super::*;
-
-    fn named(name: &str) -> StoredSettings {
-        StoredSettings::new(vec![("ensemble.name".to_owned(), name.to_owned())])
-    }
 
     #[test]
     fn older_read_that_finishes_last_does_not_bring_back_an_old_value() {
@@ -448,7 +452,7 @@ mod integration {
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
-    use super::testing::set;
+    use super::testing::{current, named, set};
     use super::*;
     use crate::access::testing::signed_in_organizer;
     use crate::api;
@@ -816,6 +820,37 @@ mod integration {
             instance.legal_links().await,
             json!({ "privacyUrl": address })
         );
+    }
+
+    #[tokio::test]
+    async fn saved_value_stays_when_the_read_after_the_save_fails() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let current = current(GivenSettings::default(), &[("ensemble.name", "Old")]);
+        pool.close().await;
+        current.refresh_after_change(&pool, named("Saved")).await;
+        assert_eq!(current.last().ensemble_name.as_deref(), Some("Saved"));
+    }
+
+    #[tokio::test]
+    async fn failed_read_after_a_save_does_not_replace_the_value_of_a_later_save() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let current = current(GivenSettings::default(), &[]);
+        let mut other = pool.begin().await.unwrap();
+        sqlx::query("DROP TABLE configuration.settings")
+            .execute(&mut *other)
+            .await
+            .unwrap();
+        tokio::join!(
+            current.refresh_after_change(&pool, named("Earlier save")),
+            async {
+                until_requests_wait(&pool, 1).await;
+                current.keep(current.start_read(), named("Later save"));
+                other.commit().await.unwrap();
+            }
+        );
+        assert_eq!(current.last().ensemble_name.as_deref(), Some("Later save"));
     }
 
     #[tokio::test]
