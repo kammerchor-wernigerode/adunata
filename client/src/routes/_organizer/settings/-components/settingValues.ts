@@ -18,7 +18,9 @@ export type SettingsValues = Record<SettingName, string> & Record<`${PeriodName}
 
 const settingNames = Object.keys(settingKeys) as SettingName[]
 const never = 'never'
+const controlCharacter = /\p{Cc}/u
 const longestName = 60
+const longestAddress = 2000
 const longestPeriod = 4_294_967_295
 
 export function settingOf(settings: Setting[], key: string): Setting | undefined {
@@ -63,22 +65,27 @@ export function changedSettings(values: SettingsValues, settings: Setting[]): Se
 
 export function problemOf(name: SettingName, value: string): ErrorCode | undefined {
   if (value === '') return undefined
-  if (name === 'ensembleName' && Array.from(value).length > longestName) return 'tooLong'
+  if (Array.from(value).length > longestOf(name)) return 'tooLong'
   return isAccepted(name, value) ? undefined : 'invalid'
+}
+
+function longestOf(name: SettingName): number {
+  if (name === 'ensembleName') return longestName
+  return name === 'privacyUrl' || name === 'imprintUrl' ? longestAddress : Infinity
 }
 
 function isAccepted(name: SettingName, value: string): boolean {
   switch (name) {
     case 'ensembleName':
-      return !/\p{Cc}/u.test(value)
+      return !controlCharacter.test(value)
     case 'contactMail':
-      return /^[!-?A-~]+@[^\s@]+$/.test(value)
+      return /^[!-?A-~]+@[^\s@]+$/.test(value) && !controlCharacter.test(value)
     case 'privacyUrl':
     case 'imprintUrl':
-      return /^https?:\/\/[^\s/?#]/i.test(value) && URL.canParse(value)
+      return /^https?:\/\/[^\s/?#]/i.test(value) && !controlCharacter.test(value) && URL.canParse(value)
     case 'commentDays':
     case 'responseDays':
-      return value === never || (/^\d+$/.test(value) && Number(value) <= longestPeriod)
+      return value === never || (/^\d{1,10}$/.test(value) && Number(value) <= longestPeriod)
     default:
       return true
   }

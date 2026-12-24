@@ -25,7 +25,9 @@ const DATABASE_URL: &str = "database.url";
 const PASSWORD_SET: &str = "set";
 const PASSWORD_NOT_SET: &str = "not set";
 const MASK: &str = "***";
-pub const MAX_ENSEMBLE_NAME_LENGTH: usize = 60;
+const MAX_ENSEMBLE_NAME_LENGTH: usize = 60;
+const MAX_WEB_ADDRESS_LENGTH: usize = 2000;
+const MAX_PERIOD_LENGTH: usize = 10;
 
 pub const CHANGEABLE: [&str; 7] = [
     "ensemble.name",
@@ -220,7 +222,15 @@ pub fn checked(key: &str, value: &str) -> Result<Option<String>, &'static str> {
     match problems.as_deref() {
         None => Ok(Some(value)),
         Some([Problem::InvalidInDatabase { expected, .. }, ..]) => Err(expected),
-        Some(_) => unreachable!("every changeable setting names what it expects"),
+        Some(_) => Err("a valid value"),
+    }
+}
+
+pub fn max_length_of(key: &str) -> Option<usize> {
+    match key {
+        "ensemble.name" => Some(MAX_ENSEMBLE_NAME_LENGTH),
+        "legal.privacy-url" | "legal.imprint-url" => Some(MAX_WEB_ADDRESS_LENGTH),
+        _ => None,
     }
 }
 
@@ -309,6 +319,9 @@ impl RetentionPeriod {
     fn parse(value: &str) -> Option<Self> {
         if value == "never" {
             return Some(Self::Never);
+        }
+        if value.len() > MAX_PERIOD_LENGTH {
+            return None;
         }
         value.parse().ok().map(Self::Days)
     }
@@ -1202,11 +1215,12 @@ fn optional_link(
     parse(
         problems,
         setting,
-        "an absolute HTTP or HTTPS URL such as https://example.org/privacy",
+        "an absolute HTTP or HTTPS URL of at most 2000 characters such as https://example.org/privacy",
         Some(&value),
         |value| {
             let address = value.trim_matches(|c: char| c.is_whitespace() && !c.is_control());
-            is_web_address(address).then(|| address.replace(' ', "%20"))
+            (value.chars().count() <= MAX_WEB_ADDRESS_LENGTH && is_web_address(address))
+                .then(|| address.replace(' ', "%20"))
         },
     )
 }
@@ -1693,9 +1707,16 @@ mod tests {
     #[test]
     fn value_for_the_database_passes_the_check_of_the_environment() {
         let long = "x".repeat(61);
+        let longest_address = format!("https://example.org/{}", "a".repeat(1980));
+        let long_address = format!("{longest_address}a");
+        let padded_address = format!("https://example.org{}", " ".repeat(2000));
+        let long_period = "0".repeat(11);
         for (key, value) in [
             ("ensemble.name", long.as_str()),
             ("ensemble.name", "Vocal\nEnsemble"),
+            ("legal.privacy-url", long_address.as_str()),
+            ("legal.imprint-url", padded_address.as_str()),
+            ("retention.comment-days", long_period.as_str()),
             ("contact.mail", "büro@example.org"),
             ("contact.mail", "orga\0@example.org"),
             ("legal.privacy-url", "example.org/privacy"),
@@ -1724,6 +1745,7 @@ mod tests {
         for address in [
             "https://bücher.example/privacy",
             "https://example.org/privacy notice",
+            longest_address.as_str(),
         ] {
             assert_eq!(
                 checked("legal.privacy-url", address),

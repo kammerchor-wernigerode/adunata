@@ -18,8 +18,8 @@ use web::{ErrorCode, FieldError, action, field_error, invalid};
 
 use crate::api::AppState;
 use crate::configuration::{
-    CHANGEABLE, Changeable, GivenSettings, MAX_ENSEMBLE_NAME_LENGTH, Origin, Problem,
-    StoredSettings, checked, default_of,
+    CHANGEABLE, Changeable, GivenSettings, Origin, Problem, StoredSettings, checked, default_of,
+    max_length_of,
 };
 use crate::database;
 
@@ -280,7 +280,7 @@ fn accepted_value(
         return Err(ErrorCode::Locked);
     }
     checked(key, value).map_err(|_| {
-        if key == "ensemble.name" && value.trim().chars().count() > MAX_ENSEMBLE_NAME_LENGTH {
+        if max_length_of(key).is_some_and(|limit| value.trim().chars().count() > limit) {
             ErrorCode::TooLong
         } else {
             ErrorCode::Invalid
@@ -631,9 +631,13 @@ mod integration {
         let instance = instance(&[("ADNT_CONTACT_MAIL", "orga@example.org")]).await;
         let (status, body) = instance
             .change(&[
-                ("legal.imprint-url", json!("https://example.org/imprint")),
+                ("localization.default-language", json!("de")),
                 ("ensemble.name", json!("x".repeat(61))),
                 ("legal.privacy-url", json!("example.org/privacy")),
+                (
+                    "legal.imprint-url",
+                    json!(format!("https://example.org/{}", "a".repeat(2000))),
+                ),
                 ("contact.mail", Value::Null),
                 ("smtp.port", json!("25")),
                 ("retention.comment-days", json!("4\u{0}")),
@@ -645,6 +649,7 @@ mod integration {
             json!([
                 { "field": "ensemble.name", "code": "tooLong" },
                 { "field": "legal.privacy-url", "code": "invalid" },
+                { "field": "legal.imprint-url", "code": "tooLong" },
                 { "field": "contact.mail", "code": "locked" },
                 { "field": "smtp.port", "code": "invalid" },
                 { "field": "retention.comment-days", "code": "invalid" },
