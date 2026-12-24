@@ -4,7 +4,7 @@ Each test below fails on an assertion without its fix. Integration tests for a g
 
 ## 1. View "Selected"
 
-- [ ] 1.1 Filter the rows of the view "Selected" in `client/src/components/invite/ChoiceStep.tsx` by `tickable`. Verify with integration tests for a gathering of the scenarios "Selected member was invited meanwhile" and "One of two selected members was invited meanwhile", and with the existing test that a row keeps its place when it loses its tick.
+- [x] 1.1 Filter the rows of the view "Selected" in `client/src/components/invite/ChoiceStep.tsx` by `tickable`. Verify with integration tests for a gathering of the scenarios "Selected member was invited meanwhile" and "One of two selected members was invited meanwhile", and with the existing test that a row keeps its place when it loses its tick.
 
 ## 2. Notices
 

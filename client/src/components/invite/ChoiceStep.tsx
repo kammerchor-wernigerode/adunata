@@ -64,7 +64,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const latestUnpreselected = useRef(unpreselected)
   const ticked = choice.ticked.filter((id) => tickable.has(id))
   const term = choice.search.trim()
-  const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id))) : active
+  const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id)) && tickable.has(String(member.id))) : active
   const rows = inView.filter((member) => matchesName(member, choice.search))
   const emptyList = (active.length === 0 && 'invite-no-active') || (inView.length === 0 && 'invite-none-selected')
   const selection = term

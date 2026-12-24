@@ -142,6 +142,18 @@ async function continueToCheck() {
   return screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
 }
 
+async function sendToAda(view: 'All' | 'Selected' = 'All') {
+  recordInvite()
+  const { router } = openChoice()
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+  await userEvent.click(screen.getByRole('radio', { name: view }))
+  await continueToCheck()
+  handlers({ invited: [ada] })
+  await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+  await screen.findByText('One member invited.')
+  return router
+}
+
 describe('choice of members to invite', () => {
   it('starts with every active member unticked and sends nothing', async () => {
     const sent = recordInvite()
@@ -590,6 +602,29 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
     expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
     expect(screen.queryByText('Nobody is selected yet.')).toBeNull()
+  })
+
+  it('lists no invited member in the view "Selected" when going back after a send', async () => {
+    const router = await sendToAda('Selected')
+    router.history.go(-2)
+    expect(await screen.findByText('Nobody is selected yet.')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText('Ada Lovelace')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search' })).toBeNull()
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+  })
+
+  it('lists only the ticked member in the view "Selected" who was not invited meanwhile', async () => {
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    cleanup()
+    handlers({ invited: [hannah] })
+    renderApp(router.history)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText('Hannah Grünewald')).toBeNull()
   })
 
   it('says that no member is active whatever the search and the view are', async () => {
