@@ -239,6 +239,7 @@ pub fn checked(key: &str, value: &str) -> Result<Option<String>, &'static str> {
     let stored = StoredSettings(HashMap::from([(key.to_owned(), value.clone())]));
     let problems = GivenSettings::default().changeable(&stored).err();
     match problems.as_deref() {
+        None if is_link(key) => Ok(Some(without_outer_spaces(&value).to_owned())),
         None => Ok(Some(value)),
         Some([Problem::InvalidInDatabase { expected, .. }, ..]) => Err(expected),
         Some(_) => Err("a valid value"),
@@ -248,9 +249,17 @@ pub fn checked(key: &str, value: &str) -> Result<Option<String>, &'static str> {
 pub fn max_length_of(key: &str) -> Option<usize> {
     match key {
         "ensemble.name" => Some(MAX_ENSEMBLE_NAME_LENGTH),
-        "legal.privacy-url" | "legal.imprint-url" => Some(MAX_WEB_ADDRESS_LENGTH),
+        _ if is_link(key) => Some(MAX_WEB_ADDRESS_LENGTH),
         _ => None,
     }
+}
+
+fn is_link(key: &str) -> bool {
+    matches!(key, "legal.privacy-url" | "legal.imprint-url")
+}
+
+fn without_outer_spaces(address: &str) -> &str {
+    address.trim_matches(|c: char| c.is_whitespace() && !c.is_control())
 }
 
 pub fn setting_keys() -> Vec<String> {
@@ -1237,8 +1246,8 @@ fn optional_link(
         "an absolute HTTP or HTTPS URL of at most 2000 characters such as https://example.org/privacy",
         Some(&value),
         |value| {
-            let address = value.trim_matches(|c: char| c.is_whitespace() && !c.is_control());
-            (value.chars().count() <= MAX_WEB_ADDRESS_LENGTH && is_web_address(address))
+            let address = without_outer_spaces(value);
+            (address.chars().count() <= MAX_WEB_ADDRESS_LENGTH && is_web_address(address))
                 .then(|| address.replace(' ', "%20"))
         },
     )
@@ -1728,13 +1737,12 @@ mod tests {
         let long = "x".repeat(61);
         let longest_address = format!("https://example.org/{}", "a".repeat(1980));
         let long_address = format!("{longest_address}a");
-        let padded_address = format!("https://example.org{}", " ".repeat(2000));
+        let padded_address = format!(" {longest_address}\u{a0} ");
         let long_period = "0".repeat(11);
         for (key, value) in [
             ("ensemble.name", long.as_str()),
             ("ensemble.name", "Vocal\nEnsemble"),
             ("legal.privacy-url", long_address.as_str()),
-            ("legal.imprint-url", padded_address.as_str()),
             ("retention.comment-days", long_period.as_str()),
             ("contact.mail", "büro@example.org"),
             ("contact.mail", "orga\0@example.org"),
@@ -1771,6 +1779,10 @@ mod tests {
                 Ok(Some(address.to_owned()))
             );
         }
+        assert_eq!(
+            checked("legal.imprint-url", &padded_address),
+            Ok(Some(longest_address))
+        );
     }
 
     #[test]
