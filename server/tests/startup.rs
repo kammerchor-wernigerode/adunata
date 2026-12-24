@@ -235,7 +235,10 @@ fn without_a_command_the_binary_prints_its_help() {
             "healthcheck",
             "openapi",
         ] {
-            assert!(error.contains(command), "{error}");
+            let listed = error
+                .lines()
+                .any(|line| line.split_whitespace().next() == Some(command));
+            assert!(listed, "{command} is missing in {error}");
         }
         assert!(error.contains("Usage: adunata"), "{error}");
     }
@@ -484,7 +487,10 @@ fn healthcheck_accepts_confinement_settings() {
 fn config_checks_its_arguments_before_the_configuration_and_the_database() {
     let settings = [
         ("ADNT_HTTP_PUBLIC_URL", "https://adunata.example.org"),
-        ("ADNT_DATABASE_URL", UNREACHABLE_DATABASE),
+        (
+            "ADNT_DATABASE_URL",
+            "postgres://adunata@localhost/adunata?host=/nonexistent",
+        ),
         ("ADNT_SMTP_HOST", "mail.example.org"),
         ("ADNT_MAIL_SENDER", "Adunata <adunata@example.org>"),
         ("ADNT_LOCALIZATION_TIME_ZONE", "Europe/Berlin"),
@@ -502,8 +508,8 @@ fn config_checks_its_arguments_before_the_configuration_and_the_database() {
         let (found, output, error) = run(&arguments, variables);
         assert_eq!(found, Some(code), "{arguments:?}: {output}{error}");
         assert!(!format!("{output}{error}").contains("s3cret"));
+        assert_eq!(output, "", "{arguments:?}");
         if code == 2 {
-            assert_eq!(output, "", "{arguments:?}");
             assert!(error.contains(arguments[1]), "{error}");
         }
     }

@@ -28,6 +28,7 @@ mod settings;
 #[cfg(test)]
 mod test_logs;
 
+use std::io::Write;
 use std::net::SocketAddr;
 use std::time::Duration;
 
@@ -115,7 +116,12 @@ async fn main() {
         eprint!("{}", Cli::command().render_help());
         std::process::exit(2);
     };
-    tracing_subscriber::fmt().json().init();
+    let log = tracing_subscriber::fmt().json();
+    if matches!(command, Command::Config(_)) {
+        log.with_writer(std::io::stderr).init();
+    } else {
+        log.init();
+    }
     let file = cli.config.filter(|path| !path.is_empty());
     match command {
         Command::Serve { local, dev } => {
@@ -161,7 +167,9 @@ async fn config(arguments: ConfigArguments, file: Option<&str>) {
         std::process::exit(config_command::WRONG_ARGUMENTS);
     });
     match config_command::answer(request, configuration(file)).await {
-        Ok(output) => print!("{output}"),
+        Ok(output) => {
+            let _ = std::io::stdout().write_all(output.as_bytes());
+        }
         Err(refusal) => std::process::exit(refusal.report()),
     }
 }

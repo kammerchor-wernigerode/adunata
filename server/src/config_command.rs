@@ -1,4 +1,5 @@
 use clap::Args;
+use sqlx::PgPool;
 
 use crate::configuration::{
     Applying, CHANGEABLE, Configuration, Origin, StoredSettings, checked, setting_keys,
@@ -95,14 +96,17 @@ fn known(key: String) -> Result<String, String> {
 }
 
 fn write(key: String, value: &str) -> Result<Request, String> {
+    if !CHANGEABLE.contains(&key.as_str()) {
+        let value = String::new();
+        return Ok(Request::Write { key, value });
+    }
     if value.trim().is_empty() {
         return Err(format!(
             "{key} needs a value, adunata config --unset {key} removes it from the database"
         ));
     }
-    if !CHANGEABLE.contains(&key.as_str()) {
-        let value = String::new();
-        return Ok(Request::Write { key, value });
+    if value.starts_with('-') && value.parse::<i64>().is_err() {
+        return Err(format!("{key} takes no value that starts with a dash"));
     }
     match checked(&key, value) {
         Ok(value) => Ok(Request::Write {
@@ -152,8 +156,17 @@ pub async fn answer(request: Request, configuration: Configuration) -> Result<St
             "{key} stays as it is, because its value comes from this source: {origin}{way_out}"
         )));
     }
-    settings::store(&mut *pool.acquire().await?, &Changes::from([change])).await?;
+    store(&pool, &Changes::from([change]))
+        .await
+        .map_err(|error| {
+            tracing::error!(%error, "setting could not be stored");
+            Refusal::Logged(database::exit_status(&error))
+        })?;
     Ok(String::new())
+}
+
+async fn store(pool: &PgPool, changes: &Changes) -> Result<(), sqlx::Error> {
+    settings::store(&mut *pool.acquire().await?, changes).await
 }
 
 fn printable(key: &str, applying: Applying) -> Result<Applying, Refusal> {
@@ -206,6 +219,13 @@ mod tests {
     }
 
     #[test]
+    fn empty_value_of_a_setting_of_the_start_gets_no_advice_to_unset_it() {
+        let key = "smtp.port".to_owned();
+        let value = String::new();
+        assert_eq!(request(&[&key, ""]), Ok(Request::Write { key, value }));
+    }
+
+    #[test]
     fn option_after_the_value_is_no_part_of_it() {
         let line = [
             "config",
@@ -235,6 +255,8 @@ mod tests {
                 vec!["retention.comment-days", "-1"],
                 "retention.comment-days must be a whole number of days or never",
             ),
+            (vec!["ensemble.name", "--json"], "starts with a dash"),
+            (vec!["contact.mail", "-q"], "starts with a dash"),
             (vec!["ensemble.name", ""], "--unset ensemble.name"),
             (vec!["ensemble.name", "  "], "--unset ensemble.name"),
             (vec![], "expected a setting"),
@@ -259,6 +281,7 @@ mod tests {
             vec!["smtp.password", "one", "-s3cret"],
             vec!["--unset", "smtp.password", "s3cret"],
             vec!["contact.mail", "s3cret"],
+            vec!["contact.mail", "--s3cret"],
         ] {
             let message = request(&arguments).unwrap_err();
             assert!(!message.contains("s3cret"), "{arguments:?}: {message}");
@@ -271,7 +294,6 @@ mod integration {
     use axum::body::{Body, to_bytes};
     use axum::http::Request as HttpRequest;
     use serde_json::{Value, json};
-    use sqlx::PgPool;
     use tower::ServiceExt;
 
     use super::*;
@@ -446,6 +468,23 @@ mod integration {
             answer_with(&pool, &[], read(key)).await,
             Ok("30\n".to_owned())
         );
+    }
+
+    #[tokio::test]
+    async fn failed_store_is_not_logged_as_a_failed_read() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        sqlx::query("ALTER TABLE configuration.settings ADD CHECK (value <> 'Lindenhall')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let request = write("ensemble.name", "Lindenhall");
+        let (outcome, records) = logged_while(answer_with(&pool, &[], request)).await;
+        assert_eq!(outcome, Err(Refusal::Logged(1)));
+        let log = Value::from(records).to_string();
+        assert!(log.contains("setting could not be stored"), "{log}");
+        assert!(!log.contains("cannot be read"), "{log}");
+        assert!(!log.contains("Lindenhall"), "{log}");
     }
 
     #[tokio::test]
