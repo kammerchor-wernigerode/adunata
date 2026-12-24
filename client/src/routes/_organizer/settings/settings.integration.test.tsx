@@ -390,6 +390,24 @@ describe('question before a shorter retention period', () => {
     ])
   })
 
+  it('leaves out a period that only another organizer changed in the meantime', async () => {
+    instance({ stored: { 'retention.comment-days': '30', 'retention.response-days': '100' } })
+    renderApp('/settings')
+    await enter('Days until comments are deleted', '90')
+    const requests = instance({
+      stored: { 'retention.comment-days': '365', 'retention.response-days': 'never' },
+      refusals: [[{ field: 'retention.comment-days', code: 'unconfirmed' }]],
+    })
+    await userEvent.click(save())
+    await screen.findByRole('alertdialog')
+    await closeQuestion()
+    expect((await checkbox('Never delete responses')).getAttribute('aria-checked')).toBe('true')
+    await userEvent.click(save())
+    await pressInQuestion('Save')
+    await saved()
+    expect(requests[1]).toEqual([{ key: 'retention.comment-days', value: '90', confirmsEarlierDeletion: true }])
+  })
+
   it('names an invalid value first and opens no question', async () => {
     instance({ stored: { 'retention.comment-days': '90' } })
     renderApp('/settings')

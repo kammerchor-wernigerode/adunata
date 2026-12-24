@@ -113,7 +113,17 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
     const read = await orFallback(() => readSettings(), undefined)
     if (read?.status !== 200) return
     const periods = read.data.settings.filter(({ key }) => key === settingKeys.commentDays || key === settingKeys.responseDays)
+    const changed = changedSettings(form.getValues(), shown)
     setShown(shown.map((setting) => settingOf(periods, setting.key) ?? setting))
+    for (const { key } of periods) {
+      const name = nameOf(key)
+      if (name && !changed.includes(name)) showValue(name, valuesOf(periods))
+    }
+  }
+
+  function showValue(name: SettingName, values: SettingsValues) {
+    form.setValue(name, values[name])
+    if (isPeriod(name)) form.setValue(`${name}Never`, values[`${name}Never`])
   }
 
   async function showLocks(): Promise<Setting[]> {
@@ -124,8 +134,7 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
     setShown(shown.map((setting) => settingOf(locked, setting.key) ?? setting))
     for (const { key } of locked) {
       const name = nameOf(key)
-      if (name) form.setValue(name, values[name])
-      if (name && isPeriod(name)) form.setValue(`${name}Never`, values[`${name}Never`])
+      if (name) showValue(name, values)
     }
     return locked
   }
