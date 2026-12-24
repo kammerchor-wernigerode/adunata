@@ -80,8 +80,8 @@ A value in the environment or the configuration file wins over the database and 
 
 |Command|Effect|
 |-|-|
-|`adunata config --list`|Prints each setting with its value and its source, separated by tabs. The source is `environment`, `configuration file`, `database` or `default`. A line break or a tab in a value appears as a space.|
-|`adunata config retention.comment-days`|Prints the value that applies as one line, or nothing without a value. A line break or a tab in a value appears as a space.|
+|`adunata config --list`|Prints each setting with its value and its source, separated by tabs. The source is `environment`, `configuration file`, `database` or `default`. A line break or a tab in a value appears as a space, and line breaks at its end are left out.|
+|`adunata config retention.comment-days`|Prints the value that applies as one line, or nothing without a value. A line break or a tab in a value appears as a space, and line breaks at its end are left out.|
 |`adunata config retention.comment-days 90`|Stores the value in the database.|
 |`adunata config --unset retention.comment-days`|Removes the value from the database, so the default applies again.|
 

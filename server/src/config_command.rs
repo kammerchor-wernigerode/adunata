@@ -182,9 +182,11 @@ fn printable(key: &str, applying: Applying) -> Result<Applying, Refusal> {
         );
     }
     Ok(Applying {
-        value: applying
-            .value
-            .map(|value| value.replace(char::is_control, " ")),
+        value: applying.value.map(|value| {
+            value
+                .trim_end_matches(['\r', '\n'])
+                .replace(char::is_control, " ")
+        }),
         ..applying
     })
 }
@@ -419,7 +421,10 @@ mod integration {
     #[tokio::test]
     async fn value_of_several_lines_is_printed_as_one_line() {
         let database = fresh_database().await;
-        let environment = [("ADNT_HTTP_TRUSTED_PROXIES", "10.0.0.0/8,\n\t172.18.0.0/16")];
+        let environment = [(
+            "ADNT_HTTP_TRUSTED_PROXIES",
+            "10.0.0.0/8,\n\t172.18.0.0/16\r\n",
+        )];
         let list = answer_with(&database.pool(), &environment, Request::List)
             .await
             .unwrap();
