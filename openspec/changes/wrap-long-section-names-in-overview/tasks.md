@@ -16,7 +16,7 @@ All components are in `client/src/routes/_organizer/gatherings/$gatheringId/-com
 
 ## 3. Count and heading of a group
 
-- [x] 3.1 Extend the test at all three sizes with the filter of the section on and with "Section" chosen in "Group by". It checks that button, chip, count and heading show the whole name and that the page is not wider than the screen. Verify that it fails before 3.2.
+- [x] 3.1 Extend the test at all three sizes with the filter of the section on and with "Section" chosen in "Group by". It checks that button, chip, count and heading show the whole name, that the check mark of the button is 1rem wide and that the page is not wider than the screen. Verify that it fails before 3.2.
 - [x] 3.2 Add `wrap-anywhere` to the count in `Overview.tsx` and to the heading of a group in `OverviewList.tsx`. Verify that the test of 3.1 passes.
 
 ## 4. Integration
