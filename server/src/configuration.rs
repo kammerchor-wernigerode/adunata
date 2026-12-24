@@ -1205,7 +1205,7 @@ fn optional_link(
         "an absolute HTTP or HTTPS URL such as https://example.org/privacy",
         Some(&value),
         |value| {
-            let address = value.trim();
+            let address = value.trim_matches(' ');
             is_web_address(address).then(|| address.replace(' ', "%20"))
         },
     )
@@ -1700,6 +1700,11 @@ mod tests {
             ("contact.mail", "orga\0@example.org"),
             ("legal.privacy-url", "example.org/privacy"),
             ("legal.imprint-url", "https://example.org/\0"),
+            ("legal.privacy-url", "https://example.org\t"),
+            ("legal.imprint-url", "\nhttps://example.org"),
+            ("contact.mail", "orga@example.org\n"),
+            ("retention.comment-days", "90\t"),
+            ("localization.default-language", "de\n"),
             ("localization.default-language", "fr"),
             ("retention.comment-days", "-1"),
             ("retention.response-days", "4294967296"),
