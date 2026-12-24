@@ -7,6 +7,7 @@ See proposal.md for the motivation. `ChoiceStep` serves the invitation to a gath
 - `useChoice` reads the choice of an entry from `storedChoices.ts`, which keeps it in memory and in the session storage under the key of the entry. Without a stored choice it falls back to `invite` in the state of the entry. `writeChoice` swallows a refused write, so a reload finds nothing stored and shows the choice the entry started with.
 - The first change at the address of the step "Check" calls `leaveCheck`, which replaces the entry. The router gives the replacement a new key and keeps its position `__TSR_index`.
 - `ChoiceStep` resets `shownSelected` when the key changes, but not `applied`, `preselectionFailed` and `noneChosen`.
+- The pages take `step` from the match of the route and the choice from the location. The router updates the location first and the match only once the loader is done. So the first tick at the address of the step "Check" shows the step "Check" for a moment, which mounts `ChoiceStep` anew and loses its notice and the focus.
 - The rows of the view "Selected" come from `shownSelected` without the filter `tickable` that the status line uses.
 
 ## Goals / Non-Goals
@@ -33,6 +34,10 @@ See proposal.md for the motivation. `ChoiceStep` serves the invitation to a gath
 `useChoice` returns the position `state.__TSR_index` as `entry`, and `ChoiceStep` resets the three notices together with `shownSelected` when it changes. A replacement keeps the position, and a move between two entries always changes it. So the notice of a preselection applied at the address of the step "Check" survives without a special case. The key of the entry stays the key of the stored choice.
 
 Alternatives: A remount per entry loses the notice and the focus, as the issue states. A marker in the state that `leaveCheck` passes on would have to be removed again on each way to a new entry.
+
+### Take the step from the location
+
+`useChoice` returns `step` from the location of the router, next to the choice of the same location, and both pages use it instead of `Route.useSearch`. So step and choice always belong to the same entry, and the first change at the address of the step "Check" keeps `ChoiceStep` mounted. Without this, the notice and the focus get lost whatever `ChoiceStep` resets.
 
 ### Drop a preselection that finishes after a move
 

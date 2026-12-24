@@ -23,6 +23,6 @@ None.
 
 ## Impact
 
-- Client: `ChoiceStep.tsx`, `useChoice.ts` and `storedChoices.ts` in `client/src/components/invite/` and the description of `invite` in `client/src/router.ts`. The pages for a gathering and for a project share them.
+- Client: `ChoiceStep.tsx`, `useChoice.ts` and `storedChoices.ts` in `client/src/components/invite/` and the description of `invite` in `client/src/router.ts`. The pages for a gathering and for a project share them and take the step from `useChoice.ts`.
 - Documentation: the rule about unsaved input in `docs/arc42/08-cross-cutting-concepts.md`.
 - No change to the server, the API, the texts or the dependencies.

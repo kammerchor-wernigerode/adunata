@@ -9,7 +9,8 @@ Each test below fails on an assertion without its fix. Integration tests for a g
 ## 2. Notices
 
 - [ ] 2.1 Return the position of the entry in the history as `entry` from `client/src/components/invite/useChoice.ts` and reset the three notices with `shownSelected` in `ChoiceStep.tsx` when it changes. Verify with integration tests for a gathering of the scenarios "Applied preselection and the Back key", "Alert about a missing tick and the Back key", "Failed preselection and the Back key" and "Preselection applied at the address of the step "Check"", the last one including the focus.
-- [ ] 2.2 Drop a preselection in `applyLoaded` when another entry is shown once it has loaded. Verify with an integration test of the scenario "Preselection still loading when the history moves" that holds the answer back until the history has moved.
+- [ ] 2.2 Return `step` from the location in `useChoice.ts` and use it in both route files, so that the first change at the address of the step "Check" never shows the step "Check". Verify with the test of the scenario "Preselection applied at the address of the step "Check"".
+- [ ] 2.3 Drop a preselection in `applyLoaded` when another entry is shown once it has loaded. Verify with an integration test of the scenario "Preselection still loading when the history moves" that holds the answer back until the history has moved.
 
 ## 3. Reload without session storage
 
