@@ -1,3 +1,5 @@
+use std::io::{ErrorKind, Write};
+
 use clap::Args;
 use sqlx::PgPool;
 
@@ -9,6 +11,7 @@ use crate::{database, exit_status_of_refusal};
 
 pub const WRONG_ARGUMENTS: i32 = 2;
 const REFUSED: i32 = 1;
+const OUTPUT_LOST: i32 = 1;
 
 #[derive(Args)]
 pub struct ConfigArguments {
@@ -180,6 +183,19 @@ fn printable(key: &str, applying: Applying) -> Result<Applying, Refusal> {
     Ok(applying)
 }
 
+pub fn print(output: &str, mut target: impl Write) -> Result<(), Refusal> {
+    let written = target
+        .write_all(output.as_bytes())
+        .and_then(|()| target.flush());
+    match written {
+        Err(error) if error.kind() != ErrorKind::BrokenPipe => {
+            tracing::error!(%error, "output could not be written");
+            Err(Refusal::Logged(OUTPUT_LOST))
+        }
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use clap::Parser;
@@ -200,6 +216,27 @@ mod tests {
             .map_err(|error| error.to_string())?
             .arguments
             .request()
+    }
+
+    struct Failing(ErrorKind);
+
+    impl Write for Failing {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(self.0.into())
+        }
+    }
+
+    #[test]
+    fn lost_output_fails_unless_the_reader_closed_it() {
+        assert_eq!(
+            print("30\n", Failing(ErrorKind::StorageFull)),
+            Err(Refusal::Logged(1))
+        );
+        assert_eq!(print("30\n", Failing(ErrorKind::BrokenPipe)), Ok(()));
     }
 
     #[test]

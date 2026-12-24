@@ -28,7 +28,6 @@ mod settings;
 #[cfg(test)]
 mod test_logs;
 
-use std::io::Write;
 use std::net::SocketAddr;
 use std::time::Duration;
 
@@ -166,11 +165,11 @@ async fn config(arguments: ConfigArguments, file: Option<&str>) {
         eprintln!("{message}");
         std::process::exit(config_command::WRONG_ARGUMENTS);
     });
-    match config_command::answer(request, configuration(file)).await {
-        Ok(output) => {
-            let _ = std::io::stdout().write_all(output.as_bytes());
-        }
-        Err(refusal) => std::process::exit(refusal.report()),
+    let printed = config_command::answer(request, configuration(file))
+        .await
+        .and_then(|output| config_command::print(&output, std::io::stdout()));
+    if let Err(refusal) = printed {
+        std::process::exit(refusal.report());
     }
 }
 
