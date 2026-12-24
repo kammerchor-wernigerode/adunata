@@ -33,7 +33,7 @@ export function OperatorSettings({ settings, mailPasswordSet }: InstanceSettings
           <Field key={key}>
             <FieldLabel htmlFor={`${id}-${key}`}>{translate(label)}</FieldLabel>
             {numbers.has(key) ? (
-              <Input id={`${id}-${key}`} className="max-w-20" disabled value={settingOf(settings, key)?.value ?? ''} />
+              <Input id={`${id}-${key}`} className="max-w-number" disabled value={settingOf(settings, key)?.value ?? ''} />
             ) : (
               <LockedText id={`${id}-${key}`} value={settingOf(settings, key)?.value ?? ''} />
             )}

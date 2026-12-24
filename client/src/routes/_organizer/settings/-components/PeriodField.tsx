@@ -23,7 +23,7 @@ export function PeriodField({ id, name, label, neverLabel, defaultDays, locked, 
   return (
     <>
       <SettingField id={id} label={label} locked={locked} hint={translate('settings-default-days', { days: defaultDays })} error={error}>
-        {(control) => <Input {...control} className="max-w-20" disabled={locked || never} inputMode="numeric" autoComplete="off" {...form.register(name)} />}
+        {(control) => <Input {...control} className="max-w-number" disabled={locked || never} inputMode="numeric" autoComplete="off" {...form.register(name)} />}
       </SettingField>
       <Field orientation="horizontal">
         <Controller
