@@ -104,7 +104,7 @@ The binary embeds its migrations. On start, it compares the newest migration app
 
 Only the start migrates. Every other command that uses the database, such as `grant-organizer`, compares the applied migrations with the ones it knows and only reads for that. If they do not match, it changes nothing and exits with the same status as a refused start. A command that migrated could change the schema under a running older release, and that release would then refuse its next start.
 
-Migrations only move forward, and a released migration never changes. Going back to an older release means [restoring a backup](../operating/backup.md#restore).
+Migrations only move forward, and a released migration never changes. Each one runs in a transaction of its own together with its entry in the table of applied migrations. A migration that fails therefore leaves no partial change, so an update needs no backup. An older release starts again on a [restored backup](../operating/backup.md#restore) that it wrote.
 
 Waiting for a database connection is capped at five seconds, so a lost database shows up quickly in the health status.
 
