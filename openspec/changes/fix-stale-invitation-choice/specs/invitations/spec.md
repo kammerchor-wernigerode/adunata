@@ -21,6 +21,10 @@ The sentence about an applied preselection, the alert about a preselection that 
 - **WHEN** an organizer chooses a preselection in the step "Choice", goes back in the history to another entry that shows the step "Choice" and the preselection finishes loading afterwards
 - **THEN** the ticks of the entry now shown stay as they were and no notice shows
 
+#### Scenario: Preselection still loading when the history moves back and forth
+- **WHEN** an organizer chooses a preselection in the step "Choice", goes back in the history to another entry that shows the step "Choice", goes forward again and the preselection finishes loading afterwards
+- **THEN** no tick changes and no notice shows
+
 #### Scenario: Preselection applied at the address of the step "Check"
 - **WHEN** an organizer opens the address of the step "Check" without any tick and applies "All active members (3)" as the first change
 - **THEN** the address turns into that of the step "Choice", the status line starts with "3 applied." and the focus stays where it was after the option was chosen
@@ -28,7 +32,7 @@ The sentence about an applied preselection, the alert about a preselection that 
 ## MODIFIED Requirements
 
 ### Requirement: Browser history of the invitation steps
-Each step SHALL have its own entry in the browser history, and the Back key and a reload SHALL keep the step, every tick, the search and the view, also when the browser refuses to write to the session storage. A reload SHALL never bring back the choice that an entry started with once the organizer has changed it.
+Each step SHALL have its own entry in the browser history, and the Back key and a reload SHALL keep the step, every tick, the search and the view, also when the browser refuses to write to the session storage. A reload SHALL never bring back the choice that an entry started with once the organizer has changed it. The only exception are changes that the page may not write to the history under the requirement "Changes of the choice and the browser history".
 
 #### Scenario: Back key keeps the ticks
 - **WHEN** an organizer with two ticks opens the step "Check" and presses the Back key of the browser
@@ -63,7 +67,7 @@ Each step SHALL have its own entry in the browser history, and the Back key and 
 - **THEN** the page shows the step "Choice"
 
 ### Requirement: Changes of the choice and the browser history
-In the step "Choice" a tick, an edit of the search, a switch of the view and an applied preselection SHALL take effect without a write to the browser history while the browser accepts writes to the session storage. While it refuses them, each change SHALL update the state of the current entry and SHALL add no entry. While it accepts them, only the first change at an address that names the step "Check" without a tick SHALL write once, to turn the address into that of the step "Choice".
+In the step "Choice" a tick, an edit of the search, a switch of the view and an applied preselection SHALL take effect without a write to the browser history while the browser accepts writes to the session storage. While it refuses them, each change SHALL update the state of the current entry and SHALL add no entry. The page SHALL write at most 50 such changes within 30 seconds, so that the limit of the browser on writes to the history leaves room for the steps. A change beyond that SHALL still take effect on the page, and the next change it may write SHALL store the whole choice. While it accepts them, only the first change at an address that names the step "Check" without a tick SHALL write once, to turn the address into that of the step "Choice".
 
 #### Scenario: Many ticks in a row
 - **WHEN** an organizer ticks 150 members in a row in the step "Choice"
@@ -76,6 +80,10 @@ In the step "Choice" a tick, an edit of the search, a switch of the view and an 
 #### Scenario: Ticks while the session storage refuses writes
 - **WHEN** the browser refuses to write to the session storage and an organizer ticks two members one after the other in the step "Choice"
 - **THEN** both members are ticked, the address and the number of entries of the history stay the same and the Back key leads to the page before the step "Choice"
+
+#### Scenario: Many changes while the session storage refuses writes
+- **WHEN** the browser refuses to write to the session storage and an organizer makes 61 changes within 30 seconds in the step "Choice" and one more change after that time
+- **THEN** every change shows, the page writes 50 of the first 61 changes to the history and the state of the entry holds the whole choice after the last change
 
 #### Scenario: First tick at the address of the step "Check"
 - **WHEN** an organizer opens the address of the step "Check" without any tick and ticks two members one after the other

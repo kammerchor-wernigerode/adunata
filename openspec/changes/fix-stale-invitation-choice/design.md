@@ -41,7 +41,7 @@ Alternatives: A remount per entry loses the notice and the focus, as the issue s
 
 ### Drop a preselection that finishes after a move
 
-`applyLoaded` remembers the entry at its start and does nothing when another one is shown at its end, next to the check for an unmounted step. Otherwise its ticks and its notice would land on a selection it was not chosen for. A replacement keeps the position, so a tick set at the address of the step "Check" while the preselection loads does not drop it.
+`ChoiceStep` counts the moves between entries. `applyLoaded` remembers the count at its start and does nothing when it differs at its end, next to the check for an unmounted step. Otherwise its ticks and its notice would land on a selection it was not chosen for. A replacement keeps the position, so a tick set at the address of the step "Check" while the preselection loads does not drop it. Comparing the positions was the alternative. It misses a move back and forth, after which the position is the same again.
 
 ### Fall back to the state of the history entry
 
@@ -54,6 +54,14 @@ The write calls `router.history.flush()` and then `History.prototype.replaceStat
 - Writing to the history on every change, also with a working storage, would run into the limit of browsers.
 - Starting empty after a reload would keep a removed tick away but lose every other change.
 
+### Write to the history at most 50 times within 30 seconds
+
+Browsers count these writes against the same limit as the entries that the router adds. When the browser refuses an entry of the router, `@tanstack/history` keeps it queued and schedules no later write, so the page and the address get out of step and "Back to the choice" would leave the invitation. Browsers allow 100 writes or more within such a period, so the bound leaves at least half of them to the router. A change beyond the bound stays in memory only. A delayed write was the alternative. It loses the last change when the organizer moves on or reloads before it runs, which is the common case and not the rare one.
+
+### Allow the ticks of a sent invitation after a reload without session storage
+
+The marker of a sent project invitation cannot reach an entry that is not the current one, and without session storage no other place in the browser holds it across a reload. So the delta of `projects` states the exception. Emptying the entry of the step "Choice" on "Continue" was the alternative. It loses the ticks for everyone who reloads the step "Check" and goes back.
+
 ### Architecture documentation
 
 Section 8 of arc42, `docs/arc42/08-cross-cutting-concepts.md`, holds the rule that unsaved input lives in the session storage and that a page writes to the history only for a step of its own. The rule gains the fallback. No other section changes.
@@ -62,6 +70,6 @@ No decision needs a record. The fallback has its place in section 8, and the oth
 
 ## Risks / Trade-offs
 
-- [The browser refuses the session storage and also limits writes to the history] → The memory keeps the choice until a reload, and the next accepted write holds the whole choice.
+- [The browser refuses the session storage and the organizer makes more than 50 changes within 30 seconds] → The memory keeps the choice until a reload, and the next accepted write holds the whole choice.
 - [`__TSR_index` is a field of the router] → It is part of the exported type of the state, so a removal fails the type check.
-- [Without session storage, the marker of a sent project invitation is lost on a reload, and the entry of the step "Choice" can now show its ticks again] → The entry of the step "Check" already behaves so today. The rows of asked members say "invited again".
+- [Without session storage, the marker of a sent project invitation is lost on a reload, and the entry of the step "Choice" can now show its ticks again] → The entry of the step "Check" already behaves so today. It needs a send that ended on another page. The rows of the members just invited say "invited again", and the step "Check" counts them as asked.
