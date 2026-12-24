@@ -1,0 +1,153 @@
+# Personal data
+
+This guide says which personal data Adunata stores, how long the data stays, who receives it and how to answer a request for access or deletion. An operator can write the privacy notice of an instance from it. The setting [`legal.privacy-url`](configuration.md#settings) links that notice on every page and in every mail.
+
+The guide states facts about the software. It is no legal advice and holds no template for a privacy notice.
+
+## Stored data
+
+Adunata stores all of this data in its PostgreSQL database, unless this section names another place. Invitations, links to projects, sign-in links and sessions keep only a hash of their secret. A waiting mail holds the whole link in plain text until it is sent or fails for good, so a backup of the database taken in that time contains links that can still work.
+
+### Every member
+
+|Kind|Data|
+|-|-|
+|Member record|First name, last name, mail address, language of mail, whether the member is active, the section if the member has one and the time of creation|
+|Invitation to a gathering|The member and the gathering, the time of creation, the hash of the personal link, whether the member was notified and whether the member was taken out of the gathering|
+|Response to an invitation|The answer, arrival and departure, beds needed or offered with their number, whether the member comes by car, free seats, whether the member needs a ride, a comment, the time of the last change and whether the member or an organizer made it. Adunata does not store which organizer it was. A new response replaces the old one.|
+|Part in a project|Whether the member is in the line-up or is asked to join, the hash of the link to the project and its time of creation|
+|Stored decline of an asked member|The gathering, a comment and the time of the last change|
+|Records behind a link to a project|The gatherings that mails of the project named to the member and the hashes of old links to gatherings that joined the project|
+|Waiting mail|Name and address of the recipient, subject, content and the calendar file. The content holds the personal link or the sign-in link.|
+|Delivery record of a mail that was sent or failed for good|The member, the invitation or the project if the mail belongs to one, the number of attempts and the times of queueing, of the last planned attempt and of delivery or failure|
+
+The comment is free text, so a member can write anything into it. Organizers can also name people in the titles, places and descriptions of gatherings, in the names and descriptions of projects and in the names of sections.
+
+### Organizers in addition
+
+An organizer is a member with more data on top.
+
+|Kind|Data|
+|-|-|
+|Role|That the member is an organizer|
+|Sign-in link|The hash of the link and the times of creation, expiry and use|
+|Session|The hash of the session secret and the time of expiry|
+
+The settings `organizer-mail`, `organizer-first-name` and `organizer-last-name` in the table [`bootstrap`](configuration.md#settings) name the first organizer. They live in the configuration of the instance and not in the database.
+
+### Browser
+
+|Place|Data|
+|-|-|
+|Cookie `__Host-adunata_session`|The secret of the session of an organizer. Members who open a personal link get no cookie. When the public URL is on `localhost`, the cookie is called `adunata_session_` plus the port, such as `adunata_session_8081`.|
+|Local storage|The chosen language and, for organizers, view preferences such as the order of the gatherings and which groups are open|
+|Session storage|For organizers, a marker for each set of invitations to a project that they already sent|
+
+### Network addresses
+
+Adunata keeps the network address of a client that requests a sign-in link in memory, because it limits these requests per hour. It never writes the address to the database or the log. An entry older than an hour goes with the next request for a sign-in link, and all entries go when Adunata stops.
+
+### Logs
+
+The log of Adunata holds names of actions, their outcomes and technical identifiers, but no personal data and no secrets, as the concept of [logging](../arc42/08-cross-cutting-concepts.md#logging) describes. Only [local mode](installation.md#local-mode) writes sign-in links to the log. It is not meant for an instance that people use. The reverse proxy, the mail server and the host keep logs of their own, which can hold network and mail addresses. Adunata does not control them.
+
+## Periods
+
+Once per hour Adunata deletes what has expired. Two settings decide how long data about gatherings and projects stays, [`retention.comment-days`](configuration.md#settings) and [`retention.response-days`](configuration.md#settings). The configuration reference holds their defaults. Both count the days after the last day of a gathering in the time zone of the instance, also when the gathering is cancelled.
+
+|Data|Stays|
+|-|-|
+|Comments of responses and of stored declines|The days in `retention.comment-days` after the last day of the gathering|
+|Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|The days in `retention.response-days` after the last day of the gathering|
+|Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
+|Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, up to the number of attempts in [`mail.max-attempts`](configuration.md#settings).|
+|Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
+|Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
+|Local storage of the browser|Until the person clears it|
+|Session storage of the browser|Until the tab closes|
+
+"Stop asking" and "Remove from the line-up" end the link of a member to a project. A record that ties the member to the project stays without a working link until the period of the project ends or somebody deletes the project or the member.
+
+### Effect of `never`
+
+With `comment-days` set to `never`, a comment stays as long as its response or stored decline and goes with it after `response-days`. With `response-days` set to `never`, no period ends the data in the second and third row of the table. It then stays at the longest until somebody deletes what it belongs to:
+
+- Invitations and responses and the mails that belong to an invitation go with the gathering or the member. Deleting a project keeps them.
+- Stored declines, the gatherings that mails of a project named and hashes of old links go with the gathering, the project or the member.
+- The line-up, the asked members, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
+
+Comments still go after `comment-days` then.
+
+### Data that never expires by itself
+
+This data stays until somebody deletes it, whatever the settings say:
+
+- the member record, also of an inactive member
+- the role of an organizer
+- gatherings, projects and sections with their free text
+- the line-up, the asked members, the links and the mails of a project without a gathering, with their delivery records
+- delivery records that belong to neither an invitation nor a project, which go only with the member. These are the records of sign-in mails, of cancellation mails for a deleted gathering and of cancellation mails to members who knew the gathering only from a mail of a project.
+
+The concept of [retention](../arc42/08-cross-cutting-concepts.md#retention-of-personal-data) describes how the periods work inside Adunata.
+
+## Recipients
+
+|Recipient|Data|
+|-|-|
+|The configured mail server and through it the mail provider of the recipient|Name and address of the recipient, subject, content with the personal link or the sign-in link and the calendar file of each mail|
+|Whoever runs the host, the database, the reverse proxy or the backups|Possibly all stored data and all traffic, depending on their access|
+|Organizers|The records of all members and all invitations, responses, comments, line-ups and stored declines. They can download the responses to a gathering as a CSV file with name, section, status, arrival, departure, beds, seats and comment.|
+|Members with a personal link to a gathering|The names of those who answered yes or maybe and only the number of those who declined or have not answered, until the gathering ends or is cancelled|
+|Members in the line-up of a project|The same for each gathering that the link to the project shows them|
+|Asked members of a project|No names of other members and no numbers|
+|Anyone with a link to the instance|The address in [`contact.mail`](configuration.md#settings) if it is set, because the page of an invalid link shows it|
+
+No member without the role of an organizer sees the mail address, section, arrival, departure, beds, car, ride or comment of another member. A personal link works without a password, so whoever has it sees and changes what the member can.
+
+Adunata sends data to no other party. The server connects only to the database and the mail server. The pages load fonts and all other files from the instance itself. With [mail confinement](installation.md#mail-confinement) on a test instance, every mail goes to one mailbox instead of its recipient.
+
+## Answer a request for access
+
+An organizer collects the data of a person from the pages. An operator without the role asks an organizer or gets the role with the [command `grant-organizer`](installation.md#recover-organizer-access).
+
+The command has a lasting effect. It makes the member with the given address an active organizer who can read the data of all members, and it creates a member record with the given name and address if no member has the address. Nothing takes the role back by itself. Undo this once the request is answered. Open the member under "Members" and untick "Organizer", and also "Active" if the member was inactive before. If the command created the member, choose "Delete member" instead. Adunata refuses each of these steps for the only active organizer.
+
+These steps collect the data:
+
+1. Open "Members" and search by name or mail address. Open the member. The form shows first name, last name, mail address, language of mail, section and whether the member is active and an organizer. It lists neither gatherings nor projects.
+2. Open "Gatherings" and then each gathering, also the past ones. Enter only the last name under "Search name" and pick the person by first name, because this search compares the first name and the last name separately and finds nothing for a full name. The row shows the response with its comment. The name opens the page of the invitation, which also says when the response changed last and whether the member or an organizer changed it.
+3. Choose the order "By project" under "Gatherings", because only this order links the projects. Open each project, also the past ones. Look for the name under "Line-up" and "Asked". The name opens the page of the member in the project. It shows the gatherings of the member, also those the member was taken out of, or the stored declines of an asked member with their comments, and the state of the link to the project.
+4. Look for the name in the titles, places and descriptions of gatherings, in the names and descriptions of projects and in the names of sections.
+
+"Download CSV" on the page of a gathering holds the responses of everyone, so remove the rows of other people before you hand it out.
+
+No page shows the following data. Only the database holds it:
+
+- the time of creation of the member, of an invitation and of a link to a project
+- the time of a stored decline
+- sign-in links and sessions
+- the gatherings that mails of a project named and the hashes of links
+- the record left after "Stop asking" or "Remove from the line-up"
+- the invitation to a gathering that a member was taken out of, once no line-up of a project of that gathering holds the member
+- the content of a waiting mail and the delivery records with their times and attempts. The pages show at most whether the newest mail about an invitation or a project waits, was sent or failed.
+
+## Answer a request for deletion
+
+1. Open "Members", search for the person and open the member.
+2. Choose "Delete member" and confirm. This cannot be undone.
+
+Adunata then deletes the member record with the role, the sessions and the sign-in links, all invitations and responses, the places in line-ups, the state as an asked member with the stored declines, the links to projects, waiting mail and all delivery records.
+
+Adunata refuses to delete the only active organizer. Give another active member the role first.
+
+Deactivating is no deletion. For an organizer, untick "Organizer" together with "Active". Adunata then keeps all data of the member and ends only the role of an organizer with its sessions and sign-in links.
+
+This data stays after a deletion, so check each place yourself:
+
+- free text that names the person in gatherings, projects, sections and comments of other members
+- CSV files that organizers downloaded
+- mail that was already delivered
+- backups of the database, which bring the member back when you restore one
+- logs of the reverse proxy, the mail server and the host
+- the settings in the table [`bootstrap`](configuration.md#settings) if they name the person. If the instance has no active organizer at start-up, Adunata creates the member again from them.
+- the settings [`contact.mail`](configuration.md#settings) and [`mail.sender`](configuration.md#settings) if they name the person. The page of an invalid link keeps showing the first and every mail keeps carrying the second until you change them.
