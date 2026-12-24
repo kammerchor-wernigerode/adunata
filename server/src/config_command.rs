@@ -139,7 +139,8 @@ pub async fn answer(request: Request, configuration: Configuration) -> Result<St
                 .map(|key| {
                     let Applying { value, origin } =
                         printable(&key, given.applying(&key, &stored))?;
-                    Ok(format!("{key}\t{}\t{origin}\n", value.unwrap_or_default()))
+                    let value = value.unwrap_or_default().replace(char::is_control, " ");
+                    Ok(format!("{key}\t{value}\t{origin}\n"))
                 })
                 .collect();
         }
@@ -408,6 +409,20 @@ mod integration {
         ] {
             assert!(lines.contains(&line), "{line:?} is missing in {list}");
         }
+    }
+
+    #[tokio::test]
+    async fn value_of_several_lines_takes_one_line_of_the_list() {
+        let database = fresh_database().await;
+        let environment = [("ADNT_HTTP_TRUSTED_PROXIES", "10.0.0.0/8,\n\t172.18.0.0/16")];
+        let list = answer_with(&database.pool(), &environment, Request::List)
+            .await
+            .unwrap();
+        assert_eq!(list.lines().count(), setting_keys().len());
+        assert!(
+            list.contains("http.trusted-proxies\t10.0.0.0/8,  172.18.0.0/16\tenvironment\n"),
+            "{list}"
+        );
     }
 
     #[tokio::test]
