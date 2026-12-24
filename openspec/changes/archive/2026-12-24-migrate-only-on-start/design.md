@@ -48,7 +48,7 @@ This needs no record, because the same section of `docs/arc42/08-cross-cutting-c
 
 ### Status 65 for a database behind the release
 
-[ADR 0019](../../../docs/decisions/0019-exit-statuses-from-sysexits-for-a-failed-start.md) defines 65 as data in the database that does not fit the build, which is exactly this case. Status 75 would tell a supervisor that waiting helps, but only starting the server does. The meaning of the status stays, so the change alters no record and needs none.
+[ADR 0019](../../../../docs/decisions/0019-exit-statuses-from-sysexits-for-a-failed-start.md) defines 65 as data in the database that does not fit the build, which is exactly this case. Status 75 would tell a supervisor that waiting helps, but only starting the server does. The meaning of the status stays, so the change alters no record and needs none.
 
 The message reads: "the database schema has version {database}, but this release needs version {required}. Start the server of this release first, which migrates the database, and then run this command again."
 
@@ -62,7 +62,7 @@ The NixOS module, the example unit and the image call `serve`, and `serve` creat
 
 ### Architecture documentation
 
-Only section 8 changes. [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) says that only the start migrates, that every other command that uses the database checks the schema and changes nothing when it does not match, and why: a command must not change the schema under a running older release.
+Only section 8 changes. [Persistence and migrations](../../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) says that only the start migrates, that every other command that uses the database checks the schema and changes nothing when it does not match, and why: a command must not change the schema under a running older release.
 
 ## Risks / Trade-offs
 

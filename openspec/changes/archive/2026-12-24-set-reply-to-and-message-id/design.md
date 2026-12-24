@@ -6,7 +6,7 @@ See `proposal.md` for the motivation. `SmtpMailer` in `server/delivery/adapters/
 
 `Letters` in `server/participation/adapters/src/letters.rs` picks the reply line through `ensemble_variant`, which only the reply lines use. Their text is fixed when the mail is queued.
 
-The outbox may send one mail twice, when an attempt ends at the time limit or the process stops before it marks the mail as sent, see [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md).
+The outbox may send one mail twice, when an attempt ends at the time limit or the process stops before it marks the mail as sent, see [ADR 0006](../../../../docs/decisions/0006-outbox-for-mail.md).
 
 ## Goals / Non-Goals
 
@@ -31,7 +31,7 @@ The outbox may send one mail twice, when an attempt ends at the time limit or th
 
 The outbox does not store the address with the message. That would need a column and a migration, and a mail that waits would keep an address the operator has already replaced.
 
-No record is needed, because the concept [mail delivery](../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) in section 8 holds the subject.
+No record is needed, because the concept [mail delivery](../../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) in section 8 holds the subject.
 
 ### The `Message-ID` comes from the message of the outbox
 

@@ -1798,13 +1798,6 @@ A member who is asked SHALL get the mail "Invite again", and every other member 
 - **WHEN** an organizer sends the asked member Ben and Mia, who was not asked, with Ben named twice
 - **THEN** the answer counts 2, Ben gets one mail "Invite again" and Mia gets the first mail of the project
 
-### Requirement: Invitation of every active member without a choice
-Without `memberIds` `POST /api/projects/{id}/invitations` SHALL invite every active member who is neither asked nor in the line-up and SHALL invite no asked member again.
-
-#### Scenario: Send without a choice
-- **WHEN** an organizer sends the invitation without `memberIds` while Ben is asked and Mia is active and neither asked nor in the line-up
-- **THEN** only Mia gets a mail
-
 ### Requirement: Route that lists the asked members of a project
 `GET /api/projects/{id}/asked` SHALL list the asked members of the project for an organizer, each with id, first and last name, whether the member is active, the count of stored declines at gatherings that still lie in the project and the state of the newest mail of the project to the member.
 
@@ -2170,15 +2163,19 @@ The subject of the mail "Invite again" SHALL read "Once more: {name}, {count} ga
 The request of the mail "Invite again" SHALL read "we are asking once more whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich noch einmal, ob du bei {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst." The sentence before the button SHALL be `project-mail-join` followed by the sentence that the reminder of a gathering chooses. The mail SHALL say "Maybe" and never "tentative".
 
 #### Scenario: Plain text part without the name of the ensemble
-- **WHEN** Adunata sends the mail "Invite again" to a German-speaking member on an instance without the name of the ensemble
+- **WHEN** Adunata sends the mail "Invite again" to a German-speaking member on an instance without the name of the ensemble and without a contact mail address
 - **THEN** the plain text part holds the German form of the request "we are asking once more whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich noch einmal, ob du bei {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.", and the German forms of `project-mail-join` and `reminder-mail-reply-link`, the full link in place of the button, `---` in place of the rule and not the preheader
 
 ### Requirement: Reply sentence of the mail "Invite again"
-The HTML part SHALL use `reminder-mail-reply-button`, "Answer with the button. A reply to this mail does not reach Adunata.", and the plain text part SHALL use `reminder-mail-reply-link`, "Answer through the link. A reply to this mail does not reach Adunata.". When the operator set the name of the ensemble, they SHALL use the variants `-ensemble`, "Answer with the button. A reply to this mail does not arrive." and "Answer through the link. A reply to this mail does not arrive.".
+The HTML part SHALL use `reminder-mail-reply-button`, "Answer with the button. A reply to this mail does not reach Adunata.", and the plain text part SHALL use `reminder-mail-reply-link`, "Answer through the link. A reply to this mail does not reach Adunata.". When the operator set the name of the ensemble, they SHALL use the variants `-ensemble`, "Answer with the button. A reply to this mail does not arrive." and "Answer through the link. A reply to this mail does not arrive.". When the operator set a contact mail address, both parts SHALL instead follow the requirement on the reply lines with a contact mail address in the capability `mail-delivery`.
 
 #### Scenario: HTML part with the name of the ensemble
-- **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 to an English-speaking member on an instance with the name of the ensemble
+- **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 to an English-speaking member on an instance with the name of the ensemble and without a contact mail address
 - **THEN** the HTML part holds the hidden preheader "We are asking once more whether you take part.", the name of the project in the only `h1`, the request "we are asking once more whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come.", the sentence "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button. A reply to this mail does not arrive.", the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the named gatherings and the sentence about the calendar file, and no description of the project
+
+#### Scenario: Reply sentence with a contact mail address
+- **WHEN** Adunata sends the mail "Invite again" to an English-speaking member on an instance with a contact mail address
+- **THEN** the paragraph before the button reads "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button." and the plain text part holds the same sentences with "Answer through the link." at the end
 
 ### Requirement: Layout of the mail "Invite again"
 Everything else SHALL follow "HTML part of the mail of a project", "Plain text part of the mail of a project" and "Calendar file of the mail of a project", with no description, no place and no day strip in its head, one row per named gathering and one calendar file with one `VEVENT` per named gathering.
@@ -2882,7 +2879,7 @@ Below the name of the project the reminder SHALL show in muted text the line "{c
 The HTML part SHALL show top down the hidden preheader, the frame with the name of the ensemble above the card, the name of the project as the only `h1`, the line below it, the greeting, the request, the sentence before the button and the button `invitation-mail-button` with the new link to the project, with spacing as in the mail of a project.
 
 #### Scenario: Order of the HTML part with the name of the ensemble
-- **WHEN** Adunata sends the reminder of Weihnachtsoratorium 2027 naming two gatherings to the English-speaking member Mehmet on an instance with the name of the ensemble
+- **WHEN** Adunata sends the reminder of Weihnachtsoratorium 2027 naming two gatherings to the English-speaking member Mehmet on an instance with the name of the ensemble and without a contact mail address
 - **THEN** the HTML part holds, in this order, the hidden preheader, the name of the ensemble, "Weihnachtsoratorium 2027" in the only `h1`, "2 open gatherings", "Hello Mehmet,", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "Answer with the button. A reply to this mail does not arrive." and the button "Answer now" with `/project#<secret>`
 
 ### Requirement: HTML part of the reminder of a project below the button
@@ -2893,22 +2890,30 @@ Below the button the HTML part SHALL show `invitation-mail-personal` in muted te
 - **THEN** the button is followed, in this order, by the personal note, an `hr`, the two gatherings by first day with their titles in 18 px inside a `strong` and "The attached file adds the gatherings to your calendar. That does not answer the invitation yet."
 
 ### Requirement: Sentence before the button of the reminder of a project
-The sentence before the button SHALL be `reminder-mail-reply-button`, or `reminder-mail-reply-button-ensemble` when the operator set the name of the ensemble.
+The sentence before the button SHALL be `reminder-mail-reply-button`, or `reminder-mail-reply-button-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer with the button.", in German "Antworte über den Button.".
 
 #### Scenario: Without the name of the ensemble
-- **WHEN** Adunata sends the reminder on an instance without the name of the ensemble
+- **WHEN** Adunata sends the reminder on an instance without the name of the ensemble and without a contact mail address
 - **THEN** the sentence before the button reads "Answer with the button. A reply to this mail does not reach Adunata."
 
+#### Scenario: With a contact mail address
+- **WHEN** Adunata sends the reminder on an instance with a contact mail address
+- **THEN** the sentence before the button reads "Answer with the button.", in German "Antworte über den Button."
+
 ### Requirement: Plain text part of the reminder of a project
-The plain text part SHALL follow the order of the HTML part without the preheader, with the full link in place of the button, a line `---` in place of the rule and the blocks of the gatherings of the mail of a project. The sentence before the link SHALL be `reminder-mail-reply-link`, or `reminder-mail-reply-link-ensemble` when the operator set the name of the ensemble. The name of the ensemble SHALL start the part as `mail-delivery` requires for every mail.
+The plain text part SHALL follow the order of the HTML part without the preheader, with the full link in place of the button, a line `---` in place of the rule and the blocks of the gatherings of the mail of a project. The sentence before the link SHALL be `reminder-mail-reply-link`, or `reminder-mail-reply-link-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer through the link.", in German "Antworte über den Link.". The name of the ensemble SHALL start the part as `mail-delivery` requires for every mail.
 
 #### Scenario: English plain text with one gathering
-- **WHEN** Adunata sends the reminder of Weihnachtsoratorium 2027 naming only "Generalprobe" in St. Sylvestri on Friday, December 17, 2027 with the last day to answer December 1, 2027 to the English-speaking member Clara on an instance without the name of the ensemble
+- **WHEN** Adunata sends the reminder of Weihnachtsoratorium 2027 naming only "Generalprobe" in St. Sylvestri on Friday, December 17, 2027 with the last day to answer December 1, 2027 to the English-speaking member Clara on an instance without the name of the ensemble and without a contact mail address
 - **THEN** the plain text part reads, line by line: "Weihnachtsoratorium 2027", "one open gathering", "", "Hello Clara,", "", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "", "Answer through the link. A reply to this mail does not reach Adunata.", "", "https://<public URL>/project#<secret>", "", "This link is personal. Please do not forward this mail, because it works without a password.", "", "---", "", "St. Sylvestri, December 2027", "Generalprobe", "Friday, December 17, 2027", "Answers until the end of December 1, 2027", "", "The attached file adds the gathering to your calendar. That does not answer the invitation yet.", followed by the footer
 
 #### Scenario: German plain text with the name of the ensemble
-- **WHEN** Adunata sends the same reminder to a German-speaking member on an instance with the name of the ensemble
+- **WHEN** Adunata sends the same reminder to a German-speaking member on an instance with the name of the ensemble and without a contact mail address
 - **THEN** the plain text part starts with the name of the ensemble and an empty line, then holds "Weihnachtsoratorium 2027", "one open gathering", in German "ein offenes Treffen", the request in German and "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.", before the link
+
+#### Scenario: Plain text with a contact mail address
+- **WHEN** Adunata sends the reminder on an instance with a contact mail address
+- **THEN** the line before the link reads "Answer through the link.", in German "Antworte über den Link."
 
 ### Requirement: Action "Remind line-up" in the section "Line-up"
 While the project has a recipient of the reminder, the section "Line-up" SHALL offer "Remind line-up ({count})", in German "Mitwirkende erinnern ({count})", with the variant `outline`, where `{count}` counts the recipients and is part of the accessible name of the button. Without a recipient the button SHALL be missing.
@@ -3204,7 +3209,7 @@ When the send succeeds, the invite page SHALL go back in the history only while 
 - **THEN** the page of the project opens with "2 members invited.", and going back once shows the step "Choice" with Lea still ticked
 
 ### Requirement: Steps of a sent invitation to a project in the history
-An entry of the steps "Choice" and "Check" of a sent invitation to a project that the history shows again after the send SHALL show the step "Choice" without ticks.
+An entry of the steps "Choice" and "Check" of a sent invitation to a project that the history shows again after the send SHALL show the step "Choice" without ticks. Changes made there afterwards SHALL take effect as in a new invitation, however many invitations were sent from that entry before.
 
 #### Scenario: Back to the steps after a send that ended on another page
 - **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201 and then goes back from the page of the project past that other page
@@ -3221,6 +3226,10 @@ An entry of the steps "Choice" and "Check" of a sent invitation to a project tha
 #### Scenario: Going back lands after the wait
 - **WHEN** an organizer sends the invitation to 2 chosen members from the step "Check" reached through "Continue", the server answers with status 201 and the going back in the history lands only after the page has stopped waiting for it
 - **THEN** the page of the project shows "2 members invited.", and the step "Choice" the going back lands on shows neither Mia nor Ben ticked
+
+#### Scenario: Going back after a second send
+- **WHEN** an organizer sends an invitation, goes back to the step "Choice", ticks Lea, sends a second invitation, goes back to the step "Choice" again and ticks Ben
+- **THEN** the step "Choice" first shows no tick and then shows Ben ticked, and the status line counts one selected member
 
 ### Requirement: Outcome of the cleanup after sending the invitation to a project
 The cleanup of the history after a successful send SHALL never turn the send into a failure. When going back to the step "Choice" brings no change of the history, for example with no entry behind, the page of the project SHALL still open with the success alert, and "Send" SHALL never stay disabled after the send.
@@ -3362,3 +3371,14 @@ Once the question is confirmed, Adunata SHALL end the asked state of the member,
 #### Scenario: Confirm
 - **WHEN** an organizer presses "Stop asking" on the page of Mia Zander, who declined one gathering, and confirms the question
 - **THEN** Mia is not asked, her link opens the page of an invalid link, her decline is gone, the outbox holds no new mail and the page of the project opens with the focus on "Mia Zander is no longer asked."
+
+### Requirement: Invitation to a project names its members
+`POST /api/projects/{id}/invitations` SHALL name at least one member in `memberIds`. Adunata SHALL refuse a request without `memberIds` or with an empty list with status 422 and the code `required` on the field `memberIds`, whichever project it addresses, and SHALL ask nobody and queue no mail. A request without a valid organizer session SHALL still get status 401.
+
+#### Scenario: Request without members
+- **WHEN** an organizer sends `POST /api/projects/{id}/invitations` with the body `{}` while Ben is asked and Mia is active and neither asked nor in the line-up
+- **THEN** Adunata answers with status 422 and `{"errors":[{"field":"memberIds","code":"required"}]}`, Mia is not asked, the link of Ben keeps working and the outbox of mails holds no new mail
+
+#### Scenario: Request with an empty list
+- **WHEN** an organizer sends `POST /api/projects/{id}/invitations` with the body `{"memberIds":[]}` while Mia is active and neither asked nor in the line-up
+- **THEN** Adunata answers with status 422 and `{"errors":[{"field":"memberIds","code":"required"}]}`, Mia is not asked and the outbox of mails holds no new mail

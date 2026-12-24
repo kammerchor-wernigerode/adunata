@@ -353,7 +353,7 @@ The option `--dev` alone SHALL change nothing, SHALL apply no guard to the publi
 - **THEN** the option behaves the same
 
 ### Requirement: Contact mail address
-The operator SHALL be able to set one contact mail address of the instance through the setting `mail` in the table `contact`, whose variable is `ADNT_CONTACT_MAIL`. The setting SHALL be optional. Adunata SHALL refuse to start with status 78 when the setting holds no valid mail address, and report it together with every other problem. The route `GET /api/legal-links` SHALL return the address as `contactMail` without a sign-in when it is set and omit the field when it is not.
+The operator SHALL be able to set one contact mail address of the instance through the setting `mail` in the table `contact`, whose variable is `ADNT_CONTACT_MAIL`. The setting SHALL be optional. Adunata SHALL refuse to start with status 78 when the setting holds no valid mail address or an address with characters outside ASCII before the at sign, and report it together with every other problem. The route `GET /api/legal-links` SHALL return the address as `contactMail` without a sign-in when it is set and omit the field when it is not.
 
 #### Scenario: Address set
 - **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=orga@example.org`
@@ -366,6 +366,14 @@ The operator SHALL be able to set one contact mail address of the instance throu
 #### Scenario: Invalid address
 - **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=not an address`
 - **THEN** Adunata exits with status 78 before it touches the database, with a message that names `ADNT_CONTACT_MAIL` among all other problems
+
+#### Scenario: Characters outside ASCII before the at sign
+- **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=büro@example.org`
+- **THEN** Adunata exits with status 78 before it touches the database, with a message that names `ADNT_CONTACT_MAIL`
+
+#### Scenario: International domain
+- **WHEN** an operator starts Adunata with `ADNT_CONTACT_MAIL=orga@bücher.example`
+- **THEN** `GET /api/legal-links` returns `contactMail` as `orga@bücher.example`
 
 #### Scenario: Address from the configuration file
 - **WHEN** the configuration file sets `mail = "orga@example.org"` in the table `contact`
@@ -426,3 +434,42 @@ When the mail address of the first organizer is set, Adunata SHALL refuse to sta
 #### Scenario: Names without a mail address
 - **WHEN** an operator starts Adunata without `ADNT_BOOTSTRAP_ORGANIZER_MAIL` and with `ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME` set to "Ada", a tab and "Augusta"
 - **THEN** Adunata ignores the names as before and reports no problem for them
+
+### Requirement: Length of the names of the first organizer
+When the mail address of the first organizer is set, Adunata SHALL refuse to start with status 78 before it touches the database when the first or the last name of the first organizer has more than 100 characters after it trims whitespace at both ends. Its message SHALL name the setting and the limit but not the value, together with every other problem.
+
+#### Scenario: First name of 101 characters
+- **WHEN** an operator starts Adunata with `ADNT_BOOTSTRAP_ORGANIZER_MAIL=ada@example.org`, `ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME` set to 101 letters, `ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME=Lovelace` and without the public base URL
+- **THEN** Adunata exits with status 78 before it touches the database, with messages that name `ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME` with the limit of 100 characters and the public base URL
+- **AND** no message holds the first name
+
+#### Scenario: Last name of 101 characters
+- **WHEN** an operator starts Adunata with the mail address of the first organizer, the first name "Ada" and a last name of 101 letters
+- **THEN** Adunata exits with status 78 with a message that names `ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME` and the limit of 100 characters
+
+#### Scenario: Names of exactly 100 characters
+- **WHEN** the configuration holds the mail address of the first organizer and both names consist of 100 times the letter "ü" with a space at both ends
+- **THEN** Adunata accepts the configuration and takes both names without the spaces
+
+#### Scenario: Long name without a mail address
+- **WHEN** the configuration holds a first name of 101 letters and no mail address of the first organizer
+- **THEN** Adunata ignores the name and reports no problem for it
+
+### Requirement: Length of the mail address of the first organizer
+Adunata SHALL refuse to start with status 78 before it touches the database when the mail address of the first organizer has more than 254 characters. Its message SHALL name the setting and the limit but not the value, together with every other problem.
+
+#### Scenario: Mail address of 255 characters
+- **WHEN** an operator starts Adunata with both names of the first organizer and `ADNT_BOOTSTRAP_ORGANIZER_MAIL` set to an otherwise valid address of 255 characters
+- **THEN** Adunata exits with status 78 before it touches the database, with a message that names `ADNT_BOOTSTRAP_ORGANIZER_MAIL` and the limit of 254 characters
+- **AND** no message holds the address
+
+#### Scenario: Mail address of 254 characters
+- **WHEN** the configuration holds both names of the first organizer and a valid mail address of 254 characters
+- **THEN** Adunata accepts the configuration and takes the address unchanged
+
+### Requirement: Contact mail address in mail
+Adunata SHALL use the contact mail address of the instance as the address for answers to its mails, as the capability `mail-delivery` requires. The configuration reference SHALL say that answers to a mail go to this address and that only organizers should read it.
+
+#### Scenario: Operator reads the configuration reference
+- **WHEN** an operator reads the row of `ADNT_CONTACT_MAIL` in `docs/operating/configuration.md`
+- **THEN** it says that answers to a mail of Adunata go to this address, that only organizers should read it, because an answer can quote a personal link, and that the page of an invalid personal link shows it publicly
