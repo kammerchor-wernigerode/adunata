@@ -183,7 +183,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   await expect(block).toBeVisible()
   const fold = block.getByRole('button', { name: /^Staffing/ })
   await expect(fold, `no fold control at 1280 px with ${count} sections`).toBeHidden()
-  const first = block.getByRole('listitem').filter({ hasText: 'Section number 1 of the ensemble' })
+  const first = block.getByRole('listitem').filter({ hasText: 'Section number 1 of the whole ensemble' })
   const [name, sentence, boxes] = await Promise.all([
     first.getByRole('button').first().boundingBox(),
     first.locator(':scope > span').first().boundingBox(),
@@ -243,7 +243,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
 
 /** Adds 13 sections with long names, puts every own member into one of the first four, invites 26 more members of the first one and checks the overview with 13 and then with 4 sections. */
 async function showSectionsInOverview(page: Page, overview: string): Promise<void> {
-  const names = Array.from({ length: 13 }, (_, index) => `Section number ${index + 1} of the ensemble`)
+  const names = Array.from({ length: 13 }, (_, index) => `Section number ${index + 1} of the whole ensemble`)
   const sections: { id: number; name: string }[] = []
   for (const name of names) {
     const response = await page.request.post('/api/sections', { data: { name } })
