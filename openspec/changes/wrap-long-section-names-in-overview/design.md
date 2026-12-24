@@ -42,19 +42,19 @@ This needs no record and no change of `docs/arc42/`, because it is a detail of t
 
 ### Let the button grow with its lines
 
-The default size of a button sets a height of 2.75rem, which wins over the `h-auto` of the variant `link`. A name of several lines then runs out of the button and over the heading, the legend and the search field. The button gets `h-auto min-h-11` instead of `min-h-8`, so a name of one line keeps its height of 2.75rem.
+The default size of a button sets a height of 2.75rem, which wins over the `h-auto` of the variant `link`. A name of several lines then runs out of the button and over the heading, the legend and the search field. The button gets `h-auto min-h-11 py-1` instead of `min-h-8`. The padding keeps the lines of neighbouring names and the focus outline apart. A name of one line is 2rem high with it, so its button keeps the height of 2.75rem.
 
 This needs no record, because it is a detail of the layout.
 
-### Cap the corners of a wrapping chip
+### Cap the corners of every chip
 
-The ends of a fully rounded chip grow with its height, so with several lines its edge cuts through the first and the last line. `wrappingChip` gets `rounded-4xl`, which the theme resolves to 1.3rem. A chip of one line is 2.5rem high and stays fully rounded. The check mark of a chosen chip shrinks to a fifth of a rem beside a long name, so it gets `shrink-0` in `toggle-group.tsx`. Both apply to the member list too, which has the same faults.
+The ends of a fully rounded chip grow with its height, so with several lines its edge cuts through the first and the last line. `chipClassName` gets `rounded-4xl` instead of `rounded-full`, which the theme resolves to 1.3rem. A chip of one line is 2.5rem high and stays fully rounded, so the rule holds for every chip without a second look. The check mark of a chosen chip shrinks to a fifth of a rem beside a long name, so it gets `shrink-0` in `toggle-group.tsx` and in `radio-group-chip.tsx`. Both apply to the member list too, which has the same faults. No other chip of the overview or of the form of a section takes two lines today, measured in German and in English at 320 px and at 390 px with text at 200 %.
 
 This needs no record, because the capability `user-interface` holds the rule.
 
 ### Share the classes of a wrapping chip
 
-`SectionFilters.tsx` of the member list holds the constant `wrappingChip` with `max-w-full text-left wrap-anywhere`. With the corners added, it moves to `client/src/components/ui/radio-group-chip.tsx` next to `chipOnPage`, and both filters import it. A copy in `OverviewFilters.tsx` could drift apart from the first. Putting the classes into `chipClassName` would change every chip of the client, although only a section name can be this long. In the overview the chips of the sections and "No section" get them, as in the member list.
+`SectionFilters.tsx` of the member list holds the constant `wrappingChip` with `max-w-full text-left wrap-anywhere`. It moves to `client/src/components/ui/radio-group-chip.tsx` next to `chipOnPage`, and both filters import it. A copy in `OverviewFilters.tsx` could drift apart from the first. Putting these classes into `chipClassName` would let every chip of the client break inside a word, although only a section name can be this long. In the overview the chips of the sections and "No section" get them, as in the member list.
 
 This needs no record, because it moves a constant between two files of the client.
 

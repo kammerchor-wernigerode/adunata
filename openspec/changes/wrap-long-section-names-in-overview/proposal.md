@@ -27,4 +27,5 @@ None.
 
 - Client only: `Staffing.tsx`, `OverviewFilters.tsx`, `Overview.tsx` and `OverviewList.tsx` in `client/src/routes/_organizer/gatherings/$gatheringId/-components/`, the check mark in `client/src/components/ui/toggle-group.tsx`, the shared chip classes in `client/src/components/ui/radio-group-chip.tsx` and their use in `client/src/routes/_organizer/members/-components/SectionFilters.tsx`.
 - Tests: a new file `client/e2e/overview.e2e.ts` and one more check in `client/e2e/invitation.e2e.ts`.
+- Tooling: `dev/comments-baseline.json` allows one comment line less in `SectionFilters.tsx`, because the moved constant leaves its comment behind.
 - No change to the API, the database, the texts or the dependencies.

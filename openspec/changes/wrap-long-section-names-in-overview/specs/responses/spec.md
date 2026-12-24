@@ -21,6 +21,10 @@ The overview SHALL show a section name of 100 characters without a space whole w
 - **WHEN** the organizer chooses "Section", in German "Register", in "Group by", in German "Gruppieren nach", at each of the three sizes
 - **THEN** the heading of the group shows the whole name followed by "(1)", and the page scrolls only vertically
 
+#### Scenario: Row of a member
+- **WHEN** an organizer opens the same overview without a grouping at each of the three sizes
+- **THEN** the row of the member shows all 100 letters of the section name inside the screen, and the page scrolls only vertically
+
 ## MODIFIED Requirements
 
 ### Requirement: Layout of the staffing block
@@ -31,5 +35,5 @@ In a container narrower than 48rem, name and sentence of a row SHALL share a lin
 - **THEN** each row shows name, sentence and boxes side by side in three columns
 
 #### Scenario: Enlarged text
-- **WHEN** an organizer opens the overview at 390 px with the text enlarged to 200 % while the ensemble has 13 sections, and again with 4 sections
+- **WHEN** an organizer opens the overview at 390 px with the text enlarged to 200 % while the ensemble has 13 sections whose names consist of words that each fit on a line of their own, and again with 4 such sections
 - **THEN** no section name breaks inside a word and the page scrolls only vertically
