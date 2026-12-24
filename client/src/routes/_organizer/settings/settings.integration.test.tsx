@@ -284,13 +284,13 @@ describe('question before a shorter retention period', () => {
     await userEvent.click(save())
     const question = await screen.findByRole('alertdialog', {
       name: 'Delete data earlier?',
-      description: 'Adunata then deletes data of past gatherings earlier. Deleted data does not come back.',
+      description: 'Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.',
     })
     await waitFor(() => expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Back' })))
     expect(requests).toEqual([])
     await pressInQuestion('Save')
     await saved()
-    expect(requests).toEqual([[{ key: 'retention.comment-days', value: '30' }]])
+    expect(requests).toEqual([[{ key: 'retention.comment-days', value: '30', confirmsEarlierDeletion: true }]])
     await waitFor(() => expect(document.activeElement).toBe(save()))
   })
 
@@ -311,9 +311,10 @@ describe('question before a shorter retention period', () => {
     renderApp('/settings')
     await userEvent.click(await checkbox('Never delete responses'))
     await userEvent.click(save())
+    expect(await screen.findByRole('alertdialog', { description: /line-ups, links and mails of past projects/ })).toBeTruthy()
     await pressInQuestion('Save')
     await saved()
-    expect(requests).toEqual([[{ key: 'retention.response-days', value: null }]])
+    expect(requests).toEqual([[{ key: 'retention.response-days', value: null, confirmsEarlierDeletion: true }]])
   })
 
   it('does not ask for more days', async () => {
@@ -348,6 +349,45 @@ describe('question before a shorter retention period', () => {
     await enter('Days until comments are deleted', '90')
     await userEvent.click(save())
     expect(await screen.findByRole('alertdialog')).toBeTruthy()
+  })
+
+  it('asks when another organizer made the period longer after the page had loaded', async () => {
+    instance({ stored: { 'retention.comment-days': '30' } })
+    renderApp('/settings')
+    await enter('Days until comments are deleted', '90')
+    const requests = instance({ stored: { 'retention.comment-days': '365' }, refusals: [[{ field: 'retention.comment-days', code: 'unconfirmed' }]] })
+    await userEvent.click(save())
+    const question = await screen.findByRole('alertdialog', { description: /^The period has changed in the meantime\. Adunata then deletes comments/ })
+    await waitFor(() => expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Back' })))
+    expect(requests).toEqual([[{ key: 'retention.comment-days', value: '90' }]])
+    await closeQuestion()
+    await enter('Days until comments are deleted', '30')
+    await userEvent.click(save())
+    await pressInQuestion('Save')
+    await saved()
+    expect(requests.slice(1)).toEqual([[{ key: 'retention.comment-days', value: '30', confirmsEarlierDeletion: true }]])
+  })
+
+  it('asks again when the confirmed question left out a period that changed in the meantime', async () => {
+    instance({ stored: { 'retention.comment-days': '90', 'retention.response-days': '100' } })
+    renderApp('/settings')
+    await enter('Days until comments are deleted', '30')
+    await enter('Days until responses are deleted', '200')
+    await userEvent.click(save())
+    const question = await screen.findByRole('alertdialog', { description: /deletes comments on past gatherings/ })
+    const requests = instance({
+      stored: { 'retention.comment-days': '90', 'retention.response-days': 'never' },
+      refusals: [[{ field: 'retention.response-days', code: 'unconfirmed' }]],
+    })
+    await userEvent.click(within(question).getByRole('button', { name: 'Save' }))
+    expect(await within(question).findByText('The period has changed in the meantime.')).toBeTruthy()
+    expect(within(question).getByText(/line-ups, links and mails of past projects/)).toBeTruthy()
+    await pressInQuestion('Save')
+    await saved()
+    expect(requests[1]).toEqual([
+      { key: 'retention.comment-days', value: '30', confirmsEarlierDeletion: true },
+      { key: 'retention.response-days', value: '200', confirmsEarlierDeletion: true },
+    ])
   })
 
   it('names an invalid value first and opens no question', async () => {

@@ -19,7 +19,9 @@ import { LockedText } from './LockedText'
 import { PeriodField } from './PeriodField'
 import { settingErrorMessage } from './settingErrorMessage'
 import { SettingField } from './SettingField'
-import { changedSettings, enteredValue, isPeriod, nameOf, problemOf, settingKeys, settingOf, shortensPeriod, valuesOf, type SettingName, type SettingsValues } from './settingValues'
+import { changedSettings, enteredValue, isPeriod, nameOf, periodsToConfirm, problemOf, settingKeys, settingOf, shortensPeriod, valuesOf, type PeriodName, type SettingName, type SettingsValues } from './settingValues'
+
+type Question = { periods: PeriodName[]; reason?: string }
 
 export function SettingsForm({ settings }: { settings: Setting[] }) {
   const id = useId()
@@ -29,6 +31,7 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
   const [shown, setShown] = useState(settings)
   const [outcome, setOutcome] = useState<'saved' | 'failed'>()
   const [asking, setAsking] = useState(false)
+  const [question, setQuestion] = useState<Question>({ periods: [] })
   const [confirming, setConfirming] = useState(false)
   const focusAfterQuestion = useRef<string>(undefined)
   const form = useForm<SettingsValues>({ defaultValues: valuesOf(settings) })
@@ -50,24 +53,35 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
       return code ? [{ field: settingKeys[name], code }] : []
     })
     if (problems.length > 0) return report(problems)
-    if (changed.some((name) => shortensPeriod(name, enteredValue(values, name), shown))) {
-      focusAfterQuestion.current = saveId
-      return setAsking(true)
-    }
-    if (await save(values)) return
+    const shortened = changed.filter(isPeriod).filter((name) => shortensPeriod(name, enteredValue(values, name), shown))
+    if (shortened.length > 0) return ask({ periods: shortened })
+    const answer = await save(values, [])
+    if (typeof answer === 'object') return ask(answer)
+    if (answer) return
     setOutcome('failed')
     focusAfterSave.focusPressed()
   }
 
-  async function saveConfirmed() {
-    setConfirming(true)
-    const done = await save(form.getValues())
-    setConfirming(false)
-    return done
+  function ask(next: Question) {
+    focusAfterQuestion.current = saveId
+    setQuestion(next)
+    setAsking(true)
   }
 
-  async function save(values: SettingsValues): Promise<boolean> {
-    const changes = changedSettings(values, shown).map((name) => ({ key: settingKeys[name], value: enteredValue(values, name) || null }))
+  async function saveConfirmed() {
+    setConfirming(true)
+    const answer = await save(form.getValues(), question.periods)
+    setConfirming(false)
+    if (typeof answer === 'object') setQuestion({ periods: answer.periods })
+    return answer
+  }
+
+  async function save(values: SettingsValues, confirmed: PeriodName[]): Promise<boolean | Required<Question>> {
+    const changes = changedSettings(values, shown).map((name) => ({
+      key: settingKeys[name],
+      value: enteredValue(values, name) || null,
+      confirmsEarlierDeletion: (isPeriod(name) && confirmed.includes(name)) || undefined,
+    }))
     const result = await orFallback(() => changeSettings({ changes }), undefined)
     if (result?.status === 200) {
       queryClient.setQueryData(getReadSettingsQueryKey(), result)
@@ -79,6 +93,11 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
       return true
     }
     if (result?.status === 422) {
+      const unconfirmed = periodsToConfirm(result.data.errors)
+      if (unconfirmed.length > 0) {
+        await showCurrentPeriods()
+        return { periods: [...confirmed, ...unconfirmed], reason: translate('settings-question-changed') }
+      }
       const locked = result.data.errors.some(({ code }) => code === 'locked') ? await showLocks() : []
       report(result.data.errors, locked)
       return true
@@ -88,6 +107,13 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
       return true
     }
     return false
+  }
+
+  async function showCurrentPeriods() {
+    const read = await orFallback(() => readSettings(), undefined)
+    if (read?.status !== 200) return
+    const periods = read.data.settings.filter(({ key }) => key === settingKeys.commentDays || key === settingKeys.responseDays)
+    setShown(shown.map((setting) => settingOf(periods, setting.key) ?? setting))
   }
 
   async function showLocks(): Promise<Setting[]> {
@@ -124,6 +150,7 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
     return { id: `${id}-${name}`, locked: settingOf(shown, settingKeys[name])?.source === 'operator', error: errors[name]?.message }
   }
 
+  const consequence = translate(question.periods.includes('responseDays') ? 'settings-question-responses' : 'settings-question-comments')
   const languageDefault = settingOf(shown, settingKeys.defaultLanguage)?.default
 
   return (
@@ -192,7 +219,7 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
         open={asking}
         onOpenChange={setAsking}
         title={translate('settings-question-title')}
-        description={translate('settings-question-text')}
+        description={question.reason ? `${question.reason} ${consequence}` : consequence}
         confirmLabel={translate('member-save')}
         onConfirm={saveConfirmed}
         onCloseAutoFocus={(event) => {

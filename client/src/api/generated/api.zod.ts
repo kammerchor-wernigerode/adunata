@@ -1151,7 +1151,8 @@ export const ReadSettingsResponse = zod.object({
 export const ChangeSettingsBody = zod.object({
   "changes": zod.array(zod.object({
   "key": zod.string().describe('Table and key of a setting that can change while Adunata runs.'),
-  "value": zod.string().nullish().describe('The new value. A missing or empty value removes the setting from the database.')
+  "value": zod.string().nullish().describe('The new value. A missing or empty value removes the setting from the database.'),
+  "confirmsEarlierDeletion": zod.boolean().optional().describe('Whether the organizer confirmed that this change deletes data earlier. Without it a shorter retention period is refused with the code `unconfirmed`.')
 }))
 })
 

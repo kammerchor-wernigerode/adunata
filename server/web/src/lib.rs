@@ -35,6 +35,7 @@ pub enum ErrorCode {
     TakenOut,
     NoOpenGathering,
     Locked,
+    Unconfirmed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

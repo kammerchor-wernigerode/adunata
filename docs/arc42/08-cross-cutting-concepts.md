@@ -217,6 +217,8 @@ Adunata reads the settings where it uses them. Each request to the API that need
 
 If a read fails, requests and mail delivery go on with the last values. If a stored value is invalid, only its setting keeps the last value and the others apply. The log names the cause without the value. The deletion of expired data is the exception, see [retention of personal data](#retention-of-personal-data). At start-up there are no last values, so an invalid stored value ends the start.
 
+A shorter retention period deletes data within an hour. The API therefore stores one only when the change says that the organizer confirmed it. The server compares with the stored period under a lock that every other write waits for, so a page that shows an old period cannot delete data without the question. The command does not ask, because a script must be able to run it.
+
 ## Localization
 
 Every text that people read comes from a Fluent catalog per language in [`server/locales/`](../../server/locales/). The contexts that send mail format it with these catalogs, and the server serves the same files to the client at `/api/catalogs/{language}`, so each text exists once for both. Fluent applies the plural rules of each language.

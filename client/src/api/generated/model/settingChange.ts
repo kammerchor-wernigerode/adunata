@@ -13,4 +13,6 @@ export interface SettingChange {
      * @nullable
      */
   value?: string | null;
+  /** Whether the organizer confirmed that this change deletes data earlier. Without it a shorter retention period is refused with the code `unconfirmed`. */
+  confirmsEarlierDeletion?: boolean;
 }

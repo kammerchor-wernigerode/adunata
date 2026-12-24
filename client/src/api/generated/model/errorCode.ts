@@ -35,4 +35,5 @@ export const ErrorCode = {
   takenOut: 'takenOut',
   noOpenGathering: 'noOpenGathering',
   locked: 'locked',
+  unconfirmed: 'unconfirmed',
 } as const;

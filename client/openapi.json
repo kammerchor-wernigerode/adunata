@@ -2126,7 +2126,7 @@
             "description": "No valid organizer session"
           },
           "422": {
-            "description": "A setting locked by the operator or a value refused, nothing stored",
+            "description": "A setting locked by the operator, a value refused or a shorter retention period not confirmed, nothing stored",
             "content": {
               "application/json": {
                 "schema": {
@@ -2338,7 +2338,8 @@
           "inProject",
           "takenOut",
           "noOpenGathering",
-          "locked"
+          "locked",
+          "unconfirmed"
         ]
       },
       "FieldError": {
@@ -4063,6 +4064,10 @@
               "null"
             ],
             "description": "The new value. A missing or empty value removes the setting from the database."
+          },
+          "confirmsEarlierDeletion": {
+            "type": "boolean",
+            "description": "Whether the organizer confirmed that this change deletes data earlier. Without it a shorter retention period is refused with the code `unconfirmed`."
           }
         }
       },

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -225,11 +225,15 @@ struct InstanceSettings {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 struct SettingChange {
     /// Table and key of a setting that can change while Adunata runs.
     key: String,
     /// The new value. A missing or empty value removes the setting from the database.
     value: Option<String>,
+    /// Whether the organizer confirmed that this change deletes data earlier. Without it a shorter retention period is refused with the code `unconfirmed`.
+    #[serde(default)]
+    confirms_earlier_deletion: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -263,7 +267,7 @@ fn accepted(
 ) -> Result<Changes, Vec<FieldError>> {
     let mut accepted = Changes::new();
     let mut errors = Vec::new();
-    for SettingChange { key, value } in changes {
+    for SettingChange { key, value, .. } in changes {
         match accepted_value(given, &key, &value.unwrap_or_default()) {
             Ok(value) => {
                 accepted.insert(key, value);
@@ -322,7 +326,7 @@ async fn read_settings(_: SignedIn, State(state): State<AppState>) -> Response {
     responses(
         (status = 200, description = "All changes stored, settings that no change names stay as they are", body = InstanceSettings),
         (status = 401, description = "No valid organizer session"),
-        (status = 422, description = "A setting locked by the operator or a value refused, nothing stored", body = web::ValidationErrors),
+        (status = 422, description = "A setting locked by the operator, a value refused or a shorter retention period not confirmed, nothing stored", body = web::ValidationErrors),
     )
 )]
 async fn change_settings(
@@ -331,10 +335,10 @@ async fn change_settings(
     Json(change): Json<SettingChanges>,
 ) -> Response {
     let given = &state.current.given;
+    let confirmed = confirmed_periods(&change.changes);
     let response = match accepted(given, change.changes) {
-        Ok(changes) => match store_all(&state.pool, &changes).await {
-            Ok(stored) => {
-                let stored = state.current.usable(stored);
+        Ok(changes) => match store_all(&state.current, &state.pool, &changes, &confirmed).await {
+            Ok(Ok(stored)) => {
                 let answer = Json(shown(given, &stored)).into_response();
                 state
                     .current
@@ -342,6 +346,7 @@ async fn change_settings(
                     .await;
                 answer
             }
+            Ok(Err(unconfirmed)) => invalid(unconfirmed),
             Err(error) => failed(Failure::new(error)),
         },
         Err(errors) => invalid(errors),
@@ -349,12 +354,40 @@ async fn change_settings(
     action("change the settings", response)
 }
 
-async fn store_all(pool: &PgPool, changes: &Changes) -> Result<StoredSettings, sqlx::Error> {
+fn confirmed_periods(changes: &[SettingChange]) -> BTreeSet<String> {
+    changes
+        .iter()
+        .filter(|change| change.confirms_earlier_deletion)
+        .map(|change| change.key.clone())
+        .collect()
+}
+
+async fn store_all(
+    current: &CurrentSettings,
+    pool: &PgPool,
+    changes: &Changes,
+    confirmed: &BTreeSet<String>,
+) -> Result<Result<StoredSettings, Vec<FieldError>>, sqlx::Error> {
     let mut transaction = pool.begin().await?;
+    sqlx::query("LOCK TABLE configuration.settings IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *transaction)
+        .await?;
+    let before = current.usable(read(&mut *transaction).await?);
     store(&mut transaction, changes).await?;
-    let stored = read(&mut *transaction).await?;
+    let after = current.usable(read(&mut *transaction).await?);
+    let unconfirmed: Vec<FieldError> = current
+        .given
+        .shortened_periods(&before, &after)
+        .into_iter()
+        .filter(|key| !confirmed.contains(*key))
+        .map(|key| field_error(key, ErrorCode::Unconfirmed))
+        .collect();
+    if !unconfirmed.is_empty() {
+        transaction.rollback().await?;
+        return Ok(Err(unconfirmed));
+    }
     transaction.commit().await?;
-    Ok(stored)
+    Ok(Ok(after))
 }
 
 #[cfg(test)]
@@ -420,7 +453,7 @@ mod integration {
     use crate::access::testing::signed_in_organizer;
     use crate::api;
     use crate::configuration::testing::configuration;
-    use crate::database::testing::{FreshDatabase, fresh_database};
+    use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
     use crate::invitations::testing::{gathering, member};
     use crate::test_logs::logged_while;
 
@@ -711,6 +744,63 @@ mod integration {
                     "https://example.org/imprint".to_owned()
                 ),
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn shorter_period_needs_a_confirmation_of_its_own() {
+        let instance = instance(&[]).await;
+        set(&instance.pool, "retention.comment-days", Some("365")).await;
+        set(&instance.pool, "retention.response-days", Some("never")).await;
+        let stored = instance.stored().await;
+        let change = |confirmed: &[&str]| {
+            json!({ "changes": [
+                { "key": "ensemble.name", "value": "Lindenhall" },
+                { "key": "retention.comment-days", "value": "90", "confirmsEarlierDeletion": confirmed.contains(&"comments") },
+                { "key": "retention.response-days", "value": null, "confirmsEarlierDeletion": confirmed.contains(&"responses") },
+            ] })
+        };
+        let comments = json!({ "field": "retention.comment-days", "code": "unconfirmed" });
+        let responses = json!({ "field": "retention.response-days", "code": "unconfirmed" });
+        for (confirmed, refused) in [
+            (&[][..], json!([comments, responses])),
+            (&["comments"], json!([responses])),
+            (&["responses"], json!([comments])),
+        ] {
+            let (status, body) = instance
+                .send("PATCH", "/api/settings", &change(confirmed))
+                .await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(body["errors"], refused);
+            assert_eq!(instance.stored().await, stored);
+        }
+        let (status, body) = instance
+            .send(
+                "PATCH",
+                "/api/settings",
+                &change(&["comments", "responses"]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(entry(&body, "retention.comment-days")["value"], "90");
+        assert_eq!(entry(&body, "retention.response-days")["value"], "365");
+    }
+
+    #[tokio::test]
+    async fn period_that_another_save_extends_at_the_same_time_is_not_shortened_unasked() {
+        let instance = instance(&[]).await;
+        let mut other = instance.pool.begin().await.unwrap();
+        let longer = Changes::from([("retention.comment-days".to_owned(), Some("365".to_owned()))]);
+        store(&mut other, &longer).await.unwrap();
+        let change = [("retention.comment-days", json!("90"))];
+        let ((status, _), ()) = tokio::join!(instance.change(&change), async {
+            until_requests_wait(&instance.pool, 1).await;
+            other.commit().await.unwrap();
+        });
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            instance.stored().await,
+            [("retention.comment-days".to_owned(), "365".to_owned())]
         );
     }
 

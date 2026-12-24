@@ -1,4 +1,4 @@
-import type { ErrorCode, Setting } from '@/api/generated/model'
+import type { ErrorCode, FieldError, Setting } from '@/api/generated/model'
 
 export const settingKeys = {
   ensembleName: 'ensemble.name',
@@ -33,6 +33,14 @@ export function nameOf(key: string): SettingName | undefined {
 
 export function isPeriod(name: SettingName): name is PeriodName {
   return name === 'commentDays' || name === 'responseDays'
+}
+
+export function periodsToConfirm(errors: FieldError[]): PeriodName[] {
+  return errors
+    .filter(({ code }) => code === 'unconfirmed')
+    .map(({ field }) => nameOf(field))
+    .filter((name) => name !== undefined)
+    .filter(isPeriod)
 }
 
 export function valuesOf(settings: Setting[]): SettingsValues {
@@ -91,8 +99,7 @@ function isAccepted(name: SettingName, value: string): boolean {
   }
 }
 
-export function shortensPeriod(name: SettingName, value: string, settings: Setting[]): boolean {
-  if (!isPeriod(name)) return false
+export function shortensPeriod(name: PeriodName, value: string, settings: Setting[]): boolean {
   const setting = settingOf(settings, settingKeys[name])
   return daysOf(value || setting?.default) < daysOf(setting?.value)
 }

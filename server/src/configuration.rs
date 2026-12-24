@@ -39,6 +39,8 @@ pub const CHANGEABLE: [&str; 7] = [
     "retention.response-days",
 ];
 
+const RETENTION_PERIODS: [&str; 2] = ["retention.comment-days", "retention.response-days"];
+
 pub struct Configuration {
     pub listen_address: SocketAddr,
     pub public_url: PublicUrl,
@@ -198,6 +200,23 @@ impl GivenSettings {
         }
     }
 
+    pub fn shortened_periods(
+        &self,
+        before: &StoredSettings,
+        after: &StoredSettings,
+    ) -> Vec<&'static str> {
+        let period = |key, stored| {
+            self.applying(key, stored)
+                .value
+                .as_deref()
+                .and_then(RetentionPeriod::parse)
+        };
+        RETENTION_PERIODS
+            .into_iter()
+            .filter(|key| period(key, after) < period(key, before))
+            .collect()
+    }
+
     pub fn changeable(&self, stored: &StoredSettings) -> Result<Changeable, Vec<Problem>> {
         let variable = |name: &str| {
             let key = CHANGEABLE.iter().find(|key| variable_of(key) == name)?;
@@ -309,7 +328,7 @@ pub struct Retention {
     pub responses: RetentionPeriod,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RetentionPeriod {
     Days(u32),
     Never,
