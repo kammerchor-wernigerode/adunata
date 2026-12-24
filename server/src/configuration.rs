@@ -1205,7 +1205,7 @@ fn optional_link(
         "an absolute HTTP or HTTPS URL such as https://example.org/privacy",
         Some(&value),
         |value| {
-            let address = value.trim_matches(' ');
+            let address = value.trim_matches(|c: char| c.is_whitespace() && !c.is_control());
             is_web_address(address).then(|| address.replace(' ', "%20"))
         },
     )
@@ -1702,6 +1702,7 @@ mod tests {
             ("legal.imprint-url", "https://example.org/\0"),
             ("legal.privacy-url", "https://example.org\t"),
             ("legal.imprint-url", "\nhttps://example.org"),
+            ("legal.privacy-url", "https://example.org\u{a0}\n"),
             ("contact.mail", "orga@example.org\n"),
             ("retention.comment-days", "90\t"),
             ("localization.default-language", "de\n"),
@@ -2443,13 +2444,19 @@ mod tests {
     #[test]
     fn spaces_around_an_address_of_a_page_stay_out_of_its_link() {
         let mut variables = required();
-        variables.insert("ADNT_LEGAL_PRIVACY_URL", "https://example.org ".to_owned());
+        variables.insert(
+            "ADNT_LEGAL_PRIVACY_URL",
+            "https://example.org/privacy\u{a0}".to_owned(),
+        );
         variables.insert(
             "ADNT_LEGAL_IMPRINT_URL",
             " https://example.org/our imprint ".to_owned(),
         );
         let links = changeable(&load(&variables).unwrap()).legal_links;
-        assert_eq!(links.privacy.as_deref(), Some("https://example.org"));
+        assert_eq!(
+            links.privacy.as_deref(),
+            Some("https://example.org/privacy")
+        );
         assert_eq!(
             links.imprint.as_deref(),
             Some("https://example.org/our%20imprint")
