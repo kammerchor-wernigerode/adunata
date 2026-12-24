@@ -32,7 +32,7 @@ IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?Organizer
 NAMES_OF_APPLICATION = re.compile(r"\b(\w+)_application::(?:\{([^}]*)\}|(\w+))")
 NAME_FOR_EVENTS = re.compile(r"\w+Events?|Refused")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
-SCHEMA_NAME_OF_THE_BINARY = re.compile(r"\bconfiguration\.[a-z_]+")
+SCHEMA_NAME_OF_THE_BINARY = re.compile(r"\bconfiguration\.settings\b")
 PLACE_ROW = re.compile(r"^\|Place in the source code\|(.*)\|$")
 SERVER_PATH = re.compile(r"`(server(?:/[a-z0-9_-]+)*)/?`")
 
