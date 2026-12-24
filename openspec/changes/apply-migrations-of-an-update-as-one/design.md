@@ -1,0 +1,74 @@
+# Design
+
+## Context
+
+`connect_and_migrate` in `server/src/database.rs` opens a pool, refuses a newer schema and calls `MIGRATOR.run(&pool)`. The migrator of sqlx 0.9.1 then does the following on one connection:
+
+1. It takes an advisory lock of the session, whose key derives from the name of the database.
+2. It creates `_sqlx_migrations` if that table is missing, and it checks the history.
+3. It runs each pending migration together with its history entry in a transaction, which it commits.
+4. It releases the lock. After an error it does not, so the lock ends with the connection.
+
+If the connection is already inside a transaction, sqlx turns the transaction of each migration into a savepoint. So the migrator can run unchanged inside an outer transaction.
+
+No file in `server/migrations/` carries the marker `-- no-transaction` or a statement that PostgreSQL refuses in a transaction. The tests in `server/src/database.rs` already migrate empty databases and databases of older versions with data through `connect_and_migrate`, so they also prove that the existing migrations work in one transaction.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- All or nothing for the pending migrations of one start, including the creation of `_sqlx_migrations`.
+- The guarantee holds for later releases too.
+
+**Non-Goals:**
+
+- A way back after an update that succeeded. Issue #413 decides it.
+- Down migrations, a backup by Adunata or a setting for the behavior.
+- A change to exit statuses or to `connect_to_current_schema`.
+
+## Decisions
+
+### An update needs no backup
+
+The issue decides this. Adunata keeps the database intact by itself, so the guide neither asks for a backup nor recommends one.
+
+### One outer transaction around the migrator of sqlx
+
+`connect_and_migrate` begins a transaction on one connection, runs the migrator on it and commits. A failure at any point, including the commit, becomes `StartupError::Migration`, so the exit statuses stay as they are. A lost connection or a killed process makes PostgreSQL roll back.
+
+Rejected alternatives:
+
+- An own loop over the migrations. It would repeat the checks of the history that sqlx already does.
+- Reverting applied migrations after a failure. It needs a down migration for each migration and does not run when the connection is lost.
+- A copy of the database before each update. It needs more rights and space and does what the transaction does for free.
+
+### The lock is held until after the commit
+
+Inside the outer transaction the migrator would release its lock before the commit. A second instance could then read the old history and apply the same migrations again. So `connect_and_migrate` takes the same lock itself with `Migrate::lock` before it begins the transaction. PostgreSQL counts the locks of a session, so the release by the migrator leaves the outer one in place. Taking it before the transaction also means that the history is read after the wait at every isolation level.
+
+The connection that migrated is closed afterwards, on success and on failure, and not returned to the pool. That ends every lock it holds on each path.
+
+A transaction lock with a key of our own was rejected, because an older release that starts at the same time waits only for the key of sqlx.
+
+### No migration outside the transaction
+
+This answers the open question of the issue. A migration that PostgreSQL cannot run inside a transaction is not allowed, because a single one would break the guarantee for its update. Inside the outer transaction, the marker `-- no-transaction` has no effect and PostgreSQL refuses such a statement, so every test that migrates would fail. A migration that commits by itself fails too, because its savepoint is gone. A unit test also checks that no embedded migration carries the marker and names the offending versions, so the author sees the reason and not only an SQL error.
+
+A check at runtime was rejected, because the migrations are fixed when the binary is built.
+
+### A migrator as parameter for the tests
+
+The part that locks, runs and commits takes the migrator as a parameter. `connect_and_migrate` passes `MIGRATOR`. A test passes the migrations of `MIGRATOR` plus two more, of which the last fails. This release then plays the older release that starts again.
+
+### Architecture documentation
+
+- Section 8, [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations): the pending migrations of one start share a transaction, a failed update leaves the database unchanged, the older release starts again, no migration may leave the transaction, and why. The restored backup stays the way back only after an update that succeeded.
+- Section 10, [Operability](../../../docs/arc42/10-quality-requirements.md#operability): a new scenario for a failed update that names its test.
+
+No decision needs a record. Section 8 holds the subject of the transaction, the lock and the rule for migrations, and none of them changes an existing record. The parameter for the tests is no architecture.
+
+## Risks / Trade-offs
+
+- [The locks of all migrations last until the commit, so a long update blocks other sessions longer] → Adunata accepts no requests before the migrations are done, and the older release is stopped during an update.
+- [A later migration of the same update cannot use some results of an earlier one, such as a new value of an enum type] → The schema has no enum types, and the tests that migrate an empty database fail for such a pair.
+- [A large index cannot be built with `CONCURRENTLY`] → Accepted. The service is down during an update anyway.

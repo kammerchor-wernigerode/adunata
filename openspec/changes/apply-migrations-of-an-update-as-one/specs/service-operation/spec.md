@@ -1,0 +1,49 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Database migration on start
+Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL apply all pending migrations of a start together or none of them. It SHALL refuse to start if a migration fails or if the database schema is newer than it supports. Only the command `serve` SHALL apply migrations.
+
+#### Scenario: Start against an empty database
+- **WHEN** Adunata starts against an empty PostgreSQL database
+- **THEN** it creates the schema and then accepts requests
+
+#### Scenario: Start after an update
+- **WHEN** an operator starts a newer release against the database of an older release
+- **THEN** Adunata applies the pending migrations and then accepts requests
+
+#### Scenario: Start after a downgrade
+- **WHEN** an operator starts an older release against a database migrated by a newer release
+- **THEN** Adunata exits with status 65 and a message that names both schema versions and leaves the database unchanged
+
+#### Scenario: Later migration of an update fails
+- **WHEN** a start has two pending migrations, the first succeeds and the second fails
+- **THEN** Adunata does not start, and the schema, the data and the history of applied migrations are as before the start
+
+#### Scenario: Connection lost during an update
+- **WHEN** a start has two pending migrations and the connection to the database breaks off during the second
+- **THEN** the schema, the data and the history of applied migrations are as before the start
+
+#### Scenario: Migration fails on an empty database
+- **WHEN** a migration fails while Adunata starts against an empty database
+- **THEN** the database stays empty and holds no table for the history of migrations
+
+#### Scenario: Older release after a failed update
+- **WHEN** an update has failed and the operator starts the release that ran before
+- **THEN** that release starts on the database without a restore
+
+#### Scenario: Two instances start at the same time
+- **WHEN** two instances of the same release start at the same time against a database with pending migrations
+- **THEN** each migration is applied once and both instances start
+
+### Requirement: Update without a backup
+The operating documentation SHALL describe an update that needs no backup. It SHALL say what a failed migration leaves behind and link to the guide for backup and restore.
+
+#### Scenario: Read the section about updates
+- **WHEN** an operator reads the section about updates in the installation guide
+- **THEN** it neither asks for a backup nor recommends one, and it says that a failed migration leaves the database as it was before the update and that the older release starts on it again
+
+#### Scenario: Older release after an update
+- **WHEN** an operator reads in that section how to go back to an older release after an update that succeeded
+- **THEN** it says that the older release does not start on the migrated database and links to the restore for an operator who has a backup

@@ -1,0 +1,31 @@
+# Proposal
+
+## Why
+
+An update that fails halfway leaves the database between two releases. `serve` commits each pending migration on its own, so the migrations before the failed one stay applied. The new release does not start, and the release that ran before exits with status 65. The operator then needs a backup, although an update is meant to need none.
+
+## What Changes
+
+- `serve` applies all pending migrations of one start together or not at all. If one fails or the connection breaks off, schema, data and history of migrations are as before the start.
+- The release that ran before the failed update starts on that database again without a restore.
+- No migration may opt out of the transaction. A test fails for one that does.
+- The installation guide and the architecture documentation describe the new behavior.
+
+Exit statuses, the refusals of a newer or different history and the way back after an update that succeeded stay as they are.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `service-operation`: "Database migration on start" demands that the pending migrations apply together or not at all. "Update without a backup" demands that the guide says so and no longer that earlier migrations stay applied.
+
+## Impact
+
+- `server/src/database.rs`: the start that migrates and its tests
+- `docs/operating/installation.md`, section Updates
+- `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/10-quality-requirements.md`
+- No new dependency, no new migration, no change to API, client or settings
