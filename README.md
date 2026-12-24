@@ -16,13 +16,13 @@ Adunata is an open-source web application for choirs and instrumental ensembles 
 
 ## Installation
 
-Adunata runs on NixOS, in a container or as a systemd service on a Linux distribution with glibc 2.34 or newer. The [installation guide](docs/operating/installation.md) describes each way. The [configuration reference](docs/operating/configuration.md) lists every setting.
+Adunata runs on NixOS, in a container or as a systemd service on a Linux distribution with glibc 2.34 or newer. The [installation guide](docs/operating/installation.md) describes each way. The [configuration reference](docs/operating/configuration.md) lists every setting. The [guide to personal data](docs/operating/personal-data.md) says what Adunata stores about people and helps to write a privacy notice.
 
 ## Documentation
 
 |Path|Content|
 |-|-|
-|[`docs/operating/`](docs/operating/)|Installation, configuration, backup and restore for operators|
+|[`docs/operating/`](docs/operating/)|Installation, configuration, backup, restore and personal data for operators|
 |[`docs/arc42/`](docs/arc42/README.md)|Architecture documentation|
 |[`docs/decisions/`](docs/decisions/)|Architecture decision records|
 |[`openspec/specs/`](openspec/specs/)|Current behavior as requirements|
