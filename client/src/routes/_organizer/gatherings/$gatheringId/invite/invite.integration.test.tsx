@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions, listInvitations } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -741,6 +741,23 @@ describe('choice of members to invite', () => {
     expect(window.history.length).toBe(entries)
     router.history.back()
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+  })
+
+  it('leaves the limit of the browser on history writes to the router while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({})
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 3_600_000 })
+    onTestFinished(() => void vi.useRealTimers())
+    renderInBrowser('/gatherings/5/invite')
+    const checkbox = await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
+    const write = vi.spyOn(History.prototype, 'replaceState')
+    onTestFinished(() => write.mockRestore())
+    for (let press = 0; press < 61; press += 1) fireEvent.click(checkbox)
+    expect(write).toHaveBeenCalledTimes(50)
+    expect(statusLine().textContent).toBe('1 of 3 active members selected')
+    vi.setSystemTime(Date.now() + 30_000)
+    fireEvent.click(checkbox)
+    expect(window.history.state).toMatchObject({ invite: { ticked: [] } })
   })
 
   it('says that no member is active whatever the search and the view are', async () => {

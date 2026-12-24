@@ -5,7 +5,20 @@ import { storeChoice, storedChoice, subscribeChoices } from './storedChoices'
 
 export const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
 
+const historyWriteLimit = 50
+const historyWritePeriod = 30_000
+let historyWrites: number[] = []
+
+function mayWriteToHistory() {
+  const now = Date.now()
+  historyWrites = historyWrites.filter((time) => Math.abs(now - time) < historyWritePeriod)
+  if (historyWrites.length >= historyWriteLimit) return false
+  historyWrites.push(now)
+  return true
+}
+
 function keepInHistoryEntry(history: RouterHistory, entry: string, invite: Choice) {
+  if (!mayWriteToHistory()) return
   try {
     history.flush()
     const state = window.history.state as (HistoryState & { key?: string }) | null
