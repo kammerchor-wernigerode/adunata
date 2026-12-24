@@ -761,6 +761,7 @@ describe('choice of members to invite', () => {
     expect(statusLine().textContent).toBe('1 of 3 active members selected')
     vi.setSystemTime(Date.now() + 30_000)
     fireEvent.click(checkbox)
+    expect(write).toHaveBeenCalledTimes(51)
     expect(window.history.state).toMatchObject({ invite: { ticked: [] } })
   })
 
