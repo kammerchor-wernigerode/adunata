@@ -60,7 +60,7 @@ function InvitePage() {
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
   const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
-  const { step, entry, choice: shownChoice, change, keepBeforeCheck } = useChoice(leaveCheck)
+  const { step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice(leaveCheck)
   const choice = sent ? emptyChoice : shownChoice
   const project = useGetProject(id)
   const projectGatherings = useListProjectGatherings(id)
@@ -232,7 +232,7 @@ function InvitePage() {
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
           projects={projectList.filter((other) => other.activeLineUpCount > 0 && other.id !== id)}
           options={gatheringOptions(gatheringList)}
-          historyEntry={entry}
+          historyPosition={position}
           choice={choice}
           onChange={change}
           onContinue={toCheck}

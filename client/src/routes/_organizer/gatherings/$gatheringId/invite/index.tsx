@@ -50,7 +50,7 @@ function InvitePage() {
   const id = Number(gatheringId)
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const { step, entry, choice, change, keepBeforeCheck } = useChoice(leaveCheck)
+  const { step, position, choice, change, keepBeforeCheck } = useChoice(leaveCheck)
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const gathering = useGetGathering(id)
   const members = useListMembers()
@@ -156,7 +156,7 @@ function InvitePage() {
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
           projects={projectList.filter((project) => project.activeLineUpCount > 0)}
           options={gatheringOptions(gatheringList, id)}
-          historyEntry={entry}
+          historyPosition={position}
           choice={choice}
           onChange={change}
           onContinue={toCheck}

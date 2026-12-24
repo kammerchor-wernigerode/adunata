@@ -55,5 +55,5 @@ export function useChoice(leaveCheck: (choice: Choice) => void) {
     if (latest && !storeChoice(entry, latest)) keepInHistoryEntry(router.history, entry, latest)
   }
 
-  return { step, entry: position, choice: stored ?? invite ?? emptyChoice, change, keepBeforeCheck }
+  return { step, position, choice: stored ?? invite ?? emptyChoice, change, keepBeforeCheck }
 }

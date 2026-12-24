@@ -32,7 +32,7 @@ type ChoiceStepProps = {
   sectionNames: Map<number, string>
   projects: ListedProject[]
   options: GatheringOption[]
-  historyEntry: number
+  historyPosition: number
   choice: Choice
   onChange: (update: (current: Choice) => Choice) => void
   onContinue: () => void
@@ -42,22 +42,22 @@ const announcePause = 500
 
 const noMembers = new Set<string>()
 
-export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyEntry, choice, onChange, onContinue }: ChoiceStepProps) {
+export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [applied, setApplied] = useState('')
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
   const [shownSelected, setShownSelected] = useState(choice.ticked)
-  const [shownEntry, setShownEntry] = useState(historyEntry)
-  if (shownEntry !== historyEntry) {
-    setShownEntry(historyEntry)
+  const [shownPosition, setShownPosition] = useState(historyPosition)
+  if (shownPosition !== historyPosition) {
+    setShownPosition(historyPosition)
     setShownSelected(choice.ticked)
     clearNotices()
   }
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
-  const latestEntry = useRef(historyEntry)
+  const latestPosition = useRef(historyPosition)
   const moves = useRef(0)
   const latestTicks = useRef(choice.ticked)
   const tickable = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
@@ -77,8 +77,8 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
-    if (latestEntry.current !== historyEntry) moves.current += 1
-    latestEntry.current = historyEntry
+    if (latestPosition.current !== historyPosition) moves.current += 1
+    latestPosition.current = historyPosition
     latestTicks.current = choice.ticked
     latestEligible.current = eligible
     latestUnpreselected.current = unpreselected
