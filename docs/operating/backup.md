@@ -14,7 +14,7 @@ Copy the settings and the secrets whenever they change.
 
 |Installation|Settings|Secrets|
 |-|-|-|
-|[NixOS](installation.md#nixos)|The configuration of the system with its `flake.lock` and every file outside it that it names, such as an environment file or the certificate of an authority in `sslrootcert`|The files that `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` name|
+|[NixOS](installation.md#nixos)|The configuration of the system with its `flake.lock` and every file outside it that it names, such as the [configuration file](configuration.md#configuration-file) in `services.adunata.configFile`, an environment file or the certificate of an authority in `sslrootcert`|The files that `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` name|
 |[Container](installation.md#container)|The Compose file with its override files, `.env`, every file under `env_file` and every file it mounts, such as a [configuration file](configuration.md#configuration-file) or the certificate of an authority|The files under `secrets` in the Compose file, such as `database-password`|
 |[Release binary](installation.md#release-binary)|`/etc/adunata/adunata.env`, the unit `/etc/systemd/system/adunata.service`, the directory `/etc/systemd/system/adunata.service.d` with the changes from `systemctl edit` and every file that the settings name|`/etc/adunata/database-password` and `/etc/adunata/smtp-password`|
 
