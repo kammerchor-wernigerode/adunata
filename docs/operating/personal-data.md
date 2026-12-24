@@ -6,7 +6,7 @@ The guide states facts about the software. It is no legal advice and holds no te
 
 ## Stored data
 
-Adunata stores all of this data in its PostgreSQL database, unless this section names another place. Invitations, links to projects, sign-in links and sessions keep only a hash of their secret. A waiting mail holds the whole link in plain text until it is sent or fails for good, so a backup of the database taken in that time contains links that can still work.
+Adunata stores all of this data in its PostgreSQL database, unless this section names another place. Invitations, links to projects, sign-in links and sessions keep only a hash of their secret. A waiting mail holds the whole link in plain text until it is sent or fails for good, so a [backup](backup.md) of the database taken in that time contains links that can still work.
 
 ### Every member
 
@@ -147,7 +147,8 @@ This data stays after a deletion, so check each place yourself:
 - free text that names the person in gatherings, projects, sections and comments of other members
 - CSV files that organizers downloaded
 - mail that was already delivered
-- backups of the database, which bring the member back when you restore one
+- [backups](backup.md) of the database, which bring the member back when you restore one
+- the [old database](backup.md#5-delete-the-old-database) that a restore keeps under another name until you delete it
 - logs of the reverse proxy, the mail server and the host
 - the settings in the table [`bootstrap`](configuration.md#settings) if they name the person. If the instance has no active organizer at start-up, Adunata creates the member again from them.
 - the settings [`contact.mail`](configuration.md#settings) and [`mail.sender`](configuration.md#settings) if they name the person. The page of an invalid link keeps showing the first and every mail keeps carrying the second until you change them.
