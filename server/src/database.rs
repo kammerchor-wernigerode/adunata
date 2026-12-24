@@ -22,6 +22,7 @@ pub enum StartupError {
     SchemaTooNew { database: i64, supported: i64 },
     SchemaTooOld { database: i64, required: i64 },
     Migration(MigrateError),
+    SchemaCheck(MigrateError),
 }
 
 impl StartupError {
@@ -30,7 +31,7 @@ impl StartupError {
         match self {
             Self::Unreachable(error) => exit_status(error),
             Self::SchemaTooNew { .. } | Self::SchemaTooOld { .. } => DATA_ERROR,
-            Self::Migration(error) => migration_exit_status(error),
+            Self::Migration(error) | Self::SchemaCheck(error) => migration_exit_status(error),
         }
     }
 }
@@ -138,6 +139,16 @@ impl fmt::Display for StartupError {
                 "the database schema has version {database}, but this release needs version {required}. Start the server of this release first, which migrates the database, and then run this command again."
             ),
             Self::Migration(error) => write!(formatter, "a migration failed: {error}"),
+            Self::SchemaCheck(error) => {
+                let cause: &dyn fmt::Display = match error {
+                    MigrateError::Execute(error) => error,
+                    refusal => refusal,
+                };
+                write!(
+                    formatter,
+                    "the check of the database schema failed: {cause}"
+                )
+            }
         }
     }
 }
@@ -191,14 +202,14 @@ async fn applied_migrations(pool: &PgPool) -> Result<Vec<AppliedMigration>, Star
     let dirty = connection
         .dirty_version(MIGRATIONS_TABLE)
         .await
-        .map_err(StartupError::Migration)?;
+        .map_err(StartupError::SchemaCheck)?;
     if let Some(version) = dirty {
-        return Err(StartupError::Migration(MigrateError::Dirty(version)));
+        return Err(StartupError::SchemaCheck(MigrateError::Dirty(version)));
     }
     connection
         .list_applied_migrations(MIGRATIONS_TABLE)
         .await
-        .map_err(StartupError::Migration)
+        .map_err(StartupError::SchemaCheck)
 }
 
 fn refuse_other_history(applied: &[AppliedMigration]) -> Result<(), StartupError> {
@@ -206,7 +217,7 @@ fn refuse_other_history(applied: &[AppliedMigration]) -> Result<(), StartupError
         .iter()
         .find(|migration| !MIGRATOR.version_exists(migration.version));
     if let Some(migration) = unknown {
-        return Err(StartupError::Migration(MigrateError::VersionMissing(
+        return Err(StartupError::SchemaCheck(MigrateError::VersionMissing(
             migration.version,
         )));
     }
@@ -216,7 +227,7 @@ fn refuse_other_history(applied: &[AppliedMigration]) -> Result<(), StartupError
             .any(|known| known.version == migration.version && known.checksum != migration.checksum)
     });
     if let Some(migration) = changed {
-        return Err(StartupError::Migration(MigrateError::VersionMismatch(
+        return Err(StartupError::SchemaCheck(MigrateError::VersionMismatch(
             migration.version,
         )));
     }
@@ -354,6 +365,19 @@ mod tests {
         assert_eq!(
             StartupError::Migration(MigrateError::Source("unreadable".into())).exit_status(),
             1
+        );
+    }
+
+    #[test]
+    fn schema_check_that_loses_its_connection_names_only_the_cause() {
+        let error = StartupError::SchemaCheck(MigrateError::Execute(sqlx::Error::PoolTimedOut));
+        assert_eq!(error.exit_status(), 75);
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "the check of the database schema failed: {}",
+                sqlx::Error::PoolTimedOut
+            )
         );
     }
 
@@ -924,6 +948,10 @@ mod integration {
             ),
             "{error}"
         );
+        assert!(
+            error.to_string().starts_with("a migration failed: "),
+            "{error}"
+        );
         assert_eq!(error.exit_status(), 65);
     }
 
@@ -951,8 +979,14 @@ mod integration {
         assert!(
             matches!(
                 changed,
-                StartupError::Migration(MigrateError::VersionMismatch(3))
+                StartupError::SchemaCheck(MigrateError::VersionMismatch(3))
             ),
+            "{changed}"
+        );
+        assert!(
+            changed
+                .to_string()
+                .starts_with("the check of the database schema failed: migration 3 "),
             "{changed}"
         );
         assert_eq!(changed.exit_status(), 65);
@@ -961,8 +995,14 @@ mod integration {
         assert!(
             matches!(
                 unknown,
-                StartupError::Migration(MigrateError::VersionMissing(0))
+                StartupError::SchemaCheck(MigrateError::VersionMissing(0))
             ),
+            "{unknown}"
+        );
+        assert!(
+            unknown
+                .to_string()
+                .starts_with("the check of the database schema failed: migration 0 "),
             "{unknown}"
         );
         assert_eq!(unknown.exit_status(), 65);
@@ -970,10 +1010,32 @@ mod integration {
         let unfinished =
             refusal_after("UPDATE _sqlx_migrations SET success = false WHERE version = 3").await;
         assert!(
-            matches!(unfinished, StartupError::Migration(MigrateError::Dirty(3))),
+            matches!(
+                unfinished,
+                StartupError::SchemaCheck(MigrateError::Dirty(3))
+            ),
+            "{unfinished}"
+        );
+        assert!(
+            unfinished
+                .to_string()
+                .starts_with("the check of the database schema failed: migration 3 "),
             "{unfinished}"
         );
         assert_eq!(unfinished.exit_status(), 65);
+    }
+
+    #[tokio::test]
+    async fn check_that_cannot_read_the_history_does_not_claim_a_migration() {
+        let error = refusal_after("ALTER TABLE _sqlx_migrations DROP COLUMN checksum").await;
+        let text = error.to_string();
+        assert!(
+            text.starts_with("the check of the database schema failed: "),
+            "{text}"
+        );
+        assert!(text.contains("checksum"), "{text}");
+        assert!(!text.contains("while executing migrations"), "{text}");
+        assert_eq!(error.exit_status(), 65);
     }
 
     #[tokio::test]
