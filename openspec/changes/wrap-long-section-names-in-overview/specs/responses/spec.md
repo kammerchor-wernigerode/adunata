@@ -22,7 +22,7 @@ The overview SHALL show a section name of 100 characters without a space whole w
 - **THEN** the heading of the group shows the whole name followed by "(1)", and the page scrolls only vertically
 
 #### Scenario: Row of a member
-- **WHEN** an organizer opens the same overview without a grouping at each of the three sizes
+- **WHEN** an organizer opens the same overview at each of the three sizes and leaves "Group by", in German "Gruppieren nach", on "Status"
 - **THEN** the row of the member shows all 100 letters of the section name inside the screen, and the page scrolls only vertically
 
 ## MODIFIED Requirements
