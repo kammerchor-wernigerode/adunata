@@ -215,6 +215,9 @@ pkgs.testers.runNixOSTest {
 
     def request_sign_in(machine):
         machine.wait_for_open_port(1465)
+        request_sign_in_without_mail_server(machine)
+
+    def request_sign_in_without_mail_server(machine):
         machine.succeed(
             "curl --fail --silent -H 'content-type: application/json'"
             " -d '{\"mail\":\"organizer@example.org\"}' http://127.0.0.1:8080/api/sign-in-requests"
@@ -239,9 +242,9 @@ pkgs.testers.runNixOSTest {
         assert_serves_adunata(nixos)
         assert database_connection_encrypted(nixos), url
 
-    def assert_mail_arrives(machine):
+    def assert_mail_arrives(machine, total=1):
         machine.wait_until_succeeds(
-            "curl --fail --silent http://127.0.0.1:8025/api/v1/messages | grep --quiet '\"total\":1'", timeout=90
+            f"curl --fail --silent http://127.0.0.1:8025/api/v1/messages | grep --quiet '\"total\":{total},'", timeout=90
         )
 
     with subtest("Module without configuration file and ensemble name"):
@@ -438,6 +441,61 @@ pkgs.testers.runNixOSTest {
             "rc=0; podman healthcheck run healthchecked </dev/null >/dev/null 2>&1 || rc=$?; [ $rc -eq 1 ]",
             timeout=60,
         )
+
+    def query_nixos(sql):
+        return nixos.succeed(f'sudo -u postgres psql -d adunata -tAc "{sql}"').strip()
+
+    def stored_identifiers():
+        return [
+            query_nixos(f"SELECT id FROM {table} ORDER BY id").split()
+            for table in ["delivery.messages", "roster.members"]
+        ]
+
+    def deliver_waiting_mail_now():
+        query_nixos("UPDATE delivery.messages SET next_attempt_at = now()")
+
+    with subtest("Back up and restore on NixOS"):
+        nixos.succeed("systemctl stop mailpit.service")
+        request_sign_in_without_mail_server(nixos)
+        nixos.wait_until_succeeds(
+            "sudo -u postgres psql -d adunata -tAc"
+            " 'SELECT count(*) FROM delivery.messages WHERE sent_at IS NULL AND failed_at IS NULL AND attempts > 0' | grep -x 1",
+            timeout=60,
+        )
+        nixos.succeed("install -m 0644 /dev/null adunata.dump")
+        nixos.succeed(
+            'dump=$(mktemp adunata.dump.XXXXXX) &&'
+            ' sudo -u postgres pg_dump --format=custom adunata > "$dump" &&'
+            ' mv -f "$dump" adunata.dump ||'
+            ' { rm -f "$dump"; false; }'
+        )
+        nixos.succeed("stat --format=%a adunata.dump | grep -x 600")
+        backed_up = stored_identifiers()
+
+        nixos.succeed("systemctl start mailpit.service")
+        nixos.wait_for_open_port(1465)
+        deliver_waiting_mail_now()
+        assert_mail_arrives(nixos)
+
+        nixos.succeed(
+            "systemctl stop adunata",
+            "sudo -u postgres psql --command='ALTER DATABASE adunata RENAME TO adunata_before_restore'",
+            "sudo -u postgres createdb --owner=adunata adunata",
+            "sudo -u postgres pg_restore --single-transaction --no-owner --no-privileges --role=adunata --dbname=adunata < adunata.dump",
+        )
+        deliver_waiting_mail_now()
+        nixos.succeed("systemctl start adunata")
+        nixos.wait_for_open_port(8080)
+        assert_serves_adunata(nixos)
+        restored = stored_identifiers()
+        assert restored == backed_up, f"{restored} instead of {backed_up}"
+        foreign = query_nixos(
+            "SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname NOT IN ('information_schema', 'public') AND nspowner <> 'adunata'::regrole"
+            " UNION ALL SELECT oid::regclass::text FROM pg_class WHERE relnamespace::regnamespace::text !~ '^(pg_|information_schema)' AND relowner <> 'adunata'::regrole"
+        )
+        assert foreign == "", f"adunata does not own {foreign}"
+        assert_mail_arrives(nixos, total=2)
+        nixos.succeed("sudo -u postgres dropdb adunata_before_restore")
 
     with subtest("Stop gracefully"):
         nixos.succeed("systemctl stop adunata.service")

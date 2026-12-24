@@ -104,7 +104,7 @@ The binary embeds its migrations. On start, it compares the newest migration app
 
 Only the start migrates. Every other command that uses the database, such as `grant-organizer`, compares the applied migrations with the ones it knows and only reads for that. If they do not match, it changes nothing and exits with the same status as a refused start. A command that migrated could change the schema under a running older release, and that release would then refuse its next start.
 
-Migrations only move forward, and a released migration never changes. Going back to an older release means restoring a backup.
+Migrations only move forward, and a released migration never changes. Each one runs in a transaction of its own together with its entry in the table of applied migrations. A migration that fails therefore leaves no partial change, so an update needs no backup. The migrations before it in the same update stay applied, so the older release may no longer start. An older release starts again on a [restored backup](../operating/backup.md#restore) that it wrote.
 
 Waiting for a database connection is capped at five seconds, so a lost database shows up quickly in the health status.
 
@@ -309,7 +309,7 @@ Tests run at several levels. Each level checks what the level below cannot see.
 |Client integration|A page works when someone drives it like a user, against mocks that Orval generates from the OpenAPI document. Each page passes the accessibility checks of axe. The build of the client fails on a warning. [`members.integration.test.tsx`](../../client/src/routes/_organizer/members/members.integration.test.tsx) and [`vite.config.integration.test.ts`](../../client/vite.config.integration.test.ts) are examples.|
 |Contract|The tracked OpenAPI document matches the server. The generated client code matches the document.|
 |End to end|A few complete flows work in a browser against the real binary, PostgreSQL and a mail server for tests. This level checks what needs computed colors and a layout, which are contrast, both color schemes and reflow on a narrow screen with enlarged text. It also checks the Content Security Policy, because every test fails once a page reports a violation of it. [`invitation.e2e.ts`](../../client/e2e/invitation.e2e.ts) is an example.|
-|Installation|Each supported way to run Adunata starts in a virtual machine, migrates the database, reports healthy and serves the client. [`nix/test.nix`](../../nix/test.nix) defines it.|
+|Installation|Each supported way to run Adunata starts in a virtual machine, migrates the database, reports healthy and serves the client. On NixOS an instance also starts on a restored backup and holds its data. [`nix/test.nix`](../../nix/test.nix) defines it.|
 
 A unit test has no input or output. It uses no database, no mail server, no socket, no file and no router. The domain and the application have no input or output either, so their tests run without a service. The tests of the adapters and of the binary need services. Every test with a service is an integration test. On the server an integration test lives in a module named `integration` or in `server/tests/`, which the build uses to tell the two apart. On the client an integration test lives in a file named `*.integration.test.ts` or `*.integration.test.tsx`.
 
