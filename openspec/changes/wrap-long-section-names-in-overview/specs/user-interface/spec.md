@@ -29,5 +29,5 @@ A chip SHALL be a rounded control that filters a list, with the corners that "Co
 - **THEN** it reads "All 14" and that the chip is chosen
 
 #### Scenario: Chosen chip with a label of several lines
-- **WHEN** an organizer filters the overview by a section named 100 times the letter W at 320 px, with its chip or with its button in the staffing block
-- **THEN** the check mark before the name is 0.875rem wide, as beside a label of one line
+- **WHEN** an organizer chooses the chip of a section named 100 times the letter W in the overview at 320 px
+- **THEN** the check mark before the name in the chip is 0.875rem wide, as beside a label of one line
