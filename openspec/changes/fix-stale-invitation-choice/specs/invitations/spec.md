@@ -67,7 +67,7 @@ Each step SHALL have its own entry in the browser history, and the Back key and 
 - **THEN** the page shows the step "Choice"
 
 ### Requirement: Changes of the choice and the browser history
-In the step "Choice" a tick, an edit of the search, a switch of the view and an applied preselection SHALL take effect without a write to the browser history while the browser accepts writes to the session storage. While it refuses them, each change SHALL update the state of the current entry and SHALL add no entry. The page SHALL write at most 50 such changes within 30 seconds, so that the limit of the browser on writes to the history leaves room for the steps. A change beyond that SHALL still take effect on the page, and the next change it may write SHALL store the whole choice. While it accepts them, only the first change at an address that names the step "Check" without a tick SHALL write once, to turn the address into that of the step "Choice".
+In the step "Choice" a tick, an edit of the search, a switch of the view and an applied preselection SHALL take effect without a write to the browser history while the browser accepts writes to the session storage. While it refuses them, each change SHALL update the state of the current entry and SHALL add no entry. The page SHALL write at most 50 such changes within 30 seconds, so that the limit of the browser on writes to the history leaves room for the steps. A change beyond that SHALL still take effect on the page, and the next change it may write SHALL store the whole choice. "Continue" SHALL store the choice in the entry of the step "Choice" in any case, outside of this count. While it accepts them, only the first change at an address that names the step "Check" without a tick SHALL write once, to turn the address into that of the step "Choice".
 
 #### Scenario: Many ticks in a row
 - **WHEN** an organizer ticks 150 members in a row in the step "Choice"
@@ -84,6 +84,10 @@ In the step "Choice" a tick, an edit of the search, a switch of the view and an 
 #### Scenario: Many changes while the session storage refuses writes
 - **WHEN** the browser refuses to write to the session storage and an organizer makes 61 changes within 30 seconds in the step "Choice" and one more change after that time
 - **THEN** every change shows, the page writes 50 of the first 61 changes to the history and the state of the entry holds the whole choice after the last change
+
+#### Scenario: Tick removed beyond the limit before "Continue"
+- **WHEN** the browser refuses to write to the session storage, an organizer makes 50 changes within 30 seconds, removes a tick right after them, presses "Continue", reloads the page and goes back in the history
+- **THEN** the step "Choice" shows without the removed tick and with every other tick
 
 #### Scenario: First tick at the address of the step "Check"
 - **WHEN** an organizer opens the address of the step "Check" without any tick and ticks two members one after the other

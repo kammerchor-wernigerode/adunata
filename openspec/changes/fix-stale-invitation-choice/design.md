@@ -56,7 +56,7 @@ The write calls `router.history.flush()` and then `History.prototype.replaceStat
 
 ### Write to the history at most 50 times within 30 seconds
 
-Browsers count these writes against the same limit as the entries that the router adds. When the browser refuses an entry of the router, `@tanstack/history` keeps it queued and schedules no later write, so the page and the address get out of step and "Back to the choice" would leave the invitation. Browsers allow 100 writes or more within such a period, so the bound leaves at least half of them to the router. A change beyond the bound stays in memory only. A delayed write was the alternative. It loses the last change when the organizer moves on or reloads before it runs, which is the common case and not the rare one.
+Browsers count these writes against the same limit as the entries that the router adds. When the browser refuses an entry of the router, `@tanstack/history` keeps it queued and schedules no later write, so the page and the address get out of step and "Back to the choice" would leave the invitation. Browsers allow 100 writes or more within such a period, so the bound leaves at least half of them to the router. A change beyond the bound stays in memory only until the next accepted write. "Continue" writes the choice into the entry of the step "Choice" outside of the bound, because the organizer leaves the entry then and "Back" after a reload would show an older choice. It costs one write next to the entry that the router adds. A delayed write was the alternative. It loses the last change when the organizer moves on or reloads before it runs, which is the common case and not the rare one.
 
 ### Allow the ticks of a sent invitation after a reload without session storage
 
@@ -70,6 +70,6 @@ No decision needs a record. The fallback has its place in section 8, and the oth
 
 ## Risks / Trade-offs
 
-- [The browser refuses the session storage and the organizer makes more than 50 changes within 30 seconds] → The memory keeps the choice until a reload, and the next accepted write holds the whole choice.
+- [The browser refuses the session storage and the organizer makes more than 50 changes within 30 seconds] → The memory keeps the choice until a reload, and the next accepted write or "Continue" stores the whole choice.
 - [`__TSR_index` is a field of the router] → It is part of the exported type of the state, so a removal fails the type check.
-- [Without session storage, the marker of a sent project invitation is lost on a reload, and the entry of the step "Choice" can now show its ticks again] → The entry of the step "Check" already behaves so today. It needs a send that ended on another page. The rows of the members just invited say "invited again", and the step "Check" counts them as asked.
+- [Without session storage, the marker of a sent project invitation is lost on a reload, and the entry of the step "Choice" can now show its ticks again] → The entry of the step "Check" already behaves so today. It needs a send that could not replace the entry, for example because it ended on another page. The rows of the members just invited say "invited again", and the step "Check" counts them as asked.

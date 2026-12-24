@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Steps of a sent invitation to a project in the history
-An entry of the steps "Choice" and "Check" of a sent invitation to a project that the history shows again after the send SHALL show the step "Choice" without ticks. The only exception is an entry of a send that ended on another page, once the page was reloaded while the browser refuses to write to the session storage. Such an entry MAY show its ticks again, and the row of each ticked member just invited SHALL then say "invited again", in German "wird erneut eingeladen". Changes made there afterwards SHALL take effect as in a new invitation, however many invitations were sent from that entry before.
+An entry of the steps "Choice" and "Check" of a sent invitation to a project that the history shows again after the send SHALL show the step "Choice" without ticks. The only exception is an entry that the send could not replace, for example because it ended on another page, once the page was reloaded while the browser refuses to write to the session storage. Such an entry MAY show its ticks again. In the step "Choice" the row of each ticked member just invited SHALL then say "invited again", in German "wird erneut eingeladen". An entry of the step "Check" MAY then show the step "Check" again, which SHALL count these members as asked already. Changes made there afterwards SHALL take effect as in a new invitation, however many invitations were sent from that entry before.
 
 #### Scenario: Back to the steps after a send that ended on another page
 - **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201 and then goes back from the page of the project past that other page
@@ -28,3 +28,7 @@ An entry of the steps "Choice" and "Check" of a sent invitation to a project tha
 #### Scenario: Reload without session storage after a send that ended on another page
 - **WHEN** the browser refuses to write to the session storage, an organizer sends the invitation to Mia and Ben, opens another page before the server answers with status 201, reloads the page of the project and then goes back to the entry of the step "Choice"
 - **THEN** the rows of Mia and Ben say "invited again" if they are ticked
+
+#### Scenario: Step "Check" after a reload without session storage
+- **WHEN** the browser refuses to write to the session storage, an organizer sends the invitation to Mia and Ben, opens another page before the server answers with status 201, reloads the page of the project and then goes back to the entry of the step "Check"
+- **THEN** the page says "2 of them are asked already and receive a new link." if it shows the step "Check"
