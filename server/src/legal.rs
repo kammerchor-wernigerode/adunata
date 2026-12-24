@@ -7,7 +7,7 @@ use utoipa_axum::routes;
 
 use crate::api::AppState;
 
-/// Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means the operator set none.
+/// Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means that no source sets one.
 #[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LegalLinks {
@@ -33,11 +33,12 @@ pub fn router() -> OpenApiRouter<AppState> {
     responses((status = 200, description = "Links every page shows", body = LegalLinks))
 )]
 async fn legal_links(State(state): State<AppState>) -> Json<LegalLinks> {
+    let changeable = state.current.last();
     Json(LegalLinks {
-        privacy_url: state.legal_links.privacy.clone(),
-        imprint_url: state.legal_links.imprint.clone(),
-        contact_mail: state.contact_mail.as_ref().map(ToString::to_string),
-        ensemble_name: state.ensemble_name.clone(),
+        privacy_url: changeable.legal_links.privacy,
+        imprint_url: changeable.legal_links.imprint,
+        contact_mail: changeable.contact_mail.map(|mail| mail.to_string()),
+        ensemble_name: changeable.ensemble_name,
     })
 }
 
@@ -49,19 +50,16 @@ mod integration {
     use tower::ServiceExt;
 
     use crate::api;
-    use crate::configuration::LegalLinks as Configured;
+    use crate::configuration::GivenSettings;
+    use crate::settings::testing::current;
 
-    async fn get(legal_links: Configured, contact_mail: Option<lettre::Address>) -> Value {
+    async fn get_without_a_database(stored: &[(&str, &str)]) -> Value {
         let pool = sqlx::PgPool::connect_lazy("postgres://localhost").unwrap();
-        body(api::AppState {
-            legal_links,
-            contact_mail,
+        pool.close().await;
+        let state = api::AppState {
+            current: current(GivenSettings::default(), stored),
             ..api::testing::state(pool)
-        })
-        .await
-    }
-
-    async fn body(state: api::AppState) -> Value {
+        };
         let response = api::router(state)
             .oneshot(
                 Request::get("/api/legal-links")
@@ -75,13 +73,10 @@ mod integration {
 
     #[tokio::test]
     async fn both_addresses_set() {
-        let body = get(
-            Configured {
-                privacy: Some("https://choir.example.org/privacy".to_owned()),
-                imprint: Some("https://choir.example.org/imprint".to_owned()),
-            },
-            None,
-        )
+        let body = get_without_a_database(&[
+            ("legal.privacy-url", "https://choir.example.org/privacy"),
+            ("legal.imprint-url", "https://choir.example.org/imprint"),
+        ])
         .await;
         assert_eq!(
             body,
@@ -94,27 +89,18 @@ mod integration {
 
     #[tokio::test]
     async fn no_address_set() {
-        assert_eq!(get(Configured::default(), None).await, json!({}));
+        assert_eq!(get_without_a_database(&[]).await, json!({}));
     }
 
     #[tokio::test]
     async fn contact_mail_set() {
-        let body = get(
-            Configured::default(),
-            Some("orga@example.org".parse().unwrap()),
-        )
-        .await;
+        let body = get_without_a_database(&[("contact.mail", "orga@example.org")]).await;
         assert_eq!(body, json!({ "contactMail": "orga@example.org" }));
     }
 
     #[tokio::test]
     async fn ensemble_name_set() {
-        let pool = sqlx::PgPool::connect_lazy("postgres://localhost").unwrap();
-        let body = body(api::AppState {
-            ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-            ..api::testing::state(pool)
-        })
-        .await;
+        let body = get_without_a_database(&[("ensemble.name", "Vocal Ensemble Lindenhall")]).await;
         assert_eq!(body, json!({ "ensembleName": "Vocal Ensemble Lindenhall" }));
     }
 }

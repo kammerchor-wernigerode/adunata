@@ -223,7 +223,7 @@ def check_schemas(root, all_crates):
     for crate in all_crates:
         if crate.kind not in ("adapters", "binary"):
             continue
-        rule = "An adapter crate names only the schema of its own context" if crate.context else "The binary names no schema"
+        rule = "An adapter crate names only the schema of its own context" if crate.context else "The binary names no schema of a context"
         way = f" through a port of {crate.context}-application" if crate.context else ""
         for file, text in production_files(crate):
             for literal in strings_of(text):

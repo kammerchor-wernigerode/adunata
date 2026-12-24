@@ -2,25 +2,25 @@
 
 ## 1. Settings from the database
 
-- [ ] 1.1 Add the next migration in `server/migrations/` with the schema `configuration` and the table `settings` as in design.md, and verify with an integration test that the table refuses another name and an empty value
-- [ ] 1.2 Keep text and source of every setting in `Configuration` and resolve the seven settings from them and the rows of the database with the existing checks. Verify with tests for the order of the four sources, a name of only spaces, an invalid stored value behind a lock and an invalid stored value that applies
-- [ ] 1.3 Read the settings in `serve` after the migration and in `grant-organizer` after the schema check, and exit with 65 for an invalid stored value. Verify with tests for the status, for a log without the value and for the language of a granted organizer
-- [ ] 1.4 Update the sections Configuration and Ownership of tables in `docs/arc42/08-cross-cutting-concepts.md`, let the message in `dev/structure.py` say that the binary names no schema of a context, and verify that `python3 dev/structure.py` and `python3 dev/markdown_links.py` print nothing
+- [x] 1.1 Add the next migration in `server/migrations/` with the schema `configuration` and the table `settings` as in design.md, and verify with an integration test that the table refuses another name and an empty value
+- [x] 1.2 Keep text and source of every setting in `Configuration` and resolve the seven settings from them and the rows of the database with the existing checks. Verify with tests for the order of the four sources, a name of only spaces, an invalid stored value behind a lock and an invalid stored value that applies
+- [x] 1.3 Read the settings in `serve` after the migration and in `grant-organizer` after the schema check, and exit with 65 for an invalid stored value. Verify with tests for the status, for a log without the value and for the language of a granted organizer
+- [x] 1.4 Update the sections Configuration and Ownership of tables in `docs/arc42/08-cross-cutting-concepts.md`, let the message in `dev/structure.py` say that the binary names no schema of a context, and verify that `python3 dev/structure.py` and `python3 dev/markdown_links.py` print nothing
 
 ## 2. Values that change in a running server
 
-- [ ] 2.1 Replace the fixed fields in `AppState` with the shared handle and refresh it before each API request except health and catalogs. Verify with integration tests against one router that a value stored by SQL shows in the next `GET /api/legal-links` and in the next queued mail, that a removed value is gone and that the last values stay when the database is down
-- [ ] 2.2 Number the reads of the handle, and verify with a unit test that an older read that finishes last does not replace a newer one
-- [ ] 2.3 Read the settings before each delivery pass and set `Reply-To` from them, and verify with a test that a mail delivered after a change carries the new address
-- [ ] 2.4 Read the settings before each run of the deletion and skip the run when that fails. Verify with tests that a changed period applies in the next run and that a failed read and an invalid value delete nothing
-- [ ] 2.5 Update Retention of personal data in `docs/arc42/08-cross-cutting-concepts.md` and verify the links
+- [x] 2.1 Replace the fixed fields in `AppState` with the shared handle and refresh it before each API request except health and catalogs. Verify with integration tests against one router that a value stored by SQL shows in the next `GET /api/legal-links` and in the next queued mail, that a removed value is gone and that the last values stay when the database is down
+- [x] 2.2 Number the reads of the handle, and verify with a unit test that an older read that finishes last does not replace a newer one
+- [x] 2.3 Read the settings before each delivery pass and set `Reply-To` from them, and verify with a test that a mail delivered after a change carries the new address
+- [x] 2.4 Read the settings before each run of the deletion and skip the run when that fails. Verify with tests that a changed period applies in the next run and that a failed read and an invalid value delete nothing
+- [x] 2.5 Update Retention of personal data in `docs/arc42/08-cross-cutting-concepts.md` and verify the links
 
 ## 3. API
 
-- [ ] 3.1 Add `GET /api/settings` in a new module of the binary with the session check and `web::action`. Verify with integration tests for status 401, for the source of each kind of value and for an answer without the password, its path and every setting the spec leaves out
-- [ ] 3.2 Add the code `locked` in `server/web` and `PATCH /api/settings`. Verify with integration tests for a locked setting, a refused value next to a valid one, a removed value, a change that leaves other settings alone, a request without a session and a log entry without values
-- [ ] 3.3 Regenerate the OpenAPI document and the client as `CONTRIBUTING.md` describes, and verify that the contract checks pass
-- [ ] 3.4 Update the black box of the binary in `docs/arc42/05-building-block-view.md` and verify the links
+- [x] 3.1 Add `GET /api/settings` in a new module of the binary with the session check and `web::action`. Verify with integration tests for status 401, for the source of each kind of value and for an answer without the password, its path and every setting the spec leaves out
+- [x] 3.2 Add the code `locked` in `server/web` and `PATCH /api/settings`. Verify with integration tests for a locked setting, a refused value next to a valid one, a removed value, a change that leaves other settings alone, a request without a session and a log entry without values
+- [x] 3.3 Regenerate the OpenAPI document and the client as `CONTRIBUTING.md` describes, and verify that the contract checks pass
+- [x] 3.4 Update the black box of the binary in `docs/arc42/05-building-block-view.md` and verify the links
 
 ## 4. Command
 

@@ -10,6 +10,7 @@ use web::action;
 use crate::cookie::session_secret;
 use crate::{Tables, Wiring};
 
+#[must_use]
 pub fn failed(failure: Failure) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR, Extension(failure)).into_response()
 }

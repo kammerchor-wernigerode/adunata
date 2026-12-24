@@ -23,6 +23,7 @@ mod roster;
 mod secret;
 mod sections;
 mod serving;
+mod settings;
 #[cfg(test)]
 mod test_logs;
 
@@ -31,8 +32,8 @@ use std::time::Duration;
 
 use access_application::Applicant;
 use clap::{CommandFactory, Parser, Subcommand};
-use configuration::{Configuration, FirstOrganizer, Retention};
-use sqlx::postgres::PgConnectOptions;
+use configuration::{Changeable, Configuration, FirstOrganizer};
+use settings::CurrentSettings;
 use tokio::net::TcpListener;
 
 const INVALID_CONFIGURATION: i32 = 78;
@@ -119,17 +120,12 @@ async fn main() {
             first_name,
             last_name,
         } => {
-            let configuration = configuration(file.as_deref());
-            let settings = participation_of(&configuration);
-            let applicant = Applicant {
+            let organizer = FirstOrganizer {
                 mail,
                 first_name,
                 last_name,
-                language: configuration.default_language,
             };
-            if let Err(status) =
-                grant_organizer(configuration.database, &applicant, &settings).await
-            {
+            if let Err(status) = grant_organizer(configuration(file.as_deref()), organizer).await {
                 std::process::exit(status);
             }
         }
@@ -172,14 +168,21 @@ fn exit_status_of_refusal(error: &database::StartupError) -> i32 {
 }
 
 async fn grant_organizer(
-    database: PgConnectOptions,
-    applicant: &Applicant,
-    settings: &participation::Settings,
+    configuration: Configuration,
+    organizer: FirstOrganizer,
 ) -> Result<(), i32> {
-    let pool = database::connect_to_current_schema(database)
+    let pool = database::connect_to_current_schema(configuration.database.clone())
         .await
         .map_err(|error| exit_status_of_refusal(&error))?;
-    let member = access::make_organizer(&pool, applicant, settings)
+    let changeable = first_settings(&pool, &configuration).await?.last();
+    let applicant = Applicant {
+        mail: organizer.mail,
+        first_name: organizer.first_name,
+        last_name: organizer.last_name,
+        language: changeable.default_language.clone(),
+    };
+    let settings = participation_of(&configuration, changeable);
+    let member = access::make_organizer(&pool, &applicant, &settings)
         .await
         .map_err(|error| {
             tracing::error!(%error, "organizer role could not be granted");
@@ -192,32 +195,54 @@ async fn grant_organizer(
     Ok(())
 }
 
-fn participation_of(configuration: &Configuration) -> participation::Settings {
-    participation::Settings {
-        time_zone: configuration.time_zone.clone(),
-        public_url: configuration.public_url.clone(),
-        legal_links: configuration.legal_links.clone(),
-        contact_mail: configuration.contact_mail.clone(),
-        ensemble_name: configuration.ensemble_name.clone(),
+async fn first_settings(
+    pool: &sqlx::PgPool,
+    configuration: &Configuration,
+) -> Result<CurrentSettings, i32> {
+    CurrentSettings::read_first(pool, configuration.given.clone())
+        .await
+        .map_err(|unusable| {
+            unusable.log();
+            unusable.exit_status()
+        })
+}
+
+fn participation_of(
+    configuration: &Configuration,
+    changeable: Changeable,
+) -> participation::Settings {
+    participation::Settings::new(
+        configuration.time_zone.clone(),
+        configuration.public_url.clone(),
+        changeable,
+    )
+}
+
+async fn delete_expired_data(state: api::AppState, interval: Duration) {
+    loop {
+        delete_expired_data_once(&state).await;
+        tokio::time::sleep(interval).await;
     }
 }
 
-async fn delete_expired_data(
-    pool: sqlx::PgPool,
-    retention: Retention,
-    settings: participation::Settings,
-    interval: Duration,
-) {
-    loop {
-        let today = settings.today();
-        if let Err(error) = participation::delete_expired(&pool, &settings, retention, today).await
-        {
-            tracing::error!(%error, "expired personal data could not be deleted");
+async fn delete_expired_data_once(state: &api::AppState) {
+    let retention = match state.current.refresh(&state.pool).await {
+        Ok(changeable) => changeable.retention,
+        Err(unusable) => {
+            unusable.log();
+            tracing::error!("expired data stays until the settings can be read again");
+            return;
         }
-        if let Err(error) = access::delete_expired(&pool).await {
-            tracing::error!(%error, "ended sessions and sign-in links could not be deleted");
-        }
-        tokio::time::sleep(interval).await;
+    };
+    let settings = state.participation();
+    let today = settings.today();
+    if let Err(error) =
+        participation::delete_expired(&state.pool, &settings, retention, today).await
+    {
+        tracing::error!(%error, "expired personal data could not be deleted");
+    }
+    if let Err(error) = access::delete_expired(&state.pool).await {
+        tracing::error!(%error, "ended sessions and sign-in links could not be deleted");
     }
 }
 
@@ -243,12 +268,14 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     ))
     .await
     .unwrap_or_else(|error| std::process::exit(exit_status_of_refusal(&error)));
-    let settings = participation_of(&configuration);
+    let current = first_settings(&pool, &configuration)
+        .await
+        .unwrap_or_else(|status| std::process::exit(status));
+    let changeable = current.last();
     let delivery = delivery::Delivery::new(
         &configuration.smtp,
         configuration.mail_sender,
         configuration.mail_max_attempts,
-        configuration.contact_mail.clone(),
         configuration.mail_confinement.redirect,
     )
     .unwrap_or_else(|error| {
@@ -258,14 +285,19 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     tokio::spawn(delivery::run(
         pool.clone(),
         delivery,
+        current.clone(),
         Duration::from_secs(2),
     ));
-    tokio::spawn(delete_expired_data(
-        pool.clone(),
-        configuration.retention,
-        settings.clone(),
-        Duration::from_hours(1),
-    ));
+    let state = api::AppState {
+        pool,
+        public_url: configuration.public_url,
+        current,
+        trusted_proxies: configuration.trusted_proxies,
+        sign_in_limiter: access_adapters::SignInLimiter::default(),
+        time_zone: configuration.time_zone,
+        local_mode,
+    };
+    tokio::spawn(delete_expired_data(state.clone(), Duration::from_hours(1)));
     let listener = listen(configuration.listen_address)
         .await
         .unwrap_or_else(|error| {
@@ -273,28 +305,17 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
             std::process::exit(1);
         });
     prepare_organizers(
-        &pool,
-        configuration.first_organizer.clone(),
-        &configuration.default_language,
+        &state.pool,
+        configuration.first_organizer,
+        &changeable.default_language,
         local_mode,
-        &settings,
+        &state.participation(),
     )
     .await
     .unwrap_or_else(|error| {
         tracing::error!(%error, "organizers could not be prepared");
         std::process::exit(exit_status_of(&error));
     });
-    let state = api::AppState {
-        pool,
-        public_url: configuration.public_url,
-        legal_links: configuration.legal_links,
-        contact_mail: configuration.contact_mail,
-        ensemble_name: configuration.ensemble_name,
-        trusted_proxies: configuration.trusted_proxies,
-        sign_in_limiter: access_adapters::SignInLimiter::default(),
-        time_zone: configuration.time_zone,
-        local_mode,
-    };
     tracing::info!(address = %listener.local_addr().expect("listener must have an address"), "accepting requests");
     serving::serve_until(listener, app(state), serving::termination_signal())
         .await
@@ -571,6 +592,7 @@ mod integration {
         use crate::database::testing::{
             database_one_migration_behind, empty_database, fresh_database,
         };
+        use crate::settings::testing::set;
         use crate::test_logs::logged_while;
 
         const HISTORY: &str =
@@ -609,14 +631,17 @@ mod integration {
         }
 
         async fn grant_to_clara(pool: &PgPool) -> Result<(), i32> {
-            let applicant = Applicant {
+            let organizer = FirstOrganizer {
                 mail: "clara@example.org".to_owned(),
                 first_name: "Clara".to_owned(),
                 last_name: "Schumann".to_owned(),
-                language: "en".to_owned(),
             };
             let options = pool.connect_options().as_ref().clone();
-            grant_organizer(options, &applicant, &api::testing::settings()).await
+            grant_organizer(
+                configuration::testing::configuration(&[], options),
+                organizer,
+            )
+            .await
         }
 
         async fn refusal(pool: &PgPool) -> String {
@@ -638,6 +663,32 @@ mod integration {
             assert_eq!(grant_to_clara(&pool).await, Ok(()));
             let organizers = "SELECT members.mail FROM roster.members JOIN access.organizers ON organizers.member_id = members.id WHERE members.active";
             assert_eq!(rows(&pool, organizers).await, ["clara@example.org"]);
+        }
+
+        #[tokio::test]
+        async fn new_organizer_gets_the_default_language_of_the_database() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            set(&pool, "localization.default-language", Some("de")).await;
+
+            assert_eq!(grant_to_clara(&pool).await, Ok(()));
+            let languages = "SELECT language FROM roster.members";
+            assert_eq!(rows(&pool, languages).await, ["de"]);
+        }
+
+        #[tokio::test]
+        async fn invalid_stored_setting_grants_nothing_and_stays_out_of_the_log() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            set(&pool, "retention.comment-days", Some("soon")).await;
+
+            let (outcome, records) = logged_while(grant_to_clara(&pool)).await;
+            assert_eq!(outcome, Err(65));
+            let log = Value::from(records).to_string();
+            assert!(log.contains("retention.comment-days"), "{log}");
+            assert!(log.contains("database"), "{log}");
+            assert!(!log.contains("soon"), "{log}");
+            assert_eq!(rows(&pool, MEMBERS).await, Vec::<String>::new());
         }
 
         #[tokio::test]

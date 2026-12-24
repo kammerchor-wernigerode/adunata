@@ -575,7 +575,7 @@ export const LegalLinksResponse = zod.object({
   "imprintUrl": zod.string().nullish(),
   "contactMail": zod.string().nullish().describe('Mail address the page of an invalid personal link names as contact.'),
   "ensembleName": zod.string().nullish().describe('Name of the ensemble that header, browser tab and mails show in place of the product name.')
-}).describe('Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means the operator set none.')
+}).describe('Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means that no source sets one.')
 
 
 export const ListMembersResponseItem = zod.object({
@@ -1135,6 +1135,35 @@ export const SignInResponse = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string()
 }).describe('The organizer to whom a session belongs.')
+
+
+export const ReadSettingsResponse = zod.object({
+  "settings": zod.array(zod.object({
+  "key": zod.string().describe('Table and key of the setting, such as `ensemble.name`.'),
+  "value": zod.string().nullish().describe('The value that applies. Missing when no source sets one and the setting has no default.'),
+  "default": zod.string().nullish(),
+  "source": zod.enum(['operator', 'database', 'default']).describe('Where the value of a setting comes from. `operator` stands for the environment and the configuration file, which lock a setting.')
+})),
+  "mailPasswordSet": zod.boolean().describe('Whether the operator set a password for the mail server.')
+})
+
+
+export const ChangeSettingsBody = zod.object({
+  "changes": zod.array(zod.object({
+  "key": zod.string().describe('Table and key of a setting that can change while Adunata runs.'),
+  "value": zod.string().nullish().describe('The new value. A missing or empty value removes the setting from the database.')
+}))
+})
+
+export const ChangeSettingsResponse = zod.object({
+  "settings": zod.array(zod.object({
+  "key": zod.string().describe('Table and key of the setting, such as `ensemble.name`.'),
+  "value": zod.string().nullish().describe('The value that applies. Missing when no source sets one and the setting has no default.'),
+  "default": zod.string().nullish(),
+  "source": zod.enum(['operator', 'database', 'default']).describe('Where the value of a setting comes from. `operator` stands for the environment and the configuration file, which lock a setting.')
+})),
+  "mailPasswordSet": zod.boolean().describe('Whether the operator set a password for the mail server.')
+})
 
 
 export const RequestSignInBody = zod.object({

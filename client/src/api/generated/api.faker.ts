@@ -18,6 +18,7 @@ import {
   MailState,
   ProjectLinkStatus,
   ResponseStatus,
+  SettingSource,
   Status
 } from './model';
 import type {
@@ -28,6 +29,7 @@ import type {
   GatheringLineUpMember,
   GatheringList,
   Health,
+  InstanceSettings,
   Invitation,
   InvitationPage,
   Invited,
@@ -149,4 +151,8 @@ export const getMoveSectionResponseMock = (overrideResponse?: Section[]): Sectio
 export const getCurrentSessionResponseMock = (overrideResponse: Partial<Extract<SignedInOrganizer, object>> = {}): SignedInOrganizer => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getSignInResponseMock = (overrideResponse: Partial<Extract<SignedInOrganizer, object>> = {}): SignedInOrganizer => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getReadSettingsResponseMock = (overrideResponse: Partial<Extract<InstanceSettings, object>> = {}): InstanceSettings => ({settings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), default: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), source: faker.helpers.arrayElement(Object.values(SettingSource))})), mailPasswordSet: faker.datatype.boolean(), ...overrideResponse})
+
+export const getChangeSettingsResponseMock = (overrideResponse: Partial<Extract<InstanceSettings, object>> = {}): InstanceSettings => ({settings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), default: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), source: faker.helpers.arrayElement(Object.values(SettingSource))})), mailPasswordSet: faker.datatype.boolean(), ...overrideResponse})
 

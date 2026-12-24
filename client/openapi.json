@@ -2080,6 +2080,64 @@
         }
       }
     },
+    "/api/settings": {
+      "get": {
+        "operationId": "read_settings",
+        "responses": {
+          "200": {
+            "description": "The settings that can change while Adunata runs and those of the start that organizers may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "change_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "All changes stored, settings that no change names stay as they are",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "422": {
+            "description": "A setting locked by the operator or a value refused, nothing stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sign-in-requests": {
       "post": {
         "operationId": "request_sign_in",
@@ -2279,7 +2337,8 @@
           "deleted",
           "inProject",
           "takenOut",
-          "noOpenGathering"
+          "noOpenGathering",
+          "locked"
         ]
       },
       "FieldError": {
@@ -2611,6 +2670,25 @@
           }
         }
       },
+      "InstanceSettings": {
+        "type": "object",
+        "required": [
+          "settings",
+          "mailPasswordSet"
+        ],
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Setting"
+            }
+          },
+          "mailPasswordSet": {
+            "type": "boolean",
+            "description": "Whether the operator set a password for the mail server."
+          }
+        }
+      },
       "Invitation": {
         "type": "object",
         "required": [
@@ -2923,7 +3001,7 @@
       },
       "LegalLinks": {
         "type": "object",
-        "description": "Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means the operator set none.",
+        "description": "Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means that no source sets one.",
         "properties": {
           "privacyUrl": {
             "type": [
@@ -3939,6 +4017,77 @@
             }
           }
         }
+      },
+      "Setting": {
+        "type": "object",
+        "required": [
+          "key",
+          "source"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Table and key of the setting, such as `ensemble.name`."
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The value that applies. Missing when no source sets one and the setting has no default."
+          },
+          "default": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SettingSource"
+          }
+        }
+      },
+      "SettingChange": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Table and key of a setting that can change while Adunata runs."
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The new value. A missing or empty value removes the setting from the database."
+          }
+        }
+      },
+      "SettingChanges": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingChange"
+            }
+          }
+        }
+      },
+      "SettingSource": {
+        "type": "string",
+        "description": "Where the value of a setting comes from. `operator` stands for the environment and the configuration file, which lock a setting.",
+        "enum": [
+          "operator",
+          "database",
+          "default"
+        ]
       },
       "SignInRequest": {
         "type": "object",
