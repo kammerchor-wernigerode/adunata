@@ -1,8 +1,8 @@
 # Backup and restore
 
-A backup of an instance has three parts: the database, the settings and the secrets. Adunata stores nothing anywhere else.
+A backup of an instance has three parts: the database, the settings and the secrets. Adunata keeps no other data that needs a backup.
 
-A backup holds personal data. It also holds the content of mail that still waited for delivery, including personal links and sign-in links. Anyone who can read it can use these links. Protect a backup as well as the database itself. The same goes for the copy of the secrets.
+A backup holds [personal data](personal-data.md). It also holds the content of mail that still waited for delivery, including personal links and sign-in links. Anyone who can read it can use these links. Protect a backup as well as the database itself. The same goes for the copy of the secrets.
 
 The commands on this page assume that the database and its user are both named `adunata`, as in the [installation guide](installation.md). Run them as root on NixOS and with the release binary and in the directory of the Compose file with the container. If PostgreSQL runs on another host, run the commands for the database there as root, in the form for NixOS and the release binary. This also holds if Adunata runs in a container. The commands that stop and start Adunata stay on the host of Adunata. Where a block begins with such a command, run that line first without the `&&` at its end, and then the rest of the block for NixOS on the host of PostgreSQL.
 
@@ -42,7 +42,7 @@ mv -f "$dump" adunata.dump ||
 { rm -f "$dump"; false; }
 ```
 
-Each run writes to a temporary file of its own and replaces an existing `adunata.dump` only when the new backup is complete. Copy the file to another host.
+Each run writes to a temporary file of its own and replaces an existing `adunata.dump` only when the new backup is complete. An interrupted run can leave its temporary file behind, named `adunata.dump.` and six more characters. Delete it, because it can hold personal data. Copy `adunata.dump` to another host.
 
 Note the release of Adunata with each backup, because a restore needs that release or a newer one:
 
@@ -53,7 +53,7 @@ Note the release of Adunata with each backup, because a restore needs that relea
   docker image inspect --format '{{index .RepoDigests 0}}' "$(docker compose images --quiet adunata)"
   ```
 
-  The command needs the container of Adunata to exist. Without it, put the image from the Compose file in place of `"$(docker compose images --quiet adunata)"`. An image from a build of your own or from `docker load` may be in no registry, even if the command prints a digest. Then keep a copy of the image from `docker save` with the backup.
+  The command needs the container of Adunata to exist. Without it, put the image from the Compose file in place of `"$(docker compose images --quiet adunata)"`. This gives the right digest only if nobody has pulled the image since Adunata last ran. An image from a build of your own or from `docker load` may be in no registry, even if the command prints a digest. Then save the image under its tag with `docker save` and keep that copy with the backup.
 
 - With the release binary, `adunata --version` prints it.
 
@@ -82,7 +82,7 @@ If the host still has its settings and secrets, keep them. Note the release that
   ```
 
   The rebuild can start Adunata on the current database, so stop it afterwards with `systemctl stop adunata`. A newer release may then have migrated that database already, so that the previous release no longer starts on it. An older release stops by itself with status 65, but only if the current database holds a migration that it does not know.
-- With the container, set `image` in the Compose file to the image with the digest that you noted with the backup. Do not start Adunata yet.
+- With the container, set `image` in the Compose file to the image with the digest that you noted with the backup. If you kept a copy of the image instead, load it with `docker load` and set `image` to the tag that the command prints. Do not start Adunata yet.
 - With the release binary, install only the file `adunata` from the archive of that release to `/usr/local/bin/adunata`.
 
 On a new host, install that release and put the settings and secrets back:
@@ -97,7 +97,7 @@ On a new host, install that release and put the settings and secrets back:
   sudo -u postgres createuser --pwprompt adunata
   ```
 
-The NixOS module and the PostgreSQL image create the database user themselves. A new PostgreSQL on another host needs the last command too.
+The NixOS module and the PostgreSQL image create the database user themselves. A new PostgreSQL on another host needs `createuser` too, with the database password from the secrets in the backup.
 
 ### 2. Set the current database aside
 
@@ -145,7 +145,7 @@ docker compose exec -T postgres pg_restore --username=adunata --single-transacti
 
 From here on, Adunata sends the waiting mail and deletes expired data, as the list under [Restore](#restore) says. To keep that data, raise the retention periods in the settings before you start Adunata.
 
-If you only try out a backup, turn on [mail confinement](installation.md#mail-confinement) before you start Adunata. It needs two settings and the option `--dev` in the command of the service. Otherwise the waiting mail with its sign-in links and personal links goes to the real recipients.
+If you only try out a backup, turn on [mail confinement](installation.md#mail-confinement) before you start Adunata. It needs two settings and the option `--dev` in the command of the service. On NixOS, set both settings as variables in `systemd.services.adunata.environment` and replace `systemd.services.adunata.serviceConfig.ExecStart` with `lib.mkForce`. Make these and all other changes to the settings in one rebuild, because the rebuild can start Adunata. Without confinement the waiting mail with its sign-in links and personal links goes to the real recipients.
 
 On NixOS and with the release binary:
 
@@ -177,7 +177,7 @@ docker compose stop adunata &&
 docker compose exec -T postgres psql --username=adunata --dbname=postgres --command='ALTER DATABASE adunata RENAME TO adunata_restored; ALTER DATABASE adunata_before_restore RENAME TO adunata'
 ```
 
-If you changed the release in step 1, now select the release again that ran before it and that you noted there. Then start Adunata with the command at the beginning of this step.
+If you changed the release in step 1, now select the release again that ran before it and that you noted there. If you turned on mail confinement or raised the retention periods for the restore, undo that as well. Otherwise members get no mail, or their data stays longer than it should. Then start Adunata with the command at the beginning of this step.
 
 ### 5. Delete the old database
 
