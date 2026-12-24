@@ -6,7 +6,7 @@ use roster_adapters::Database;
 use sqlx::PgPool;
 use use_case::Failure;
 
-use crate::configuration::{Encryption, Smtp};
+use crate::configuration::{Encryption, Smtp, ascii_address};
 
 const BATCH_SIZE: usize = 10;
 
@@ -35,17 +35,6 @@ impl Delivery {
             max_attempts,
         })
     }
-}
-
-pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
-    if !address.user().is_ascii() {
-        return None;
-    }
-    if address.domain().is_ascii() {
-        return Some(address.clone());
-    }
-    let domain = idna::domain_to_ascii(address.domain()).ok()?;
-    lettre::Address::new(address.user(), domain).ok()
 }
 
 fn server_of(smtp: &Smtp) -> SmtpServer {

@@ -9,8 +9,6 @@ use roster_application::{MailAddress, PersonName, Refusal};
 use sqlx::postgres::PgConnectOptions;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
-use crate::delivery::ascii_address;
-
 const DEFAULT_LISTEN_ADDRESS: &str = "127.0.0.1:8080";
 const DEFAULT_SMTP_PORT: &str = "587";
 const DEFAULT_SMTP_ENCRYPTION: &str = "starttls";
@@ -946,6 +944,17 @@ fn load_contact_mail(problems: &mut Vec<Problem>, variable: Source) -> Option<le
     )
 }
 
+pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
+    if !address.user().is_ascii() {
+        return None;
+    }
+    if address.domain().is_ascii() {
+        return Some(address.clone());
+    }
+    let domain = idna::domain_to_ascii(address.domain()).ok()?;
+    lettre::Address::new(address.user(), domain).ok()
+}
+
 fn load_ensemble_name(problems: &mut Vec<Problem>, variable: Source) -> Option<String> {
     let value = variable("ADNT_ENSEMBLE_NAME")?;
     let name = value.trim();
@@ -1864,7 +1873,7 @@ mod tests {
     }
 
     #[test]
-    fn international_domain_reaches_reply_to_as_the_operator_wrote_it() {
+    fn international_domain_is_converted_for_reply_to_as_lettre_reads_it() {
         for (value, sent) in [
             ("orga@bücher.123", "orga@xn--bcher-kva.123"),
             ("orga@bücher%41.example", "orga@xn--bcher%41-65a.example"),
