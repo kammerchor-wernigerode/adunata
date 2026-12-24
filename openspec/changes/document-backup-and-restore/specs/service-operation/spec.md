@@ -63,9 +63,13 @@ Adunata SHALL send mail that waited in the outbox at the time of the backup afte
 - **WHEN** an operator reads the restore in the guide
 - **THEN** it says before the step that starts the instance that waiting mail goes out again and how to keep it from the real recipients when they only try out a backup
 
-### Requirement: Backup before an update
-The operating documentation SHALL ask for a backup before each update and link to the guide for backup and restore.
+### Requirement: Update without a backup
+The operating documentation SHALL describe an update that needs no backup. It SHALL say what a failed migration leaves behind and link to the guide for backup and restore.
 
 #### Scenario: Read the section about updates
 - **WHEN** an operator reads the section about updates in the installation guide
-- **THEN** it asks for a backup before the step that installs the newer release and links to the guide for backup and restore
+- **THEN** it neither asks for a backup nor recommends one, and it says that a failed migration leaves no partial change in the database
+
+#### Scenario: Older release after an update
+- **WHEN** an operator reads in that section how to go back to an older release
+- **THEN** it says that the older release does not start on the migrated database and links to the restore for an operator who has a backup

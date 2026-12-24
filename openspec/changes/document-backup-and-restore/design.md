@@ -97,6 +97,12 @@ For a backup that turns out to be the wrong one, the guide also gives the comman
 - Waiting mail goes out again, also when Adunata had sent it after the backup. Someone who only tries out a backup turns on mail confinement first, so that no member receives it.
 - A backup holds personal data and the content of waiting mail with its personal links, so it needs the same protection as the database. The secrets need it as well.
 
+### No backup before an update
+
+The section about updates neither asks for a backup nor recommends one. Issue #490 wanted that request, and the maintainer decided against it in the review, because Adunata itself must keep the data intact during an update. It does so already. sqlx runs each migration in one transaction together with its entry in the table of applied migrations, and no migration opts out of that. A migration that fails therefore leaves no partial change, and Adunata does not start. The section says so.
+
+An older release still does not start on a database that a newer one has migrated. The section names a restore as a possibility for an operator who has a backup, and links to the guide there.
+
 ### Proof in the NixOS VM test
 
 A subtest on the machine `nixos` in `nix/test.nix` runs after the subtests of the database over TLS and before "Stop gracefully". It uses the commands of the guide for NixOS literally. It runs each one on its own and stops at the first one that fails, as the `&&` of the guide does:
@@ -114,7 +120,7 @@ The release binary has the same commands and gets no second run. The commands th
 
 ### Architecture documentation and records
 
-- `docs/arc42/08-cross-cutting-concepts.md`: the sentence in "Persistence and migrations" about going back to an older release links to the guide. The row "Installation" in "Testing" adds that a restored backup starts.
+- `docs/arc42/08-cross-cutting-concepts.md`: "Persistence and migrations" says that a failed migration leaves no partial change, and its text about an older release links to the guide. The row "Installation" in "Testing" adds that a restored backup starts.
 - `docs/arc42/11-risks-and-technical-debt.md`: the row about the missing backup and restore goes, because the guide closes it.
 
 No decision here needs a record. The guide is documentation for operators, and the subtest is about how tests run, which is no architecture. The way back to an older release already has its place in "Persistence and migrations".

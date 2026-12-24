@@ -4,7 +4,7 @@
 
 - [x] 1.1 Write `docs/operating/backup.md` with the parts of a backup, the commands for a backup, the steps of a restore and the notices that design.md lists, for NixOS, the container and the release binary, and verify it against each scenario of "Documented backup", "Documented restore" and "Waiting mail after a restore" that names the guide
 - [x] 1.2 Run the commands of the guide for the container once by hand, against a throwaway Compose project with the service `postgres` of the installation guide and a database that holds the migrations, and verify that the restore ends without an error, that `adunata` owns every table and that the old database is still there as `adunata_before_restore`. Then run the commands that return to the old database and verify that they keep the restored one as `adunata_restored`, and that the commands stop without a change when `adunata_before_restore` already exists before a restore or is missing before a return. Run the backup also with PostgreSQL stopped and twice at the same time, and verify that `adunata.dump` stays complete and that no temporary file is left. Remove the project afterwards
-- [x] 1.3 Ask for a backup before each update at the start of the section "Updates" in `docs/operating/installation.md`, link the guide there and at the sentence about going back to an older release, and verify with `python3 dev/markdown_links.py` that it prints nothing
+- [x] 1.3 Say in the section "Updates" of `docs/operating/installation.md` what a failed migration leaves behind, link the guide at the text about an older release without asking for a backup before an update, and verify with `python3 dev/markdown_links.py` that it prints nothing
 - [x] 1.4 Name backup and restore in the row for `docs/operating/` in `README.md` and verify that the row still links to the folder
 
 ## 2. Proof of the restore
@@ -15,4 +15,4 @@
 
 ## 3. Architecture documentation
 
-- [x] 3.1 Link the guide from the sentence about going back to an older release in "Persistence and migrations" of `docs/arc42/08-cross-cutting-concepts.md`, remove the row about backup and restore from `docs/arc42/11-risks-and-technical-debt.md`, and verify that `python3 dev/markdown_links.py` prints nothing
+- [x] 3.1 Say what a failed migration leaves behind and link the guide from the text about an older release in "Persistence and migrations" of `docs/arc42/08-cross-cutting-concepts.md`, remove the row about backup and restore from `docs/arc42/11-risks-and-technical-debt.md`, and verify that `python3 dev/markdown_links.py` prints nothing
