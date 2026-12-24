@@ -139,7 +139,7 @@ pub async fn answer(request: Request, configuration: Configuration) -> Result<St
                 .map(|key| {
                     let Applying { value, origin } =
                         printable(&key, given.applying(&key, &stored))?;
-                    let value = value.unwrap_or_default().replace(char::is_control, " ");
+                    let value = value.unwrap_or_default();
                     Ok(format!("{key}\t{value}\t{origin}\n"))
                 })
                 .collect();
@@ -181,7 +181,12 @@ fn printable(key: &str, applying: Applying) -> Result<Applying, Refusal> {
             Unusable::Invalid(vec![format!("{key} in the database must be {expected}")]).into(),
         );
     }
-    Ok(applying)
+    Ok(Applying {
+        value: applying
+            .value
+            .map(|value| value.replace(char::is_control, " ")),
+        ..applying
+    })
 }
 
 pub fn print(output: &str, mut target: impl Write) -> Result<(), Refusal> {
@@ -412,7 +417,7 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn value_of_several_lines_takes_one_line_of_the_list() {
+    async fn value_of_several_lines_is_printed_as_one_line() {
         let database = fresh_database().await;
         let environment = [("ADNT_HTTP_TRUSTED_PROXIES", "10.0.0.0/8,\n\t172.18.0.0/16")];
         let list = answer_with(&database.pool(), &environment, Request::List)
@@ -422,6 +427,10 @@ mod integration {
         assert!(
             list.contains("http.trusted-proxies\t10.0.0.0/8,  172.18.0.0/16\tenvironment\n"),
             "{list}"
+        );
+        assert_eq!(
+            answer_with(&database.pool(), &environment, read("http.trusted-proxies")).await,
+            Ok("10.0.0.0/8,  172.18.0.0/16\n".to_owned())
         );
     }
 
