@@ -447,6 +447,7 @@
             dir=$out/share/licenses
             mkdir -p "$dir"
             cp ${clientWithNotices}/licenses.txt ${clientWithNotices}/licenses-rust.html "$dir/"
+            cp ${./LICENSE} "$dir/LICENSE"
             ${pkgs.lib.concatMapStrings imagePackageNotice imagePackages}
           '';
 

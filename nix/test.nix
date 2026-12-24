@@ -369,6 +369,9 @@ pkgs.testers.runNixOSTest {
         licenses = f"{root}/share/licenses"
         container.succeed(f"test -s {licenses}/licenses.txt", f"test -s {licenses}/glibc/SOURCE", f"test -s {licenses}/glibc/LGPL-2.1.txt")
 
+    with subtest("Image ships the license of Adunata"):
+        container.succeed(f"cmp {licenses}/LICENSE ${release}/LICENSE")
+
     with subtest("Image rejects a mail server outside its bundle"):
         request_sign_in(container)
         container.wait_until_succeeds("podman logs untrusting 2>&1 | grep 'mail delivery failed' | grep --quiet 'encryption'", timeout=60)
