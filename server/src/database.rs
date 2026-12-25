@@ -1368,6 +1368,21 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn start_after_a_reversible_migration_ignores_the_checksum_of_its_way_back() {
+        let database = fresh_database().await;
+        let way_back = Migration::new(
+            latest_supported_version(),
+            "way back".into(),
+            MigrationType::ReversibleDown,
+            sqlx::SqlStr::from_static("SELECT 1"),
+            false,
+        );
+        let migrator =
+            Migrator::with_migrations(MIGRATOR.iter().cloned().chain([way_back]).collect());
+        migrate_as_one(&migrator, &database.pool()).await.unwrap();
+    }
+
+    #[tokio::test]
     async fn start_ignores_the_history_of_another_application_in_a_later_schema() {
         let database = empty_database().await;
         let other = PgPoolOptions::new()
