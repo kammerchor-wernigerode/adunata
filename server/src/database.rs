@@ -1342,6 +1342,32 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn start_that_waited_for_another_build_does_not_claim_a_failed_migration() {
+        let database = database_one_migration_behind().await;
+        let pool = open_pool(database.options()).await.unwrap();
+        let newest = latest_supported_version();
+        let mut other_build = pool.acquire().await.unwrap();
+        other_build.lock().await.unwrap();
+        let (outcome, ()) = tokio::join!(connect_and_migrate(database.options()), async {
+            until_requests_wait(&pool, 1).await;
+            sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES ($1, 'from another build', true, '\\x00', 0)")
+                .bind(newest)
+                .execute(&pool)
+                .await
+                .unwrap();
+            other_build.unlock().await.unwrap();
+        });
+        let error = outcome.expect_err("start must be refused");
+        assert!(
+            matches!(
+                error,
+                StartupError::SchemaCheck(MigrateError::VersionMismatch(version)) if version == newest
+            ),
+            "{error}"
+        );
+    }
+
+    #[tokio::test]
     async fn start_ignores_the_history_of_another_application_in_a_later_schema() {
         let database = empty_database().await;
         let other = PgPoolOptions::new()
