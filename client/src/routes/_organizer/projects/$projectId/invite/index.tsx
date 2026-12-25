@@ -40,6 +40,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
       throw redirect({ to: '/projects/$projectId', params: { projectId } })
     }
   },
+  remountDeps: ({ params }) => params,
   component: InvitePage,
 })
 
@@ -60,7 +61,7 @@ function InvitePage() {
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
   const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
-  const { step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice(leaveCheck)
+  const { isCurrentPage, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice(leaveCheck)
   const choice = sent ? emptyChoice : shownChoice
   const project = useGetProject(id)
   const projectGatherings = useListProjectGatherings(id)
@@ -90,7 +91,7 @@ function InvitePage() {
   const sectionList = loadFailed ? undefined : dataOf(sections.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
   const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
-  const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
+  const ready = isCurrentPage && upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
 
   const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))
   const askedIds = new Set(askedList?.map((member) => String(member.memberId)))
@@ -116,8 +117,8 @@ function InvitePage() {
   }, [router, projectId])
 
   useEffect(() => {
-    if (sent) replaceWithEmptyChoice()
-  }, [sent, replaceWithEmptyChoice])
+    if (sent && isCurrentPage) replaceWithEmptyChoice()
+  }, [sent, isCurrentPage, replaceWithEmptyChoice])
 
   if (!data) return null
 

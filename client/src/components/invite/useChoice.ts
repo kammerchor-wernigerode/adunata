@@ -1,4 +1,4 @@
-import { type HistoryState, type RouterHistory, useRouter, useRouterState } from '@tanstack/react-router'
+import { deepEqual, type HistoryState, type RouterHistory, useMatch, useRouter, useRouterState } from '@tanstack/react-router'
 import { useSyncExternalStore } from 'react'
 import type { Choice } from './ChoiceStep'
 import { storeChoice, storedChoice, subscribeChoices } from './storedChoices'
@@ -35,8 +35,17 @@ function keepWithinLimit(history: RouterHistory, entry: string, invite: Choice) 
   if (recent.length < historyWriteLimit && keepInHistoryEntry(history, entry, invite)) historyWrites = [...recent, Date.now()]
 }
 
+function useIsCurrentPage(): boolean {
+  const router = useRouter()
+  const page = useMatch({ strict: false })
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const [, params, route] = router.getMatchedRoutes(pathname)
+  return route?.id === page.routeId && deepEqual(params, page.params)
+}
+
 export function useChoice(leaveCheck: (choice: Choice) => void) {
   const router = useRouter()
+  const isCurrentPage = useIsCurrentPage()
   const step = useRouterState({ select: ({ location: { search } }) => ('step' in search && search.step === 'check' ? 'check' : undefined) })
   const { key = '', invite, __TSR_index: position } = useRouterState({ select: (state) => state.location.state })
   const stored = useSyncExternalStore(subscribeChoices, () => storedChoice(key))
@@ -55,5 +64,12 @@ export function useChoice(leaveCheck: (choice: Choice) => void) {
     if (latest && !storeChoice(entry, latest)) keepInHistoryEntry(router.history, entry, latest)
   }
 
-  return { step, position, choice: stored ?? invite ?? emptyChoice, change, keepBeforeCheck }
+  return {
+    isCurrentPage,
+    step: isCurrentPage ? step : undefined,
+    position,
+    choice: (isCurrentPage ? (stored ?? invite) : undefined) ?? emptyChoice,
+    change,
+    keepBeforeCheck,
+  }
 }

@@ -38,6 +38,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
       throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
     }
   },
+  remountDeps: ({ params }) => params,
   component: InvitePage,
 })
 
@@ -50,7 +51,7 @@ function InvitePage() {
   const id = Number(gatheringId)
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const { step, position, choice, change, keepBeforeCheck } = useChoice(leaveCheck)
+  const { isCurrentPage, step, position, choice, change, keepBeforeCheck } = useChoice(leaveCheck)
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const gathering = useGetGathering(id)
   const members = useListMembers()
@@ -70,7 +71,7 @@ function InvitePage() {
   const invitationList = loadFailed ? undefined : dataOf(invitations.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
   const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
-  const ready = memberList && sectionList && invitationList && gatheringList
+  const ready = isCurrentPage && memberList && sectionList && invitationList && gatheringList
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
   const active = activeMembers(memberList ?? [])
