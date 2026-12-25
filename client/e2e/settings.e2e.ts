@@ -72,6 +72,22 @@ test.describe('on a phone', () => {
   })
 })
 
+test('explanation of a lock at the lower edge of the window opens upwards right above its lock, also after scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await openPage(page, '/settings')
+  const lock = lockOf(page, 'Address of the privacy notice')
+  const value = page.getByText(values['legal.privacy-url']!)
+  await lock.focus()
+  const scrollValueTo = (bottom: number) => value.evaluate((element, to) => window.scrollBy(0, element.getBoundingClientRect().bottom - to), bottom)
+  await scrollValueTo(500)
+  await expect(tooltip(page)).toHaveAttribute('data-side', 'bottom')
+  expect((await boxOf(tooltip(page))).y).toBeGreaterThanOrEqual((await boxOf(value)).bottom)
+  await scrollValueTo(690)
+  await expect(tooltip(page)).toHaveAttribute('data-side', 'top')
+  const icon = await boxOf(lock.locator('svg'))
+  await expect.poll(async () => Math.abs(icon.y - (await boxOf(tooltip(page))).bottom)).toBeLessThan(12)
+})
+
 for (const [width, fontSize] of [
   [320, '100%'],
   [390, '200%'],

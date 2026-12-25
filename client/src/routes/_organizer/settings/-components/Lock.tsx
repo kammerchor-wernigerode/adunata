@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
@@ -11,7 +11,7 @@ export function Lock({ id, name, explanation, describedBy, inRow = false }: Lock
   const translate = useTranslate()
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const [place, setPlace] = useState<Place>()
+  const [{ gapBelow, ...place }, setPlace] = useState<Place>({ container: null, side: 'top', sideOffset: 0, gapBelow: 0 })
 
   function show() {
     if (trigger.current) setPlace(placeOf(trigger.current))
@@ -50,7 +50,9 @@ export function Lock({ id, name, explanation, describedBy, inRow = false }: Lock
       </TooltipTrigger>
       <TooltipContent
         {...place}
-        collisionPadding={16}
+        collisionPadding={{ top: 16, right: 16, bottom: 16 + gapBelow, left: 16 }}
+        style={{ '--gap-below': `${gapBelow}px` } as CSSProperties}
+        className="data-[side=bottom]:translate-y-(--gap-below)"
         onEscapeKeyDown={() => setOpen(false)}
         onPointerDownOutside={(event) => {
           if (trigger.current?.contains(event.target as Node)) event.preventDefault()
