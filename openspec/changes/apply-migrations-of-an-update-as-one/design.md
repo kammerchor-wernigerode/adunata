@@ -54,19 +54,22 @@ A transaction lock with a key of our own was rejected, because an older release 
 
 ### The version is checked under the lock
 
-The history of an update stays invisible until its commit. An older release that starts meanwhile would pass a check before the lock, wait, and then report a failed migration, although none failed. So `connect_and_migrate` calls `refuse_newer_schema` only once it holds the lock. A second check before the lock was rejected, because the one under the lock covers every case.
+The history of an update stays invisible until its commit. An older release that starts meanwhile would pass a check before the lock, wait, and then report a failed migration, although none failed. So `connect_and_migrate` calls `refuse_newer_schema` only once it holds the lock, on the connection that holds it. A start therefore needs no second connection. A second check before the lock was rejected, because the one under the lock covers every case.
 
-### A short first attempt detects the wait
+### PostgreSQL says whether the lock is held
 
-`Migrate::lock` waits without a sign. `connect_and_migrate` therefore sets `lock_timeout` to one millisecond, its smallest value, and calls `Migrate::lock`. PostgreSQL starts this limit only when the session has to wait, so a free lock never runs into it. If the attempt fails with SQLSTATE `55P03`, another session holds the lock. `serve` then logs one line and calls `Migrate::lock` again. Before that, and before any migration runs, `RESET lock_timeout` restores the value of the session, so the wait has no limit unless the operator set one for the database user.
+`Migrate::lock` waits without a sign. `connect_and_migrate` therefore asks first with `pg_try_advisory_lock`, which answers at once and never waits. If the answer is no, another session holds the lock and `serve` logs one line. Then it calls `Migrate::lock` in both cases. If the answer was yes, the session already holds the lock and gets it a second time without a wait. PostgreSQL gives the answer and the lock in one step, so the line is neither missing nor written without a reason. No timer is involved, and PostgreSQL logs no error.
 
-The line has the level `info`, because a wait is normal when two instances start together.
+The question needs the key of the lock, and sqlx keeps its calculation private. So Adunata repeats it, a CRC-32 of the name of the database times a constant, with the crate `crc` that sqlx uses for it. The lock that protects the migrations stays the one that `Migrate::lock` takes. If a new version of sqlx changed the key, the protection would hold and only the line would be missing. The test of the waiting start then fails, because it holds the lock through sqlx and expects the line.
+
+The line has the level `info`, because a wait is normal when two instances start together. Adunata sets no limit for the wait. A `lock_timeout` or `statement_timeout` that the operator set for the database or its user still ends it.
 
 Rejected alternatives:
 
-- `pg_try_advisory_lock`. sqlx keeps the calculation of its key private, so Adunata would need a copy that a new version of sqlx could make wrong unnoticed.
+- A first attempt with a `lock_timeout` of one millisecond. It needs no key, but each start that waits leaves an error in the log of PostgreSQL, and a test cannot tell the attempt from the wait.
 - A look into `pg_locks` before the lock. Another session can take or release the lock between the look and the attempt, so the line could be missing or wrong.
 - A timer beside the attempt. A slow connection would write the line without a wait.
+- The function `crc32` of PostgreSQL instead of the crate. It exists only from PostgreSQL 18 on, and the installation guide uses 17.
 
 ### No migration outside the transaction
 
@@ -80,7 +83,7 @@ The part that locks, runs and commits takes the migrator as a parameter. `connec
 
 ### Architecture documentation
 
-- Section 8, [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations): the pending migrations of one start share a transaction, a failure while they run leaves the database unchanged, the older release starts again, no migration may leave the transaction, and why. It names the deferred constraint of the risks below, because an author of a migration reads it there. It says that a start that waits for the lock logs it. The restored backup stays the way back only after an update that applied migrations, because a release without new migrations leaves the history as the older one knows it.
+- Section 8, [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations): the pending migrations of one start share a transaction, a failure while they run leaves the database unchanged, the older release starts again, no migration may leave the transaction, and why. It names the deferred constraint and the reach of a `SET` from the risks below, because an author of a migration reads it there. It says that a start that waits for the lock logs it. The restored backup stays the way back only after an update that applied migrations, because a release without new migrations leaves the history as the older one knows it.
 - Section 10, [Operability](../../../docs/arc42/10-quality-requirements.md#operability): a new scenario for a failed update that names its test.
 
 No decision needs a record. Section 8 holds the subject of the transaction, the lock and the rule for migrations, and none of them changes an existing record. The parameter for the tests is no architecture.
@@ -90,5 +93,6 @@ No decision needs a record. Section 8 holds the subject of the transaction, the 
 - [The connection can break off after PostgreSQL has processed the commit, so the start fails although the update is applied] → The documents promise the unchanged database only for a failure while the migrations run. The next start of the new release finds nothing left to apply.
 - [The locks of all migrations last until the commit, so a long update blocks other sessions longer] → Adunata accepts no requests before the migrations are done, and the older release is stopped during an update.
 - [A later migration of the same update cannot use some results of an earlier one, such as a new value of an enum type] → The schema has no enum types, and the tests that migrate an empty database fail for such a pair.
-- [A deferred constraint is checked only at the commit, so PostgreSQL refuses to alter a table whose rows an earlier migration of the same update changed under such a constraint. `sections_position_unique` is the only one] → No migration changes rows of that table. One that does can run `SET CONSTRAINTS ALL IMMEDIATE` after the change.
+- [A deferred constraint is checked only at the commit, so PostgreSQL refuses to alter a table whose rows an earlier migration of the same update changed under such a constraint. `sections_position_unique` is the only one] → No migration changes rows of that table. One that does can run `SET CONSTRAINTS roster.sections_position_unique IMMEDIATE` after the change, which checks the rows, and then the same with `DEFERRED`. Without the second statement, and with `ALL`, the setting would last for the later migrations of the update.
+- [A `SET` in a migration lasts until the commit and so reaches the later migrations of the same update] → Section 8 tells the author of a migration.
 - [A large index cannot be built with `CONCURRENTLY`] → Accepted. The service is down during an update anyway.

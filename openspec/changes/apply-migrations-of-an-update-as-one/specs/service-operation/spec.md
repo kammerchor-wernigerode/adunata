@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Log entry while a start waits
-While `serve` waits because another instance holds the lock for migrations, it SHALL write one log entry that says so. The wait SHALL have no limit of its own.
+While `serve` waits because another instance holds the lock for migrations, it SHALL write one log entry that says so. Adunata SHALL set no limit for the wait.
 
 #### Scenario: Another instance holds the lock
 - **WHEN** `serve` starts while another instance holds the lock for migrations
