@@ -40,7 +40,9 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   const busy = isSubmitting || confirming
   const focusAfterSave = useFocusAfterSave(busy)
   const saveId = `${id}-save`
+  const firstLockId = `${id}-${Object.keys(table.rows).map(nameOf).find(Boolean)}-lock`
   const canSave = !isTableLocked(shown, table)
+  const showsBar = canSave || outcome === 'saved'
 
   useEffect(
     () =>
@@ -101,7 +103,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
       setShown(result.data.settings)
       form.setValues(valuesOf(result.data.settings))
       setOutcome('saved')
-      focusAfterSave.focusPressed()
+      focusAfterSave.focus(isTableLocked(result.data.settings, table) ? firstLockId : saveId)
       await queryClient.invalidateQueries({ queryKey: getLegalLinksQueryKey() })
       return true
     }
@@ -178,17 +180,19 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   return (
     <form noValidate data-slot="sections" className="flex flex-col" onSubmit={submit}>
       <fieldset disabled={busy} className="contents">
-        <Section endedByBar={canSave} className={canSave ? 'pb-4' : undefined}>
+        <Section endedByBar={showsBar} className={showsBar ? 'pb-4' : undefined}>
           <FieldGroup>{children({ form, fieldOf, settings: shown })}</FieldGroup>
         </Section>
-        {canSave && (
+        {showsBar && (
           <ActionBar detached alert={outcome === 'failed' && <Alert variant="error">{translate('error-unexpected')}</Alert>}>
             <div role="status" className="w-full empty:hidden">
               {outcome === 'saved' && <Alert variant="success">{translate('member-saved')}</Alert>}
             </div>
-            <Button id={saveId} type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={busy}>
-              {translate('member-save')}
-            </Button>
+            {canSave && (
+              <Button id={saveId} type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={busy}>
+                {translate('member-save')}
+              </Button>
+            )}
             {busy ? (
               <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" disabled>
                 {translate('member-cancel')}
@@ -210,7 +214,8 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
         onConfirm={saveConfirmed}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          document.getElementById(focusAfterQuestion.current ?? saveId)?.focus()
+          const target = document.getElementById(focusAfterQuestion.current ?? saveId) ?? document.getElementById(firstLockId)
+          target?.focus()
         }}
       />
     </form>

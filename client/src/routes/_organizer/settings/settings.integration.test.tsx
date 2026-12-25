@@ -377,6 +377,20 @@ describe('form of a table', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
+  it('says "Saved." and moves the focus to the lock when a save finds the only setting locked', async () => {
+    const locked: Record<string, string> = {}
+    instance({ locked })
+    renderApp('/settings/contact')
+    await field('Contact mail address')
+    locked['contact.mail'] = 'operator@example.org'
+    await userEvent.click(save())
+    await saved()
+    const newLock = await lock('Contact mail address')
+    await waitFor(() => expect(document.activeElement).toBe(newLock))
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'All settings' })).toBeTruthy()
+  })
+
   it('puts the focus on a refused field that stays open because its lock could not be read', async () => {
     instance({ refusals: [[{ field: 'contact.mail', code: 'locked' }]] })
     renderApp('/settings/contact')
@@ -554,6 +568,19 @@ describe('question before a shorter retention period', () => {
       { key: 'retention.comment-days', value: '30', confirmsEarlierDeletion: true },
       { key: 'retention.response-days', value: '200', confirmsEarlierDeletion: true },
     ])
+  })
+
+  it('moves the focus to the first lock after "Back" when the operator has locked both periods in the meantime', async () => {
+    const stored = { 'retention.comment-days': '30' }
+    instance({ stored })
+    renderApp('/settings/retention')
+    await enter('Days until comments are deleted', '90')
+    instance({ locked: { 'retention.comment-days': '365', 'retention.response-days': '365' }, refusals: [[{ field: 'retention.comment-days', code: 'unconfirmed' }]] })
+    await userEvent.click(save())
+    await screen.findByRole('alertdialog')
+    await closeQuestion()
+    const first = await lock('Days until comments are deleted')
+    await waitFor(() => expect(document.activeElement).toBe(first))
   })
 
   it('leaves out a period that only another organizer changed in the meantime', async () => {
