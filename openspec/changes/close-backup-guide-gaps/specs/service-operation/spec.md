@@ -27,14 +27,14 @@ The operating documentation SHALL describe how an operator backs up an instance 
 
 #### Scenario: Running release on NixOS
 - **WHEN** an operator on NixOS reads which release to note with a backup
-- **THEN** the guide names the revision of the input `adunata` in `flake.lock` and says that it is the running release only if a rebuild followed the last change of `flake.lock` and succeeded
+- **THEN** the guide names the revision of the input `adunata` in `flake.lock` and says that it is the running release only if the running system was built after the last change of `flake.lock`
 
 #### Scenario: Key of a secret manager
 - **WHEN** an operator on NixOS whose password files come from a secret manager reads what to copy
 - **THEN** the guide names the key that decrypts the sources of these files and says that a new host cannot create the files without it
 
 #### Scenario: Running image from no registry
-- **WHEN** an operator saves an image from no registry as the guide describes, and its tag has moved to another image since the container was created
+- **WHEN** an operator whose container of Adunata exists saves its image from no registry as the guide describes, and the tag of that image has moved to another image since the container was created
 - **THEN** the command saves the image that the container runs or fails, and never saves the image that the tag names now
 
 ### Requirement: Documented restore
@@ -58,7 +58,7 @@ The operating documentation SHALL describe for each supported installation metho
 
 #### Scenario: Go on after an interrupted restore
 - **WHEN** an earlier restore stopped between setting the current database aside and restoring the backup, so that `adunata` is empty or missing and `adunata_before_restore` holds the current data
-- **THEN** the guide says how to recognize this case and gives commands for each installation method that lead to the restore of the backup and leave `adunata_before_restore` as it is
+- **THEN** the guide says how to recognize this case, gives commands for each installation method that lead to the restore of the backup and leave `adunata_before_restore` as it is, and says to keep the existing `restore.dump` before the command that would replace it
 
 #### Scenario: Restored database of an earlier return is left
 - **WHEN** an operator follows the restore in the guide and a database `adunata_restored` exists

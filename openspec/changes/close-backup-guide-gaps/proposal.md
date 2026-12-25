@@ -29,5 +29,5 @@ None.
 
 ## Impact
 
-- Documentation: `docs/operating/backup.md`.
+- Documentation: `docs/operating/backup.md` and the link to its step 5 in `docs/operating/personal-data.md`.
 - No code, setting, dependency or test changes.

@@ -31,7 +31,9 @@ The issue asks for both before step 2. They come first in step 1, because every 
 install -m 0600 adunata.dump restore.dump
 ```
 
-Step 3 reads `restore.dump` in both forms. The end of step 1 says to check again that no backup is scheduled, because a rebuild or the settings put back on a new host can start the schedule. The backups start again at the end of step 4, once the operator has decided which database stays. A trial host keeps them off, because its job could replace the copy of the production instance. Step 5 deletes `restore.dump`, because it holds personal data. After an interrupted restore the operator keeps the existing `restore.dump` and does not copy again.
+Step 3 reads `restore.dump` in both forms. On NixOS the operator also turns the schedule off in the configuration, because the rebuilds of steps 1 and 4 would start it again. The end of step 1 says to check again that no backup is scheduled, because the settings put back on a new host can start the schedule. The backups start again at the start of step 5, once the operator has decided which database stays, so an operator who keeps the restore reads it too. A trial host keeps them off, because its job could replace the copy of the production instance. Step 5 deletes `restore.dump`, because it holds personal data.
+
+A `restore.dump` that is already there shows an earlier restore that was not finished. The guide says so above the copy command. To go on with that restore, the operator keeps the file and the release noted then, because `adunata.dump` can hold the empty database by now and the host can already run another release. If that restore worked and another backup is wanted, the operator first deletes what step 5 deletes.
 
 ### One rebuild for the return on NixOS
 
@@ -39,7 +41,7 @@ The commands that rename the databases stay first, because the rebuild must star
 
 ### `public-url` of a trial host
 
-The paragraph about trying out a backup gains the setting, on NixOS as `services.adunata.http.publicUrl` in the same rebuild as mail confinement. The address needs HTTPS unless its host is `localhost`, which the configuration reference says.
+The paragraph about trying out a backup gains the setting, on NixOS as `services.adunata.http.publicUrl` in the same rebuild as mail confinement. The guide links the configuration reference for the rules of the address and does not repeat them.
 
 The issue says that a sign-in link requested on the trial host does not sign in there. The code is stricter: with the address of production, the browser cannot even request the link, because Adunata refuses each change from a page under another address. The guide states that, and that links in new mail point to production. It adds that waiting mail from the backup keeps its links to production in any case, so opening one acts there.
 
@@ -47,7 +49,7 @@ The issue says that a sign-in link requested on the trial host does not sign in 
 
 On a new host the operator puts the files back, runs the existing `nix flake update adunata --override-input` command with the noted revision in the directory of the configuration, and then builds. The guide shows that command once and refers to it. If `flake.lock` already holds the revision, the command changes nothing, so no condition is needed.
 
-Where the guide says to note the revision, it names the condition from the issue. If the condition does not hold, the operator notes the revision from the `flake.lock` of the last successful rebuild, for example from its version history. Reading the revision from the running binary was rejected, because it would need a change to Adunata.
+Where the guide says to note the revision, it says that this is the running release only if the running system was built after the last change of `flake.lock`. That is narrower than the condition of the issue, because a successful rebuild does not run yet after `nixos-rebuild boot` and no longer runs after a rollback. If the condition does not hold, the operator notes the revision from the `flake.lock` that the running system was built from, for example from its version history. Reading the revision from the running binary was rejected, because it would need a change to Adunata.
 
 ### Key of a secret manager
 
@@ -55,17 +57,17 @@ The row for NixOS names the key next to the password files, with sops-nix and ag
 
 ### Go on after an interrupted restore
 
-Step 2 first has the operator list the databases with `psql --list`, before its commands. With the container, PostgreSQL has to run for that, so this block starts it and waits for it, and the later blocks of the step do not repeat that. The text separates these cases:
+Step 2 first has the operator list the databases with `psql --list`, before its commands. With the container, PostgreSQL has to run for that, so this block starts it and waits for it, and the later blocks of the step do not repeat that. The section for an earlier restore comes before the commands that set the database aside, so an operator who reads from top to bottom never checks a database that they have just set aside. The text separates these cases:
 
 |State|What the operator does|
 |-|-|
-|`adunata_restored` exists|Look at it and delete it with the command of step 5 and this name, because the return in step 4 fails while it exists|
-|`adunata_before_restore` exists, `adunata` is missing or empty|The restore stopped. Keep `adunata_before_restore`, run the commands below in place of those of step 2 and go on with step 3|
-|`adunata_before_restore` exists, `adunata` holds data|An earlier restore got through step 3. Go on with step 4 if that restore is not finished. Otherwise look at the old database, delete it as in step 5 and run the commands of step 2|
+|`adunata_restored` exists|Look at it and delete it with the `dropdb` command of step 5 and this name, because the return in step 4 fails while it exists|
+|`adunata_before_restore` exists, `adunata` is missing or empty|The restore stopped. Keep `adunata_before_restore`, run the commands below in place of those under "Set aside" and go on with step 3|
+|`adunata_before_restore` exists, `adunata` holds data|An earlier restore got through step 3, or someone has used the database since. Look at both. Go on with step 4 if that restore is not finished. For another backup, a `restore.dump` of that restore leads back to step 1. Otherwise delete the old database with only the `dropdb` command of step 5, because step 3 still reads `restore.dump`, and run the commands under "Set aside"|
 
 `psql --dbname=adunata --command='\dt *.members'` tells whether `adunata` is empty, because it finds the table of members in every schema and so in every release. A query on `roster.members` was rejected as the only check, because it fails on a release without that schema and then looks like an empty database.
 
-A reboot or a rebuild can have started Adunata on the empty database. It then holds the table, but no member or only the first organizer from the settings. The guide names this case and treats it like an empty one. The operator compares `SELECT count(*) FROM roster.members` in both databases to see it.
+A reboot or a rebuild can have started Adunata on the empty database. It then holds the table, but no member or only the first organizer from the settings. The guide names this case and treats it like an empty one. The operator compares `SELECT count(*) FROM roster.members` in both databases to see it. A count of 0 or 1 is no proof on an instance with a single member, so the guide also has them look at other data such as the gatherings, which a start never creates.
 
 The commands to go on stop Adunata, run `dropdb --if-exists` for `adunata` and create it again. Dropping covers all three forms: missing, empty and migrated by a start. Only creating a missing database was rejected, because `pg_restore` fails on the tables of a migrated one. The guide says right before the commands that they delete `adunata`, so they are only for this case.
 
@@ -84,6 +86,8 @@ The prefix `sha256:` is needed, because `docker compose images --quiet` prints t
 `docker load` then prints the ID instead of a tag, and `image` in the Compose file takes the ID, such as `sha256:…`. Step 1 says to set `image` to the ID or tag that the command prints, so copies saved under a tag keep working. A trial with Docker 29 and Compose 5 confirmed saving, loading and starting by ID.
 
 The same trial showed a limit. With the containerd image store, a build under the same tag removes the old image although its container still runs. `docker save` then fails with `No such image` and writes no file. The guide names this: no copy of the running image is possible, so the operator recreates the container from an image they have, saves that image and makes a new backup of the database, because the newer image can have migrated it. A failure is better than the wrong image. Tagging the image first was rejected, because it fails in the same case and adds a name that can move again.
+
+During a restore, the operator notes the running release too. The same command would then replace the `adunata-image.tar` of the backup before step 1 loads it, so the guide has them save the current image as `adunata-image-before-restore.tar`. If that fails, they go on without it, because a new backup at that point serves nothing.
 
 Without a container, the image from the Compose file is right only if nobody has pulled, built or loaded another one under its tag since Adunata last ran. The guide extends its present condition by that.
 
