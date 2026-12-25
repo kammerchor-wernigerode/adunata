@@ -1099,6 +1099,31 @@ describe('line-up of a project', () => {
   })
 })
 
+const retryInLineUp = () => within(document.getElementById('line-up-heading')!.closest('section')!).getByRole<HTMLButtonElement>('button', { name: 'Try again' })
+
+describe('two failed parts of a project', () => {
+  it('returns the focus to the "Try again" pressed last when it fails after the other one loaded', async () => {
+    signedIn()
+    server.use(http.get('*/api/projects/7/gatherings', () => HttpResponse.error()), http.get('*/api/projects/7/line-up', () => HttpResponse.error()))
+    const { queryClient } = renderApp('/projects/7')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2))
+    const inGatherings = screen.getAllByRole('button', { name: 'Try again' }).find((button) => button !== retryInLineUp())!
+    const pressedLast = retryInLineUp()
+    const answers: Record<string, (response: Response) => void> = {}
+    const held = (name: string) => new Promise<Response>((resolve) => (answers[name] = resolve))
+    server.use(http.get('*/api/projects/7/gatherings', () => held('gatherings')), http.get('*/api/projects/7/line-up', () => held('line-up')))
+    await userEvent.click(inGatherings)
+    await userEvent.click(pressedLast)
+    await waitFor(() => expect(Object.keys(answers)).toHaveLength(2))
+    answers['gatherings']!(HttpResponse.json({ upcoming: [], pastAndCancelled: [] }))
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/projects/7/gatherings'] })).toBe(0))
+    answers['line-up']!(HttpResponse.error())
+    await waitFor(() => expect(retryInLineUp().disabled).toBe(false))
+    expect(pressedLast.isConnected).toBe(false)
+    await waitFor(() => expect(document.activeElement).toBe(retryInLineUp()))
+  })
+})
+
 describe('action "Invite members" of a project', () => {
   it('comes first in the section "Line-up" and opens the selection', async () => {
     signedIn([spanned(1)])

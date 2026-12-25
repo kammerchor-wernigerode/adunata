@@ -4,7 +4,7 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { succeeded } from '@/lib/succeeded'
 
 let retried: string | undefined
-let running = false
+const running = new Set<string>()
 
 export function useRetry() {
   const id = useId()
@@ -18,17 +18,17 @@ export function useRetry() {
       retried = id
     }
     return () => {
-      if (!running) queueMicrotask(() => forget(id))
+      if (!running.has(id)) queueMicrotask(() => forget(id))
     }
   }, [id])
 
   function retry(reload: () => Promise<boolean>) {
     return submit(async () => {
       retried = id
-      running = true
+      running.add(id)
       const loaded = await succeeded(reload)
-      running = false
-      if (loaded) retried = undefined
+      running.delete(id)
+      if (loaded) forget(id)
       return loaded
     }, id)
   }
