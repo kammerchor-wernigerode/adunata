@@ -23,6 +23,7 @@ pub enum StartupError {
     SchemaTooNew { database: i64, supported: i64 },
     SchemaTooOld { database: i64, required: i64 },
     Migration(MigrateError),
+    UnconfirmedCommit(sqlx::Error),
     SchemaCheck(MigrateError),
 }
 
@@ -30,7 +31,7 @@ impl StartupError {
     /// The exit status that tells a supervisor whether a restart can help.
     pub fn exit_status(&self) -> i32 {
         match self {
-            Self::Unreachable(error) => exit_status(error),
+            Self::Unreachable(error) | Self::UnconfirmedCommit(error) => exit_status(error),
             Self::SchemaTooNew { .. } | Self::SchemaTooOld { .. } => DATA_ERROR,
             Self::Migration(error) | Self::SchemaCheck(error) => migration_exit_status(error),
         }
@@ -140,6 +141,10 @@ impl fmt::Display for StartupError {
                 "the database schema has version {database}, but this release needs version {required}. Start the server of this release first, which migrates the database, and then run this command again."
             ),
             Self::Migration(error) => write!(formatter, "a migration failed: {error}"),
+            Self::UnconfirmedCommit(error) => write!(
+                formatter,
+                "the database did not confirm the commit of the migrations: {error}. It holds either all of them or none. Start this release again, which applies them if they are missing."
+            ),
             Self::SchemaCheck(error) => {
                 let cause: &dyn fmt::Display = match error {
                     MigrateError::Execute(error) => error,
@@ -168,9 +173,7 @@ async fn migrate_as_one(migrator: &Migrator, pool: &PgPool) -> Result<(), Startu
         .await
         .map_err(StartupError::Migration)?;
     refuse_newer_schema(&mut connection).await?;
-    run_in_one_transaction(migrator, &mut connection)
-        .await
-        .map_err(StartupError::Migration)
+    run_in_one_transaction(migrator, &mut connection).await
 }
 
 async fn lock_migrations(connection: &mut PgConnection) -> Result<(), MigrateError> {
@@ -199,11 +202,28 @@ fn lock_key_of_sqlx(database: &str) -> i64 {
 async fn run_in_one_transaction(
     migrator: &Migrator,
     connection: &mut PgConnection,
-) -> Result<(), MigrateError> {
-    let mut transaction = connection.begin().await?;
-    migrator.run(&mut *transaction).await?;
-    transaction.commit().await?;
-    Ok(())
+) -> Result<(), StartupError> {
+    let mut transaction = connection
+        .begin()
+        .await
+        .map_err(|error| StartupError::Migration(error.into()))?;
+    migrator
+        .run(&mut *transaction)
+        .await
+        .map_err(StartupError::Migration)?;
+    transaction.commit().await.map_err(failed_commit)
+}
+
+fn failed_commit(error: sqlx::Error) -> StartupError {
+    if refuses_the_commit(&Cause::of(&error)) {
+        StartupError::Migration(error.into())
+    } else {
+        StartupError::UnconfirmedCommit(error)
+    }
+}
+
+fn refuses_the_commit(cause: &Cause) -> bool {
+    matches!(cause, Cause::Database(_)) && !is_temporary(cause)
 }
 
 pub async fn connect_to_current_schema(options: PgConnectOptions) -> Result<PgPool, StartupError> {
@@ -439,6 +459,19 @@ mod tests {
             opted_out, [0; 0],
             "all migrations of an update share one transaction, so none may opt out with -- no-transaction, see docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations"
         );
+    }
+
+    #[test]
+    fn commit_without_an_answer_leaves_its_outcome_open() {
+        for cause in [
+            Cause::Io(io::ErrorKind::UnexpectedEof),
+            Cause::Io(io::ErrorKind::InvalidData),
+            Cause::Other,
+            database("57P01"),
+        ] {
+            assert!(!refuses_the_commit(&cause), "{cause:?}");
+        }
+        assert!(refuses_the_commit(&database("23505")));
     }
 
     #[test]
@@ -700,6 +733,23 @@ mod integration {
         let error =
             failure_that_changes_nothing("SELECT pg_terminate_backend(pg_backend_pid())").await;
         assert_eq!(error.exit_status(), 75, "{error}");
+    }
+
+    #[tokio::test]
+    async fn connection_lost_during_the_commit_is_no_failed_migration() {
+        let error = failure_that_changes_nothing("CREATE FUNCTION public.end_session() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_terminate_backend(pg_backend_pid()); RETURN NULL; END'; CREATE TABLE public.checked (id BIGINT); CREATE CONSTRAINT TRIGGER at_commit AFTER INSERT ON public.checked DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.end_session(); INSERT INTO public.checked VALUES (1);").await;
+        assert!(
+            matches!(error, StartupError::UnconfirmedCommit(_)),
+            "{error}"
+        );
+        assert_eq!(error.exit_status(), 75, "{error}");
+    }
+
+    #[tokio::test]
+    async fn commit_that_the_database_refuses_is_a_failed_migration() {
+        let error = failure_that_changes_nothing("CREATE TABLE public.checked (id BIGINT UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO public.checked VALUES (1), (1);").await;
+        assert!(matches!(error, StartupError::Migration(_)), "{error}");
+        assert_eq!(error.exit_status(), 65, "{error}");
     }
 
     #[tokio::test]
