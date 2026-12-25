@@ -175,6 +175,39 @@ describe('page "Settings"', () => {
   })
 })
 
+const failed = () => new HttpResponse(null, { status: 500 })
+
+describe('retry of settings and sections that both failed', () => {
+  it.each([
+    ['sections', 'settings', 'both answers together'],
+    ['sections', 'settings', 'the failure first'],
+    ['sections', 'settings', 'the failure last'],
+    ['settings', 'sections', 'both answers together'],
+    ['settings', 'sections', 'the failure first'],
+    ['settings', 'sections', 'the failure last'],
+  ])('keeps the focus on "Try again" when only the %s load and the %s fail again, with %s', async (loading, failing, order) => {
+    instance()
+    server.use(http.get('*/api/settings', failed, { once: true }), http.get('*/api/sections', failed, { once: true }))
+    const { queryClient } = renderApp('/settings')
+    const pressed = await screen.findByRole('button', { name: 'Try again' })
+    const answer: Record<string, () => void> = {}
+    const held = (name: string) => new Promise<void>((resolve) => (answer[name] = resolve))
+    server.use(
+      http.get(`*/api/${loading}`, () => held(loading)),
+      http.get(`*/api/${failing}`, () => held(failing).then(failed)),
+    )
+    await userEvent.click(pressed)
+    await waitFor(() => expect(Object.keys(answer)).toHaveLength(2))
+    const [first, second] = order === 'the failure first' ? [failing, loading] : [loading, failing]
+    answer[first]!()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(order === 'both answers together' ? 2 : 1))
+    answer[second]!()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    await waitFor(() => expect(pressed.isConnected).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })))
+  })
+})
+
 describe('form of a table', () => {
   it('leaves a field empty while its default applies and names the default, also next to a value', async () => {
     instance({ stored: { 'retention.response-days': '90' } })
