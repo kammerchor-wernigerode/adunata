@@ -16,7 +16,7 @@ const radioGroupVariants = cva("w-full", {
   defaultVariants: { variant: "default" },
 })
 
-/** Options of one question. The variant `choice` shows them as buttons of equal width that wrap before a label is cut off, the variant `chip` as fully rounded chips. */
+/** Options of one question. The variant `choice` shows them as buttons of equal width that wrap before a label is cut off, the variant `chip` as chips in rows that wrap. */
 function RadioGroup({
   className,
   variant,

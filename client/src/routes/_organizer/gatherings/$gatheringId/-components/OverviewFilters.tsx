@@ -4,10 +4,11 @@ import type { OverviewRow, Section } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { RadioGroup } from '@/components/ui/radio-group'
-import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
+import { chipOnPage, RadioGroupChip, wrappingChip } from '@/components/ui/radio-group-chip'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
+import { cn } from '@/lib/utils'
 import { bedTests, carTests, inSection, statuses, type BedFilter, type CarFilter, type Criteria, type SectionFilter, type StatusFilter } from './rows'
 
 /** The width in rem from which the groups of sections, beds and cars stand open. */
@@ -79,12 +80,12 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
                 aria-labelledby={`${id}-sections`}
               >
                 {sections.map((section) => (
-                  <ToggleGroupItem key={section.id} value={String(section.id)} className={chipOnPage}>
+                  <ToggleGroupItem key={section.id} value={String(section.id)} className={cn(wrappingChip, chipOnPage)}>
                     {section.name} {count((row) => inSection(row, `${section.id}`))}
                   </ToggleGroupItem>
                 ))}
                 {withoutSection > 0 && (
-                  <ToggleGroupItem value="none" className={chipOnPage}>
+                  <ToggleGroupItem value="none" className={cn(wrappingChip, chipOnPage)}>
                     {translate('overview-filter-no-section')} {withoutSection}
                   </ToggleGroupItem>
                 )}

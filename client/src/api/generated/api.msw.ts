@@ -28,6 +28,7 @@ import {
   MailState,
   ProjectLinkStatus,
   ResponseStatus,
+  SettingSource,
   Status
 } from './model';
 import type {
@@ -40,6 +41,7 @@ import type {
   GatheringLineUpMember,
   GatheringList,
   Health,
+  InstanceSettings,
   Invitation,
   InvitationPage,
   InvitationRequest,
@@ -67,6 +69,7 @@ import type {
   ResponseValues,
   Section,
   SectionChange,
+  SettingChanges,
   SignInRequest,
   SignedInOrganizer
 } from './model';
@@ -171,6 +174,10 @@ export const getMoveSectionResponseMock = (overrideResponse?: Section[]): Sectio
 export const getCurrentSessionResponseMock = (overrideResponse: Partial<Extract<SignedInOrganizer, object>> = {}): SignedInOrganizer => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getSignInResponseMock = (overrideResponse: Partial<Extract<SignedInOrganizer, object>> = {}): SignedInOrganizer => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getReadSettingsResponseMock = (overrideResponse: Partial<Extract<InstanceSettings, object>> = {}): InstanceSettings => ({settings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), default: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), source: faker.helpers.arrayElement(Object.values(SettingSource))})), mailPasswordSet: faker.datatype.boolean(), ...overrideResponse})
+
+export const getChangeSettingsResponseMock = (overrideResponse: Partial<Extract<InstanceSettings, object>> = {}): InstanceSettings => ({settings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), default: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), source: faker.helpers.arrayElement(Object.values(SettingSource))})), mailPasswordSet: faker.datatype.boolean(), ...overrideResponse})
 
 
 export const getCatalogMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<{ locale: string }>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
@@ -837,6 +844,30 @@ export const getSignInMockHandler = (overrideResponse?: SignedInOrganizer | ((in
   }, options)
 }
 
+export const getReadSettingsMockHandler = (overrideResponse?: InstanceSettings | ((info: Parameters<HttpResponseResolver>[0]) => Promise<InstanceSettings> | InstanceSettings), options?: RequestHandlerOptions) => {
+  return http.get('*/api/settings', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReadSettingsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChangeSettingsMockHandler = (overrideResponse?: InstanceSettings | ((info: Parameters<HttpResponseResolver<PathParams, SettingChanges>>[0]) => Promise<InstanceSettings> | InstanceSettings), options?: RequestHandlerOptions) => {
+  return http.patch<PathParams, SettingChanges>('*/api/settings', async (info: Parameters<HttpResponseResolver<PathParams, SettingChanges>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChangeSettingsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getRequestSignInMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, SignInRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.post<PathParams, SignInRequest>('*/api/sign-in-requests', async (info: Parameters<HttpResponseResolver<PathParams, SignInRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
@@ -904,5 +935,7 @@ export const getAdunataMock = () => [
   getCurrentSessionMockHandler(),
   getSignOutMockHandler(),
   getSignInMockHandler(),
+  getReadSettingsMockHandler(),
+  getChangeSettingsMockHandler(),
   getRequestSignInMockHandler()
 ]

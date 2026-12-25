@@ -14,7 +14,9 @@ use time::{Date, OffsetDateTime, PrimitiveDateTime};
 use use_case::Failure;
 
 use crate::api::AppState;
-use crate::configuration::{InstanceTimeZone, LegalLinks, PublicUrl, Retention, RetentionPeriod};
+use crate::configuration::{
+    Changeable, InstanceTimeZone, LegalLinks, PublicUrl, Retention, RetentionPeriod,
+};
 use crate::roster::Catalogs;
 use crate::{localization, secret};
 
@@ -40,6 +42,16 @@ pub struct SystemInstance {
 }
 
 impl Settings {
+    pub fn new(time_zone: InstanceTimeZone, public_url: PublicUrl, changeable: Changeable) -> Self {
+        Self {
+            time_zone,
+            public_url,
+            legal_links: changeable.legal_links,
+            contact_mail: changeable.contact_mail,
+            ensemble_name: changeable.ensemble_name,
+        }
+    }
+
     pub fn today(&self) -> Date {
         self.time_zone.today()
     }

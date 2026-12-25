@@ -3,31 +3,39 @@ import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
 import { succeeded } from '@/lib/succeeded'
 
-let phase: 'idle' | 'running' | 'failed' = 'idle'
-const mounted = new Set<string>()
+let retried: string | undefined
+const running = new Set<string>()
 
 export function useRetry() {
   const id = useId()
   const { pending, submit } = useSubmission()
 
   useEffect(() => {
-    mounted.add(id)
     const button = document.getElementById(id)
-    if (phase !== 'idle' && button && focusRestsOn(button)) button.focus()
-    if (phase === 'failed') phase = 'idle'
+    const retriedIsGone = retried !== undefined && !document.getElementById(retried)
+    if (retriedIsGone && button && focusRestsOn(button)) {
+      button.focus()
+      retried = id
+    }
     return () => {
-      mounted.delete(id)
+      if (!running.has(id)) queueMicrotask(() => forget(id))
     }
   }, [id])
 
   function retry(reload: () => Promise<boolean>) {
     return submit(async () => {
-      phase = 'running'
+      retried = id
+      running.add(id)
       const loaded = await succeeded(reload)
-      phase = loaded || mounted.size > 0 ? 'idle' : 'failed'
+      running.delete(id)
+      if (loaded) forget(id)
       return loaded
     }, id)
   }
 
   return { id, pending, retry }
+}
+
+function forget(id: string) {
+  if (retried === id) retried = undefined
 }

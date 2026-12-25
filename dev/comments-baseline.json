@@ -129,7 +129,7 @@
   "client/src/routes/_organizer/gatherings/join-check.integration.test.tsx": 4,
   "client/src/routes/_organizer/gatherings/places.integration.test.tsx": 1,
   "client/src/routes/_organizer/gatherings/projects-field.integration.test.tsx": 9,
-  "client/src/routes/_organizer/members/-components/SectionFilters.tsx": 3,
+  "client/src/routes/_organizer/members/-components/SectionFilters.tsx": 2,
   "client/src/routes/_organizer/members/index.tsx": 3,
   "client/src/routes/_organizer/members/members.integration.test.tsx": 8,
   "client/src/routes/_organizer/projects/$projectId/index.tsx": 1,

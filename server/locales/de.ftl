@@ -645,6 +645,71 @@ member-delete-title = { $name } löschen?
 member-delete-consequence = Das entfernt auch alle Einladungen, Rückmeldungen und wartenden Mails von { $name }.
 member-cancel = Abbrechen
 
+settings-title = Einstellungen
+settings-all = Alle Einstellungen
+settings-lists = Listen des Ensembles
+settings-rules = Angaben und Regeln
+settings-server = Server
+settings-edit = Bearbeiten
+settings-edit-table = { $table } bearbeiten
+settings-table-ensemble = Ensemble
+settings-table-contact = Kontakt
+settings-table-legal = Rechtliches
+settings-table-localization = Sprache und Zeit
+settings-table-retention = Löschfristen
+settings-table-http = Webadresse
+settings-table-mail = Mails
+settings-table-smtp = Mailserver
+settings-delete-comments = Kommentare löschen
+settings-delete-responses = Rückmeldungen löschen
+settings-period = { $days ->
+        [one] nach 1 Tag
+       *[other] nach { $days } Tagen
+    }
+settings-period-never = nie
+settings-not-set = Nicht gesetzt
+settings-ensemble-name = Name des Ensembles
+settings-contact-mail = Mailadresse für Kontakt
+settings-contact-mail-hint = Antworten auf Mails gehen an diese Adresse. Nimm ein Postfach, das nur Organisatoren lesen. Die Adresse selbst ist öffentlich.
+settings-privacy-url = Adresse der Datenschutzerklärung
+settings-imprint-url = Adresse des Impressums
+settings-default-language = Standardsprache
+settings-default-value = Standard
+settings-default-language-hint = Sie gilt für Organisatoren, die der Betreiber neu anlegt. Alle anderen Mitglieder behalten ihre Sprache.
+settings-period-start = Die Frist beginnt nach dem letzten Tag eines Treffens.
+settings-comment-days = Tage bis zum Löschen der Kommentare
+settings-comments-never = Kommentare nie löschen
+settings-comments-never-hint = Mit einer Rückmeldung wird immer auch ihr Kommentar gelöscht.
+settings-response-days = Tage bis zum Löschen der Rückmeldungen
+settings-responses-never = Rückmeldungen nie löschen
+settings-default = Ohne Angabe: { $value }.
+settings-default-days = { $days ->
+        [one] Ohne Angabe: 1 Tag.
+       *[other] Ohne Angabe: { $days } Tage.
+    }
+settings-locked = Diesen Wert hat der Betreiber gesetzt.
+settings-server-locked = Diese Werte setzt der Betreiber.
+settings-lock = { $name }. { $explanation }
+settings-public-url = Öffentliche Adresse
+settings-time-zone = Zeitzone
+settings-mail-sender = Absender
+settings-mail-attempts = Versuche je Mail
+settings-smtp-host = Host
+settings-smtp-port = Port
+settings-smtp-encryption = Verschlüsselung
+settings-smtp-encryption-none = Keine
+settings-smtp-username = Benutzername
+settings-smtp-password = Passwort
+settings-password-set = Ein Passwort ist gesetzt.
+settings-question-title = Daten früher löschen?
+settings-question-comments = Adunata löscht Kommentare zu vergangenen Treffen dann früher. Gelöschte Daten kommen nicht zurück.
+settings-question-responses = Adunata löscht Einladungen, Rückmeldungen und Kommentare vergangener Treffen dann früher, ebenso Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück.
+settings-question-changed = Die Frist hat sich inzwischen geändert.
+error-setting-locked = Der Betreiber hat diesen Wert gesetzt. Er lässt sich hier nicht ändern.
+error-setting-mail = Gib eine Adresse wie orga@example.org ein, ohne Umlaute oder Akzente vor dem At-Zeichen.
+error-setting-url = Gib eine vollständige Adresse ein, die mit https:// oder http:// beginnt.
+error-setting-days = Gib eine ganze Zahl von 0 bis 4294967295 ein.
+
 sections-title = Register
 sections-add = Register hinzufügen
 sections-hint = Die Reihenfolge gilt überall, wo Adunata Register zeigt.
