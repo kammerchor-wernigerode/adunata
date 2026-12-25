@@ -104,7 +104,11 @@ The binary embeds its migrations. On start, it compares the newest migration app
 
 Only the start migrates. Every other command that uses the database, such as `grant-organizer`, compares the applied migrations with the ones it knows and only reads for that. If they do not match, it changes nothing and exits with the same status as a refused start. A command that migrated could change the schema under a running older release, and that release would then refuse its next start.
 
-Migrations only move forward, and a released migration never changes. Each one runs in a transaction of its own together with its entry in the table of applied migrations. A migration that fails therefore leaves no partial change, so an update needs no backup. The migrations before it in the same update stay applied, so the older release may no longer start. An older release starts again on a [restored backup](../operating/backup.md#restore) that it wrote.
+Migrations only move forward, and a released migration never changes. All pending migrations of a start share one transaction with their entries in the table of applied migrations. If one fails or the connection breaks off, PostgreSQL takes all of them back and the older release starts again, so an update needs no backup. A commit after each migration was rejected, because a later failure would leave a schema that neither release starts on. After an update that succeeded, the older release starts only on a [restored backup](../operating/backup.md#restore) that it wrote.
+
+No migration may leave this transaction, because a single one would break the guarantee for its update. Statements that PostgreSQL refuses inside a transaction are therefore not available to a migration. The price is that the locks of all migrations last until the commit. The new release accepts no requests before it, and the older one is stopped during an update.
+
+A lock in the database lets only one instance migrate at a time. sqlx releases this lock before the commit of the shared transaction, so Adunata takes the same lock itself and holds it until after the commit. A second instance that starts meanwhile waits and then finds nothing left to apply.
 
 Waiting for a database connection is capped at five seconds, so a lost database shows up quickly in the health status.
 
