@@ -45,14 +45,14 @@
 
 ## 6. Overview, forms and locked fields
 
-- [ ] 6.1 Give disabled and read-only fields the new look in `input.tsx`, `textarea.tsx`, `native-select.tsx`, `checkbox.tsx`, `command.tsx` and `DatePicker.tsx` of `client/src/components/`. Verify the forms of a member, a gathering, a project and a section and the response page in both colour schemes, also while they save, and the check mark under forced colours
-- [ ] 6.2 Add `tooltip.tsx` with the command line tool of shadcn, its provider around the app and a component for the lock. Verify in a browser the keyboard below the edge of the window, Escape, repeated taps and a tap beside the lock
-- [ ] 6.3 Turn `/settings` into the overview with its three groups, panels and values in words. Verify with integration tests for the default, a setting without a value, the periods, a locked setting, a table that is locked as a whole, both states of the password and the row of the sections
-- [ ] 6.4 Show failures of sections and settings separately and move the focus after "Try again". Verify with an integration test for each of the three cases
-- [ ] 6.5 Replace the one form by the forms of the five tables and move its tests there. Verify with integration tests for "All settings" after a save, the next change after a save, the hints, a tick next to an error and the focus on the lock of a setting that the operator set meanwhile
-- [ ] 6.6 Open `/settings` from the header and remove the link "All settings" from the list of sections. Verify with a test that the entry is the current one on a form and on the list
-- [ ] 6.7 Correct the way to the page in `docs/operating/configuration.md` and verify the links
-- [ ] 6.8 Verify overview and forms at 320 px, at 390 px with text at 200 % and at 1280 px in both colour schemes and both languages. They scroll only vertically and every label is whole
+- [x] 6.1 Give disabled and read-only fields the new look in `input.tsx`, `textarea.tsx`, `native-select.tsx`, `checkbox.tsx`, `command.tsx` and `DatePicker.tsx` of `client/src/components/`. Verify the forms of a member, a gathering, a project and a section and the response page in both colour schemes, also while they save, and the check mark under forced colours
+- [x] 6.2 Add `tooltip.tsx` with the command line tool of shadcn, its provider around the app and a component for the lock. Verify in a browser the keyboard below the edge of the window, Escape, repeated taps and a tap beside the lock
+- [x] 6.3 Turn `/settings` into the overview with its three groups, panels and values in words. Verify with integration tests for the default, a setting without a value, the periods, a locked setting, a table that is locked as a whole, both states of the password and the row of the sections
+- [x] 6.4 Show failures of sections and settings separately and move the focus after "Try again". Verify with an integration test for each of the three cases
+- [x] 6.5 Replace the one form by the forms of the five tables and move its tests there. Verify with integration tests for "All settings" after a save, the next change after a save, the hints, a tick next to an error and the focus on the lock of a setting that the operator set meanwhile
+- [x] 6.6 Open `/settings` from the header and remove the link "All settings" from the list of sections. Verify with a test that the entry is the current one on a form and on the list
+- [x] 6.7 Correct the way to the page in `docs/operating/configuration.md` and verify the links
+- [x] 6.8 Verify overview and forms at 320 px, at 390 px with text at 200 % and at 1280 px in both colour schemes and both languages. They scroll only vertically and every label is whole
 
 ## 7. NixOS module
 

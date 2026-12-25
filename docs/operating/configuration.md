@@ -74,7 +74,7 @@ A file with a secret or with the personal data of the first organizer belongs to
 
 ## Settings in the database
 
-These settings can change without a restart: `ensemble.name`, `contact.mail`, `legal.privacy-url`, `legal.imprint-url`, `localization.default-language`, `retention.comment-days` and `retention.response-days`. Organizers change them on the page "Settings". They reach it through "Settings" in the header and then "All settings". Operators change them with the command `adunata config`. Both store the value in the database, and the running server uses it from the next request, the next mail and the next deletion on.
+These settings can change without a restart: `ensemble.name`, `contact.mail`, `legal.privacy-url`, `legal.imprint-url`, `localization.default-language`, `retention.comment-days` and `retention.response-days`. Organizers change them on the page "Settings". Operators change them with the command `adunata config`. Both store the value in the database, and the running server uses it from the next request, the next mail and the next deletion on.
 
 A value in the environment or the configuration file wins over the database and locks the setting. The page then shows it without a way to change it, and the command refuses to change it. To hand a setting over to the organizers, remove it from the environment and the file and restart Adunata.
 
