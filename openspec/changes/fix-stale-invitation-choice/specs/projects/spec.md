@@ -32,3 +32,14 @@ An entry of the steps "Choice" and "Check" of a sent invitation to a project tha
 #### Scenario: Step "Check" after a reload without session storage
 - **WHEN** the browser refuses to write to the session storage, an organizer sends the invitation to Mia and Ben, opens another page before the server answers with status 201, reloads the page of the project and then goes back to the entry of the step "Check"
 - **THEN** the page says "2 of them are asked already and receive a new link." if it shows the step "Check"
+
+### Requirement: Back after sending the invitation to a project
+After a send, going back in the history from the page of the project SHALL show the step "Choice" without the ticks of the members just invited, so "Continue" and "Send" cannot mail them again. The only exception is the one that the requirement "Steps of a sent invitation to a project in the history" names for a reload while the browser refuses to write to the session storage.
+
+#### Scenario: Back after a send
+- **WHEN** an organizer ticks Mia and Ben, presses "Continue", sends the invitation and then goes back in the browser from the page of the project
+- **THEN** the step "Choice" opens with neither Mia nor Ben ticked and the outbox holds one mail of the project to each of them, not two
+
+#### Scenario: Back after "Invite again"
+- **WHEN** an organizer presses "Invite again" in the section "Asked", sends the invitation to the two active asked members and then goes back in the browser from the page of the project
+- **THEN** the step "Choice" opens with no member ticked

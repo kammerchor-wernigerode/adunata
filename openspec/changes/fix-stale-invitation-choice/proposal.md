@@ -21,7 +21,7 @@ None.
 ### Modified Capabilities
 
 - `invitations`: The empty list, the reload and the writes to the browser history of the step "Choice" change, and its notices gain a requirement. The selection for a project takes these rules over from `invitations`.
-- `projects`: The entries of a sent invitation gain the exception for a reload without session storage.
+- `projects`: The entries of a sent invitation and going back after a send gain the exception for a reload without session storage.
 
 ## Impact
 
