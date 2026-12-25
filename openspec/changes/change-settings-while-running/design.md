@@ -85,7 +85,9 @@ The question uses `QuestionDialog`, the dialog of `DestructiveQuestion` without 
 
 A locked text field is read-only and not disabled, so a keyboard reaches it and its value can be copied. Select and checkbox have no such state in HTML and stay disabled. The look sits in the shared fields, so every form has it, also for the moment in which it saves. The soft text colour of the earlier look reaches only 3.96:1 on the new fill, so the text keeps the text colour.
 
-The lock is a `Button` with the `Tooltip` of shadcn. Radix opens no tooltip on a tap and closes it on scrolling, so the component controls the open state itself. The accessible name of the button holds the explanation. The component drops the description that Radix adds, because a screen reader would read the sentence twice. When the operator locks a setting while its form is open, the focus goes to that lock with the error as its description, because "Save" can be gone by then.
+The lock is a `Button` with the `Tooltip` of shadcn. Radix opens no tooltip on a tap and closes it on scrolling, so the component controls the open state itself. The accessible name of the button holds the explanation. The component drops the description that Radix adds, because a screen reader would read the sentence twice. When the operator locks a setting while its form is open, the focus goes to that lock with the error as its description, because "Save" can be gone by then. The same holds for a save that succeeds and finds the whole table locked. The bar then stays for "Saved." and "All settings", so the status region is not mounted anew and a screen reader hears it.
+
+Below a label the tooltip has to clear the value first. That distance counts only downwards, as a shift of the content and as room that Radix needs below. As the offset of Radix it would also apply after a flip and lift the tooltip far above its icon.
 
 ### Command
 

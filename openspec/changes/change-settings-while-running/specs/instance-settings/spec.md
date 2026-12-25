@@ -249,11 +249,15 @@ Sections and settings SHALL fail to load separately. When both fail, the alert f
 - **THEN** the page shows the row "Sections", the heading "Details and rules" with the alert and no heading "Server"
 
 ### Requirement: Focus after a repeated load of the settings
-When "Try again" succeeds on the page "Settings" or on the form of a table, the focus SHALL move to a heading. It SHALL be the main heading, "Lists of the ensemble" when only the sections had failed, or "Details and rules" when only the settings had failed. When it fails again, "Try again" SHALL keep the focus.
+When "Try again" succeeds on the page "Settings" or on the form of a table, the focus SHALL move to a heading. It SHALL be the main heading, "Lists of the ensemble" when only the sections had failed, or "Details and rules" when only the settings had failed. When it fails again, "Try again" SHALL keep the focus. When both had failed and only one loads, the "Try again" that remains SHALL have the focus.
 
 #### Scenario: Settings load on the second try
 - **WHEN** only the settings failed to load and an organizer presses "Try again" and they load
 - **THEN** the heading "Details and rules" has the focus
+
+#### Scenario: Only one of two loads on the second try
+- **WHEN** sections and settings failed to load, an organizer presses "Try again" and only the sections load
+- **THEN** the "Try again" below the heading "Details and rules" has the focus
 
 ### Requirement: Form of a table
 Each table with a changeable setting SHALL have a form with the reading width at `/settings/ensemble`, `/settings/contact`, `/settings/legal`, `/settings/localization` or `/settings/retention`. Its main heading SHALL name the panel, such as "Edit Contact", in German "Kontakt bearbeiten". It SHALL hold a field for each changeable setting of the table and the time zone as text. A press on "Save", in German "Speichern", SHALL save only this table.
@@ -267,7 +271,7 @@ Each table with a changeable setting SHALL have a form with the reading width at
 - **THEN** the page shows its heading and the alert for a failed load with "Try again" and no field
 
 ### Requirement: Buttons of a form of a table
-The form SHALL end with "Save" and "Cancel", in German "Speichern" and "Abbrechen". "Cancel" SHALL open the page "Settings" and discard the entered values without a question. While "Saved." stands, the same button SHALL read "All settings", in German "Alle Einstellungen". Both buttons SHALL be missing when every setting of the table is locked.
+The form SHALL end with "Save" and "Cancel", in German "Speichern" and "Abbrechen". "Cancel" SHALL open the page "Settings" and discard the entered values without a question. While "Saved." stands, the same button SHALL read "All settings", in German "Alle Einstellungen". Both buttons SHALL be missing when every setting of the table is locked. When a save finds that the operator has locked every setting meanwhile, "Save" SHALL be missing, while "Saved." and "All settings" stand.
 
 #### Scenario: Cancel
 - **WHEN** an organizer enters another name, presses "Cancel" and opens the form again
@@ -396,11 +400,15 @@ After a save the form SHALL stay open, show the values that the server reports a
 - **THEN** "Saved." disappears and the button "All settings" reads "Cancel" again
 
 ### Requirement: Focus after a save
-After a save, also a failed one, the focus SHALL be on "Save". When an open field has an error, the first such field SHALL have the focus. When the operator locked a setting meanwhile and no open field has an error, the lock of the first such setting SHALL have the focus, with the error as its accessible description.
+After a save, also a failed one, the focus SHALL be on "Save". When an open field has an error, the first such field SHALL have the focus. When the operator locked a setting meanwhile and no open field has an error, the lock of the first such setting SHALL have the focus, with the error as its accessible description. When "Save" is gone because the operator locked every setting of the table meanwhile, the first lock SHALL have the focus, also after "Back" in the question about a shorter period.
 
 #### Scenario: Setting locked in the meantime
 - **WHEN** an organizer has the form of the contact open, the operator sets `contact.mail` and the organizer saves another address
 - **THEN** the field is read-only with the value of the operator, "Save" is gone and the lock has the focus and the description "The operator has set this value. It cannot be changed here.", in German "Der Betreiber hat diesen Wert gesetzt. Er lässt sich hier nicht ändern."
+
+#### Scenario: Save without a change finds the table locked
+- **WHEN** an organizer has the form of the contact open, the operator sets `contact.mail` and the organizer presses "Save" without a change
+- **THEN** the form says "Saved." and shows the value of the operator, "Save" is gone and the lock has the focus
 
 ### Requirement: Text of the question about a shorter period
 The question about a shorter retention period SHALL have the title "Delete data earlier?", in German "Daten früher löschen?", and a description that names the data. When only the period of the comments gets shorter, it SHALL read "Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.", in German "Adunata löscht Kommentare zu vergangenen Treffen dann früher. Gelöschte Daten kommen nicht zurück." Its confirming button SHALL read "Save", in German "Speichern".
