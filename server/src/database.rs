@@ -7,11 +7,15 @@ use sqlx::error::DatabaseError;
 use sqlx::migrate::{AppliedMigration, Migrate, MigrateError, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{Connection, PgConnection, PgPool};
+use tokio::time::timeout;
+use tracing::instrument::WithSubscriber;
+use tracing::subscriber::NoSubscriber;
 use use_case::Failure;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 const MIGRATIONS_TABLE: &str = "_sqlx_migrations";
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
+const PING_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub const DATA_ERROR: i32 = 65;
 const TEMPORARY_FAILURE: i32 = 75;
@@ -216,12 +220,17 @@ async fn run_in_one_transaction(
         return Ok(());
     };
     let session_survived_the_answer =
-        error.as_database_error().is_some() && connection.ping().await.is_ok();
+        error.as_database_error().is_some() && answers_an_unlogged_ping(connection).await;
     Err(if session_survived_the_answer {
         StartupError::Migration(error.into())
     } else {
         StartupError::UnconfirmedCommit(error)
     })
+}
+
+async fn answers_an_unlogged_ping(connection: &mut PgConnection) -> bool {
+    let unlogged_ping = connection.ping().with_subscriber(NoSubscriber::default());
+    matches!(timeout(PING_TIMEOUT, unlogged_ping).await, Ok(Ok(())))
 }
 
 pub async fn connect_to_current_schema(options: PgConnectOptions) -> Result<PgPool, StartupError> {
@@ -738,9 +747,16 @@ mod integration {
 
     #[tokio::test]
     async fn commit_that_the_database_refuses_is_a_failed_migration() {
-        let error = failure_that_changes_nothing("CREATE TABLE public.checked (id BIGINT UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO public.checked VALUES (1), (1);").await;
+        let (error, records) = logged_while(failure_that_changes_nothing("CREATE TABLE public.checked (id BIGINT UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO public.checked VALUES (1), (1);")).await;
         assert!(matches!(error, StartupError::Migration(_)), "{error}");
         assert_eq!(error.exit_status(), 65, "{error}");
+        let warnings: Vec<_> = records
+            .iter()
+            .filter(|record| {
+                record["target"] == "sqlx::postgres::notice" && record["level"] == "WARN"
+            })
+            .collect();
+        assert!(warnings.is_empty(), "{warnings:?}");
     }
 
     #[tokio::test]
