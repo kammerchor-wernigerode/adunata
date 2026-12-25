@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -24,6 +24,7 @@ import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject,
 import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 
@@ -140,6 +141,39 @@ async function applyPreselection(option: RegExp) {
 async function continueToCheck() {
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
   return screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
+}
+
+async function sendToAda(view: 'All' | 'Selected' = 'All') {
+  recordInvite()
+  const { router } = openChoice()
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+  await userEvent.click(screen.getByRole('radio', { name: view }))
+  await continueToCheck()
+  handlers({ invited: [ada] })
+  await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+  await screen.findByText('One member invited.')
+  return router
+}
+
+async function goBackToEntryOfCheck(router: Awaited<ReturnType<typeof sendToAda>>) {
+  router.history.back()
+  await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
+  expect(router.state.location.search).toEqual({ step: 'check' })
+}
+
+async function goBackToEntryOfChoice(router: Awaited<ReturnType<typeof sendToAda>>) {
+  router.history.back()
+  await waitFor(() => expect(router.state.location.state.checkFromChoice).toBeUndefined())
+}
+
+async function goForwardToEntryOfCheck(router: Awaited<ReturnType<typeof sendToAda>>) {
+  router.history.forward()
+  await waitFor(() => expect(router.state.location.state.checkFromChoice).toBe(true))
+}
+
+function stopClock() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  onTestFinished(() => void vi.useRealTimers())
 }
 
 describe('choice of members to invite', () => {
@@ -590,6 +624,183 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
     expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
     expect(screen.queryByText('Nobody is selected yet.')).toBeNull()
+  })
+
+  it('lists no invited member in the view "Selected" when going back after a send', async () => {
+    const router = await sendToAda('Selected')
+    router.history.go(-2)
+    expect(await screen.findByText('Nobody is selected yet.')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText('Ada Lovelace')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search' })).toBeNull()
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+  })
+
+  it('lists only the ticked member in the view "Selected" who was not invited meanwhile', async () => {
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    cleanup()
+    handlers({ invited: [hannah] })
+    renderApp(router.history)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText('Hannah Grünewald')).toBeNull()
+  })
+
+  it('drops the sentence about an applied preselection when the history moves to another choice', async () => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 applied. 1 of 3 active members selected'))
+    await goBackToEntryOfChoice(router)
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+  })
+
+  it('drops the alert about a missing tick when the history moves to another choice', async () => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByText('Choose at least one member.')).toBeTruthy()
+    await goBackToEntryOfChoice(router)
+    expect(screen.queryByText('Choose at least one member.')).toBeNull()
+  })
+
+  it('drops the alert about a failed preselection when the history moves to another choice', async () => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    server.use(http.get('*/api/gatherings/6/invitations', () => new HttpResponse(null, { status: 500 })))
+    await applyPreselection(/Summer concert/)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await goBackToEntryOfChoice(router)
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it.each([
+    { moves: 'to another choice', forward: false },
+    { moves: 'to another choice and back again', forward: true },
+  ])('drops a preselection that loads after the history moved $moves', async ({ forward }) => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    const pending: (() => void)[] = []
+    server.use(
+      http.get(
+        '*/api/gatherings/6/invitations',
+        async () => {
+          await new Promise<void>((resolve) => pending.push(resolve))
+          return HttpResponse.json([invitation(6, hannah)])
+        },
+        { once: true },
+      ),
+    )
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await goBackToEntryOfChoice(router)
+    if (forward) await goForwardToEntryOfCheck(router)
+    const read = vi.spyOn(Response.prototype, 'text')
+    onTestFinished(() => read.mockRestore())
+    await act(async () => {
+      for (const answer of pending) answer()
+      await vi.waitFor(() => {
+        const held = read.mock.contexts.findIndex((response) => (response as Response).url.endsWith('/api/gatherings/6/invitations'))
+        expect(read.mock.settledResults[held]?.type).toBe('fulfilled')
+      })
+    })
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+    expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('keeps the notice and the focus when a preselection turns the address of the check into that of the choice', async () => {
+    const { router } = openChoice({}, '/gatherings/5/invite?step=check')
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    const trigger = screen.getByRole('button', { name: /Apply a preselection/ })
+    await applyPreselection(/All active members \(3\)/)
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(statusLine().textContent).toBe('3 applied. 3 of 3 active members selected')
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+
+  it('keeps ticks, search and view on a reload while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({})
+    const rendered = renderInBrowser('/gatherings/5/invite')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'han')
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    reloadInBrowser(rendered)
+    await waitFor(() => expect(statusLine().textContent).toBe('2 selected, 1 match “han”'))
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value).toBe('han')
+    expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
+  })
+
+  it('updates the current entry of the history and adds none while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({})
+    const { router } = renderInBrowser('/gatherings/5')
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invite', params: { gatheringId: '5' } }))
+    const entries = window.history.length
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    expect(statusLine().textContent).toBe('2 of 3 active members selected')
+    expect(window.history.state).toMatchObject({ invite: { ticked: ['3', '2'] } })
+    expect(window.location.pathname + window.location.search).toBe('/gatherings/5/invite')
+    expect(window.history.length).toBe(entries)
+    router.history.back()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+  })
+
+  it('leaves the limit of the browser on history writes to the router while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({})
+    stopClock()
+    renderInBrowser('/gatherings/5/invite')
+    const checkbox = await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
+    const write = vi.spyOn(History.prototype, 'replaceState')
+    onTestFinished(() => write.mockRestore())
+    for (let press = 0; press < 61; press += 1) fireEvent.click(checkbox)
+    expect(write).toHaveBeenCalledTimes(50)
+    expect(statusLine().textContent).toBe('1 of 3 active members selected')
+    vi.setSystemTime(Date.now() + 30_000)
+    fireEvent.click(checkbox)
+    expect(write).toHaveBeenCalledTimes(51)
+    expect(window.history.state).toMatchObject({ invite: { ticked: [] } })
+  })
+
+  it('counts no history write that the browser refused while the session storage refuses writes', async () => {
+    refuseSessionStorage()
+    handlers({})
+    stopClock()
+    renderInBrowser('/gatherings/5/invite')
+    const checkbox = await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
+    const write = vi.spyOn(History.prototype, 'replaceState').mockImplementation(() => {
+      throw new Error('refused')
+    })
+    onTestFinished(() => write.mockRestore())
+    for (let press = 0; press < 50; press += 1) fireEvent.click(checkbox)
+    write.mockRestore()
+    fireEvent.click(checkbox)
+    expect(window.history.state).toMatchObject({ invite: { ticked: ['3'] } })
+  })
+
+  it('keeps a tick removed beyond the limit on history writes once the organizer continues', async () => {
+    refuseSessionStorage()
+    handlers({})
+    stopClock()
+    const rendered = renderInBrowser('/gatherings/5/invite')
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    for (let press = 0; press < 50; press += 1) fireEvent.click(box(/Hannah Grünewald/))
+    expect(window.history.state).toMatchObject({ invite: { ticked: ['3', '2'] } })
+    await continueToCheck()
+    const { router } = reloadInBrowser(rendered)
+    await screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
+    await goBackToEntryOfChoice(router)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+    expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
   })
 
   it('says that no member is active whatever the search and the view are', async () => {

@@ -38,20 +38,20 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
       throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
     }
   },
+  remountDeps: ({ params }) => params,
   component: InvitePage,
 })
 
-/** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage. */
+/** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
   const { gatheringId } = Route.useParams()
   const id = Number(gatheringId)
-  const { step } = Route.useSearch()
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const { entry, choice, change } = useChoice(leaveCheck)
+  const { isCurrentPage, step, position, choice, change, keepBeforeCheck } = useChoice(leaveCheck)
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const gathering = useGetGathering(id)
   const members = useListMembers()
@@ -71,7 +71,7 @@ function InvitePage() {
   const invitationList = loadFailed ? undefined : dataOf(invitations.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
   const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
-  const ready = memberList && sectionList && invitationList && gatheringList
+  const ready = isCurrentPage && memberList && sectionList && invitationList && gatheringList
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
   const active = activeMembers(memberList ?? [])
@@ -101,6 +101,7 @@ function InvitePage() {
   }
 
   function toCheck() {
+    keepBeforeCheck()
     void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true }) })
   }
 
@@ -156,7 +157,7 @@ function InvitePage() {
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
           projects={projectList.filter((project) => project.activeLineUpCount > 0)}
           options={gatheringOptions(gatheringList, id)}
-          historyEntry={entry}
+          historyPosition={position}
           choice={choice}
           onChange={change}
           onContinue={toCheck}

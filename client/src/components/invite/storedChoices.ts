@@ -20,12 +20,13 @@ function readChoice(entry: string): Choice | undefined {
   }
 }
 
-function writeChoice(entry: string, choice: Choice) {
+function writeChoice(entry: string, choice: Choice): boolean {
   try {
     sessionStorage.removeItem(storagePrefix + entry)
     sessionStorage.setItem(storagePrefix + entry, JSON.stringify(choice))
+    return true
   } catch {
-    return
+    return false
   }
 }
 
@@ -34,10 +35,11 @@ export function storedChoice(entry: string): Choice | undefined {
   return choices.get(entry)
 }
 
-export function storeChoice(entry: string, choice: Choice) {
+export function storeChoice(entry: string, choice: Choice): boolean {
   choices.set(entry, choice)
-  writeChoice(entry, choice)
+  const written = writeChoice(entry, choice)
   for (const listener of listeners) listener()
+  return written
 }
 
 export function subscribeChoices(listener: () => void) {

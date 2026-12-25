@@ -41,7 +41,8 @@ The settings `organizer-mail`, `organizer-first-name` and `organizer-last-name` 
 |-|-|
 |Cookie `__Host-adunata_session`|The secret of the session of an organizer. Members who open a personal link get no cookie. When the public URL is on `localhost`, the cookie is called `adunata_session_` plus the port, such as `adunata_session_8081`.|
 |Local storage|The chosen language and, for organizers, view preferences such as the order of the gatherings and which groups are open|
-|Session storage|For organizers, a marker for each set of invitations to a project that they already sent|
+|Session storage|For organizers, a marker for each set of invitations to a project that they already sent and, for each selection of members to invite, the identifiers of the ticked members, the text of the search, which can be a name, and the view|
+|State of the entries in the browser history|For organizers, the same data of a selection of members to invite, as a step of the invitation started with it. When the browser refuses to write to the session storage, later changes go here too.|
 
 ### Network addresses
 
@@ -64,7 +65,7 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
 |Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
 |Local storage of the browser|Until the person clears it|
-|Session storage of the browser|Until the tab closes|
+|Session storage of the browser and state of the entries in its history|Until the tab closes. A browser that restores closed tabs or its last session can bring both back.|
 
 "Stop asking" and "Remove from the line-up" end the link of a member to a project. A record that ties the member to the project stays without a working link until the period of the project ends or somebody deletes the project or the member.
 

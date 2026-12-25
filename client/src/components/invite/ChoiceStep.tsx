@@ -32,7 +32,7 @@ type ChoiceStepProps = {
   sectionNames: Map<number, string>
   projects: ListedProject[]
   options: GatheringOption[]
-  historyEntry: string
+  historyPosition: number
   choice: Choice
   onChange: (update: (current: Choice) => Choice) => void
   onContinue: () => void
@@ -42,20 +42,23 @@ const announcePause = 500
 
 const noMembers = new Set<string>()
 
-export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyEntry, choice, onChange, onContinue }: ChoiceStepProps) {
+export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [applied, setApplied] = useState('')
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
   const [shownSelected, setShownSelected] = useState(choice.ticked)
-  const [shownEntry, setShownEntry] = useState(historyEntry)
-  if (shownEntry !== historyEntry) {
-    setShownEntry(historyEntry)
+  const [shownPosition, setShownPosition] = useState(historyPosition)
+  if (shownPosition !== historyPosition) {
+    setShownPosition(historyPosition)
     setShownSelected(choice.ticked)
+    clearNotices()
   }
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
+  const latestPosition = useRef(historyPosition)
+  const moves = useRef(0)
   const latestTicks = useRef(choice.ticked)
   const tickable = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
   const eligible = new Set([...tickable].filter((id) => !reinvitable.has(id)))
@@ -64,7 +67,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const latestUnpreselected = useRef(unpreselected)
   const ticked = choice.ticked.filter((id) => tickable.has(id))
   const term = choice.search.trim()
-  const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id))) : active
+  const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id)) && tickable.has(String(member.id))) : active
   const rows = inView.filter((member) => matchesName(member, choice.search))
   const emptyList = (active.length === 0 && 'invite-no-active') || (inView.length === 0 && 'invite-none-selected')
   const selection = term
@@ -74,6 +77,8 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
+    if (latestPosition.current !== historyPosition) moves.current += 1
+    latestPosition.current = historyPosition
     latestTicks.current = choice.ticked
     latestEligible.current = eligible
     latestUnpreselected.current = unpreselected
@@ -120,8 +125,9 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   }
 
   async function applyLoaded(memberIds: Promise<number[] | undefined>) {
+    const movesAtStart = moves.current
     const loaded = await memberIds.catch(() => undefined)
-    if (!mounted.current) return
+    if (!mounted.current || moves.current !== movesAtStart) return
     if (!loaded) {
       setApplied('')
       setPreselectionFailed(true)
