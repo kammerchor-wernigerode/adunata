@@ -128,10 +128,6 @@ impl CurrentSettings {
         }
     }
 
-    fn usable(&self, stored: StoredSettings) -> StoredSettings {
-        stored.with_last_values_for_invalid_ones(&self.known().stored)
-    }
-
     fn start_read(&self) -> u64 {
         self.started_reads.fetch_add(1, Ordering::SeqCst) + 1
     }
@@ -376,9 +372,14 @@ async fn store_all(
     sqlx::query("LOCK TABLE configuration.settings IN SHARE ROW EXCLUSIVE MODE")
         .execute(&mut *transaction)
         .await?;
-    let before = current.usable(read(&mut *transaction).await?);
+    let last = current.known().stored;
+    let before = read(&mut *transaction)
+        .await?
+        .with_last_values_for_invalid_ones(&last);
     store(&mut transaction, changes).await?;
-    let after = current.usable(read(&mut *transaction).await?);
+    let after = read(&mut *transaction)
+        .await?
+        .with_last_values_for_invalid_ones(&last);
     let unconfirmed: Vec<FieldError> = current
         .given
         .shortened_periods(&before, &after)
@@ -806,6 +807,30 @@ mod integration {
             instance.stored().await,
             [("retention.comment-days".to_owned(), "365".to_owned())]
         );
+    }
+
+    #[tokio::test]
+    async fn read_that_ends_during_a_save_does_not_look_like_a_shorter_period() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let key = "retention.comment-days";
+        set(&pool, "ensemble.name", Some("Old")).await;
+        set(&pool, key, Some("soon")).await;
+        let current = current(GivenSettings::default(), &[(key, "365")]);
+        let mut other = pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM configuration.settings WHERE name = 'ensemble.name' FOR UPDATE")
+            .execute(&mut *other)
+            .await
+            .unwrap();
+        let changes = Changes::from([("ensemble.name".to_owned(), Some("New".to_owned()))]);
+        let confirmed = BTreeSet::new();
+        let (saved, ()) = tokio::join!(store_all(&current, &pool, &changes, &confirmed), async {
+            until_requests_wait(&pool, 1).await;
+            let shorter = StoredSettings::new(vec![(key.to_owned(), "90".to_owned())]);
+            current.keep(current.start_read(), shorter);
+            other.commit().await.unwrap();
+        });
+        assert!(saved.unwrap().is_ok());
     }
 
     #[tokio::test]
