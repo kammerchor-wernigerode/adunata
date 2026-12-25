@@ -250,8 +250,17 @@ pkgs.testers.runNixOSTest {
     with subtest("Module without configuration file and ensemble name"):
         unit = json.loads(${builtins.toJSON (builtins.toJSON unitWithoutOptionalSettings)})
         assert "ADNT_HTTP_PUBLIC_URL" in unit["variables"], unit
-        assert not {"ADNT_CONFIG_FILE", "ADNT_ENSEMBLE_NAME"} & set(unit["variables"]), unit
-        assert not {"ADNT_RETENTION_COMMENT_DAYS", "ADNT_RETENTION_RESPONSE_DAYS"} & set(unit["variables"]), "the default retention periods win over the configuration file"
+        assert "ADNT_CONFIG_FILE" not in unit["variables"], unit
+        locked = {
+            "ADNT_CONTACT_MAIL",
+            "ADNT_ENSEMBLE_NAME",
+            "ADNT_LEGAL_IMPRINT_URL",
+            "ADNT_LEGAL_PRIVACY_URL",
+            "ADNT_LOCALIZATION_DEFAULT_LANGUAGE",
+            "ADNT_RETENTION_COMMENT_DAYS",
+            "ADNT_RETENTION_RESPONSE_DAYS",
+        } & set(unit["variables"])
+        assert not locked, f"the module locks settings that nobody set: {locked}"
         assert unit["credentials"] == [], unit
 
     with subtest("Module refuses an empty option next to a configuration file"):

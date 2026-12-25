@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import type { Member, Section } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { chipOnPage } from '@/components/ui/radio-group-chip'
+import { chipOnPage, wrappingChip } from '@/components/ui/radio-group-chip'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
@@ -12,9 +12,6 @@ import { countMembers, type SectionFilter } from '@/lib/sectionFilter'
 
 /** The width in rem from which the group of sections stands open with its label beside the chips. */
 const wide = 48
-
-/** Lets a chip with a long label wrap inside the group instead of widening the page. */
-const wrappingChip = 'max-w-full text-left wrap-anywhere'
 
 type SectionFiltersProps = {
   members: Member[]

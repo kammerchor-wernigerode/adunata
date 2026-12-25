@@ -648,6 +648,71 @@ member-delete-title = Delete { $name }?
 member-delete-consequence = This also removes all invitations, responses and waiting mail of { $name }.
 member-cancel = Cancel
 
+settings-title = Settings
+settings-all = All settings
+settings-lists = Lists of the ensemble
+settings-rules = Details and rules
+settings-server = Server
+settings-edit = Edit
+settings-edit-table = Edit { $table }
+settings-table-ensemble = Ensemble
+settings-table-contact = Contact
+settings-table-legal = Legal
+settings-table-localization = Language and time
+settings-table-retention = Retention periods
+settings-table-http = Web address
+settings-table-mail = Mails
+settings-table-smtp = Mail server
+settings-delete-comments = Delete comments
+settings-delete-responses = Delete responses
+settings-period = { $days ->
+        [one] after 1 day
+       *[other] after { $days } days
+    }
+settings-period-never = never
+settings-not-set = Not set
+settings-ensemble-name = Name of the ensemble
+settings-contact-mail = Contact mail address
+settings-contact-mail-hint = Answers to mails go to this address. Use a mailbox that only organizers read. The address itself is public.
+settings-privacy-url = Address of the privacy notice
+settings-imprint-url = Address of the imprint
+settings-default-language = Default language
+settings-default-value = Default
+settings-default-language-hint = It applies to organizers that the operator newly creates. All other members keep their language.
+settings-period-start = The period starts after the last day of a gathering.
+settings-comment-days = Days until comments are deleted
+settings-comments-never = Never delete comments
+settings-comments-never-hint = Deleting a response always deletes its comment too.
+settings-response-days = Days until responses are deleted
+settings-responses-never = Never delete responses
+settings-default = Without a value: { $value }.
+settings-default-days = { $days ->
+        [one] Without a value: 1 day.
+       *[other] Without a value: { $days } days.
+    }
+settings-locked = The operator set this value.
+settings-server-locked = The operator sets these values.
+settings-lock = { $name }. { $explanation }
+settings-public-url = Public address
+settings-time-zone = Time zone
+settings-mail-sender = Sender
+settings-mail-attempts = Attempts per mail
+settings-smtp-host = Host
+settings-smtp-port = Port
+settings-smtp-encryption = Encryption
+settings-smtp-encryption-none = None
+settings-smtp-username = User name
+settings-smtp-password = Password
+settings-password-set = A password is set.
+settings-question-title = Delete data earlier?
+settings-question-comments = Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.
+settings-question-responses = Adunata then deletes invitations, responses and comments of past gatherings earlier, and also line-ups, links and mails of past projects. Deleted data does not come back.
+settings-question-changed = The period has changed in the meantime.
+error-setting-locked = The operator has set this value. It cannot be changed here.
+error-setting-mail = Enter an address such as orga@example.org, without umlauts or accents before the at sign.
+error-setting-url = Enter a full address that starts with https:// or http://.
+error-setting-days = Enter a whole number from 0 to 4294967295.
+
 sections-title = Sections
 sections-add = Add section
 sections-hint = This order applies wherever Adunata shows sections.

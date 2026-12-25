@@ -3,6 +3,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { setNonce } from 'get-nonce'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { TooltipProvider } from './components/ui/tooltip'
 import './index.css'
 import { LocalizationProvider } from './l10n/LocalizationProvider'
 import { createQueryClient } from './lib/queryClient'
@@ -21,7 +22,9 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <LocalizationProvider>
-        <RouterProvider router={router} />
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
       </LocalizationProvider>
     </QueryClientProvider>
   </StrictMode>,

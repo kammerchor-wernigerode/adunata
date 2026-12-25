@@ -1,23 +1,22 @@
 use access_adapters::SignInLimiter;
 use axum::Router;
 use axum::extract::FromRef;
-use axum::middleware::from_fn;
+use axum::middleware::{from_fn, from_fn_with_state};
 use sqlx::PgPool;
 use utoipa::OpenApi;
 use utoipa::openapi::OpenApi as Document;
 use utoipa_axum::router::OpenApiRouter;
 
-use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
+use crate::configuration::{InstanceTimeZone, Network, PublicUrl};
 use crate::participation::Settings;
-use crate::{actions, health, legal, localization, serving};
+use crate::settings::CurrentSettings;
+use crate::{actions, health, legal, localization, serving, settings};
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
     pub public_url: PublicUrl,
-    pub legal_links: LegalLinks,
-    pub contact_mail: Option<lettre::Address>,
-    pub ensemble_name: Option<String>,
+    pub current: CurrentSettings,
     pub trusted_proxies: Vec<Network>,
     pub sign_in_limiter: SignInLimiter,
     pub time_zone: InstanceTimeZone,
@@ -32,13 +31,11 @@ impl FromRef<AppState> for roster_adapters::Database {
 
 impl AppState {
     pub fn participation(&self) -> Settings {
-        Settings {
-            time_zone: self.time_zone.clone(),
-            public_url: self.public_url.clone(),
-            legal_links: self.legal_links.clone(),
-            contact_mail: self.contact_mail.clone(),
-            ensemble_name: self.ensemble_name.clone(),
-        }
+        Settings::new(
+            self.time_zone.clone(),
+            self.public_url.clone(),
+            self.current.last(),
+        )
     }
 }
 
@@ -46,22 +43,38 @@ impl AppState {
 #[openapi(info(title = "Adunata"))]
 struct ApiDoc;
 
-fn routes() -> OpenApiRouter<AppState> {
-    OpenApiRouter::with_openapi(ApiDoc::openapi())
+fn routes_without_settings() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
         .merge(health::router())
         .merge(localization::router())
+}
+
+fn routes_with_settings() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
         .merge(legal::router())
+        .merge(settings::router())
         .merge(access_adapters::router())
         .merge(planning_adapters::router())
         .merge(participation_adapters::router())
         .merge(roster_adapters::router())
 }
 
+fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .merge(routes_without_settings())
+        .merge(routes_with_settings())
+}
+
 pub fn router(state: AppState) -> Router {
     let public_url = state.public_url.clone();
-    let api = routes()
+    let with_settings = routes_with_settings()
         .split_for_parts()
         .0
+        .route_layer(from_fn_with_state(state.clone(), settings::refresh));
+    let api = routes_without_settings()
+        .split_for_parts()
+        .0
+        .merge(with_settings)
         .layer(from_fn(actions::log_action))
         .with_state(state);
     serving::without_caching(access_adapters::with_origin_check(api, public_url.origin()))
@@ -77,8 +90,9 @@ pub mod testing {
     use time::{Date, Duration};
 
     use super::AppState;
-    use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
+    use crate::configuration::{GivenSettings, InstanceTimeZone, LegalLinks, Network, PublicUrl};
     use crate::participation::Settings;
+    use crate::settings::testing::current;
     use access_adapters::SignInLimiter;
 
     pub const PUBLIC_URL: &str = "https://adunata.example.org";
@@ -87,9 +101,7 @@ pub mod testing {
         AppState {
             pool,
             public_url: PublicUrl::parse(PUBLIC_URL).expect("test URL must be valid"),
-            legal_links: LegalLinks::default(),
-            contact_mail: None,
-            ensemble_name: None,
+            current: current(GivenSettings::default(), &[]),
             trusted_proxies: vec![Network::parse("127.0.0.1/32").expect("loopback is a network")],
             sign_in_limiter: SignInLimiter::default(),
             time_zone: time_zone(),

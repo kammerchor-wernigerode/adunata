@@ -112,7 +112,7 @@ mod tests {
     use time::Date;
 
     use super::testing;
-    use crate::api::{self, AppState};
+    use crate::api;
     use crate::configuration::LegalLinks;
     use crate::participation::Settings;
     use crate::{delivery, localization};
@@ -1290,10 +1290,13 @@ mod tests {
                 ("cancellation", Value::Null),
             ];
             for (action, body) in requests {
-                let state = AppState {
-                    ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-                    ..api::testing::state(pool.clone())
-                };
+                crate::settings::testing::set(
+                    &pool,
+                    "ensemble.name",
+                    Some("Vocal Ensemble Lindenhall"),
+                )
+                .await;
+                let state = api::testing::state(pool.clone());
                 let path = format!("/api/gatherings/{weekend}/{action}");
                 let (status, _) = send(state, &cookie, "POST", &path, &body).await;
                 assert!(status.is_success(), "{action}: {status}");

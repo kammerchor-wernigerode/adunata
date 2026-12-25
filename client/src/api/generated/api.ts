@@ -32,6 +32,7 @@ import type {
   GatheringLineUpMember,
   GatheringList,
   Health,
+  InstanceSettings,
   Invitation,
   InvitationPage,
   InvitationRequest,
@@ -59,6 +60,7 @@ import type {
   ResponseValues,
   Section,
   SectionChange,
+  SettingChanges,
   SignInRequest,
   SignedInOrganizer,
   ValidationErrors
@@ -6450,6 +6452,226 @@ export const useSignIn = <TError = void,
         TContext
       > => {
       return useMutation(getSignInMutationOptions(options), queryClient);
+    }
+
+export type readSettingsResponse200 = {
+  data: InstanceSettings
+  status: 200
+}
+
+export type readSettingsResponse401 = {
+  data: void
+  status: 401
+}
+
+export type readSettingsResponseSuccess = (readSettingsResponse200) & {
+  headers: Headers;
+};
+export type readSettingsResponseError = (readSettingsResponse401) & {
+  headers: Headers;
+};
+
+export type readSettingsResponse = (readSettingsResponseSuccess | readSettingsResponseError)
+
+export const getReadSettingsUrl = () => {
+
+
+
+
+  return `/api/settings`
+}
+
+export const readSettings = async ( options?: RequestInit): Promise<readSettingsResponse> => {
+
+  const res = await fetch(getReadSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: readSettingsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as readSettingsResponse
+}
+
+
+
+
+
+export const getReadSettingsQueryKey = () => {
+    const queryKey = [
+    `/api/settings`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof readSettings>>, void>;
+    }
+
+
+export const getReadSettingsQueryOptions = <TData = Awaited<ReturnType<typeof readSettings>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReadSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof readSettings>>> = ({ signal }) => readSettings({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
+}
+
+export type ReadSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof readSettings>>>
+export type ReadSettingsQueryError = void
+
+
+export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readSettings>>,
+          TError,
+          Awaited<ReturnType<typeof readSettings>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
+export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readSettings>>,
+          TError,
+          Awaited<ReturnType<typeof readSettings>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
+export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
+export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> } {
+
+  const queryOptions = getReadSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type changeSettingsResponse200 = {
+  data: InstanceSettings
+  status: 200
+}
+
+export type changeSettingsResponse401 = {
+  data: void
+  status: 401
+}
+
+export type changeSettingsResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type changeSettingsResponseSuccess = (changeSettingsResponse200) & {
+  headers: Headers;
+};
+export type changeSettingsResponseError = (changeSettingsResponse401 | changeSettingsResponse422) & {
+  headers: Headers;
+};
+
+export type changeSettingsResponse = (changeSettingsResponseSuccess | changeSettingsResponseError)
+
+export const getChangeSettingsUrl = () => {
+
+
+
+
+  return `/api/settings`
+}
+
+export const changeSettings = async (settingChanges: SettingChanges, options?: RequestInit): Promise<changeSettingsResponse> => {
+
+  const res = await fetch(getChangeSettingsUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(settingChanges)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: changeSettingsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as changeSettingsResponse
+}
+
+
+
+
+
+export const getChangeSettingsMutationKey = () => ['changeSettings'] as const;
+
+export const getChangeSettingsMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSettings>>, TError,ChangeSettingsMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof changeSettings>>, TError,ChangeSettingsMutationVariables, TContext> => {
+
+const mutationKey = getChangeSettingsMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeSettings>>, ChangeSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeSettings(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof changeSettings>>>
+    export type ChangeSettingsMutationBody = SettingChanges
+    export type ChangeSettingsMutationError = void | ValidationErrors
+    export type ChangeSettingsMutationVariables = {data: SettingChanges}
+
+    export const useChangeSettings = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSettings>>, TError,ChangeSettingsMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeSettings>>,
+        TError,
+        ChangeSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeSettingsMutationOptions(options), queryClient);
     }
 
 export type requestSignInResponse202 = {

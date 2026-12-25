@@ -20,6 +20,28 @@ const DEFAULT_RETENTION_RESPONSE_DAYS: &str = "365";
 const FIRST_ORGANIZER_MAIL: &str = "ADNT_BOOTSTRAP_ORGANIZER_MAIL";
 const MAIL_CONFINE: &str = "ADNT_MAIL_CONFINE";
 const MAIL_CONFINE_TO: &str = "ADNT_MAIL_CONFINE_TO";
+const ENSEMBLE_NAME: &str = "ADNT_ENSEMBLE_NAME";
+const DATABASE_URL: &str = "database.url";
+const PASSWORD_SET: &str = "set";
+const PASSWORD_NOT_SET: &str = "not set";
+const MASK: &str = "***";
+const MAX_ENSEMBLE_NAME_LENGTH: usize = 60;
+const MAX_WEB_ADDRESS_LENGTH: usize = 2000;
+const MAX_PERIOD_LENGTH: usize = 10;
+const PERIOD_FORMAT: &str =
+    "never or a whole number of days from 0 to 4294967295 with at most 10 digits";
+
+pub const CHANGEABLE: [&str; 7] = [
+    "ensemble.name",
+    "contact.mail",
+    "legal.privacy-url",
+    "legal.imprint-url",
+    "localization.default-language",
+    "retention.comment-days",
+    "retention.response-days",
+];
+
+const RETENTION_PERIODS: [&str; 2] = ["retention.comment-days", "retention.response-days"];
 
 pub struct Configuration {
     pub listen_address: SocketAddr,
@@ -28,15 +50,279 @@ pub struct Configuration {
     pub smtp: Smtp,
     pub mail_sender: Mailbox,
     pub mail_max_attempts: u32,
-    pub default_language: String,
     pub time_zone: InstanceTimeZone,
     pub trusted_proxies: Vec<Network>,
+    pub first_organizer: Option<FirstOrganizer>,
+    pub mail_confinement: MailConfinement,
+    pub given: GivenSettings,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Changeable {
+    pub default_language: String,
     pub retention: Retention,
     pub legal_links: LegalLinks,
     pub contact_mail: Option<lettre::Address>,
     pub ensemble_name: Option<String>,
-    pub first_organizer: Option<FirstOrganizer>,
-    pub mail_confinement: MailConfinement,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Environment,
+    ConfigurationFile,
+    LocalSettingsFile,
+    SharedSettingsFile,
+    Database,
+    Default,
+}
+
+const ORIGINS_OF_THE_OPERATOR: [Origin; 4] = [
+    Origin::Environment,
+    Origin::ConfigurationFile,
+    Origin::LocalSettingsFile,
+    Origin::SharedSettingsFile,
+];
+
+impl fmt::Display for Origin {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Environment => "environment",
+            Self::ConfigurationFile => "configuration file",
+            Self::LocalSettingsFile => ".env.local",
+            Self::SharedSettingsFile => ".env",
+            Self::Database => "database",
+            Self::Default => "default",
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Applying {
+    pub value: Option<String>,
+    pub origin: Origin,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StoredSettings(HashMap<String, String>);
+
+impl StoredSettings {
+    pub fn new(rows: Vec<(String, String)>) -> Self {
+        Self(
+            rows.into_iter()
+                .filter_map(|(key, value)| {
+                    let value = significant(&variable_of(&key), value)?;
+                    Some((key, value))
+                })
+                .collect(),
+        )
+    }
+
+    pub fn with_last_values_for_invalid_ones(self, last: &Self) -> Self {
+        let usable = self.0.into_iter().filter_map(|(key, value)| {
+            let value = match checked(&key, &value) {
+                Ok(_) => value,
+                Err(_) => last.0.get(&key)?.clone(),
+            };
+            Some((key, value))
+        });
+        Self(usable.collect())
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct GivenSettings(HashMap<String, Applying>);
+
+impl GivenSettings {
+    fn from_sources(sources: &[Source]) -> Self {
+        let mut given = HashMap::new();
+        for key in setting_keys() {
+            let variable = variable_of(&key);
+            let first = sources
+                .iter()
+                .zip(ORIGINS_OF_THE_OPERATOR)
+                .find_map(|(source, origin)| Some((value_in(source, &variable)?, origin)));
+            if let Some((value, origin)) = first {
+                let value = if key == DATABASE_URL {
+                    without_password(&value)
+                } else {
+                    value
+                };
+                let value = Some(value);
+                given.insert(key, Applying { value, origin });
+            }
+        }
+        Self(given)
+    }
+
+    fn describe_password(&mut self, table: &str, sources: &[Source], is_set: bool) {
+        let plain = variable_name(table, "password");
+        let file = variable_name(table, "password-file");
+        let origin = sources
+            .iter()
+            .zip(ORIGINS_OF_THE_OPERATOR)
+            .find(|(source, _)| source(&plain).is_some() || source(&file).is_some())
+            .map_or(Origin::Default, |(_, origin)| origin);
+        let value = if is_set {
+            PASSWORD_SET
+        } else {
+            PASSWORD_NOT_SET
+        };
+        self.0.insert(
+            format!("{table}.password"),
+            Applying {
+                value: Some(value.to_owned()),
+                origin,
+            },
+        );
+    }
+
+    pub fn has_mail_password(&self) -> bool {
+        self.0
+            .get("smtp.password")
+            .is_some_and(|password| password.value.as_deref() == Some(PASSWORD_SET))
+    }
+
+    pub fn locks(&self, key: &str) -> bool {
+        self.0.contains_key(key)
+    }
+
+    pub fn applying(&self, key: &str, stored: &StoredSettings) -> Applying {
+        if let Some(given) = self.0.get(key) {
+            return given.clone();
+        }
+        match stored.0.get(key) {
+            Some(value) => Applying {
+                value: Some(value.clone()),
+                origin: Origin::Database,
+            },
+            None => Applying {
+                value: default_of(key).map(str::to_owned),
+                origin: Origin::Default,
+            },
+        }
+    }
+
+    pub fn shortened_periods(
+        &self,
+        before: &StoredSettings,
+        after: &StoredSettings,
+    ) -> Vec<&'static str> {
+        let period = |key, stored| {
+            self.applying(key, stored)
+                .value
+                .as_deref()
+                .and_then(RetentionPeriod::parse)
+        };
+        RETENTION_PERIODS
+            .into_iter()
+            .filter(|key| period(key, after) < period(key, before))
+            .collect()
+    }
+
+    pub fn changeable(&self, stored: &StoredSettings) -> Result<Changeable, Vec<Problem>> {
+        let variable = |name: &str| {
+            let key = CHANGEABLE.iter().find(|key| variable_of(key) == name)?;
+            self.applying(key, stored).value
+        };
+        let mut problems = Vec::new();
+        match Changeable::load(&mut problems, &variable) {
+            Some(changeable) if problems.is_empty() => Ok(changeable),
+            _ => Err(problems.into_iter().map(Problem::in_the_database).collect()),
+        }
+    }
+}
+
+pub fn checked(key: &str, value: &str) -> Result<Option<String>, &'static str> {
+    let Some(value) =
+        significant(&variable_of(key), value.to_owned()).filter(|value| !value.is_empty())
+    else {
+        return Ok(None);
+    };
+    let stored = StoredSettings(HashMap::from([(key.to_owned(), value.clone())]));
+    let problems = GivenSettings::default().changeable(&stored).err();
+    match problems.as_deref() {
+        None if is_link(key) => Ok(Some(without_outer_spaces(&value).to_owned())),
+        None => Ok(Some(value)),
+        Some([Problem::InvalidInDatabase { expected, .. }, ..]) => Err(expected),
+        Some(_) => Err("a valid value"),
+    }
+}
+
+pub fn max_length_of(key: &str) -> Option<usize> {
+    match key {
+        "ensemble.name" => Some(MAX_ENSEMBLE_NAME_LENGTH),
+        _ if is_link(key) => Some(MAX_WEB_ADDRESS_LENGTH),
+        _ => None,
+    }
+}
+
+fn is_link(key: &str) -> bool {
+    matches!(key, "legal.privacy-url" | "legal.imprint-url")
+}
+
+fn without_outer_spaces(address: &str) -> &str {
+    address.trim_matches(|c: char| c.is_whitespace() && !c.is_control())
+}
+
+pub fn setting_keys() -> Vec<String> {
+    SETTINGS
+        .iter()
+        .map(|(table, key)| format!("{table}.{key}"))
+        .collect()
+}
+
+fn variable_of(key: &str) -> String {
+    let (table, key) = key.split_once('.').unwrap_or_default();
+    variable_name(table, key)
+}
+
+pub fn default_of(key: &str) -> Option<&'static str> {
+    match key {
+        "http.listen-address" => Some(DEFAULT_LISTEN_ADDRESS),
+        "http.trusted-proxies" => Some(DEFAULT_TRUSTED_PROXIES),
+        "smtp.port" => Some(DEFAULT_SMTP_PORT),
+        "smtp.encryption" => Some(DEFAULT_SMTP_ENCRYPTION),
+        "mail.max-attempts" => Some(DEFAULT_MAIL_MAX_ATTEMPTS),
+        "localization.default-language" => Some(DEFAULT_LANGUAGE),
+        "retention.comment-days" => Some(DEFAULT_RETENTION_COMMENT_DAYS),
+        "retention.response-days" => Some(DEFAULT_RETENTION_RESPONSE_DAYS),
+        _ => None,
+    }
+}
+
+fn value_in(source: Source, variable: &str) -> Option<String> {
+    significant(variable, source(variable)?)
+}
+
+fn significant(variable: &str, value: String) -> Option<String> {
+    if variable != ENSEMBLE_NAME {
+        return Some(value);
+    }
+    let name = value.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+fn without_password(database_url: &str) -> String {
+    let Ok(mut url) = url::Url::parse(database_url) else {
+        return MASK.to_owned();
+    };
+    if url.password().is_some() && url.set_password(Some(MASK)).is_err() {
+        return MASK.to_owned();
+    }
+    let query = url.query().map(|query| {
+        query
+            .split('&')
+            .map(
+                |pair| match url::form_urlencoded::parse(pair.as_bytes()).next() {
+                    Some((name, _)) if name == "password" => format!("password={MASK}"),
+                    _ => pair.to_owned(),
+                },
+            )
+            .collect::<Vec<_>>()
+            .join("&")
+    });
+    url.set_query(query.as_deref());
+    url.into()
 }
 
 /// The confinement settings that are present, and the redirect address while confinement is on.
@@ -53,7 +339,7 @@ pub struct Retention {
     pub responses: RetentionPeriod,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RetentionPeriod {
     Days(u32),
     Never,
@@ -63,6 +349,9 @@ impl RetentionPeriod {
     fn parse(value: &str) -> Option<Self> {
         if value == "never" {
             return Some(Self::Never);
+        }
+        if value.len() > MAX_PERIOD_LENGTH {
+            return None;
         }
         value.parse().ok().map(Self::Days)
     }
@@ -243,6 +532,10 @@ pub enum Problem {
         setting: &'static str,
         expected: &'static str,
     },
+    InvalidInDatabase {
+        key: String,
+        expected: &'static str,
+    },
     TooLong {
         setting: &'static str,
         limit: usize,
@@ -291,12 +584,31 @@ pub enum Problem {
     },
 }
 
+impl Problem {
+    fn in_the_database(self) -> Self {
+        let Self::Malformed { setting, expected } = self else {
+            return self;
+        };
+        let key = CHANGEABLE
+            .into_iter()
+            .find(|key| variable_of(key) == setting)
+            .unwrap_or(setting);
+        Self::InvalidInDatabase {
+            key: key.to_owned(),
+            expected,
+        }
+    }
+}
+
 impl fmt::Display for Problem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing { setting } => write!(formatter, "{setting} is required but not set"),
             Self::Malformed { setting, expected } => {
                 write!(formatter, "{setting} must be {expected}")
+            }
+            Self::InvalidInDatabase { key, expected } => {
+                write!(formatter, "{key} in the database must be {expected}")
             }
             Self::TooLong { setting, limit } => {
                 write!(formatter, "{setting} must have at most {limit} characters")
@@ -589,7 +901,7 @@ impl Configuration {
 
     /// Takes each setting from the first source that sets it.
     pub fn load(sources: &[Source]) -> Result<Self, Vec<Problem>> {
-        let first = |name: &str| sources.iter().find_map(|source| source(name));
+        let first = |name: &str| sources.iter().find_map(|source| value_in(source, name));
         let variable: Source = &first;
         let mut problems = Vec::new();
         let listen_address = parse(
@@ -608,7 +920,13 @@ impl Configuration {
             variable("ADNT_HTTP_PUBLIC_URL").as_deref(),
             parse_public_url,
         );
-        let database = load_database(&mut problems, sources, variable);
+        let database = load_database(&mut problems, variable);
+        let database_password = secret(
+            &mut problems,
+            "ADNT_DATABASE_PASSWORD",
+            "ADNT_DATABASE_PASSWORD_FILE",
+            sources,
+        );
         let smtp = load_smtp(&mut problems, sources, variable);
         let mail_sender = parse(
             &mut problems,
@@ -618,30 +936,9 @@ impl Configuration {
             |value| value.parse::<Mailbox>().ok(),
         );
         let mail_max_attempts = load_mail_max_attempts(&mut problems, variable);
-        let default_language = parse(
-            &mut problems,
-            "ADNT_LOCALIZATION_DEFAULT_LANGUAGE",
-            "a supported language: de or en",
-            Some(
-                with_default(
-                    variable,
-                    "ADNT_LOCALIZATION_DEFAULT_LANGUAGE",
-                    DEFAULT_LANGUAGE,
-                )
-                .as_str(),
-            ),
-            |value| crate::localization::is_supported(value).then(|| value.to_owned()),
-        );
-
         let time_zone = load_time_zone(&mut problems, variable);
         let trusted_proxies = load_trusted_proxies(&mut problems, variable);
-        let retention = load_retention(&mut problems, variable);
-        let legal_links = LegalLinks {
-            privacy: optional_link(&mut problems, "ADNT_LEGAL_PRIVACY_URL", variable),
-            imprint: optional_link(&mut problems, "ADNT_LEGAL_IMPRINT_URL", variable),
-        };
-        let contact_mail = load_contact_mail(&mut problems, variable);
-        let ensemble_name = load_ensemble_name(&mut problems, variable);
+        let changeable = Changeable::load(&mut problems, variable);
         let first_organizer = load_first_organizer(&mut problems, variable);
         let mail_confinement = load_mail_confinement(&mut problems, variable);
 
@@ -652,10 +949,9 @@ impl Configuration {
             smtp,
             mail_sender,
             mail_max_attempts,
-            default_language,
             time_zone,
             trusted_proxies,
-            retention,
+            changeable,
         ) {
             (
                 Some(listen_address),
@@ -664,42 +960,79 @@ impl Configuration {
                 Some(smtp),
                 Some(mail_sender),
                 Some(mail_max_attempts),
-                Some(default_language),
                 Some(time_zone),
                 Some(trusted_proxies),
-                Some(retention),
-            ) if problems.is_empty() => Ok(Self {
-                listen_address,
-                public_url,
-                database,
-                smtp,
-                mail_sender,
-                mail_max_attempts,
-                default_language,
-                time_zone,
-                trusted_proxies,
-                retention,
-                legal_links,
-                contact_mail,
-                ensemble_name,
-                first_organizer,
-                mail_confinement,
-            }),
+                Some(_),
+            ) if problems.is_empty() => {
+                let mut given = GivenSettings::from_sources(sources);
+                given.describe_password("database", sources, database_password.is_some());
+                given.describe_password("smtp", sources, smtp.password.is_some());
+                let database = match database_password {
+                    Some(password) => database.password(&password),
+                    None => database,
+                };
+                Ok(Self {
+                    listen_address,
+                    public_url,
+                    database,
+                    smtp,
+                    mail_sender,
+                    mail_max_attempts,
+                    time_zone,
+                    trusted_proxies,
+                    first_organizer,
+                    mail_confinement,
+                    given,
+                })
+            }
             _ => Err(problems),
         }
     }
 }
 
-fn load_database(
-    problems: &mut Vec<Problem>,
-    sources: &[Source],
-    variable: Source,
-) -> Option<PgConnectOptions> {
+impl Changeable {
+    fn load(problems: &mut Vec<Problem>, variable: Source) -> Option<Self> {
+        let default_language = load_default_language(problems, variable);
+        let retention = load_retention(problems, variable);
+        let legal_links = LegalLinks {
+            privacy: optional_link(problems, "ADNT_LEGAL_PRIVACY_URL", variable),
+            imprint: optional_link(problems, "ADNT_LEGAL_IMPRINT_URL", variable),
+        };
+        let contact_mail = load_contact_mail(problems, variable);
+        let ensemble_name = load_ensemble_name(problems, variable);
+        Some(Self {
+            default_language: default_language?,
+            retention: retention?,
+            legal_links,
+            contact_mail,
+            ensemble_name,
+        })
+    }
+}
+
+fn load_default_language(problems: &mut Vec<Problem>, variable: Source) -> Option<String> {
+    parse(
+        problems,
+        "ADNT_LOCALIZATION_DEFAULT_LANGUAGE",
+        "a supported language: de or en",
+        Some(
+            with_default(
+                variable,
+                "ADNT_LOCALIZATION_DEFAULT_LANGUAGE",
+                DEFAULT_LANGUAGE,
+            )
+            .as_str(),
+        ),
+        |value| crate::localization::is_supported(value).then(|| value.to_owned()),
+    )
+}
+
+fn load_database(problems: &mut Vec<Problem>, variable: Source) -> Option<PgConnectOptions> {
     let url = variable("ADNT_DATABASE_URL");
     let parameters_accepted = url
         .as_deref()
         .is_none_or(|url| accepts_database_parameters(problems, url));
-    let database = if parameters_accepted {
+    if parameters_accepted {
         parse(
             problems,
             "ADNT_DATABASE_URL",
@@ -709,16 +1042,6 @@ fn load_database(
         )
     } else {
         None
-    };
-    let password = secret(
-        problems,
-        "ADNT_DATABASE_PASSWORD",
-        "ADNT_DATABASE_PASSWORD_FILE",
-        sources,
-    );
-    match password {
-        Some(password) => database.map(|database| database.password(&password)),
-        None => database,
     }
 }
 
@@ -894,7 +1217,7 @@ fn load_retention(problems: &mut Vec<Problem>, variable: Source) -> Option<Reten
         parse(
             problems,
             setting,
-            "a whole number of days or never",
+            PERIOD_FORMAT,
             Some(with_default(variable, setting, default).as_str()),
             RetentionPeriod::parse,
         )
@@ -922,9 +1245,13 @@ fn optional_link(
     parse(
         problems,
         setting,
-        "an absolute HTTP or HTTPS URL such as https://example.org/privacy",
+        "an absolute HTTP or HTTPS URL of at most 2000 characters such as https://example.org/privacy",
         Some(&value),
-        |value| is_web_address(value).then(|| value.to_owned()),
+        |value| {
+            let address = without_outer_spaces(value);
+            (address.chars().count() <= MAX_WEB_ADDRESS_LENGTH && is_web_address(address))
+                .then(|| address.replace(' ', "%20"))
+        },
     )
 }
 
@@ -956,27 +1283,25 @@ pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
 }
 
 fn load_ensemble_name(problems: &mut Vec<Problem>, variable: Source) -> Option<String> {
-    let value = variable("ADNT_ENSEMBLE_NAME")?;
-    let name = value.trim();
-    if name.is_empty() {
-        return None;
-    }
+    let name = variable(ENSEMBLE_NAME)?;
     parse(
         problems,
-        "ADNT_ENSEMBLE_NAME",
+        ENSEMBLE_NAME,
         "a name of at most 60 characters without control characters",
-        Some(name),
+        Some(&name),
         |name| {
-            (name.chars().count() <= 60 && !name.chars().any(char::is_control))
-                .then(|| name.to_owned())
+            (name.chars().count() <= MAX_ENSEMBLE_NAME_LENGTH
+                && !name.chars().any(char::is_control))
+            .then(|| name.to_owned())
         },
     )
 }
 
 fn is_web_address(value: &str) -> bool {
-    value
-        .parse::<Uri>()
-        .is_ok_and(|uri| matches!(uri.scheme_str(), Some("http" | "https")) && uri.host().is_some())
+    let names_the_web = value.split_once("://").is_some_and(|(scheme, _)| {
+        scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+    });
+    names_the_web && !value.chars().any(char::is_control) && url::Url::parse(value).is_ok()
 }
 
 fn load_first_organizer(problems: &mut Vec<Problem>, variable: Source) -> Option<FirstOrganizer> {
@@ -1226,11 +1551,10 @@ fn parse_public_url(value: &str) -> Option<PublicUrl> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod testing {
     use super::*;
-    use std::collections::HashMap;
 
-    fn required() -> HashMap<&'static str, String> {
+    pub fn required() -> HashMap<&'static str, String> {
         HashMap::from([
             (
                 "ADNT_HTTP_PUBLIC_URL",
@@ -1249,6 +1573,29 @@ mod tests {
         ])
     }
 
+    pub fn configuration(settings: &[(&str, &str)], database: PgConnectOptions) -> Configuration {
+        let environment = |name: &str| {
+            settings
+                .iter()
+                .find(|(variable, _)| *variable == name)
+                .map(|(_, value)| (*value).to_owned())
+                .or_else(|| required().remove(name))
+        };
+        let configuration =
+            Configuration::load(&[&environment]).expect("test settings must be valid");
+        Configuration {
+            database,
+            ..configuration
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::required;
+    use super::*;
+    use std::collections::HashMap;
+
     fn load(variables: &HashMap<&'static str, String>) -> Result<Configuration, Vec<Problem>> {
         Configuration::load(&[&|name| variables.get(name).cloned()])
     }
@@ -1260,6 +1607,13 @@ mod tests {
         Configuration::load(&[&|name| first.get(name).cloned(), &|name| {
             second.get(name).cloned()
         }])
+    }
+
+    fn changeable(configuration: &Configuration) -> Changeable {
+        configuration
+            .given
+            .changeable(&StoredSettings::default())
+            .expect("settings of the operator were checked")
     }
 
     fn database_debug(configuration: &Configuration) -> String {
@@ -1310,6 +1664,153 @@ mod tests {
         let names = derived_names();
         let unique: std::collections::BTreeSet<&String> = names.iter().collect();
         assert_eq!(unique.len(), names.len());
+    }
+
+    fn stored(rows: &[(&str, &str)]) -> StoredSettings {
+        StoredSettings::new(
+            rows.iter()
+                .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn first_of_the_sources_wins_and_the_database_comes_last() {
+        let name = |value: &str| HashMap::from([("ADNT_ENSEMBLE_NAME", value.to_owned())]);
+        let rows = stored(&[("ensemble.name", "Database")]);
+        let resolved = |environment: HashMap<_, _>, file: HashMap<_, _>, rows: &StoredSettings| {
+            let mut environment = environment;
+            environment.extend(required());
+            let given = load_two(&environment, &file).unwrap().given;
+            let applying = given.applying("ensemble.name", rows);
+            assert_eq!(
+                given.changeable(rows).unwrap().ensemble_name,
+                applying.value
+            );
+            (
+                applying.value.unwrap_or_default(),
+                applying.origin,
+                given.locks("ensemble.name"),
+            )
+        };
+        assert_eq!(
+            resolved(name("Environment"), name("File"), &rows),
+            ("Environment".to_owned(), Origin::Environment, true)
+        );
+        assert_eq!(
+            resolved(HashMap::new(), name("File"), &rows),
+            ("File".to_owned(), Origin::ConfigurationFile, true)
+        );
+        assert_eq!(
+            resolved(HashMap::new(), HashMap::new(), &rows),
+            ("Database".to_owned(), Origin::Database, false)
+        );
+        assert_eq!(
+            resolved(HashMap::new(), HashMap::new(), &StoredSettings::default()),
+            (String::new(), Origin::Default, false)
+        );
+        assert_eq!(
+            resolved(name("  "), name(" \t"), &rows),
+            ("Database".to_owned(), Origin::Database, false)
+        );
+    }
+
+    #[test]
+    fn invalid_stored_value_counts_only_when_it_applies() {
+        let rows = stored(&[("retention.comment-days", "soon")]);
+        let mut variables = required();
+        let problems = load(&variables).unwrap().given.changeable(&rows);
+        let messages: Vec<String> = problems
+            .unwrap_err()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(
+            messages,
+            [format!(
+                "retention.comment-days in the database must be {PERIOD_FORMAT}"
+            )]
+        );
+        variables.insert("ADNT_RETENTION_COMMENT_DAYS", "10".to_owned());
+        let changeable = load(&variables).unwrap().given.changeable(&rows).unwrap();
+        assert_eq!(changeable.retention.comments, RetentionPeriod::Days(10));
+    }
+
+    #[test]
+    fn value_for_the_database_passes_the_check_of_the_environment() {
+        let long = "x".repeat(61);
+        let longest_address = format!("https://example.org/{}", "a".repeat(1980));
+        let long_address = format!("{longest_address}a");
+        let padded_address = format!(" {longest_address}\u{a0} ");
+        let long_period = "0".repeat(11);
+        for (key, value) in [
+            ("ensemble.name", long.as_str()),
+            ("ensemble.name", "Vocal\nEnsemble"),
+            ("legal.privacy-url", long_address.as_str()),
+            ("retention.comment-days", long_period.as_str()),
+            ("contact.mail", "büro@example.org"),
+            ("contact.mail", "orga\0@example.org"),
+            ("legal.privacy-url", "example.org/privacy"),
+            ("legal.imprint-url", "https://example.org/\0"),
+            ("legal.privacy-url", "https://example.org\t"),
+            ("legal.imprint-url", "\nhttps://example.org"),
+            ("legal.privacy-url", "https://example.org\u{a0}\n"),
+            ("contact.mail", "orga@example.org\n"),
+            ("retention.comment-days", "90\t"),
+            ("localization.default-language", "de\n"),
+            ("localization.default-language", "fr"),
+            ("retention.comment-days", "-1"),
+            ("retention.response-days", "4294967296"),
+        ] {
+            assert!(checked(key, value).is_err(), "{key} accepts {value:?}");
+        }
+        assert_eq!(
+            checked("ensemble.name", "  Lindenhall "),
+            Ok(Some("Lindenhall".to_owned()))
+        );
+        assert_eq!(checked("ensemble.name", "   "), Ok(None));
+        assert_eq!(
+            checked("retention.response-days", "4294967295"),
+            Ok(Some("4294967295".to_owned()))
+        );
+        for address in [
+            "https://bücher.example/privacy",
+            "https://example.org/privacy notice",
+            longest_address.as_str(),
+        ] {
+            assert_eq!(
+                checked("legal.privacy-url", address),
+                Ok(Some(address.to_owned()))
+            );
+        }
+        assert_eq!(
+            checked("legal.imprint-url", &padded_address),
+            Ok(Some(longest_address))
+        );
+    }
+
+    #[test]
+    fn every_place_of_a_password_in_the_database_url_is_masked() {
+        for (url, masked) in [
+            (
+                "postgres://adunata:s3cret@db.example.org/adunata",
+                "postgres://adunata:***@db.example.org/adunata",
+            ),
+            (
+                "postgres://adunata@db.example.org/adunata?password=s3cret&sslmode=require",
+                "postgres://adunata@db.example.org/adunata?password=***&sslmode=require",
+            ),
+            (
+                "postgres://adunata@db.example.org/adunata?p%61ssword=s3cret",
+                "postgres://adunata@db.example.org/adunata?password=***",
+            ),
+            (
+                "postgres://adunata@db.example.org/adunata",
+                "postgres://adunata@db.example.org/adunata",
+            ),
+        ] {
+            assert_eq!(without_password(url), masked);
+        }
     }
 
     #[test]
@@ -1495,13 +1996,16 @@ mod tests {
         assert_eq!(configuration.smtp.encryption, Encryption::StartTls);
         assert_eq!(configuration.mail_max_attempts, 8);
         assert_eq!(
-            configuration.retention,
+            changeable(&configuration).retention,
             Retention {
                 comments: RetentionPeriod::Days(30),
                 responses: RetentionPeriod::Days(365),
             }
         );
-        assert_eq!(configuration.legal_links, LegalLinks::default());
+        assert_eq!(
+            changeable(&configuration).legal_links,
+            LegalLinks::default()
+        );
         assert_eq!(configuration.first_organizer, None);
         assert_eq!(
             configuration.trusted_proxies,
@@ -1583,7 +2087,7 @@ mod tests {
         );
         variables.insert(
             "ADNT_LEGAL_IMPRINT_URL",
-            "https://choir.example.org/imprint".to_owned(),
+            "https://choir.example.org/our imprint".to_owned(),
         );
         variables.insert(
             "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
@@ -1594,15 +2098,19 @@ mod tests {
         variables.insert("ADNT_HTTP_TRUSTED_PROXIES", "172.18.0.0/16".to_owned());
         let configuration = load(&variables).expect("configuration must be accepted");
         assert_eq!(
-            configuration.retention,
+            changeable(&configuration).retention,
             Retention {
                 comments: RetentionPeriod::Never,
                 responses: RetentionPeriod::Days(90),
             }
         );
         assert_eq!(
-            configuration.legal_links.privacy.as_deref(),
+            changeable(&configuration).legal_links.privacy.as_deref(),
             Some("https://choir.example.org/privacy")
+        );
+        assert_eq!(
+            changeable(&configuration).legal_links.imprint.as_deref(),
+            Some("https://choir.example.org/our%20imprint")
         );
         assert_eq!(
             configuration.first_organizer,
@@ -1823,7 +2331,7 @@ mod tests {
                 problems(&variables),
                 vec![Problem::Malformed {
                     setting: "ADNT_RETENTION_COMMENT_DAYS",
-                    expected: "a whole number of days or never"
+                    expected: PERIOD_FORMAT
                 }],
                 "{value} must be rejected"
             );
@@ -1836,14 +2344,16 @@ mod tests {
         variables.insert("ADNT_CONTACT_MAIL", "orga@example.org".to_owned());
         let configuration = load(&variables).expect("configuration must be accepted");
         assert_eq!(
-            configuration.contact_mail.map(|mail| mail.to_string()),
+            changeable(&configuration)
+                .contact_mail
+                .map(|mail| mail.to_string()),
             Some("orga@example.org".to_owned())
         );
     }
 
     #[test]
     fn contact_mail_absent_or_empty_in_file() {
-        assert_eq!(load(&required()).unwrap().contact_mail, None);
+        assert_eq!(changeable(&load(&required()).unwrap()).contact_mail, None);
         assert_eq!(file_settings("[contact]\nmail = \"\"\n"), HashMap::new());
     }
 
@@ -1856,7 +2366,9 @@ mod tests {
         }])
         .expect("configuration must be accepted");
         assert_eq!(
-            configuration.contact_mail.map(|mail| mail.to_string()),
+            changeable(&configuration)
+                .contact_mail
+                .map(|mail| mail.to_string()),
             Some("orga@example.org".to_owned())
         );
     }
@@ -1867,7 +2379,9 @@ mod tests {
         variables.insert("ADNT_CONTACT_MAIL", "orga@bücher.example".to_owned());
         let configuration = load(&variables).expect("configuration must be accepted");
         assert_eq!(
-            configuration.contact_mail.map(|mail| mail.to_string()),
+            changeable(&configuration)
+                .contact_mail
+                .map(|mail| mail.to_string()),
             Some("orga@bücher.example".to_owned())
         );
     }
@@ -1882,7 +2396,8 @@ mod tests {
             variables.insert("ADNT_CONTACT_MAIL", value.to_owned());
             let configuration = load(&variables).expect("configuration must be accepted");
             assert_eq!(
-                ascii_address(&configuration.contact_mail.unwrap()).map(|mail| mail.to_string()),
+                ascii_address(&changeable(&configuration).contact_mail.unwrap())
+                    .map(|mail| mail.to_string()),
                 Some(sent.to_owned())
             );
         }
@@ -1926,18 +2441,18 @@ mod tests {
         );
         let configuration = load(&variables).expect("configuration must be accepted");
         assert_eq!(
-            configuration.ensemble_name.as_deref(),
+            changeable(&configuration).ensemble_name.as_deref(),
             Some("Vocal Ensemble Lindenhall")
         );
     }
 
     #[test]
     fn ensemble_name_absent_or_empty() {
-        assert_eq!(load(&required()).unwrap().ensemble_name, None);
+        assert_eq!(changeable(&load(&required()).unwrap()).ensemble_name, None);
         assert_eq!(file_settings("[ensemble]\nname = \"\"\n"), HashMap::new());
         let mut variables = required();
         variables.insert("ADNT_ENSEMBLE_NAME", "   ".to_owned());
-        assert_eq!(load(&variables).unwrap().ensemble_name, None);
+        assert_eq!(changeable(&load(&variables).unwrap()).ensemble_name, None);
     }
 
     #[test]
@@ -1949,7 +2464,7 @@ mod tests {
         }])
         .expect("configuration must be accepted");
         assert_eq!(
-            configuration.ensemble_name.as_deref(),
+            changeable(&configuration).ensemble_name.as_deref(),
             Some("Vocal Ensemble Lindenhall")
         );
     }
@@ -1959,7 +2474,10 @@ mod tests {
         let name = "ä".repeat(60);
         let mut variables = required();
         variables.insert("ADNT_ENSEMBLE_NAME", name.clone());
-        assert_eq!(load(&variables).unwrap().ensemble_name, Some(name));
+        assert_eq!(
+            changeable(&load(&variables).unwrap()).ensemble_name,
+            Some(name)
+        );
     }
 
     #[test]
@@ -1978,6 +2496,28 @@ mod tests {
             );
             assert!(problems.len() > 1, "{problems:?}");
         }
+    }
+
+    #[test]
+    fn spaces_around_an_address_of_a_page_stay_out_of_its_link() {
+        let mut variables = required();
+        variables.insert(
+            "ADNT_LEGAL_PRIVACY_URL",
+            "https://example.org/privacy\u{a0}".to_owned(),
+        );
+        variables.insert(
+            "ADNT_LEGAL_IMPRINT_URL",
+            " https://example.org/our imprint ".to_owned(),
+        );
+        let links = changeable(&load(&variables).unwrap()).legal_links;
+        assert_eq!(
+            links.privacy.as_deref(),
+            Some("https://example.org/privacy")
+        );
+        assert_eq!(
+            links.imprint.as_deref(),
+            Some("https://example.org/our%20imprint")
+        );
     }
 
     #[test]
