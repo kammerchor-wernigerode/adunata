@@ -157,7 +157,12 @@ impl fmt::Display for StartupError {
 pub async fn connect_and_migrate(options: PgConnectOptions) -> Result<PgPool, StartupError> {
     let pool = open_pool(options).await?;
     refuse_newer_schema(&pool).await?;
-    refuse_unknown_or_changed_migrations(&applied_migrations(&pool).await?)?;
+    if current_schema_has_migrations_table(&pool)
+        .await
+        .map_err(StartupError::Unreachable)?
+    {
+        refuse_unknown_or_changed_migrations(&applied_migrations(&pool).await?)?;
+    }
     MIGRATOR.run(&pool).await.map_err(StartupError::Migration)?;
     Ok(pool)
 }
@@ -277,6 +282,13 @@ async fn applied_version(pool: &PgPool) -> Result<Option<i64>, sqlx::Error> {
 
 async fn has_migrations_table(pool: &PgPool) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar("SELECT to_regclass($1) IS NOT NULL")
+        .bind(MIGRATIONS_TABLE)
+        .fetch_one(pool)
+        .await
+}
+
+async fn current_schema_has_migrations_table(pool: &PgPool) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT to_regclass(quote_ident(current_schema()) || '.' || $1) IS NOT NULL")
         .bind(MIGRATIONS_TABLE)
         .fetch_one(pool)
         .await
@@ -1029,6 +1041,28 @@ mod integration {
         assert!(text.contains("checksum"), "{text}");
         assert!(!text.contains("while executing migrations"), "{text}");
         assert_eq!(error.exit_status(), 65);
+    }
+
+    #[tokio::test]
+    async fn start_ignores_the_history_of_another_application_in_a_later_schema() {
+        let database = empty_database().await;
+        let other = PgPoolOptions::new()
+            .connect_with(database.options())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(1, &other).await.unwrap();
+        sqlx::raw_sql("UPDATE _sqlx_migrations SET checksum = '\\x00'; CREATE SCHEMA app")
+            .execute(&other)
+            .await
+            .unwrap();
+
+        let options = database.options().options([("search_path", "app,public")]);
+        let pool = connect_and_migrate(options).await.unwrap();
+        assert_eq!(
+            applied_version(&pool).await.unwrap(),
+            Some(latest_supported_version())
+        );
+        assert_eq!(applied_version(&other).await.unwrap(), Some(1));
     }
 
     #[tokio::test]
