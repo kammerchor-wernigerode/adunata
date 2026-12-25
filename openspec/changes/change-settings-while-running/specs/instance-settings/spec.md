@@ -178,60 +178,199 @@ For each read or change of the settings by an organizer, Adunata SHALL write one
 - **THEN** the log holds one entry with the name of the action and the status 200 and without the address
 
 ### Requirement: Page "Settings"
-The page at `/settings` SHALL have the reading width, the main heading "Settings", in German "Einstellungen", and one form with a field for each changeable setting. A field SHALL hold the value of its setting, and it SHALL be empty while the default applies. A setting with a default SHALL name that default at its field, also when a value is set. The language SHALL be a select, whose first option stands for the default.
+The page at `/settings` SHALL have the listing width and the main heading "Settings", in German "Einstellungen". It SHALL show every setting that the API returns with its value and SHALL hold no field. The entry "Settings" of the header SHALL open it.
+
+#### Scenario: Open the settings
+- **WHEN** an organizer chooses "Settings" in the header
+- **THEN** the page at `/settings` opens with the name of the ensemble as text and without a field
+
+### Requirement: Groups of the settings page
+The page SHALL show three groups in this order, each with a heading of the second level: "Lists of the ensemble", in German "Listen des Ensembles", "Details and rules", in German "Angaben und Regeln", and "Server". The first SHALL hold one card with a row for each list. The other two SHALL hold the panels of the settings.
+
+#### Scenario: Order of the groups
+- **WHEN** an organizer opens the page
+- **THEN** the headings of the second level read "Lists of the ensemble", "Details and rules" and "Server" in this order
+
+### Requirement: One panel for each table
+Each table of the configuration file SHALL have one panel with a heading of the third level. The panel SHALL stand under "Details and rules" when organizers can change one of its settings while nothing locks it, otherwise under "Server". A setting without a table SHALL stand in the panel "General", in German "Allgemein", the first one under "Details and rules", with its form at `/settings/general`. The panel SHALL be missing while no such setting exists.
+
+#### Scenario: Table with a setting of the start
+- **WHEN** an organizer opens the page
+- **THEN** the time zone stands below the default language in the panel "Language and time", in German "Sprache und Zeit", and not under "Server"
+
+### Requirement: Order of the panels
+"Details and rules" SHALL hold the panels "Ensemble", "Contact", in German "Kontakt", "Legal", in German "Rechtliches", "Language and time", in German "Sprache und Zeit", and "Retention periods", in German "Löschfristen". "Server" SHALL hold "Web address", in German "Webadresse", "Mails" and "Mail server", in German "Mailserver".
+
+#### Scenario: Panels of the page
+- **WHEN** an organizer with an English interface opens the page
+- **THEN** the headings of the third level read "Ensemble", "Contact", "Legal", "Language and time", "Retention periods", "Web address", "Mails" and "Mail server" in this order
+
+### Requirement: Layout of a panel
+A panel SHALL show label and value of its settings as a description list, the label in the soft text colour. While the page is wide enough for the columns of a list, title, label, value and button SHALL stand side by side, at the same place in every panel. Below that width title and button SHALL share the first line and each value SHALL stand below its label. A long value SHALL wrap and never be cut.
+
+#### Scenario: Long address
+- **WHEN** the privacy address has 200 characters without a space and an organizer opens the page at 320 px
+- **THEN** the panel shows the whole address and the page scrolls only vertically
+
+### Requirement: Value of a setting on the overview
+The page SHALL show the value that applies. When it is the default, "Default", in German "Standard", SHALL follow in the soft text colour, separated by a comma that only a screen reader reads. A setting without value and default SHALL read "Not set", in German "Nicht gesetzt". The name of a language SHALL carry its language in `lang`. The encryption SHALL read "STARTTLS", "TLS" or "None", in German "Keine".
 
 #### Scenario: Default applies
-- **WHEN** no source sets `retention.comment-days` and an organizer opens the page
-- **THEN** the field "Days until comments are deleted", in German "Tage bis zum Löschen der Kommentare", is empty and its description reads "Without a value: 30 days.", in German "Ohne Angabe: 30 Tage."
+- **WHEN** no source sets `localization.default-language` and an organizer opens the page
+- **THEN** the default language reads "English, Default" to a screen reader
+
+#### Scenario: Name not set
+- **WHEN** no source sets `ensemble.name` and an organizer opens the page
+- **THEN** the name of the ensemble reads "Not set"
+
+### Requirement: Retention period in words
+The page SHALL label the periods "Delete comments", in German "Kommentare löschen", and "Delete responses", in German "Rückmeldungen löschen". It SHALL show a period as "after 30 days", "after 1 day" or "never", in German "nach 30 Tagen", "nach 1 Tag" or "nie".
+
+#### Scenario: One day and never
+- **WHEN** the database holds `1` for the comments and `never` for the responses and an organizer opens the page
+- **THEN** the page shows "after 1 day" and "never"
+
+### Requirement: Edit button of a panel
+A panel under "Details and rules" SHALL have a button "Edit", in German "Bearbeiten", that opens the form of its table. Its accessible name SHALL name the panel, such as "Edit Contact", in German "Kontakt bearbeiten". In the document it SHALL follow the title directly. It SHALL be missing when every setting of the table is locked. A panel under "Server" SHALL have none.
+
+#### Scenario: One of two settings locked
+- **WHEN** the operator set the privacy address but not the imprint address and an organizer opens the page
+- **THEN** the panel "Legal" has the button "Edit"
+
+#### Scenario: Every setting locked
+- **WHEN** the operator set `contact.mail` and an organizer opens the page
+- **THEN** the panel "Contact" has no button
+
+### Requirement: Failed load of the settings page
+Sections and settings SHALL fail to load separately. When both fail, the alert for a failed load with "Try again", in German "Erneut versuchen", SHALL stand below the main heading without any group. When only the sections fail, it SHALL stand in place of the card of the lists. When only the settings fail, it SHALL stand below the heading "Details and rules", and the group "Server" SHALL be missing.
+
+#### Scenario: Only the settings fail
+- **WHEN** the request for the settings fails and the one for the sections succeeds
+- **THEN** the page shows the row "Sections", the heading "Details and rules" with the alert and no heading "Server"
+
+### Requirement: Focus after a repeated load of the settings
+When "Try again" succeeds on the page "Settings" or on the form of a table, the focus SHALL move to a heading. It SHALL be the main heading, "Lists of the ensemble" when only the sections had failed, or "Details and rules" when only the settings had failed. When it fails again, "Try again" SHALL keep the focus.
+
+#### Scenario: Settings load on the second try
+- **WHEN** only the settings failed to load and an organizer presses "Try again" and they load
+- **THEN** the heading "Details and rules" has the focus
+
+### Requirement: Form of a table
+Each table with a changeable setting SHALL have a form with the reading width at `/settings/ensemble`, `/settings/contact`, `/settings/legal`, `/settings/localization` or `/settings/retention`. Its main heading SHALL name the panel, such as "Edit Contact", in German "Kontakt bearbeiten". It SHALL hold a field for each changeable setting of the table and the time zone as text. A press on "Save", in German "Speichern", SHALL save only this table.
+
+#### Scenario: Form of the retention periods
+- **WHEN** an organizer presses "Edit" in the panel "Retention periods"
+- **THEN** the form at `/settings/retention` opens with the heading "Edit Retention periods", in German "Löschfristen bearbeiten", and the fields of both periods
+
+#### Scenario: Form does not load
+- **WHEN** the request for the settings of a form fails
+- **THEN** the page shows its heading and the alert for a failed load with "Try again" and no field
+
+### Requirement: Buttons of a form of a table
+The form SHALL end with "Save" and "Cancel", in German "Speichern" and "Abbrechen". "Cancel" SHALL open the page "Settings" and discard the entered values without a question. While "Saved." stands, the same button SHALL read "All settings", in German "Alle Einstellungen". Both buttons SHALL be missing when every setting of the table is locked.
+
+#### Scenario: Cancel
+- **WHEN** an organizer enters another name, presses "Cancel" and opens the form again
+- **THEN** the field holds the stored name
+
+#### Scenario: Table that is locked as a whole
+- **WHEN** the operator set `contact.mail` and an organizer opens `/settings/contact`
+- **THEN** the form shows the locked address and neither "Save" nor "Cancel"
+
+### Requirement: Fields and defaults
+A field SHALL hold the value of its setting and SHALL be empty while the default applies. A setting with a default SHALL name that default at its field, also when a value is set, unless the setting is locked. The language SHALL be a select, whose first option "Default", in German "Standard", stands for the default.
+
+#### Scenario: Default at the field
+- **WHEN** no source sets `retention.comment-days` and an organizer opens the form of the retention periods
+- **THEN** the field "Days until comments are deleted", in German "Tage bis zum Löschen der Kommentare", is empty and its description holds "Without a value: 30 days.", in German "Ohne Angabe: 30 Tage."
 
 #### Scenario: Value from the database
-- **WHEN** the database holds a name and an organizer opens the page
+- **WHEN** the database holds a name and an organizer opens the form of the ensemble
 - **THEN** the field "Name of the ensemble", in German "Name des Ensembles", holds that name and can be changed
 
-#### Scenario: Page does not load
-- **WHEN** the request for the settings fails
-- **THEN** the page shows the alert for a failed load with "Try again", in German "Erneut versuchen", and no form
-
-### Requirement: Way to the page
-The page "Sections", in German "Register", SHALL link to the page "Settings" with the text "All settings", in German "Alle Einstellungen", also while no section exists. The navigation of the header SHALL stay as it is.
-
-#### Scenario: From the header to the page
-- **WHEN** an organizer chooses "Settings" in the header and then "All settings"
-- **THEN** the list of sections opens first and the page at `/settings` second
-
 ### Requirement: Locked field
-A locked setting SHALL show its value in a disabled field whose description reads "The operator set this value.", in German "Diesen Wert hat der Betreiber gesetzt." The description SHALL be the accessible description of the field.
+A locked setting SHALL show its whole value in a disabled look in its form, also when the value is long. A field for text or a number SHALL be read-only and take the focus, a select and a checkbox SHALL be disabled. A field for days next to a ticked checkbox SHALL be disabled. The sentence "The operator set this value.", in German "Diesen Wert hat der Betreiber gesetzt.", SHALL be the accessible description of the field and SHALL not stand below it.
 
 #### Scenario: Locked name
-- **WHEN** `ADNT_ENSEMBLE_NAME` is set and an organizer opens the page
-- **THEN** the field for the name holds the value, is disabled and has the accessible description "The operator set this value."
+- **WHEN** `ADNT_ENSEMBLE_NAME` is set and an organizer opens the form of the ensemble
+- **THEN** the field for the name holds the value, is read-only and has the accessible description "The operator set this value."
+
+#### Scenario: Never set by the operator
+- **WHEN** the operator set `never` for the comments and an organizer opens the form of the retention periods
+- **THEN** the field for the days is empty and disabled, and the checkbox "Never delete comments" is ticked and disabled
+
+### Requirement: Lock and its explanation
+A lock SHALL stand behind the label of each locked setting and of the time zone, on the page "Settings" and in a form. It SHALL be a button that explains itself as the capability user-interface describes. Its accessible name SHALL be the label and the sentence, such as "Time zone. The operator set this value.", in German "Zeitzone. Diesen Wert hat der Betreiber gesetzt."
+
+#### Scenario: Locked setting on the overview
+- **WHEN** the operator set the privacy address and an organizer moves the keyboard focus to the lock behind its label
+- **THEN** the sentence "The operator set this value." appears and covers neither the address nor the button "Edit"
+
+### Requirement: Lock of the group of the server
+Under "Server" only the heading of the group SHALL have a lock, with the explanation "The operator sets these values.", in German "Diese Werte setzt der Betreiber."
+
+#### Scenario: Locks under the server
+- **WHEN** an organizer opens the page
+- **THEN** the group "Server" holds one lock with the accessible name "Server. The operator sets these values."
 
 ### Requirement: Settings of the start on the page
-Below the changeable settings the page SHALL show, under the heading "Set by the operator", in German "Vom Betreiber gesetzt", the public address, the time zone, the sender, the number of attempts and the host, port, encryption and user name of the mail server, each in a disabled field. For the password of the mail server it SHALL say "A password is set." or "No password is set.", in German "Ein Passwort ist gesetzt." or "Kein Passwort ist gesetzt."
+The panel "Web address" SHALL show the public address. The panel "Mails" SHALL show the sender and the attempts per mail. The panel "Mail server" SHALL show host, port, encryption, user name and password. Each SHALL be text and never a field.
 
 #### Scenario: Mail server on the page
-- **WHEN** the operator set the mail server `mail.example.org` with a user name and a password and an organizer opens the page
-- **THEN** the page shows host, port, encryption and user name in disabled fields and "A password is set.", and the password is nowhere in the page
+- **WHEN** the operator set the mail server `mail.example.org` with a user name and an organizer opens the page
+- **THEN** the panel "Mail server" shows host, port, encryption and user name as text
 
-### Requirement: Retention periods on the page
+### Requirement: Password of the mail server on the page
+A password that is set SHALL show as eight dots, whatever its length, and a screen reader SHALL read "A password is set.", in German "Ein Passwort ist gesetzt.", in their place. Without a password the row SHALL read "Not set", in German "Nicht gesetzt".
+
+#### Scenario: Password set
+- **WHEN** the operator set a password of the mail server and an organizer opens the page
+- **THEN** a screen reader reads "A password is set." and the password is nowhere in the page
+
+### Requirement: Retention periods in their form
 Each retention period SHALL have a field for a whole number of days and a checkbox for `never`, labelled "Never delete comments", in German "Kommentare nie löschen", and "Never delete responses", in German "Rückmeldungen nie löschen". While the checkbox is ticked, the field for the days SHALL be disabled and the setting SHALL be `never`.
 
 #### Scenario: Keep comments
 - **WHEN** an organizer ticks "Never delete comments" and saves
 - **THEN** the database holds `never` for `retention.comment-days`
 
+#### Scenario: Tick next to an error
+- **WHEN** the field for the days of the comments shows an error and an organizer ticks "Never delete comments"
+- **THEN** the error disappears
+
+### Requirement: Hint at the contact mail address
+The field of the contact mail address SHALL have, also while the setting is locked, the accessible description "Answers to mails go to this address. Use a mailbox that only organizers read. The address itself is public.", in German "Antworten auf Mails gehen an diese Adresse. Nimm ein Postfach, das nur Organisatoren lesen. Die Adresse selbst ist öffentlich."
+
+#### Scenario: Hint at a locked address
+- **WHEN** the operator set `contact.mail` and an organizer opens its form
+- **THEN** the description of the field holds the hint and the sentence "The operator set this value."
+
+### Requirement: Hint at the default language
+The select of the default language SHALL have the accessible description "It applies to organizers that the operator newly creates. All other members keep their language.", in German "Sie gilt für Organisatoren, die der Betreiber neu anlegt. Alle anderen Mitglieder behalten ihre Sprache."
+
+#### Scenario: Hint at the select
+- **WHEN** an organizer opens the form of the language and time
+- **THEN** the description of the select holds the hint and "Without a value: English."
+
+### Requirement: Start of a retention period
+Above both periods the form SHALL say "The period starts after the last day of a gathering.", in German "Die Frist beginnt nach dem letzten Tag eines Treffens." The sentence SHALL be part of the accessible description of both fields for the days.
+
+#### Scenario: Description of both fields
+- **WHEN** an organizer opens the form of the retention periods
+- **THEN** the descriptions of both fields for the days hold the sentence
+
 ### Requirement: Comments and their responses
 The checkbox "Never delete comments" SHALL have the description "Deleting a response always deletes its comment too.", in German "Mit einer Rückmeldung wird immer auch ihr Kommentar gelöscht."
 
 #### Scenario: Comments kept longer than responses
-- **WHEN** an organizer opens the page while no operator locks the period of the comments
+- **WHEN** an organizer opens the form of the retention periods while no operator locks the period of the comments
 - **THEN** the checkbox "Never delete comments" has that description
 
 ### Requirement: Check in the client
 The form SHALL check each changed value before it sends anything. It SHALL refuse a value with a control character, a name of more than 60 characters, an address of a page that is no absolute HTTP or HTTPS URL or has more than 2000 characters, an incomplete mail address or one with characters outside ASCII before the at sign, and a period that is no whole number from 0 to 4294967295. It SHALL show an error at each refused field and put the focus on the first one.
 
 #### Scenario: Two invalid fields
-- **WHEN** an organizer enters `example.org/imprint` as the imprint address and `1.5` as the days of the comments and presses "Save", in German "Speichern"
+- **WHEN** an organizer enters `example.org/privacy` as the privacy address and `example.org/imprint` as the imprint address and presses "Save", in German "Speichern"
 - **THEN** no request goes out, both fields show an error and the focus is on the first of them
 
 #### Scenario: Refusal of the server
@@ -246,11 +385,22 @@ A save with an emptied field SHALL remove the value of its setting from the data
 - **THEN** the database holds no name and the header shows "Adunata"
 
 ### Requirement: Outcome of a save
-After a save the form SHALL stay open, show the values that the server reports and say "Saved.", in German "Gespeichert.". The header, the browser tab and the footer SHALL show the new values without a reload of the page.
+After a save the form SHALL stay open, show the values that the server reports and say "Saved.", in German "Gespeichert.". "Saved." SHALL disappear with the next change of a field. A save without a change SHALL say it too. The header, the browser tab and the footer SHALL show the new values without a reload of the page.
 
 #### Scenario: New name in the header
 - **WHEN** an organizer saves the name `Vocal Ensemble Lindenhall`
-- **THEN** the page says "Saved." and the header shows "Vocal Ensemble Lindenhall"
+- **THEN** the form says "Saved." and the header shows "Vocal Ensemble Lindenhall"
+
+#### Scenario: Next change after a save
+- **WHEN** "Saved." stands and an organizer changes a field
+- **THEN** "Saved." disappears and the button "All settings" reads "Cancel" again
+
+### Requirement: Focus after a save
+After a save, also a failed one, the focus SHALL be on "Save". When an open field has an error, the first such field SHALL have the focus. When the operator locked a setting meanwhile and no open field has an error, the lock of the first such setting SHALL have the focus, with the error as its accessible description.
+
+#### Scenario: Setting locked in the meantime
+- **WHEN** an organizer has the form of the contact open, the operator sets `contact.mail` and the organizer saves another address
+- **THEN** the field is read-only with the value of the operator, "Save" is gone and the lock has the focus and the description "The operator has set this value. It cannot be changed here.", in German "Der Betreiber hat diesen Wert gesetzt. Er lässt sich hier nicht ändern."
 
 ### Requirement: Text of the question about a shorter period
 The question about a shorter retention period SHALL have the title "Delete data earlier?", in German "Daten früher löschen?", and a description that names the data. When only the period of the comments gets shorter, it SHALL read "Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.", in German "Adunata löscht Kommentare zu vergangenen Treffen dann früher. Gelöschte Daten kommen nicht zurück." Its confirming button SHALL read "Save", in German "Speichern".
@@ -267,7 +417,7 @@ When the period of the responses gets shorter, alone or with the one of the comm
 - **THEN** the question names the line-ups, links and mails of past projects
 
 ### Requirement: Question before a shorter retention period
-A press on "Save" that shortens a retention period the page shows SHALL send nothing and SHALL open that question. Only its confirming button SHALL save. In everything else the question SHALL follow the requirements of the capability user-interface for a question before a destructive action.
+A press on "Save" that shortens a retention period the form shows SHALL send nothing and SHALL open that question. Only its confirming button SHALL save. In everything else the question SHALL follow the requirements of the capability user-interface for a question before a destructive action.
 
 #### Scenario: Fewer days
 - **WHEN** 90 days apply for the comments and an organizer enters 30 and presses "Save"
@@ -286,23 +436,23 @@ A press on "Save" that shortens a retention period the page shows SHALL send not
 - **THEN** the form saves without a question
 
 #### Scenario: Invalid value next to a shorter period
-- **WHEN** an organizer shortens a period, enters an invalid imprint address and presses "Save"
-- **THEN** the form shows the error at the imprint address and opens no question
+- **WHEN** an organizer shortens the period of the comments, enters `1.5` as the days of the responses and presses "Save"
+- **THEN** the form shows the error at the days of the responses and opens no question
 
 #### Scenario: Refusal after the confirmation
 - **WHEN** the organizer confirms the question and the server refuses a value with status 422
 - **THEN** the question closes, the error stands at its field and that field has the focus
 
 ### Requirement: Question after a change in the meantime
-When the server answers that a period is not confirmed, the page SHALL read the periods again and SHALL ask with the sentence "The period has changed in the meantime.", in German "Die Frist hat sich inzwischen geändert.", also when the question is already open. A period that the organizer did not change SHALL then show the value just read.
+When the server answers that a period is not confirmed, the form SHALL read the periods again and SHALL ask with the sentence "The period has changed in the meantime.", in German "Die Frist hat sich inzwischen geändert.", also when the question is already open. A period that the organizer did not change SHALL then show the value just read.
 
 #### Scenario: Longer than the page shows
-- **WHEN** the page shows 30 days for the comments, another organizer has saved 365 since and the organizer enters 90 and presses "Save"
+- **WHEN** the form shows 30 days for the comments, another organizer has saved 365 since and the organizer enters 90 and presses "Save"
 - **THEN** nothing is stored and the question opens with "The period has changed in the meantime."
 
 #### Scenario: Other period changed as well
 - **WHEN** the organizer changed only the period of the comments, another organizer has changed both periods since and the organizer confirms that question
-- **THEN** the page sends only the period of the comments, and the period of the responses keeps the value of the other organizer
+- **THEN** the form sends only the period of the comments, and the period of the responses keeps the value of the other organizer
 
 ### Requirement: Command that reads a setting
 `adunata config <table>.<key>` SHALL print the value that applies, and nothing else, as one line to standard output and exit with 0. It SHALL accept every setting of the configuration reference. For a setting that no source sets and that has no default, it SHALL print nothing and exit with 0.
