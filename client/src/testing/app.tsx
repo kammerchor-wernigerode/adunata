@@ -4,6 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { expect, onTestFinished, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { EnglishLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
@@ -18,7 +19,9 @@ export function renderApp(at: string | RouterHistory) {
   const rendered = render(
     <QueryClientProvider client={queryClient}>
       <EnglishLocalization>
-        <RouterProvider router={router} />
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
       </EnglishLocalization>
     </QueryClientProvider>,
   )
