@@ -108,7 +108,7 @@ A request that reaches a running server after a change was stored SHALL see the 
 - **THEN** the next `GET /api/legal-links` has no field `contactMail`
 
 ### Requirement: Settings that cannot be read
-When a running server cannot read the settings from the database, it SHALL answer requests with the last values it read. When it finds an invalid value, only that setting SHALL keep its last value. In both cases the deletion after a retention period SHALL skip that run and SHALL never fall back to a default period, while ended sessions and sign-in links SHALL still be deleted. The log SHALL name the failure and no value.
+When a running server cannot read the settings from the database, it SHALL answer requests with the last values it read. When it finds an invalid value that applies, only that setting SHALL keep its last value. In both cases the deletion after a retention period SHALL skip that run and SHALL never fall back to a default period, while ended sessions and sign-in links SHALL still be deleted. The log SHALL name the failure and no value.
 
 #### Scenario: Deletion while the settings are unreadable
 - **WHEN** the database holds `never` for `retention.comment-days` and reading the settings fails at the start of an hourly run
@@ -117,6 +117,10 @@ When a running server cannot read the settings from the database, it SHALL answe
 #### Scenario: Change next to an invalid value
 - **WHEN** someone writes `soon` for `retention.comment-days` into the database of a running server by hand and an organizer then saves a new name
 - **THEN** the next `GET /api/legal-links` holds the new name and the next hourly run deletes no comment
+
+#### Scenario: Invalid value behind a lock
+- **WHEN** the environment sets `retention.comment-days` to 30 and someone writes `soon` for it into the database of a running server by hand
+- **THEN** the next hourly run deletes the comments whose 30 days have passed
 
 #### Scenario: Legal links while the database is down
 - **WHEN** the database stops answering after the server read a privacy address from it
@@ -529,7 +533,7 @@ The command SHALL refuse to write or remove a locked setting or a setting of the
 - **THEN** the command names `smtp.port` and the default as its source and exits with 1
 
 ### Requirement: Wrong arguments of the command
-The command SHALL exit with status 2 for an unknown key, for a value that a changeable setting refuses and for a combination of arguments that it does not offer. The message SHALL name the key and, for a refused value, the expected format.
+The command SHALL exit with status 2 for an unknown key, for a value that a changeable setting refuses and for a combination of arguments that it does not offer. It SHALL take an argument that starts with a dash and is no number as a value only after `--`. The message SHALL name the key and, for a refused value, the expected format.
 
 #### Scenario: Unknown key
 - **WHEN** an operator runs `adunata config ensemble.title`
@@ -538,6 +542,10 @@ The command SHALL exit with status 2 for an unknown key, for a value that a chan
 #### Scenario: Option the command does not offer
 - **WHEN** an operator runs `adunata config ensemble.name --json`
 - **THEN** the command exits with 2 and changes nothing
+
+#### Scenario: Name that starts with a dash
+- **WHEN** an operator runs `adunata config ensemble.name -- "-Choir"` while no source locks the setting
+- **THEN** the command exits with 0 and the database holds `-Choir`
 
 #### Scenario: Refused value
 - **WHEN** an operator runs `adunata config retention.comment-days soon` while no source locks the setting
