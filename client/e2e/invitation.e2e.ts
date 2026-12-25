@@ -159,6 +159,20 @@ async function labelGaps(page: Page): Promise<number[]> {
 
 type Member = { id: number; firstName: string; lastName: string; mail: string; language: string; active: boolean; sectionId?: number | null }
 
+async function brokenWords(button: Locator): Promise<string[]> {
+  return button.evaluate((element) => {
+    const text = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!
+    return [...text.textContent!.matchAll(/\S+/g)]
+      .filter((word) => {
+        const range = document.createRange()
+        range.setStart(text, word.index)
+        range.setEnd(text, word.index + word[0].length)
+        return new Set([...range.getClientRects()].map((line) => line.top)).size > 1
+      })
+      .map(([word]) => word)
+  })
+}
+
 /** Checks the staffing block: three columns in a wide page, folded with more than 6 sections on a phone at 200 %, no name that overflows, a section of more than 25 members on one page width and the boxes in forced colours. */
 async function checkStaffing(page: Page, count: number): Promise<void> {
   const block = page.getByRole('region', { name: 'Staffing', exact: true })
@@ -169,7 +183,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   await expect(block).toBeVisible()
   const fold = block.getByRole('button', { name: /^Staffing/ })
   await expect(fold, `no fold control at 1280 px with ${count} sections`).toBeHidden()
-  const first = block.getByRole('listitem').filter({ hasText: 'Section number 1 of the ensemble' })
+  const first = block.getByRole('listitem').filter({ hasText: 'Section number 1 of the whole ensemble' })
   const [name, sentence, boxes] = await Promise.all([
     first.getByRole('button').first().boundingBox(),
     first.locator(':scope > span').first().boundingBox(),
@@ -193,6 +207,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   await expect(fold, `unfolded with ${count} sections`).toHaveAttribute('aria-expanded', 'true')
   for (const button of await block.getByRole('button', { name: /filter list$/ }).all()) {
     expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth), `name without overflow with ${count} sections`).toBe(true)
+    expect(await brokenWords(button), `words broken inside with ${count} sections`).toEqual([])
   }
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
@@ -228,7 +243,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
 
 /** Adds 13 sections with long names, puts every own member into one of the first four, invites 26 more members of the first one and checks the overview with 13 and then with 4 sections. */
 async function showSectionsInOverview(page: Page, overview: string): Promise<void> {
-  const names = Array.from({ length: 13 }, (_, index) => `Section number ${index + 1} of the ensemble`)
+  const names = Array.from({ length: 13 }, (_, index) => `Section number ${index + 1} of the whole ensemble`)
   const sections: { id: number; name: string }[] = []
   for (const name of names) {
     const response = await page.request.post('/api/sections', { data: { name } })

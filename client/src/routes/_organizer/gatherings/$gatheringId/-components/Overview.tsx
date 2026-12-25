@@ -132,7 +132,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           <NativeSelectOption value="none">{translate('overview-group-none')}</NativeSelectOption>
         </NativeSelect>
       </div>
-      <p ref={countLine} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
+      <p ref={countLine} tabIndex={-1} role="status" className="text-sm wrap-anywhere text-muted-foreground">
         {names.length === 0
           ? translate('overview-count', { total: rows.length })
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}

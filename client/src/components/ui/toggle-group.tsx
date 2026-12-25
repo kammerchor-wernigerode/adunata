@@ -18,7 +18,7 @@ function ToggleGroup({ className, ...props }: React.ComponentProps<typeof Toggle
 function ToggleGroupItem({ className, children, ...props }: React.ComponentProps<typeof ToggleGroupPrimitive.Item>) {
   return (
     <ToggleGroupPrimitive.Item data-slot="toggle-group-item" className={cn(chipClassName, 'group/chip', className)} {...props}>
-      <CheckIcon aria-hidden="true" strokeWidth={3} className="hidden size-3.5 group-data-[state=on]/chip:block" />
+      <CheckIcon aria-hidden="true" strokeWidth={3} className="hidden size-3.5 shrink-0 group-data-[state=on]/chip:block" />
       {children}
     </ToggleGroupPrimitive.Item>
   )
