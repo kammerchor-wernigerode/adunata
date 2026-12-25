@@ -223,7 +223,7 @@ The binary runs the server with `adunata serve`, which the image, the example un
 |0|The command succeeded.|
 |1|Any other failure, such as a wrong database password, a missing privilege in the database or a listen address in use. For `config`, a setting that it cannot change counts as well.|
 |2|The arguments are wrong. For `config`, an unknown setting and a value that the setting refuses count as well.|
-|65|The data in the database does not fit this release, such as a schema that a newer release migrated or a migration that fails on the data. An invalid value of a [setting in the database](configuration.md#settings-in-the-database) counts as well. For a command other than `serve`, a schema that is behind the release counts as well.|
+|65|The data in the database does not fit this release, such as a schema that a newer release migrated or a migration that fails on the data. An invalid value of a [setting in the database](configuration.md#settings-in-the-database) counts as well, unless the environment or the configuration file sets that setting. For a command other than `serve`, a schema that is behind the release counts as well.|
 |75|The connection to the database failed for a reason that may pass, such as a database that does not answer yet or that shuts down. A socket path that does not exist counts as well, because Adunata cannot tell it from a socket that does not exist yet.|
 |78|The configuration is invalid.|
 
@@ -264,7 +264,7 @@ The command prints the values to standard output. Its log goes to standard error
 
 #### Change a setting while the server is down
 
-An invalid value in the database stops the start with status 65, and the calls above need a running service. These calls work without one.
+An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The calls above need a running service. These calls work without one.
 
 In a container, start a second container of the same service for the command:
 
