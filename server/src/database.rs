@@ -5,7 +5,7 @@ use std::time::Duration;
 use sqlx::error::DatabaseError;
 use sqlx::migrate::{AppliedMigration, Migrate, MigrateError, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{Connection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 use use_case::Failure;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
@@ -156,17 +156,50 @@ impl fmt::Display for StartupError {
 /// Connects to the database and brings its schema to the latest version this release knows.
 pub async fn connect_and_migrate(options: PgConnectOptions) -> Result<PgPool, StartupError> {
     let pool = open_pool(options).await?;
-    refuse_newer_schema(&pool).await?;
-    migrate_as_one(&MIGRATOR, &pool)
-        .await
-        .map_err(StartupError::Migration)?;
+    migrate_as_one(&MIGRATOR, &pool).await?;
     Ok(pool)
 }
 
-async fn migrate_as_one(migrator: &Migrator, pool: &PgPool) -> Result<(), MigrateError> {
-    let mut connection = pool.acquire().await?;
+async fn migrate_as_one(migrator: &Migrator, pool: &PgPool) -> Result<(), StartupError> {
+    let mut connection = pool.acquire().await.map_err(StartupError::Unreachable)?;
     connection.close_on_drop();
-    connection.lock().await?;
+    lock_migrations(&mut connection)
+        .await
+        .map_err(StartupError::Migration)?;
+    refuse_newer_schema(pool).await?;
+    run_in_one_transaction(migrator, &mut connection)
+        .await
+        .map_err(StartupError::Migration)
+}
+
+async fn lock_migrations(connection: &mut PgConnection) -> Result<(), MigrateError> {
+    sqlx::query("SET lock_timeout = '1ms'")
+        .execute(&mut *connection)
+        .await?;
+    let first_attempt = connection.lock().await;
+    sqlx::query("RESET lock_timeout")
+        .execute(&mut *connection)
+        .await?;
+    match first_attempt {
+        Err(error) if is_lock_timeout(&error) => {
+            tracing::info!("waiting for another instance that holds the lock for migrations");
+            connection.lock().await
+        }
+        outcome => outcome,
+    }
+}
+
+fn is_lock_timeout(error: &MigrateError) -> bool {
+    matches!(
+        error,
+        MigrateError::Execute(sqlx::Error::Database(error)) if error.code().as_deref() == Some("55P03")
+    )
+}
+
+async fn run_in_one_transaction(
+    migrator: &Migrator,
+    connection: &mut PgConnection,
+) -> Result<(), MigrateError> {
     let mut transaction = connection.begin().await?;
     migrator.run(&mut *transaction).await?;
     transaction.commit().await?;
@@ -556,6 +589,7 @@ pub mod testing {
 mod integration {
     use super::testing::{TestDatabase, empty_database, fresh_database, until_requests_wait};
     use super::*;
+    use crate::test_logs::logged_while;
     use planning_adapters::Wiring;
     use sqlx::migrate::{Migration, MigrationType};
 
@@ -645,7 +679,7 @@ mod integration {
         connect_and_migrate(pool.connect_options().as_ref().clone())
             .await
             .expect("release that ran before must start again");
-        StartupError::Migration(error)
+        error
     }
 
     #[tokio::test]
@@ -693,6 +727,40 @@ mod integration {
         first.unwrap();
         second.unwrap();
         assert_eq!(history(&pool).await.len(), MIGRATOR.iter().count());
+    }
+
+    fn entries_about_a_wait(records: &[serde_json::Value]) -> usize {
+        records
+            .iter()
+            .filter(|record| {
+                record["fields"]["message"]
+                    == "waiting for another instance that holds the lock for migrations"
+            })
+            .count()
+    }
+
+    #[tokio::test]
+    async fn start_that_waits_for_another_instance_says_so_once() {
+        let database = empty_database().await;
+        let pool = open_pool(database.options()).await.unwrap();
+        let mut other_instance = pool.acquire().await.unwrap();
+        other_instance.lock().await.unwrap();
+        let wait_that_ends = database.options().options([("lock_timeout", "50ms")]);
+        let (outcome, records) = logged_while(connect_and_migrate(wait_that_ends)).await;
+        assert_eq!(entries_about_a_wait(&records), 1, "{records:?}");
+        let error = outcome.expect_err("lock is never released");
+        assert!(
+            matches!(&error, StartupError::Migration(cause) if is_lock_timeout(cause)),
+            "{error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn start_that_gets_the_lock_at_once_logs_no_wait() {
+        let database = empty_database().await;
+        let (outcome, records) = logged_while(connect_and_migrate(database.options())).await;
+        outcome.unwrap();
+        assert_eq!(entries_about_a_wait(&records), 0, "{records:?}");
     }
 
     #[tokio::test]
@@ -1010,18 +1078,45 @@ mod integration {
         assert_eq!(named().await, 1);
     }
 
-    #[tokio::test]
-    async fn start_after_a_downgrade() {
-        let database = fresh_database().await;
-        let pool = database.pool();
+    async fn apply_newer_migration(pool: &PgPool) -> i64 {
         let newer = latest_supported_version() + 1;
         sqlx::query(
             "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES ($1, 'from a newer release', true, '\\x00', 0)",
         )
         .bind(newer)
-        .execute(&pool)
+        .execute(pool)
         .await
         .unwrap();
+        newer
+    }
+
+    #[tokio::test]
+    async fn older_release_that_waited_for_a_newer_one_names_both_versions() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let mut newer_release = pool.acquire().await.unwrap();
+        newer_release.lock().await.unwrap();
+        let (outcome, newer) = tokio::join!(
+            connect_and_migrate(pool.connect_options().as_ref().clone()),
+            async {
+                until_requests_wait(&pool, 1).await;
+                let newer = apply_newer_migration(&pool).await;
+                newer_release.unlock().await.unwrap();
+                newer
+            }
+        );
+        let error = outcome.expect_err("start must be refused");
+        assert!(
+            matches!(error, StartupError::SchemaTooNew { database, .. } if database == newer),
+            "{error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn start_after_a_downgrade() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let newer = apply_newer_migration(&pool).await;
         let options = pool.connect_options().as_ref().clone();
         let applied_before: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations")
             .fetch_one(&pool)
