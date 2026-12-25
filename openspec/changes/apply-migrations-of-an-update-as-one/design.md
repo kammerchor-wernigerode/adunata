@@ -36,13 +36,21 @@ The issue decides this. Adunata keeps the database intact by itself, so the guid
 
 ### One outer transaction around the migrator of sqlx
 
-`connect_and_migrate` begins a transaction on one connection, runs the migrator on it and commits. A failure at any point, including the commit, becomes `StartupError::Migration`, so the exit statuses stay as they are. A lost connection or a killed process makes PostgreSQL roll back.
+`connect_and_migrate` begins a transaction on one connection, runs the migrator on it and commits. A failure before the commit becomes `StartupError::Migration`. A lost connection or a killed process before the commit makes PostgreSQL roll back.
 
 Rejected alternatives:
 
 - An own loop over the migrations. It would repeat the checks of the history that sqlx already does.
 - Reverting applied migrations after a failure. It needs a down migration for each migration and does not run when the connection is lost.
 - A copy of the database before each update. It needs more rights and space and does what the transaction does for free.
+
+### A commit without an answer is no failed migration
+
+If the connection breaks off during the commit, nobody can tell from the error whether PostgreSQL applied it. The message `a migration failed` would then send the operator back to the older release, although the database may already be migrated. So such an error becomes `StartupError::UnconfirmedCommit`. Its message says that the database holds either all migrations or none and asks for another start of the same release, which applies them if they are missing. The exit status stays the one of the cause, which is 75 for a lost connection.
+
+A commit that PostgreSQL refuses, for example because a deferred constraint fails, is a failed migration and changes nothing. An error of PostgreSQL that reports a shutdown or a lost connection counts as no answer, because PostgreSQL can also send it after it has written the commit.
+
+A new connection that reads the history after the error was rejected. The database is often unreachable at that moment, and the next start does the same.
 
 ### The lock is held until after the commit
 
@@ -83,14 +91,16 @@ The part that locks, runs and commits takes the migrator as a parameter. `connec
 
 ### Architecture documentation
 
-- Section 8, [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations): the pending migrations of one start share a transaction, a failure while they run leaves the database unchanged, the older release starts again, no migration may leave the transaction, and why. It names the deferred constraint and the reach of a `SET` from the risks below, because an author of a migration reads it there. It says that a start that waits for the lock logs it. The restored backup stays the way back only after an update that applied migrations, because a release without new migrations leaves the history as the older one knows it.
-- Section 10, [Operability](../../../docs/arc42/10-quality-requirements.md#operability): a new scenario for a failed update that names its test.
+- Section 8, [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations): the pending migrations of one start share a transaction, a failure while they run leaves the database unchanged, the older release starts again, no migration may leave the transaction, and why. It names the deferred constraint and the reach of a `SET` from the risks below, because they follow from the shared transaction. The statements for the deferred constraint are an instruction, so they live in `CONTRIBUTING.md`. It says that a start that waits for the lock logs it. The restored backup stays the way back only after an update that applied migrations, because a release without new migrations leaves the history as the older one knows it.
+- Section 10, [Operability](../../../docs/arc42/10-quality-requirements.md#operability): a new scenario for a failed update that names its test and says that no check covers the exit of `serve`.
 
 No decision needs a record. Section 8 holds the subject of the transaction, the lock and the rule for migrations, and none of them changes an existing record. The parameter for the tests is no architecture.
 
 ## Risks / Trade-offs
 
-- [The connection can break off after PostgreSQL has processed the commit, so the start fails although the update is applied] → The documents promise the unchanged database only for a failure while the migrations run. The next start of the new release finds nothing left to apply.
+- [The connection can break off after PostgreSQL has processed the commit, so the start fails although the update is applied] → The documents promise the unchanged database only for a failure while the migrations run. Message and guide name this case and ask for another start of the new release, which finds nothing left to apply.
+- [A release without this change checks the version only before it waits. If it waits for a newer one, it does not name both versions] → sqlx then refuses the unknown migration in the history. That release also exits with status 65 and changes nothing. Only its message differs, and no later release can change it.
+- [The connection that migrated closes in the background, so a start right after it can log a wait although the migrations are done] → The wait ends once the connection is closed. A close that `serve` awaits has no time limit and could hold up the start.
 - [The locks of all migrations last until the commit, so a long update blocks other sessions longer] → Adunata accepts no requests before the migrations are done, and the older release is stopped during an update.
 - [A later migration of the same update cannot use some results of an earlier one, such as a new value of an enum type] → The schema has no enum types, and the tests that migrate an empty database fail for such a pair.
 - [A deferred constraint is checked only at the commit, so PostgreSQL refuses to alter a table whose rows an earlier migration of the same update changed under such a constraint. `sections_position_unique` is the only one] → No migration changes rows of that table. One that does can run `SET CONSTRAINTS roster.sections_position_unique IMMEDIATE` after the change, which checks the rows, and then the same with `DEFERRED`. Without the second statement, and with `ALL`, the setting would last for the later migrations of the update.
