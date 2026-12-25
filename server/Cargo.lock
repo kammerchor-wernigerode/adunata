@@ -43,6 +43,7 @@ dependencies = [
  "access-application",
  "axum",
  "clap",
+ "crc",
  "delivery-adapters",
  "delivery-application",
  "fluent-bundle",

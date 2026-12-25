@@ -40,6 +40,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
       throw redirect({ to: '/projects/$projectId', params: { projectId } })
     }
   },
+  remountDeps: ({ params }) => params,
   component: InvitePage,
 })
 
@@ -48,20 +49,19 @@ function flowOf(state: ParsedLocation['state']) {
   return state.inviteFlow ?? state.key
 }
 
-/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage. */
+/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
   const { projectId } = Route.useParams()
   const id = Number(projectId)
-  const { step } = Route.useSearch()
   const navigate = Route.useNavigate()
   const router = useRouter()
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
   const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
-  const { entry, choice: shownChoice, change } = useChoice(leaveCheck)
+  const { isCurrentPage, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice(leaveCheck)
   const choice = sent ? emptyChoice : shownChoice
   const project = useGetProject(id)
   const projectGatherings = useListProjectGatherings(id)
@@ -91,7 +91,7 @@ function InvitePage() {
   const sectionList = loadFailed ? undefined : dataOf(sections.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
   const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
-  const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
+  const ready = isCurrentPage && upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
 
   const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))
   const askedIds = new Set(askedList?.map((member) => String(member.memberId)))
@@ -117,8 +117,8 @@ function InvitePage() {
   }, [router, projectId])
 
   useEffect(() => {
-    if (sent) replaceWithEmptyChoice()
-  }, [sent, replaceWithEmptyChoice])
+    if (sent && isCurrentPage) replaceWithEmptyChoice()
+  }, [sent, isCurrentPage, replaceWithEmptyChoice])
 
   if (!data) return null
 
@@ -132,6 +132,7 @@ function InvitePage() {
   }
 
   function toCheck() {
+    keepBeforeCheck()
     void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true, inviteFlow: flowOf(previous) }) })
   }
 
@@ -232,7 +233,7 @@ function InvitePage() {
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
           projects={projectList.filter((other) => other.activeLineUpCount > 0 && other.id !== id)}
           options={gatheringOptions(gatheringList)}
-          historyEntry={entry}
+          historyPosition={position}
           choice={choice}
           onChange={change}
           onContinue={toCheck}

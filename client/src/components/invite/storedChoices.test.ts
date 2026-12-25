@@ -36,6 +36,14 @@ it('keeps a change while the session storage throws', () => {
   expect(storedChoice('entry')).toEqual(choice)
 })
 
+it('reports whether the session storage took the choice, which decides about the fallback to the history', () => {
+  expect(storeChoice('entry', choice)).toBe(true)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('full')
+  })
+  expect(storeChoice('entry', choice)).toBe(false)
+})
+
 it('brings back no older choice on a reload after a change that the session storage refused', () => {
   storeChoice('entry', choice)
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
