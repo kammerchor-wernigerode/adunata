@@ -240,6 +240,7 @@ fn refuse_unknown_or_changed_migrations(applied: &[AppliedMigration]) -> Result<
     let changed = applied.iter().find(|migration| {
         MIGRATOR
             .iter()
+            .filter(|known| !known.migration_type.is_down_migration())
             .any(|known| known.version == migration.version && known.checksum != migration.checksum)
     });
     if let Some(migration) = changed {
