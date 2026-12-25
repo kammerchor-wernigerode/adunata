@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions, listInvitations } from '@/api/generated/api'
+import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -698,9 +698,14 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(pending).toHaveLength(1))
     await goBackToEntryOfChoice(router)
     if (forward) await goForwardToEntryOfCheck(router)
+    const read = vi.spyOn(Response.prototype, 'text')
+    onTestFinished(() => read.mockRestore())
     await act(async () => {
       for (const answer of pending) answer()
-      await listInvitations(6)
+      await vi.waitFor(() => {
+        const held = read.mock.contexts.findIndex((response) => (response as Response).url.endsWith('/api/gatherings/6/invitations'))
+        expect(read.mock.settledResults[held]?.type).toBe('fulfilled')
+      })
     })
     expect(statusLine().textContent).toBe('0 of 3 active members selected')
     expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
