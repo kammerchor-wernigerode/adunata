@@ -550,7 +550,9 @@ pub mod testing {
 
 #[cfg(test)]
 mod integration {
-    use super::testing::{TestDatabase, empty_database, fresh_database};
+    use super::testing::{
+        TestDatabase, database_one_migration_behind, empty_database, fresh_database,
+    };
     use super::*;
     use planning_adapters::Wiring;
 
@@ -947,13 +949,11 @@ mod integration {
     }
 
     async fn start_refusal_with_a_pending_migration_after(change: &'static str) -> StartupError {
-        let database = empty_database().await;
+        let database = database_one_migration_behind().await;
         let pool = PgPoolOptions::new()
             .connect_with(database.options())
             .await
             .unwrap();
-        let newest_applied = latest_supported_version() - 1;
-        MIGRATOR.run_to(newest_applied, &pool).await.unwrap();
         sqlx::query(change).execute(&pool).await.unwrap();
 
         let error = connect_and_migrate(database.options())
@@ -961,7 +961,7 @@ mod integration {
             .expect_err("start must be refused");
         assert_eq!(
             count_of(&pool, "SELECT max(version) FROM _sqlx_migrations").await,
-            newest_applied,
+            latest_supported_version() - 1,
             "{error}"
         );
         error
