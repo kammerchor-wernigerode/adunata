@@ -1,5 +1,18 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Log entry while a start waits
+While `serve` waits because another instance holds the lock for migrations, it SHALL write one log entry that says so. The wait SHALL have no limit of its own.
+
+#### Scenario: Another instance holds the lock
+- **WHEN** `serve` starts while another instance holds the lock for migrations
+- **THEN** it logs once that it waits for another instance, and it goes on with the start when the lock is free
+
+#### Scenario: Lock is free
+- **WHEN** `serve` starts and no other instance holds the lock
+- **THEN** it logs no entry about a wait
+
 ## MODIFIED Requirements
 
 ### Requirement: Database migration on start
@@ -37,6 +50,10 @@ Adunata SHALL bring the database schema to the version it expects before it acce
 - **WHEN** two instances of the same release start at the same time against a database with pending migrations
 - **THEN** each migration is applied once and both instances start
 
+#### Scenario: Older release waits for a newer one
+- **WHEN** an older release starts while a newer one applies its migrations, and these succeed
+- **THEN** the older release exits with status 65 and a message that names both schema versions
+
 ### Requirement: Update without a backup
 The operating documentation SHALL describe an update that needs no backup. It SHALL say what a failed migration leaves behind and link to the guide for backup and restore.
 
@@ -45,5 +62,5 @@ The operating documentation SHALL describe an update that needs no backup. It SH
 - **THEN** it neither asks for a backup nor recommends one, and it says that a failed migration leaves the database as it was before the update and that the older release starts on it again
 
 #### Scenario: Older release after an update
-- **WHEN** an operator reads in that section how to go back to an older release after an update that succeeded
+- **WHEN** an operator reads in that section how to go back to an older release after an update that applied migrations
 - **THEN** it says that the older release does not start on the migrated database and links to the restore for an operator who has a backup
