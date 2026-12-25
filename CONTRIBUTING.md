@@ -92,6 +92,17 @@ On NixOS the browsers of Playwright start only with [nix-ld](https://github.com/
 
 The end-to-end tests run outside the flake, also in the CI job `e2e` on Ubuntu without Nix. Node comes from the runner, and the versions of PostgreSQL and Mailpit come from `compose.yaml` instead of nixpkgs. A green `nix flake check` does not cover the end-to-end tests, and a release relies on their run on `main`. The tests take colors from computed styles and measure reflow only after the fonts of the client have loaded, so they give the same result on Linux and macOS.
 
+## Migrations
+
+[Persistence and migrations](docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) says which rules a migration follows and why. If a migration changes rows under a deferred constraint, such as `sections_position_unique` on `roster.sections`, put these two statements right after the change and before any statement that alters the table:
+
+```sql
+SET CONSTRAINTS roster.sections_position_unique IMMEDIATE;
+SET CONSTRAINTS roster.sections_position_unique DEFERRED;
+```
+
+Name the constraint and do not use `ALL`.
+
 ## API contract
 
 The client calls the server through code that [Orval](https://orval.dev) generates from the OpenAPI document of the server. After a change to the API, regenerate both and commit them:
