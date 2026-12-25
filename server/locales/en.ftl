@@ -650,12 +650,36 @@ member-cancel = Cancel
 
 settings-title = Settings
 settings-all = All settings
+settings-lists = Lists of the ensemble
+settings-rules = Details and rules
+settings-server = Server
+settings-edit = Edit
+settings-edit-table = Edit { $table }
+settings-table-ensemble = Ensemble
+settings-table-contact = Contact
+settings-table-legal = Legal
+settings-table-localization = Language and time
+settings-table-retention = Retention periods
+settings-table-http = Web address
+settings-table-mail = Mails
+settings-table-smtp = Mail server
+settings-delete-comments = Delete comments
+settings-delete-responses = Delete responses
+settings-period = { $days ->
+        [one] after 1 day
+       *[other] after { $days } days
+    }
+settings-period-never = never
+settings-not-set = Not set
 settings-ensemble-name = Name of the ensemble
 settings-contact-mail = Contact mail address
+settings-contact-mail-hint = Answers to mails go to this address. Use a mailbox that only organizers read. The address itself is public.
 settings-privacy-url = Address of the privacy notice
 settings-imprint-url = Address of the imprint
 settings-default-language = Default language
-settings-default-language-none = Default
+settings-default-value = Default
+settings-default-language-hint = It applies to organizers that the operator newly creates. All other members keep their language.
+settings-period-start = The period starts after the last day of a gathering.
 settings-comment-days = Days until comments are deleted
 settings-comments-never = Never delete comments
 settings-comments-never-hint = Deleting a response always deletes its comment too.
@@ -667,17 +691,19 @@ settings-default-days = { $days ->
        *[other] Without a value: { $days } days.
     }
 settings-locked = The operator set this value.
-settings-operator-title = Set by the operator
+settings-server-locked = The operator sets these values.
+settings-lock = { $name }. { $explanation }
 settings-public-url = Public address
 settings-time-zone = Time zone
-settings-mail-sender = Sender of the mails
-settings-mail-attempts = Attempts to deliver a mail
-settings-smtp-host = Host of the mail server
-settings-smtp-port = Port of the mail server
-settings-smtp-encryption = Encryption of the mail server
-settings-smtp-username = User name on the mail server
+settings-mail-sender = Sender
+settings-mail-attempts = Attempts per mail
+settings-smtp-host = Host
+settings-smtp-port = Port
+settings-smtp-encryption = Encryption
+settings-smtp-encryption-none = None
+settings-smtp-username = User name
+settings-smtp-password = Password
 settings-password-set = A password is set.
-settings-password-not-set = No password is set.
 settings-question-title = Delete data earlier?
 settings-question-comments = Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.
 settings-question-responses = Adunata then deletes invitations, responses and comments of past gatherings earlier, and also line-ups, links and mails of past projects. Deleted data does not come back.

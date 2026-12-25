@@ -647,12 +647,36 @@ member-cancel = Abbrechen
 
 settings-title = Einstellungen
 settings-all = Alle Einstellungen
+settings-lists = Listen des Ensembles
+settings-rules = Angaben und Regeln
+settings-server = Server
+settings-edit = Bearbeiten
+settings-edit-table = { $table } bearbeiten
+settings-table-ensemble = Ensemble
+settings-table-contact = Kontakt
+settings-table-legal = Rechtliches
+settings-table-localization = Sprache und Zeit
+settings-table-retention = Löschfristen
+settings-table-http = Webadresse
+settings-table-mail = Mails
+settings-table-smtp = Mailserver
+settings-delete-comments = Kommentare löschen
+settings-delete-responses = Rückmeldungen löschen
+settings-period = { $days ->
+        [one] nach 1 Tag
+       *[other] nach { $days } Tagen
+    }
+settings-period-never = nie
+settings-not-set = Nicht gesetzt
 settings-ensemble-name = Name des Ensembles
 settings-contact-mail = Mailadresse für Kontakt
+settings-contact-mail-hint = Antworten auf Mails gehen an diese Adresse. Nimm ein Postfach, das nur Organisatoren lesen. Die Adresse selbst ist öffentlich.
 settings-privacy-url = Adresse der Datenschutzerklärung
 settings-imprint-url = Adresse des Impressums
 settings-default-language = Standardsprache
-settings-default-language-none = Standard
+settings-default-value = Standard
+settings-default-language-hint = Sie gilt für Organisatoren, die der Betreiber neu anlegt. Alle anderen Mitglieder behalten ihre Sprache.
+settings-period-start = Die Frist beginnt nach dem letzten Tag eines Treffens.
 settings-comment-days = Tage bis zum Löschen der Kommentare
 settings-comments-never = Kommentare nie löschen
 settings-comments-never-hint = Mit einer Rückmeldung wird immer auch ihr Kommentar gelöscht.
@@ -664,17 +688,19 @@ settings-default-days = { $days ->
        *[other] Ohne Angabe: { $days } Tage.
     }
 settings-locked = Diesen Wert hat der Betreiber gesetzt.
-settings-operator-title = Vom Betreiber gesetzt
+settings-server-locked = Diese Werte setzt der Betreiber.
+settings-lock = { $name }. { $explanation }
 settings-public-url = Öffentliche Adresse
 settings-time-zone = Zeitzone
-settings-mail-sender = Absender der Mails
-settings-mail-attempts = Versuche, eine Mail zuzustellen
-settings-smtp-host = Host des Mailservers
-settings-smtp-port = Port des Mailservers
-settings-smtp-encryption = Verschlüsselung des Mailservers
-settings-smtp-username = Benutzername am Mailserver
+settings-mail-sender = Absender
+settings-mail-attempts = Versuche je Mail
+settings-smtp-host = Host
+settings-smtp-port = Port
+settings-smtp-encryption = Verschlüsselung
+settings-smtp-encryption-none = Keine
+settings-smtp-username = Benutzername
+settings-smtp-password = Passwort
 settings-password-set = Ein Passwort ist gesetzt.
-settings-password-not-set = Kein Passwort ist gesetzt.
 settings-question-title = Daten früher löschen?
 settings-question-comments = Adunata löscht Kommentare zu vergangenen Treffen dann früher. Gelöschte Daten kommen nicht zurück.
 settings-question-responses = Adunata löscht Einladungen, Rückmeldungen und Kommentare vergangener Treffen dann früher, ebenso Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück.

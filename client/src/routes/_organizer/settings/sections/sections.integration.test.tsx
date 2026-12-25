@@ -58,6 +58,7 @@ function signedIn(initial: Section[] = choir(), initialMembers: Member[] = [{ ..
     getCurrentSessionMockHandler(ada),
     http.get('*/api/members', () => HttpResponse.json(members)),
     http.get('*/api/organizers', () => HttpResponse.json([])),
+    http.get('*/api/settings', () => HttpResponse.json({ settings: [], mailPasswordSet: false })),
     http.get('*/api/sections', () => HttpResponse.json(sections)),
     http.post('*/api/sections', async ({ request }) => {
       const change = (await request.json()) as Change
@@ -117,17 +118,20 @@ function moveStatus(): HTMLElement {
 }
 
 describe('list of sections', () => {
-  it('opens from the settings entry of the header, which is current on every page of the sections', async () => {
+  it('opens from the page behind the settings entry of the header, which is current on every page of the settings', async () => {
     signedIn()
     const { router } = renderApp('/members')
     const navigation = await screen.findByRole('navigation', { name: 'Main navigation' })
     expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Gatherings', 'Members', 'Settings'])
     await userEvent.click(within(navigation).getByRole('link', { name: 'Settings' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+    await userEvent.click(await within(screen.getByRole('main')).findByRole('link', { name: 'Sections' }))
     await screen.findByRole('link', { name: 'Alto' })
+    expect(router.state.location.pathname).toBe('/settings/sections')
+    expect(screen.queryByRole('link', { name: 'All settings' })).toBeNull()
     expect(screen.getByRole('main').textContent).not.toMatch(/was (saved|deleted)/)
     expect(screen.getByRole('main').querySelector('[data-variant="success"]')).toBeNull()
-    for (const page of ['/settings/sections', '/settings/sections/new', '/settings/sections/2']) {
+    for (const page of ['/settings', '/settings/ensemble', '/settings/sections', '/settings/sections/new', '/settings/sections/2']) {
       await act(() => router.navigate({ to: page }))
       expect(within(navigation).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
     }
@@ -281,17 +285,6 @@ describe('list of sections', () => {
     expect(deutsch('sections-empty-title')).toBe('Noch keine Register')
     expect(deutsch('sections-empty-text')).toBe('Lege für jede Stimme oder jedes Instrument ein Register an, etwa Sopran oder Violine.')
     expect(deutsch('sections-empty-staffing')).toBe('Die Übersicht eines Treffens zeigt dann, wie jedes Register besetzt ist.')
-  })
-})
-
-describe('way to the settings', () => {
-  it.each([
-    ['the list', choir()],
-    ['the empty state', []],
-  ])('leads from %s to the page of all settings', async (_state, sections) => {
-    signedIn(sections)
-    renderApp('/settings/sections')
-    expect((await screen.findByRole('link', { name: 'All settings' })).getAttribute('href')).toBe('/settings')
   })
 })
 

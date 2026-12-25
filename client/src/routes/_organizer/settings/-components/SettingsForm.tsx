@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
-import { useId, useRef, useState, type BaseSyntheticEvent } from 'react'
-import { useForm } from 'react-hook-form'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { useEffect, useId, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
+import { useForm, type UseFormReturn } from 'react-hook-form'
 import { changeSettings, getLegalLinksQueryKey, getReadSettingsQueryKey, readSettings } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Setting } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
@@ -10,20 +10,21 @@ import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useTranslate } from '@/l10n/translate'
 import { orFallback } from '@/lib/succeeded'
-import { LockedText } from './LockedText'
-import { PeriodField } from './PeriodField'
 import { settingErrorMessage } from './settingErrorMessage'
-import { SettingField } from './SettingField'
+import type { FieldState } from './SettingField'
 import { changedSettings, enteredValue, isPeriod, nameOf, periodsToConfirm, problemOf, settingKeys, settingOf, shortensPeriod, valuesOf, type PeriodName, type SettingName, type SettingsValues } from './settingValues'
+import { isLocked, isTableLocked, type ChangeableTable } from './tables'
 
 type Question = { periods: PeriodName[]; reason?: string }
 
-export function SettingsForm({ settings }: { settings: Setting[] }) {
+type FieldsProps = { form: UseFormReturn<SettingsValues>; fieldOf: (name: SettingName) => FieldState; settings: Setting[] }
+
+type SettingsFormProps = { table: ChangeableTable; settings: Setting[]; children: (fields: FieldsProps) => ReactNode }
+
+export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -39,6 +40,18 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
   const busy = isSubmitting || confirming
   const focusAfterSave = useFocusAfterSave(busy)
   const saveId = `${id}-save`
+  const canSave = !isTableLocked(shown, table)
+
+  useEffect(
+    () =>
+      form.subscribe({
+        formState: { values: true },
+        callback: ({ type }) => {
+          if (type === 'change') setOutcome((current) => (current === 'saved' ? undefined : current))
+        },
+      }),
+    [form],
+  )
 
   function submit(event: BaseSyntheticEvent) {
     focusAfterSave.press(saveId)
@@ -145,8 +158,9 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
       if (name) form.setError(name, { type: 'server', message: settingErrorMessage(translate, name, code) })
       else setOutcome('failed')
     }
-    const first = (Object.keys(settingKeys) as SettingName[]).find((name) => refused.has(name) && !settingOf(locked, settingKeys[name]))
-    const target = first ? `${id}-${controlOf(first)}` : saveId
+    const refusedNames = (Object.keys(settingKeys) as SettingName[]).filter((name) => refused.has(name))
+    const open = refusedNames.find((name) => !settingOf(locked, settingKeys[name]))
+    const target = open ? `${id}-${controlOf(open)}` : refusedNames[0] ? `${id}-${refusedNames[0]}-lock` : saveId
     focusAfterSave.focus(target)
     focusAfterQuestion.current = target
   }
@@ -155,74 +169,37 @@ export function SettingsForm({ settings }: { settings: Setting[] }) {
     return isPeriod(name) && form.getValues(`${name}Never`) ? `${name}Never` : name
   }
 
-  function fieldOf(name: SettingName) {
-    return { id: `${id}-${name}`, locked: settingOf(shown, settingKeys[name])?.source === 'operator', error: errors[name]?.message }
+  function fieldOf(name: SettingName): FieldState {
+    return { id: `${id}-${name}`, locked: isLocked(shown, settingKeys[name]), error: errors[name]?.message }
   }
 
   const consequence = translate(question.periods.includes('responseDays') ? 'settings-question-responses' : 'settings-question-comments')
-  const languageDefault = settingOf(shown, settingKeys.defaultLanguage)?.default
 
   return (
     <form noValidate data-slot="sections" className="flex flex-col" onSubmit={submit}>
       <fieldset disabled={busy} className="contents">
-        <Section endedByBar className="pb-4">
-          <FieldGroup>
-            <SettingField {...fieldOf('ensembleName')} label={translate('settings-ensemble-name')}>
-              {(control) => (control.disabled ? <LockedText {...control} {...form.register('ensembleName')} /> : <Input {...control} autoComplete="off" {...form.register('ensembleName')} />)}
-            </SettingField>
-            <SettingField {...fieldOf('contactMail')} label={translate('settings-contact-mail')}>
-              {(control) => (control.disabled ? <LockedText {...control} {...form.register('contactMail')} /> : <Input {...control} type="email" autoComplete="off" {...form.register('contactMail')} />)}
-            </SettingField>
-            <SettingField {...fieldOf('privacyUrl')} label={translate('settings-privacy-url')}>
-              {(control) => (control.disabled ? <LockedText {...control} {...form.register('privacyUrl')} /> : <Input {...control} type="url" autoComplete="off" {...form.register('privacyUrl')} />)}
-            </SettingField>
-            <SettingField {...fieldOf('imprintUrl')} label={translate('settings-imprint-url')}>
-              {(control) => (control.disabled ? <LockedText {...control} {...form.register('imprintUrl')} /> : <Input {...control} type="url" autoComplete="off" {...form.register('imprintUrl')} />)}
-            </SettingField>
-            <SettingField
-              {...fieldOf('defaultLanguage')}
-              label={translate('settings-default-language')}
-              hint={translate('settings-default', { value: translate(`language-name-${languageDefault}`) })}
-            >
-              {(control) => (
-                <NativeSelect {...control} {...form.register('defaultLanguage')}>
-                  <NativeSelectOption value="">{translate('settings-default-language-none')}</NativeSelectOption>
-                  <NativeSelectOption value="de" lang="de">
-                    {translate('language-name-de')}
-                  </NativeSelectOption>
-                  <NativeSelectOption value="en" lang="en">
-                    {translate('language-name-en')}
-                  </NativeSelectOption>
-                </NativeSelect>
-              )}
-            </SettingField>
-            <PeriodField
-              {...fieldOf('commentDays')}
-              name="commentDays"
-              label={translate('settings-comment-days')}
-              neverLabel={translate('settings-comments-never')}
-              neverHint={translate('settings-comments-never-hint')}
-              defaultDays={Number(settingOf(shown, settingKeys.commentDays)?.default)}
-              form={form}
-            />
-            <PeriodField
-              {...fieldOf('responseDays')}
-              name="responseDays"
-              label={translate('settings-response-days')}
-              neverLabel={translate('settings-responses-never')}
-              defaultDays={Number(settingOf(shown, settingKeys.responseDays)?.default)}
-              form={form}
-            />
-          </FieldGroup>
+        <Section endedByBar={canSave} className={canSave ? 'pb-4' : undefined}>
+          <FieldGroup>{children({ form, fieldOf, settings: shown })}</FieldGroup>
         </Section>
-        <ActionBar detached alert={outcome === 'failed' && <Alert variant="error">{translate('error-unexpected')}</Alert>}>
-          <div role="status" className="w-full empty:hidden">
-            {outcome === 'saved' && <Alert variant="success">{translate('member-saved')}</Alert>}
-          </div>
-          <Button id={saveId} type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={busy}>
-            {translate('member-save')}
-          </Button>
-        </ActionBar>
+        {canSave && (
+          <ActionBar detached alert={outcome === 'failed' && <Alert variant="error">{translate('error-unexpected')}</Alert>}>
+            <div role="status" className="w-full empty:hidden">
+              {outcome === 'saved' && <Alert variant="success">{translate('member-saved')}</Alert>}
+            </div>
+            <Button id={saveId} type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={busy}>
+              {translate('member-save')}
+            </Button>
+            {busy ? (
+              <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" disabled>
+                {translate('member-cancel')}
+              </Button>
+            ) : (
+              <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
+                <Link to="/settings" activeOptions={{ exact: true }}>{translate(outcome === 'saved' ? 'settings-all' : 'member-cancel')}</Link>
+              </Button>
+            )}
+          </ActionBar>
+        )}
       </fieldset>
       <QuestionDialog
         open={asking}

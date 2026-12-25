@@ -3,29 +3,30 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
-import { SettingField } from './SettingField'
+import { SettingField, type FieldState } from './SettingField'
 import type { PeriodName, SettingsValues } from './settingValues'
 
-type PeriodFieldProps = {
-  id: string
+type PeriodFieldProps = FieldState & {
   name: PeriodName
   label: string
   neverLabel: string
   neverHint?: string
   defaultDays: number
-  locked: boolean
-  error: string | undefined
+  describedBy: string
   form: UseFormReturn<SettingsValues>
 }
 
-export function PeriodField({ id, name, label, neverLabel, neverHint, defaultDays, locked, error, form }: PeriodFieldProps) {
+export function PeriodField({ name, neverLabel, neverHint, defaultDays, form, ...field }: PeriodFieldProps) {
+  const { id, locked, error } = field
   const translate = useTranslate()
   const never = useWatch({ control: form.control, name: `${name}Never` })
-  const neverDescriptions = locked ? [`${id}-locked`] : [neverHint && `${id}-never-hint`, error && `${id}-error`].filter(Boolean)
+  const neverDescriptions = [locked && !error && `${id}-locked`, neverHint && `${id}-never-hint`, error && (locked || never) && `${id}-error`]
   return (
-    <>
-      <SettingField id={id} label={label} locked={locked} hint={translate('settings-default-days', { days: defaultDays })} error={error}>
-        {(control) => <Input {...control} className="max-w-number" disabled={locked || never} inputMode="numeric" autoComplete="off" {...form.register(name)} />}
+    <div className="flex flex-col gap-3">
+      <SettingField {...field} defaultHint={translate('settings-default-days', { days: defaultDays })}>
+        {(control) => (
+          <Input {...control} className="max-w-number" readOnly={locked} disabled={never} inputMode="numeric" autoComplete="off" {...form.register(name)} />
+        )}
       </SettingField>
       <Field orientation="horizontal">
         <Controller
@@ -38,8 +39,11 @@ export function PeriodField({ id, name, label, neverLabel, neverHint, defaultDay
               disabled={locked}
               checked={value}
               aria-invalid={never && error ? true : undefined}
-              aria-describedby={neverDescriptions.join(' ') || undefined}
-              onCheckedChange={(checked) => onChange(checked === true)}
+              aria-describedby={neverDescriptions.filter(Boolean).join(' ') || undefined}
+              onCheckedChange={(checked) => {
+                onChange(checked === true)
+                form.clearErrors(name)
+              }}
             />
           )}
         />
@@ -48,6 +52,6 @@ export function PeriodField({ id, name, label, neverLabel, neverHint, defaultDay
           {neverHint && <FieldDescription id={`${id}-never-hint`}>{neverHint}</FieldDescription>}
         </FieldContent>
       </Field>
-    </>
+    </div>
   )
 }
