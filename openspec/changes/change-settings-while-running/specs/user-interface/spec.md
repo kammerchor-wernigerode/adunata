@@ -94,7 +94,7 @@ A button with only an icon that explains something SHALL show its explanation as
 - **THEN** the tooltip stands open after the scrolling, and Escape closes it while the button keeps the focus
 
 ### Requirement: Look of an explanation
-The tooltip SHALL be inverted, with the text colour as its fill and the page colour as its text of 0.875rem, have an arrow that points to the icon and cast no shadow. Where the value stands below its label, the tooltip SHALL stand below the value, or right above the icon when the window has no room there. It SHALL wrap inside the window with a distance of 16 px to its edges. It SHALL stand in the landmark `main`.
+The tooltip SHALL be inverted, with the text colour as its fill and the page colour as its text of 0.875rem, have an arrow in line with the icon on the side that faces it and cast no shadow. Where the value stands below its label, the tooltip SHALL stand below the value, or right above the icon when the window has no room there. It SHALL wrap inside the window with a distance of 16 px to its edges. It SHALL stand in the landmark `main`.
 
 #### Scenario: Narrow window
 - **WHEN** someone opens a tooltip at 390 px with text at 200 %

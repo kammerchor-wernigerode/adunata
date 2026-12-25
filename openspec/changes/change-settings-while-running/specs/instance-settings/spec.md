@@ -400,7 +400,7 @@ After a save the form SHALL stay open, show the values that the server reports a
 - **THEN** "Saved." disappears and the button "All settings" reads "Cancel" again
 
 ### Requirement: Focus after a save
-After a save, also a failed one, the focus SHALL be on "Save". When an open field has an error, the first such field SHALL have the focus. When the operator locked a setting meanwhile and no open field has an error, the lock of the first such setting SHALL have the focus, with the error as its accessible description. When "Save" is gone because the operator locked every setting of the table meanwhile, the first lock SHALL have the focus, also after "Back" in the question about a shorter period.
+After a save, also a failed one, the focus SHALL be on "Save". When an open field has an error, the first such field SHALL have the focus. When a save is refused because the operator locked a setting meanwhile and no open field has an error, the lock of the first such setting SHALL have the focus, with the error as its accessible description. When a save succeeds and finds that the operator locked every setting of the table meanwhile, "Save" is gone and the first lock SHALL have the focus.
 
 #### Scenario: Setting locked in the meantime
 - **WHEN** an organizer has the form of the contact open, the operator sets `contact.mail` and the organizer saves another address
@@ -452,7 +452,7 @@ A press on "Save" that shortens a retention period the form shows SHALL send not
 - **THEN** the question closes, the error stands at its field and that field has the focus
 
 ### Requirement: Question after a change in the meantime
-When the server answers that a period is not confirmed, the form SHALL read the periods again and SHALL ask with the sentence "The period has changed in the meantime.", in German "Die Frist hat sich inzwischen geändert.", also when the question is already open. A period that the organizer did not change SHALL then show the value just read.
+When the server answers that a period is not confirmed, the form SHALL read the periods again and, unless the operator has locked one that the organizer changed, SHALL ask with the sentence "The period has changed in the meantime.", in German "Die Frist hat sich inzwischen geändert.", also when the question is already open. A period that the organizer did not change SHALL then show the value just read.
 
 #### Scenario: Longer than the page shows
 - **WHEN** the form shows 30 days for the comments, another organizer has saved 365 since and the organizer enters 90 and presses "Save"
@@ -461,6 +461,13 @@ When the server answers that a period is not confirmed, the form SHALL read the 
 #### Scenario: Other period changed as well
 - **WHEN** the organizer changed only the period of the comments, another organizer has changed both periods since and the organizer confirms that question
 - **THEN** the form sends only the period of the comments, and the period of the responses keeps the value of the other organizer
+
+### Requirement: Period locked before its confirmation
+When the server answers that a period is not confirmed and the operator has locked a period that the organizer changed, the form SHALL NOT ask. It SHALL show the value of the operator with the error at its lock, close an open question and keep the entered value of a period that is still open.
+
+#### Scenario: Period locked in the meantime
+- **WHEN** the form shows 30 days for the comments, the operator has locked both periods at 365 since, the organizer enters 90 and presses "Save" and the server answers that the period is not confirmed
+- **THEN** no question opens, both fields are read-only with 365, "Save" is gone and the lock of the comments has the focus and the description "The operator has set this value. It cannot be changed here."
 
 ### Requirement: Command that reads a setting
 `adunata config <table>.<key>` SHALL print the value that applies, and nothing else, as one line to standard output and exit with 0. It SHALL accept every setting of the configuration reference. For a setting that no source sets and that has no default, it SHALL print nothing and exit with 0.

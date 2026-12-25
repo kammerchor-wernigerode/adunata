@@ -52,7 +52,7 @@
 - [x] 6.5 Replace the one form by the forms of the five tables and move its tests there. Verify with integration tests for "All settings" after a save, the next change after a save, the hints, a tick next to an error and the focus on the lock of a setting that the operator set meanwhile
 - [x] 6.6 Open `/settings` from the header and remove the link "All settings" from the list of sections. Verify with a test that the entry is the current one on a form and on the list
 - [x] 6.7 Correct the way to the page in `docs/operating/configuration.md` and verify the links
-- [x] 6.8 Keep the focus and the outcome when a save finds the whole table locked and when only one of two failed loads succeeds. Verify with integration tests for both and for "Back" in the question
+- [x] 6.8 Keep the focus and the outcome when a save finds the whole table locked and when only one of two failed loads succeeds. Ask no question about a period that the operator locked meanwhile. Verify with integration tests for each of the three
 - [x] 6.9 Open the explanation upwards right above its lock when the window has no room below the value. Verify with an end-to-end test that scrolls the lock to the lower edge
 - [x] 6.10 Verify overview and forms at 320 px, at 390 px with text at 200 % and at 1280 px in both colour schemes and both languages. They scroll only vertically and every label is whole
 
