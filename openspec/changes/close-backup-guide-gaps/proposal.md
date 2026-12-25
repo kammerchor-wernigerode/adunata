@@ -30,4 +30,5 @@ None.
 ## Impact
 
 - Documentation: `docs/operating/backup.md` and the link to its step 5 in `docs/operating/personal-data.md`.
-- No code, setting, dependency or test changes.
+- Test: the subtest "Back up and restore on NixOS" in `nix/test.nix` restores from the copy `restore.dump`, as the guide does.
+- No code, setting or dependency changes.

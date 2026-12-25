@@ -58,7 +58,7 @@ The operating documentation SHALL describe for each supported installation metho
 
 #### Scenario: Go on after an interrupted restore
 - **WHEN** an earlier restore stopped between setting the current database aside and restoring the backup, so that `adunata` is empty or missing and `adunata_before_restore` holds the current data
-- **THEN** the guide says how to recognize this case, gives commands for each installation method that lead to the restore of the backup and leave `adunata_before_restore` as it is, and says to keep the existing `restore.dump` before the command that would replace it
+- **THEN** the guide says how to recognize this case without taking a failed command for an empty database, gives commands for each installation method that lead to the restore of the backup and leave `adunata_before_restore` as it is, and says to keep the existing `restore.dump` before the command that would replace it
 
 #### Scenario: Restored database of an earlier return is left
 - **WHEN** an operator follows the restore in the guide and a database `adunata_restored` exists
@@ -69,7 +69,7 @@ The operating documentation SHALL describe for each supported installation metho
 - **THEN** the guide has the operator stop scheduled backups and the jobs that copy the dump before the current database is set aside, the restore reads a copy of the dump under another name, and the guide says when to start the backups again and when to delete the copy
 
 #### Scenario: Return to the old database on NixOS
-- **WHEN** an operator on NixOS returns to the old database after a restore with another release, mail confinement or raised retention periods
+- **WHEN** an operator on NixOS returns to the old database after a restore with another release, mail confinement, raised retention periods or another `public-url`
 - **THEN** the guide has them select the earlier release and undo these settings in one rebuild, and says that a rebuild with confinement still on can send the waiting mail to the test mailbox and count it as sent
 
 #### Scenario: Try-out on another host

@@ -18,7 +18,7 @@ See [proposal.md](proposal.md) for the motivation. The guide is one page with a 
 
 **Non-Goals:**
 
-- A test that restores a backup and any change to the behaviour of Adunata, from the issue. The existing subtest in `nix/test.nix` stays as it is, also where it reads `adunata.dump` directly.
+- A new test that restores a backup and any change to the behaviour of Adunata, from the issue. The existing subtest in `nix/test.nix` only follows the commands of the guide, so it copies the dump to `restore.dump` and reads the copy.
 - A guide to scheduled backups or to a secret manager.
 
 ## Decisions
@@ -37,13 +37,13 @@ A `restore.dump` that is already there shows an earlier restore that was not fin
 
 ### One rebuild for the return on NixOS
 
-The commands that rename the databases stay first, because the rebuild must start Adunata on the old database. After them, the operator on NixOS changes the revision with the command of step 1, removes mail confinement and the raised retention periods, and only then rebuilds once. The text gives the reason: the rebuild can start Adunata, and with confinement still on, waiting mail of the old database goes to the test mailbox and counts as sent. With the container and the release binary nothing starts before the start command, so there the order does not matter as long as all of it comes before that command.
+The commands that rename the databases stay first, because the rebuild must start Adunata on the old database. After them, the operator on NixOS changes the revision with the command of step 1, removes mail confinement, the raised retention periods and a changed `public-url`, and only then rebuilds once. The text gives the reason: the rebuild can start Adunata, and with confinement still on, waiting mail of the old database goes to the test mailbox and counts as sent. With the container and the release binary nothing starts before the start command, so there the order does not matter as long as all of it comes before that command.
 
 ### `public-url` of a trial host
 
 The paragraph about trying out a backup gains the setting, on NixOS as `services.adunata.http.publicUrl` in the same rebuild as mail confinement. The guide links the configuration reference for the rules of the address and does not repeat them.
 
-The issue says that a sign-in link requested on the trial host does not sign in there. The code is stricter: with the address of production, the browser cannot even request the link, because Adunata refuses each change from a page under another address. The guide states that, and that links in new mail point to production. It adds that waiting mail from the backup keeps its links to production in any case, so opening one acts there.
+The issue says that a sign-in link requested on the trial host does not sign in there. The code is stricter: with the address of production, the browser cannot even request the link, because Adunata refuses each change from a page under another address. The guide states that, and that links in new mail point to production. It adds that waiting mail from the backup keeps its links to production in any case, so opening one acts there. The return to the old database undoes the setting with the others, because the production address would otherwise get the refusals.
 
 ### Revision on NixOS
 
@@ -61,15 +61,15 @@ Step 2 first has the operator list the databases with `psql --list`, before its 
 
 |State|What the operator does|
 |-|-|
-|`adunata_restored` exists|Look at it and delete it with the `dropdb` command of step 5 and this name, because the return in step 4 fails while it exists|
+|`adunata_restored` exists|Look at it and delete it with the `dropdb` command of step 5 and this name, because the return in step 4 fails while it exists. Then go on under "Set aside" if there is no `adunata_before_restore`|
 |`adunata_before_restore` exists, `adunata` is missing or empty|The restore stopped. Keep `adunata_before_restore`, run the commands below in place of those under "Set aside" and go on with step 3|
 |`adunata_before_restore` exists, `adunata` holds data|An earlier restore got through step 3, or someone has used the database since. Look at both. Go on with step 4 if that restore is not finished. For another backup, a `restore.dump` of that restore leads back to step 1. Otherwise delete the old database with only the `dropdb` command of step 5, because step 3 still reads `restore.dump`, and run the commands under "Set aside"|
 
-`psql --dbname=adunata --command='\dt *.members'` tells whether `adunata` is empty, because it finds the table of members in every schema and so in every release. A query on `roster.members` was rejected as the only check, because it fails on a release without that schema and then looks like an empty database.
+The list of databases tells whether `adunata` is missing. The query `SELECT schemaname, relname FROM pg_stat_user_tables` tells whether it is empty, because it lists every table outside the system schemas, whatever a release calls it. An empty database answers `(0 rows)`, which a failed connection never prints, so the guide accepts only that answer as proof. A search for the table of members was rejected, because a renamed table or an error then looks like an empty database.
 
 A reboot or a rebuild can have started Adunata on the empty database. It then holds the table, but no member or only the first organizer from the settings. The guide names this case and treats it like an empty one. The operator compares `SELECT count(*) FROM roster.members` in both databases to see it. A count of 0 or 1 is no proof on an instance with a single member, so the guide also has them look at other data such as the gatherings, which a start never creates.
 
-The commands to go on stop Adunata, run `dropdb --if-exists` for `adunata` and create it again. Dropping covers all three forms: missing, empty and migrated by a start. Only creating a missing database was rejected, because `pg_restore` fails on the tables of a migrated one. The guide says right before the commands that they delete `adunata`, so they are only for this case.
+The commands to go on stop Adunata, run `dropdb --if-exists` for `adunata` and create it again. Dropping covers all three forms: missing, empty and migrated by a start. Only creating a missing database was rejected, because `pg_restore` fails on the tables of a migrated one. The guide says right before the commands that they delete `adunata`, so they are only for this case. `dropdb` refuses while another session is connected and nothing after it runs, so the guide repeats what to do about other sessions there.
 
 A trial in a throwaway PostgreSQL 17 confirmed the states: the rename fails while the old name is taken, `dropdb --if-exists` and `createdb` lead to a working restore, and the return fails as a whole while `adunata_restored` exists.
 
@@ -85,7 +85,7 @@ The prefix `sha256:` is needed, because `docker compose images --quiet` prints t
 
 `docker load` then prints the ID instead of a tag, and `image` in the Compose file takes the ID, such as `sha256:…`. Step 1 says to set `image` to the ID or tag that the command prints, so copies saved under a tag keep working. A trial with Docker 29 and Compose 5 confirmed saving, loading and starting by ID.
 
-The same trial showed a limit. With the containerd image store, a build under the same tag removes the old image although its container still runs. `docker save` then fails with `No such image` and writes no file. The guide names this: no copy of the running image is possible, so the operator recreates the container from an image they have, saves that image and makes a new backup of the database, because the newer image can have migrated it. A failure is better than the wrong image. Tagging the image first was rejected, because it fails in the same case and adds a name that can move again.
+The same trial showed a limit. With the containerd image store, a build under the same tag removes the old image although its container still runs. `docker save` then fails with `No such image` and writes no file. The guide names this: no copy of the running image is possible, so the operator saves another image they have of the same or a newer release, by its name and without a start. Recreating the container for the copy was rejected, because it starts that image on the current database and can migrate it, which nobody can undo. A failure is better than the wrong image. Tagging the image first was rejected, because it fails in the same case and adds a name that can move again.
 
 During a restore, the operator notes the running release too. The same command would then replace the `adunata-image.tar` of the backup before step 1 loads it, so the guide has them save the current image as `adunata-image-before-restore.tar`. If that fails, they go on without it, because a new backup at that point serves nothing.
 
