@@ -82,7 +82,7 @@ A value in the environment or the configuration file wins over the database and 
 |-|-|
 |`adunata config --list`|Prints each setting with its value and its source, separated by tabs. The source is `environment`, `configuration file`, `database` or `default`. A line break or a tab in a value appears as a space, and line breaks at its end are left out.|
 |`adunata config retention.comment-days`|Prints the value that applies as one line, or nothing without a value. A line break or a tab in a value appears as a space, and line breaks at its end are left out.|
-|`adunata config retention.comment-days 90`|Stores the value in the database.|
+|`adunata config retention.comment-days 90`|Stores the value in the database. Put `--` before a value that starts with a dash, as in `adunata config ensemble.name -- "-Choir"`.|
 |`adunata config --unset retention.comment-days`|Removes the value from the database, so the default applies again.|
 
 The command reads every setting but changes only the seven above. It never prints a password. For `database.password` and `smtp.password` it prints only `set` or `not set`, and it masks a password in `database.url`. It asks no question before a shorter retention period, and the next deletion within an hour then deletes data that has expired. The [installation guide](installation.md#read-and-change-settings) says how to run it for each way of installing and which status it exits with.

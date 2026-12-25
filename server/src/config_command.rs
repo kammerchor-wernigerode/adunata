@@ -24,11 +24,13 @@ pub struct ConfigArguments {
     /// Setting as its table and key, such as ensemble.name
     #[arg(value_name = "TABLE.KEY")]
     key: Option<String>,
-    /// Value to store in the database, prints the current value when left out
+    /// Value to store in the database, prints the current value when left out. Put -- before a value that starts with a dash
     #[arg(allow_hyphen_values = true)]
     value: Option<String>,
     #[arg(hide = true, allow_hyphen_values = true)]
     surplus: Vec<String>,
+    #[arg(hide = true, last = true)]
+    escaped: Vec<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -72,22 +74,38 @@ impl From<sqlx::Error> for Refusal {
 
 impl ConfigArguments {
     pub fn request(self) -> Result<Request, String> {
-        if !self.surplus.is_empty() {
+        let has_option_as_value = self.value.as_deref().is_some_and(looks_like_an_option);
+        let mut escaped = self.escaped.into_iter();
+        let key = self.key.or_else(|| escaped.next());
+        let value = self.value.or_else(|| escaped.next());
+        if !self.surplus.is_empty() || escaped.next().is_some() {
             return Err(
                 "a setting takes one value, so put quotes around a value with spaces".to_owned(),
             );
         }
-        match (self.list, self.unset, self.key, self.value) {
+        match (self.list, self.unset, key, value) {
             (true, None, None, None) => Ok(Request::List),
             (false, Some(key), None, None) => known(key).map(Request::Unset),
             (false, None, Some(key), None) => known(key).map(Request::Read),
-            (false, None, Some(key), Some(value)) => write(known(key)?, &value),
+            (false, None, Some(key), Some(value)) => {
+                let key = known(key)?;
+                if has_option_as_value && CHANGEABLE.contains(&key.as_str()) {
+                    return Err(format!(
+                        "{key} takes a value that starts with a dash only after --"
+                    ));
+                }
+                write(key, &value)
+            }
             _ => Err(
                 "expected a setting, a setting with a value, --unset with a setting or --list"
                     .to_owned(),
             ),
         }
     }
+}
+
+fn looks_like_an_option(value: &str) -> bool {
+    value.starts_with('-') && value.parse::<i64>().is_err()
 }
 
 fn known(key: String) -> Result<String, String> {
@@ -107,9 +125,6 @@ fn write(key: String, value: &str) -> Result<Request, String> {
         return Err(format!(
             "{key} needs a value, adunata config --unset {key} removes it from the database"
         ));
-    }
-    if value.starts_with('-') && value.parse::<i64>().is_err() {
-        return Err(format!("{key} takes no value that starts with a dash"));
     }
     match checked(&key, value) {
         Ok(value) => Ok(Request::Write {
@@ -271,6 +286,21 @@ mod tests {
     }
 
     #[test]
+    fn value_that_starts_with_a_dash_is_accepted_after_the_separator() {
+        let write = |key: &str, value: &str| {
+            Ok(Request::Write {
+                key: key.to_owned(),
+                value: value.to_owned(),
+            })
+        };
+        let name = "ensemble.name";
+        for arguments in [[name, "--", "-Choir"], ["--", name, "-Choir"]] {
+            assert_eq!(request(&arguments), write(name, "-Choir"));
+        }
+        assert_eq!(request(&[name, "--", "--list"]), write(name, "--list"));
+    }
+
+    #[test]
     fn option_after_the_value_is_no_part_of_it() {
         let line = [
             "config",
@@ -302,6 +332,7 @@ mod tests {
             ),
             (vec!["ensemble.name", "--json"], "starts with a dash"),
             (vec!["contact.mail", "-q"], "starts with a dash"),
+            (vec!["contact.mail", "--", "-q"], "contact.mail must be"),
             (vec!["ensemble.name", ""], "--unset ensemble.name"),
             (vec!["ensemble.name", "  "], "--unset ensemble.name"),
             (vec![], "expected a setting"),
@@ -327,6 +358,8 @@ mod tests {
             vec!["--unset", "smtp.password", "s3cret"],
             vec!["contact.mail", "s3cret"],
             vec!["contact.mail", "--s3cret"],
+            vec!["contact.mail", "--", "--s3cret"],
+            vec!["--unset", "smtp.password", "--", "s3cret"],
         ] {
             let message = request(&arguments).unwrap_err();
             assert!(!message.contains("s3cret"), "{arguments:?}: {message}");
