@@ -2,10 +2,10 @@ use std::fmt;
 use std::io;
 use std::time::Duration;
 
-use sqlx::PgPool;
 use sqlx::error::DatabaseError;
 use sqlx::migrate::{AppliedMigration, Migrate, MigrateError, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{Connection, PgPool};
 use use_case::Failure;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
@@ -157,8 +157,20 @@ impl fmt::Display for StartupError {
 pub async fn connect_and_migrate(options: PgConnectOptions) -> Result<PgPool, StartupError> {
     let pool = open_pool(options).await?;
     refuse_newer_schema(&pool).await?;
-    MIGRATOR.run(&pool).await.map_err(StartupError::Migration)?;
+    migrate_as_one(&MIGRATOR, &pool)
+        .await
+        .map_err(StartupError::Migration)?;
     Ok(pool)
+}
+
+async fn migrate_as_one(migrator: &Migrator, pool: &PgPool) -> Result<(), MigrateError> {
+    let mut connection = pool.acquire().await?;
+    connection.close_on_drop();
+    connection.lock().await?;
+    let mut transaction = connection.begin().await?;
+    migrator.run(&mut *transaction).await?;
+    transaction.commit().await?;
+    Ok(())
 }
 
 pub async fn connect_to_current_schema(options: PgConnectOptions) -> Result<PgPool, StartupError> {
@@ -382,6 +394,16 @@ mod tests {
     }
 
     #[test]
+    fn no_migration_opts_out_of_the_transaction_of_the_update() {
+        let opted_out: Vec<i64> = MIGRATOR
+            .iter()
+            .filter(|migration| migration.no_tx)
+            .map(|migration| migration.version)
+            .collect();
+        assert_eq!(opted_out, [0; 0]);
+    }
+
+    #[test]
     fn startup_errors() {
         let too_new = StartupError::SchemaTooNew {
             database: 2,
@@ -532,9 +554,10 @@ pub mod testing {
 
 #[cfg(test)]
 mod integration {
-    use super::testing::{TestDatabase, empty_database, fresh_database};
+    use super::testing::{TestDatabase, empty_database, fresh_database, until_requests_wait};
     use super::*;
     use planning_adapters::Wiring;
+    use sqlx::migrate::{Migration, MigrationType};
 
     async fn table_exists(pool: &PgPool, name: &str) -> bool {
         sqlx::query_scalar("SELECT to_regclass($1) IS NOT NULL")
@@ -575,6 +598,101 @@ mod integration {
             applied_version(&pool).await.unwrap(),
             Some(latest_supported_version())
         );
+    }
+
+    const CHANGE_OF_SCHEMA_AND_DATA: &str = "CREATE TABLE public.added (id BIGINT); UPDATE planning.projects SET name = 'changed by the update';";
+
+    fn next_release(first: &'static str, second: &'static str) -> Migrator {
+        let newest = latest_supported_version();
+        let added = [(newest + 1, first), (newest + 2, second)].map(|(version, statement)| {
+            Migration::new(
+                version,
+                "of the next release".into(),
+                MigrationType::Simple,
+                sqlx::SqlStr::from_static(statement),
+                false,
+            )
+        });
+        Migrator::with_migrations(MIGRATOR.iter().cloned().chain(added).collect())
+    }
+
+    async fn history(pool: &PgPool) -> Vec<String> {
+        sqlx::query_scalar(
+            "SELECT to_jsonb(stored)::text FROM _sqlx_migrations AS stored ORDER BY version",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap()
+    }
+
+    async fn failure_that_changes_nothing(second: &'static str) -> StartupError {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        sqlx::query("INSERT INTO planning.projects (name) VALUES ('Passion')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let history_before = history(&pool).await;
+        let project_before = rows_of(&pool, "planning.projects").await;
+
+        let error = migrate_as_one(&next_release(CHANGE_OF_SCHEMA_AND_DATA, second), &pool)
+            .await
+            .expect_err("second migration must fail");
+
+        assert!(!table_exists(&pool, "public.added").await);
+        assert_eq!(rows_of(&pool, "planning.projects").await, project_before);
+        assert_eq!(history(&pool).await, history_before);
+        connect_and_migrate(pool.connect_options().as_ref().clone())
+            .await
+            .expect("release that ran before must start again");
+        StartupError::Migration(error)
+    }
+
+    #[tokio::test]
+    async fn failed_migration_takes_back_the_whole_update() {
+        let error = failure_that_changes_nothing("SELECT 'text'::bigint").await;
+        assert_eq!(error.exit_status(), 65, "{error}");
+    }
+
+    #[tokio::test]
+    async fn lost_connection_takes_back_the_whole_update() {
+        let error =
+            failure_that_changes_nothing("SELECT pg_terminate_backend(pg_backend_pid())").await;
+        assert_eq!(error.exit_status(), 75, "{error}");
+    }
+
+    #[tokio::test]
+    async fn failed_migration_leaves_an_empty_database_empty() {
+        let database = empty_database().await;
+        let pool = open_pool(database.options()).await.unwrap();
+        migrate_as_one(
+            &next_release(CHANGE_OF_SCHEMA_AND_DATA, "SELECT 'text'::bigint"),
+            &pool,
+        )
+        .await
+        .expect_err("last migration must fail");
+        assert!(!table_exists(&pool, MIGRATIONS_TABLE).await);
+        assert!(!table_exists(&pool, "public.added").await);
+        assert!(!table_exists(&pool, "planning.projects").await);
+    }
+
+    #[tokio::test]
+    async fn two_starts_at_the_same_time_apply_each_migration_once() {
+        let database = empty_database().await;
+        let pool = open_pool(database.options()).await.unwrap();
+        let mut holder = pool.acquire().await.unwrap();
+        holder.lock().await.unwrap();
+        let (first, second, ()) = tokio::join!(
+            connect_and_migrate(database.options()),
+            connect_and_migrate(database.options()),
+            async {
+                until_requests_wait(&pool, 2).await;
+                holder.unlock().await.unwrap();
+            }
+        );
+        first.unwrap();
+        second.unwrap();
+        assert_eq!(history(&pool).await.len(), MIGRATOR.iter().count());
     }
 
     #[tokio::test]
