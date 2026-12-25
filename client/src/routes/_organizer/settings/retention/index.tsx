@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useId } from 'react'
 import { useTranslate } from '@/l10n/translate'
-import { PeriodField } from '../-components/PeriodField'
 import { SettingsFormPage } from '../-components/SettingsFormPage'
 import { settingsLoader } from '../-components/settingsLoader'
 import { settingKeys, settingOf } from '../-components/settingValues'
 import { changeableTables } from '../-components/tables'
+import { PeriodField } from './-components/PeriodField'
 
 export const Route = createFileRoute('/_organizer/settings/retention/')({
   loader: settingsLoader,

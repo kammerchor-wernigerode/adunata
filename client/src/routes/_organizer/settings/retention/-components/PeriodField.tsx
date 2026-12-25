@@ -3,8 +3,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
-import { SettingField, type FieldState } from './SettingField'
-import type { PeriodName, SettingsValues } from './settingValues'
+import { SettingField, type FieldState } from '../../-components/SettingField'
+import type { PeriodName, SettingsValues } from '../../-components/settingValues'
 
 type PeriodFieldProps = FieldState & {
   name: PeriodName

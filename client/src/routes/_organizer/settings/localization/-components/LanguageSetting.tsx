@@ -1,8 +1,8 @@
 import type { UseFormReturn } from 'react-hook-form'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useTranslate } from '@/l10n/translate'
-import { SettingField, type FieldState } from './SettingField'
-import type { SettingsValues } from './settingValues'
+import { SettingField, type FieldState } from '../../-components/SettingField'
+import type { SettingsValues } from '../../-components/settingValues'
 
 export function LanguageSetting({ defaultLanguage, form, ...field }: FieldState & { defaultLanguage: string; form: UseFormReturn<SettingsValues> }) {
   const translate = useTranslate()

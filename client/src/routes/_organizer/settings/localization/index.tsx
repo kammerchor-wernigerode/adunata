@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useTranslate } from '@/l10n/translate'
-import { LanguageSetting } from '../-components/LanguageSetting'
 import { Lock } from '../-components/Lock'
 import { SettingsFormPage } from '../-components/SettingsFormPage'
 import { settingsLoader } from '../-components/settingsLoader'
 import { settingKeys, settingOf } from '../-components/settingValues'
 import { changeableTables } from '../-components/tables'
+import { LanguageSetting } from './-components/LanguageSetting'
 
 export const Route = createFileRoute('/_organizer/settings/localization/')({
   loader: settingsLoader,
