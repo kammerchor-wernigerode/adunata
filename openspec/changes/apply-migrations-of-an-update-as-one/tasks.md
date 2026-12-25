@@ -11,6 +11,6 @@
 
 ## 2. Documentation
 
-- [ ] 2.1 Rewrite the sentences about a failed migration in the section Updates of `docs/operating/installation.md`. Say that a failed update leaves the database as it was before and that the older release starts on it again. Keep the link to the restore for the way back after an update that succeeded. Verify against the scenarios of "Update without a backup".
+- [ ] 2.1 Rewrite the sentences about a failed migration in the section Updates of `docs/operating/installation.md`. Say that a failed migration leaves the database as it was before and that the older release starts on it again. Keep the link to the restore for the way back after an update that succeeded. Verify against the scenarios of "Update without a backup".
 - [ ] 2.2 Update "Persistence and migrations" in `docs/arc42/08-cross-cutting-concepts.md` as design.md lists. Verify that no sentence in `docs/` still says that earlier migrations of a failed update stay applied.
 - [ ] 2.3 Add the scenario "Failed update" to the table Operability in `docs/arc42/10-quality-requirements.md` with the name of the test from 1.1. Verify that `python3 dev/markdown_links.py` prints nothing.
