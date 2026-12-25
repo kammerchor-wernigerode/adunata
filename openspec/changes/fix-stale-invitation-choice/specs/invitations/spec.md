@@ -29,6 +29,25 @@ The sentence about an applied preselection, the alert about a preselection that 
 - **WHEN** an organizer opens the address of the step "Check" without any tick and applies "All active members (3)" as the first change
 - **THEN** the address turns into that of the step "Choice", the status line starts with "3 applied." and the focus stays where it was after the option was chosen
 
+### Requirement: Steps while the history moves to another page
+The steps "Choice" and "Check" of an invitation SHALL show only the ticks, the search, the view and the notices of that invitation. While the history moves from an invitation to another page that is still loading, the page still shown SHALL offer neither step. This holds between invitations to gatherings and to projects in both directions and from each step.
+
+#### Scenario: Jump to the step "Check" of another invitation
+- **WHEN** an organizer jumps in the history from the step "Choice" or "Check" of the invitation to one gathering or project to the step "Check" of the invitation to another one, whose page is still loading
+- **THEN** no button "Send invitation" shows until the other page has loaded, and "Send invitation" then invites the members ticked there to the other gathering or project
+
+#### Scenario: Jump to the step "Choice" of another invitation
+- **WHEN** an organizer jumps in the history from the step "Choice" or "Check" of the invitation to one gathering or project to the step "Choice" of the invitation to another one, whose page is still loading
+- **THEN** no check box and no button "Continue" shows until the other page has loaded, and the step "Choice" then shows the ticks of the other invitation
+
+#### Scenario: Failed send and a jump to another invitation
+- **WHEN** sending the invitation to a gathering fails and the organizer jumps in the history to the step "Check" of the invitation to another gathering
+- **THEN** the alert about the failed send does not show there
+
+#### Scenario: Jump to a sent invitation of another project
+- **WHEN** an organizer jumps in the history from the invitation to one project to an entry of a sent invitation to another project
+- **THEN** the step "Choice" of the other project shows without ticks and the address names the other project
+
 ## MODIFIED Requirements
 
 ### Requirement: Browser history of the invitation steps

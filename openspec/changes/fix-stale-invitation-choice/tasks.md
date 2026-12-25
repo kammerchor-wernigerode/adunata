@@ -21,3 +21,7 @@ Each test below fails on an assertion without its fix. Integration tests for a g
 - [x] 3.5 Verify with an integration test for a project of the scenario "Reload without session storage after a send that ended on another page" that the rows of the members just invited say "invited again", and of the scenario "Step "Check" after a reload without session storage" that the step "Check" counts them as asked already.
 - [x] 3.6 Store the choice in the entry of the step "Choice" when "Continue" leads to the step "Check", in both route files and outside of the bound. Verify with an integration test for a gathering of the scenario "Tick removed beyond the limit before "Continue"".
 - [x] 3.7 Name the choice of members to invite in the session storage and in the state of the history entries in `docs/operating/personal-data.md`, with how long both stay. Verify that `python3 dev/markdown_links.py` prints nothing.
+
+## 4. Jumps between invitations
+
+- [x] 4.1 Return `isCurrentPage` from `useChoice.ts`, show the steps in both route files only while it holds and set `remountDeps` to the parameters of the route. Verify with `client/src/components/invite/jumps.integration.test.tsx`, which holds the page of the destination back and jumps between two gatherings, a gathering and a project and two projects, back and forward, from and to each step. It also covers the scenarios "Failed send and a jump to another invitation" and "Jump to a sent invitation of another project".

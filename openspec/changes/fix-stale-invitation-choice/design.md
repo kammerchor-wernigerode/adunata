@@ -39,6 +39,16 @@ Alternatives: A remount per entry loses the notice and the focus, as the issue s
 
 `useChoice` returns `step` from the location of the router, next to the choice of the same location, and both pages use it instead of `Route.useSearch`. So step and choice always belong to the same entry, and the first change at the address of the step "Check" keeps `ChoiceStep` mounted. Without this, the notice and the focus get lost whatever `ChoiceStep` resets.
 
+### Offer the steps only at the address of their own page
+
+The router updates the location first and keeps the old page mounted until the loader of the new one is done. During that time the choice of the location belongs to another gathering or project than the page. So `useChoice` compares the route and the parameters of the location with those of the page and returns `isCurrentPage`. While they differ, both pages show neither step, `useChoice` returns no step and an empty choice, and the page of a project leaves the entry of a sent invitation alone.
+
+- Hiding only the step "Check" was the alternative. The step "Choice" would then show the ticks of the other invitation, and a tick there would change the entry of the other one.
+- Keeping the last choice of the page on display was another. Its buttons navigate from the new location, so "Continue" would carry the ticks into the other invitation.
+- Comparing the addresses as text would hide the steps for good at an address in another case, which the router accepts too.
+
+Both routes set `remountDeps` to their parameters. Without it the page of one gathering or project becomes that of the next and keeps its state, such as the alert about a failed send. Two entries of the same invitation keep the page mounted, so the notice and the focus survive the first change at the address of the step "Check".
+
 ### Drop a preselection that finishes after a move
 
 `ChoiceStep` counts the moves between entries. `applyLoaded` remembers the count at its start and does nothing when it differs at its end, next to the check for an unmounted step. Otherwise its ticks and its notice would land on a selection it was not chosen for. A replacement keeps the position, so a tick set at the address of the step "Check" while the preselection loads does not drop it. Comparing the positions was the alternative. It misses a move back and forth, after which the position is the same again.
