@@ -115,4 +115,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await contrast(page, edge, edges.surface), `${status} box`).toBeGreaterThanOrEqual(3)
     }
   })
+
+  test(`text of a read-only field reaches its contrast in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    await page.goto('/')
+    const input = page.locator('main input').first()
+    await expect(input).toBeVisible()
+    const open = await input.evaluate((element) => getComputedStyle(element).backgroundColor)
+    const locked = await input.evaluate((element: HTMLInputElement) => {
+      element.readOnly = true
+      const { color, backgroundColor, opacity } = getComputedStyle(element)
+      return { color, backgroundColor, opacity }
+    })
+    expect(locked.backgroundColor).not.toBe(open)
+    expect(locked.opacity).toBe('1')
+    expect(await contrast(page, locked.color, locked.backgroundColor)).toBeGreaterThanOrEqual(4.5)
+  })
 }
