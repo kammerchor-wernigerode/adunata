@@ -10,7 +10,7 @@
 - [x] 1.6 Add a unit test that lists the versions in `MIGRATOR` with `no_tx` and expects none. Verify that it fails for a migration that starts with `-- no-transaction` and remove that migration again.
 - [x] 1.7 Call `refuse_newer_schema` in `connect_and_migrate` once the lock is held. Add an integration test in which this release waits for the lock while a newer migration enters the history. Verify that it expects the message with both versions and fails on an assertion while the check runs before the lock.
 - [x] 1.8 Log one line while a start waits for the lock, as design.md describes. Add a test that holds the lock through `Migrate::lock`, waits with `until_requests_wait` until the start waits and then releases the lock. Expect that the start succeeds and wrote the line once. Verify that it fails on an assertion without the line and with a wrong key. Add a test that expects no such line when the lock is free.
-- [x] 1.9 Let `refuse_newer_schema` read on the connection that holds the lock. Verify that a start succeeds for a database user with a limit of one connection.
+- [x] 1.9 Let `refuse_newer_schema` read on the connection that holds the lock. Verify that the migrations apply for a database user with a limit of one connection. The later steps of `serve` need more than one and are not part of this change.
 
 ## 2. Documentation
 

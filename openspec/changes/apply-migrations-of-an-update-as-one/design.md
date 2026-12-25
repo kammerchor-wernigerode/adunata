@@ -54,7 +54,7 @@ A transaction lock with a key of our own was rejected, because an older release 
 
 ### The version is checked under the lock
 
-The history of an update stays invisible until its commit. An older release that starts meanwhile would pass a check before the lock, wait, and then report a failed migration, although none failed. So `connect_and_migrate` calls `refuse_newer_schema` only once it holds the lock, on the connection that holds it. A start therefore needs no second connection. A second check before the lock was rejected, because the one under the lock covers every case.
+The history of an update stays invisible until its commit. An older release that starts meanwhile would pass a check before the lock, wait, and then report a failed migration, although none failed. So `connect_and_migrate` calls `refuse_newer_schema` only once it holds the lock, on the connection that holds it. The migration therefore needs no second connection. The later steps of `serve` still use several at once. A second check before the lock was rejected, because the one under the lock covers every case.
 
 ### PostgreSQL says whether the lock is held
 
