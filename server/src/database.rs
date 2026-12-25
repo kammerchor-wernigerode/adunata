@@ -31,7 +31,8 @@ impl StartupError {
     /// The exit status that tells a supervisor whether a restart can help.
     pub fn exit_status(&self) -> i32 {
         match self {
-            Self::Unreachable(error) | Self::UnconfirmedCommit(error) => exit_status(error),
+            Self::Unreachable(error) => exit_status(error),
+            Self::UnconfirmedCommit(_) => TEMPORARY_FAILURE,
             Self::SchemaTooNew { .. } | Self::SchemaTooOld { .. } => DATA_ERROR,
             Self::Migration(error) | Self::SchemaCheck(error) => migration_exit_status(error),
         }
@@ -211,19 +212,16 @@ async fn run_in_one_transaction(
         .run(&mut *transaction)
         .await
         .map_err(StartupError::Migration)?;
-    transaction.commit().await.map_err(failed_commit)
-}
-
-fn failed_commit(error: sqlx::Error) -> StartupError {
-    if refuses_the_commit(&Cause::of(&error)) {
+    let Err(error) = transaction.commit().await else {
+        return Ok(());
+    };
+    let session_survived_the_answer =
+        error.as_database_error().is_some() && connection.ping().await.is_ok();
+    Err(if session_survived_the_answer {
         StartupError::Migration(error.into())
     } else {
         StartupError::UnconfirmedCommit(error)
-    }
-}
-
-fn refuses_the_commit(cause: &Cause) -> bool {
-    matches!(cause, Cause::Database(_)) && !is_temporary(cause)
+    })
 }
 
 pub async fn connect_to_current_schema(options: PgConnectOptions) -> Result<PgPool, StartupError> {
@@ -462,16 +460,9 @@ mod tests {
     }
 
     #[test]
-    fn commit_without_an_answer_leaves_its_outcome_open() {
-        for cause in [
-            Cause::Io(io::ErrorKind::UnexpectedEof),
-            Cause::Io(io::ErrorKind::InvalidData),
-            Cause::Other,
-            database("57P01"),
-        ] {
-            assert!(!refuses_the_commit(&cause), "{cause:?}");
-        }
-        assert!(refuses_the_commit(&database("23505")));
+    fn unconfirmed_commit_asks_for_another_start_whatever_its_cause() {
+        let error = StartupError::UnconfirmedCommit(sqlx::Error::Protocol("unexpected".into()));
+        assert_eq!(error.exit_status(), 75);
     }
 
     #[test]
@@ -750,6 +741,18 @@ mod integration {
         let error = failure_that_changes_nothing("CREATE TABLE public.checked (id BIGINT UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO public.checked VALUES (1), (1);").await;
         assert!(matches!(error, StartupError::Migration(_)), "{error}");
         assert_eq!(error.exit_status(), 65, "{error}");
+    }
+
+    #[tokio::test]
+    async fn commit_refused_with_a_temporary_error_is_a_failed_migration() {
+        for code in ["53100", "57014", "57P01"] {
+            let second = format!(
+                "CREATE FUNCTION public.refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION USING ERRCODE = '{code}'; END $$; CREATE TABLE public.checked (id BIGINT); CREATE CONSTRAINT TRIGGER at_commit AFTER INSERT ON public.checked DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.refuse(); INSERT INTO public.checked VALUES (1);"
+            );
+            let error = failure_that_changes_nothing(second.leak()).await;
+            assert!(matches!(error, StartupError::Migration(_)), "{error}");
+            assert_eq!(error.exit_status(), 75, "{error}");
+        }
     }
 
     #[tokio::test]
