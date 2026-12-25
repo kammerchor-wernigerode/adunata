@@ -12,7 +12,9 @@ pub struct RetentionPeriods {
 }
 
 fn kept_since(days: Option<u32>, today: Date) -> Option<Date> {
-    today.checked_sub(Duration::days(i64::from(days?)))
+    today
+        .checked_sub(Duration::days(i64::from(days?)))
+        .filter(|day| day.year() > 0)
 }
 
 pub async fn delete_expired<T, S, P>(
@@ -108,8 +110,9 @@ mod tests {
     }
 
     #[test]
-    fn a_period_longer_than_the_calendar_expires_nothing() {
+    fn a_period_that_starts_before_the_first_year_expires_nothing() {
         let today = time::macros::date!(2027 - 03 - 14);
+        assert_eq!(kept_since(Some(3_000_000), today), None);
         assert_eq!(kept_since(Some(u32::MAX), today), None);
         assert_eq!(kept_since(Some(1), today), today.previous_day());
     }

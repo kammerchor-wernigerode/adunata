@@ -95,13 +95,14 @@ impl Wiring for AppState {
     }
 
     fn mails(&self) -> Mails {
+        let changeable = self.current.last();
         SignInMails {
             messages: delivery_adapters::Tables,
             texts: Catalogs,
             sign_in_page: self.public_url.link("/sign-in"),
-            privacy_notice: self.legal_links.privacy.clone(),
-            imprint: self.legal_links.imprint.clone(),
-            ensemble_name: self.ensemble_name.clone(),
+            privacy_notice: changeable.legal_links.privacy,
+            imprint: changeable.legal_links.imprint,
+            ensemble_name: changeable.ensemble_name,
             local_mode: self.local_mode,
         }
     }
@@ -538,10 +539,13 @@ mod tests {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 organizer(&pool).await;
-                let state = AppState {
-                    ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-                    ..api::testing::state(pool.clone())
-                };
+                crate::settings::testing::set(
+                    &pool,
+                    "ensemble.name",
+                    Some("Vocal Ensemble Lindenhall"),
+                )
+                .await;
+                let state = api::testing::state(pool.clone());
                 let request = Request::post("/api/sign-in-requests")
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(json!({ "mail": "ada@example.org" }).to_string()))

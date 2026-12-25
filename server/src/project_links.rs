@@ -3765,10 +3765,8 @@ mod integration {
         instance.gathering_in(project, 5, 6).await;
         let ben = instance.member("Ben").await;
         instance.add(project, &[ben]).await;
-        let state = api::AppState {
-            ensemble_name: Some("Kammerchor".to_owned()),
-            ..api::testing::state(instance.pool.clone())
-        };
+        crate::settings::testing::set(&instance.pool, "ensemble.name", Some("Kammerchor")).await;
+        let state = api::testing::state(instance.pool.clone());
         let response = api::router(state)
             .oneshot(
                 Request::builder()

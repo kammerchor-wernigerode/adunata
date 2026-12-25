@@ -18,7 +18,7 @@
 |Personal link|Participation|A secret link that lets a member answer without an account. A link to a gathering opens one invitation, a link to a project opens the gatherings of a project.|
 |Period of presence|Participation|When a member who comes arrives and leaves, as wall-clock times of the instance in steps of 30 minutes within the days of a gathering. Without a stated period the member is present for the whole gathering.|
 |Tentative|Participation|The status of a member who will probably come but cannot promise it yet. Tentative attendees count separately from those who accepted.|
-|Retention period|all|The number of days after the last day of a gathering for which Adunata keeps comments or responses, and after the last day of the last gathering of a project for which it keeps the line-up, the asked members and the links of the project. Operators set each period or keep the data. Each context deletes its own expired data.|
+|Retention period|all|The number of days after the last day of a gathering for which Adunata keeps comments or responses, and after the last day of the last gathering of a project for which it keeps the line-up, the asked members and the links of the project. Each period is a [changeable setting](08-cross-cutting-concepts.md#settings-that-change-while-adunata-runs) and can also keep the data for good. Each context deletes its own expired data.|
 |Response|Participation|A member's answer to an invitation, with status, period of presence, beds, car and comment.|
 |Project|Planning|A collection of gatherings with a name and a description, such as the rehearsals and concerts of a Christmas oratorio. A gathering lies in no, one or several projects. A project spans from the first day of its first gathering to the last day of its last one. A project is never a gathering.|
 |Project|Participation|A line-up with its asked members and links to the project. Participation refers to the project in Planning by its identifier.|
@@ -28,6 +28,8 @@
 |Link to a project|Participation|The personal link of one member to one project. It opens every gathering of the project for an asked member and the own gatherings for a member of the line-up, until the last day of the last gathering of the project has passed. An organizer can revoke it. Stopping to ask the member and taking the member out of the line-up end it.|
 |Instance|all|One installation of Adunata, run by one ensemble.|
 |Operator|all|The person who installs, configures and updates an instance.|
+|Changeable setting|all|One of the seven settings that organizers and operators can change while Adunata runs, such as the name of the ensemble. Its value can live in the database. A value in the environment or the configuration file wins and locks the setting, so neither the page nor the command can change it.|
+|Setting of the start|all|A setting that only the environment or the configuration file can set, such as the mail server. A change of it needs a restart.|
 |Message|Delivery|A finished mail with its recipient, its content and at most one reference. It waits, is sent or has failed for good, and it keeps recipient and content only while it waits.|
 |Reference|Delivery|A short text that the sender of a message chooses to find the message again. Delivery compares it and never reads its parts.|
 |Outbox|Delivery|The table `delivery.messages`, in which Adunata stores each message before a background task sends it.|

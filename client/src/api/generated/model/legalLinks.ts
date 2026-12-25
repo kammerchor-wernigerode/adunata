@@ -6,7 +6,7 @@
  */
 
 /**
- * Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means the operator set none.
+ * Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means that no source sets one.
  */
 export interface LegalLinks {
   /** @nullable */

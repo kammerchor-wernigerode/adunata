@@ -7,6 +7,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { formatDay } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
+import { cn } from '@/lib/utils'
 
 type DatePickerProps = Omit<ComponentProps<typeof Button>, 'id' | 'value' | 'onChange'> & {
   id: string
@@ -31,6 +32,7 @@ export function DatePicker({
   displayFormat,
   firstDay,
   lastDay,
+  className,
   ...trigger
 }: DatePickerProps) {
   const translate = useTranslate()
@@ -46,7 +48,10 @@ export function DatePicker({
           id={id}
           type="button"
           variant="outline"
-          className="w-full justify-between border-input font-normal"
+          className={cn(
+            'w-full justify-between border-input font-normal disabled:border-border disabled:bg-border disabled:text-foreground forced-colors:disabled:border-[GrayText] forced-colors:disabled:text-[GrayText]',
+            className,
+          )}
           aria-labelledby={`${labelId} ${id}-value`}
           {...trigger}
         >

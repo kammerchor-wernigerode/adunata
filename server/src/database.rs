@@ -12,7 +12,7 @@ static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 const MIGRATIONS_TABLE: &str = "_sqlx_migrations";
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
-const DATA_ERROR: i32 = 65;
+pub const DATA_ERROR: i32 = 65;
 const TEMPORARY_FAILURE: i32 = 75;
 const FAILURE: i32 = 1;
 

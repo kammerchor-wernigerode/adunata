@@ -34,4 +34,6 @@ export const ErrorCode = {
   inProject: 'inProject',
   takenOut: 'takenOut',
   noOpenGathering: 'noOpenGathering',
+  locked: 'locked',
+  unconfirmed: 'unconfirmed',
 } as const;

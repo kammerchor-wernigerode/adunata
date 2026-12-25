@@ -126,7 +126,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
         role="group"
         aria-labelledby={`${id}-label`}
         tabIndex={-1}
-        className="flex min-h-11 min-w-0 cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.25 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring has-aria-invalid:border-2 has-aria-invalid:border-destructive"
+        className="flex min-h-11 min-w-0 cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.25 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring has-[input:disabled]:cursor-not-allowed has-[input:disabled]:border-border has-[input:disabled]:bg-border forced-colors:has-[input:disabled]:border-[GrayText] has-aria-invalid:border-2 has-aria-invalid:border-destructive"
       >
         <ul aria-label={translate('gathering-places-chosen')} className="contents">
           {value.map((place) => (
@@ -139,7 +139,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
                 variant="ghost"
                 aria-label={translate('gathering-place-change', { place })}
                 onClick={() => reopen(place)}
-                className="h-auto min-h-8 min-w-8 shrink cursor-text justify-start rounded-sm border-0 px-0 py-1 text-left font-normal whitespace-normal wrap-anywhere hover:bg-transparent pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                className="h-auto min-h-8 min-w-8 shrink cursor-text justify-start rounded-sm border-0 px-0 py-1 text-left font-normal whitespace-normal wrap-anywhere hover:bg-transparent disabled:bg-transparent disabled:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 {place}
               </Button>
@@ -150,7 +150,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
                 data-remove
                 aria-label={translate('gathering-place-remove', { place })}
                 onClick={(event) => removePlace(place, event)}
-                className="rounded-md text-lg leading-none text-muted-foreground hover:bg-transparent hover:text-foreground pointer-coarse:size-11"
+                className="rounded-md text-lg leading-none text-muted-foreground hover:bg-transparent hover:text-foreground disabled:border-transparent disabled:bg-transparent pointer-coarse:size-11"
               >
                 ×
               </Button>
@@ -189,7 +189,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
             if (pointer.current.down) pointer.current.commitWaits = true
             else commitTyped()
           }}
-          className="h-8 min-w-32 flex-[1_1_8rem] rounded-none border-0 bg-transparent px-1 py-0 focus-visible:outline-none aria-invalid:border-0"
+          className="h-8 min-w-32 flex-[1_1_8rem] rounded-none border-0 bg-transparent px-1 py-0 read-only:bg-transparent focus-visible:outline-none aria-invalid:border-0"
         />
       </div>
       <FieldDescription id={`${id}-hint`}>{translate('gathering-places-hint')}</FieldDescription>

@@ -12,7 +12,7 @@ mod sign_in_link_store;
 mod sign_in_mail;
 mod wiring;
 
-pub use check::check;
+pub use check::{SignedIn, check, failed};
 pub use limiter::SignInLimiter;
 pub use member_events::{LAST_ORGANIZER, RosterEvents};
 pub use members::RosterMembers;

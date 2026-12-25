@@ -227,9 +227,12 @@ mod integration {
     use crate::api;
     use crate::configuration::{Retention, RetentionPeriod};
     use crate::database::testing::{fresh_database, until_requests_wait};
+    use crate::delete_expired_data_once;
     use crate::invitations::testing::{gathering, member, send};
     use crate::participation::testing::{expire, notify_within, take_back_within, take_off_within};
     use crate::secret;
+    use crate::settings::testing::set;
+    use crate::test_logs::logged_while;
 
     /// Invites one member to a gathering through the API and returns the secret from the queued mail.
     async fn invited(pool: &PgPool, first: i32, last: i32) -> String {
@@ -1966,6 +1969,69 @@ mod integration {
         .await
         .unwrap();
         assert_eq!(left(&pool).await, (1, 1, 1, 1));
+    }
+
+    #[tokio::test]
+    async fn changed_period_applies_in_the_next_run_of_the_deletion() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        ended_with_comment(&pool, 20).await;
+        let state = api::testing::state(pool.clone());
+        delete_expired_data_once(&state).await;
+        assert_eq!(left(&pool).await, (1, 1, 1, 1));
+        set(&pool, "retention.comment-days", Some("10")).await;
+        delete_expired_data_once(&state).await;
+        assert_eq!(left(&pool).await, (1, 1, 1, 0));
+    }
+
+    #[tokio::test]
+    async fn deletion_without_usable_settings_deletes_nothing() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        ended_with_comment(&pool, 400).await;
+        let state = api::testing::state(pool.clone());
+        for (breaks, repairs) in [
+            (
+                "ALTER TABLE configuration.settings RENAME TO unreadable",
+                "ALTER TABLE configuration.unreadable RENAME TO settings",
+            ),
+            (
+                "INSERT INTO configuration.settings VALUES ('retention.comment-days', 'soon')",
+                "DELETE FROM configuration.settings",
+            ),
+        ] {
+            sqlx::query(breaks).execute(&pool).await.unwrap();
+            let ((), records) = logged_while(delete_expired_data_once(&state)).await;
+            assert_eq!(left(&pool).await, (1, 1, 1, 1), "{breaks}");
+            let log = Value::from(records).to_string();
+            assert!(
+                log.contains("settings in the database are unusable"),
+                "{log}"
+            );
+            assert!(!log.contains("soon"), "{log}");
+            sqlx::query(repairs).execute(&pool).await.unwrap();
+        }
+        delete_expired_data_once(&state).await;
+        assert_eq!(left(&pool).await, (1, 0, 0, 0));
+    }
+
+    #[tokio::test]
+    async fn ended_sessions_go_without_usable_settings() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        signed_in_organizer(&pool).await;
+        sqlx::query("UPDATE access.sessions SET expires_at = now() - interval '1 second'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let state = api::testing::state(pool.clone());
+        set(&pool, "retention.comment-days", Some("soon")).await;
+        delete_expired_data_once(&state).await;
+        let sessions: i64 = sqlx::query_scalar("SELECT count(*) FROM access.sessions")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(sessions, 0);
     }
 
     #[tokio::test]
