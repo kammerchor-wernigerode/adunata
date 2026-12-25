@@ -72,6 +72,8 @@ function instance({ stored = {}, locked = {}, mailPasswordSet = true, refusals =
   return requests
 }
 
+const lockedMeanwhile = 'The operator has set this value. It cannot be changed here.'
+
 const field = (name: string) => screen.findByRole<HTMLInputElement>('textbox', { name })
 const checkbox = (name: string) => screen.findByRole<HTMLButtonElement>('checkbox', { name })
 const lock = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name: `${name}. The operator set this value.` })
@@ -353,12 +355,11 @@ describe('form of a table', () => {
     await enter('Address of the imprint', 'https://example.org/imprint')
     locked['legal.privacy-url'] = 'https://example.org/operator'
     await userEvent.click(save())
-    const sentence = 'The operator has set this value. It cannot be changed here.'
-    expect(await screen.findByText(sentence)).toBeTruthy()
+    expect(await screen.findByText(lockedMeanwhile)).toBeTruthy()
     const privacy = await field('Address of the privacy notice')
     expect(privacy.value).toBe('https://example.org/operator')
     expect(privacy.readOnly).toBe(true)
-    const newLock = await screen.findByRole('button', { name: 'Address of the privacy notice. The operator set this value.', description: sentence })
+    const newLock = await screen.findByRole('button', { name: 'Address of the privacy notice. The operator set this value.', description: lockedMeanwhile })
     await waitFor(() => expect(document.activeElement).toBe(newLock))
     await userEvent.click(save())
     await saved()
@@ -397,7 +398,7 @@ describe('form of a table', () => {
     await enter('Contact mail address', 'orga@example.org')
     server.use(http.get('*/api/settings', () => new HttpResponse(null, { status: 500 })))
     await userEvent.click(save())
-    expect(await screen.findByText('The operator has set this value. It cannot be changed here.')).toBeTruthy()
+    expect(await screen.findByText(lockedMeanwhile)).toBeTruthy()
     const mail = await field('Contact mail address')
     expect(mail.readOnly).toBe(false)
     await waitFor(() => expect(document.activeElement).toBe(mail))
@@ -570,17 +571,42 @@ describe('question before a shorter retention period', () => {
     ])
   })
 
-  it('moves the focus to the first lock after "Back" when the operator has locked both periods in the meantime', async () => {
-    const stored = { 'retention.comment-days': '30' }
-    instance({ stored })
+  it('shows the values of the operator without a question when both periods got locked in the meantime', async () => {
+    instance({ stored: { 'retention.comment-days': '30' } })
     renderApp('/settings/retention')
     await enter('Days until comments are deleted', '90')
-    instance({ locked: { 'retention.comment-days': '365', 'retention.response-days': '365' }, refusals: [[{ field: 'retention.comment-days', code: 'unconfirmed' }]] })
+    instance({ locked: { 'retention.comment-days': '365', 'retention.response-days': '400' }, refusals: [[{ field: 'retention.comment-days', code: 'unconfirmed' }]] })
+    await userEvent.click(save())
+    const first = await screen.findByRole('button', { name: 'Days until comments are deleted. The operator set this value.', description: lockedMeanwhile })
+    await waitFor(() => expect(document.activeElement).toBe(first))
+    expect((await field('Days until comments are deleted')).value).toBe('365')
+    expect((await field('Days until responses are deleted')).value).toBe('400')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(screen.queryByText('Saved.')).toBeNull()
+  })
+
+  it.each(['unconfirmed', 'locked'] as const)('closes at the lock and keeps the open period when the confirmed save is refused as %s and one period got locked', async (code) => {
+    instance({ stored: { 'retention.comment-days': '90', 'retention.response-days': '100' } })
+    renderApp('/settings/retention')
+    await enter('Days until comments are deleted', '30')
+    await enter('Days until responses are deleted', '200')
     await userEvent.click(save())
     await screen.findByRole('alertdialog')
-    await closeQuestion()
-    const first = await lock('Days until comments are deleted')
-    await waitFor(() => expect(document.activeElement).toBe(first))
+    const requests = instance({
+      stored: { 'retention.comment-days': '90' },
+      locked: { 'retention.response-days': 'never' },
+      refusals: [[{ field: 'retention.response-days', code }]],
+    })
+    await pressInQuestion('Save')
+    const newLock = await screen.findByRole('button', { name: 'Days until responses are deleted. The operator set this value.', description: lockedMeanwhile })
+    await waitFor(() => expect(document.activeElement).toBe(newLock))
+    expect((await checkbox('Never delete responses')).getAttribute('aria-checked')).toBe('true')
+    expect((await field('Days until comments are deleted')).value).toBe('30')
+    await userEvent.click(save())
+    await pressInQuestion('Save')
+    await saved()
+    expect(requests[1]).toEqual([{ key: 'retention.comment-days', value: '30', confirmsEarlierDeletion: true }])
   })
 
   it('leaves out a period that only another organizer changed in the meantime', async () => {

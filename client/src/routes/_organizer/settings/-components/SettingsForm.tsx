@@ -56,8 +56,10 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   )
 
   function submit(event: BaseSyntheticEvent) {
+    event.preventDefault()
+    if (!canSave) return
     focusAfterSave.press(saveId)
-    return form.handleSubmit(askOrSave)(event)
+    void form.handleSubmit(askOrSave)(event)
   }
 
   async function askOrSave(values: SettingsValues) {
@@ -92,7 +94,8 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   }
 
   async function save(values: SettingsValues, confirmed: PeriodName[]): Promise<boolean | Required<Question>> {
-    const changes = changedSettings(values, shown).map((name) => ({
+    const changed = changedSettings(values, shown)
+    const changes = changed.map((name) => ({
       key: settingKeys[name],
       value: enteredValue(values, name) || null,
       confirmsEarlierDeletion: (isPeriod(name) && confirmed.includes(name)) || undefined,
@@ -110,7 +113,12 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     if (result?.status === 422) {
       const unconfirmed = periodsToConfirm(result.data.errors)
       if (unconfirmed.length > 0) {
-        await showCurrentPeriods()
+        const locked = await showCurrentPeriods()
+        const refused = changed.filter((name) => settingOf(locked, settingKeys[name]))
+        if (refused.length > 0) {
+          report(refused.map((name) => ({ field: settingKeys[name], code: 'locked' })), locked)
+          return true
+        }
         return { periods: [...confirmed, ...unconfirmed], reason: translate('settings-question-changed') }
       }
       const locked = result.data.errors.some(({ code }) => code === 'locked') ? await showLocks() : []
@@ -124,16 +132,18 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     return false
   }
 
-  async function showCurrentPeriods() {
+  async function showCurrentPeriods(): Promise<Setting[]> {
     const read = await orFallback(() => readSettings(), undefined)
-    if (read?.status !== 200) return
+    if (read?.status !== 200) return []
     const periods = read.data.settings.filter(({ key }) => key === settingKeys.commentDays || key === settingKeys.responseDays)
+    const locked = periods.filter(({ source }) => source === 'operator')
     const changed = changedSettings(form.getValues(), shown)
     setShown(shown.map((setting) => settingOf(periods, setting.key) ?? setting))
     for (const { key } of periods) {
       const name = nameOf(key)
-      if (name && !changed.includes(name)) showValue(name, valuesOf(periods))
+      if (name && (!changed.includes(name) || settingOf(locked, key))) showValue(name, valuesOf(periods))
     }
+    return locked
   }
 
   function showValue(name: SettingName, values: SettingsValues) {
@@ -214,8 +224,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
         onConfirm={saveConfirmed}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          const target = document.getElementById(focusAfterQuestion.current ?? saveId) ?? document.getElementById(firstLockId)
-          target?.focus()
+          document.getElementById(focusAfterQuestion.current ?? saveId)?.focus()
         }}
       />
     </form>
