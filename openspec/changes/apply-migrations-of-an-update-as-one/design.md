@@ -46,11 +46,17 @@ Rejected alternatives:
 
 ### A commit without an answer is no failed migration
 
-If the connection breaks off during the commit, nobody can tell from the error whether PostgreSQL applied it. The message `a migration failed` would then send the operator back to the older release, although the database may already be migrated. So such an error becomes `StartupError::UnconfirmedCommit`. Its message says that the database holds either all migrations or none and asks for another start of the same release, which applies them if they are missing. The exit status stays the one of the cause, which is 75 for a lost connection.
+If the connection breaks off during the commit, nobody can tell from the error whether PostgreSQL applied it. The message `a migration failed` would then send the operator back to the older release, although the database may already be migrated. So such an error becomes `StartupError::UnconfirmedCommit`. Its message says that the database holds either all migrations or none and asks for another start of the same release, which applies them if they are missing. The exit status is 75 for every cause, because another start is what helps.
 
-A commit that PostgreSQL refuses, for example because a deferred constraint fails, is a failed migration and changes nothing. An error of PostgreSQL that reports a shutdown or a lost connection counts as no answer, because PostgreSQL can also send it after it has written the commit.
+One rule separates this case from a commit that PostgreSQL refused. The commit is refused only if PostgreSQL answered with an error and the session still answers after it. Every other error leaves the outcome open. PostgreSQL goes on with a session only after it has rolled the transaction back. If it cannot roll back because the commit is already written, it ends the session with a PANIC. A shutdown, a crash and a lost connection end the session too. The rule therefore needs no list of error codes. A deferred constraint that fails, a full disk and a `statement_timeout` during the deferred checks are failed migrations that change nothing, and they keep the exit status of their cause.
 
-A new connection that reads the history after the error was rejected. The database is often unreachable at that moment, and the next start does the same.
+After an error of the commit, `connect_and_migrate` therefore sends one `ping` on the same connection. If the session ends for another reason right after a refusal, the outcome counts as open although nothing was applied. That costs one more start and never a wrong claim.
+
+Rejected alternatives:
+
+- A new connection that reads the history after the error. The database is often unreachable at that moment, and the next start does the same.
+- A decision by the error code. The same code can come before and after the commit is written, so each list has gaps.
+- A decision by the severity of the error. A proxy between Adunata and PostgreSQL can report a lost server with the severity `ERROR`, and PostgreSQL can send an `ERROR` before the PANIC that follows a written commit.
 
 ### The lock is held until after the commit
 

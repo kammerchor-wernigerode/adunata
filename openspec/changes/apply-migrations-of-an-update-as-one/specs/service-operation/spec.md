@@ -42,6 +42,10 @@ Adunata SHALL bring the database schema to the version it expects before it acce
 - **WHEN** the migrations of a start have run and the connection to the database breaks off before the database confirms their commit
 - **THEN** Adunata exits with status 75 and a message that says that the database holds either all of the migrations or none and asks to start this release again, and it does not claim that a migration failed
 
+#### Scenario: Database refuses the commit
+- **WHEN** the migrations of a start have run, the database answers their commit with an error and the connection stays usable
+- **THEN** Adunata does not start and logs that a migration failed, and the schema, the data and the history of applied migrations are as before the start
+
 #### Scenario: Migration fails on an empty database
 - **WHEN** a migration fails while Adunata starts against an empty database
 - **THEN** the database stays empty and holds no table for the history of migrations
