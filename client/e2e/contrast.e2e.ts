@@ -116,7 +116,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   })
 
-  test(`text of a read-only field reaches its contrast in ${colorScheme} mode`, async ({ page }) => {
+  test(`read-only and disabled field share one look whose text reaches its contrast in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await page.goto('/')
     const input = page.locator('main input').first()
@@ -130,5 +130,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(locked.backgroundColor).not.toBe(open)
     expect(locked.opacity).toBe('1')
     expect(await contrast(page, locked.color, locked.backgroundColor)).toBeGreaterThanOrEqual(4.5)
+    const disabled = await input.evaluate((element: HTMLInputElement) => {
+      element.readOnly = false
+      element.disabled = true
+      const { color, backgroundColor, opacity, borderColor } = getComputedStyle(element)
+      return { color, backgroundColor, opacity, borderColor }
+    })
+    expect(disabled).toEqual({ ...locked, borderColor: locked.backgroundColor })
   })
 }
