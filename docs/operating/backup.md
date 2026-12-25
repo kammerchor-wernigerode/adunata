@@ -65,7 +65,7 @@ Note the release of Adunata with each backup, because a restore needs that relea
 
   Without the container of Adunata, put the image from the Compose file in place of everything in quotes. The condition above applies here too.
 
-  If the command fails with `No such image`, another image has taken the tag and Docker has removed the one that runs. Nobody can save that image any more. Recreate the container with `docker compose up --detach --force-recreate adunata` from an image that you have, save that image and make a new backup of the database, because the newer image can have migrated it.
+  If the command fails with `No such image`, another image has taken the tag and Docker has removed the one that runs. Nobody can save that image any more. A restore of this backup then needs another image that you have of the same or a newer release. Save that one with the command above and its name in place of everything in quotes, which starts nothing. Do not recreate the container only for the copy. That starts the other image on the current database, so it is an [update](installation.md#updates) that you cannot undo if it migrates the database. Whenever you do recreate it, make a new backup afterwards.
 
 - With the release binary, `adunata --version` prints it.
 
@@ -101,7 +101,7 @@ install -m 0600 adunata.dump restore.dump
 
 Use the release that wrote the backup. A newer release works too, within the limits that [Updates](installation.md#updates) names. An older release exits with [status 65](installation.md#commands) if a newer one has already migrated the database in the backup. PostgreSQL must have the same major version as the one that wrote the backup or a newer one.
 
-If the host still has its settings and secrets, keep them. Note the release that it runs now, as you do [with each backup](#database), because you need it if you return to the current database in step 4. If its image is in no registry, save it with the command there, but under the name `adunata-image-before-restore.tar`. Otherwise it replaces the `adunata-image.tar` that you kept with the backup. If saving fails with `No such image`, go on without the copy and do not make a new backup now. A return then has to use an image that you still have.
+If the host still has its settings and secrets, keep them. Skip the rest of this paragraph if you go on with an earlier restore, because you did this then. Note the release that it runs now, as you do [with each backup](#database), because you need it if you return to the current database in step 4. If its image is in no registry, save it with the command there, but under the name `adunata-image-before-restore.tar`. Otherwise it replaces the `adunata-image.tar` that you kept with the backup. If saving fails with `No such image`, go on without the copy and do not make a new backup now. A return then has to use an image that you still have.
 
 If the host runs another release than the one you want, select that release before you go on. Otherwise a newer release migrates the restored database again:
 
@@ -151,33 +151,35 @@ docker compose exec -T postgres psql --username=adunata --list
 
 If the list holds neither `adunata_restored` nor `adunata_before_restore`, go on with [the commands that set the database aside](#set-aside). Otherwise clear up first:
 
-- `adunata_restored` is left from an earlier return to the old database. Look at its data and delete it with the `dropdb` command of step 5 and this name. While it exists, the return in step 4 fails.
+- `adunata_restored` is left from an earlier return to the old database. Look at its data and delete it with the `dropdb` command of step 5 and this name. While it exists, the return in step 4 fails. If the list holds no `adunata_before_restore`, then go on with [Set aside](#set-aside).
 - `adunata_before_restore` is left from an earlier restore. After an interrupted restore it can be the only copy of the current data, so find out [how far that restore got](#after-an-earlier-restore) before you delete anything.
 
 #### After an earlier restore
 
-Skip this section if the list held no `adunata_before_restore`. Otherwise check whether `adunata` holds data. This command looks for its table of members.
+Skip this section if the list held no `adunata_before_restore`. If the list held no `adunata` either, go straight to the second case below. Otherwise check whether `adunata` holds data. This command lists its tables without those of PostgreSQL itself.
 
 On NixOS and with the release binary:
 
 ```sh
-sudo -u postgres psql --dbname=adunata --command='\dt *.members'
+sudo -u postgres psql --dbname=adunata --command='SELECT schemaname, relname FROM pg_stat_user_tables'
 ```
 
 With the container:
 
 ```sh
-docker compose exec -T postgres psql --username=adunata --dbname=adunata --command='\dt *.members'
+docker compose exec -T postgres psql --username=adunata --dbname=adunata --command='SELECT schemaname, relname FROM pg_stat_user_tables'
 ```
 
-If it finds the table, count the members with `SELECT count(*) FROM roster.members` in place of `\dt *.members`, once with `--dbname=adunata` and once with `--dbname=adunata_before_restore`. If `\dt *.members` names another schema than `roster` in one of them, use that schema there. A reboot or a rebuild can have started Adunata on the empty database. Then `adunata` has the table, but its count is 0, or 1 for the first organizer from the settings.
+`adunata` has no tables only if the command prints `(0 rows)`. An error, such as a failed connection, does not prove that it is empty. Fix the cause and run the command again. The same goes for every query below.
 
-A count of 0 or 1 alone does not prove that, because a small instance can have a single member. So also look at the other data in `adunata`, such as its gatherings with `SELECT count(*) FROM planning.gatherings`. If that table is missing, `\dt *.gatherings` names its schema. A start creates no gathering. If `adunata` holds anything besides the first organizer, it holds data.
+If the command lists tables, count the members with `SELECT count(*) FROM roster.members` in place of its query, once with `--dbname=adunata` and once with `--dbname=adunata_before_restore`. Another release can use another schema or name for that table. Then take both from the list of tables of that database. A reboot or a rebuild can have started Adunata on the empty database. Then `adunata` has the table, but its count is 0, or 1 for the first organizer from the settings.
+
+A count of 0 or 1 alone does not prove that, because a small instance can have a single member. So also look at the other data in `adunata`, such as its gatherings with `SELECT count(*) FROM planning.gatherings`. If that table is missing, look for it in the list of tables too. A start creates no gathering. If `adunata` holds anything besides the first organizer, it holds data.
 
 - If `adunata` holds data, the earlier restore got through step 3 or someone has used the database since. Look at the data in both databases. If `adunata` holds the data of the backup and you have not finished that restore, go on with step 4. If you want to restore another backup and `restore.dump` is still the copy from that restore, go back to the second case in step 1. Otherwise delete `adunata_before_restore` once nobody needs it and go on with [Set aside](#set-aside). Run only the `dropdb` command of step 5 for that and keep `restore.dump`, because step 3 reads it.
-- If `adunata` is missing, has no table of members or holds only what such a start created, the earlier restore stopped before the end of step 3. `adunata_before_restore` then holds the current data. Keep it, run the following commands in place of those under [Set aside](#set-aside) and then go on with step 3.
+- If `adunata` is missing from the list of databases, has no tables or holds only what such a start created, the earlier restore stopped before the end of step 3. `adunata_before_restore` then holds the current data. Keep it, run the following commands in place of those under [Set aside](#set-aside) and then go on with step 3.
 
-The following commands delete `adunata` and create it again, so run them only in this last case.
+The following commands delete `adunata` and create it again, so run them only in this last case. As under [Set aside](#set-aside), no other session may be connected to `adunata`. If PostgreSQL reports that the database is being accessed by other users, nothing has been deleted. End these sessions and run all commands of the block again.
 
 On NixOS and with the release binary:
 
@@ -221,7 +223,7 @@ docker compose exec -T postgres createdb --username=adunata adunata
 
 ### 3. Restore the database
 
-Run this command only after every command of step 2 that applies to you has succeeded. It restores everything or nothing. If it fails, the new database stays empty and you can run the command again. To use another backup, copy that one to `restore.dump` first. It does not restore rights that you granted to other database users, such as one for monitoring. Grant them again afterwards.
+Run this command only after every command of step 2 that applies to you has succeeded. It restores everything or nothing. If it fails, the new database stays empty and you can run the command again. To use another backup, copy that one to `restore.dump` first with the `install` command of step 1, so that only your user can read the copy. It does not restore rights that you granted to other database users, such as one for monitoring. Grant them again afterwards.
 
 On NixOS and with the release binary:
 
@@ -273,7 +275,7 @@ docker compose stop adunata &&
 docker compose exec -T postgres psql --username=adunata --dbname=postgres --command='ALTER DATABASE adunata RENAME TO adunata_restored; ALTER DATABASE adunata_before_restore RENAME TO adunata'
 ```
 
-Before you start Adunata again, select the release that ran before step 1 and that you noted there, if you changed it. If you saved its image as `adunata-image-before-restore.tar`, load that file as in step 1. Also undo every setting that you changed only for the restore, such as mail confinement and raised retention periods. With confinement still on, the waiting mail of the old database goes to the test mailbox and counts as sent, so members never get it. With raised retention periods, their data stays longer than it should. Leave the scheduled backups off until step 5.
+Before you start Adunata again, select the release that ran before step 1 and that you noted there, if you changed it. If you saved its image as `adunata-image-before-restore.tar`, load that file as in step 1. Also undo every setting that you changed only for the restore, such as mail confinement, raised retention periods and `public-url`. With confinement still on, the waiting mail of the old database goes to the test mailbox and counts as sent, so members never get it. With raised retention periods, their data stays longer than it should. With the `public-url` of another address, links in new mail point there and Adunata refuses every change from a page under the right address. Leave the scheduled backups off until step 5.
 
 On NixOS, make all of these changes first and then rebuild once, because the rebuild can start Adunata. Select the release with the command of step 1 and the revision that you noted there, but do not rebuild before the settings are undone as well.
 
