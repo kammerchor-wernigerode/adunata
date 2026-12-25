@@ -94,14 +94,14 @@ The end-to-end tests run outside the flake, also in the CI job `e2e` on Ubuntu w
 
 ## Migrations
 
-All pending migrations of a start run in one transaction, as [Persistence and migrations](docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) describes. A migration that changes rows under a deferred constraint checks them before it ends, because PostgreSQL otherwise refuses a later migration that alters the table. `sections_position_unique` on `roster.sections` is such a constraint:
+[Persistence and migrations](docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) says which rules a migration follows and why. End a migration that changes rows under a deferred constraint, such as `sections_position_unique` on `roster.sections`, with these two statements:
 
 ```sql
 SET CONSTRAINTS roster.sections_position_unique IMMEDIATE;
 SET CONSTRAINTS roster.sections_position_unique DEFERRED;
 ```
 
-The first statement checks the rows. The second one restores the setting, which would otherwise last for the later migrations of the update. Name the constraint instead of `ALL` for the same reason.
+Name the constraint and do not use `ALL`.
 
 ## API contract
 
