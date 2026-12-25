@@ -2,6 +2,7 @@ use std::fmt;
 use std::io;
 use std::time::Duration;
 
+use crc::{CRC_32_ISO_HDLC, Crc};
 use sqlx::error::DatabaseError;
 use sqlx::migrate::{AppliedMigration, Migrate, MigrateError, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
@@ -166,34 +167,33 @@ async fn migrate_as_one(migrator: &Migrator, pool: &PgPool) -> Result<(), Startu
     lock_migrations(&mut connection)
         .await
         .map_err(StartupError::Migration)?;
-    refuse_newer_schema(pool).await?;
+    refuse_newer_schema(&mut connection).await?;
     run_in_one_transaction(migrator, &mut connection)
         .await
         .map_err(StartupError::Migration)
 }
 
 async fn lock_migrations(connection: &mut PgConnection) -> Result<(), MigrateError> {
-    sqlx::query("SET lock_timeout = '1ms'")
-        .execute(&mut *connection)
-        .await?;
-    let first_attempt = connection.lock().await;
-    sqlx::query("RESET lock_timeout")
-        .execute(&mut *connection)
-        .await?;
-    match first_attempt {
-        Err(error) if is_lock_timeout(&error) => {
-            tracing::info!("waiting for another instance that holds the lock for migrations");
-            connection.lock().await
-        }
-        outcome => outcome,
+    if !try_lock_of_sqlx(connection).await? {
+        tracing::info!("waiting for another instance that holds the lock for migrations");
     }
+    connection.lock().await
 }
 
-fn is_lock_timeout(error: &MigrateError) -> bool {
-    matches!(
-        error,
-        MigrateError::Execute(sqlx::Error::Database(error)) if error.code().as_deref() == Some("55P03")
-    )
+async fn try_lock_of_sqlx(connection: &mut PgConnection) -> Result<bool, sqlx::Error> {
+    let database: String = sqlx::query_scalar("SELECT current_database()")
+        .fetch_one(&mut *connection)
+        .await?;
+    sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
+        .bind(lock_key_of_sqlx(&database))
+        .fetch_one(connection)
+        .await
+}
+
+fn lock_key_of_sqlx(database: &str) -> i64 {
+    const FACTOR: i64 = 0x3d32_ad9e;
+    let checksum = Crc::<u32>::new(&CRC_32_ISO_HDLC).checksum(database.as_bytes());
+    FACTOR * i64::from(checksum)
 }
 
 async fn run_in_one_transaction(
@@ -208,8 +208,9 @@ async fn run_in_one_transaction(
 
 pub async fn connect_to_current_schema(options: PgConnectOptions) -> Result<PgPool, StartupError> {
     let pool = open_pool(options).await?;
-    refuse_newer_schema(&pool).await?;
-    refuse_other_history(&applied_migrations(&pool).await?)?;
+    let mut connection = pool.acquire().await.map_err(StartupError::Unreachable)?;
+    refuse_newer_schema(&mut connection).await?;
+    refuse_other_history(&applied_migrations(&mut connection).await?)?;
     Ok(pool)
 }
 
@@ -222,9 +223,9 @@ async fn open_pool(options: PgConnectOptions) -> Result<PgPool, StartupError> {
         .map_err(StartupError::Unreachable)
 }
 
-async fn refuse_newer_schema(pool: &PgPool) -> Result<(), StartupError> {
+async fn refuse_newer_schema(connection: &mut PgConnection) -> Result<(), StartupError> {
     let supported = latest_supported_version();
-    match applied_version(pool)
+    match applied_version(connection)
         .await
         .map_err(StartupError::Unreachable)?
     {
@@ -236,14 +237,15 @@ async fn refuse_newer_schema(pool: &PgPool) -> Result<(), StartupError> {
     }
 }
 
-async fn applied_migrations(pool: &PgPool) -> Result<Vec<AppliedMigration>, StartupError> {
-    if !has_migrations_table(pool)
+async fn applied_migrations(
+    connection: &mut PgConnection,
+) -> Result<Vec<AppliedMigration>, StartupError> {
+    if !has_migrations_table(connection)
         .await
         .map_err(StartupError::Unreachable)?
     {
         return Ok(Vec::new());
     }
-    let mut connection = pool.acquire().await.map_err(StartupError::Unreachable)?;
     let dirty = connection
         .dirty_version(MIGRATIONS_TABLE)
         .await
@@ -305,19 +307,19 @@ fn latest_supported_version() -> i64 {
         .unwrap_or(0)
 }
 
-async fn applied_version(pool: &PgPool) -> Result<Option<i64>, sqlx::Error> {
-    if !has_migrations_table(pool).await? {
+async fn applied_version(connection: &mut PgConnection) -> Result<Option<i64>, sqlx::Error> {
+    if !has_migrations_table(connection).await? {
         return Ok(None);
     }
     sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations WHERE success")
-        .fetch_one(pool)
+        .fetch_one(connection)
         .await
 }
 
-async fn has_migrations_table(pool: &PgPool) -> Result<bool, sqlx::Error> {
+async fn has_migrations_table(connection: &mut PgConnection) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar("SELECT to_regclass($1) IS NOT NULL")
         .bind(MIGRATIONS_TABLE)
-        .fetch_one(pool)
+        .fetch_one(connection)
         .await
 }
 
@@ -629,7 +631,9 @@ mod integration {
         let pool = connect_and_migrate(options).await.unwrap();
         assert!(table_exists(&pool, "participation.responses").await);
         assert_eq!(
-            applied_version(&pool).await.unwrap(),
+            applied_version(&mut pool.acquire().await.unwrap())
+                .await
+                .unwrap(),
             Some(latest_supported_version())
         );
     }
@@ -745,14 +749,15 @@ mod integration {
         let pool = open_pool(database.options()).await.unwrap();
         let mut other_instance = pool.acquire().await.unwrap();
         other_instance.lock().await.unwrap();
-        let wait_that_ends = database.options().options([("lock_timeout", "50ms")]);
-        let (outcome, records) = logged_while(connect_and_migrate(wait_that_ends)).await;
-        assert_eq!(entries_about_a_wait(&records), 1, "{records:?}");
-        let error = outcome.expect_err("lock is never released");
-        assert!(
-            matches!(&error, StartupError::Migration(cause) if is_lock_timeout(cause)),
-            "{error}"
+        let ((outcome, records), ()) = tokio::join!(
+            logged_while(connect_and_migrate(database.options())),
+            async {
+                until_requests_wait(&pool, 1).await;
+                other_instance.unlock().await.unwrap();
+            }
         );
+        outcome.unwrap();
+        assert_eq!(entries_about_a_wait(&records), 1, "{records:?}");
     }
 
     #[tokio::test]

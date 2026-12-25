@@ -27,6 +27,7 @@ participation-domain = { path = "participation/domain" }
 participation-application = { path = "participation/application" }
 participation-adapters = { path = "participation/adapters" }
 axum = "0.8.9"
+crc = "3.4.0"
 fluent-bundle = "0.16.0"
 idna = "1.1.0"
 lettre = { version = "0.11.26", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1", "tokio1-rustls", "ring", "rustls-native-certs"] }
@@ -80,6 +81,7 @@ delivery-adapters.workspace = true
 participation-application.workspace = true
 participation-adapters.workspace = true
 axum.workspace = true
+crc.workspace = true
 fluent-bundle.workspace = true
 idna.workspace = true
 lettre.workspace = true
