@@ -29,8 +29,8 @@ Adunata SHALL bring the database schema to the version it expects before it acce
 - **WHEN** a migration fails while Adunata starts against an empty database
 - **THEN** the database stays empty and holds no table for the history of migrations
 
-#### Scenario: Older release after a failed update
-- **WHEN** an update has failed and the operator starts the release that ran before
+#### Scenario: Older release after a failed migration
+- **WHEN** a migration of an update has failed and the operator starts the release that ran before
 - **THEN** that release starts on the database without a restore
 
 #### Scenario: Two instances start at the same time

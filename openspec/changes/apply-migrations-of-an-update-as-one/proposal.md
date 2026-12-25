@@ -7,7 +7,7 @@ An update that fails halfway leaves the database between two releases. `serve` c
 ## What Changes
 
 - `serve` applies all pending migrations of one start together or not at all. If one fails or the connection breaks off, schema, data and history of migrations are as before the start.
-- The release that ran before the failed update starts on that database again without a restore.
+- After a failed migration, the release that ran before starts on that database again without a restore.
 - No migration may opt out of the transaction. A test fails for one that does.
 - The installation guide and the architecture documentation describe the new behavior.
 

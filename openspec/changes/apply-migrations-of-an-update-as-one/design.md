@@ -22,7 +22,7 @@ No file in `server/migrations/` carries the marker `-- no-transaction` or a stat
 
 **Non-Goals:**
 
-- A way back after an update that succeeded. Issue #413 decides it.
+- A way back after an update whose migrations succeeded. Issue #413 decides it. This includes a start that `serve` refuses after the commit, for example because of an invalid setting in the database or unusable mail server settings. The operator corrects the setting and starts the new release again.
 - Down migrations, a backup by Adunata or a setting for the behavior.
 - A change to exit statuses or to `connect_to_current_schema`.
 
@@ -46,7 +46,7 @@ Rejected alternatives:
 
 Inside the outer transaction the migrator would release its lock before the commit. A second instance could then read the old history and apply the same migrations again. So `connect_and_migrate` takes the same lock itself with `Migrate::lock` before it begins the transaction. PostgreSQL counts the locks of a session, so the release by the migrator leaves the outer one in place. Taking it before the transaction also means that the history is read after the wait at every isolation level.
 
-The connection that migrated is closed afterwards, on success and on failure, and not returned to the pool. That ends every lock it holds on each path.
+The connection that migrated is marked with `close_on_drop`, so it is closed on success and on failure and never returns to the pool. That ends every lock it holds on each path.
 
 A transaction lock with a key of our own was rejected, because an older release that starts at the same time waits only for the key of sqlx.
 
@@ -71,4 +71,5 @@ No decision needs a record. Section 8 holds the subject of the transaction, the 
 
 - [The locks of all migrations last until the commit, so a long update blocks other sessions longer] → Adunata accepts no requests before the migrations are done, and the older release is stopped during an update.
 - [A later migration of the same update cannot use some results of an earlier one, such as a new value of an enum type] → The schema has no enum types, and the tests that migrate an empty database fail for such a pair.
+- [A deferred constraint is checked only at the commit, so PostgreSQL refuses to alter a table whose rows an earlier migration of the same update changed under such a constraint. `sections_position_unique` is the only one] → No migration changes rows of that table. One that does can run `SET CONSTRAINTS ALL IMMEDIATE` after the change.
 - [A large index cannot be built with `CONCURRENTLY`] → Accepted. The service is down during an update anyway.
