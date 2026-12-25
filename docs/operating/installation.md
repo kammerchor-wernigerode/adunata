@@ -224,7 +224,7 @@ The binary runs the server with `adunata serve`, which the image, the example un
 |1|Any other failure, such as a wrong database password, a missing privilege in the database or a listen address in use. For `config`, a setting that it cannot change counts as well.|
 |2|The arguments are wrong. For `config`, an unknown setting and a value that the setting refuses count as well.|
 |65|The data in the database does not fit this release, such as a schema that a newer release migrated or a migration that fails on the data. An invalid value of a [setting in the database](configuration.md#settings-in-the-database) counts as well, unless the environment or the configuration file sets that setting. For a command other than `serve`, a schema that is behind the release counts as well.|
-|75|The connection to the database failed for a reason that may pass, such as a database that does not answer yet or that shuts down. A socket path that does not exist counts as well, because Adunata cannot tell it from a socket that does not exist yet.|
+|75|The connection to the database failed for a reason that may pass, such as a database that does not answer yet or that shuts down. A socket path that does not exist counts as well, because Adunata cannot tell it from a socket that does not exist yet. For `serve`, a commit of the migrations that the database did not confirm counts as well, whatever the cause, see [Updates](#updates).|
 |78|The configuration is invalid.|
 
 ### Recover organizer access

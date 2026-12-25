@@ -94,7 +94,7 @@ The end-to-end tests run outside the flake, also in the CI job `e2e` on Ubuntu w
 
 ## Migrations
 
-[Persistence and migrations](docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) says which rules a migration follows and why. End a migration that changes rows under a deferred constraint, such as `sections_position_unique` on `roster.sections`, with these two statements:
+[Persistence and migrations](docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) says which rules a migration follows and why. If a migration changes rows under a deferred constraint, such as `sections_position_unique` on `roster.sections`, put these two statements right after the change and before any statement that alters the table:
 
 ```sql
 SET CONSTRAINTS roster.sections_position_unique IMMEDIATE;
