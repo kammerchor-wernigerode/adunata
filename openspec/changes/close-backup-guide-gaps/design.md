@@ -55,19 +55,19 @@ The row for NixOS names the key next to the password files, with sops-nix and ag
 
 ### Go on after an interrupted restore
 
-Step 2 first has the operator list the databases with `psql --list`, before its commands. The text separates these cases:
+Step 2 first has the operator list the databases with `psql --list`, before its commands. With the container, PostgreSQL has to run for that, so this block starts it and waits for it, and the later blocks of the step do not repeat that. The text separates these cases:
 
 |State|What the operator does|
 |-|-|
 |`adunata_restored` exists|Look at it and delete it with the command of step 5 and this name, because the return in step 4 fails while it exists|
 |`adunata_before_restore` exists, `adunata` is missing or empty|The restore stopped. Keep `adunata_before_restore`, run the commands below in place of those of step 2 and go on with step 3|
-|`adunata_before_restore` exists, `adunata` holds data|An earlier restore got through step 3. Look at the old database, delete it as in step 5 and run the commands of step 2|
+|`adunata_before_restore` exists, `adunata` holds data|An earlier restore got through step 3. Go on with step 4 if that restore is not finished. Otherwise look at the old database, delete it as in step 5 and run the commands of step 2|
 
 `psql --dbname=adunata --command='\dt *.members'` tells whether `adunata` is empty, because it finds the table of members in every schema and so in every release. A query on `roster.members` was rejected as the only check, because it fails on a release without that schema and then looks like an empty database.
 
 A reboot or a rebuild can have started Adunata on the empty database. It then holds the table, but no member or only the first organizer from the settings. The guide names this case and treats it like an empty one. The operator compares `SELECT count(*) FROM roster.members` in both databases to see it.
 
-The commands to go on stop Adunata, run `dropdb --if-exists` for `adunata` and create it again. Dropping covers all three forms: missing, empty and migrated by a start. Only creating a missing database was rejected, because `pg_restore` fails on the tables of a migrated one. The container form also starts PostgreSQL and waits for it, as step 2 does. The guide says right before the commands that they delete `adunata`, so they are only for this case.
+The commands to go on stop Adunata, run `dropdb --if-exists` for `adunata` and create it again. Dropping covers all three forms: missing, empty and migrated by a start. Only creating a missing database was rejected, because `pg_restore` fails on the tables of a migrated one. The guide says right before the commands that they delete `adunata`, so they are only for this case.
 
 A trial in a throwaway PostgreSQL 17 confirmed the states: the rename fails while the old name is taken, `dropdb --if-exists` and `createdb` lead to a working restore, and the return fails as a whole while `adunata_restored` exists.
 
@@ -76,8 +76,10 @@ A trial in a throwaway PostgreSQL 17 confirmed the states: the rename fails whil
 The ID comes from the container, as in the command that prints the digest:
 
 ```sh
-docker save --output adunata-image.tar "$(docker compose images --quiet adunata)"
+docker save --output adunata-image.tar "sha256:$(docker compose images --quiet adunata)"
 ```
+
+The prefix `sha256:` is needed, because `docker compose images --quiet` prints the ID without it and `docker save` takes 64 bare hexadecimal digits for an invalid name.
 
 `docker load` then prints the ID instead of a tag, and `image` in the Compose file takes the ID, such as `sha256:…`. Step 1 says to set `image` to the ID or tag that the command prints, so copies saved under a tag keep working. A trial with Docker 29 and Compose 5 confirmed saving, loading and starting by ID.
 
