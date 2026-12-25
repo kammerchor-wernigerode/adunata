@@ -488,10 +488,11 @@ pkgs.testers.runNixOSTest {
         assert_mail_arrives(nixos)
 
         nixos.succeed(
+            "install -m 0600 adunata.dump restore.dump",
             "systemctl stop adunata",
             "sudo -u postgres psql --command='ALTER DATABASE adunata RENAME TO adunata_before_restore'",
             "sudo -u postgres createdb --owner=adunata adunata",
-            "sudo -u postgres pg_restore --single-transaction --no-owner --no-privileges --role=adunata --dbname=adunata < adunata.dump",
+            "sudo -u postgres pg_restore --single-transaction --no-owner --no-privileges --role=adunata --dbname=adunata < restore.dump",
         )
         deliver_waiting_mail_now()
         nixos.succeed("systemctl start adunata")
