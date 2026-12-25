@@ -435,7 +435,10 @@ mod tests {
             .filter(|migration| migration.no_tx)
             .map(|migration| migration.version)
             .collect();
-        assert_eq!(opted_out, [0; 0]);
+        assert_eq!(
+            opted_out, [0; 0],
+            "all migrations of an update share one transaction, so none may opt out with -- no-transaction, see docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations"
+        );
     }
 
     #[test]
