@@ -1,6 +1,6 @@
 # Continuous integration
 
-The workflows live in [`.github/workflows/`](../../.github/workflows/). A workflow shows what runs, when and in which order. The workflow `CI` keeps its longer procedures and its decision what runs in [`.github/scripts/`](../../.github/scripts/).
+The workflows live in [`.github/workflows/`](../../.github/workflows/). A workflow shows what runs, when and in which order. The workflows `CI` and `publish` keep their longer procedures in [`.github/scripts/`](../../.github/scripts/).
 
 |Workflow|Starts|Result|
 |-|-|-|
@@ -35,7 +35,7 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 |`exceptionsWithBuild`|Files inside those folders that start the full run anyway|
 |`pathsOfSite`|Files that start the job `site`|
 
-The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). `ci.yaml` and the scripts change the build itself. The whole folder of scripts counts, so nobody has to list a new script. A change to `publish.yaml` needs an image, so that its push to `main` tries the changed workflow.
+The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). `ci.yaml` and its scripts change the build itself. The whole folder of scripts counts, so nobody has to list a new script. A change to `publish.yaml` or its scripts needs an image, so that its push to `main` tries the changed workflow.
 
 ### Quick checks
 
@@ -86,9 +86,17 @@ The check is `Review`. It passes only when Claude reviewed the changes. It fails
 
 ## Workflow `publish`
 
-The workflow `publish` runs after each successful run of `CI` for a push to `main` and publishes the image of that commit, as [Releases](releases.md) describes. Its job `index` pushes the image of each architecture first. Then it attests the build provenance and the SBOM of both images and both release archives, each by its digest. It creates the index `sha-<commit>` last. An index therefore means that all attestations of its artifacts exist. When an attestation fails, the commit gets no index and `nightly` stays where it is. A new run attests again, and a second attestation of the same digest does no harm. The attestations are stored on GitHub and not in the registry.
+The workflow `publish` runs after each successful run of `CI` for a push to `main` and publishes the image of that commit, as [Releases](releases.md) describes.
 
-The commit in the provenance is the head of `main` when `publish` started, because GitHub gives a run by `workflow_run` that commit. It can be newer than the commit that was built. The annotation `org.opencontainers.image.revision` of the index names the built commit.
+|Job|Runs|Does|
+|-|-|-|
+|`check`|After a successful run of `CI` for a push to `main`|Looks for the artifacts of that run and for an image of the commit|
+|`image`|The run holds artifacts and the commit has no image|Pushes and attests the images and creates the index|
+|`nightly`|The run holds artifacts and no earlier job failed|Moves `nightly` to the newest commit on `main` that has an index|
+
+The job `image` pushes the image of each architecture first. Then it attests the build provenance and the SBOM of both images and both release archives, each by its digest. It creates the index `sha-<commit>` last. An index therefore means that all attestations of its artifacts exist. When an attestation fails, the commit gets no index and `nightly` stays where it is. A new run attests again, and a second attestation of the same digest does no harm. Run all jobs of a failed run again and not only the failed ones, so that `check` looks again for the image and the artifacts. The attestations are stored on GitHub and not in the registry. They name `publish.yaml` as their signer, and the workflow `release` and the [installation guide](../operating/installation.md) check that name. So the steps that attest stay in this file.
+
+GitHub gives a run by `workflow_run` the head of `main` at its start, which can be newer than the commit that `CI` built. The jobs take their scripts from that commit, and the provenance names it. The annotation `org.opencontainers.image.revision` of the index names the built commit.
 
 ## Workflow `site`
 
