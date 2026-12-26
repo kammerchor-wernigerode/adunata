@@ -1,5 +1,5 @@
 import { deepEqual, type HistoryState, type RouterHistory, useMatch, useRouter, useRouterState } from '@tanstack/react-router'
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { Choice } from './ChoiceStep'
 import { storeChoice, storedChoice, subscribeChoices } from './storedChoices'
 
@@ -43,17 +43,25 @@ function useIsCurrentPage(): boolean {
   return route?.id === page.routeId && deepEqual(params, page.params)
 }
 
-export function useChoice(leaveCheck: (choice: Choice) => void) {
+type ChoiceOptions = { leaveCheck: (choice: Choice) => void; onTicksChange: (entry: string, previous: string[], next: string[]) => void; holdStep: boolean }
+
+export function useChoice({ leaveCheck, onTicksChange, holdStep }: ChoiceOptions) {
   const router = useRouter()
   const isCurrentPage = useIsCurrentPage()
   const step = useRouterState({ select: ({ location: { search } }) => ('step' in search && search.step === 'check' ? 'check' : undefined) })
   const { key = '', invite, __TSR_index: position } = useRouterState({ select: (state) => state.location.state })
   const stored = useSyncExternalStore(subscribeChoices, () => storedChoice(key))
+  const leaving = !isCurrentPage || holdStep
+  const current = { step: isCurrentPage ? step : undefined, choice: (isCurrentPage ? (stored ?? invite) : undefined) ?? emptyChoice }
+  const [shown, setShown] = useState(current)
+  if (!leaving && (shown.step !== current.step || shown.choice !== current.choice)) setShown(current)
 
   function change(update: (current: Choice) => Choice) {
     const { search, state } = router.parseLocation(router.history.location)
     const entry = state.key ?? ''
-    const next = update(storedChoice(entry) ?? state.invite ?? emptyChoice)
+    const previous = storedChoice(entry) ?? state.invite ?? emptyChoice
+    const next = update(previous)
+    if (!deepEqual(previous.ticked, next.ticked)) onTicksChange(entry, previous.ticked, next.ticked)
     if (search.step === 'check') leaveCheck(next)
     else if (!storeChoice(entry, next)) keepWithinLimit(router.history, entry, next)
   }
@@ -66,9 +74,10 @@ export function useChoice(leaveCheck: (choice: Choice) => void) {
 
   return {
     isCurrentPage,
-    step: isCurrentPage ? step : undefined,
+    leaving,
+    step: leaving ? shown.step : current.step,
     position,
-    choice: (isCurrentPage ? (stored ?? invite) : undefined) ?? emptyChoice,
+    choice: leaving ? shown.choice : current.choice,
     change,
     keepBeforeCheck,
   }
