@@ -1253,15 +1253,12 @@ mod integration {
             .await
             .unwrap();
         sqlx::query(change).execute(&pool).await.unwrap();
+        let history_before = history(&pool).await;
 
         let error = connect_and_migrate(database.options())
             .await
             .expect_err("start must be refused");
-        assert_eq!(
-            count_of(&pool, "SELECT max(version) FROM _sqlx_migrations").await,
-            latest_supported_version() - 1,
-            "{error}"
-        );
+        assert_eq!(history(&pool).await, history_before, "{error}");
         error
     }
 
