@@ -29,7 +29,7 @@ The order is environment, configuration file, database, default. Only the seven 
 
 The files `.env.local` and `.env` of a development build are sources of the operator too, so they rank above the database and lock. The alternative, ranking them below the database, would make them the only file that a page can override.
 
-Documented in section 8, Configuration. It adds a source to [ADR 0014](../../../docs/decisions/0014-optional-configuration-file-in-toml.md) without changing what that record decides, so it needs no record.
+Documented in section 8, Configuration. It adds a source to [ADR 0014](../../../../docs/decisions/0014-optional-configuration-file-in-toml.md) without changing what that record decides, so it needs no record.
 
 ### Resolution in two steps
 
