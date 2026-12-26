@@ -7,6 +7,6 @@
     animation-timing-function: steps(2, jump-none);
     animation-fill-mode: both;
     animation-timeline: scroll();
-    animation-range: calc(100% - 100lvh) 100%;
+    animation-range: max(0px, 100% - 100lvh) 100%;
   }
 }
