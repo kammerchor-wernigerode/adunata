@@ -178,6 +178,13 @@ async fn migrate_as_one(migrator: &Migrator, pool: &PgPool) -> Result<(), Startu
         .await
         .map_err(StartupError::Migration)?;
     refuse_newer_schema(&mut connection).await?;
+    if current_schema_has_migrations_table(&mut connection)
+        .await
+        .map_err(|error| StartupError::SchemaCheck(error.into()))?
+    {
+        let applied = applied_migrations(&mut connection).await?;
+        refuse_unknown_or_changed_migrations(migrator, &applied)?;
+    }
     run_in_one_transaction(migrator, &mut connection).await
 }
 
@@ -269,7 +276,7 @@ async fn applied_migrations(
 ) -> Result<Vec<AppliedMigration>, StartupError> {
     if !has_migrations_table(connection)
         .await
-        .map_err(StartupError::Unreachable)?
+        .map_err(|error| StartupError::SchemaCheck(error.into()))?
     {
         return Ok(Vec::new());
     }
@@ -287,28 +294,37 @@ async fn applied_migrations(
 }
 
 fn refuse_other_history(applied: &[AppliedMigration]) -> Result<(), StartupError> {
+    refuse_unknown_or_changed_migrations(&MIGRATOR, applied)?;
+    let required = latest_supported_version();
+    let database = newest_version_without_a_gap(applied);
+    if database < required {
+        return Err(StartupError::SchemaTooOld { database, required });
+    }
+    Ok(())
+}
+
+fn refuse_unknown_or_changed_migrations(
+    migrator: &Migrator,
+    applied: &[AppliedMigration],
+) -> Result<(), StartupError> {
     let unknown = applied
         .iter()
-        .find(|migration| !MIGRATOR.version_exists(migration.version));
+        .find(|migration| !migrator.version_exists(migration.version));
     if let Some(migration) = unknown {
         return Err(StartupError::SchemaCheck(MigrateError::VersionMissing(
             migration.version,
         )));
     }
     let changed = applied.iter().find(|migration| {
-        MIGRATOR
+        migrator
             .iter()
+            .filter(|known| !known.migration_type.is_down_migration())
             .any(|known| known.version == migration.version && known.checksum != migration.checksum)
     });
     if let Some(migration) = changed {
         return Err(StartupError::SchemaCheck(MigrateError::VersionMismatch(
             migration.version,
         )));
-    }
-    let required = latest_supported_version();
-    let database = newest_version_without_a_gap(applied);
-    if database < required {
-        return Err(StartupError::SchemaTooOld { database, required });
     }
     Ok(())
 }
@@ -345,6 +361,15 @@ async fn applied_version(connection: &mut PgConnection) -> Result<Option<i64>, s
 
 async fn has_migrations_table(connection: &mut PgConnection) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar("SELECT to_regclass($1) IS NOT NULL")
+        .bind(MIGRATIONS_TABLE)
+        .fetch_one(connection)
+        .await
+}
+
+async fn current_schema_has_migrations_table(
+    connection: &mut PgConnection,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT to_regclass(quote_ident(current_schema()) || '.' || $1) IS NOT NULL")
         .bind(MIGRATIONS_TABLE)
         .fetch_one(connection)
         .await
@@ -625,7 +650,10 @@ pub mod testing {
 
 #[cfg(test)]
 mod integration {
-    use super::testing::{TestDatabase, empty_database, fresh_database, until_requests_wait};
+    use super::testing::{
+        TestDatabase, database_one_migration_behind, empty_database, fresh_database,
+        until_requests_wait,
+    };
     use super::*;
     use crate::test_logs::logged_while;
     use planning_adapters::Wiring;
@@ -1218,26 +1246,180 @@ mod integration {
         assert_eq!(applied_after, applied_before);
     }
 
-    #[tokio::test]
-    async fn start_after_an_applied_migration_changed() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = (SELECT min(version) FROM _sqlx_migrations)")
-            .execute(&pool)
+    async fn start_refusal_with_a_pending_migration_after(change: &'static str) -> StartupError {
+        let database = database_one_migration_behind().await;
+        let pool = PgPoolOptions::new()
+            .connect_with(database.options())
             .await
             .unwrap();
-        let options = pool.connect_options().as_ref().clone();
+        sqlx::query(change).execute(&pool).await.unwrap();
+        let history_before = history(&pool).await;
 
-        let error = connect_and_migrate(options)
+        let error = connect_and_migrate(database.options())
             .await
             .expect_err("start must be refused");
+        assert_eq!(history(&pool).await, history_before, "{error}");
+        error
+    }
+
+    #[tokio::test]
+    async fn start_after_an_applied_migration_changed() {
+        let error = start_refusal_with_a_pending_migration_after(
+            "UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = 1",
+        )
+        .await;
         assert!(
             matches!(
                 error,
-                StartupError::Migration(MigrateError::VersionMismatch(_))
+                StartupError::SchemaCheck(MigrateError::VersionMismatch(_))
             ),
             "{error}"
         );
+        assert!(
+            error
+                .to_string()
+                .starts_with("the check of the database schema failed: migration 1 "),
+            "{error}"
+        );
+        assert_eq!(error.exit_status(), 65);
+    }
+
+    #[tokio::test]
+    async fn start_after_an_unknown_migration_does_not_claim_a_failed_migration() {
+        let error = start_refusal_with_a_pending_migration_after("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (0, 'from another build', true, '\\x00', 0)").await;
+        assert!(
+            matches!(
+                error,
+                StartupError::SchemaCheck(MigrateError::VersionMissing(0))
+            ),
+            "{error}"
+        );
+        assert!(
+            error
+                .to_string()
+                .starts_with("the check of the database schema failed: migration 0 "),
+            "{error}"
+        );
+        assert_eq!(error.exit_status(), 65);
+    }
+
+    #[tokio::test]
+    async fn start_after_an_unfinished_migration_does_not_claim_a_failed_migration() {
+        let error = start_refusal_with_a_pending_migration_after(
+            "UPDATE _sqlx_migrations SET success = false WHERE version = 3",
+        )
+        .await;
+        assert!(
+            matches!(error, StartupError::SchemaCheck(MigrateError::Dirty(3))),
+            "{error}"
+        );
+        assert!(
+            error
+                .to_string()
+                .starts_with("the check of the database schema failed: migration 3 "),
+            "{error}"
+        );
+        assert_eq!(error.exit_status(), 65);
+    }
+
+    #[tokio::test]
+    async fn start_that_cannot_read_the_history_does_not_claim_a_failed_migration() {
+        let error = start_refusal_with_a_pending_migration_after(
+            "ALTER TABLE _sqlx_migrations DROP COLUMN checksum",
+        )
+        .await;
+        let text = error.to_string();
+        assert!(
+            text.starts_with("the check of the database schema failed: "),
+            "{text}"
+        );
+        assert!(text.contains("checksum"), "{text}");
+        assert!(!text.contains("while executing migrations"), "{text}");
+        assert_eq!(error.exit_status(), 65);
+    }
+
+    #[tokio::test]
+    async fn start_that_waited_for_another_build_does_not_claim_a_failed_migration() {
+        let database = database_one_migration_behind().await;
+        let pool = open_pool(database.options()).await.unwrap();
+        let newest = latest_supported_version();
+        let mut other_build = pool.acquire().await.unwrap();
+        other_build.lock().await.unwrap();
+        let (outcome, ()) = tokio::join!(connect_and_migrate(database.options()), async {
+            until_requests_wait(&pool, 1).await;
+            sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES ($1, 'from another build', true, '\\x00', 0)")
+                .bind(newest)
+                .execute(&pool)
+                .await
+                .unwrap();
+            other_build.unlock().await.unwrap();
+        });
+        let error = outcome.expect_err("start must be refused");
+        assert!(
+            matches!(
+                error,
+                StartupError::SchemaCheck(MigrateError::VersionMismatch(version)) if version == newest
+            ),
+            "{error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn start_after_a_reversible_migration_ignores_the_checksum_of_its_way_back() {
+        let database = fresh_database().await;
+        let way_back = Migration::new(
+            latest_supported_version(),
+            "way back".into(),
+            MigrationType::ReversibleDown,
+            sqlx::SqlStr::from_static("SELECT 1"),
+            false,
+        );
+        let migrator =
+            Migrator::with_migrations(MIGRATOR.iter().cloned().chain([way_back]).collect());
+        migrate_as_one(&migrator, &database.pool()).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn start_ignores_the_history_of_another_application_in_a_later_schema() {
+        let database = empty_database().await;
+        let other = PgPoolOptions::new()
+            .connect_with(database.options())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(1, &other).await.unwrap();
+        sqlx::raw_sql("UPDATE _sqlx_migrations SET checksum = '\\x00'; CREATE SCHEMA app")
+            .execute(&other)
+            .await
+            .unwrap();
+
+        let options = database.options().options([("search_path", "app,public")]);
+        let pool = connect_and_migrate(options).await.unwrap();
+        assert_eq!(
+            count_of(&pool, "SELECT max(version) FROM app._sqlx_migrations").await,
+            latest_supported_version()
+        );
+        assert_eq!(
+            count_of(&other, "SELECT max(version) FROM public._sqlx_migrations").await,
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn start_names_a_migration_that_fails_as_a_failed_migration() {
+        let database = empty_database().await;
+        let pool = PgPoolOptions::new()
+            .connect_with(database.options())
+            .await
+            .unwrap();
+        sqlx::query("CREATE TABLE public.mail_outbox (id bigint)")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let error = connect_and_migrate(database.options())
+            .await
+            .expect_err("start must fail");
+        assert!(matches!(error, StartupError::Migration(_)), "{error}");
         assert!(
             error.to_string().starts_with("a migration failed: "),
             "{error}"
