@@ -790,10 +790,10 @@
                 touch $out
               '';
 
-            releaseScripts =
-              pkgs.runCommand "check-release-scripts" { nativeBuildInputs = [ tools.nodejs_26 ]; }
+            workflowScripts =
+              pkgs.runCommand "check-workflow-scripts" { nativeBuildInputs = [ tools.nodejs_26 ]; }
                 ''
-                  node --test ${./.github/scripts}/*.test.mjs
+                  node --test ${./.github}/scripts/*.test.mjs
                   touch $out
                 '';
 
@@ -929,6 +929,19 @@
           testChecks = { inherit (built) serverUnitTests clientUnitTests; };
           integrationChecks = { inherit (built) serverIntegrationTests clientIntegrationTests contract; };
 
+          quick = pkgs.linkFarm "quick" {
+            inherit (lintChecks)
+              cargoAboutVersion
+              cargoDenyVersion
+              comments
+              editorconfig
+              markdownLinks
+              nixFormatting
+              scriptTests
+              structure
+              workflows
+              ;
+          };
           lint = pkgs.linkFarm "lint" lintChecks;
           build = pkgs.linkFarm "build" ({ inherit lint; } // buildChecks);
           test = pkgs.linkFarm "test" ({ inherit build; } // testChecks);
@@ -940,6 +953,7 @@
         // integrationChecks
         // {
           inherit
+            quick
             lint
             build
             test
