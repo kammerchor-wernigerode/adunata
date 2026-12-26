@@ -21,7 +21,7 @@ env:
 
 jobs:
   check:
-    name: Conditions and archives
+    name: Check conditions, archives and attestations
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -33,158 +33,47 @@ jobs:
       commit: ${{ steps.main.outputs.commit }}
       index: ${{ steps.run.outputs.index }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out history and scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Commit on main
+      - name: Find commit of tag on main
         id: main
         env:
           COMMIT: ${{ inputs.commit }}
-        run: |
-          if ! commit=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}") && ! commit=$(git rev-parse --verify --quiet "${COMMIT:-none}^{commit}"); then
-            echo "Neither the tag $TAG nor a commit ${COMMIT:-to check} exists."
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "$commit" origin/main; then
-            echo "The tag $TAG names the commit $commit, which is not on main. Only a commit of main can become a release."
-            exit 1
-          fi
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-      - name: Version that the commit raises
+        run: .github/scripts/release-find-commit.sh
+      - name: Check that commit raises version to tag
         id: version
         env:
           COMMIT: ${{ steps.main.outputs.commit }}
-        run: |
-          versionAt() {
-            case $2 in
-              server/Cargo.toml) git show "$1:$2" | python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer).get("package", {}).get("version", ""))' ;;
-              server/Cargo.lock) git show "$1:$2" | python3 -c 'import sys, tomllib; print(next((p["version"] for p in tomllib.load(sys.stdin.buffer).get("package", []) if p["name"] == "adunata"), ""))' ;;
-              client/package.json) git show "$1:$2" | jq --raw-output .version ;;
-            esac
-          }
-          if [[ "$TAG" != v* ]]; then
-            echo "The tag $TAG does not start with v, so pushing it would not start a release."
-            exit 1
-          fi
-          version=${TAG#v}
-          for file in server/Cargo.toml server/Cargo.lock client/package.json; do
-            found=$(versionAt "$COMMIT" "$file")
-            if [ "$found" != "$version" ]; then
-              echo "The tag $TAG names version $version, but $file of $COMMIT names ${found:-no version}."
-              exit 1
-            fi
-          done
-          previous=$(versionAt "$COMMIT^1" server/Cargo.toml)
-          status=0
-          node .github/scripts/semver.mjs greater "$version" "$previous" || status=$?
-          if [ "$status" = 1 ]; then
-            echo "The commit $COMMIT does not raise the version above $previous of its first parent. Tag the commit that raises the version to $version."
-            exit 1
-          elif [ "$status" != 0 ]; then
-            echo "The version $version of $COMMIT or ${previous:-the missing version} of its first parent is no valid version."
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Sign-in to the registry
+        run: .github/scripts/release-check-version.sh
+      - name: Sign in to registry
         env:
           GH_TOKEN: ${{ github.token }}
         run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
-      - name: Verified run of the commit
+      - name: Find run of CI that verified commit
         id: run
         env:
           COMMIT: ${{ steps.main.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          if ! skopeo inspect --raw "docker://$image:sha-$COMMIT" > index.json; then
-            echo "$image:sha-$COMMIT does not exist, so no run of CI passed every check for $COMMIT and published its image."
-            exit 1
-          fi
-          run=$(jq --raw-output '.annotations["de.kammerchor-wernigerode.adunata.ci-run"]' index.json)
-          origin=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[(.path | sub("@.*$"; "")), .event, .head_branch, .head_sha, .conclusion, .head_repository.full_name] | join(" ")')
-          if [ "$origin" != ".github/workflows/ci.yaml push main $COMMIT success $GITHUB_REPOSITORY" ]; then
-            echo "The index $image:sha-$COMMIT names the run $run, which is no successful run of CI for a push of $COMMIT to main: $origin"
-            exit 1
-          fi
-          artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --paginate --jq '.artifacts[] | select(.expired | not) | .name')
-          for system in x86_64-linux aarch64-linux; do
-            if ! grep --quiet --line-regexp "release-$system" <<< "$artifacts"; then
-              echo "The run $run of CI no longer holds release-$system. A new build would give other bytes than the published image, so a new commit that raises the version is needed."
-              exit 1
-            fi
-          done
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "index=sha256:$(sha256sum index.json | cut --delimiter=' ' --fields=1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        run: .github/scripts/release-find-run.sh
+      - name: Download release archives of CI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
           merge-multiple: true
           path: ${{ runner.temp }}/release
           run-id: ${{ steps.run.outputs.run }}
           github-token: ${{ github.token }}
-      - name: Attestations
+      - name: Verify attestations and compare their SBOMs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          verify() {
-            local name=$1 artifact=$2 kind=$3 type=$4
-            if ! gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/publish.yaml" --source-ref refs/heads/main \
-              --predicate-type "$type" --format json > attestations.json; then
-              echo "No attestation of the $kind of $name by the workflow publish on main could be verified. A commit whose artifacts have none cannot become a release."
-              exit 1
-            fi
-          }
-          verifyBoth() {
-            verify "$1" "$2" "build provenance" https://slsa.dev/provenance/v1
-            verify "$1" "$2" SBOM https://cyclonedx.org/bom
-          }
-          compareAttested() {
-            if ! jq --exit-status --slurpfile sbom sbom.cdx.json 'any(.[]; .verificationResult.statement.predicate == $sbom[0])' attestations.json > /dev/null; then
-              echo "The attested SBOM of $1 differs from the SBOM inside it."
-              exit 1
-            fi
-          }
-          architectures=$(jq --raw-output '[.manifests[].platform.architecture] | sort | join(" ")' index.json)
-          if [ "$architectures" != "amd64 arm64" ]; then
-            echo "The index names images for ${architectures:-no architecture} instead of one for amd64 and one for arm64."
-            exit 1
-          fi
-          for architecture in amd64 arm64; do
-            digest=$(jq --raw-output --arg architecture "$architecture" '.manifests[] | select(.platform.architecture == $architecture) | .digest' index.json)
-            verifyBoth "the image for $architecture" "oci://$image@$digest"
-            container=$(docker create --platform "linux/$architecture" "$image@$digest")
-            docker cp "$container:/share/licenses/sbom.cdx.json" sbom.cdx.json
-            compareAttested "the image for $architecture"
-          done
-          for system in x86_64-linux aarch64-linux; do
-            archive="$RUNNER_TEMP/release/adunata-$system.tar.gz"
-            verifyBoth "adunata-$system.tar.gz" "$archive"
-            tar --extract --gzip --to-stdout --file "$archive" sbom.cdx.json > sbom.cdx.json
-            if ! cmp sbom.cdx.json "$RUNNER_TEMP/release/adunata-$system.cdx.json"; then
-              echo "adunata-$system.cdx.json differs from the SBOM in adunata-$system.tar.gz."
-              exit 1
-            fi
-            compareAttested "adunata-$system.tar.gz"
-          done
-      - name: Checksums
-        run: |
-          cd "$RUNNER_TEMP/release"
-          for system in x86_64-linux aarch64-linux; do
-            expected=$(jq --raw-output ".annotations[\"de.kammerchor-wernigerode.adunata.archive.$system.sha256\"]" "$GITHUB_WORKSPACE/index.json")
-            actual=$(sha256sum "adunata-$system.tar.gz" | cut --delimiter=' ' --fields=1)
-            if [ "$actual" != "$expected" ]; then
-              echo "adunata-$system.tar.gz has the checksum $actual, but the index names $expected."
-              exit 1
-            fi
-            sha256sum --check "adunata-$system.tar.gz.sha256" "adunata-$system.cdx.json.sha256"
-          done
-          cat adunata-*.tar.gz.sha256 adunata-*.cdx.json.sha256 > SHA256SUMS
-          rm ./*.sha256
-          ls -l
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        run: .github/scripts/release-verify-attestations.sh
+      - name: Compare checksums with index
+        run: .github/scripts/release-compare-checksums.sh
+      - name: Hand checked archives to next job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push'
         with:
           name: release
@@ -194,7 +83,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Release and image
+    name: Publish release and image
     needs: check
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -207,50 +96,27 @@ jobs:
       INDEX: ${{ needs.check.outputs.index }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Check out scripts of tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Download checked archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: ${{ runner.temp }}/release
-      - name: Draft release
-        run: |
-          cd "$RUNNER_TEMP/release"
-          tagged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
-          if [ "$tagged" != "$COMMIT" ]; then
-            echo "The tag $TAG moved from $COMMIT to $tagged after the checks."
-            exit 1
-          fi
-          if ! state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>&1); then
-            if ! grep --quiet 'release not found' <<< "$state"; then
-              echo "$state"
-              exit 1
-            fi
-            prerelease=$([[ "$VERSION" == *-* ]] && echo --prerelease || true)
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --latest=false $prerelease ./*
-          elif [ "$state" = true ]; then
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber ./*
-          elif [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] | "\(.name) \(.digest)"' | sort)" = "$(sha256sum ./* | sed 's|^\([0-9a-f]*\)  \./\(.*\)$|\2 sha256:\1|' | sort)" ]; then
-            echo "The release $TAG is published already with the checked files."
-          else
-            echo "The release $TAG is published already, but its files differ from the checked archives. Fix the release by hand."
-            exit 1
-          fi
-      - name: Sign-in to the registry
+      - name: Create draft of release
+        run: .github/scripts/release-create-draft.sh
+      - name: Sign in to registry
         run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
-      - name: Image of the version
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          index=$(skopeo inspect --raw "docker://$image@$INDEX")
-          mapfile -t annotations < <(jq --raw-output '.annotations | to_entries[] | "--annotation=index:\(.key)=\(.value)"' <<< "$index")
-          mapfile -t manifests < <(jq --raw-output --arg image "$image" '.manifests[] | "\($image)@\(.digest)"' <<< "$index")
-          docker buildx imagetools create --tag "$image:$VERSION" \
-            "${annotations[@]}" "--annotation=index:org.opencontainers.image.version=$VERSION" \
-            "${manifests[@]}"
-          skopeo inspect --raw "docker://$image:$VERSION" | jq .
+      - name: Tag image with version
+        run: .github/scripts/release-tag-image.sh
       - name: Publish release
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
 
   latest:
-    name: Tag latest
+    name: Move latest
     needs: publish
     runs-on: ubuntu-24.04
     permissions:
@@ -262,30 +128,12 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out scripts of tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
-      - name: Sign-in to the registry
+      - name: Sign in to registry
         run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
-      - name: Highest stable release
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select((.draft or .prerelease) | not) | .tag_name | select(startswith("v")) | ltrimstr("v")')
-          mapfile -t versions <<< "$releases"
-          highest=$(node .github/scripts/semver.mjs highest-stable "${versions[@]}")
-          if [ -z "$highest" ]; then
-            echo "No published release is stable, so latest stays where it is."
-            exit 0
-          fi
-          current=$(skopeo inspect --raw "docker://$image:latest" 2>/dev/null | jq --raw-output '.annotations["org.opencontainers.image.version"] // ""' || true)
-          if [ "$current" != "$highest" ]; then
-            skopeo copy --all --preserve-digests "docker://$image:$highest" "docker://$image:latest"
-            echo "latest moved from ${current:-nothing} to $highest."
-          fi
-          gh release edit "v$highest" --repo "$GITHUB_REPOSITORY" --latest
-          if [[ "${TAG#v}" == *-* ]]; then
-            echo "${TAG#v} is a pre-release, so latest stays on $highest."
-          elif [ "$highest" != "${TAG#v}" ]; then
-            echo "latest stays on $highest, which is higher than ${TAG#v}."
-          fi
+      - name: Move latest to highest stable release
+        run: .github/scripts/release-move-latest.sh
