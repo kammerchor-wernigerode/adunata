@@ -75,11 +75,17 @@ function forget(run: Run) {
 }
 
 function forgetWithPage(run: Run, router: AnyRouter) {
-  const page = router.state.location.pathname
+  const { location, resolvedLocation } = router.state
+  const page = (resolvedLocation ?? location).pathname
+  if (location.pathname !== page) return leavePage(run)
   const unsubscribe = router.subscribe('onBeforeLoad', ({ toLocation }) => {
     if (toLocation.pathname === page) return
-    run.pageLeft = true
-    forget(run)
+    leavePage(run)
     unsubscribe()
   })
+}
+
+function leavePage(run: Run) {
+  run.pageLeft = true
+  forget(run)
 }

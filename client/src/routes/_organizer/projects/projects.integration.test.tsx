@@ -1332,6 +1332,21 @@ describe('two failed parts of a project', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  it('leaves the focus off the heading of another project when the organizer pressed "Try again" while that project was opening', async () => {
+    const openings: ((response: Response) => void)[] = []
+    const { answerSections } = await retryLineUpUntilSectionsAnswer(async (router) => {
+      server.use(http.get('*/api/projects/8', () => new Promise<Response>((resolve) => openings.push(resolve))))
+      act(() => void router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+      await waitFor(() => expect(openings).toHaveLength(1))
+    })
+    openings[0]!(HttpResponse.json({ ...oratorio, id: 8, name: 'Passion' }))
+    await focusBodyOf('Passion')
+    await answerSections(HttpResponse.json([]))
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
+    await act(resultRendered)
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it('leaves the focus alone when the retry fails after the organizer left the page and came back', async () => {
     const { router, answerSections } = await retryLineUpUntilSectionsAnswer()
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
@@ -1369,7 +1384,7 @@ describe('two failed parts of a project', () => {
   })
 })
 
-async function retryLineUpUntilSectionsAnswer() {
+async function retryLineUpUntilSectionsAnswer(beforePress: (router: ReturnType<typeof renderApp>['router']) => Promise<void> = async () => undefined) {
   signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
   withLineUp([])
   server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 }), { once: true }))
@@ -1377,6 +1392,7 @@ async function retryLineUpUntilSectionsAnswer() {
   await screen.findByRole('button', { name: 'Try again' })
   const answers: ((response: Response) => void)[] = []
   server.use(http.get('*/api/sections', () => new Promise<Response>((resolve) => answers.push(resolve))))
+  await beforePress(router)
   await userEvent.click(retryInLineUp())
   await waitFor(() => expect(answers).toHaveLength(1))
   await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/projects/7/line-up'] })).toBe(0))
