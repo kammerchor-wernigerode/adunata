@@ -42,7 +42,7 @@ Caddy gets the certificate, redirects HTTP to HTTPS and sets `X-Forwarded-For` b
 
 The block is indented with two spaces, because `.editorconfig` allows no tabs in Markdown.
 
-The section takes over what the first paragraph of the guide says about the `Content-Security-Policy` and links to the reference of `ADNT_HTTP_TRUSTED_PROXIES`. For the container it links to the existing paragraph about the gateway. One sentence says that on NixOS the two inner lines go into `services.caddy.virtualHosts."adunata.example.org".extraConfig`.
+The section takes over what the first paragraph of the guide says about the `Content-Security-Policy` and links to the reference of `ADNT_HTTP_TRUSTED_PROXIES`. For the container it links to the existing paragraph about the gateway. One sentence says that on NixOS the two inner lines go into `services.caddy.virtualHosts."adunata.example.org".extraConfig` and that the firewall has to open the ports 80 and 443, which `services.caddy` does not do by default.
 
 No record is needed, because the deployment view holds the subject. The proxy stays the choice of the operator.
 
@@ -74,13 +74,13 @@ systemd-run --quiet --pipe --wait --collect --unit=adunata-command \
 
 `--pipe` and `--wait` hand the output and the exit status to the operator. The name of the unit is fixed, because the path of a credential contains it and `systemd-run` does not expand `%d` in a variable. The user has the name that the service has, so a file that the service may read stays readable.
 
-The block of NixOS that reads `/proc` was the alternative. It needs a running service and `runuser` with a name that only `nss-systemd` resolves, which a distribution may lack. A sentence says that the command reads `adunata.env` and not the changes from `systemctl edit`, so a setting from there has to be added with `--setenv`.
+The block of NixOS that reads `/proc` was the alternative. It needs a running service and `runuser` with a name that only `nss-systemd` resolves, which a distribution may lack. A sentence says that the command reads `adunata.env` and not the changes from `systemctl edit`, so a setting from there has to be added with `--setenv` and another line, such as `LoadCredential=`, with `--property`.
 
 No record is needed, because the commands belong to the guide.
 
 ### NixOS keeps its two ways
 
-On NixOS the settings live in the unit in the store and in no file with a fixed path, so the command above does not fit. The block for the running service and the block with `ExecStartPre` stay. Each becomes complete, so that no text says to replace the last line of another block. For a service that is down, the guide says that the same block takes `grant-organizer` in place of `config --unset`, that the block starts the service and that the output goes to `journalctl -u adunata`.
+On NixOS the settings live in the unit in the store and in no file with a fixed path, so the command above does not fit. The block for the running service and the block with `ExecStartPre` stay. Each becomes complete, so that no text says to replace the last line of another block. For a service that is down, the guide says that the same block takes `grant-organizer` in place of `config --unset`, that the block starts the service and that the output goes to `journalctl -u adunata`. Bash and systemd both read the line with the command, so the guide limits that block to values without characters that one of them replaces. Rules for escaping them for both were the alternative. They are easy to get wrong, while the block for the running service needs only the quotes of the shell.
 
 A script in the module was the alternative. It would add an interface to maintain for a rare task, and the issue asks for a command in the guide.
 
@@ -125,6 +125,6 @@ No decision of this change needs a record in `docs/decisions/`.
 
 - [A pooler in session mode can still refuse Adunata. The driver sends `extra_float_digits` when it connects, which PgBouncer may reject without a setting of its own.] → The guide recommends the direct connection and says that no pooler is tested.
 - [`systemd-run` with `LoadCredential` needs systemd 247 or newer.] → The example unit uses `LoadCredential` too, so it sets the same limit.
-- [The tag in the example does not exist before the first release.] → The guide says to take the tag of the newest release and links the list.
+- [The tag in the example does not exist before the first release.] → The guide says to take the tag of the newest release, links the list and says that this way of installing needs a release.
 - [Docker and a second copy of the image need more disk and memory in the machine `container`.] → Raise the size of the virtual machine if the image does not fit.
 - [The gate of the factory does not run the VM test.] → The tasks ask for `nix build .#vmChecks.nixos`, and CI runs it on the pull request.
