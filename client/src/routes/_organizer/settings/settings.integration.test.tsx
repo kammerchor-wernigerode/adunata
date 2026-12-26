@@ -5,9 +5,11 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { getListSectionsQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getListMembersMockHandler, getListSectionsMockHandler } from '@/api/generated/api.msw'
 import type { FieldError, InstanceSettings, Member, Setting, SettingChanges } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
+import { resultRendered } from '@/lib/resultRendered'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
@@ -207,6 +209,69 @@ describe('retry of settings and sections that both failed', () => {
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
     await waitFor(() => expect(pressed.isConnected).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })))
+  })
+})
+
+async function retrySettings() {
+  instance()
+  server.use(http.get('*/api/settings', failed, { once: true }))
+  const { queryClient } = renderApp('/settings')
+  const pressed = await screen.findByRole('button', { name: 'Try again' })
+  expect(headings(2)).toEqual(['Lists of the ensemble', 'Details and rules'])
+  let answer: (() => void) | undefined
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  let requested = false
+  server.use(
+    http.get('*/api/settings', () => {
+      requested = true
+      return held.then(failed)
+    }),
+    http.get('*/api/sections', failed),
+  )
+  await userEvent.click(pressed)
+  await waitFor(() => expect(requested).toBe(true))
+  return {
+    pressed,
+    failSections: async () => {
+      await act(() => queryClient.refetchQueries({ queryKey: getListSectionsQueryKey() }))
+      await waitFor(() => expect(headings(2)).toEqual([]))
+    },
+    failSettings: async () => {
+      answer!()
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+      await act(resultRendered)
+    },
+  }
+}
+
+const retryOfThePage = () => screen.getByRole('button', { name: 'Try again' })
+
+describe('retry of the settings while the sections fail', () => {
+  it('moves the focus to "Try again" of the whole page when the sections fail during the retry', async () => {
+    const { pressed, failSections, failSettings } = await retrySettings()
+    await failSections()
+    await failSettings()
+    expect(pressed.isConnected).toBe(false)
+    await waitFor(() => expect(document.activeElement).toBe(retryOfThePage()))
+  })
+
+  it('moves the focus to "Try again" of the whole page when the sections fail after the retry', async () => {
+    const { pressed, failSections, failSettings } = await retrySettings()
+    await failSettings()
+    await waitFor(() => expect(document.activeElement).toBe(pressed))
+    await failSections()
+    expect(pressed.isConnected).toBe(false)
+    await waitFor(() => expect(document.activeElement).toBe(retryOfThePage()))
+  })
+
+  it('leaves the focus on a link of the navigation that the organizer moved to during the retry', async () => {
+    const { failSections, failSettings } = await retrySettings()
+    const link = screen.getByRole('link', { name: 'Gatherings' })
+    act(() => link.focus())
+    await failSections()
+    await failSettings()
+    expect(retryOfThePage()).toBeTruthy()
+    expect(document.activeElement).toBe(link)
   })
 })
 
