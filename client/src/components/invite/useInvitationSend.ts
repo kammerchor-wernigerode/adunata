@@ -3,7 +3,7 @@ import type { inviteResponse, inviteToProjectResponse } from '@/api/generated/ap
 import { useSubmission } from '@/hooks/useSubmission'
 import { finished, orFallback } from '@/lib/succeeded'
 
-type Send = { state: 'running' | 'answered' | 'failed'; selections: string[][] }
+type Send = { state: 'running' | 'answered' | 'failed'; selections: string[][]; followedEntries: Record<string, boolean> }
 
 type Start = {
   ticked: string[]
@@ -52,7 +52,7 @@ export function useInvitationSend(invitation: string) {
   async function start({ ticked, pressedId, request, openNextPage, refreshLists }: Start) {
     if (isPending(sends.get(invitation))) return
     await submit(async () => {
-      const running: Send = { state: 'running', selections: [ticked] }
+      const running: Send = { state: 'running', selections: [ticked], followedEntries: {} }
       keepSend(invitation, running)
       const response = await orFallback<inviteResponse | inviteToProjectResponse | undefined>(request, undefined)
       if (response?.status !== 201) {
@@ -68,10 +68,16 @@ export function useInvitationSend(invitation: string) {
     }, pressedId)
   }
 
-  function followTicks(previous: string[], next: string[]) {
+  function followTicks(entry: string, previous: string[], next: string[]) {
     const latest = sends.get(invitation)
     if (latest?.state === 'failed') keepSend(invitation, undefined)
-    if (latest?.state === 'running' && covers(latest, previous)) keepSend(invitation, { ...latest, selections: [...latest.selections, next] })
+    if (latest?.state !== 'running') return
+    const followed = latest.followedEntries[entry] ?? (previous.length > 0 && covers(latest, previous))
+    keepSend(invitation, {
+      ...latest,
+      selections: followed ? [...latest.selections, next] : latest.selections,
+      followedEntries: { ...latest.followedEntries, [entry]: followed },
+    })
   }
 
   return {

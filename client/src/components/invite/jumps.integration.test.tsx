@@ -220,6 +220,21 @@ async function sendAndJumpAway(first: Invitation, second: Invitation, status = 2
   return { router, ...held }
 }
 
+async function sendAndGoBackToChoice(first: Invitation, second: Invitation) {
+  const router = openAt(historyOf(first, second), entryOf(first, 'check', first))
+  const { sent, release } = holdInvites(first, 500)
+  await checkOf(first)
+  await userEvent.click(sendButton())
+  await waitFor(() => expect(sent).toHaveLength(1))
+  act(() => router.history.back())
+  await screen.findByRole('checkbox', { name: /Ada/, checked: true })
+  return { router, release }
+}
+
+async function press(...names: RegExp[]) {
+  for (const name of names) await userEvent.click(screen.getByRole('checkbox', { name }))
+}
+
 describe('send of an invitation that still runs', () => {
   const pairs = [
     { pair: 'two projects', first: oratorio, second: passion },
@@ -250,18 +265,38 @@ describe('send of an invitation that still runs', () => {
   })
 
   it.each(pairs)('shows its failure for $first.kind after the ticks changed while it ran', async ({ first, second }) => {
-    const router = openAt(historyOf(first, second), entryOf(first, 'check', first))
-    const { sent, release } = holdInvites(first, 500)
-    await checkOf(first)
-    await userEvent.click(sendButton())
-    await waitFor(() => expect(sent).toHaveLength(1))
-    act(() => router.history.back())
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben/ }))
+    const { release } = await sendAndGoBackToChoice(first, second)
+    await press(/Ben/)
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await checkOf(first)
     release()
-    expect(await screen.findByText(failure)).toBeTruthy()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send 2 invitations' }).disabled).toBe(false)
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send 2 invitations' }).disabled).toBe(false))
+    expect(screen.queryByText(failure)).toBeTruthy()
+  })
+
+  it.each(pairs)('shows its failure for $first.kind after the only member was exchanged while it ran', async ({ first, second }) => {
+    const { release } = await sendAndGoBackToChoice(first, second)
+    await press(/Ada/, /Ben/)
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await checkOf(first)
+    release()
+    await waitFor(() => expect(sendButton().disabled).toBe(false))
+    expect(screen.queryByText(failure)).toBeTruthy()
+  })
+
+  it.each(pairs)('shows no failure for $first.kind with a selection begun anew while it ran', async ({ first, second }) => {
+    const { router, release } = await sendAndGoBackToChoice(first, second)
+    await press(/Ada/)
+    act(() => router.history.push('/gatherings'))
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Ada/ })).toBeNull())
+    act(() => router.history.push(addressOf(first)))
+    await screen.findByRole('checkbox', { name: /Ada/, checked: false })
+    await press(/Ada/, /Ben/, /Ada/)
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await checkOf(first)
+    release()
+    await waitFor(() => expect(sendButton().disabled).toBe(false))
+    expect(screen.queryByText(failure)).toBeNull()
   })
 
   it.each(pairs)('shows its failure after a jump away and back between $pair', async ({ first, second }) => {
@@ -269,8 +304,8 @@ describe('send of an invitation that still runs', () => {
     act(() => router.history.go(-2))
     await checkOf(first)
     release()
-    expect(await screen.findByText(failure)).toBeTruthy()
-    expect(sendButton().disabled).toBe(false)
+    await waitFor(() => expect(sendButton().disabled).toBe(false))
+    expect(screen.queryByText(failure)).toBeTruthy()
   })
 
   it.each(pairs)('shows a failure that arrived while the other one of $pair was open only on its own page', async ({ first, second }) => {
