@@ -553,6 +553,15 @@ mod tests {
             StartupError::Unreachable(sqlx::Error::Tls("rejected".into())).exit_status(),
             1
         );
+        let lock = StartupError::MigrationLock(MigrateError::Execute(sqlx::Error::PoolTimedOut));
+        assert_eq!(lock.exit_status(), 75);
+        assert_eq!(
+            lock.to_string(),
+            format!(
+                "the lock for migrations could not be taken and no migration ran: {}",
+                sqlx::Error::PoolTimedOut
+            )
+        );
     }
 }
 
