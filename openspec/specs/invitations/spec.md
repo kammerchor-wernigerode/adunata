@@ -752,7 +752,7 @@ The steps "Choice" and "Check" of an invitation SHALL show only the ticks, the s
 - **THEN** the step "Choice" of the other project shows without ticks and the address names the other project
 
 ### Requirement: Steps while the history moves to another page
-While the history moves from an invitation to another page that is still loading, the page still shown SHALL offer no control of either step. A page left from the step "Choice" SHALL hide the step, and a page left from the step "Check" SHALL keep it on display as the requirement "Step "Check" while the next page loads" describes. This holds between invitations to gatherings and to projects in both directions and from each step.
+While the history moves from an invitation to another page that is still loading, the page still shown SHALL offer no enabled control of either step. A page left from the step "Choice" SHALL hide the step, and a page left from the step "Check" SHALL keep it on display as the requirement "Step "Check" while the next page loads" describes. This holds between invitations to gatherings and to projects in both directions and from each step.
 
 #### Scenario: Jump to the step "Check" of another invitation
 - **WHEN** an organizer jumps in the history from the step "Choice" or "Check" of the invitation to one gathering or project to the step "Check" of the invitation to another one, whose page is still loading

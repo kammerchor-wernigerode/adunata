@@ -860,7 +860,7 @@ Each scenario below presses the button so that the focus lies on the body while 
 - **THEN** the alert and the page still stand and the pressed "Try again" is enabled and has the focus
 
 ### Requirement: Limits of the focus after a failed request
-The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control during the request. A control that moves the focus to a notice, a title or a refused field after a failure SHALL keep that rule. After a request that succeeds, each control SHALL keep its own focus rule.
+The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control during the request. The requirements "Focus after a retry whose page was left" and "Focus after retries of several parts" are exceptions to it. A control that moves the focus to a notice, a title or a refused field after a failure SHALL keep that rule. After a request that succeeds, each control SHALL keep its own focus rule.
 
 #### Scenario: Focus moved during the request
 - **WHEN** an organizer presses "Resend" on the page of an invitation, moves the focus to another link of the page while the request runs and the request fails
