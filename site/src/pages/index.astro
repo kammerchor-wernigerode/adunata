@@ -216,7 +216,7 @@ import '../styles/drawing.css'
   @container (min-width: 60rem) {
     .phones { grid-template-columns: 2fr 1fr 2fr; margin-left: var(--day); }
     .intro { padding-bottom: clamp(4.5rem, 11cqw, 9rem); }
-    .choir { position: absolute; right: var(--gutter); bottom: var(--overlap); width: calc(100cqw - 2 * var(--gutter) - 36rem); margin: 0; }
+    .choir { position: absolute; right: var(--gutter); bottom: var(--overlap); width: calc(6 * var(--day) - 36rem); margin: 0; }
   }
 
   .closing {
@@ -238,5 +238,5 @@ import '../styles/drawing.css'
     .drawing.server { left: calc(var(--gutter) + 4.2 * var(--day)); }
   }
 
-  footer { --text: var(--ink); position: relative; padding: 0 var(--gutter) 1.5rem; background: var(--salmon); color: var(--ink); }
+  footer { --text: var(--ink); position: relative; padding: 0 var(--gutter) max(1.5rem, env(safe-area-inset-bottom)); background: var(--salmon); color: var(--ink); }
 </style>
