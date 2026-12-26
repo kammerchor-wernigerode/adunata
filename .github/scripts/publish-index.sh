@@ -10,11 +10,11 @@ annotations=(
   "org.opencontainers.image.licenses=AGPL-3.0-only"
   "org.opencontainers.image.title=Adunata"
   "org.opencontainers.image.description=Web application for choirs and instrumental ensembles to organize gatherings"
-  "org.kammerchor-wernigerode.adunata.ci-run=$RUN_ID"
+  "de.kammerchor-wernigerode.adunata.ci-run=$RUN_ID"
 )
 for system in x86_64-linux aarch64-linux; do
   checksum=$(cut --delimiter=' ' --fields=1 "release-$system/adunata-$system.tar.gz.sha256")
-  annotations+=("org.kammerchor-wernigerode.adunata.archive.$system.sha256=$checksum")
+  annotations+=("de.kammerchor-wernigerode.adunata.archive.$system.sha256=$checksum")
 done
 docker buildx imagetools create --tag "$image:sha-$COMMIT" \
   "${annotations[@]/#/--annotation=index:}" \

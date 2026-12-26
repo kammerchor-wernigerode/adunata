@@ -101,7 +101,7 @@ jobs:
             echo "$image:sha-$COMMIT does not exist, so no run of CI passed every check for $COMMIT and published its image."
             exit 1
           fi
-          run=$(jq --raw-output '.annotations["org.kammerchor-wernigerode.adunata.ci-run"]' index.json)
+          run=$(jq --raw-output '.annotations["de.kammerchor-wernigerode.adunata.ci-run"]' index.json)
           origin=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[(.path | sub("@.*$"; "")), .event, .head_branch, .head_sha, .conclusion, .head_repository.full_name] | join(" ")')
           if [ "$origin" != ".github/workflows/ci.yaml push main $COMMIT success $GITHUB_REPOSITORY" ]; then
             echo "The index $image:sha-$COMMIT names the run $run, which is no successful run of CI for a push of $COMMIT to main: $origin"
@@ -173,7 +173,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/release"
           for system in x86_64-linux aarch64-linux; do
-            expected=$(jq --raw-output ".annotations[\"org.kammerchor-wernigerode.adunata.archive.$system.sha256\"]" "$GITHUB_WORKSPACE/index.json")
+            expected=$(jq --raw-output ".annotations[\"de.kammerchor-wernigerode.adunata.archive.$system.sha256\"]" "$GITHUB_WORKSPACE/index.json")
             actual=$(sha256sum "adunata-$system.tar.gz" | cut --delimiter=' ' --fields=1)
             if [ "$actual" != "$expected" ]; then
               echo "adunata-$system.tar.gz has the checksum $actual, but the index names $expected."
