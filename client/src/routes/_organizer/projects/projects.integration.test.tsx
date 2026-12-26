@@ -1159,7 +1159,7 @@ async function retryGatheringsThenLineUp(failure: () => Response) {
   const held = (name: string) => new Promise<Response>((resolve) => (answers[name] = resolve))
   server.use(http.get('*/api/projects/7/gatherings', () => held('gatherings')), http.get('*/api/projects/7/line-up', () => held('line-up')))
   await userEvent.click(inGatherings)
-  await userEvent.click(pressedLast)
+  await pressWithFocusOnBody(pressedLast)
   await waitFor(() => expect(Object.keys(answers)).toHaveLength(2))
   return {
     pressedLast,
