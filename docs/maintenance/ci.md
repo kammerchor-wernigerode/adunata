@@ -6,9 +6,11 @@ The workflows live in [`.github/workflows/`](../../.github/workflows/). The [tes
 
 The workflow `CI` runs its jobs for `x86_64-linux` and `aarch64-linux`, each on a native runner. The job `build` builds the target `integration`, the release binary and the image of its architecture in one call and in one Nix store. It uploads the binary in a release archive and the image as artifacts of the run, each with its SBOM. On `x86_64` the same call runs the check `nixosVmTest`, so the VM test checks the bytes that the job uploads. The arm64 runner has no KVM, so the NixOS module and the example unit stay untested on `aarch64`. The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive and then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
 
+A push to `main` saves the Nix store in the cache of GitHub. Every run starts from the newest saved store. Before it saves, the action deletes paths without a garbage collector root until the store is below `gc-max-store-size-linux`. The last step of the job `build` therefore registers the results of this repository as garbage collector roots, such as the compiled dependencies, the server and the results of the checks. These results stay even when they alone exceed that size, so watch the sizes that the step prints. A later run builds and tests only what its change affects, and a check whose inputs stayed the same does not run again. The step finds the results by the names of their derivations, so give a new expensive derivation a name that starts with `adunata` or `check-`.
+
 A draft pull request builds only `x86_64` without image and VM test and skips `e2e`.
 
-The job `changes` runs first. If a pull request or a push changes only files that no build and no test of server or client reads, it runs only the checks that read them, and the jobs `build` and `e2e` skip. The job lists these paths: the product site in `site/`, the OpenSpec artifacts, the software factory, the files of coding agents and of the IDE, `.coderabbit.yaml`, `.worktreeinclude`, `README.md`, `CONTRIBUTING.md` and the documentation in `docs/` except the [installation guide](../operating/installation.md). The VM test runs commands from that guide, so a change to the guide alone runs every job. For the listed paths the job runs these checks of the flake.
+The job `changes` runs first. If a pull request or a push changes only files that no build and no test of server or client reads, it runs only the checks that read them, and the jobs `build` and `e2e` skip. The job lists these paths: `.github/` except the workflows `CI` and `publish`, the product site in `site/`, the OpenSpec artifacts, the software factory, the files of coding agents and of the IDE, `.coderabbit.yaml`, `.worktreeinclude`, `README.md`, `CONTRIBUTING.md` and the documentation in `docs/` except the [installation guide](../operating/installation.md). The VM test runs commands from that guide, so a change to the guide alone runs every job. A change to the workflow `publish` alone does too, so its push to `main` builds an image and tries the changed workflow. For the listed paths the job runs these checks of the flake.
 
 |Check|Reads of these paths|
 |-|-|
@@ -16,6 +18,8 @@ The job `changes` runs first. If a pull request or a push changes only files tha
 |`markdownLinks`|Every Markdown file|
 |`structure`|The building block view|
 |`scriptTests`|The building block view, which the tests of `dev/structure.py` copy, and the configuration reference, which `dev/test_nixos_module.py` compares with the NixOS module|
+|`workflows`|Every file in `.github/`|
+|`releaseScripts`|The scripts in `.github/scripts/`|
 |`comments`|Every script, Astro file and Nix file|
 |`nixFormatting`|Every Nix file|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|
