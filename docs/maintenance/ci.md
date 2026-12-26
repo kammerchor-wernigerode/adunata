@@ -1,6 +1,6 @@
 # Continuous integration
 
-The workflows live in [`.github/workflows/`](../../.github/workflows/). A workflow shows what runs, when and in which order. The workflows `CI` and `publish` keep their longer procedures in [`.github/scripts/`](../../.github/scripts/).
+The workflows live in [`.github/workflows/`](../../.github/workflows/). A workflow shows what runs, when and in which order. The workflows `CI`, `publish` and `release` keep their longer procedures in [`.github/scripts/`](../../.github/scripts/).
 
 |Workflow|Starts|Result|
 |-|-|-|
@@ -35,7 +35,7 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 |`exceptionsWithBuild`|Files inside those folders that start the full run anyway|
 |`pathsOfSite`|Files that start the job `site`|
 
-The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). `ci.yaml` and its scripts change the build itself. The whole folder of scripts counts, so nobody has to list a new script. A change to `publish.yaml` or its scripts needs an image, so that its push to `main` tries the changed workflow.
+The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). `ci.yaml` and its scripts change the build itself. The whole folder of scripts counts, also those of `release`, so nobody has to list a new script. A change to `publish.yaml` or its scripts needs an image, so that its push to `main` tries the changed workflow.
 
 ### Quick checks
 
