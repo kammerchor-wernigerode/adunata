@@ -18,5 +18,5 @@ Each test fails on an assertion without its change. The tests decide by the stat
 ## 3. Members and ticks that change around a send
 
 - [x] 3.1 Keep the list of invitations that the page of a gathering used last while it was not being left, and use it while the page is being left. Verify with a test of the scenario "Leaving the entry of a sent invitation to a gathering" in the tests of that page.
-- [x] 3.2 Show a failure also with the ticks that the organizer changed while the send ran. Verify with the scenario "Changed ticks during a send that fails" in `jumps.integration.test.tsx`, for a project and for a gathering.
+- [x] 3.2 Show a failure also with the ticks that the organizer changed while the send ran. Leave out a selection begun anew. Verify with the scenarios "Changed ticks during a send that fails" and "Selection begun anew during a send that fails" in `jumps.integration.test.tsx`, for a project and for a gathering.
 - [x] 3.3 Add the members of a successful send to the cached list of invitations before the send ends. Verify with a test of the scenario "Return after a send while the invitations load again" in the tests of the page of a gathering.

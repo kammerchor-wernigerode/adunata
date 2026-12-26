@@ -43,6 +43,10 @@ When a send of invitations fails, the step "Check" of the invitation to that gat
 - **WHEN** an organizer goes back with the browser during a send to a gathering or a project, ticks one more member and presses "Continue", and the server then answers with status 500
 - **THEN** the step "Check" shows "The invitations were not sent. Try again." and the button to send enabled
 
+#### Scenario: Selection begun anew during a send that fails
+- **WHEN** an organizer goes back with the browser during a send to a gathering or a project, removes every tick, leaves the page, opens the invitation again, ticks another member and presses "Continue", and the server then answers with status 500
+- **THEN** the step "Check" shows "Send invitation" enabled and no error alert
+
 ### Requirement: End of the alert about a failed send
 The alert about a failed send of invitations SHALL be gone once the organizer has changed the ticks after the failure or started another send for that gathering or project. A reload MAY drop it.
 
