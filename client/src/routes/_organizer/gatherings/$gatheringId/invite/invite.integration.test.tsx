@@ -146,6 +146,20 @@ async function continueToCheck() {
   return screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
 }
 
+function holdSession() {
+  let release!: () => void
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    http.get('*/api/session', async () => {
+      await released
+      return HttpResponse.json(miriam)
+    }),
+  )
+  return release
+}
+
 async function sendToAda(view: 'All' | 'Selected' = 'All') {
   recordInvite()
   const { router } = openChoice()
@@ -519,16 +533,7 @@ describe('choice of members to invite', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await continueToCheck()
     handlers({ list: [hannah, ada], invited: [ada] })
-    let release!: () => void
-    const released = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    server.use(
-      http.get('*/api/session', async () => {
-        await released
-        return HttpResponse.json(miriam)
-      }),
-    )
+    const release = holdSession()
     await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
     const headings = recordHeadings()
     await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
@@ -540,6 +545,46 @@ describe('choice of members to invite', () => {
     release()
     await screen.findByText('One member invited.')
     expect(headings).toEqual(['Check the invitation', 'Rehearsal weekend'])
+  })
+
+  it('keeps the choice hidden instead of showing the check of invited members when the entry of a sent check is left', async () => {
+    const router = await sendToAda()
+    await goBackToEntryOfCheck(router)
+    const release = holdSession()
+    await router.options.context.queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    const headings = recordHeadings()
+    await userEvent.click(screen.getByRole('link', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    expect(screen.queryByText(/Ada Lovelace/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send invitation' })).toBeNull()
+    release()
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    expect(headings).toEqual(['Invite members', 'Rehearsal weekend'])
+  })
+
+  it('offers no second send to the members just invited while the invitations still load again', async () => {
+    const sent = recordInvite()
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    let release!: () => void
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.get('*/api/gatherings/5/invitations', async () => {
+        await released
+        return HttpResponse.json([invitation(5, ada)])
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.')
+    act(() => router.history.back())
+    await screen.findByText('Hannah Grünewald')
+    expect(screen.queryByRole('button', { name: 'Send invitation' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /Ada Lovelace/ })).toBeNull()
+    expect(sent).toHaveLength(1)
+    release()
   })
 
   it('returns the focus to "Send invitation" after a failed send', async () => {

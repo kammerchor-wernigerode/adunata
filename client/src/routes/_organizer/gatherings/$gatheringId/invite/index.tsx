@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
@@ -10,6 +10,7 @@ import {
   getListProjectsQueryKey,
   getOverviewQueryKey,
   invite,
+  type listInvitationsResponse,
   useGetGathering,
   useListGatherings,
   useListInvitations,
@@ -68,7 +69,10 @@ function InvitePage() {
   const data = dataOf(gathering.data)
   const memberList = loadFailed ? undefined : dataOf(members.data)
   const sectionList = loadFailed ? undefined : dataOf(sections.data)
-  const invitationList = loadFailed ? undefined : dataOf(invitations.data)
+  const currentInvitationList = loadFailed ? undefined : dataOf(invitations.data)
+  const [shownInvitationList, setShownInvitationList] = useState(currentInvitationList)
+  if (!leaving && shownInvitationList !== currentInvitationList) setShownInvitationList(currentInvitationList)
+  const invitationList = leaving ? shownInvitationList : currentInvitationList
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
   const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
   const ready = memberList && sectionList && invitationList && gatheringList
@@ -76,7 +80,7 @@ function InvitePage() {
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
   const active = activeMembers(memberList ?? [])
   const notInvited = active.filter((member) => !invited.has(String(member.id)))
-  const chosen = (leaving ? active : notInvited).filter((member) => choice.ticked.includes(String(member.id)))
+  const chosen = notInvited.filter((member) => choice.ticked.includes(String(member.id)))
   const shown = step === 'check' && chosen.length > 0 ? 'check' : 'choice'
 
   useEffect(() => {
@@ -125,7 +129,13 @@ function InvitePage() {
     })
   }
 
+  function addInvitedToList() {
+    const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: 0, memberId, firstName, lastName, linkActive: true, notified: true }))
+    queryClient.setQueryData<listInvitationsResponse>(getListInvitationsQueryKey(id), (cached) => (cached?.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
+  }
+
   function refreshLists() {
+    addInvitedToList()
     const queryKeys = [getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)]
     for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey, refetchType: 'all' })
     void queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' })

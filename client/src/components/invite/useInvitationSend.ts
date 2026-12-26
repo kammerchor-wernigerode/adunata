@@ -62,8 +62,8 @@ export function useInvitationSend(invitation: string) {
       const { count } = response.data
       keepSend(invitation, { ...running, state: 'answered' })
       await finished(() => openNextPage(count))
-      keepSend(invitation, undefined)
       refreshLists()
+      keepSend(invitation, undefined)
       return true
     }, pressedId)
   }
