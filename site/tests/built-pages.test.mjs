@@ -52,7 +52,12 @@ function isForeign(address) {
 
 for (const page of ['index.html', '404.html']) {
   test(`the ground of ${page} covers the salmon that fills the strip below the foot on iOS`, () => {
-    const rules = [...stylesOf(page).matchAll(/(?<![\w-])body\s*\{([^}]*)\}/g)].map((match) => match[1]).join(';')
+    const styles = stylesOf(page)
+    const rules = [...styles.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+      .filter(([, selectors]) => selectors.split(',').some((selector) => selector.trim() === 'body'))
+      .map(([, , declarations]) => declarations)
+      .join(';')
+    assert.match(styles, /@supports[^{]*-webkit-touch-callout/)
     assert.match(rules, /background-image:\s*linear-gradient/)
     assert.match(rules, /animation-timeline:\s*scroll\(/)
     assert.doesNotMatch(rules, /(?:^|[;\s])(?:background|animation):/)
