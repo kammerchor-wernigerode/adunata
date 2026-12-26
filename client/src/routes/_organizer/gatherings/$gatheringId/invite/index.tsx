@@ -19,13 +19,13 @@ import {
 } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
-import { useSubmission } from '@/hooks/useSubmission'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { CheckStep } from '@/components/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/components/invite/ChoiceStep'
 import { activeMembers, gatheringOptions, shortSpan } from '@/components/invite/choice'
 import { useChoice } from '@/components/invite/useChoice'
+import { useInvitationSend } from '@/components/invite/useInvitationSend'
 
 type InviteSearch = { step?: 'check' }
 
@@ -51,7 +51,8 @@ function InvitePage() {
   const id = Number(gatheringId)
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const { isCurrentPage, step, position, choice, change, keepBeforeCheck } = useChoice(leaveCheck)
+  const { pending, answered, failedWith, start, dropFailure } = useInvitationSend(`gatherings/${id}`)
+  const { leaving, step, position, choice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: dropFailure, holdStep: answered })
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const gathering = useGetGathering(id)
   const members = useListMembers()
@@ -59,7 +60,6 @@ function InvitePage() {
   const invitations = useListInvitations(id)
   const gatherings = useListGatherings()
   const projects = useListProjects()
-  const { pending, failed, submit } = useSubmission()
   const focusContinue = useRef(false)
   const shownStep = useRef<string | undefined>(undefined)
 
@@ -71,23 +71,23 @@ function InvitePage() {
   const invitationList = loadFailed ? undefined : dataOf(invitations.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
   const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
-  const ready = isCurrentPage && memberList && sectionList && invitationList && gatheringList
+  const ready = memberList && sectionList && invitationList && gatheringList
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
   const active = activeMembers(memberList ?? [])
   const notInvited = active.filter((member) => !invited.has(String(member.id)))
-  const chosen = notInvited.filter((member) => choice.ticked.includes(String(member.id)))
+  const chosen = (leaving ? active : notInvited).filter((member) => choice.ticked.includes(String(member.id)))
   const shown = step === 'check' && chosen.length > 0 ? 'check' : 'choice'
 
   useEffect(() => {
-    if (!ready) return
+    if (!ready || leaving) return
     const previous = shownStep.current
     shownStep.current = shown
     if (previous === undefined || previous === shown) return
     const target = focusContinue.current ? document.getElementById('invite-continue') : document.querySelector<HTMLElement>('main h1')
     focusContinue.current = false
     target?.focus()
-  }, [shown, ready])
+  }, [shown, ready, leaving])
 
   if (!data) return null
 
@@ -116,18 +116,19 @@ function InvitePage() {
   }
 
   function send(pressedId: string) {
-    return submit(async () => {
-      const result = await invite(id, { memberIds: chosen.map((member) => member.id) })
-      if (result.status !== 201) return false
-      await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: result.data.count } })
-      await Promise.all([
-        ...[getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey, refetchType: 'all' }),
-        ),
-        queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' }),
-      ])
-      return true
-    }, pressedId)
+    return start({
+      ticked: choice.ticked,
+      pressedId,
+      request: () => invite(id, { memberIds: chosen.map((member) => member.id) }),
+      openNextPage: (count) => navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } }),
+      refreshLists,
+    })
+  }
+
+  function refreshLists() {
+    const queryKeys = [getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)]
+    for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey, refetchType: 'all' })
+    void queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' })
   }
 
   function retry() {
@@ -145,7 +146,7 @@ function InvitePage() {
         )}
       </div>
       {loadFailed && <LoadFailed retry={retry} />}
-      {ready && shown === 'choice' && (
+      {ready && !leaving && shown === 'choice' && (
         <ChoiceStep
           cancel={
             <Link to="/gatherings/$gatheringId" params={{ gatheringId }}>
@@ -167,10 +168,10 @@ function InvitePage() {
         <CheckStep
           count={translate('invite-check-count', { count: chosen.length, title: data.title })}
           chosen={chosen}
-          everyone={chosen.length === notInvited.length}
+          everyone={notInvited.every((member) => chosen.includes(member))}
           sections={sectionList}
-          pending={pending}
-          failed={failed}
+          pending={pending || leaving}
+          failed={failedWith(choice.ticked)}
           onSend={(pressedId) => void send(pressedId)}
           onBack={back}
         />
