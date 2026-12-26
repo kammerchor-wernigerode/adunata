@@ -41,7 +41,7 @@ The button is disabled for every step "Check" of the gathering or project whose 
 
 ### Show a failure only with the ticks of the failed send
 
-The alert shows while the ticks of the page equal those of the failed send, regardless of their order. A change of the ticks by the organizer removes a failed entry, also when the same ticks come back. This replaces the `reset` that the page of a project calls today, and the page of a gathering gains the same behavior. A selection begun anew therefore never shows an old alert, because it starts without ticks.
+The alert shows while the ticks of the page equal those of the failed send, regardless of their order. A change of the ticks by the organizer removes a failed entry, also when the same ticks come back. This replaces the `reset` that the page of a project calls today, and the page of a gathering gains the same behavior. A selection begun anew starts without ticks and shows no old alert. Only one from "Invite again" with the ticks of the failed send shows it, and those members are still without a mail.
 
 Tying the failure to the entry of the history was the alternative. An organizer who went back to the step "Choice" during the send and pressed "Continue" again gets a new entry and would never see the failure.
 
@@ -54,6 +54,8 @@ The send ends once the next page has opened and, for a project, once `recordSent
 `useChoice` remembers the step and the choice it returned last while the page was the current one. When the page is being left from the step "Check", it returns them instead of no step and an empty choice, and both pages show the step "Check" with both buttons disabled. The buttons look the same as during a send. When the page is left from the step "Choice", the step stays hidden as today, because its controls would act on the entry of the next page.
 
 The ticks shown never come from the location of another page, so the protection against inviting the wrong members stays. On the page of a project, the flag of a sent invitation belongs to the entry of the location as well, so it counts only while the page is the current one.
+
+The page of a gathering leaves out members who are invited already. The list of invitations can load again while the next page still loads, and it then holds the members just invited. So a page that is being left names every ticked active member.
 
 ### Hold the step during the way back after a send to a project
 

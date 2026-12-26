@@ -23,7 +23,7 @@ None.
 
 ## Impact
 
-- Client: both invitation pages, `client/src/components/invite/useChoice.ts`, `client/src/components/invite/CheckStep.tsx` and a new module for the running sends in `client/src/components/invite/`.
+- Client: both invitation pages, `client/src/components/invite/useChoice.ts` and a new module for the running sends in `client/src/components/invite/`.
 - Tests: `client/src/components/invite/jumps.integration.test.tsx` and the integration tests of both pages.
 - Documentation: the concepts of the user interface in `docs/arc42/08-cross-cutting-concepts.md`.
 - No change to the server, the API, the texts or the dependencies.
