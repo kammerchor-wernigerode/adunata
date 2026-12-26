@@ -2211,7 +2211,12 @@ def check_earlier_comments():
                 {"id": "PRRT_a", "path": "a.rs", "line": 7, "text": "suggestion: Rename it.\n\nThe name hides the unit.",
                  "blocking": False, "reply": "The unit is in the type."},
                 {"id": "PRRT_b", "path": "b.rs", "line": None, "text": "_⚠️ Potential issue_", "blocking": True, "reply": None}]
-            replies = {"r1-code-1": "Of an earlier round.", "r2-code-1": "Holds.", "PRRT_a": "Holds.", "review 42": "Holds."}
+            (round_dir(job, 1) / "review-remote.md").write_text(
+                "VERDICT: PASS\nCOMMIT: a\n\n## Review threads\n\n### a.rs:7\n\n"
+                "Thread `PRRT_passed`, comment `1`, https://x\n\n> suggestion: Name it.\n")
+            (round_dir(job, 3) / "comments-code.json").write_text(json.dumps({"commit": "c", "comments": [issue]}))
+            replies = {"r1-code-1": "Of an earlier round.", "r2-code-1": "Holds.", "r3-code-1": "Of this round.",
+                       "PRRT_passed": "Holds.", "PRRT_a": "Holds.", "review 42": "Holds."}
             (job_dir("001-demo") / "replies.json").write_text(json.dumps(replies))
             check_replies(job)
             (job_dir("001-demo") / "replies.json").write_text(json.dumps({**replies, "r1-code-2": "A typing error."}))
