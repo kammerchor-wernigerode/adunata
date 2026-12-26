@@ -646,11 +646,14 @@ pkgs.testers.runNixOSTest {
         nixos.wait_for_open_port(8080)
         assert_serves_adunata(nixos)
 
-    def through_proxy(client, path, options=""):
-        return nixos.succeed(
+    def curl_through_proxy(client, path, options=""):
+        return (
             f"curl --fail --silent --cacert /var/lib/caddy/caddy/pki/authorities/local/root.crt --interface {client}"
             f" --resolve adunata.example.org:443:127.0.0.1 {options} https://adunata.example.org{path}"
         )
+
+    def through_proxy(client, path, options=""):
+        return nixos.succeed(curl_through_proxy(client, path, options))
 
     def request_link_through_proxy(client, mail, forged="192.0.2.1"):
         body = json.dumps({"mail": mail})
@@ -674,8 +677,7 @@ pkgs.testers.runNixOSTest {
             "systemd-run --unit=caddy --setenv=HOME=/root --setenv=XDG_DATA_HOME=/var/lib/caddy"
             " $(type -P caddy) run --adapter caddyfile --config /etc/adunata/Caddyfile",
         )
-        nixos.wait_for_open_port(443)
-        nixos.wait_until_succeeds("test -s /var/lib/caddy/caddy/pki/authorities/local/root.crt", timeout=60)
+        nixos.wait_until_succeeds(curl_through_proxy("127.0.0.2", "/api/health"), timeout=60)
         head = "--dump-header - --output /dev/null"
         direct = entry_page_headers(nixos.succeed(f"curl --fail --silent {head} http://127.0.0.1:8080/"))
         proxied = entry_page_headers(through_proxy("127.0.0.2", "/", head))
