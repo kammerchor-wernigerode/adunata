@@ -119,20 +119,27 @@ function warningThenError(warningText: string, errorText: string): Plugin {
   }
 }
 
-function slowTransform(milliseconds: number): Plugin {
-  let blocked = false
+const slowPluginsNote = '[PLUGIN_TIMINGS] slow plugins 3e9a'
+
+function noteAfterGate(): Plugin {
   return {
-    name: 'slow-transform',
-    transform() {
-      if (blocked) return
-      blocked = true
-      const end = Date.now() + milliseconds
-      while (Date.now() < end);
+    name: 'note-after-gate',
+    configResolved(config) {
+      const gate = config.plugins.find((plugin) => plugin.name === 'failing-on-warnings')
+      if (typeof gate?.closeBundle !== 'object') throw new Error('The build has no plugin failing-on-warnings with a handler of closeBundle')
+      const decide = gate.closeBundle.handler
+      gate.closeBundle.handler = async function (error) {
+        try {
+          await decide.call(this, error)
+        } finally {
+          this.warn({ code: 'PLUGIN_TIMINGS', message: slowPluginsNote })
+        }
+      }
     },
   }
 }
 
-/** Builds no code of the app, so that the link stage stays far below the slow transform, as rolldown's note demands, and every test of the gate stays independent of the code of the app. */
+/** Builds no code of the app, so that every test of the gate stays independent of the code of the app. */
 function emptyApp(): Plugin {
   const entry = normalizePath(path.resolve(import.meta.dirname, 'src/main.tsx'))
   let replaced = false
@@ -234,7 +241,6 @@ async function flattened(options: PluginOption[]): Promise<Plugin[]> {
 }
 
 const buildTimeout = 120_000
-const slowness = 4_000
 
 describe('client build', () => {
   beforeEach(() => {
@@ -327,13 +333,15 @@ describe('client build', () => {
 
   it('passes when rolldown notes slow plugins', async () => {
     const logs: Log[] = []
-    await buildWith([emptyApp(), slowTransform(slowness)], logs)
-    expect(messages(logs, 'info', 'warn')).toContain('[PLUGIN_TIMINGS]')
+    await buildWith([emptyApp(), noteAfterGate()], logs)
+    expect(messages(logs, 'warn')).toContain(slowPluginsNote)
   }, buildTimeout)
 
   it('fails on a warning when rolldown notes slow plugins', async () => {
-    const failure = await failureOf(buildWith([emptyApp(), slowTransform(slowness), warning('warning of slow build 5e6b')]))
+    const logs: Log[] = []
+    const failure = await failureOf(buildWith([emptyApp(), noteAfterGate(), warning('warning of slow build 5e6b')], logs))
     expect(listedWarnings(failure)).toEqual([expect.stringContaining('warning of slow build 5e6b')])
+    expect(messages(logs, 'warn')).toContain(slowPluginsNote)
   }, buildTimeout)
 
   it('names each package whose runtime code the bundler adds to the client in the notices', async () => {
