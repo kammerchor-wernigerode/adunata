@@ -1,0 +1,12 @@
+@supports (animation-timeline: scroll()) and (-webkit-touch-callout: none) {
+  @keyframes page-end { to { background-color: var(--salmon); } }
+
+  body {
+    background-image: linear-gradient(var(--ground), var(--ground));
+    animation-name: page-end;
+    animation-timing-function: steps(2, jump-none);
+    animation-fill-mode: both;
+    animation-timeline: scroll();
+    animation-range: max(0px, 100% - 100lvh) 100%;
+  }
+}

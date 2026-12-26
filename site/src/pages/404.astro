@@ -2,6 +2,7 @@
 import Nowhere from '../assets/drawings/nowhere.svg'
 import Layout from '../layouts/Layout.astro'
 import '../styles/drawing.css'
+import '../styles/page-end.css'
 ---
 
 <Layout title="Diese Seite gibt es nicht | Adunata" link={{ href: '/', text: 'Startseite' }}>
@@ -49,7 +50,7 @@ import '../styles/drawing.css'
 
   .drawing.nowhere { --stroke: var(--ink); --fill: #fde8e3; --paper: #fff; display: block; align-self: flex-end; width: min(100%, 21rem); height: auto; }
 
-  footer { --text: var(--ink); flex: 1; padding: .5rem var(--gutter) 1.5rem; border-top: 1.25px solid var(--ink); background: var(--salmon); color: var(--ink); }
+  footer { --text: var(--ink); flex: 1; padding: .5rem var(--gutter) max(1.5rem, env(safe-area-inset-bottom)); border-top: 1.25px solid var(--ink); background: var(--salmon); color: var(--ink); }
 
   @container (min-width: 48rem) {
     main { flex: 1; }

@@ -30,7 +30,7 @@ const website = {
 <html lang="de">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
     <title>{title}</title>
     <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -115,16 +115,20 @@ const website = {
   html { background: var(--ground); -webkit-text-size-adjust: 100%; }
 
   body {
+    --inset: max(env(safe-area-inset-left), env(safe-area-inset-right));
     container-type: inline-size;
+    padding-inline: var(--inset);
     overflow-wrap: break-word;
-    background: var(--ground);
+    background-color: var(--ground);
     color: var(--text);
     font: 400 1.1875rem/1.5 var(--typeface);
   }
 
   header, main, footer {
-    --gutter: max(1.25rem, (100cqw - 74rem) / 2);
-    --day: calc((100cqw - 2 * var(--gutter)) / 6);
+    --margin: max(1.25rem, (100cqw - 74rem) / 2);
+    --gutter: calc(var(--inset) + var(--margin));
+    --day: calc((100cqw - 2 * var(--margin)) / 6);
+    margin-inline: calc(-1 * var(--inset));
   }
 
   header { display: flex; flex-wrap: wrap; row-gap: 1rem; align-items: center; justify-content: space-between; padding: 1.75rem var(--gutter) 1.5rem; }

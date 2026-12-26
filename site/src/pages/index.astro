@@ -11,6 +11,7 @@ import { hasStableRelease } from '../guides'
 import Layout from '../layouts/Layout.astro'
 import { overviewText } from '../overview-text'
 import '../styles/drawing.css'
+import '../styles/page-end.css'
 ---
 
 <Layout
@@ -173,6 +174,7 @@ import '../styles/drawing.css'
   .rows { margin: calc(-1 * clamp(2.5rem, 7cqw, 5.5rem)) var(--gutter) 0; }
 
   .line-up, .beds { margin-top: 1.75rem; }
+  .beds { align-self: start; }
   .project { margin-top: 1.75rem; }
 
   .phones { --button-x: 26.9%; --button-y: 77.9%; display: grid; max-width: 24.375rem; margin-top: 1.75rem; }
@@ -215,7 +217,7 @@ import '../styles/drawing.css'
   @container (min-width: 60rem) {
     .phones { grid-template-columns: 2fr 1fr 2fr; margin-left: var(--day); }
     .intro { padding-bottom: clamp(4.5rem, 11cqw, 9rem); }
-    .choir { position: absolute; right: var(--gutter); bottom: var(--overlap); width: calc(100cqw - 2 * var(--gutter) - 36rem); margin: 0; }
+    .choir { position: absolute; right: var(--gutter); bottom: var(--overlap); width: calc(6 * var(--day) - 36rem); margin: 0; }
   }
 
   .closing {
@@ -237,5 +239,5 @@ import '../styles/drawing.css'
     .drawing.server { left: calc(var(--gutter) + 4.2 * var(--day)); }
   }
 
-  footer { --text: var(--ink); position: relative; padding: 0 var(--gutter) 1.5rem; background: var(--salmon); color: var(--ink); }
+  footer { --text: var(--ink); position: relative; padding: 0 var(--gutter) max(1.5rem, env(safe-area-inset-bottom)); background: var(--salmon); color: var(--ink); }
 </style>

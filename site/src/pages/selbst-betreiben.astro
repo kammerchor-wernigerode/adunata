@@ -73,7 +73,7 @@ import Layout from '../layouts/Layout.astro'
   .guides { margin-top: 1.25rem; }
   .guides a { display: inline-block; padding-block: .5rem; }
 
-  footer { padding: 1.5rem var(--gutter); border-top: 1px solid var(--line); }
+  footer { padding: 1.5rem var(--gutter) max(1.5rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 
   @container (max-width: 15rem) {
     .unbroken { white-space: normal; }
