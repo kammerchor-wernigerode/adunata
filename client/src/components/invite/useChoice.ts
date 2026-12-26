@@ -43,7 +43,7 @@ function useIsCurrentPage(): boolean {
   return route?.id === page.routeId && deepEqual(params, page.params)
 }
 
-type ChoiceOptions = { leaveCheck: (choice: Choice) => void; onTicksChange: () => void; holdStep: boolean }
+type ChoiceOptions = { leaveCheck: (choice: Choice) => void; onTicksChange: (previous: string[], next: string[]) => void; holdStep: boolean }
 
 export function useChoice({ leaveCheck, onTicksChange, holdStep }: ChoiceOptions) {
   const router = useRouter()
@@ -61,7 +61,7 @@ export function useChoice({ leaveCheck, onTicksChange, holdStep }: ChoiceOptions
     const entry = state.key ?? ''
     const previous = storedChoice(entry) ?? state.invite ?? emptyChoice
     const next = update(previous)
-    if (!deepEqual(previous.ticked, next.ticked)) onTicksChange()
+    if (!deepEqual(previous.ticked, next.ticked)) onTicksChange(previous.ticked, next.ticked)
     if (search.step === 'check') leaveCheck(next)
     else if (!storeChoice(entry, next)) keepWithinLimit(router.history, entry, next)
   }

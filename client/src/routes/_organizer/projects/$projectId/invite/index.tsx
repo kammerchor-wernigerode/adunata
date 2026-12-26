@@ -61,8 +61,8 @@ function InvitePage() {
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
   const flowWasSent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
-  const { pending, answered, failedWith, start, dropFailure } = useInvitationSend(`projects/${id}`)
-  const { isCurrentPage, leaving, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: dropFailure, holdStep: answered })
+  const { pending, answered, failedWith, start, followTicks } = useInvitationSend(`projects/${id}`)
+  const { isCurrentPage, leaving, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: followTicks, holdStep: answered })
   const sent = isCurrentPage && flowWasSent
   const choice = sent ? emptyChoice : shownChoice
   const project = useGetProject(id)

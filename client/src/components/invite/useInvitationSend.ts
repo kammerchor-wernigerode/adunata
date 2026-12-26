@@ -3,7 +3,7 @@ import type { inviteResponse, inviteToProjectResponse } from '@/api/generated/ap
 import { useSubmission } from '@/hooks/useSubmission'
 import { finished, orFallback } from '@/lib/succeeded'
 
-type Send = { state: 'running' | 'answered' | 'failed'; ticked: string[] }
+type Send = { state: 'running' | 'answered' | 'failed'; selections: string[][] }
 
 type Start = {
   ticked: string[]
@@ -41,6 +41,10 @@ function haveSameTicks(first: string[], second: string[]) {
   return first.length === second.length && first.every((id) => second.includes(id))
 }
 
+function covers(send: Send, ticked: string[]) {
+  return send.selections.some((selection) => haveSameTicks(selection, ticked))
+}
+
 export function useInvitationSend(invitation: string) {
   const { submit } = useSubmission()
   const send = useSyncExternalStore(subscribeSends, () => sends.get(invitation))
@@ -48,14 +52,15 @@ export function useInvitationSend(invitation: string) {
   async function start({ ticked, pressedId, request, openNextPage, refreshLists }: Start) {
     if (isPending(sends.get(invitation))) return
     await submit(async () => {
-      keepSend(invitation, { state: 'running', ticked })
+      const running: Send = { state: 'running', selections: [ticked] }
+      keepSend(invitation, running)
       const response = await orFallback<inviteResponse | inviteToProjectResponse | undefined>(request, undefined)
       if (response?.status !== 201) {
-        keepSend(invitation, { state: 'failed', ticked })
+        keepSend(invitation, { ...(sends.get(invitation) ?? running), state: 'failed' })
         return false
       }
       const { count } = response.data
-      keepSend(invitation, { state: 'answered', ticked })
+      keepSend(invitation, { ...running, state: 'answered' })
       await finished(() => openNextPage(count))
       keepSend(invitation, undefined)
       refreshLists()
@@ -63,15 +68,17 @@ export function useInvitationSend(invitation: string) {
     }, pressedId)
   }
 
-  function dropFailure() {
-    if (sends.get(invitation)?.state === 'failed') keepSend(invitation, undefined)
+  function followTicks(previous: string[], next: string[]) {
+    const latest = sends.get(invitation)
+    if (latest?.state === 'failed') keepSend(invitation, undefined)
+    if (latest?.state === 'running' && covers(latest, previous)) keepSend(invitation, { ...latest, selections: [...latest.selections, next] })
   }
 
   return {
     pending: isPending(send),
     answered: send?.state === 'answered',
-    failedWith: (ticked: string[]) => send?.state === 'failed' && haveSameTicks(send.ticked, ticked),
+    failedWith: (ticked: string[]) => send?.state === 'failed' && covers(send, ticked),
     start,
-    dropFailure,
+    followTicks,
   }
 }

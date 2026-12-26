@@ -249,6 +249,21 @@ describe('send of an invitation that still runs', () => {
     await waitFor(() => expect(router.state).toMatchObject({ status: 'idle', location: { pathname: `/${first.kind}/${first.id}` } }))
   })
 
+  it.each(pairs)('shows its failure for $first.kind after the ticks changed while it ran', async ({ first, second }) => {
+    const router = openAt(historyOf(first, second), entryOf(first, 'check', first))
+    const { sent, release } = holdInvites(first, 500)
+    await checkOf(first)
+    await userEvent.click(sendButton())
+    await waitFor(() => expect(sent).toHaveLength(1))
+    act(() => router.history.back())
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await checkOf(first)
+    release()
+    expect(await screen.findByText(failure)).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send 2 invitations' }).disabled).toBe(false)
+  })
+
   it.each(pairs)('shows its failure after a jump away and back between $pair', async ({ first, second }) => {
     const { router, release } = await sendAndJumpAway(first, second, 500)
     act(() => router.history.go(-2))
