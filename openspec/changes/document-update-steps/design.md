@@ -28,13 +28,13 @@ None of these decisions is about the architecture. They shape a guide for operat
 1. **The steps are a list with one item per way to install, at the start of Updates.** `docs/operating/backup.md` uses the same form. Subheadings named like the ways to install would repeat headings of the page and split the section from the general text after them. The rest of the section follows the list unchanged, except for its first sentence, which the list replaces.
 2. **The release binary has its own two `install` lines, for the binary and the unit.** They are the same lines as in the installation. The alternative, a remark to leave out three lines of the installation block, fails as soon as someone copies the whole block. Download and verification are linked and not copied, because they do not differ. The commands are:
 
-   ```sh
-   tar --extract --gzip --file adunata-x86_64-linux.tar.gz
-   install -D -m 0755 adunata /usr/local/bin/adunata
-   install -D -m 0644 adunata.service /etc/systemd/system/adunata.service
-   systemctl daemon-reload
-   systemctl restart adunata
-   ```
+    ```sh
+    tar --extract --gzip --file adunata-x86_64-linux.tar.gz
+    install -D -m 0755 adunata /usr/local/bin/adunata
+    install -D -m 0644 adunata.service /etc/systemd/system/adunata.service
+    systemctl daemon-reload
+    systemctl restart adunata
+    ```
 
 3. **The download goes into an empty directory.** Otherwise a download tool may store the new archive under another name, and the check and `tar` then take the old one.
 4. **The guide names what the unit replaces.** Changes from `systemctl edit` stay, because they live in `/etc/systemd/system/adunata.service.d`. Changes made in the unit file itself are lost, so the operator moves them to `systemctl edit` first.
