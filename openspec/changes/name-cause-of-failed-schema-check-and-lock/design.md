@@ -29,7 +29,7 @@ See [proposal.md](proposal.md) for the motivation. All code is in `server/src/da
 
 Alternative: test only for `as_database_error()`. It would call a database unreachable whose answer Adunata cannot decode, for example a column `version` of another type. The status is 1 either way.
 
-If PostgreSQL ends the session with an error of its own, such as `57P01` at a shutdown, it did answer. The message then names a failed check with that error and the status is 75, as for the other queries.
+If PostgreSQL ends the session with an error of its own, such as `57P01` at a shutdown, it did answer. The message then names a failed check with that error and the status is 75, as for the other queries. This is intended, because the issue asks that no error that the database returns to this query reads as an unreachable database, and the error itself names the shutdown. An error that is neither an answer of the database nor one of the two causes, such as a violation of the protocol, also reads as a failed check and gives 1.
 
 ### An error of the query gets the statuses of the schema check
 
@@ -45,7 +45,7 @@ Alternative: report it as `SchemaCheck`. The check has not begun at that point, 
 
 ### Tests provoke the errors through connection options
 
-Both errors are reproducible in PostgreSQL 17 without a role or a setting that outlives the test. The test user needs only the right to create databases, as `CONTRIBUTING.md` says. The test revokes the rights on the table from this user, who owns it. A superuser bypasses privileges, so for one the option `role=pg_monitor` gives the session a predefined role without rights on the table. Any other user may not take that role and keeps its own. The option `lock_timeout` limits only the session under test, while another connection holds the lock until the test ends. The outcome does not depend on how long the limit is.
+Both errors are reproducible in PostgreSQL 17 without a role or a setting that outlives the test. The test user needs only the right to create databases, as `CONTRIBUTING.md` says. The test revokes the rights on the table from this user, who owns it. A superuser bypasses privileges, so for one the option `role=pg_monitor` gives the session a predefined role without rights on the table. Any other user may not take that role and keeps its own. The option `lock_timeout` limits only the session under test, while another connection holds the lock until the test ends. The outcome does not depend on how long the limit is. No other way leads to `55P03` here, because sqlx waits with `pg_advisory_lock`, and only `lock_timeout` ends that wait with this error.
 
 ### Documentation
 
