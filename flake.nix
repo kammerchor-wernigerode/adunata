@@ -113,21 +113,23 @@
         let
           craneLib = crane.mkLib pkgs;
           tools = toolsOf pkgs;
-          clientSourceWith =
-            extraFiles:
+          clientSourceOf =
+            files:
             pkgs.lib.fileset.toSource {
               root = ./.;
-              fileset = pkgs.lib.fileset.intersection (pkgs.lib.fileset.gitTracked ./.) (
-                pkgs.lib.fileset.unions (
-                  [
-                    ./client
-                    ./server/locales
-                  ]
-                  ++ extraFiles
-                )
-              );
+              fileset = pkgs.lib.fileset.intersection (pkgs.lib.fileset.gitTracked ./.) files;
             };
-          clientSource = clientSourceWith [ ];
+          clientFiles = pkgs.lib.fileset.union ./client ./server/locales;
+          clientTestFiles = pkgs.lib.fileset.unions [
+            (pkgs.lib.fileset.fileFilter (file: pkgs.lib.hasInfix ".test." file.name) ./client)
+            ./client/e2e
+            ./client/playwright.config.ts
+            ./client/src/api/generated/api.faker.ts
+            ./client/src/api/generated/api.msw.ts
+            ./client/src/l10n/testing.tsx
+            ./client/src/testing
+          ];
+          clientSource = clientSourceOf clientFiles;
 
           pnpmFetcherVersion = 5;
 
@@ -169,6 +171,7 @@
             );
 
           client = clientPackage {
+            src = clientSourceOf (pkgs.lib.fileset.difference clientFiles clientTestFiles);
             outputs = [
               "out"
               "bundledPackages"
@@ -642,8 +645,14 @@
 
           clientLicenses = clientPackage {
             pname = "adunata-client-licenses";
-            src = clientSourceWith [ ./server/deny.toml ];
+            src = clientSourceOf (pkgs.lib.fileset.union clientFiles ./server/deny.toml);
             buildPhase = "pnpm run lint:licenses";
+            installPhase = "touch $out";
+          };
+
+          clientTypes = clientPackage {
+            pname = "adunata-client-types";
+            buildPhase = "pnpm exec tsc -b";
             installPhase = "touch $out";
           };
 
@@ -703,6 +712,7 @@
               rustFormatting
               rustDependencies
               clientLint
+              clientTypes
               ;
 
             rustToolchain = pkgs.runCommand "check-rust-toolchain" { nativeBuildInputs = [ tools.rustc ]; } ''
