@@ -41,7 +41,7 @@ Adunata SHALL serve the browser client and its API from one process on one port.
 - **THEN** the same process answers the request
 
 ### Requirement: Database migration on start
-Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL refuse to start if a migration fails or if the database schema is newer than it supports. Only the command `serve` SHALL apply migrations.
+Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL apply all pending migrations of a start together or none of them. It SHALL refuse to start if a migration fails or if the database schema is newer than it supports. If the database does not confirm the commit of the migrations, it SHALL refuse to start with a message that leaves the outcome open. Only the command `serve` SHALL apply migrations.
 
 #### Scenario: Start against an empty database
 - **WHEN** Adunata starts against an empty PostgreSQL database
@@ -54,6 +54,42 @@ Adunata SHALL bring the database schema to the version it expects before it acce
 #### Scenario: Start after a downgrade
 - **WHEN** an operator starts an older release against a database migrated by a newer release
 - **THEN** Adunata exits with status 65 and a message that names both schema versions and leaves the database unchanged
+
+#### Scenario: Later migration of an update fails
+- **WHEN** a start has two pending migrations, the first succeeds and the second fails
+- **THEN** Adunata does not start, and the schema, the data and the history of applied migrations are as before the start
+
+#### Scenario: Connection lost during an update
+- **WHEN** a start has two pending migrations and the connection to the database breaks off during the second
+- **THEN** the schema, the data and the history of applied migrations are as before the start
+
+#### Scenario: Connection lost during the commit
+- **WHEN** the migrations of a start have run and the connection to the database breaks off before the database confirms their commit
+- **THEN** Adunata exits with status 75 and a message that says that the database holds either all of the migrations or none and asks to start this release again, and it does not claim that a migration failed
+
+#### Scenario: Connection stops answering after an error of the commit
+- **WHEN** the database answers the commit of the migrations with an error and the connection then stays silent
+- **THEN** Adunata waits at most five seconds for an answer and then exits as after a connection that is lost during the commit
+
+#### Scenario: Database refuses the commit
+- **WHEN** the migrations of a start have run, the database answers their commit with an error and the connection stays usable
+- **THEN** Adunata does not start and logs that a migration failed without a warning about a missing transaction, and the schema, the data and the history of applied migrations are as before the start
+
+#### Scenario: Migration fails on an empty database
+- **WHEN** a migration fails while Adunata starts against an empty database
+- **THEN** the database stays empty and holds no table for the history of migrations
+
+#### Scenario: Older release after a failed migration
+- **WHEN** a migration of an update has failed and the operator starts the release that ran before
+- **THEN** that release starts on the database without a restore
+
+#### Scenario: Two instances start at the same time
+- **WHEN** two instances of the same release start at the same time against a database with pending migrations
+- **THEN** each migration is applied once and both instances start
+
+#### Scenario: Older release waits for a newer one
+- **WHEN** an older release starts while a newer one applies its migrations, and these succeed
+- **THEN** the older release exits with status 65 and a message that names both schema versions
 
 ### Requirement: Health reporting
 Adunata SHALL report on a health endpoint whether it is ready to serve requests. The response SHALL contain no personal data and no configuration values.
@@ -542,6 +578,18 @@ The operating documentation SHALL describe how an operator backs up an instance 
 - **WHEN** an operator reads what a backup holds
 - **THEN** the guide says that it holds personal data and the content of waiting mail with its personal links, and that it needs the same protection as the database
 
+#### Scenario: Running release on NixOS
+- **WHEN** an operator on NixOS reads which release to note with a backup
+- **THEN** the guide names the revision of the input `adunata` in `flake.lock` and says that it is the running release only if the running system was built after the last change of `flake.lock`
+
+#### Scenario: Key of a secret manager
+- **WHEN** an operator on NixOS whose password files come from a secret manager reads what to copy
+- **THEN** the guide names the key that decrypts the sources of these files and says that a new host cannot create the files without it
+
+#### Scenario: Running image from no registry
+- **WHEN** an operator whose container of Adunata exists saves its image from no registry as the guide describes, and the tag of that image has moved to another image since the container was created
+- **THEN** the command saves the image that the container runs or fails, and never saves the image that the tag names now
+
 ### Requirement: Documented restore
 The operating documentation SHALL describe for each supported installation method how an operator restores a backup into an empty database. An instance of the release that wrote the backup SHALL start on the restored database and hold the data of the backup.
 
@@ -560,6 +608,30 @@ The operating documentation SHALL describe for each supported installation metho
 #### Scenario: Old database of an earlier restore is left
 - **WHEN** an operator follows the restore in the guide and a database with the name for the old database already exists
 - **THEN** the commands stop before they change a database, and the guide says to look at the data of the leftover database before deleting it
+
+#### Scenario: Go on after an interrupted restore
+- **WHEN** an earlier restore stopped between setting the current database aside and restoring the backup, so that `adunata` is empty or missing and `adunata_before_restore` holds the current data
+- **THEN** the guide says how to recognize this case without taking a failed command for an empty database, gives commands for each installation method that lead to the restore of the backup and leave `adunata_before_restore` as it is, and says to keep the existing `restore.dump` before the command that would replace it
+
+#### Scenario: Restored database of an earlier return is left
+- **WHEN** an operator follows the restore in the guide and a database `adunata_restored` exists
+- **THEN** the guide says before the commands that set the current database aside to look at it and delete it, because the return to the old database fails while it exists
+
+#### Scenario: Scheduled backup during a restore
+- **WHEN** a scheduled backup would replace `adunata.dump` or its copy on another host while an operator follows the restore
+- **THEN** the guide has the operator stop scheduled backups and the jobs that copy the dump before the current database is set aside, the restore reads a copy of the dump under another name, and the guide says when to start the backups again and when to delete the copy
+
+#### Scenario: Return to the old database on NixOS
+- **WHEN** an operator on NixOS returns to the old database after a restore with another release, mail confinement, raised retention periods or another `public-url`
+- **THEN** the guide has them select the earlier release and undo these settings in one rebuild, and says that a rebuild with confinement still on can send the waiting mail to the test mailbox and count it as sent
+
+#### Scenario: Try-out on another host
+- **WHEN** an operator tries out a backup on another host as the guide describes
+- **THEN** they set `public-url` to the address of that host before Adunata starts, and the guide says what fails with the address of the production instance
+
+#### Scenario: Release on a new NixOS host
+- **WHEN** an operator restores a backup on a new NixOS host and the `flake.lock` in the backup names an older release than the one noted with the dump
+- **THEN** the guide has them select the noted revision before they build the system
 
 #### Scenario: Effects of the time since the backup
 - **WHEN** an operator reads the restore in the guide
@@ -581,14 +653,18 @@ Adunata SHALL send mail that waited in the outbox at the time of the backup afte
 - **THEN** it says before the step that starts the instance that waiting mail goes out again and how to keep it from the real recipients when they only try out a backup
 
 ### Requirement: Update without a backup
-The operating documentation SHALL describe an update that needs no backup. It SHALL say what a failed migration leaves behind and link to the guide for backup and restore.
+The operating documentation SHALL describe an update that needs no backup. It SHALL say what a failed migration and an unconfirmed commit leave behind and link to the guide for backup and restore.
 
 #### Scenario: Read the section about updates
 - **WHEN** an operator reads the section about updates in the installation guide
-- **THEN** it neither asks for a backup nor recommends one, and it says that a failed migration leaves no partial change in the database and that the migrations before it stay applied
+- **THEN** it neither asks for a backup nor recommends one, and it says that a failed migration leaves the database as it was before the update and that the older release starts on it again
+
+#### Scenario: Read about an unconfirmed commit
+- **WHEN** an operator reads in that section about a connection that breaks off during the commit
+- **THEN** it says that the database may already be migrated and that the operator starts the new release again
 
 #### Scenario: Older release after an update
-- **WHEN** an operator reads in that section how to go back to an older release
+- **WHEN** an operator reads in that section how to go back to an older release after an update that applied migrations
 - **THEN** it says that the older release does not start on the migrated database and links to the restore for an operator who has a backup
 
 ### Requirement: SBOM of each artifact
@@ -688,3 +764,25 @@ A release SHALL publish nothing until the build provenance and the SBOM of both 
 #### Scenario: Check without publishing
 - **WHEN** a maintainer starts the release workflow by hand for a commit that meets every other condition of a release
 - **THEN** it verifies the same attestations and publishes nothing
+
+### Requirement: Log entry while a start waits
+While `serve` waits because another instance holds the lock for migrations, it SHALL write one log entry that says so. Adunata SHALL set no limit for the wait.
+
+#### Scenario: Another instance holds the lock
+- **WHEN** `serve` starts while another instance holds the lock for migrations
+- **THEN** it logs once that it waits for another instance, and it goes on with the start when the lock is free
+
+#### Scenario: Lock is free
+- **WHEN** `serve` starts and no other instance holds the lock
+- **THEN** it logs no entry about a wait
+
+### Requirement: Changeable settings of the NixOS module
+The option of the NixOS module for each setting that the capability instance-settings calls changeable SHALL have no default. The module SHALL set the variable of such a setting only when the operator sets its option. A value set there SHALL lock the setting.
+
+#### Scenario: No option set
+- **WHEN** an operator sets none of the seven options
+- **THEN** the unit of the service sets none of their variables, `ADNT_LOCALIZATION_DEFAULT_LANGUAGE` included, and organizers can change all seven settings
+
+#### Scenario: Default language set
+- **WHEN** an operator sets `services.adunata.localization.defaultLanguage` to `de`
+- **THEN** the unit sets `ADNT_LOCALIZATION_DEFAULT_LANGUAGE` to `de` and the page "Settings" shows the language as locked

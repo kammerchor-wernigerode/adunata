@@ -129,7 +129,7 @@ Motion SHALL only answer an action of the person, such as opening a menu or expa
 - **THEN** the menu appears without an animation
 
 ### Requirement: Edges and corners
-An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control, unless it forms the head of its card.
+An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator, a card or a disabled field an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control, unless it forms the head of its card.
 
 #### Scenario: Trigger of a fold
 - **WHEN** someone reads every `CollapsibleTrigger` in `client/src/routes/` and opens a page with one of them, such as the year of past gatherings in the gathering list, in the light and in the dark colour scheme and while the operating system forces its own colours
@@ -184,7 +184,7 @@ The triggers of a fold that form the head of their card SHALL be a year of past 
 - **THEN** the trigger of the year, of "More upcoming gatherings ({count})", of "Past and cancelled ({count})" and of "Past ({count})" each forms the head of its card
 
 ### Requirement: Corner radius of controls and cards
-A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. An entry of the places field SHALL have a corner radius of 0.4rem instead. The preview below the field "Projects" of the form of a gathering SHALL have an edge in the text colour and the corner radius of a control.
+A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. A chip whose label takes more than one line SHALL have a corner radius of 1.3rem instead, so that no line of its label crosses its edge. An entry of the places field SHALL have a corner radius of 0.4rem instead. The preview below the field "Projects" of the form of a gathering SHALL have an edge in the text colour and the corner radius of a control.
 
 #### Scenario: Entry of the places field
 - **WHEN** someone reads `client/src/routes/_organizer/gatherings/-components/PlacesField.tsx`
@@ -194,6 +194,10 @@ A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a ch
 - **WHEN** the form of a gathering shows the preview below the field "Projects" in the light and in the dark colour scheme
 - **THEN** the preview has an edge of 1 px in the text colour of that scheme and no alert colour
 
+#### Scenario: Chip with a label of several lines
+- **WHEN** a chip shows the name of a section of 100 letters without a space on several lines at 320 px
+- **THEN** its corners have a radius of 1.3rem and every line of the name stands inside its edge
+
 ### Requirement: Flat surfaces
 Nothing SHALL use a shadow or a blur, and no gradient SHALL decorate a surface. A pattern that carries a meaning, such as the hatching of a tentative period or the dividers between days, is no decoration. A layer that floats above the page, such as a menu, SHALL set itself apart by its edge.
 
@@ -202,7 +206,7 @@ Nothing SHALL use a shadow or a blur, and no gradient SHALL decorate a surface. 
 - **THEN** the menu has an edge of 1 px and casts no shadow
 
 ### Requirement: Line styles
-A solid line SHALL mean valid. A dashed line SHALL mean cancelled or inactive and nothing else. A hatched fill SHALL mean tentative. A control that is disabled SHALL keep a solid edge and show its text in the soft text colour.
+A solid line SHALL mean valid. A dashed line SHALL mean cancelled or inactive and nothing else. A hatched fill SHALL mean tentative. A control that is disabled SHALL keep a solid edge. A disabled button SHALL show its text in the soft text colour, a disabled field in the text colour.
 
 #### Scenario: Cancelled gathering
 - **WHEN** a page shows the day strip of a cancelled gathering
@@ -210,7 +214,7 @@ A solid line SHALL mean valid. A dashed line SHALL mean cancelled or inactive an
 
 #### Scenario: Disabled button
 - **WHEN** a button is disabled
-- **THEN** its edge is solid
+- **THEN** its edge is solid and its text has the soft text colour
 
 ### Requirement: Focus indicator
 A control that has keyboard focus SHALL show an outline of 2 px in the text colour with a gap of 2 px to the control. The outline SHALL never share a line with the edge of a chosen option or of a field with an error.
@@ -407,15 +411,22 @@ A choice group SHALL offer the options of one question as buttons of equal width
 - **THEN** the options wrap and every label is complete
 
 ### Requirement: Chips
-A chip SHALL be a fully rounded control that filters a list. A chosen chip SHALL show the selected surface, an edge in the primary colour and a check mark before its label. Chips of which exactly one is chosen SHALL form a radio group. Chips that switch on and off independently SHALL each report whether they are pressed. A screen reader SHALL not read the check mark.
+A chip SHALL be a rounded control that filters a list, with the corners that "Corner radius of controls and cards" describes. A chosen chip SHALL show the selected surface, an edge in the primary colour and a check mark before its label. Chips of which exactly one is chosen SHALL form a radio group. Chips that switch on and off independently SHALL each report whether they are pressed.
 
 #### Scenario: Filter by one status
 - **WHEN** an organizer chooses the chip of a status
 - **THEN** the chip shows a check mark and the chip chosen before loses it
 
+### Requirement: Check mark of a chip
+The check mark of a chosen chip SHALL keep its size beside a label of several lines. A screen reader SHALL not read it.
+
 #### Scenario: Name of a chip
 - **WHEN** a screen reader reads a chosen chip labelled "All 14"
 - **THEN** it reads "All 14" and that the chip is chosen
+
+#### Scenario: Chosen chip with a label of several lines
+- **WHEN** an organizer chooses the chip of a section named 100 times the letter W in the overview at 320 px
+- **THEN** the check mark before the name in the chip is 0.875rem wide, as beside a label of one line
 
 ### Requirement: Status signs
 Each status of an invitation SHALL have a round sign next to its word: a check mark on the primary colour for accepted, a question mark for tentative, a cross for declined and an empty circle for pending. The sign SHALL never stand without the word, and a screen reader SHALL read only the word.
@@ -480,7 +491,7 @@ The navigation of organizers SHALL show the entries "Gatherings", "Members" and 
 - **THEN** the entry for members is heavier than the others and underlined in the primary colour
 
 #### Scenario: Settings entry
-- **WHEN** an organizer is on the list of sections, on the form of a new section or on the form of an existing section
+- **WHEN** an organizer is on the page "Settings", on the form of a table of settings, on the list of sections or on the form of a section
 - **THEN** the entry "Settings", in German "Einstellungen", follows the entry for members and is the current entry
 
 ### Requirement: Navigation entry on pages of a project
@@ -999,7 +1010,7 @@ The question SHALL wrap a title, a name and a label without cutting them. At 320
 - **THEN** the label of the confirming button wraps and is not cut
 
 ### Requirement: List controls on the page colour
-Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it, also while they are disabled. The same controls inside a form SHALL keep the surface colour. The buttons "Previous" and "Next", in German "Zurück" and "Weiter", that turn the pages of a list are no such controls and SHALL keep the surface colour and an edge.
+Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it, also while they are disabled. The same controls inside a form SHALL keep the surface colour, except that a disabled search field there has the look of a disabled field. The buttons "Previous" and "Next", in German "Zurück" and "Weiter", that turn the pages of a list are no such controls and SHALL keep the surface colour and an edge.
 
 #### Scenario: Controls of the member list
 - **WHEN** an organizer opens the member list in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded
@@ -1024,3 +1035,47 @@ Controls that act on a list, such as search, filters and sorting, SHALL stand on
 #### Scenario: Edge and forced colours stay
 - **WHEN** the operating system forces its own colours and an organizer opens the member list
 - **THEN** the search field, the chips and the trigger "More filters" still show their edge of 1 px, and a chosen chip its edge of 3 px in the colour of the system for a selection
+
+### Requirement: Look of a disabled field
+A field that is disabled or read-only SHALL have a fill and a solid edge of 1 px in the separator colour and its text in the text colour at full opacity. That holds for text fields, selects, search fields in a form, the button of the date picker and checkboxes. The chevron of a select SHALL have the soft text colour, and the check mark of a checkbox the text colour.
+
+#### Scenario: Empty disabled field
+- **WHEN** an organizer sees an empty disabled field next to an empty open one, in light and in dark colours
+- **THEN** the disabled one is filled in the separator colour and the open one in the surface colour
+
+#### Scenario: Contrast of a locked value
+- **WHEN** the end-to-end test of contrast measures the text of a read-only field in light and dark
+- **THEN** it reaches at least 4.5:1 against the fill
+
+#### Scenario: Form that saves
+- **WHEN** a form disables its fields while it saves
+- **THEN** each field has this look until the server answers and keeps its size
+
+### Requirement: Disabled field with an error or under forced colours
+A disabled field with an error SHALL keep its fill and have the edge of a field with an error. While the operating system forces its own colours, text and edge of a disabled field SHALL have the system colour for disabled text, and the check mark of a checkbox SHALL stay visible.
+
+#### Scenario: Setting locked while its form is open
+- **WHEN** the server refuses a setting because the operator set it meanwhile
+- **THEN** its read-only field is filled in the separator colour and has an edge of 2 px in the colour of errors
+
+### Requirement: Explanation at an icon
+A button with only an icon that explains something SHALL show its explanation as a tooltip while a mouse is over it or over the tooltip, while it has the keyboard focus, also when the browser scrolls it into view, and after a tap. A tap beside it and Escape SHALL close the tooltip, and Escape SHALL leave the focus where it is. The accessible name of the button SHALL hold the explanation, and a screen reader SHALL not read it twice.
+
+#### Scenario: Repeated taps
+- **WHEN** someone taps such a button twice on a phone and then beside it
+- **THEN** the tooltip stays open after the second tap and closes after the tap beside it
+
+#### Scenario: Keyboard focus below the edge of the window
+- **WHEN** someone moves the focus with Tab to such a button below the edge of the window and then presses Escape
+- **THEN** the tooltip stands open after the scrolling, and Escape closes it while the button keeps the focus
+
+### Requirement: Look of an explanation
+The tooltip SHALL be inverted, with the text colour as its fill and the page colour as its text of 0.875rem, have an arrow in line with the icon on the side that faces it and cast no shadow. Where the value stands below its label, the tooltip SHALL stand below the value, or right above the icon when the window has no room there. It SHALL wrap inside the window with a distance of 16 px to its edges. It SHALL stand in the landmark `main`.
+
+#### Scenario: Narrow window
+- **WHEN** someone opens a tooltip at 390 px with text at 200 %
+- **THEN** the whole sentence is inside the window
+
+#### Scenario: No room below the value
+- **WHEN** the explanation of a lock is open at 390 px and the value below the label ends at the lower edge of the window
+- **THEN** the tooltip stands above the lock and its arrow touches the icon

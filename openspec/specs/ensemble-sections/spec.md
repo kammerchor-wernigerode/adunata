@@ -44,11 +44,11 @@ An organizer SHALL be able to move a section one place up or down. The server SH
 - **THEN** afterwards every section has a distinct position and the list holds each section once
 
 ### Requirement: Settings entry opens the sections
-The header entry "Settings", in German "Einstellungen", SHALL open the list of sections at `/settings/sections`. The form of a new section SHALL live at `/settings/sections/new` and the form of an existing one at `/settings/sections/<id>`.
+The header entry "Settings", in German "Einstellungen", SHALL open the page "Settings" at `/settings`, and its row "Sections", in German "Register", SHALL open the list of sections at `/settings/sections`. The form of a new section SHALL live at `/settings/sections/new` and the form of an existing one at `/settings/sections/<id>`.
 
 #### Scenario: Open the settings
-- **WHEN** an organizer chooses "Settings", in German "Einstellungen", in the header
-- **THEN** the list of sections opens at `/settings/sections`
+- **WHEN** an organizer chooses "Settings", in German "Einstellungen", in the header and then "Sections", in German "Register"
+- **THEN** the page at `/settings` opens first and the list of sections opens at `/settings/sections`
 
 ### Requirement: List of sections
 The list SHALL have the listing width, the main heading "Sections", in German "Register", and the page action "Add section", in German "Register hinzufügen", placed like the page action of the member list. Below the heading a line in the soft text colour SHALL say "This order applies wherever Adunata shows sections.", in German "Die Reihenfolge gilt überall, wo Adunata Register zeigt."
@@ -198,7 +198,7 @@ After an organizer saves a section, the list SHALL open with a success alert tha
 - **THEN** the list at `/settings/sections` shows "Alt was saved.", in German "Alt ist gespeichert.", with the focus on it and Alt as its last row
 
 #### Scenario: Open from the header
-- **WHEN** an organizer opens the list through the entry "Settings", in German "Einstellungen"
+- **WHEN** an organizer opens the page "Settings" through the header and there the row "Sections", in German "Register"
 - **THEN** the page shows no alert about a saved or deleted section
 
 ### Requirement: Member count in the alert after deleting a section
@@ -545,3 +545,14 @@ After the deletion of a section the list SHALL open with a success alert and the
 #### Scenario: Confirm
 - **WHEN** an organizer confirms the question of "Delete section", in German "Register löschen", on the form of Alt without members
 - **THEN** the form sends the deletion, the list at `/settings/sections` opens with "Alt was deleted.", in German "Alt ist gelöscht.", and the focus on it, and Alt is no row of the list
+
+### Requirement: Row of the sections on the settings page
+The card "Lists of the ensemble", in German "Listen des Ensembles", SHALL have a row with the link "Sections", in German "Register", and the number of sections in the soft text colour. It SHALL read "4 sections", in German "4 Register", for one section "One section", in German "Ein Register", and without any "No sections yet", in German "Noch keine Register".
+
+#### Scenario: One section
+- **WHEN** one section exists and an organizer opens the page "Settings"
+- **THEN** the row reads "Sections" and "One section"
+
+#### Scenario: No section
+- **WHEN** no section exists and an organizer opens the page "Settings"
+- **THEN** the row reads "Sections" and "No sections yet" and still links to `/settings/sections`
