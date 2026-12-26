@@ -226,6 +226,7 @@ COMMENT_LABELS = {"praise", "nitpick", "suggestion", "issue", "todo", "question"
 NEVER_BLOCKING = {"praise", "nitpick", "thought", "note", "quibble"}
 BLOCKING_LABELS = {"todo", "chore", "typo"}
 SMALL_TASK_LINES = 20
+CODERABBIT_OPT_OUT = "@coderabbitai ignore"
 COMMENT_LINE = re.compile(r"([\w-]+)(?:\s*\(([^)]*)\))?:\s*(\S.*)")
 
 
@@ -1405,6 +1406,8 @@ def ready_pr(job):
         find_open_pr(job)
     if not job["pr"]:
         title, body = pr_text(job)
+        if job["intake"]["risk"] == "low":
+            body += f"\n\n{CODERABBIT_OPT_OUT}"
         gh("pr", "create", "--base", BASE, "--head", job["branch"], "--title", title, "--body", body)
         find_open_pr(job)
         require(job["pr"], f"no open PR from {job['branch']} after opening one")
@@ -2030,6 +2033,7 @@ def self_check():
     check_text_rounds()
     check_review_of_text_round()
     check_review_levels()
+    check_low_risk_skips_coderabbit()
     levels = ["xhigh", "high", "medium"]
     assert [review_level(levels, n) for n in (0, 1, 2, 5)] == ["xhigh", "high", "medium", "medium"]
     assert [review_level(["high"], n) for n in (0, 1, 5)] == ["high"] * 3
@@ -2337,6 +2341,32 @@ def check_review_levels():
     finally:
         JOBS = previous_jobs
         globals().update(ask_claude=previous_ask)
+
+
+def check_low_risk_skips_coderabbit():
+    global JOBS
+    previous_jobs, previous_gh, previous_gh_json, bodies = JOBS, gh, gh_json, {}
+
+    def opened_body(risk):
+        def fake_gh(*args):
+            assert args[:2] == ("pr", "create"), args
+            bodies[risk] = args[args.index("--body") + 1]
+
+        def fake_gh_json(*args):
+            return [{"number": 7, "url": "https://x"}] * (risk in bodies) if args[1] == "list" else {"isDraft": False}
+        globals().update(gh=fake_gh, gh_json=fake_gh_json)
+        ready_pr({"id": "001-demo", "issue": 1, "branch": "factory/001-demo", "pr": None, "intake": {"risk": risk}})
+        return bodies[risk]
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            JOBS = Path(tmp)
+            job_dir("001-demo").mkdir()
+            (job_dir("001-demo") / "build.md").write_text("# Build: Add a page\n\n## Summary\nA page.\n")
+            assert opened_body("low") == f"Closes #1\n\nA page.\n\n{CODERABBIT_OPT_OUT}"
+            assert opened_body("medium") == opened_body("high") == "Closes #1\n\nA page."
+    finally:
+        JOBS = previous_jobs
+        globals().update(gh=previous_gh, gh_json=previous_gh_json)
 
 
 def check_review_of_text_round():
