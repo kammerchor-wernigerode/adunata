@@ -70,7 +70,7 @@ function SettingsPage() {
         <h2 id={rulesId} tabIndex={-1} className="-mb-1 wrap-anywhere hyphens-auto">
           {translate('settings-rules')}
         </h2>
-        {failed && <LoadFailed retry={refetch} focusAfterwards={rulesId} />}
+        {failed && <LoadFailed retry={refetch} focusAfterwards={rulesId} alsoReloads={[titleId]} />}
         {loaded &&
           Object.values(changeableTables).map((table) => (
             <SettingPanel key={table.to} title={translate(table.title)} editAt={isTableLocked(loaded.settings, table) ? undefined : table.to}>
