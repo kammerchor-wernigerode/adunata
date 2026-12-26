@@ -311,16 +311,18 @@ An update keeps the settings and the secrets of the instance and needs no backup
   nixos-rebuild switch --flake .#server
   ```
 
-  An input without a tag in its URL follows the newest commit on `main`, which may be newer than the latest release. To select a release, put its tag in the URL, such as `github:kammerchor-wernigerode/adunata/v0.2.0`. With a tag, change it to the one of the newer release before you run the commands.
-- With the container, pull the image and recreate the container. Run these commands in the directory of the Compose file:
+  An input without a tag in its URL follows the newest commit on `main`, which may be newer than the latest release. To select a release, put its tag in the URL, such as `github:kammerchor-wernigerode/adunata/v0.2.0`. With a tag, change it to the one of the newer release before you run the commands. If the input followed `main` before, select only a release that contains the commit you run. An older release may lack a migration that `main` has already applied, and Adunata then does not start.
+- With the container, pull the image and recreate the container. With Compose, run these commands in the directory of the Compose file:
 
   ```sh
   docker compose pull adunata
   docker compose up --detach adunata
   ```
 
-  With the tag `latest` these commands are enough. If `image` in the Compose file names a version tag or a digest, first change it to the one of the newer release. [Container](#container) describes how to verify the digest.
-- With the release binary, download the newer archive and its `SHA256SUMS` into an empty directory, because the archives of all releases have the same file names. Verify the archive there as [Release binary](#release-binary) describes, but do not run the commands that install it, because they overwrite the settings and the passwords. Then run these commands in that directory, here for `x86_64`:
+  With the tag `latest` these commands are enough. If `image` in the Compose file names a version tag or a digest, first change it to the one of the newer release. [Container](#container) describes how to verify the digest. If you change from `nightly` or a `sha-<commit>` tag to a release, that release must contain the commit you run, as on NixOS. Without Compose, pull the newer image, remove the container and create it again with the same options.
+- With the release binary, download the newer archive and its `SHA256SUMS` into an empty directory, because the archives of all releases have the same file names. Verify the archive there as [Release binary](#release-binary) describes, but do not run the commands that install it, because they overwrite the settings and the passwords.
+
+  The commands below replace only the binary and the unit. Every file under `/etc/adunata` stays as it is, and so do the drop-ins that `systemctl edit` writes without `--full`. Changes made in the unit file itself are lost, also those made with `systemctl edit --full`, so move them to a drop-in before you continue. Then run these commands in the directory of the archive, here for `x86_64`:
 
   ```sh
   tar --extract --gzip --file adunata-x86_64-linux.tar.gz
@@ -329,8 +331,6 @@ An update keeps the settings and the secrets of the instance and needs no backup
   systemctl daemon-reload
   systemctl restart adunata
   ```
-
-  They replace only the binary and the unit. Every file under `/etc/adunata` stays as it is, and so do changes made with `systemctl edit`. Changes made in the unit file itself are lost, so move them to `systemctl edit` before the update.
 
 An update starts the server of the new release first and runs other commands of that release, such as `grant-organizer`, after it. Only `serve` applies pending database migrations, before it accepts requests. It applies all of them or none. If a migration fails or the connection to the database breaks off while the migrations run, Adunata does not start and the database stays as it was before the update. The older release then starts on it again. If the connection breaks off during the commit after the last migration, `serve` logs `the database did not confirm the commit of the migrations` and the database may already be migrated. Start the new release again in this case. It applies the migrations if they are missing. Only one instance migrates at a time. While another one holds the lock for migrations, `serve` logs `waiting for another instance that holds the lock for migrations` and waits. Adunata sets no limit for this wait. If you set `lock_timeout` or `statement_timeout` in PostgreSQL for the database or its user, that limit still ends it and Adunata does not start. A migration may create a schema, so the database user needs the right named at the [top of this guide](#installation). Adunata exits with status 65 against a database that a newer release has already migrated, so an older release does not start on it. If you have a backup that the older release wrote, you can [restore](backup.md#restore) it with that release. A page that was open during the update keeps the old client, so a person reloads it before saving again.
 
