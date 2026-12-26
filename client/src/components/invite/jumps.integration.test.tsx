@@ -239,11 +239,14 @@ describe('send of an invitation that still runs', () => {
   })
 
   it.each(pairs)('leaves the other one of $pair free to send', async ({ first, second }) => {
-    const { sent, release } = await sendAndJumpAway(first, second)
+    const { router, sent, release } = await sendAndJumpAway(first, second)
     expect(sendButton().disabled).toBe(false)
     await userEvent.click(sendButton())
     await waitFor(() => expect(sent).toEqual([`${first.kind}/${first.id}`, `${second.kind}/${second.id}: ${ben.id}`]))
+    await screen.findByRole('heading', { level: 1, name: nameOf(second) })
     release()
+    await screen.findByRole('heading', { level: 1, name: nameOf(first) })
+    await waitFor(() => expect(router.state).toMatchObject({ status: 'idle', location: { pathname: `/${first.kind}/${first.id}` } }))
   })
 
   it.each(pairs)('shows its failure after a jump away and back between $pair', async ({ first, second }) => {
