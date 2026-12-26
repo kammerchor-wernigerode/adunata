@@ -5,7 +5,7 @@ Run the VM test with `nix build .#vmChecks.nixos --print-build-logs`, as the con
 ## 1. Commands from the guide in the VM test
 
 - [ ] 1.1 Let `nix/test.nix` read `docs/operating/installation.md` and add a helper that returns one fenced block by heading and by a piece of its text. Verify that it fails with the text it looked for when no block or more than one matches, by changing that text once.
-- [ ] 1.2 Count `docs/operating/installation.md` as code in the job `changes` of `.github/workflows/ci.yaml` and describe it in `docs/maintenance/ci.md`. Verify by running the two `grep` expressions of the job on this path alone, which must give `code=true` and `site=true`, and on `docs/operating/backup.md` alone, which must give `code=false`.
+- [ ] 1.2 Count `docs/operating/installation.md` as code in the job `changes` of `.github/workflows/ci.yaml` and describe it in `docs/maintenance/ci.md`. Verify by running the `grep` expressions of the job on this path alone, which must give `code=true` and `site=true`, and on `docs/operating/backup.md` alone, which must give `code=false`.
 
 ## 2. Release binary
 
