@@ -8,7 +8,7 @@ Every push to `main` that passes CI starts the workflow [`publish`](../../.githu
 |`publish`|For tag, after `check`|Creates release as draft, tags image with version and publishes release|
 |`latest`|After `publish`|Moves `latest` to highest stable release|
 
-A release runs the workflow and its [scripts](ci.md) as the tagged commit holds them. A trial run takes both from the branch it starts on, so it can pass where the tag of an older commit fails.
+A release runs the workflow and its [scripts](../../.github/scripts/) as the tagged commit holds them. A trial run takes both from the branch it starts on, so it can pass where the tag of an older commit fails.
 
 1. Raise `version` of the package `adunata` in `server/Cargo.toml` and `client/package.json`, for example to `0.2.0`, and run `cargo update --workspace` in `server/` so that `server/Cargo.lock` follows. Regenerate the API document and the client code as [API contract](../../CONTRIBUTING.md#api-contract) describes, because the document carries the version. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
 2. Merge the change through a pull request. Wait until CI and `publish` passed for its commit on `main`.
