@@ -6,7 +6,7 @@
 The database SHALL hold the oldest schema version that still runs on it. A release runs on the database if its newest migration is not below that version. If the database holds no such value, Adunata SHALL take the newest applied migration as the oldest schema version.
 
 #### Scenario: First value
-- **WHEN** Adunata starts against an empty database or against one that holds no value yet, and its migrations succeed
+- **WHEN** Adunata starts against an empty database or against one that a release before the first value migrated, and its migrations succeed
 - **THEN** the database holds an oldest schema version, and the release that started runs on it
 
 #### Scenario: Value missing on a newer schema
@@ -14,7 +14,7 @@ The database SHALL hold the oldest schema version that still runs on it. A relea
 - **THEN** it exits with status 65 and leaves the database unchanged
 
 ### Requirement: Change of the oldest schema version
-Only a migration SHALL change the oldest schema version in the database, and it SHALL never lower it. A migration after which releases below some version no longer run SHALL raise it to that version. A migration that only adds to the schema SHALL leave it as it is.
+Only a migration SHALL change the oldest schema version in the database, and it SHALL never lower it. A migration after which releases below some version no longer run SHALL raise it to that version. A release no longer runs if it would fail on the new schema, if it would lose data or if a newer release could not correctly read what it wrote there. A migration after which every older release still runs SHALL leave the value as it is.
 
 #### Scenario: Migration ends the support of older releases
 - **WHEN** a start applies a migration that raises the oldest schema version
@@ -36,6 +36,7 @@ Adunata SHALL bring the database schema to the version it expects before it acce
 #### Scenario: Start after a downgrade
 - **WHEN** a newer release has applied migrations that leave the oldest schema version as it was, and an operator starts the older release that ran before
 - **THEN** Adunata accepts requests and leaves the schema and the history of applied migrations unchanged
+- **AND** the log holds one warning that names the newest applied version and the newest version that the release supports
 
 #### Scenario: Start after a downgrade below the oldest schema version
 - **WHEN** a newer release has applied a migration that raised the oldest schema version above the newest migration of an older release, and an operator starts that older release
@@ -103,7 +104,10 @@ The commands `serve` and `grant-organizer` SHALL exit with 78 when the configura
 #### Scenario: Applied migration changed or missing
 - **WHEN** Adunata starts against a database that holds an applied migration which the build has with other content
 - **THEN** it exits with status 65
-- **AND** an applied migration which the build does not have is no reason for that status on its own
+
+#### Scenario: Applied migration unknown to the build
+- **WHEN** Adunata starts against a database that holds an applied migration which the build does not have, and the newest migration of the build is not below the oldest schema version
+- **THEN** Adunata accepts requests
 
 #### Scenario: Migration fails on the data
 - **WHEN** a pending migration fails because the data or the schema in the database violates one of its statements
@@ -221,6 +225,7 @@ The operating documentation SHALL describe an update that needs no backup. It SH
 #### Scenario: Older release after an update
 - **WHEN** an operator reads in that section how to go back to an older release after an update that applied migrations
 - **THEN** it says that the older release starts on the migrated database unless the database no longer supports it, that the older release otherwise exits with status 65 and changes nothing, and that the operator then starts the newer release again or restores a backup that the older release wrote, with a link to the restore
+- **AND** it says that the operator first takes settings out of the configuration file that the older release does not know
 
 ### Requirement: Cause of a failed schema check or lock
 If the database answers the query for its schema version or for the oldest schema version with an error, `serve` and every command that only checks the schema SHALL log that the check of the database schema failed, together with that error. When such a query fails, they SHALL call the database unreachable only if the connection to it fails. If `serve` fails to take the lock for migrations, it SHALL log a message that names the lock, says that no migration ran and holds the cause.
