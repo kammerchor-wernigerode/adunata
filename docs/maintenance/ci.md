@@ -18,12 +18,12 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 
 |Job|Runs|Does|
 |-|-|-|
-|`plan`|Always|Decides from the changed paths which of the other jobs run|
-|`quick-checks`|No build reads the changed files|Checks documentation and configuration|
-|`site`|The product site or its license check reads a changed file|Builds and tests the product site|
-|`build`|A build or a test of server or client reads a changed file|Builds and tests everything up to `integration`, the release archive and the image|
-|`e2e`|After `build`, except on drafts|Tests the release archive in the browser and starts the image|
-|`verdict`|Always, except in a cancelled run of a draft|Fails unless every planned job succeeded|
+|`plan`|Always|Decides from changed paths which other jobs run|
+|`quick-checks`|No build reads changed files|Checks documentation and configuration|
+|`site`|Product site or its license check reads changed file|Builds and tests product site|
+|`build`|Build or test of server or client reads changed file|Builds and tests everything up to `integration`, release archive and image|
+|`e2e`|After `build`, except on drafts|Tests release archive in browser and starts image|
+|`verdict`|Always, except in cancelled run of draft|Fails unless every planned job succeeded|
 
 ### Plan
 
@@ -78,7 +78,7 @@ The workflow `publish` needs a successful run of `CI`, so a failure of `site` on
 
 ## Workflow `review`
 
-The workflow `review` lets Claude Sonnet review a pull request that is ready for review. In a first review Claude runs the skill `code-review` of Claude Code at the level `xhigh`. That level checks the changes from six angles in one context and starts no subagents. A first review of a pull request with 635 changed lines took 5 minutes and cost as much as 1.13 USD of API usage would. Claude drops findings about code the pull request did not change and findings that a linter or formatter checks. Claude reads the earlier threads with their replies and drops a finding that a thread already raised. It posts each remaining finding as a comment on a changed line. Each comment is a [Conventional Comment](https://conventionalcomments.org/). Its first line is `<label> (<decorations>): <subject>`, and the discussion with the failure scenario follows after an empty line. The decoration `blocking` marks a finding that breaks a scenario of the OpenSpec change, behaviour that worked before or a rule of `AGENTS.md`. It posts nothing when no finding is left. The step after Claude reports how many comments it posted. It warns when GitHub refused a comment. It fails when Claude did not run the skill, so the next review does not treat the unreviewed changes as reviewed.
+The workflow `review` lets Claude Sonnet review a pull request that is ready for review. In a first review Claude runs the skill `code-review` of Claude Code at the level `xhigh`. That level checks the changes from six angles in one context and starts no subagents. A first review of a pull request with 635 changed lines took 5 minutes and cost as much as 1.13 USD of API usage would. Claude drops findings about code the pull request did not change and findings that a linter or formatter checks. Claude reads the earlier threads with their replies and drops a finding that a thread already raised. It posts each remaining finding as a comment on a changed line. Each comment is a [Conventional Comment](https://conventionalcomments.org/). Its first line is `<label> (<decorations>): <subject>`, and the discussion with the failure scenario follows after an empty line. The decoration `blocking` marks a finding that breaks a scenario of the OpenSpec change, behaviour that worked before or a rule of `AGENTS.md`. It posts nothing when no finding is left. The step `Report posted comments and fail without review` reports how many comments Claude posted. It warns when GitHub refused a comment. It fails when Claude did not run the skill, so the next review does not treat the unreviewed changes as reviewed.
 
 The first review covers the whole pull request. After a later push Claude reviews only what changed since the last commit it reviewed. Changes that a merge of the base branch brings in do not count. When that commit is no longer part of the branch, for example after a force push, Claude reviews the whole pull request again. The second review runs at the level `high` and every later one at `medium`. Both levels report fewer findings with higher confidence. A review of the whole pull request runs at `xhigh` whatever the number of reviews before it. The job `Review scope` finds the earlier reviews by the step named `Claude`, so a new name for that step starts every open pull request from the first review. The job names the level in a notice. Its count holds every earlier review of the branch, also those before a review of the whole pull request and those of an earlier pull request from the same branch. The workflow names its levels itself, so a pull request cannot lower the level of its own review. The software factory lowers the level of its own reviews too, along the levels of `review.levels` in [`factory/config.json`](../../factory/config.json). A first review needs changes that add and remove more than 10 lines in total, a later one more than 20. Generated files and archived OpenSpec changes do not count. The workflow adds smaller changes to the next review that passes the limit. A pull request of the software factory gets only its first review, because the factory reviews every round before its push. A later push to a branch `factory/*` gets no review.
 
@@ -90,9 +90,9 @@ The workflow `publish` runs after each successful run of `CI` for a push to `mai
 
 |Job|Runs|Does|
 |-|-|-|
-|`check`|After a successful run of `CI` for a push to `main`|Looks for the artifacts of that run and for an image of the commit|
-|`image`|The run holds artifacts and the commit has no image|Pushes and attests the images and creates the index|
-|`nightly`|The run holds artifacts and no earlier job failed|Moves `nightly` to the newest commit on `main` that has an index|
+|`check`|After successful run of `CI` for push to `main`|Looks for artifacts of that run and for image of commit|
+|`image`|Run holds artifacts and commit has no image|Pushes and attests images and creates index|
+|`nightly`|Run holds artifacts and no earlier job failed|Moves `nightly` to newest commit on `main` that has index|
 
 The job `image` pushes the image of each architecture first. Then it attests the build provenance and the SBOM of both images and both release archives, each by its digest. It creates the index `sha-<commit>` last. An index therefore means that all attestations of its artifacts exist. When an attestation fails, the commit gets no index and `nightly` stays where it is. A new run attests again, and a second attestation of the same digest does no harm. Run all jobs of a failed run again and not only the failed ones, so that `check` looks again for the image and the artifacts. The attestations are stored on GitHub and not in the registry. They name `publish.yaml` as their signer, and the workflow `release` and the [installation guide](../operating/installation.md) check that name. So the steps that attest stay in this file.
 

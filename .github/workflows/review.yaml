@@ -30,7 +30,7 @@ jobs:
       reviewed: ${{ steps.scope.outputs.reviewed }}
       level: ${{ steps.scope.outputs.level }}
     steps:
-      - name: Check that every author is a public member
+      - name: Check that every author is public member
         id: authors
         env:
           GH_TOKEN: ${{ github.token }}
@@ -127,7 +127,7 @@ jobs:
       pull-requests: read
       id-token: write
     steps:
-      - name: Fail when nobody decided about the review
+      - name: Fail when nobody decided about review
         if: ${{ !contains(fromJSON('["success", "skipped"]'), needs.scope.result) }}
         run: |
           echo "::error::The job Review scope did not finish, so nobody decided whether Claude reviews the changes."
@@ -137,7 +137,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Set the base of the review and collect earlier threads
+      - name: Set base of review and collect earlier threads
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -190,7 +190,7 @@ jobs:
             --add-dir ${{ runner.temp }}/review
             --allowedTools "Read,Grep,Glob,Skill,Bash(git diff:*),mcp__github_inline_comment__create_inline_comment"
             --disallowedTools "Task"
-      - name: Report posted comments and fail without a review
+      - name: Report posted comments and fail without review
         if: steps.claude.outputs.execution_file != ''
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
