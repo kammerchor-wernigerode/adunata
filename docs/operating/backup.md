@@ -65,7 +65,7 @@ Note the release of Adunata with each backup, because a restore needs that relea
 
   Without the container of Adunata, put the image from the Compose file in place of everything in quotes. The condition above applies here too.
 
-  If the command fails with `No such image`, another image has taken the tag and Docker has removed the one that runs. Nobody can save that image any more. A restore of this backup then needs another image that you have of the same or a newer release. Save that one with the command above and its name in place of everything in quotes, which starts nothing. Do not recreate the container only for the copy. That starts the other image on the current database, so it is an [update](installation.md#updates) that you cannot undo if it migrates the database. Whenever you do recreate it, make a new backup afterwards.
+  If the command fails with `No such image`, another image has taken the tag and Docker has removed the one that runs. Nobody can save that image any more. A restore of this backup then needs another image that you have of the same or a newer release. Save that one with the command above and its name in place of everything in quotes, which starts nothing. Do not recreate the container only for the copy. That starts the other image on the current database, so it is an [update](installation.md#updates). If it migrates the database, the release that ran before [may no longer start](installation.md#return-to-an-older-release) on it. Whenever you do recreate it, make a new backup afterwards.
 
 - With the release binary, `adunata --version` prints it.
 
@@ -99,7 +99,7 @@ Then copy the dump that you want to restore to `restore.dump`, which step 3 read
 install -m 0600 adunata.dump restore.dump
 ```
 
-Use the release that wrote the backup. A newer release works too, within the limits that [Updates](installation.md#updates) names. An older release exits with [status 65](installation.md#commands) if a newer one has already migrated the database in the backup. PostgreSQL must have the same major version as the one that wrote the backup or a newer one.
+Use the release that wrote the backup. A newer release works too, within the limits that [Updates](installation.md#updates) names. An older release exits with [status 65](installation.md#commands) if its newest migration is below the oldest schema version in the backup, which means that the database in the backup [no longer supports it](installation.md#return-to-an-older-release). PostgreSQL must have the same major version as the one that wrote the backup or a newer one.
 
 If the host still has its settings and secrets, keep them. Skip the rest of this paragraph if you go on with an earlier restore, because you did this then. Note the release that it runs now, as you do [with each backup](#database), because you need it if you return to the current database in step 4. If its image is in no registry, save it with the command there, but under the name `adunata-image-before-restore.tar`. Otherwise it replaces the `adunata-image.tar` that you kept with the backup. If saving fails with `No such image`, go on without the copy and do not make a new backup now. A return then has to use an image that you still have.
 
@@ -111,7 +111,7 @@ If the host runs another release than the one you want, select that release befo
   nix flake update adunata --override-input adunata github:kammerchor-wernigerode/adunata/<revision>
   ```
 
-  The rebuild can start Adunata on the current database, so stop it afterwards with `systemctl stop adunata`. A newer release may then have migrated that database already, so that the previous release no longer starts on it. An older release stops by itself with status 65, but only if the current database holds a migration that it does not know.
+  The rebuild can start Adunata on the current database, so stop it afterwards with `systemctl stop adunata`. A newer release may then have migrated that database already, so that the previous release may no longer start on it. An older release stops by itself with status 65, but only if the current database no longer supports it.
 - With the container, set `image` in the Compose file to the image with the digest that you noted with the backup. If you kept a copy of the image instead, load it with `docker load` and set `image` to the ID or the tag that the command prints. Do not start Adunata yet.
 - With the release binary, install only the file `adunata` from the archive of that release to `/usr/local/bin/adunata`.
 

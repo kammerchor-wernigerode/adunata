@@ -128,9 +128,11 @@ class Structure(unittest.TestCase):
         self.assertIn("through a port of roster-application", problem)
 
     def test_an_adapter_that_names_the_schema_of_the_binary_fails(self):
-        self.append("server/roster/adapters/src/postgres.rs", '\npub const SETTINGS: &str = "SELECT value FROM configuration.settings";\n')
-        problem = self.problem("roster-adapters", "configuration.settings", "of the binary")
-        self.assertIn("Let the binary pass the value", problem)
+        for table in ("settings", "schema_compatibility"):
+            with self.subTest(table):
+                self.append("server/roster/adapters/src/postgres.rs", f'\npub const {table.upper()}: &str = "SELECT * FROM configuration.{table}";\n')
+                problem = self.problem("roster-adapters", f"configuration.{table}", "of the binary")
+                self.assertIn("Let the binary pass the value", problem)
 
     def test_an_adapter_may_name_the_guide_to_the_configuration(self):
         self.append("server/roster/adapters/src/postgres.rs", '\npub const GUIDE: &str = "see docs/operating/configuration.md";\n')

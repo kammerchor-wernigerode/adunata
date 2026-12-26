@@ -616,6 +616,7 @@ mod integration {
         use super::super::*;
         use crate::database::testing::{
             database_one_migration_behind, empty_database, fresh_database,
+            update_that_ends_the_support, update_to_next_release,
         };
         use crate::settings::testing::set;
         use crate::test_logs::logged_while;
@@ -752,16 +753,25 @@ mod integration {
         }
 
         #[tokio::test]
-        async fn database_ahead_of_the_release_stays_unchanged() {
+        async fn member_becomes_organizer_on_a_newer_schema() {
             let database = fresh_database().await;
             let pool = database.pool();
             store_member(&pool).await;
-            let supported = newest_version(&pool).await;
-            sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES ($1, 'from a newer release', true, '\\x00', 0)")
-                .bind(supported + 1)
-                .execute(&pool)
-                .await
-                .unwrap();
+            update_to_next_release(&pool, &["CREATE TABLE public.added (id BIGINT)"]).await;
+            let [schemas, history, ..] = stored(&pool).await;
+
+            assert_eq!(grant_to_clara(&pool).await, Ok(()));
+            assert_eq!(rows(&pool, ORGANIZERS).await.len(), 1);
+            assert_eq!(rows(&pool, SCHEMAS_AND_TABLES).await, schemas);
+            assert_eq!(rows(&pool, HISTORY).await, history);
+        }
+
+        #[tokio::test]
+        async fn database_that_no_longer_supports_the_release_stays_unchanged() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            store_member(&pool).await;
+            let oldest = update_that_ends_the_support(&pool).await;
             let before = stored(&pool).await;
 
             let cause = refusal(&pool).await;
@@ -772,7 +782,7 @@ mod integration {
                     .to_string();
             assert_eq!(cause, message_of_serve);
             assert!(
-                cause.contains(&format!("has version {}", supported + 1)),
+                cause.contains(&format!("support version {oldest} or newer")),
                 "{cause}"
             );
             assert_eq!(stored(&pool).await, before);
