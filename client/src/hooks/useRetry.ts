@@ -1,34 +1,43 @@
+import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
 import { resultRendered } from '@/lib/resultRendered'
 import { succeeded } from '@/lib/succeeded'
 
-let retried: string | undefined
-const running = new Set<string>()
+type Run = { id: string; page: string; knownIds: Set<string> }
+
+let last: Run | undefined
+const running = new Set<Run>()
 const mounted = new Set<string>()
 
 export function useRetry(id: string) {
   const { pending, submit } = useSubmission()
+  const router = useRouter()
 
   useEffect(() => {
     mounted.add(id)
-    returnFocusTo(id)
+    if (buttonAfterLastRetry() === id) returnFocus(router.state.location.pathname)
     return () => {
       mounted.delete(id)
-      if (!running.has(id)) queueMicrotask(() => forget(id))
+      const left = last
+      if (left?.id === id && !running.has(left)) queueMicrotask(() => forget(left))
     }
-  }, [id])
+  }, [id, router])
 
   function retry(reload: () => Promise<boolean>) {
     return submit(
       async () => {
-        retried = id
-        running.add(id)
+        const run = { id, page: router.state.location.pathname, knownIds: new Set([...mounted, ...[...running].map((other) => other.id)]) }
+        last = run
+        running.add(run)
         const loaded = await succeeded(reload)
-        running.delete(id)
-        if (loaded) forget(id)
-        else void resultRendered().then(() => returnFocusTo(mounted.has(id) ? id : [...mounted].at(-1)))
+        running.delete(run)
+        void resultRendered().then(() => {
+          if (last !== run) return
+          returnFocus(router.state.location.pathname)
+          if (loaded) forget(run)
+        })
         return loaded
       },
       id,
@@ -40,18 +49,25 @@ export function useRetry(id: string) {
 }
 
 export function laterRetryRuns(id: string) {
-  return retried !== undefined && retried !== id && running.has(retried)
+  return last !== undefined && last.id !== id && running.has(last)
 }
 
-function returnFocusTo(id: string | undefined) {
-  if (id === undefined || retried === undefined || running.has(retried)) return
-  if (retried !== id && document.getElementById(retried)) return
-  const button = document.getElementById(id)
-  if (!button || !focusRestsOn(button)) return
+function buttonAfterLastRetry() {
+  if (!last || mounted.has(last.id)) return last?.id
+  const { knownIds } = last
+  return [...mounted].find((id) => !knownIds.has(id))
+}
+
+function returnFocus(page: string) {
+  if (!last || running.has(last)) return
+  if (last.page !== page) return forget(last)
+  const id = buttonAfterLastRetry()
+  const button = id === undefined ? null : document.getElementById(id)
+  if (id === undefined || !button || !focusRestsOn(button)) return
   button.focus()
-  retried = id
+  last = { ...last, id }
 }
 
-function forget(id: string) {
-  if (retried === id) retried = undefined
+function forget(run: Run) {
+  if (last === run) last = undefined
 }

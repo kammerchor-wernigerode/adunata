@@ -943,6 +943,16 @@ describe('saving the members of a section', () => {
     await waitFor(() => expect(focusedHeading()).toBe(`H1 ${heading}`))
   })
 
+  it('moves the focus to "Try again" of the form when a retry of the whole page loads all but the members', async () => {
+    signedIn(choir(), roster())
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })), http.get('*/api/sections', () => HttpResponse.error(), { once: true }))
+    renderApp('/settings/sections/2')
+    await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const retry = await retryInForm()
+    await waitFor(() => expect(document.activeElement).toBe(retry))
+  })
+
   it('leaves the focus on "Save" when it moved there while "Try again" loads the list', async () => {
     signedIn(choir(), roster())
     server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }))

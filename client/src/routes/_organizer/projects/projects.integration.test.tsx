@@ -1228,6 +1228,77 @@ describe('two failed parts of a project', () => {
     answers[0]!(new HttpResponse(null, { status: 500 }))
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
   })
+
+  it('moves the focus to "Try again" in the section "Asked" and not to the one of the gatherings that failed again after it appeared', async () => {
+    signedIn()
+    server.use(
+      http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })),
+      http.get('*/api/projects/7/gatherings', () => HttpResponse.error()),
+      http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 }), { once: true }),
+    )
+    renderApp('/projects/7')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2))
+    const answers: Record<string, (response: Response) => void> = {}
+    const held = (name: string) => new Promise<Response>((resolve) => (answers[name] = resolve))
+    server.use(http.get('*/api/projects/7/asked', () => held('asked')), http.get('*/api/projects/7/gatherings', () => held('gatherings')))
+    await userEvent.click(retryInGatherings())
+    await userEvent.click(retryInLineUp())
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
+    await waitFor(() => expect(Object.keys(answers)).toHaveLength(2))
+    answers['gatherings']!(HttpResponse.error())
+    await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+    answers['asked']!(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
+  })
+
+  it('keeps waiting for a part retried twice when only its first retry has ended', async () => {
+    signedIn()
+    server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })), http.get('*/api/projects/7/line-up', () => HttpResponse.error()))
+    const { queryClient } = renderApp('/projects/7')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2))
+    const answers: Record<string, (response: Response) => void> = {}
+    const held = (name: string) => new Promise<Response>((resolve) => (answers[name] = resolve))
+    server.use(http.get('*/api/projects/7/gatherings', () => held('gatherings')), http.get('*/api/projects/7/line-up', () => held('line-up')), http.get('*/api/sections', () => held('sections')))
+    const pressedFirst = retryInLineUp()
+    await userEvent.click(retryInGatherings())
+    await userEvent.click(pressedFirst)
+    await waitFor(() => expect(Object.keys(answers)).toHaveLength(3))
+    await waitFor(() => expect(pressedFirst.isConnected).toBe(false))
+    const answerFirst = answers['line-up']!
+    delete answers['line-up']
+    answerFirst(HttpResponse.error())
+    await waitFor(() => expect(retryInLineUp().disabled).toBe(false))
+    await userEvent.click(retryInLineUp())
+    await waitFor(() => expect(answers['line-up']).toBeDefined())
+    answers['sections']!(HttpResponse.json([]))
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/sections'] })).toBe(0))
+    answers['gatherings']!(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+    answers['line-up']!(HttpResponse.json([]))
+    await waitFor(() => expect(focusedHeading()).toBe('H2 Line-up (0)'))
+  })
+
+  it('leaves the focus alone on another project when the organizer left the page during a retry', async () => {
+    signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
+    server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    const { router } = renderApp('/projects/7')
+    await screen.findByRole('button', { name: 'Try again' })
+    const answers: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/:id/line-up', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    await userEvent.click(retryInLineUp())
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await act(() => router.navigate({ to: '/gatherings' }))
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Passion' })
+    await waitFor(() => expect(answers).toHaveLength(2))
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    act(() => heading.blur())
+    answers.forEach((answer) => answer(HttpResponse.error()))
+    await screen.findByRole('button', { name: 'Try again' })
+    await act(resultRendered)
+    expect(document.activeElement).toBe(document.body)
+  })
 })
 
 describe('action "Invite members" of a project', () => {
