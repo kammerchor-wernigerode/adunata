@@ -7,7 +7,8 @@ An organizer who jumps through the browser history while an invitation is being 
 ## What Changes
 
 - A send that still runs stays known to the invitation page after a jump to another page and back. "Send {count} invitations" stays disabled in the step "Check" of that gathering or project until the send has ended, and no second request goes out.
-- A send that fails shows its alert in the step "Check" with the same ticks, also when the organizer was on another page when the server answered.
+- A send that fails shows its alert in the step "Check" with the same ticks, also when the organizer was on another page when the server answered or changed the ticks while the send ran.
+- After a successful send to a gathering, its members count as invited at once, before the list of invitations has loaded again.
 - The step "Check" stays on display with its heading, its list and its alert while the next page loads, also after a successful send. Its buttons are disabled during that time, so nobody can send or go on from a page that is being left.
 - A change of the ticks drops the alert about a failed send on the page of a gathering too, as it does on the page of a project today.
 

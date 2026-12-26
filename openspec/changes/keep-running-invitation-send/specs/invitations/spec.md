@@ -21,8 +21,15 @@ While a send of invitations to a gathering or a project runs, the step "Check" o
 - **WHEN** an organizer jumps away and back during a send and the server then answers with status 201 for one member
 - **THEN** the page of the project or the overview of the gathering opens with "One member invited.", in German "Ein Mitglied eingeladen."
 
+### Requirement: Members just invited to a gathering
+The invitation to a gathering SHALL treat the members of a successful send as invited, also while the list of invitations still loads again.
+
+#### Scenario: Return after a send while the invitations load again
+- **WHEN** a send to a gathering has succeeded and the organizer goes back in the history to the step "Check" while the list of invitations still loads again
+- **THEN** the page shows the step "Choice" with the invited member without a check box, and no "Send invitation"
+
 ### Requirement: Failed send of an invitation after a jump
-When a send of invitations fails, the step "Check" of the invitation to that gathering or project SHALL show the error alert "The invitations were not sent. Try again." and "Send {count} invitations" enabled while its ticks are those of the failed send, also when another page was open at the moment the server answered. The alert SHALL be gone once the organizer has changed the ticks or started another send for that gathering or project. A reload MAY drop it.
+When a send of invitations fails, the step "Check" of the invitation to that gathering or project SHALL show the error alert "The invitations were not sent. Try again." and "Send {count} invitations" enabled while its ticks are those of the failed send or those that the organizer changed them to while it ran, also when another page was open at the moment the server answered.
 
 #### Scenario: Failure after coming back
 - **WHEN** an organizer jumps from the step "Check" to another invitation and back during a send and the server then answers with status 500
@@ -31,6 +38,13 @@ When a send of invitations fails, the step "Check" of the invitation to that gat
 #### Scenario: Failure while another page is open
 - **WHEN** an organizer jumps from the step "Check" to another invitation during a send, the server answers with status 500 and the organizer then jumps back
 - **THEN** the other invitation shows no alert, and the step "Check" of the first one shows "The invitations were not sent. Try again." and "Send invitation" enabled
+
+#### Scenario: Changed ticks during a send that fails
+- **WHEN** an organizer goes back with the browser during a send to a gathering or a project, ticks one more member and presses "Continue", and the server then answers with status 500
+- **THEN** the step "Check" shows "The invitations were not sent. Try again." and the button to send enabled
+
+### Requirement: End of the alert about a failed send
+The alert about a failed send of invitations SHALL be gone once the organizer has changed the ticks after the failure or started another send for that gathering or project. A reload MAY drop it.
 
 #### Scenario: Changed ticks after a failure
 - **WHEN** sending the invitation to a gathering or a project fails and the organizer presses "Back to the choice", removes a tick, sets it again and presses "Continue"
@@ -70,6 +84,10 @@ The steps "Choice" and "Check" of an invitation SHALL show only the ticks, the s
 #### Scenario: Jump to the step "Choice" of another invitation
 - **WHEN** an organizer jumps in the history from the step "Choice" or "Check" of the invitation to one gathering or project to the step "Choice" of the invitation to another one, whose page is still loading
 - **THEN** no check box and no button "Continue" shows until the other page has loaded, and the step "Choice" then shows the ticks of the other invitation
+
+#### Scenario: Leaving the entry of a sent invitation to a gathering
+- **WHEN** an organizer goes back in the history to the step "Check" of an invitation to a gathering whose members are all invited, so that the step "Choice" shows, and opens another page that is still loading
+- **THEN** neither the heading "Check the invitation" nor the names of the invited members show until the other page shows
 
 #### Scenario: Failed send and a jump to another invitation
 - **WHEN** sending the invitation to a gathering fails and the organizer jumps in the history to the step "Check" of the invitation to another gathering

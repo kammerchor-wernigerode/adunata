@@ -26,7 +26,7 @@ See proposal.md for the motivation.
 
 ### Keep the sends in a module outside of the pages
 
-A new module in `client/src/components/invite/` keeps at most one send per gathering or project, with the ticks it was started with and its state. The states are running, answered with success while the next page opens, and failed. A successful send removes its entry at the end. A hook reads the entry with `useSyncExternalStore`, as `-sentInvitations.ts` does. The key names the kind and the id, because a gathering and a project can have the same id.
+A new module in `client/src/components/invite/` keeps at most one send per gathering or project, with its ticks and its state. The states are running, answered with success while the next page opens, and failed. A successful send removes its entry at the end. A hook reads the entry with `useSyncExternalStore`, as `-sentInvitations.ts` does. The key names the kind and the id, because a gathering and a project can have the same id.
 
 Both pages take `pending` and `failed` from there. They still run the request through `useSubmission`, which returns the focus to the button and checks the session after a failure. A press while a send of the same gathering or project runs returns before `submit` and leaves the state alone. That check reads the module and not the rendered state, so two presses in a row send once.
 
@@ -41,13 +41,15 @@ The button is disabled for every step "Check" of the gathering or project whose 
 
 ### Show a failure only with the ticks of the failed send
 
-The alert shows while the ticks of the page equal those of the failed send, regardless of their order. A change of the ticks by the organizer removes a failed entry, also when the same ticks come back. This replaces the `reset` that the page of a project calls today, and the page of a gathering gains the same behavior. A selection begun anew starts without ticks and shows no old alert. Only one from "Invite again" with the ticks of the failed send shows it, and those members are still without a mail.
+The alert shows while the ticks of the page equal those of the failed send, regardless of their order. An organizer can go back with the browser and change the ticks while the send still runs. The entry then takes the changed ticks along with those it was started with, so the alert shows with either of them once the send has failed. Otherwise the organizer would not learn that the first selection was not sent. A change of the ticks after the failure removes the failed entry, also when the same ticks come back. This replaces the `reset` that the page of a project calls today, and the page of a gathering gains the same behavior. A selection begun anew starts without ticks and shows no old alert. Only one from "Invite again" with the ticks of the failed send shows it, and those members are still without a mail.
 
 Tying the failure to the entry of the history was the alternative. An organizer who went back to the step "Choice" during the send and pressed "Continue" again gets a new entry and would never see the failure.
 
 ### End the send before the lists load again
 
-The send ends once the next page has opened and, for a project, once `recordSent` has marked the entries of the invitation as sent. The queries are marked stale after that without waiting for them. Today the page waits, which harms nobody because the state dies with the page. With shared state, a slow list would keep "Send" disabled for the next invitation.
+The send ends once the next page has opened and, for a project, once `recordSent` has marked the entries of the invitation as sent. The queries are marked stale at that moment without waiting for them. Today the page waits, which harms nobody because the state dies with the page. With shared state, a slow list would keep "Send" disabled for the next invitation.
+
+The page of a gathering tells from the list of invitations who is invited already. Until that list has loaded again, it would offer the members just invited a second time. So the page adds them to the cached list before the send ends. The added entries carry only what the client knows, and the answer of the server replaces them. The page of a project needs nothing like it, because it offers asked members again on purpose.
 
 ### Keep the last own step on display
 
@@ -55,7 +57,7 @@ The send ends once the next page has opened and, for a project, once `recordSent
 
 The ticks shown never come from the location of another page, so the protection against inviting the wrong members stays. On the page of a project, the flag of a sent invitation belongs to the entry of the location as well, so it counts only while the page is the current one.
 
-The page of a gathering leaves out members who are invited already. The list of invitations can load again while the next page still loads, and it then holds the members just invited. So a page that is being left names every ticked active member.
+The page of a gathering leaves out members who are invited already. The list of invitations can load again while the next page still loads, and it then holds the members just invited. So the page also remembers the list of invitations it used last while it was not being left, and uses that one while it is being left. The step "Check" then keeps exactly its members, and a step "Choice" whose ticks name only invited members does not turn into the step "Check".
 
 ### Hold the step during the way back after a send to a project
 
