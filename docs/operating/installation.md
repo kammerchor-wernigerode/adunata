@@ -263,7 +263,7 @@ The binary runs the server with `adunata serve`, which the image, the example un
 
 An operator who lost access to every organizer mailbox makes another member an organizer with `adunata grant-organizer`. The command connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that the server of the same release has started against, because only `serve` migrates the database. Otherwise it changes nothing and exits with status 65.
 
-The command needs the settings and the passwords of the service. The calls below pass them for each way of installing. Replace the address and both names. If the service names its [configuration file](configuration.md#configuration-file) with `--config`, add the same option to the command.
+The command needs the settings and the passwords of the service. The calls below pass them for each way of installing. Replace the address and both names. Put a name with a space or an apostrophe in double quotes, such as `"O'Brien"`. If the service names its [configuration file](configuration.md#configuration-file) with `--config`, add the same option to the command.
 
 On NixOS, run this block in Bash as root while the service runs. It takes the settings, the passwords and the configuration file from the running service. If the service is down, use [the block that works without it](#change-a-setting-while-the-server-is-down).
 
@@ -300,7 +300,7 @@ systemd-run --quiet --pipe --wait --collect --unit=adunata-command \
   /usr/local/bin/adunata grant-organizer organizer@example.org Ada Lovelace
 ```
 
-It starts a unit of its own with the settings and passwords of the example unit. It does not see changes from `systemctl edit`. Add a variable from there as another `--setenv=<name>=<value>` before the path of the binary. The paths under `/run/credentials/` hold the name of the unit, so change them too if you change `--unit`.
+It starts a unit of its own with the settings and passwords of the example unit. It does not see changes from `systemctl edit`. Add a variable from there as another `--setenv=<name>=<value>` before the path of the binary. Repeat any other line that the command needs, such as `LoadCredential=`, with `--property=`. Where a variable holds `%d`, write `/run/credentials/adunata-command.service` instead. systemd replaces variables in the arguments of the command, so write a `$` in a name or a value as `$$` and put the argument in single quotes. The paths under `/run/credentials/` hold the name of the unit, so change them too if you change `--unit`.
 
 ### Read and change settings
 
@@ -339,7 +339,7 @@ The command prints the values to standard output. Its log goes to standard error
 
 #### Change a setting while the server is down
 
-An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The calls for NixOS and `docker compose exec` need a running service. The calls below work without one. They remove the value of `retention.comment-days`.
+An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The blocks for NixOS that read `/proc` and the calls with `docker compose exec` need a running service. The calls below work without one, on NixOS too. They remove the value of `retention.comment-days`.
 
 In a container, start a second container of the same service for the command and then the service:
 
@@ -374,7 +374,7 @@ rm /run/systemd/system/adunata.service.d/repair.conf
 systemctl daemon-reload
 ```
 
-The output of the command goes to the log, which `journalctl -u adunata` shows. The block takes other commands too. Put `grant-organizer organizer@example.org Ada Lovelace` in place of `config --unset retention.comment-days` to make a member an organizer, or `config --list` to print the settings. Put a name or a value of several words in single quotes.
+The output of the command goes to the log, which `journalctl -u adunata` shows. The block takes other commands too. Put `grant-organizer organizer@example.org Ada Lovelace` in place of `config --unset retention.comment-days` to make a member an organizer, or `config --list` to print the settings. Put a name or a value of several words in single quotes. Bash and systemd both read this line, so the block takes no name and no value that contains a quote, `$`, `%`, `!`, a backtick or a backslash. For such a name or value, start the service first, with the block above if a setting stops it, and then use the block for [`grant-organizer`](#recover-organizer-access) or [`config`](#read-and-change-settings) on the running service.
 
 ### Check readiness
 
