@@ -35,12 +35,28 @@ function resourcesOfStyles(text) {
   return [...addresses, ...imageSets].map((match) => match[1])
 }
 
+function stylesOf(page) {
+  const html = read(page)
+  const linked = [...html.matchAll(/<link[^>]*\srel="stylesheet"[^>]*>/g)].map(([tag]) => read(tag.match(/\shref="\/([^"]*)"/)[1]))
+  const inline = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1])
+  return [...linked, ...inline].join('\n')
+}
+
 function locations(sitemap) {
   return [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1])
 }
 
 function isForeign(address) {
   return /^(?:https?:)?\/\//i.test(address) && new URL(address, origin).origin !== origin
+}
+
+for (const page of ['index.html', '404.html']) {
+  test(`the ground of ${page} covers the salmon that fills the strip below the foot on iOS`, () => {
+    const rules = [...stylesOf(page).matchAll(/(?<![\w-])body\s*\{([^}]*)\}/g)].map((match) => match[1]).join(';')
+    assert.match(rules, /background-image:\s*linear-gradient/)
+    assert.match(rules, /animation-timeline:\s*scroll\(/)
+    assert.doesNotMatch(rules, /(?:^|[;\s])(?:background|animation):/)
+  })
 }
 
 for (const page of pages) {
