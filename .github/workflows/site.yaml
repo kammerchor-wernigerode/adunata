@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: site-${{ github.ref }}
+  group: site-${{ github.event.workflow_run.event == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -21,6 +21,7 @@ permissions:
 jobs:
   build:
     name: Build and test pages
+    if: github.event.workflow_run.event != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     defaults:
       run:
