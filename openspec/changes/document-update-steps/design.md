@@ -6,6 +6,7 @@ See proposal.md for the motivation. These facts shape the steps:
 
 - The archives have the same file name in every release, such as `adunata-x86_64-linux.tar.gz`. An older archive and its `SHA256SUMS` in the same directory still pass the check.
 - The flake input in the guide is `github:kammerchor-wernigerode/adunata` without a ref, so it follows `main`. Releases have tags such as `v0.2.0`.
+- `main` may hold a migration that the newest release lacks. A release without it exits with status 65 against a database that `main` has migrated.
 - The Compose example uses the tag `latest`, while the guide recommends running a verified digest.
 - `docs/operating/backup.md`, `docs/maintenance/releases.md` and the table of statuses link to `#updates`. Other links point to `#nixos`, `#container` and `#release-binary`.
 
@@ -37,9 +38,9 @@ None of these decisions is about the architecture. They shape a guide for operat
     ```
 
 3. **The download goes into an empty directory.** Otherwise a download tool may store the new archive under another name, and the check and `tar` then take the old one.
-4. **The guide names what the unit replaces.** Changes from `systemctl edit` stay, because they live in `/etc/systemd/system/adunata.service.d`. Changes made in the unit file itself are lost, so the operator moves them to `systemctl edit` first.
-5. **NixOS uses `nix flake update adunata` and `nixos-rebuild switch --flake .#server`.** The name `server` is the one in the example of the guide. The text says that the input follows `main` and that a tag in its URL, such as `github:kammerchor-wernigerode/adunata/v0.2.0`, selects a release. With a tag, the operator changes the URL before the two commands. The example of the installation stays as it is, because the issue asks only for the update.
-6. **The container uses `docker compose pull adunata` and `docker compose up --detach adunata`.** Naming the service leaves the image of PostgreSQL alone. With `latest` the two commands are enough. With a version tag or a digest the operator first changes `image`, and the steps link to the verification under Container for the digest.
+4. **The guide names what the unit replaces.** Drop-ins that `systemctl edit` writes without `--full` stay, because they live in `/etc/systemd/system/adunata.service.d`. Changes made in the unit file itself are lost, also those made with `systemctl edit --full`, so the operator moves them to a drop-in first. The guide says so before the commands, because someone who runs the block as it appears reads a later warning too late.
+5. **NixOS uses `nix flake update adunata` and `nixos-rebuild switch --flake .#server`.** The name `server` is the one in the example of the guide. The text says that the input follows `main` and that a tag in its URL, such as `github:kammerchor-wernigerode/adunata/v0.2.0`, selects a release. With a tag, the operator changes the URL before the two commands. An operator whose input followed `main` selects only a release that contains the running commit, because an older one may not start on the migrated database. The example of the installation stays as it is, because the issue asks only for the update.
+6. **The container uses `docker compose pull adunata` and `docker compose up --detach adunata`.** Naming the service leaves the image of PostgreSQL alone. With `latest` the two commands are enough. With a version tag or a digest the operator first changes `image`, and the steps link to the verification under Container for the digest. A change from `nightly` or a `sha-<commit>` tag to a release has the same condition as the change from `main` on NixOS. One sentence covers a container without Compose, because its options differ for each operator and no command fits them all.
 
 ## Risks / Trade-offs
 
