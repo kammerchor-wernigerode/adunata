@@ -255,7 +255,7 @@ pkgs.testers.runNixOSTest {
 
     def assert_start_stops_with_65(machine):
         machine.execute("systemctl restart adunata.service")
-        machine.wait_until_succeeds("systemctl is-failed adunata.service", timeout=60)
+        machine.wait_until_succeeds("systemctl is-failed adunata.service || nc -z 127.0.0.1 8080", timeout=60)
         machine.succeed("systemctl show adunata.service --property=ExecMainStatus | grep -x ExecMainStatus=65")
 
     def assert_serves_adunata(machine):
@@ -550,7 +550,7 @@ pkgs.testers.runNixOSTest {
         container.succeed("cd /etc/adunata && docker compose stop")
         assert_grants_role(container, grant_while_down)
         store_invalid_comment_days(container)
-        status, output = container.execute("cd /etc/adunata && docker compose run --rm adunata < /dev/null 2>&1")
+        status, output = container.execute("cd /etc/adunata && timeout 60 docker compose run --rm adunata < /dev/null 2>&1")
         assert status == 65, output
         run_block(container, guide_block("Change a setting while the server is down", "docker compose run"))
         container.wait_for_open_port(8080)
