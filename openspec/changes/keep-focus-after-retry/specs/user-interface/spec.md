@@ -45,11 +45,15 @@ When a part leaves the page after a successful "Try again", in German "Erneut ve
 - **THEN** the section "Asked" is gone and the main heading with the name of the project has the focus
 
 ### Requirement: Limits of the focus after a retry of a part
-The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page. When the retry fails again, "Try again" SHALL have the focus, as "Focus after a failed request" describes.
+The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page. While a "Try again" that was pressed later still loads, the focus SHALL wait for the result of that one. When the retry fails again, "Try again" SHALL have the focus, as "Focus after a failed request" describes.
 
 #### Scenario: Focus moved during the load
 - **WHEN** an organizer presses "Try again" in the form of a section, moves the focus to "Save", in German "Speichern", while the members load and the load succeeds
 - **THEN** the list "Members", in German "Mitglieder", shows and "Save" still has the focus
+
+#### Scenario: Another part retried afterwards
+- **WHEN** the gatherings and the line-up of a project fail to load, an organizer presses "Try again" in the section "Gatherings" and then in the section "Line-up", in German "Mitwirkende", and the gatherings load before the line-up does
+- **THEN** the focus moves to the heading "Line-up ({count})", in German "Mitwirkende ({count})", once the line-up has loaded, and not to the heading "Gatherings" before
 
 #### Scenario: Retry fails again
 - **WHEN** the list of members fails to load, an organizer presses "Try again" and the load fails again

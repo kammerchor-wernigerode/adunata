@@ -39,6 +39,12 @@ Making the heading of `ProjectAsked` one stable element was the alternative. It 
 
 No record, for the same reason as above.
 
+### The focus waits for the part retried last
+
+A pressed "Try again" is disabled while it loads, so the focus rests on the body. When someone retries two parts of the page of a project and the first one loads, its heading would take the focus from there. The part retried last could then neither move the focus to its heading nor back to its "Try again". `useRetry` already remembers which "Try again" was pressed last and which ones still load. `LoadFailed` asks it through a function and leaves the focus alone while a later retry loads.
+
+No record, for the same reason as above.
+
 ### The main heading is the fallback
 
 When no element with the id exists after the render, `LoadFailed` focuses `main h1`, the selector that the invite page of a project uses already. Only the section "Asked" leaves the page this way today. The check that the focus rests on "Try again" or on the body applies to the fallback too.
