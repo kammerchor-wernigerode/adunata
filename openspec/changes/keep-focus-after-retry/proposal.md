@@ -9,7 +9,7 @@ Someone who works with a keyboard or a screen reader presses "Try again", in Ger
 - After a successful "Try again" in the alert of a part of a page, the focus moves to the heading of that part. A part without a heading of its own uses the main heading of the page.
 - This holds for the list of sections, the form of a section, the question about the deletion of a section, the invite pages of a project and of a gathering, the asked members, gatherings and line-up of a project, the list of members and the list of gatherings.
 - When the part has nothing to show after the retry and its heading is gone, the main heading takes the focus.
-- Someone who moved the focus elsewhere during the load keeps it there. Someone who retries two parts gets the focus at the part retried last, also when the other one fails again first. A retry that fails again keeps the focus on "Try again".
+- Someone who moved the focus elsewhere during the load keeps it there. Someone who retries two parts gets the focus at the part retried last, also when the other one fails again first. A retry never moves the focus to "Try again" of a part it did not load or of a page opened meanwhile. A retry that fails again keeps the focus on "Try again".
 - The build fails for a use of the alert that names no heading.
 
 ## Capabilities
@@ -20,7 +20,8 @@ None.
 
 ### Modified Capabilities
 
-- `user-interface`: gains requirements for the focus after a successful retry of a part of a page.
+- `user-interface`: gains requirements for the focus after a retry of a part of a page.
+- `instance-settings`: its focus rule after a repeated load refers to the general one and names only the headings. The behavior stays the same.
 
 ## Impact
 

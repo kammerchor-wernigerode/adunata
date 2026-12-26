@@ -45,7 +45,7 @@ When a part leaves the page after a successful "Try again", in German "Erneut ve
 - **THEN** the section "Asked" is gone and the main heading with the name of the project has the focus
 
 ### Requirement: Limits of the focus after a retry of a part
-The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page. When the retry fails again, "Try again" SHALL have the focus, as "Focus after a failed request" describes. When that "Try again" has left the page, the one of the alert that appeared last SHALL have it.
+The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page. When the retry fails again, "Try again" SHALL have the focus, as "Focus after a failed request" describes. When that "Try again" has left the page, the one of the first alert that this retry made appear SHALL have it, and never the one of a part that had failed before. When the person has left the page during the retry, its result SHALL not move the focus.
 
 #### Scenario: Focus moved during the load
 - **WHEN** an organizer presses "Try again" in the form of a section, moves the focus to "Save", in German "Speichern", while the members load and the load succeeds
@@ -59,8 +59,16 @@ The focus SHALL move to the heading only while it is still on "Try again", in Ge
 - **WHEN** the line-up and the asked members of a project fail to load, an organizer presses "Try again" in the section "Line-up" and only the asked members fail again
 - **THEN** "Try again" in the section "Asked", in German "Angefragt", has the focus
 
+#### Scenario: Gatherings fail again beside the asked members
+- **WHEN** the gatherings, the line-up and the asked members of a project fail to load, an organizer presses "Try again" in the section "Gatherings", in German "Treffen", and then in the section "Line-up", in German "Mitwirkende", the line-up loads, the gatherings fail again and then the asked members fail again
+- **THEN** "Try again" in the section "Asked" has the focus and the one in the section "Gatherings" does not
+
+#### Scenario: Page left during the retry
+- **WHEN** an organizer presses "Try again" in the section "Line-up" of a project, opens another project while the line-up loads, the focus is on the body of the page and the line-up of the other project fails to load
+- **THEN** the focus stays on the body of the page and "Try again" of the other project does not have it
+
 ### Requirement: Focus after retries of several parts
-While a "Try again", in German "Erneut versuchen", that was pressed later still loads, the focus SHALL wait for the result of that one, whether the earlier retry succeeds or fails.
+While a "Try again", in German "Erneut versuchen", that was pressed later still loads, the focus SHALL wait for the result of that one, whether the earlier retry succeeds or fails. An earlier retry of the same part SHALL not end that wait.
 
 #### Scenario: Another part retried afterwards
 - **WHEN** the gatherings and the line-up of a project fail to load, an organizer presses "Try again" in the section "Gatherings" and then in the section "Line-up", in German "Mitwirkende", and the gatherings load before the line-up does
@@ -69,3 +77,7 @@ While a "Try again", in German "Erneut versuchen", that was pressed later still 
 #### Scenario: Earlier retry fails while a later one loads
 - **WHEN** the gatherings and the line-up of a project fail to load, an organizer presses "Try again" in the section "Gatherings" and then in the section "Line-up", and the gatherings fail again before the line-up has an answer, once with status 500 and once without any answer
 - **THEN** the focus stays off "Try again" in the section "Gatherings" while the line-up loads, moves to the heading "Line-up ({count})" when the line-up loads and to "Try again" in the section "Line-up" when it fails again
+
+#### Scenario: Part retried twice
+- **WHEN** the gatherings and the line-up of a project fail to load, an organizer presses "Try again" in the section "Gatherings" and then in the section "Line-up", the alert of the line-up appears anew while the sections still load, the organizer presses its "Try again" too, the first retry of the line-up ends and the gatherings fail again
+- **THEN** the focus stays off "Try again" in the section "Gatherings" and moves to the heading "Line-up ({count})" once the line-up has loaded

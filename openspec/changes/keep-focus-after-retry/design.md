@@ -19,7 +19,7 @@ TanStack Query tells its observers about a result in a later task than the one t
 
 **Non-Goals:**
 
-- The page "The page is not loading right now", in German "Die Seite lädt gerade nicht", of `RouteError` keeps its behavior.
+- The page "The page is not loading right now", in German "Die Seite lädt gerade nicht", of `RouteError` keeps its behavior. That includes the focus on "Try again" of a part that fails while the rest of the page loads.
 - `useFocusAfterSave` keeps its behavior, and so does `useSubmission` for every control other than "Try again".
 - No layout, text or style changes.
 
@@ -45,7 +45,13 @@ A pressed "Try again" is disabled while it loads, so the focus rests on the body
 
 A failure of the earlier retry follows the same rule. It has two ways to take the focus. After an answer with an error status the alert stays, and `useSubmission` returns the focus to its button. `useRetry` therefore passes it a condition that is false while a later retry loads. After a request without any answer the alert leaves the page during the load and a new one appears. That one takes the focus only when no retry pressed last still loads.
 
-The new alert of a part has the same id for its button as the one before, derived from `focusAfterwards`. So `useRetry` recognizes the "Try again" pressed last after its alert has appeared anew. Once a retry has failed and the result has rendered, `useRetry` checks the focus again, because the alert can appear before its retry is over. When the pressed button is gone, the "Try again" that appeared last takes the focus. That is the one in the section "Asked" after a retry of the line-up in which only the asked members failed.
+The new alert of a part has the same id for its button as the one before, derived from `focusAfterwards`. So `useRetry` recognizes the "Try again" pressed last after its alert has appeared anew. Once a retry is over and the result has rendered, `useRetry` checks the focus again, because an alert can appear before the retry is over. The check also follows a successful retry, because a retry of `RouteError` succeeds when the page loads while one of its parts fails.
+
+Each press is a run of its own, which remembers three things. They keep the focus from a "Try again" that has nothing to do with the retry.
+
+- Its identity. An alert that appears anew has an enabled button, so the same part can have two runs at once. The end of the first one leaves the second one running.
+- The alerts that stood on the page or still loaded at the press. When the pressed button is gone, only an alert that is not among them takes the focus. That is the one in the section "Asked" after a retry of the line-up in which only the asked members failed, also when the gatherings fail again beside it.
+- The path of the page. On another path the run is forgotten. The id of the button of the line-up is the same for every project, so the id alone cannot tell two projects apart.
 
 No record, for the same reason as above.
 
@@ -78,9 +84,14 @@ The list "Members" of the form of a section has a legend, but it is no heading a
 
 Section 8, `docs/arc42/08-cross-cutting-concepts.md`, names the rule in its accessibility table only for the page "Settings" and the forms of a table of settings. It then describes the rule for every part of a page, with the main heading for a part without a heading or one that has left the page. No other section changes.
 
+### Rule of the page "Settings"
+
+The capability `instance-settings` has a focus rule of its own for the page "Settings" and the forms of a table. The general rule now has its home in `user-interface`. The requirement in `instance-settings` refers to it and keeps only which heading takes the focus on these pages. Their behavior does not change.
+
 ## Risks / Trade-offs
 
 - [The wait relies on the order in which the query library runs its callbacks] → `notifyManager` is public API, and the tests of the section "Asked" fail on an assertion when the order changes.
 - [An id that matches no element moves the focus to the main heading without an error] → The focus is never lost, and each place has a test for its heading.
 - [The retry of the line-up also loads asked members that failed. When only they fail again, the line-up shows but the retry counts as failed] → The focus goes to the "Try again" that appears in the section "Asked", once the retry is over.
+- [A retry pressed later that never gets an answer holds back the focus of an earlier one that has loaded] → Accepted. The focus belongs to the part the person asked for last, and a single retry without an answer waits in the same way. A time limit would move the focus at a moment nobody expects.
 - [Two alerts with the same `focusAfterwards` on one page would share the id of their button] → Each alert names the heading of its own part, and no page shows two alerts for one heading.
