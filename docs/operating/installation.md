@@ -8,7 +8,7 @@ There are three supported ways to install Adunata. The image and the release bin
 
 ## NixOS
 
-Add Adunata to the inputs of your system flake and import its module. Replace `v0.1.0` with the tag of the newest release from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases):
+Add Adunata to the inputs of your system flake and import its module. Replace `v0.1.0` with the tag of the newest release from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases). This way of installing needs a release, so it does not work while the list is empty:
 
 ```nix
 {
@@ -234,7 +234,7 @@ adunata.example.org {
 }
 ```
 
-Caddy gets the certificate and redirects HTTP to HTTPS by itself. On NixOS, enable `services.caddy` and put the two inner lines into `services.caddy.virtualHosts."adunata.example.org".extraConfig`.
+Caddy gets the certificate and redirects HTTP to HTTPS by itself. For the certificate and for the clients, the ports 80 and 443 have to be reachable from outside. On NixOS, enable `services.caddy`, put the two inner lines into `services.caddy.virtualHosts."adunata.example.org".extraConfig` and open the firewall with `networking.firewall.allowedTCPPorts = [ 80 443 ];`.
 
 Adunata does not set `Strict-Transport-Security`, so the proxy has to. With the value above, a browser that has opened the instance refuses plain HTTP for this host for a year.
 
