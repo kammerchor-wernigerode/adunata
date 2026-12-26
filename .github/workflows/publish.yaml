@@ -127,26 +127,26 @@ jobs:
         with:
           subject-checksums: ${{ runner.temp }}/subjects.sha256
       - name: SBOM of the archive for x86_64
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         if: steps.need.outputs.publish == 'true'
         with:
           subject-path: ${{ runner.temp }}/artifacts/release-x86_64-linux/adunata-x86_64-linux.tar.gz
           sbom-path: ${{ runner.temp }}/artifacts/release-x86_64-linux/adunata-x86_64-linux.cdx.json
       - name: SBOM of the archive for aarch64
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         if: steps.need.outputs.publish == 'true'
         with:
           subject-path: ${{ runner.temp }}/artifacts/release-aarch64-linux/adunata-aarch64-linux.tar.gz
           sbom-path: ${{ runner.temp }}/artifacts/release-aarch64-linux/adunata-aarch64-linux.cdx.json
       - name: SBOM of the image for amd64
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         if: steps.need.outputs.publish == 'true'
         with:
           subject-name: ${{ steps.need.outputs.image }}
           subject-digest: ${{ steps.digests.outputs.amd64 }}
           sbom-path: ${{ runner.temp }}/artifacts/image-x86_64-linux/image-x86_64-linux.cdx.json
       - name: SBOM of the image for arm64
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         if: steps.need.outputs.publish == 'true'
         with:
           subject-name: ${{ steps.need.outputs.image }}
