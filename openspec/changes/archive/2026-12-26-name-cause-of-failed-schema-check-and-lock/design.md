@@ -49,7 +49,7 @@ Both errors are reproducible in PostgreSQL 17 without a role or a setting that o
 
 ### Documentation
 
-- Affected section of arc42: [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) in section 8. It gains the distinction between a failed connection, a failed check and a lock that was not taken.
+- Affected section of arc42: [Persistence and migrations](../../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) in section 8. It gains the distinction between a failed connection, a failed check and a lock that was not taken.
 - No decision needs a record, because this section holds the subject of all of them and none changes an existing record.
 - `docs/operating/installation.md` stays as it is. Its table of statuses already covers a missing privilege with 1 and data that does not fit with 65. Its section on updates already says that `lock_timeout` ends the wait and names neither message.
 

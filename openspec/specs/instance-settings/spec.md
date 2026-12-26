@@ -252,7 +252,7 @@ Sections and settings SHALL fail to load separately. When both fail, the alert f
 - **THEN** the page shows the row "Sections", the heading "Details and rules" with the alert and no heading "Server"
 
 ### Requirement: Focus after a repeated load of the settings
-When "Try again" succeeds on the page "Settings" or on the form of a table, the focus SHALL move to a heading. It SHALL be the main heading, "Lists of the ensemble" when only the sections had failed, or "Details and rules" when only the settings had failed. When it fails again, "Try again" SHALL keep the focus. When both had failed and only one loads, the "Try again" that remains SHALL have the focus.
+On the page "Settings" and on the form of a table, the focus after "Try again", in German "Erneut versuchen", SHALL follow the requirements on the focus after a retry of a part in the capability `user-interface`. The heading that takes the focus SHALL be "Lists of the ensemble" when only the sections had failed, "Details and rules" when only the settings of the page had failed and the main heading otherwise.
 
 #### Scenario: Settings load on the second try
 - **WHEN** only the settings failed to load and an organizer presses "Try again" and they load
