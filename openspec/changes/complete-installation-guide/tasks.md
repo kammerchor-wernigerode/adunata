@@ -28,7 +28,7 @@ Run the VM test with `nix build .#vmChecks.nixos --print-build-logs`, as the con
 
 ## 6. Connection to PostgreSQL
 
-- [ ] 6.1 Add the sentences about connection poolers to the start of the guide. Update the row "PostgreSQL" in `docs/arc42/07-deployment-view.md` and the paragraph about the lock in `docs/arc42/08-cross-cutting-concepts.md`. Verify that the guide names the modes that do not work, the reason and that no pooler is tested.
+- [x] 6.1 Add the sentences about connection poolers to the start of the guide. Update the row "PostgreSQL" in `docs/arc42/07-deployment-view.md` and the paragraph about the lock in `docs/arc42/08-cross-cutting-concepts.md`. Verify that the guide names the modes that do not work, the reason and that no pooler is tested.
 
 ## 7. Integration
 
