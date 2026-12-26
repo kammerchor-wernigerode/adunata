@@ -56,6 +56,7 @@ jobs:
           code=false
           site=false
           if grep --quiet --extended-regexp '^"?(site/|docs/operating/|client/scripts/check-licenses\.mjs$|server/deny\.toml$|\.github/workflows/(ci|site)\.yaml$)' <<< "$changed"; then site=true; fi
+          if grep --quiet --extended-regexp '^"?docs/operating/installation\.md$' <<< "$changed"; then code=true; fi
           if grep --invert-match --quiet --extended-regexp '^"?(site/|openspec/|factory/|\.claude/|\.agents/|docs/|\.idea/|AGENTS\.md$|CLAUDE\.md$|README\.md$|CONTRIBUTING\.md$|\.coderabbit\.yaml$|\.worktreeinclude$)' <<< "$changed"; then code=true; fi
           result "$code" "$site"
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
