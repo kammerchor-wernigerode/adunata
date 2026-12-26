@@ -10,7 +10,7 @@ A push to `main` saves the Nix store in the cache of GitHub. Every run starts fr
 
 A draft pull request builds only `x86_64` without image and VM test and skips `e2e`.
 
-The job `changes` runs first. If a pull request or a push changes only files that no build and no test of server or client reads, it runs only the checks that read them, and the jobs `build` and `e2e` skip. The job lists these paths: the product site in `site/`, the OpenSpec artifacts, the software factory, the files of coding agents and of the IDE, `.coderabbit.yaml`, `.worktreeinclude`, `README.md`, `CONTRIBUTING.md` and the documentation in `docs/` except the [installation guide](../operating/installation.md). The VM test runs commands from that guide, so a change to the guide alone runs every job. For the listed paths the job runs these checks of the flake.
+The job `changes` runs first. If a pull request or a push changes only files that no build and no test of server or client reads, it runs only the checks that read them, and the jobs `build` and `e2e` skip. The job lists these paths: `.github/` except the workflows `CI` and `publish`, the product site in `site/`, the OpenSpec artifacts, the software factory, the files of coding agents and of the IDE, `.coderabbit.yaml`, `.worktreeinclude`, `README.md`, `CONTRIBUTING.md` and the documentation in `docs/` except the [installation guide](../operating/installation.md). The VM test runs commands from that guide, so a change to the guide alone runs every job. A change to the workflow `publish` alone does too, so its push to `main` builds an image and tries the changed workflow. For the listed paths the job runs these checks of the flake.
 
 |Check|Reads of these paths|
 |-|-|
@@ -18,6 +18,8 @@ The job `changes` runs first. If a pull request or a push changes only files tha
 |`markdownLinks`|Every Markdown file|
 |`structure`|The building block view|
 |`scriptTests`|The building block view, which the tests of `dev/structure.py` copy, and the configuration reference, which `dev/test_nixos_module.py` compares with the NixOS module|
+|`workflows`|Every file in `.github/`|
+|`releaseScripts`|The scripts in `.github/scripts/`|
 |`comments`|Every script, Astro file and Nix file|
 |`nixFormatting`|Every Nix file|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|
