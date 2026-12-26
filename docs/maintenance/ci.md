@@ -1,16 +1,45 @@
 # Continuous integration
 
-The workflows live in [`.github/workflows/`](../../.github/workflows/). The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. The [contributing guide](../../CONTRIBUTING.md#checks-before-a-push) lists the targets of the flake.
+The workflows live in [`.github/workflows/`](../../.github/workflows/). A workflow shows what runs, when and in which order. The workflow `CI` keeps its longer procedures and its decision what runs in [`.github/scripts/`](../../.github/scripts/).
+
+|Workflow|Starts|Result|
+|-|-|-|
+|[`CI`](#workflow-ci)|Pull request, push to `main`|The check `Verdict` and, for server or client, a release archive and an image|
+|[`review`](#workflow-review)|Pull request|Comments of Claude|
+|[`publish`](#workflow-publish)|After `CI` on `main`|The image of the commit and the tag `nightly`|
+|[`release`](releases.md)|Tag `v*`|A release on GitHub, the image of the version and the tag `latest`|
+|[`site`](#workflow-site)|Push to `main` that changes the product site, after `release`|The product site on GitHub Pages|
+|[`client-dependencies`](#workflow-client-dependencies)|Pull request that changes the lock file of the client|The hash of the client dependencies for Dependabot|
+|[`advisories`](#workflow-advisories)|Daily, pull request that changes a lock file|A failure for advisories of crates and for severe ones of npm packages|
+
+The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. The [contributing guide](../../CONTRIBUTING.md#checks-before-a-push) lists the targets of the flake.
 
 ## Workflow `CI`
 
-The workflow `CI` runs its jobs for `x86_64-linux` and `aarch64-linux`, each on a native runner. The job `build` builds the target `integration`, the release binary and the image of its architecture in one call and in one Nix store. It uploads the binary in a release archive and the image as artifacts of the run, each with its SBOM. On `x86_64` the same call runs the check `nixosVmTest`, so the VM test checks the bytes that the job uploads. The arm64 runner has no KVM, so the NixOS module and the example unit stay untested on `aarch64`. The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive and then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
+|Job|Runs|Does|
+|-|-|-|
+|`plan`|Always|Decides from the changed paths which of the other jobs run|
+|`quick-checks`|No build reads the changed files|Checks documentation and configuration|
+|`site`|The product site or its license check reads a changed file|Builds and tests the product site|
+|`build`|A build or a test of server or client reads a changed file|Builds and tests everything up to `integration`, the release archive and the image|
+|`e2e`|After `build`, except on drafts|Tests the release archive in the browser and starts the image|
+|`verdict`|Always, except in a cancelled run of a draft|Fails unless every planned job succeeded|
 
-A push to `main` saves the Nix store in the cache of GitHub. Every run starts from the newest saved store. Before it saves, the action deletes paths without a garbage collector root until the store is below `gc-max-store-size-linux`. The last step of the job `build` therefore registers the results of this repository as garbage collector roots, such as the compiled dependencies, the server and the results of the checks. These results stay even when they alone exceed that size, so watch the sizes that the step prints. A later run builds and tests only what its change affects, and a check whose inputs stayed the same does not run again. The step finds the results by the names of their derivations, so give a new expensive derivation a name that starts with `adunata` or `check-`.
+### Plan
 
-A draft pull request builds only `x86_64` without image and VM test and skips `e2e`.
+[`plan-ci.mjs`](../../.github/scripts/plan-ci.mjs) compares the changed paths with the lists in [`ci-paths.mjs`](../../.github/scripts/ci-paths.mjs). An entry that ends with `/` stands for a folder. A path that no list names starts the full run, so a new folder is never skipped by accident. When the script cannot tell what changed, as on a new branch or a run by hand, `site`, `build` and `e2e` run.
 
-The job `changes` runs first. If a pull request or a push changes only files that no build and no test of server or client reads, it runs only the checks that read them, and the jobs `build` and `e2e` skip. The job lists these paths: `.github/` except the workflows `CI` and `publish`, the product site in `site/`, the OpenSpec artifacts, the software factory, the files of coding agents and of the IDE, `.coderabbit.yaml`, `.worktreeinclude`, `README.md`, `CONTRIBUTING.md` and the documentation in `docs/` except the [installation guide](../operating/installation.md). The VM test runs commands from that guide, so a change to the guide alone runs every job. A change to the workflow `publish` alone does too, so its push to `main` builds an image and tries the changed workflow. For the listed paths the job runs these checks of the flake.
+|List|Holds|
+|-|-|
+|`pathsWithoutBuild`|Files that no build and no test of server or client reads|
+|`exceptionsWithBuild`|Files inside those folders that start the full run anyway|
+|`pathsOfSite`|Files that start the job `site`|
+
+The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). `ci.yaml` and the scripts change the build itself. A change to `publish.yaml` needs an image, so that its push to `main` tries the changed workflow.
+
+### Quick checks
+
+The job `quick-checks` builds the target `quick` of the flake. It groups the checks that read files without a build. The target `integration` contains them too, so the full run needs no job of its own for them.
 
 |Check|Reads of these paths|
 |-|-|
@@ -19,14 +48,34 @@ The job `changes` runs first. If a pull request or a push changes only files tha
 |`structure`|The building block view|
 |`scriptTests`|The building block view, which the tests of `dev/structure.py` copy, and the configuration reference, which `dev/test_nixos_module.py` compares with the NixOS module|
 |`workflows`|Every file in `.github/`|
-|`releaseScripts`|The scripts in `.github/scripts/`|
+|`workflowScripts`|The scripts in `.github/scripts/`|
 |`comments`|Every script, Astro file and Nix file|
 |`nixFormatting`|Every Nix file|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|
 
-The job `site` builds and tests the [product site](../../CONTRIBUTING.md#product-site) without Nix. It checks the licenses of the installed packages and the types, builds the pages and runs the tests that read the built pages. It builds and tests them a second time as they look before the first stable release. It runs after a change to `site/`, `.github/workflows/ci.yaml` or `.github/workflows/site.yaml`. It also runs after a change to `client/scripts/check-licenses.mjs` or `server/deny.toml`, because the license check reads them, after a change to `docs/operating/`, because the site links the guides, and when the job `changes` cannot tell what changed. It runs on drafts too. The workflow `publish` needs a successful run of `CI`, so a failure of `site` on `main` holds back the image of that commit. If the fault was a passing one, run the failed job again within a day, as long as CI keeps the images. A fault in the site needs a fix. A push that fixes only `site/` builds no image, so the next push that changes server or client publishes one. If the failed commit raises the version for a release, the release needs a new commit that raises it again.
+### Build and end-to-end tests
 
-The job `Verdict` needs every other job and fails if one of them failed or was cancelled. It is the only check that the ruleset of `main` requires, so the matrix can change without touching the ruleset. A draft run reports it as `Verdict (draft)`, so its result cannot stand in for the full run of the same commit.
+The jobs `build` and `e2e` run for `x86_64-linux` and `aarch64-linux`, each on a native runner. A draft builds only `x86_64` without image and VM test and skips `e2e`.
+
+The job `build` builds the target `integration`, the release binary and the image of its architecture in one call and in one Nix store. It uploads the binary in a release archive and the image as artifacts of the run, each with its SBOM. On `x86_64` the same call runs the check `nixosVmTest`, so the VM test checks the bytes that the job uploads. The arm64 runner has no KVM, so the NixOS module and the example unit stay untested on `aarch64`.
+
+The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive. It then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
+
+### Cache of the Nix store
+
+A push to `main` saves the Nix store in the cache of GitHub. Every run starts from the newest saved store. A later run builds and tests only what its change affects, and a check whose inputs stayed the same does not run again.
+
+Before it saves, the action deletes paths without a garbage collector root until the store is below `gc-max-store-size-linux`. [`keep-results-in-nix-cache.sh`](../../.github/scripts/keep-results-in-nix-cache.sh) therefore registers the results of this repository as garbage collector roots, such as the compiled dependencies, the server and the results of the checks. These results stay even when they alone exceed that size, so watch the sizes that the step prints. The script finds the results by the names of their derivations, so give a new expensive derivation a name that starts with `adunata` or `check-`. It also runs on pull requests, so a mistake in it shows before the merge.
+
+### Product site
+
+The job `site` builds and tests the [product site](../../CONTRIBUTING.md#product-site) without Nix. It runs `pnpm run verify` and then builds and tests the pages a second time as they look before the first stable release. It runs on drafts too.
+
+The workflow `publish` needs a successful run of `CI`, so a failure of `site` on `main` holds back the image of that commit. If the fault was a passing one, run the failed job again within a day, as long as CI keeps the images. A fault in the site needs a fix. A push that fixes only `site/` builds no image, so the next push that changes server or client publishes one. If the failed commit raises the version for a release, the release needs a new commit that raises it again.
+
+### Verdict
+
+`Verdict` is the only check that the ruleset of `main` requires, so the other jobs can change without touching the ruleset. GitHub counts a skipped job as a pass for a required check. The job therefore also runs in a cancelled run and fails there. A draft run reports it as `Verdict (draft)`, so its result cannot stand in for the full run of the same commit. A newer run that cancels the run of a draft skips it, so no failed check stays behind.
 
 ## Workflow `review`
 
@@ -44,7 +93,7 @@ The commit in the provenance is the head of `main` when `publish` started, becau
 
 ## Workflow `site`
 
-The workflow `site` publishes the product site to GitHub Pages. It runs on a push to `main` that changes `site/` or the workflow itself, and after each run of the workflow `release`, and a maintainer can start it by hand. The links to the guides for operators name the commit of the latest stable release, so they describe the version that a reader installs. Before the first stable release they name `main`. The workflow passes the commit to the build in `DOCS_REVISION`. It stops before the upload when that release lacks a linked guide. So link a new guide only once a stable release holds it. When you rename a guide, leave a short file under the old name that points to the new one. Once a stable release holds the new name, change the link and remove that file. The job `build` runs the same commands as the job `site` of the workflow `CI` and uploads the built pages. The job `deploy` publishes them in the environment `github-pages`. It runs only on `main`, so a run on another branch builds and uploads without publishing. One run at a time publishes. To publish again, start a new run on `main` instead of running an old one again, because a repeated run publishes the commit it first ran for. [Repository settings](repository-settings.md) lists what GitHub Pages needs.
+The workflow `site` publishes the product site to GitHub Pages. It runs on a push to `main` that changes `site/` or the workflow itself, and after each run of the workflow `release`, and a maintainer can start it by hand. The links to the guides for operators name the commit of the latest stable release, so they describe the version that a reader installs. Before the first stable release they name `main`. The workflow passes the commit to the build in `DOCS_REVISION`. It stops before the upload when that release lacks a linked guide. So link a new guide only once a stable release holds it. When you rename a guide, leave a short file under the old name that points to the new one. Once a stable release holds the new name, change the link and remove that file. The job `build` runs `pnpm run verify`, as the job `site` of the workflow `CI` does, and uploads the built pages. The job `deploy` publishes them in the environment `github-pages`. It runs only on `main`, so a run on another branch builds and uploads without publishing. One run at a time publishes. To publish again, start a new run on `main` instead of running an old one again, because a repeated run publishes the commit it first ran for. [Repository settings](repository-settings.md) lists what GitHub Pages needs.
 
 ## Workflow `client-dependencies`
 

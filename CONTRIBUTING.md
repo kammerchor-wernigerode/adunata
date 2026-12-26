@@ -150,8 +150,9 @@ pnpm run dev
 |`pnpm run test`|Tests that read the pages in `site/dist`, so run the build first|
 |`pnpm run check`|Types of the pages and components, such as a missing property of a component|
 |`pnpm run lint:licenses`|Licenses of the installed packages against the list in `server/deny.toml` and the exceptions in `site/license-exceptions.json`. Needs Linux or macOS, because the packages of sharp for Windows have other names|
+|`pnpm run verify`|All of these commands in the order that works|
 
-`factory/checks.sh` does not build the site. The job `site` of [CI](docs/maintenance/ci.md) runs these commands.
+`factory/checks.sh` does not build the site. The job `site` of [CI](docs/maintenance/ci.md#product-site) runs `pnpm run verify`.
 
 The pictures of the application in `site/src/assets/app/` are PNG files cut from captures at a scale of two, one for the light and one for the dark scheme. They show invented people, groups and places only. Replace both files of a picture together and keep their size equal.
 
@@ -181,11 +182,13 @@ The flake groups its checks into targets that build on each other like the phase
 
 |Target|Contains|Builds on|
 |-|-|-|
-|`lint`|Formatting of Rust, Nix and every file per `.editorconfig`, the links between Markdown files, the comment check, the structure of the crates of the server, the tests of the scripts in `dev/`, Clippy, oxlint, the licenses of crates and installed client packages against the approved list in `server/deny.toml` and the exceptions for client packages in `client/license-exceptions.json`, the licenses of the tools from nixpkgs and of the packages in the OCI image against that list and a few licenses allowed only for them, crates only from crates.io and with a version requirement, zizmor over the GitHub workflows and the Dependabot configuration, the tests of the version comparison of the release workflow, whether `server/Cargo.toml`, `server/Cargo.lock` and `client/package.json` name the same version without build metadata, whether `server/about.toml` accepts the same licenses for the notices, whether the notices of the Rust standard library come from the version that builds the server and whether the versions of Rust, pnpm, `editorconfig-checker`, `cargo-deny` and `cargo-about` pinned for work without Nix match the flake|nothing|
+|`lint`|Formatting of Rust, Nix and every file per `.editorconfig`, the links between Markdown files, the comment check, the structure of the crates of the server, the tests of the scripts in `dev/`, Clippy, oxlint, the licenses of crates and installed client packages against the approved list in `server/deny.toml` and the exceptions for client packages in `client/license-exceptions.json`, the licenses of the tools from nixpkgs and of the packages in the OCI image against that list and a few licenses allowed only for them, crates only from crates.io and with a version requirement, zizmor over the GitHub workflows and the Dependabot configuration, the tests of the scripts in `.github/scripts/`, whether `server/Cargo.toml`, `server/Cargo.lock` and `client/package.json` name the same version without build metadata, whether `server/about.toml` accepts the same licenses for the notices, whether the notices of the Rust standard library come from the version that builds the server and whether the versions of Rust, pnpm, `editorconfig-checker`, `cargo-deny` and `cargo-about` pinned for work without Nix match the flake|nothing|
 |`build`|The server with the embedded client and its license notices and, on Linux, the linkage of the release binary and whether the packages from nixpkgs in the OCI image match the list of packages whose notices the image carries and whether the SBOMs of the archive and the image match the CycloneDX schema|`lint`|
 |`test`|Unit tests of server and client|`build`|
 |`integration`|Integration tests of server and client, startup tests of the binary and the contract|`test`|
 |`nixos`|The NixOS VM test, Linux only|`integration`|
+
+The target `quick` stands beside them. It holds the checks of `lint` that read files without a build, and CI runs it alone when [no build reads the changed files](docs/maintenance/ci.md#quick-checks).
 
 Each check inside a target is also a check of its own, such as `clippy` or `serverIntegrationTests`, so a failing one runs again alone.
 

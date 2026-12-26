@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { findChangedPaths, planJobs } from "./plan-ci.mjs";
+
+const commit = "a".repeat(40);
+const push = { EVENT: "push", BEFORE: "b".repeat(40), AFTER: commit };
+
+function jobsFor(...changedPaths) {
+  const plan = planJobs(changedPaths, false);
+  return ["quick_checks", "site", "build", "e2e"].filter((job) => plan[job]);
+}
+
+test("one path that a build reads among others starts the full run", () => {
+  assert.deepEqual(jobsFor("README.md", "server/src/main.rs"), ["build", "e2e"]);
+});
+
+test("a path that no list names starts the full run", () => {
+  assert.deepEqual(jobsFor("new-folder/file"), ["build", "e2e"]);
+});
+
+test("paths without a build start only the quick checks", () => {
+  assert.deepEqual(jobsFor("README.md", "openspec/changes/demo/design.md", ".github/workflows/review.yaml"), ["quick_checks"]);
+});
+
+test("a file matches only by its whole path and a folder only from the root", () => {
+  for (const path of ["README.md.txt", "client/README.md", "client/docs/page.md", "site-map.txt"]) {
+    assert.deepEqual(jobsFor(path), ["build", "e2e"], path);
+  }
+});
+
+test("exceptions inside folders without a build start the full run", () => {
+  for (const path of ["docs/operating/installation.md", ".github/workflows/publish.yaml", ".github/scripts/start-image.sh"]) {
+    assert.ok(jobsFor(path).includes("build"), path);
+  }
+});
+
+test("the site is built for its own files and for files that its license check reads", () => {
+  assert.deepEqual(jobsFor("site/src/pages/index.astro"), ["quick_checks", "site"]);
+  assert.deepEqual(jobsFor("server/deny.toml"), ["site", "build", "e2e"]);
+});
+
+test("a draft builds one platform without image, VM test and end-to-end tests", () => {
+  const plan = planJobs(["server/src/main.rs"], true);
+  assert.equal(plan.e2e, false);
+  assert.deepEqual(plan.platforms.include.map(({ system, image, vm_test }) => [system, image, vm_test]), [["x86_64-linux", false, false]]);
+});
+
+test("unknown changes start every job that builds", () => {
+  assert.deepEqual(jobsFor(), ["site", "build", "e2e"]);
+});
+
+test("a pull request compares with the merge base and keeps paths with special characters", () => {
+  const git = (...args) => {
+    assert.equal(args.at(-1), "base...head");
+    return "docs/übersicht.md\0docs/a b.md\0";
+  };
+  assert.deepEqual(findChangedPaths({ EVENT: "pull_request", BASE: "base", HEAD: "head" }, git), ["docs/übersicht.md", "docs/a b.md"]);
+});
+
+test("changes are unknown for a new branch, a rewritten history and a run by hand", () => {
+  const paths = () => "README.md\0";
+  const rewritten = (command) => {
+    if (command === "merge-base") throw new Error("no ancestor");
+    return paths();
+  };
+  assert.deepEqual(findChangedPaths(push, paths), ["README.md"]);
+  assert.deepEqual(findChangedPaths({ ...push, BEFORE: "0".repeat(40) }, paths), []);
+  assert.deepEqual(findChangedPaths(push, rewritten), []);
+  assert.deepEqual(findChangedPaths({ EVENT: "workflow_dispatch" }, paths), []);
+});
