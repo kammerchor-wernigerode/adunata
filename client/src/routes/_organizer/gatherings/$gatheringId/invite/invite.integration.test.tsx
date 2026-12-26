@@ -580,7 +580,7 @@ describe('choice of members to invite', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
     await screen.findByText('One member invited.')
     act(() => router.history.back())
-    await screen.findByText('Hannah Grünewald')
+    await screen.findAllByText(/Ada Lovelace/)
     expect(screen.queryByRole('button', { name: 'Send invitation' })).toBeNull()
     expect(screen.queryByRole('checkbox', { name: /Ada Lovelace/ })).toBeNull()
     expect(sent).toHaveLength(1)
