@@ -69,7 +69,7 @@ Before it saves, the action deletes paths without a garbage collector root until
 
 ### Product site
 
-The job `site` builds and tests the [product site](../../CONTRIBUTING.md#product-site) without Nix. It runs `pnpm run verify` and then builds and tests the pages a second time as they look before the first stable release. It runs on drafts too.
+The job `site` builds and tests the [product site](../../CONTRIBUTING.md#product-site) without Nix. It runs `pnpm run verify` and then builds and tests the pages a second time as they look before the first stable release. It runs on drafts too. A change to a guide in `docs/operating/` does not start it, because the pages only link the guides. A renamed or deleted guide that a page links fails the next build of the site.
 
 The workflow `publish` needs a successful run of `CI`, so a failure of `site` on `main` holds back the image of that commit. If the fault was a passing one, run the failed job again within a day, as long as CI keeps the images. A fault in the site needs a fix. A push that fixes only `site/` builds no image, so the next push that changes server or client publishes one. If the failed commit raises the version for a release, the release needs a new commit that raises it again.
 

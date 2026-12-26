@@ -32,7 +32,6 @@ export const pathsOfSite = [
   ".github/workflows/ci.yaml",
   ".github/workflows/site.yaml",
   "client/scripts/check-licenses.mjs",
-  "docs/operating/",
   "server/deny.toml",
   "site/",
 ];
