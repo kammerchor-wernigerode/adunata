@@ -7,6 +7,7 @@
 - [x] 1.3 In `client/src/hooks/useRetry.ts`, keep an earlier retry that fails from taking the focus while a "Try again" pressed later still loads. Verify with integration tests of the scenarios "Earlier retry fails while a later one loads" and "Only the asked members fail again".
 - [x] 1.4 In `client/src/hooks/useRetry.ts`, tell two retries of the same part apart, give the focus only to an alert that the retry made appear, forget the retry on another page and check the focus after a successful retry too. Verify with integration tests of the scenarios "Part retried twice", "Gatherings fail again beside the asked members" and "Page left during the retry", and with a test of a retry of the whole page to edit a section after which only the members fail.
 - [x] 1.5 Let the focus rule in the capability `instance-settings` refer to the one in `user-interface`. Verify that `openspec validate keep-focus-after-retry --strict` passes and that the focus tests in `settings.integration.test.tsx` pass unchanged.
+- [x] 1.6 In `client/src/hooks/useRetry.ts` and `client/src/components/LoadFailed.tsx`, keep a retry whose page was left from moving the focus to a heading or a "Try again", also after a return to the page, and forget a retry whose alert is gone once it is over. Verify with integration tests of the scenarios "Retry succeeds after another project was opened", "Back on the page before the retry fails" and "Another part fails long after the retry".
 
 ## 2. Places with the main heading
 
