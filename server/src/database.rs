@@ -261,13 +261,20 @@ async fn refuse_newer_schema(connection: &mut PgConnection) -> Result<(), Startu
     let supported = latest_supported_version();
     match applied_version(connection)
         .await
-        .map_err(StartupError::Unreachable)?
+        .map_err(failed_version_query)?
     {
         Some(database) if database > supported => Err(StartupError::SchemaTooNew {
             database,
             supported,
         }),
         _ => Ok(()),
+    }
+}
+
+fn failed_version_query(error: sqlx::Error) -> StartupError {
+    match Cause::of(&error) {
+        Cause::Io(_) | Cause::Pool => StartupError::Unreachable(error),
+        Cause::Database(_) | Cause::Other => StartupError::SchemaCheck(error.into()),
     }
 }
 
@@ -478,6 +485,19 @@ mod tests {
                 sqlx::Error::PoolTimedOut
             )
         );
+    }
+
+    #[test]
+    fn version_query_that_loses_its_connection_names_an_unreachable_database() {
+        for cause in [
+            sqlx::Error::PoolTimedOut,
+            sqlx::Error::Io(io::Error::from(io::ErrorKind::ConnectionReset)),
+        ] {
+            let expected = format!("the database is unreachable: {cause}");
+            let error = failed_version_query(cause);
+            assert_eq!(error.to_string(), expected);
+            assert_eq!(error.exit_status(), 75, "{error}");
+        }
     }
 
     #[test]
@@ -1336,6 +1356,57 @@ mod integration {
         assert!(text.contains("checksum"), "{text}");
         assert!(!text.contains("while executing migrations"), "{text}");
         assert_eq!(error.exit_status(), 65);
+    }
+
+    async fn refusals_of_start_and_check(options: PgConnectOptions) -> [StartupError; 2] {
+        [
+            connect_and_migrate(options.clone())
+                .await
+                .expect_err("start must be refused"),
+            connect_to_current_schema(options)
+                .await
+                .expect_err("check must be refused"),
+        ]
+    }
+
+    #[tokio::test]
+    async fn missing_privilege_on_the_history_is_no_unreachable_database() {
+        let database = fresh_database().await;
+        let without_privilege = database
+            .pool()
+            .connect_options()
+            .as_ref()
+            .clone()
+            .options([("role", "pg_monitor")]);
+        for error in refusals_of_start_and_check(without_privilege).await {
+            let text = error.to_string();
+            assert!(
+                text.starts_with("the check of the database schema failed: "),
+                "{text}"
+            );
+            assert!(text.contains("permission denied"), "{text}");
+            assert_eq!(error.exit_status(), 1, "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn history_without_versions_is_no_unreachable_database() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        sqlx::query("ALTER TABLE _sqlx_migrations DROP COLUMN version")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let options = pool.connect_options().as_ref().clone();
+        for error in refusals_of_start_and_check(options).await {
+            let text = error.to_string();
+            assert!(
+                text.starts_with("the check of the database schema failed: "),
+                "{text}"
+            );
+            assert!(text.contains("version"), "{text}");
+            assert_eq!(error.exit_status(), 65, "{text}");
+        }
     }
 
     #[tokio::test]
