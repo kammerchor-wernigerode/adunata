@@ -151,21 +151,13 @@ pkgs.testers.runNixOSTest {
           trustsTestAuthority
         ];
         environment.ldso = pkgs.stdenv.cc.bintools.dynamicLinker;
-        systemd.services.adunata = {
-          overrideStrategy = "asDropin";
-          environment.LD_LIBRARY_PATH = "${pkgs.stdenv.cc.cc.lib}/lib";
-        };
+        systemd.settings.Manager.DefaultEnvironment = "LD_LIBRARY_PATH=${pkgs.stdenv.cc.cc.lib}/lib";
         services.postgresql = {
           enable = true;
-          enableTCPIP = true;
-          ensureDatabases = [ "adunata" ];
-          ensureUsers = [
-            {
-              name = "adunata";
-              ensureDBOwnership = true;
-            }
-          ];
-          authentication = "host adunata adunata 127.0.0.1/32 trust";
+          authentication = lib.mkForce ''
+            local all postgres peer
+            host all all 127.0.0.1/32 scram-sha-256
+          '';
         };
       };
 
@@ -177,7 +169,26 @@ pkgs.testers.runNixOSTest {
           postgresqlWithTls
         ];
         virtualisation.podman.enable = true;
+        virtualisation.docker.enable = true;
         virtualisation.memorySize = 2048;
+        virtualisation.diskSize = 4096;
+        environment.etc."adunata/compose.yaml".text = builtins.toJSON {
+          services.adunata = {
+            image = "adunata:latest";
+            restart = "on-failure";
+            network_mode = "host";
+            environment = {
+              ADNT_HTTP_LISTEN_ADDRESS = "127.0.0.1:8080";
+              ADNT_HTTP_PUBLIC_URL = "http://localhost:8080";
+              ADNT_DATABASE_URL = "postgres://adunata@127.0.0.1/adunata";
+              ADNT_SMTP_HOST = "127.0.0.1";
+              ADNT_SMTP_PORT = "1465";
+              ADNT_SMTP_ENCRYPTION = "tls";
+              ADNT_MAIL_SENDER = "Adunata <adunata@example.org>";
+              ADNT_LOCALIZATION_TIME_ZONE = "Europe/Berlin";
+            };
+          };
+        };
         services.postgresql = {
           enable = true;
           ensureDatabases = [ "adunata" ];
@@ -193,6 +204,58 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import json
+    import re
+    import shlex
+    from pathlib import Path
+
+    guide = Path("${../docs/operating/installation.md}").read_text()
+
+    def guide_block(heading, text):
+        current, found = "", []
+        for part in re.finditer(r"^#+ (?P<heading>[^\n]+)$|^```\w*\n(?P<block>.*?)^```$", guide, re.MULTILINE | re.DOTALL):
+            if part["heading"]:
+                current = part["heading"]
+            elif current == heading and text in part["block"]:
+                found.append(part["block"])
+        assert len(found) == 1, f"the installation guide has {len(found)} blocks with {text!r} under {heading!r} instead of one"
+        return found[0]
+
+    def run_block(machine, block):
+        return machine.succeed(f"cd /etc/adunata && bash -e -c {shlex.quote(block)} < /dev/null")
+
+    def query(machine, sql):
+        return machine.succeed(f'sudo -u postgres psql -d adunata -tAc "{sql}"').strip()
+
+    organizer = "organizer@example.org Ada Lovelace"
+    unset_comment_days = "config --unset retention.comment-days"
+
+    def add_second_organizer(machine, grant):
+        run_block(machine, grant.replace(organizer, "second@example.org Grace Hopper"))
+
+    def assert_grants_role(machine, grant):
+        query(machine, "DELETE FROM access.organizers WHERE member_id = (SELECT id FROM roster.members WHERE mail = 'organizer@example.org')")
+        run_block(machine, grant)
+        active = query(
+            machine,
+            "SELECT count(*) FROM access.organizers JOIN roster.members ON id = member_id WHERE active AND mail = 'organizer@example.org'",
+        )
+        assert active == "1", f"{active} active organizers after {grant}"
+
+    def assert_commands_reach_running_service(machine, instance, grant, list_settings, expected):
+        before = machine.succeed(instance)
+        assert_grants_role(machine, grant)
+        listed = run_block(machine, list_settings).splitlines()
+        for setting in expected:
+            assert "\t".join(setting) in listed, f"{setting} is missing in {listed}"
+        assert machine.succeed(instance) == before, "the command restarted the service"
+
+    def store_invalid_comment_days(machine):
+        query(machine, "INSERT INTO configuration.settings (name, value) VALUES ('retention.comment-days', 'soon')")
+
+    def assert_start_stops_with_65(machine):
+        machine.execute("systemctl restart adunata.service")
+        machine.wait_until_succeeds("systemctl is-failed adunata.service", timeout=60)
+        machine.succeed("systemctl show adunata.service --property=ExecMainStatus | grep -x ExecMainStatus=65")
 
     def assert_serves_adunata(machine):
         health = json.loads(machine.succeed("curl --fail --silent http://127.0.0.1:8080/api/health"))
@@ -316,7 +379,13 @@ pkgs.testers.runNixOSTest {
             "cp ${release}/adunata.service /run/systemd/system/adunata.service",
             "sed -e 's#adunata@localhost#adunata@127.0.0.1#' -e 's#mail.example.org#127.0.0.1#' -e 's#https://adunata.example.org#http://localhost:8080#' -e '/ADNT_SMTP_USERNAME/d' ${release}/adunata.env.example > /etc/adunata/adunata.env",
             "printf '%s\\n' ADNT_SMTP_PORT=1465 ADNT_SMTP_ENCRYPTION=tls ADNT_BOOTSTRAP_ORGANIZER_MAIL=organizer@example.org ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME=Ada ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME=Lovelace >> /etc/adunata/adunata.env",
-            "touch /etc/adunata/database-password /etc/adunata/smtp-password",
+            "install -m 0600 /dev/null /etc/adunata/database-password",
+            "install -m 0600 /dev/null /etc/adunata/smtp-password",
+            "echo 'correct horse' > /etc/adunata/database-password",
+        )
+        create_database = guide_block("Release binary", "createuser")
+        binary.succeed(
+            f"cat /etc/adunata/database-password /etc/adunata/database-password | setsid --wait bash -e -c {shlex.quote(create_database)}",
             "systemctl daemon-reload",
             "systemctl start adunata.service",
         )
@@ -331,6 +400,28 @@ pkgs.testers.runNixOSTest {
     with subtest("Mail over TLS from the release binary, trusted through the host's store"):
         request_sign_in(binary)
         assert_mail_arrives(binary)
+
+    with subtest("Commands of the guide for the release binary"):
+        grant = guide_block("Recover organizer access", "systemd-run")
+        add_second_organizer(binary, grant)
+        assert_commands_reach_running_service(
+            binary,
+            "systemctl show --property=MainPID adunata",
+            grant,
+            guide_block("Read and change settings", "systemd-run"),
+            [
+                ("http.public-url", "http://localhost:8080", "environment"),
+                ("database.password", "set", "environment"),
+            ],
+        )
+        binary.succeed("systemctl stop adunata.service")
+        assert_grants_role(binary, grant)
+        store_invalid_comment_days(binary)
+        assert_start_stops_with_65(binary)
+        run_block(binary, guide_block("Change a setting while the server is down", "systemd-run"))
+        binary.wait_for_open_port(8080)
+        assert_serves_adunata(binary)
+        binary.succeed("stat --format '%U %a' /etc/adunata/database-password | grep -x 'root 600'")
 
     with subtest("Release binary refuses a database without TLS under sslmode=require"):
         binary.succeed(
@@ -442,6 +533,29 @@ pkgs.testers.runNixOSTest {
         assert database_connection_encrypted(container)
         container.succeed("podman stop verifying-authority")
 
+    with subtest("Commands of the guide for the container"):
+        container.succeed("docker load --input ${image}", "cd /etc/adunata && docker compose up --detach")
+        container.wait_for_open_port(8080)
+        grant = guide_block("Recover organizer access", "docker compose exec")
+        grant_while_down = guide_block("Recover organizer access", "docker compose run")
+        add_second_organizer(container, grant)
+        assert_commands_reach_running_service(
+            container,
+            "docker inspect --format '{{.State.StartedAt}}' $(docker ps --quiet)",
+            grant,
+            guide_block("Read and change settings", "docker compose exec"),
+            [("http.public-url", "http://localhost:8080", "environment")],
+        )
+        container.succeed("cd /etc/adunata && docker compose stop")
+        assert_grants_role(container, grant_while_down)
+        store_invalid_comment_days(container)
+        status, output = container.execute("cd /etc/adunata && docker compose run --rm adunata < /dev/null 2>&1")
+        assert status == 65, output
+        run_block(container, guide_block("Change a setting while the server is down", "docker compose run"))
+        container.wait_for_open_port(8080)
+        assert_serves_adunata(container)
+        container.succeed("cd /etc/adunata && docker compose down")
+
     with subtest("Container turns unhealthy without its database"):
         container.succeed("podman run --detach --name healthchecked" + container_settings + plain_database + " adunata:latest")
         container.wait_for_open_port(8080)
@@ -453,7 +567,7 @@ pkgs.testers.runNixOSTest {
         )
 
     def query_nixos(sql):
-        return nixos.succeed(f'sudo -u postgres psql -d adunata -tAc "{sql}"').strip()
+        return query(nixos, sql)
 
     def stored_identifiers():
         return [
@@ -507,6 +621,29 @@ pkgs.testers.runNixOSTest {
         assert foreign == "", f"adunata does not own {foreign}"
         assert_mail_arrives(nixos, total=2)
         nixos.succeed("sudo -u postgres dropdb adunata_before_restore")
+
+    with subtest("Commands of the guide on NixOS"):
+        grant = guide_block("Recover organizer access", "/proc/$pid/environ")
+        add_second_organizer(nixos, grant)
+        assert_commands_reach_running_service(
+            nixos,
+            "systemctl show --property=MainPID adunata",
+            grant,
+            guide_block("Read and change settings", "/proc/$pid/environ"),
+            [
+                ("ensemble.name", "100 %Lindenhall", "environment"),
+                ("legal.imprint-url", "https://choir.example.org/imprint", "configuration file"),
+            ],
+        )
+        repair = guide_block("Change a setting while the server is down", "ExecStartPre")
+        assert unset_comment_days in repair, f"the block for NixOS lacks {unset_comment_days!r}"
+        nixos.succeed("systemctl stop adunata.service")
+        assert_grants_role(nixos, repair.replace(unset_comment_days, f"grant-organizer {organizer}"))
+        store_invalid_comment_days(nixos)
+        assert_start_stops_with_65(nixos)
+        run_block(nixos, repair)
+        nixos.wait_for_open_port(8080)
+        assert_serves_adunata(nixos)
 
     with subtest("Stop gracefully"):
         nixos.succeed("systemctl stop adunata.service")
