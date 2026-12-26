@@ -1305,7 +1305,7 @@ def reply_problems(text, listed):
         replies = parse_replies(text)
     except ValueError as e:
         return [f"it is invalid: {e}"]
-    return ([f"{i} is neither a thread of the remote review nor a comment of the last review" for i in replies if i not in listed]
+    return ([f"{i} is no comment, thread or remark of any review of the job" for i in replies if i not in listed]
             + [f"{i} has no text" for i, reply in replies.items() if not reply])
 
 
@@ -1324,17 +1324,23 @@ def pending_replies(replies, listed, threads):
             and all(c["body"].strip() != r for c in threads[i]["comments"]["nodes"])}
 
 
-def replies_json_problems(job, also=()):
-    """What is wrong with replies.json, given that it may answer the ids of earlier_comments and of `also`."""
+def reviewed_ids(job):
+    ids = set()
+    for n in range(1, job["round"] + 1):
+        ids.update(round_comments({**job, "round": n}))
+        remote = round_dir(job, n) / "review-remote.md"
+        text = remote.read_text() if remote.exists() else ""
+        ids.update(i["id"] for i in remote_threads(text) + remote_remarks(text))
+    return ids
+
+
+def replies_json_problems(job):
     path = job_dir(job["id"]) / "replies.json"
-    if not path.exists():
-        return []
-    listed = {i["id"] for i in earlier_comments(job, replies={})} | set(also)
-    return reply_problems(path.read_text(), listed)
+    return reply_problems(path.read_text(), reviewed_ids(job)) if path.exists() else []
 
 
 def check_replies(job):
-    """Refuse a replies.json that answers an id that earlier_comments does not list."""
+    """Refuse a replies.json that answers an id that no review of the job used."""
     problems = replies_json_problems(job)
     require(not problems, "replies.json: " + ", ".join(problems))
 
@@ -1777,8 +1783,7 @@ def settled_before_merge(job, verified):
     once SETTLE_RUNS refusals passed, when HEAD left the verified commit or when replies.json is invalid. An uncommitted change never reaches the merge, which takes the
     verified head."""
     job_id = job["id"]
-    listed = set(round_comments(job)) | {t["id"] for t in round_threads(job)}
-    wrong = [f"replies.json: {', '.join(p)}" for p in [replies_json_problems(job, listed)] if p]
+    wrong = [f"replies.json: {', '.join(p)}" for p in [replies_json_problems(job)] if p]
     if local_head(job) != verified:
         wrong.append(f"The worktree is at {local_head(job)[:7]}, not at the verified {verified[:7]}.")
     if wrong:
@@ -2082,9 +2087,10 @@ def self_check():
     assert reply_problems("### Thread `PRRT_a`\nFixed.\n", ids)
     assert reply_problems('["PRRT_a"]', ids)
     assert reply_problems('{"PRRT_a": 1}', ids)
-    threads = {"PRRT_a": {"comments": {"nodes": [{"body": "Holds.\n"}]}}, "PRRT_b": {"comments": {"nodes": []}}}
-    assert pending_replies({"PRRT_a": "Holds.", "PRRT_b": "Fixed.", "PRRT_c": "Gone.", "PRRT_d": ""}, ids | {"PRRT_c"}, threads) \
-        == {"PRRT_b": "Fixed."}
+    threads = {"PRRT_a": {"comments": {"nodes": [{"body": "Holds.\n"}]}}, "PRRT_b": {"comments": {"nodes": []}},
+               "PRRT_old": {"comments": {"nodes": []}}}
+    assert pending_replies({"PRRT_a": "Holds.", "PRRT_b": "Fixed.", "PRRT_c": "Gone.", "PRRT_d": "", "PRRT_old": "Holds."},
+                           ids | {"PRRT_c"}, threads) == {"PRRT_b": "Fixed."}
     print("self-check passed")
 
 
@@ -2205,6 +2211,16 @@ def check_earlier_comments():
                 {"id": "PRRT_a", "path": "a.rs", "line": 7, "text": "suggestion: Rename it.\n\nThe name hides the unit.",
                  "blocking": False, "reply": "The unit is in the type."},
                 {"id": "PRRT_b", "path": "b.rs", "line": None, "text": "_⚠️ Potential issue_", "blocking": True, "reply": None}]
+            (round_dir(job, 1) / "review-remote.md").write_text(
+                "VERDICT: PASS\nCOMMIT: a\n\n## Review threads\n\n### a.rs:7\n\n"
+                "Thread `PRRT_passed`, comment `1`, https://x\n\n> suggestion: Name it.\n")
+            (round_dir(job, 3) / "comments-code.json").write_text(json.dumps({"commit": "c", "comments": [issue]}))
+            replies = {"r1-code-1": "Of an earlier round.", "r2-code-1": "Holds.", "r3-code-1": "Of this round.",
+                       "PRRT_passed": "Holds.", "PRRT_a": "Holds.", "review 42": "Holds."}
+            (job_dir("001-demo") / "replies.json").write_text(json.dumps(replies))
+            check_replies(job)
+            (job_dir("001-demo") / "replies.json").write_text(json.dumps({**replies, "r1-code-2": "A typing error."}))
+            assert replies_json_problems(job) == ["r1-code-2 is no comment, thread or remark of any review of the job"]
             record_review_cost(job, 2.49)
             (round_dir(job, 1) / "review-costs.json").write_text("[2.4, 0.09]")
             record_review_cost(job, 1.01)
@@ -2972,6 +2988,7 @@ def check_settle_after_skipped_reviews(job_changing, git_in):
         assert load(job["id"])["stage"] == "merged"
         (round_dir(job, 3) / "review-remote.md").write_text("VERDICT: CHANGES\nCOMMIT: b\n\n## Review threads\n")
         assert [i["id"] for i in earlier_comments(at(4))] == ["r2-code-2", "r2-code-3", "r2-code-4"]
+        assert not replies_json_problems(at(4))
     finally:
         globals().update(ask_claude=previous_ask)
 

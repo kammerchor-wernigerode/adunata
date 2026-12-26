@@ -180,7 +180,7 @@
   "dev/test_markdown_links.py": 1,
   "dev/worktree_plugin.py": 10,
   "factory/bin/gate": 12,
-  "factory/bin/job": 271,
+  "factory/bin/job": 270,
   "factory/bin/route": 12,
   "factory/checks.sh": 7,
   "flake.nix": 2,
