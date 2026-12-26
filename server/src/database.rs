@@ -1382,12 +1382,22 @@ mod integration {
     #[tokio::test]
     async fn missing_privilege_on_the_history_is_no_unreachable_database() {
         let database = fresh_database().await;
-        let without_privilege = database
-            .pool()
+        let pool = database.pool();
+        sqlx::query("REVOKE ALL ON _sqlx_migrations FROM CURRENT_USER")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let role_bound_by_privileges: String = sqlx::query_scalar(
+            "SELECT CASE WHEN rolsuper THEN 'pg_monitor' ELSE rolname::text END FROM pg_roles WHERE rolname = current_user",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let without_privilege = pool
             .connect_options()
             .as_ref()
             .clone()
-            .options([("role", "pg_monitor")]);
+            .options([("role", role_bound_by_privileges)]);
         for error in refusals_of_start_and_check(without_privilege).await {
             let text = error.to_string();
             assert!(
