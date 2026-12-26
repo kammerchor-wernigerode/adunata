@@ -23,8 +23,8 @@ Run the VM test with `nix build .#vmChecks.nixos --print-build-logs`, as the con
 
 ## 5. Reverse proxy
 
-- [ ] 5.1 Add the section "Reverse proxy" with the Caddyfile, `Strict-Transport-Security`, the shared limit without a forwarded address and the rule about the `Content-Security-Policy`, which moves there from the first paragraph. Verify with a subtest that runs Caddy with this Caddyfile and checks both headers and the separate limits of two clients.
-- [ ] 5.2 Update the row "Reverse proxy" in `docs/arc42/07-deployment-view.md`. Verify that it names `Strict-Transport-Security` and links resolve with `python3 dev/markdown_links.py`.
+- [x] 5.1 Add the section "Reverse proxy" with the Caddyfile, `Strict-Transport-Security`, the shared limit without a forwarded address and the rule about the `Content-Security-Policy`, which moves there from the first paragraph. Verify with a subtest that runs Caddy with this Caddyfile and checks both headers and the separate limits of two clients.
+- [x] 5.2 Update the row "Reverse proxy" in `docs/arc42/07-deployment-view.md`. Verify that it names `Strict-Transport-Security` and links resolve with `python3 dev/markdown_links.py`.
 
 ## 6. Connection to PostgreSQL
 
@@ -32,4 +32,4 @@ Run the VM test with `nix build .#vmChecks.nixos --print-build-logs`, as the con
 
 ## 7. Integration
 
-- [ ] 7.1 Update the row "Installation" of the testing concept in `docs/arc42/08-cross-cutting-concepts.md`. Verify that the whole VM test passes, that `python3 dev/markdown_links.py` prints nothing and that every link to a heading of the guide from `docs/`, `README.md` and `site/` still resolves.
+- [x] 7.1 Update the row "Installation" of the testing concept in `docs/arc42/08-cross-cutting-concepts.md`. Verify that the whole VM test passes, that `python3 dev/markdown_links.py` prints nothing and that every link to a heading of the guide from `docs/`, `README.md` and `site/` still resolves.

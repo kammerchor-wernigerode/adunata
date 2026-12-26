@@ -1,6 +1,6 @@
 # Installation
 
-Adunata runs as one service next to PostgreSQL and a mail server. Put a reverse proxy with HTTPS in front of it, such as Caddy or nginx, and point `ADNT_HTTP_PUBLIC_URL` at the address the proxy serves. Adunata serves its entry page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. For these paths the proxy must not replace the `Content-Security-Policy` and must not add one that restricts `style-src-elem`, `style-src` or `default-src`, because the dialogs of the client otherwise lose their scroll lock, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes. The database user of Adunata needs the right to create schemas in its database, which the owner of the database has, because Adunata keeps the data of each part in a schema of its own, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The [configuration reference](configuration.md) lists every setting. Adunata checks the certificate of the mail server against the trust store of the host. With `sslmode=verify-ca` or `verify-full` it checks the certificate of the database there too. The host therefore needs a trust store with the authorities of both servers, see [certificate authorities](configuration.md#certificate-authorities).
+Adunata runs as one service next to PostgreSQL and a mail server. Put a [reverse proxy](#reverse-proxy) with HTTPS in front of it and point `ADNT_HTTP_PUBLIC_URL` at the address the proxy serves. The database user of Adunata needs the right to create schemas in its database, which the owner of the database has, because Adunata keeps the data of each part in a schema of its own, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The [configuration reference](configuration.md) lists every setting. Adunata checks the certificate of the mail server against the trust store of the host. With `sslmode=verify-ca` or `verify-full` it checks the certificate of the database there too. The host therefore needs a trust store with the authorities of both servers, see [certificate authorities](configuration.md#certificate-authorities).
 
 Connect Adunata directly to PostgreSQL. It keeps at most five connections open, so it gains nothing from a connection pooler. If you need one, it has to keep one session of PostgreSQL for each connection of a client. A pooler in transaction or statement mode does not work, because `serve` holds a lock of its session while it migrates and such a pooler hands the next transaction to another session. No pooler is tested.
 
@@ -222,6 +222,25 @@ The example unit restarts the service five seconds after a failure, but not afte
 RestartPreventExitStatus=
 RestartPreventExitStatus=78
 ```
+
+## Reverse proxy
+
+Adunata listens on plain HTTP and needs a proxy that serves HTTPS. This is a complete `Caddyfile` for [Caddy](https://caddyserver.com/) on the same host:
+
+```
+adunata.example.org {
+  header Strict-Transport-Security "max-age=31536000"
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+Caddy gets the certificate and redirects HTTP to HTTPS by itself. On NixOS, enable `services.caddy` and put the two inner lines into `services.caddy.virtualHosts."adunata.example.org".extraConfig`.
+
+Adunata does not set `Strict-Transport-Security`, so the proxy has to. With the value above, a browser that has opened the instance refuses plain HTTP for this host for a year.
+
+The proxy has to pass the network address of the client in `X-Forwarded-For`, and [`ADNT_HTTP_TRUSTED_PROXIES`](configuration.md#settings) has to name the address of the proxy. If one of the two is missing, all clients share the limit of 20 sign-in requests per hour. Adunata then sends no sign-in links once they have used it up. Caddy sets the header by itself and drops the value that a client sends, so no client can pose as another one. Another proxy has to do the same. The default of the setting covers a proxy on the same host, except for the [container](#container), which sees another address.
+
+Adunata serves its entry page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. For these paths the proxy must not replace the `Content-Security-Policy` and must not add one that restricts `style-src-elem`, `style-src` or `default-src`, because the dialogs of the client otherwise lose their scroll lock, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.
 
 ## First organizer
 

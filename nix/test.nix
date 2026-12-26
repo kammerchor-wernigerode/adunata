@@ -110,6 +110,7 @@ pkgs.testers.runNixOSTest {
           postgresqlWithTls
           trustsTestAuthority
         ];
+        environment.systemPackages = [ pkgs.caddy ];
         environment.etc."adunata/adunata.toml" = {
           mode = "0600";
           text = ''
@@ -644,6 +645,55 @@ pkgs.testers.runNixOSTest {
         run_block(nixos, repair)
         nixos.wait_for_open_port(8080)
         assert_serves_adunata(nixos)
+
+    def through_proxy(client, path, options=""):
+        return nixos.succeed(
+            f"curl --fail --silent --cacert /var/lib/caddy/caddy/pki/authorities/local/root.crt --interface {client}"
+            f" --resolve adunata.example.org:443:127.0.0.1 {options} https://adunata.example.org{path}"
+        )
+
+    def request_link_through_proxy(client, mail, forged="192.0.2.1"):
+        body = json.dumps({"mail": mail})
+        through_proxy(
+            client, "/api/sign-in-requests", f"-H 'content-type: application/json' -H 'X-Forwarded-For: {forged}' -d '{body}'"
+        )
+
+    def entry_page_headers(output):
+        status, *lines = output.strip().splitlines()
+        assert status.split()[1] == "200", output
+        pairs = [line.split(": ", 1) for line in lines]
+        return {
+            name: [re.sub(r"'nonce-[^']+'", "'nonce'", value) for key, value in pairs if key.lower() == name]
+            for name in ["strict-transport-security", "content-security-policy"]
+        }
+
+    with subtest("Reverse proxy of the guide"):
+        caddyfile = "{\n  local_certs\n  skip_install_trust\n}\n" + guide_block("Reverse proxy", "reverse_proxy")
+        nixos.succeed(
+            f"printf %s {shlex.quote(caddyfile)} > /etc/adunata/Caddyfile",
+            "systemd-run --unit=caddy --setenv=HOME=/root --setenv=XDG_DATA_HOME=/var/lib/caddy"
+            " $(type -P caddy) run --adapter caddyfile --config /etc/adunata/Caddyfile",
+        )
+        nixos.wait_for_open_port(443)
+        nixos.wait_until_succeeds("test -s /var/lib/caddy/caddy/pki/authorities/local/root.crt", timeout=60)
+        head = "--dump-header - --output /dev/null"
+        direct = entry_page_headers(nixos.succeed(f"curl --fail --silent {head} http://127.0.0.1:8080/"))
+        proxied = entry_page_headers(through_proxy("127.0.0.2", "/", head))
+        assert direct["strict-transport-security"] == [], direct
+        assert len(proxied["strict-transport-security"]) == 1, proxied
+        assert re.search(r"max-age=[1-9]", proxied["strict-transport-security"][0]), proxied
+        assert len(direct["content-security-policy"]) == 1, direct
+        assert proxied["content-security-policy"] == direct["content-security-policy"], f"{proxied} instead of {direct}"
+
+    with subtest("Clients behind the proxy have limits of their own"):
+        query_nixos("DELETE FROM access.sign_in_links")
+        queued = int(query_nixos("SELECT count(*) FROM delivery.messages"))
+        for request in range(20):
+            request_link_through_proxy("127.0.0.2", "nobody@example.org", forged=f"192.0.2.{request + 1}")
+        request_link_through_proxy("127.0.0.2", "organizer@example.org", forged="192.0.2.99")
+        assert int(query_nixos("SELECT count(*) FROM delivery.messages")) == queued, "a client got past its limit"
+        request_link_through_proxy("127.0.0.3", "organizer@example.org")
+        assert int(query_nixos("SELECT count(*) FROM delivery.messages")) == queued + 1, "clients share one limit"
 
     with subtest("Stop gracefully"):
         nixos.succeed("systemctl stop adunata.service")
