@@ -29,6 +29,7 @@ pub enum StartupError {
     Migration(MigrateError),
     UnconfirmedCommit(sqlx::Error),
     SchemaCheck(MigrateError),
+    MigrationLock(MigrateError),
 }
 
 impl StartupError {
@@ -38,7 +39,9 @@ impl StartupError {
             Self::Unreachable(error) => exit_status(error),
             Self::UnconfirmedCommit(_) => TEMPORARY_FAILURE,
             Self::SchemaTooNew { .. } | Self::SchemaTooOld { .. } => DATA_ERROR,
-            Self::Migration(error) | Self::SchemaCheck(error) => migration_exit_status(error),
+            Self::Migration(error) | Self::SchemaCheck(error) | Self::MigrationLock(error) => {
+                migration_exit_status(error)
+            }
         }
     }
 }
@@ -150,17 +153,24 @@ impl fmt::Display for StartupError {
                 formatter,
                 "the database did not confirm the commit of the migrations: {error}. It holds either all of them or none. Start this release again, which applies them if they are missing."
             ),
-            Self::SchemaCheck(error) => {
-                let cause: &dyn fmt::Display = match error {
-                    MigrateError::Execute(error) => error,
-                    refusal => refusal,
-                };
-                write!(
-                    formatter,
-                    "the check of the database schema failed: {cause}"
-                )
-            }
+            Self::SchemaCheck(error) => write!(
+                formatter,
+                "the check of the database schema failed: {}",
+                without_claim_of_a_migration(error)
+            ),
+            Self::MigrationLock(error) => write!(
+                formatter,
+                "the lock for migrations could not be taken and no migration ran: {}",
+                without_claim_of_a_migration(error)
+            ),
         }
+    }
+}
+
+fn without_claim_of_a_migration(error: &MigrateError) -> &dyn fmt::Display {
+    match error {
+        MigrateError::Execute(cause) => cause,
+        refusal => refusal,
     }
 }
 
@@ -176,7 +186,7 @@ async fn migrate_as_one(migrator: &Migrator, pool: &PgPool) -> Result<(), Startu
     connection.close_on_drop();
     lock_migrations(&mut connection)
         .await
-        .map_err(StartupError::Migration)?;
+        .map_err(StartupError::MigrationLock)?;
     refuse_newer_schema(&mut connection).await?;
     if current_schema_has_migrations_table(&mut connection)
         .await
@@ -1407,6 +1417,51 @@ mod integration {
             assert!(text.contains("version"), "{text}");
             assert_eq!(error.exit_status(), 65, "{text}");
         }
+    }
+
+    #[tokio::test]
+    async fn lock_timeout_is_no_failed_migration() {
+        let database = empty_database().await;
+        let pool = open_pool(database.options()).await.unwrap();
+        let mut other_instance = pool.acquire().await.unwrap();
+        other_instance.lock().await.unwrap();
+
+        let error = connect_and_migrate(database.options().options([("lock_timeout", "100ms")]))
+            .await
+            .expect_err("start must give up the wait");
+        let text = error.to_string();
+        assert!(
+            text.starts_with(
+                "the lock for migrations could not be taken and no migration ran: error returned from database: "
+            ),
+            "{text}"
+        );
+        assert!(text.contains("lock timeout"), "{text}");
+        assert_eq!(error.exit_status(), 1, "{text}");
+        assert!(!table_exists(&pool, MIGRATIONS_TABLE).await);
+    }
+
+    #[tokio::test]
+    async fn session_that_ends_during_the_wait_for_the_lock_is_no_failed_migration() {
+        let database = empty_database().await;
+        let pool = open_pool(database.options()).await.unwrap();
+        let mut other_instance = pool.acquire().await.unwrap();
+        other_instance.lock().await.unwrap();
+
+        let (outcome, ()) = tokio::join!(connect_and_migrate(database.options()), async {
+            until_requests_wait(&pool, 1).await;
+            sqlx::query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                .execute(&pool)
+                .await
+                .unwrap();
+        });
+        let error = outcome.expect_err("start must fail");
+        let text = error.to_string();
+        assert!(
+            text.starts_with("the lock for migrations could not be taken and no migration ran: "),
+            "{text}"
+        );
+        assert_eq!(error.exit_status(), 75, "{text}");
     }
 
     #[tokio::test]

@@ -8,9 +8,9 @@
 
 ## 2. Lock for migrations
 
-- [ ] 2.1 Add the variant `StartupError::MigrationLock` with the message and the status from design.md and use it in `migrate_as_one`. Verify with an integration test that holds the lock on another connection and starts with `lock_timeout` set: the message names the lock for migrations, says that no migration ran, contains `lock timeout`, contains neither `a migration failed` nor `while executing migrations` and gives status 1. The test also asserts that the database holds no table `_sqlx_migrations`, and it fails without the change.
-- [ ] 2.2 Add an integration test that ends the waiting session with `pg_terminate_backend` once `until_requests_wait` sees it. Verify that the message names the lock for migrations and gives status 75.
+- [x] 2.1 Add the variant `StartupError::MigrationLock` with the message and the status from design.md and use it in `migrate_as_one`. Verify with an integration test that holds the lock on another connection and starts with `lock_timeout` set: the message names the lock for migrations, says that no migration ran, contains `lock timeout`, contains neither `a migration failed` nor `while executing migrations` and gives status 1. The test also asserts that the database holds no table `_sqlx_migrations`, and it fails without the change.
+- [x] 2.2 Add an integration test that ends the waiting session with `pg_terminate_backend` once `until_requests_wait` sees it. Verify that the message names the lock for migrations and gives status 75.
 
 ## 3. Documentation
 
-- [ ] 3.1 Update the section Persistence and migrations in `docs/arc42/08-cross-cutting-concepts.md`: Adunata calls the database unreachable only if the connection fails, reports an error that PostgreSQL returns to the check as a failed check and reports a lock that it could not take apart from a failed migration, because no migration ran. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 3.1 Update the section Persistence and migrations in `docs/arc42/08-cross-cutting-concepts.md`: Adunata calls the database unreachable only if the connection fails, reports an error that PostgreSQL returns to the check as a failed check and reports a lock that it could not take apart from a failed migration, because no migration ran. Verify that `python3 dev/markdown_links.py` prints nothing.
