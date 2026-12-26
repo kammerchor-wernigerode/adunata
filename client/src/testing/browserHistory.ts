@@ -3,6 +3,7 @@ import { cleanup } from '@testing-library/react'
 import { onTestFinished, vi } from 'vitest'
 import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
 import { forgetHistoryWrites } from '@/components/invite/useChoice'
+import { forgetSends } from '@/components/invite/useInvitationSend'
 import { renderApp } from './app'
 
 function renderOnBrowserHistory() {
@@ -22,6 +23,7 @@ export function reloadInBrowser({ router }: ReturnType<typeof renderApp>) {
   cleanup()
   router.history.destroy()
   forgetChoicesInMemory()
+  forgetSends()
   return renderOnBrowserHistory()
 }
 

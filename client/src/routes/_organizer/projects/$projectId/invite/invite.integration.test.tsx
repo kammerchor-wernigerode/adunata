@@ -4,7 +4,8 @@ import path from 'node:path'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getGetProjectQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -15,15 +16,18 @@ import {
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
 import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
+import { forgetSends } from '@/components/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
+import { recordHeadings } from '@/testing/headings'
 import { setupApiServer } from '@/testing/server'
 import { forgetSentInMemory } from './-sentInvitations'
 
 const server = setupApiServer()
+afterEach(forgetSends)
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
@@ -285,6 +289,34 @@ describe('selection of members for a project', () => {
     await waitFor(() => expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true'))
     await continueToCheck()
     expect(screen.getByText('The invitations were not sent. Try again.')).toBeTruthy()
+  })
+
+  it('keeps the check with its members after a send until the page of the project shows, although the history goes back', async () => {
+    recordInvite()
+    const { router, queryClient } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    let release!: () => void
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.get('*/api/projects/7', async () => {
+        await released
+        return HttpResponse.json(project(7, 'Weihnachtsoratorium', 1))
+      }),
+    )
+    const back = vi.spyOn(router.history, 'back')
+    await queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(7), refetchType: 'none' })
+    const headings = recordHeadings()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(back).toHaveBeenCalledOnce()
+    expect(screen.getByText('Mia Lorenz')).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send invitation' }).disabled).toBe(true)
+    release()
+    await screen.findByText('One member invited.')
+    expect(headings).toEqual(['Check the invitation', 'Weihnachtsoratorium'])
   })
 
   it('returns the focus to "Send invitation" after a failed send', async () => {

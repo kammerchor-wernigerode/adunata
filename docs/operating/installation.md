@@ -1,16 +1,18 @@
 # Installation
 
-Adunata runs as one service next to PostgreSQL and a mail server. Put a reverse proxy with HTTPS in front of it, such as Caddy or nginx, and point `ADNT_HTTP_PUBLIC_URL` at the address the proxy serves. Adunata serves its entry page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. For these paths the proxy must not replace the `Content-Security-Policy` and must not add one that restricts `style-src-elem`, `style-src` or `default-src`, because the dialogs of the client otherwise lose their scroll lock, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes. The database user of Adunata needs the right to create schemas in its database, which the owner of the database has, because Adunata keeps the data of each part in a schema of its own, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The [configuration reference](configuration.md) lists every setting. Adunata checks the certificate of the mail server against the trust store of the host. With `sslmode=verify-ca` or `verify-full` it checks the certificate of the database there too. The host therefore needs a trust store with the authorities of both servers, see [certificate authorities](configuration.md#certificate-authorities).
+Adunata runs as one service next to PostgreSQL and a mail server. Put a [reverse proxy](#reverse-proxy) with HTTPS in front of it and point `ADNT_HTTP_PUBLIC_URL` at the address the proxy serves. The database user of Adunata needs the right to create schemas in its database, which the owner of the database has, because Adunata keeps the data of each part in a schema of its own, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The [configuration reference](configuration.md) lists every setting. Adunata checks the certificate of the mail server against the trust store of the host. With `sslmode=verify-ca` or `verify-full` it checks the certificate of the database there too. The host therefore needs a trust store with the authorities of both servers, see [certificate authorities](configuration.md#certificate-authorities).
 
-There are three supported ways to install Adunata. The image and the release binary exist for `x86_64` and `aarch64`. A NixOS test runs each way on `x86_64` in a virtual machine, see [`nix/test.nix`](../../nix/test.nix).
+Connect Adunata directly to PostgreSQL. It keeps at most five connections open, so it gains nothing from a connection pooler. If you need one, it has to keep one session of PostgreSQL for each connection of a client. A pooler in transaction or statement mode does not work, because `serve` holds a lock of its session while it migrates and such a pooler hands the next transaction to another session. No pooler is tested.
+
+There are three supported ways to install Adunata. The image and the release binary exist for `x86_64` and `aarch64`. A NixOS test runs each way on `x86_64` in a virtual machine and takes commands from this guide, see [`nix/test.nix`](../../nix/test.nix).
 
 ## NixOS
 
-Add Adunata to the inputs of your system flake and import its module:
+Add Adunata to the inputs of your system flake and import its module. Replace `v0.1.0` with the tag of the newest release from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases). This way of installing needs a release, so it does not work while the list is empty:
 
 ```nix
 {
-  inputs.adunata.url = "github:kammerchor-wernigerode/adunata";
+  inputs.adunata.url = "github:kammerchor-wernigerode/adunata/v0.1.0";
 
   outputs = { nixpkgs, adunata, ... }: {
     nixosConfigurations.server = nixpkgs.lib.nixosSystem {
@@ -38,6 +40,8 @@ Add Adunata to the inputs of your system flake and import its module:
   };
 }
 ```
+
+The input names a release and not `main`, because `main` can hold database migrations of no release. `nix flake update` therefore stays on that release. To move to the next one, read [Updates](#updates), put its tag from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) into the input and rebuild the system.
 
 By default the module creates a local PostgreSQL database named `adunata` and connects through its Unix socket without a password. Set `services.adunata.database.createLocally = false` and `services.adunata.database.url` to use another database. The module passes password files to the service as systemd credentials, so the service user never reads them directly.
 
@@ -195,7 +199,16 @@ install -m 0600 /dev/null /etc/adunata/database-password
 install -m 0600 /dev/null /etc/adunata/smtp-password
 ```
 
-Edit `/etc/adunata/adunata.env` and write the two passwords into their files. Leave a file empty if no password is needed. Then start the service:
+Edit `/etc/adunata/adunata.env` and write the two passwords into their files. Leave a file empty if no password is needed.
+
+Create the database user and a database that belongs to it. Run these commands on the host of PostgreSQL. `createuser` asks for the password of the new user, which is the one in `/etc/adunata/database-password`:
+
+```sh
+sudo -u postgres createuser --pwprompt adunata
+sudo -u postgres createdb --owner=adunata adunata
+```
+
+Then start the service:
 
 ```sh
 systemctl daemon-reload
@@ -209,6 +222,25 @@ The example unit restarts the service five seconds after a failure, but not afte
 RestartPreventExitStatus=
 RestartPreventExitStatus=78
 ```
+
+## Reverse proxy
+
+Adunata listens on plain HTTP and needs a proxy that serves HTTPS. This is a complete `Caddyfile` for [Caddy](https://caddyserver.com/) on the same host:
+
+```
+adunata.example.org {
+  header Strict-Transport-Security "max-age=31536000"
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+Caddy gets the certificate and redirects HTTP to HTTPS by itself. For the certificate and for the clients, the ports 80 and 443 have to be reachable from outside. On NixOS, enable `services.caddy`, put the two inner lines into `services.caddy.virtualHosts."adunata.example.org".extraConfig` and open the firewall with `networking.firewall.allowedTCPPorts = [ 80 443 ];`.
+
+Adunata does not set `Strict-Transport-Security`, so the proxy has to. With the value above, a browser that has opened the instance refuses plain HTTP for this host for a year.
+
+The proxy has to pass the network address of the client in `X-Forwarded-For`, and [`ADNT_HTTP_TRUSTED_PROXIES`](configuration.md#settings) has to name the address of the proxy. If one of the two is missing, all clients share the limit of 20 sign-in requests per hour. Adunata then sends no sign-in links once they have used it up. Caddy sets the header by itself and drops the value that a client sends, so no client can pose as another one. Another proxy has to do the same. The default of the setting covers a proxy on the same host, except for the [container](#container), which sees another address.
+
+Adunata serves its entry page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. For these paths the proxy must not replace the `Content-Security-Policy` and must not add one that restricts `style-src-elem`, `style-src` or `default-src`, because the dialogs of the client otherwise lose their scroll lock, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.
 
 ## First organizer
 
@@ -229,13 +261,11 @@ The binary runs the server with `adunata serve`, which the image, the example un
 
 ### Recover organizer access
 
-An operator who lost access to every organizer mailbox makes another member an organizer:
+An operator who lost access to every organizer mailbox makes another member an organizer with `adunata grant-organizer`. The command connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that the server of the same release has started against, because only `serve` migrates the database. Otherwise it changes nothing and exits with status 65.
 
-```sh
-adunata grant-organizer organizer@example.org Ada Lovelace
-```
+The command needs the settings and the passwords of the service. The calls below pass them for each way of installing. Replace the address and both names. Put a name with a space or an apostrophe in double quotes, such as `"O'Brien"`. If the service names its [configuration file](configuration.md#configuration-file) with `--config`, add the same option to the command.
 
-The command reads the same settings as the server, so pass it the same `--config` or `ADNT_CONFIG_FILE` if the service uses a [configuration file](configuration.md#configuration-file). It connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that the server of the same release has started against, because only `serve` migrates the database. Otherwise it changes nothing and exits with status 65. In a container run it with `docker compose exec adunata adunata grant-organizer …` or the equivalent of your platform. With the release binary run it as the service user with the settings of the service. On NixOS run it in Bash as root while the service runs. It then takes the settings, the passwords and the configuration file from the running service:
+On NixOS, run this block in Bash as root while the service runs. It takes the settings, the passwords and the configuration file from the running service. If the service is down, use [the block that works without it](#change-a-setting-while-the-server-is-down).
 
 ```sh
 pid=$(systemctl show --property=MainPID --value adunata)
@@ -245,36 +275,94 @@ mapfile -d '' -t settings < "/proc/$pid/environ"
 (export "${settings[@]}"; "$runuser" --user adunata -- "$binary" grant-organizer organizer@example.org Ada Lovelace)
 ```
 
-### Read and change settings
-
-`adunata config` shows the settings and changes those that [can live in the database](configuration.md#settings-in-the-database) while the server runs:
+In a container, run this command in the directory of the Compose file while the service runs:
 
 ```sh
-adunata config --list
-adunata config ensemble.name "Vocal Ensemble"
+docker compose exec adunata adunata grant-organizer organizer@example.org Ada Lovelace
 ```
 
-The command reads the same settings as the server, so run it with the settings of the service, as for [`grant-organizer`](#recover-organizer-access). Otherwise it shows other values and misses the settings that the service locks. Like that command it needs a database that the server of the same release has started against. In a container run it with `docker compose exec adunata adunata config --list`. With the release binary run it as the service user with the settings of the service. On NixOS run the block for `grant-organizer` as root in Bash with this last line:
+If the service is down, start a second container of the same service for the command:
 
 ```sh
+docker compose run --rm adunata adunata grant-organizer organizer@example.org Ada Lovelace
+```
+
+With the release binary, run this command as root. It works while the service runs and while it is down:
+
+```sh
+systemd-run --quiet --pipe --wait --collect --unit=adunata-command \
+  --property=DynamicUser=yes --property=User=adunata \
+  --property=EnvironmentFile=/etc/adunata/adunata.env \
+  --property=LoadCredential=database-password:/etc/adunata/database-password \
+  --property=LoadCredential=smtp-password:/etc/adunata/smtp-password \
+  --setenv=ADNT_DATABASE_PASSWORD_FILE=/run/credentials/adunata-command.service/database-password \
+  --setenv=ADNT_SMTP_PASSWORD_FILE=/run/credentials/adunata-command.service/smtp-password \
+  /usr/local/bin/adunata grant-organizer organizer@example.org Ada Lovelace
+```
+
+It starts a unit of its own with the settings and passwords of the example unit. It does not see changes from `systemctl edit`. Add a variable from there as another `--setenv=<name>=<value>` before the path of the binary. Repeat any other line that the command needs, such as `LoadCredential=`, with `--property=`. Where a variable holds `%d`, write `/run/credentials/adunata-command.service` instead. systemd replaces variables in the arguments of the command, so write a `$` in a name or a value as `$$` and put the argument in single quotes. The paths under `/run/credentials/` hold the name of the unit, so change them too if you change `--unit`.
+
+### Read and change settings
+
+`adunata config` shows the settings and changes those that can live in the database while the server runs. The [configuration reference](configuration.md#settings-in-the-database) lists these settings and the arguments of the command. Like [`grant-organizer`](#recover-organizer-access) the command needs the settings of the service and a database that the server of the same release has started against. With other settings it shows other values and misses the settings that the service locks. The calls below print every setting. To change one, put for example `config ensemble.name "Vocal Ensemble"` in place of `config --list`.
+
+On NixOS, run this block in Bash as root while the service runs:
+
+```sh
+pid=$(systemctl show --property=MainPID --value adunata)
+binary=$(readlink "/proc/$pid/exe")
+runuser=$(type -P runuser)
+mapfile -d '' -t settings < "/proc/$pid/environ"
 (export "${settings[@]}"; "$runuser" --user adunata -- "$binary" config --list)
+```
+
+In a container, run this command in the directory of the Compose file while the service runs:
+
+```sh
+docker compose exec adunata adunata config --list
+```
+
+With the release binary, run this command as root:
+
+```sh
+systemd-run --quiet --pipe --wait --collect --unit=adunata-command \
+  --property=DynamicUser=yes --property=User=adunata \
+  --property=EnvironmentFile=/etc/adunata/adunata.env \
+  --property=LoadCredential=database-password:/etc/adunata/database-password \
+  --property=LoadCredential=smtp-password:/etc/adunata/smtp-password \
+  --setenv=ADNT_DATABASE_PASSWORD_FILE=/run/credentials/adunata-command.service/database-password \
+  --setenv=ADNT_SMTP_PASSWORD_FILE=/run/credentials/adunata-command.service/smtp-password \
+  /usr/local/bin/adunata config --list
 ```
 
 The command prints the values to standard output. Its log goes to standard error, so a script reads only the values.
 
 #### Change a setting while the server is down
 
-An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The calls above need a running service. These calls work without one.
+An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The blocks for NixOS that read `/proc` and the calls with `docker compose exec` need a running service. The calls below work without one, on NixOS too. They remove the value of `retention.comment-days`.
 
-In a container, start a second container of the same service for the command:
+In a container, start a second container of the same service for the command and then the service:
 
 ```sh
 docker compose run --rm adunata adunata config --unset retention.comment-days
+docker compose up --detach
 ```
 
-With the release binary, run the command as above as the service user with the settings of the service.
+With the release binary, run the command as root and then start the service:
 
-On NixOS, let the unit run the command once before it starts the server. The command then gets the settings, the passwords and the configuration file of the unit. Run this block as root:
+```sh
+systemd-run --quiet --pipe --wait --collect --unit=adunata-command \
+  --property=DynamicUser=yes --property=User=adunata \
+  --property=EnvironmentFile=/etc/adunata/adunata.env \
+  --property=LoadCredential=database-password:/etc/adunata/database-password \
+  --property=LoadCredential=smtp-password:/etc/adunata/smtp-password \
+  --setenv=ADNT_DATABASE_PASSWORD_FILE=/run/credentials/adunata-command.service/database-password \
+  --setenv=ADNT_SMTP_PASSWORD_FILE=/run/credentials/adunata-command.service/smtp-password \
+  /usr/local/bin/adunata config --unset retention.comment-days
+systemctl restart adunata
+```
+
+On NixOS, let the unit run the command once before it starts the server. The command then gets the settings, the passwords and the configuration file of the unit. Run this block as root. It also starts the service:
 
 ```sh
 binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\(.*\) serve$/\1/p')
@@ -285,6 +373,8 @@ systemctl restart adunata
 rm /run/systemd/system/adunata.service.d/repair.conf
 systemctl daemon-reload
 ```
+
+The output of the command goes to the log, which `journalctl -u adunata` shows. The block takes other commands too. Put `grant-organizer organizer@example.org Ada Lovelace` in place of `config --unset retention.comment-days` to make a member an organizer, or `config --list` to print the settings. Put a name or a value of several words in single quotes. Bash and systemd both read this line, so the block takes no name and no value that contains a quote, `$`, `%`, `!`, a backtick or a backslash. For such a name or value, start the service first, with the block above if a setting stops it, and then use the block for [`grant-organizer`](#recover-organizer-access) or [`config`](#read-and-change-settings) on the running service.
 
 ### Check readiness
 

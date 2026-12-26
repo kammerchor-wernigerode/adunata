@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, type ParsedLocation, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import {
   getListProjectGatheringsQueryOptions,
   inviteToProject,
@@ -17,9 +17,9 @@ import { CheckStep } from '@/components/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/components/invite/ChoiceStep'
 import { activeMembers, gatheringOptions } from '@/components/invite/choice'
 import { emptyChoice, useChoice } from '@/components/invite/useChoice'
+import { useInvitationSend } from '@/components/invite/useInvitationSend'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
-import { useSubmission } from '@/hooks/useSubmission'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
@@ -61,8 +61,10 @@ function InvitePage() {
   const router = useRouter()
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
-  const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
-  const { isCurrentPage, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice(leaveCheck)
+  const flowWasSent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
+  const { pending, answered, failedWith, start, followTicks } = useInvitationSend(`projects/${id}`)
+  const { isCurrentPage, leaving, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: followTicks, holdStep: answered })
+  const sent = isCurrentPage && flowWasSent
   const choice = sent ? emptyChoice : shownChoice
   const project = useGetProject(id)
   const projectGatherings = useListProjectGatherings(id)
@@ -72,15 +74,8 @@ function InvitePage() {
   const sections = useListSections()
   const gatherings = useListGatherings()
   const projects = useListProjects()
-  const { pending, failed, submit, reset } = useSubmission()
   const focusContinue = useRef(false)
   const shownStep = useRef<string | undefined>(undefined)
-  const tickedKey = choice.ticked.join()
-  const [shownTicks, setShownTicks] = useState(tickedKey)
-  if (shownTicks !== tickedKey) {
-    setShownTicks(tickedKey)
-    reset()
-  }
 
   const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
   const loadFailed = lists.some(failedToLoad)
@@ -92,7 +87,7 @@ function InvitePage() {
   const sectionList = loadFailed ? undefined : dataOf(sections.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
   const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
-  const ready = isCurrentPage && upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
+  const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
 
   const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))
   const askedIds = new Set(askedList?.map((member) => String(member.memberId)))
@@ -102,14 +97,14 @@ function InvitePage() {
   const shown = step === 'check' && chosen.length > 0 ? 'check' : 'choice'
 
   useEffect(() => {
-    if (!ready) return
+    if (!ready || leaving) return
     const previous = shownStep.current
     shownStep.current = shown
     if (previous === undefined || previous === shown) return
     const target = focusContinue.current ? document.getElementById('invite-continue') : document.querySelector<HTMLElement>('main h1')
     focusContinue.current = false
     target?.focus()
-  }, [shown, ready])
+  }, [shown, ready, leaving])
 
   const replaceWithEmptyChoice = useCallback(() => {
     const { publicHref } = router.buildLocation({ to: '/projects/$projectId/invite', params: { projectId }, search: {} })
@@ -118,8 +113,8 @@ function InvitePage() {
   }, [router, projectId])
 
   useEffect(() => {
-    if (sent && isCurrentPage) replaceWithEmptyChoice()
-  }, [sent, isCurrentPage, replaceWithEmptyChoice])
+    if (sent) replaceWithEmptyChoice()
+  }, [sent, replaceWithEmptyChoice])
 
   if (!data) return null
 
@@ -164,14 +159,16 @@ function InvitePage() {
 
   function send(pressedId: string) {
     const sending = flowOf(router.history.location.state)
-    return submit(async () => {
-      const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
-      if (result.status !== 201) return false
-      await finished(() => openProject(result.data.count, sending))
-      if (sending !== undefined) recordSent(sending)
-      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-      return true
-    }, pressedId)
+    return start({
+      ticked: choice.ticked,
+      pressedId,
+      request: () => inviteToProject(id, { memberIds: chosen.map((member) => member.id) }),
+      openNextPage: async (invited) => {
+        await finished(() => openProject(invited, sending))
+        if (sending !== undefined) recordSent(sending)
+      },
+      refreshLists: () => void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) }),
+    })
   }
 
   async function openProject(invited: number, sending: string | undefined) {
@@ -220,7 +217,7 @@ function InvitePage() {
         )}
       </div>
       {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
-      {ready && shown === 'choice' && (
+      {ready && !leaving && shown === 'choice' && (
         <ChoiceStep
           cancel={
             <Link to="/projects/$projectId" params={{ projectId }}>
@@ -255,8 +252,8 @@ function InvitePage() {
           }
           chosen={chosen}
           sections={sectionList}
-          pending={pending}
-          failed={failed}
+          pending={pending || leaving}
+          failed={failedWith(choice.ticked)}
           onSend={(pressedId) => void send(pressedId)}
           onBack={back}
         />
