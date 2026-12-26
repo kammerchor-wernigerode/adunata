@@ -3,7 +3,7 @@
 ## 1. Query for the schema version
 
 - [x] 1.1 In `server/src/database.rs`, let `refuse_newer_schema` report `StartupError::Unreachable` only for a failed connection and `StartupError::SchemaCheck` for every other error, as design.md says. Verify with a unit test that a pool timeout and an I/O error still read `the database is unreachable: …` with status 75.
-- [x] 1.2 Add integration tests in which `connect_and_migrate` and `connect_to_current_schema` run with a role that may not read `_sqlx_migrations`. Verify that both messages start with `the check of the database schema failed: `, contain `permission denied` and give status 1, and that the tests fail without 1.1.
+- [x] 1.2 Add integration tests in which `connect_and_migrate` and `connect_to_current_schema` run as a user that may not read `_sqlx_migrations`, both for a superuser and for a user that may only create databases. Verify that both messages start with `the check of the database schema failed: `, contain `permission denied` and give status 1, and that the tests fail without 1.1.
 - [x] 1.3 Add integration tests for a table `_sqlx_migrations` without the column `version`, through both functions. Verify that the message starts with `the check of the database schema failed: ` and gives status 65. The helper `start_refusal_with_a_pending_migration_after` orders the history by `version`, so it does not fit this case as it is.
 
 ## 2. Lock for migrations

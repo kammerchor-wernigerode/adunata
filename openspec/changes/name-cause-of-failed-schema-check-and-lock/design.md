@@ -39,13 +39,13 @@ Alternative: keep status 1 for every error of this query. Two queries of the sam
 
 ### The lock gets a variant of its own
 
-A new variant `StartupError::MigrationLock(MigrateError)` displays `the lock for migrations could not be taken and no migration ran: {cause}`. It leaves out the prefix of `MigrateError::Execute` the way `SchemaCheck` does, through one shared helper. Its status comes from `migration_exit_status`, so every status stays as it is. A lock timeout (`55P03`) gives 1, and a lost connection or a `statement_timeout` (`57014`) gives 75.
+A new variant `StartupError::MigrationLock(MigrateError)` displays `the lock for migrations could not be taken and no migration ran: {cause}`. It leaves out the prefix of `MigrateError::Execute` the way `SchemaCheck` does, through one shared helper. Its status comes from `migration_exit_status`, so every status stays as it is. An error of the queries that try the lock before the wait counts as an error of the lock too, because no migration ran there either. A lock timeout (`55P03`) gives 1, and a lost connection or a `statement_timeout` (`57014`) gives 75.
 
 Alternative: report it as `SchemaCheck`. The check has not begun at that point, and the message would not tell the operator to look at another instance.
 
 ### Tests provoke the errors through connection options
 
-Both errors are reproducible in PostgreSQL 17 without a role or a setting that outlives the test. The option `role=pg_monitor` gives the session a predefined role without rights on the table, because the test user is a superuser. The option `lock_timeout` limits only the session under test, while another connection holds the lock until the test ends. The outcome does not depend on how long the limit is.
+Both errors are reproducible in PostgreSQL 17 without a role or a setting that outlives the test. The test user needs only the right to create databases, as `CONTRIBUTING.md` says. The test revokes the rights on the table from this user, who owns it. A superuser bypasses privileges, so for one the option `role=pg_monitor` gives the session a predefined role without rights on the table. Any other user may not take that role and keeps its own. The option `lock_timeout` limits only the session under test, while another connection holds the lock until the test ends. The outcome does not depend on how long the limit is.
 
 ### Documentation
 

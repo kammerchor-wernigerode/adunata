@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Cause of a failed schema check or lock
-If the database answers the query for its schema version with an error, `serve` and every command that only checks the schema SHALL log that the check of the database schema failed, together with that error. They SHALL call the database unreachable only if the connection to it fails. If `serve` fails to take the lock for migrations, it SHALL log a message that names the lock, says that no migration ran and holds the cause.
+If the database answers the query for its schema version with an error, `serve` and every command that only checks the schema SHALL log that the check of the database schema failed, together with that error. When this query fails, they SHALL call the database unreachable only if the connection to it fails. If `serve` fails to take the lock for migrations, it SHALL log a message that names the lock, says that no migration ran and holds the cause.
 
 #### Scenario: Start without the privilege to read the applied migrations
 - **WHEN** `serve` starts and the database user may not read the table of applied migrations
