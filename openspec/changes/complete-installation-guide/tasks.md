@@ -15,7 +15,7 @@ Run the VM test with `nix build .#vmChecks.nixos --print-build-logs`, as the con
 ## 3. NixOS
 
 - [ ] 3.1 Write out complete blocks for `grant-organizer` and `config --list` on the running service. Say how the block for a service that is down takes `grant-organizer` and where its output goes. Verify with a subtest like the one of 2.2 on the machine `nixos`.
-- [ ] 3.2 Put the tag of a release into the example, with the reason, the way to the next release and a link to the list of releases. Verify that `grep 'github:kammerchor-wernigerode/adunata"' docs/operating/installation.md` finds nothing.
+- [x] 3.2 Put the tag of a release into the example, with the reason, the way to the next release and a link to the list of releases. Verify that `grep 'github:kammerchor-wernigerode/adunata"' docs/operating/installation.md` finds nothing.
 
 ## 4. Container
 

@@ -6,11 +6,11 @@ There are three supported ways to install Adunata. The image and the release bin
 
 ## NixOS
 
-Add Adunata to the inputs of your system flake and import its module:
+Add Adunata to the inputs of your system flake and import its module. Replace `v0.1.0` with the tag of the newest release from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases):
 
 ```nix
 {
-  inputs.adunata.url = "github:kammerchor-wernigerode/adunata";
+  inputs.adunata.url = "github:kammerchor-wernigerode/adunata/v0.1.0";
 
   outputs = { nixpkgs, adunata, ... }: {
     nixosConfigurations.server = nixpkgs.lib.nixosSystem {
@@ -38,6 +38,8 @@ Add Adunata to the inputs of your system flake and import its module:
   };
 }
 ```
+
+The input names a release and not `main`, because `main` can hold database migrations of no release. `nix flake update` therefore stays on that release. To move to the next one, read [Updates](#updates), put its tag from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) into the input and rebuild the system.
 
 By default the module creates a local PostgreSQL database named `adunata` and connects through its Unix socket without a password. Set `services.adunata.database.createLocally = false` and `services.adunata.database.url` to use another database. The module passes password files to the service as systemd credentials, so the service user never reads them directly.
 
