@@ -1,0 +1,56 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Focus after a successful retry of a part
+When "Try again", in German "Erneut versuchen", in the alert of a part of a page loads everything it asked for, the focus SHALL move to the heading of that part. A part without a heading of its own SHALL use the main heading of the page. The heading SHALL take the focus without being a stop in the Tab order. The focus SHALL not stay on the body of the page.
+
+#### Scenario: Lists with only the main heading
+- **WHEN** the list of members, the list of gatherings or the list of sections fails to load and an organizer presses "Try again", which succeeds
+- **THEN** the list shows and the main heading, "Members", "Gatherings" or "Sections", in German "Mitglieder", "Treffen" or "Register", has the focus
+
+#### Scenario: Choice of members to invite
+- **WHEN** a list of the invite page of a project, and once more of a gathering, fails to load and an organizer presses "Try again", which succeeds
+- **THEN** the choice shows and the main heading "Invite members", in German "Mitglieder einladen", has the focus
+
+#### Scenario: Form of a section
+- **WHEN** the members fail to load on the page that adds a section, and once more on the page that edits Alto, and an organizer presses "Try again" in the alert of the form, which succeeds
+- **THEN** the list "Members" shows and the main heading, "Add section" or "Edit Alto", in German "Register hinzufügen" or "Alto bearbeiten", has the focus
+
+#### Scenario: Deletion of a section
+- **WHEN** the members fail to load on the page that edits Alto and an organizer presses "Try again" in the section "Delete section", in German "Register löschen", which succeeds
+- **THEN** the section says how many members Alto has and its heading "Delete section" has the focus
+
+#### Scenario: Gatherings and line-up of a project
+- **WHEN** the gatherings of a project, and once more its line-up, fail to load and an organizer presses "Try again" in that section, which succeeds
+- **THEN** the section shows what loaded and its heading, "Gatherings" or "Line-up ({count})", in German "Treffen" or "Mitwirkende ({count})", has the focus
+
+#### Scenario: Asked members of a project
+- **WHEN** only the asked members of a project fail to load, an organizer presses "Try again" in the section "Asked", in German "Angefragt", and the retry returns one asked member
+- **THEN** the heading "Asked (1)", in German "Angefragt (1)", stands on the page and has the focus
+
+#### Scenario: Asked members after a lost connection
+- **WHEN** the request for the asked members of a project gets no answer at all, an organizer presses "Try again" in the section "Asked" and the retry returns one asked member
+- **THEN** the heading "Asked (1)" stands on the page and has the focus
+
+#### Scenario: Heading leaves the Tab order alone
+- **WHEN** one of these headings has the focus after a retry
+- **THEN** its `tabIndex` is -1
+
+### Requirement: Focus when a retried part has nothing to show
+When a part leaves the page after a successful "Try again", in German "Erneut versuchen", because it has nothing to show, the main heading of the page SHALL have the focus.
+
+#### Scenario: Nobody is asked
+- **WHEN** only the asked members of a project fail to load, an organizer presses "Try again" in the section "Asked", in German "Angefragt", and the retry returns no asked member
+- **THEN** the section "Asked" is gone and the main heading with the name of the project has the focus
+
+### Requirement: Limits of the focus after a retry of a part
+The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page. When the retry fails again, "Try again" SHALL have the focus, as "Focus after a failed request" describes.
+
+#### Scenario: Focus moved during the load
+- **WHEN** an organizer presses "Try again" in the form of a section, moves the focus to "Save", in German "Speichern", while the members load and the load succeeds
+- **THEN** the list "Members", in German "Mitglieder", shows and "Save" still has the focus
+
+#### Scenario: Retry fails again
+- **WHEN** the list of members fails to load, an organizer presses "Try again" and the load fails again
+- **THEN** the alert stands, "Try again" is enabled and has the focus, and the main heading does not have it
