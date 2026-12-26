@@ -1,16 +1,17 @@
-import { notifyManager } from '@tanstack/react-query'
 import { Alert, AlertAction } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { laterRetryRuns, useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { failedToLoad } from '@/lib/dataOf'
+import { resultRendered } from '@/lib/resultRendered'
 
 type Reloaded = { status: string; data: unknown } | false
 
 export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string }) {
   const translate = useTranslate()
-  const { id, pending, retry: run } = useRetry()
+  const id = `${focusAfterwards}-retry`
+  const { pending, retry: run } = useRetry(id)
 
   async function reload() {
     const loaded = loadedAgain(await retry())
@@ -37,10 +38,6 @@ export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Re
       </AlertAction>
     </Alert>
   )
-}
-
-function resultRendered() {
-  return new Promise<void>((resolve) => notifyManager.schedule(resolve))
 }
 
 function loadedAgain(result: Reloaded | Reloaded[]): boolean {

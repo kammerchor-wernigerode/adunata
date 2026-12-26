@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { notifyManager, type QueryKey } from '@tanstack/react-query'
+import type { QueryKey } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -12,6 +12,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatherin
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { resultRendered } from '@/lib/resultRendered'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
@@ -956,7 +957,7 @@ describe('saving the members of a section', () => {
     act(() => save.focus())
     release()
     await screen.findByRole('group', { name: 'Members' })
-    await act(() => new Promise<void>((resolve) => notifyManager.schedule(resolve)))
+    await act(resultRendered)
     expect(document.activeElement).toBe(save)
   })
 
