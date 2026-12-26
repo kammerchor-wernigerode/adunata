@@ -127,6 +127,7 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
         <LoadFailed
           retry={() => Promise.all([lineUp.refetch(), sections.refetch(), failedToLoad(asked) && asked.refetch()])}
           focusAfterwards="line-up-heading"
+          alsoReloads={['asked-heading']}
         />
       )}
       {members && members.length === 0 && <p className="text-muted-foreground">{translate('line-up-empty')}</p>}

@@ -1251,6 +1251,28 @@ describe('two failed parts of a project', () => {
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
   })
 
+  it('moves the focus to "Try again" in the section "Asked" and not to the one of the gatherings that fail for the first time during the retry of the line-up', async () => {
+    signedIn()
+    const answers: Record<string, (response: Response) => void> = {}
+    const held = (name: string) => new Promise<Response>((resolve) => (answers[name] = resolve))
+    server.use(
+      http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })),
+      http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })),
+      http.get('*/api/projects/7/gatherings', () => held('gatherings')),
+    )
+    const { queryClient } = renderApp('/projects/7')
+    await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/projects/7/line-up'])
+    server.use(http.get('*/api/projects/7/asked', () => held('asked')), http.get('*/api/projects/7/line-up', () => held('line-up')))
+    await pressWithFocusOnBody(retryInLineUp())
+    await waitFor(() => expect(Object.keys(answers)).toHaveLength(3))
+    answers['gatherings']!(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+    answers['line-up']!(HttpResponse.json([]))
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
+    answers['asked']!(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
+  })
+
   it('keeps waiting for a part retried twice when only its first retry has ended', async () => {
     signedIn()
     server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })), http.get('*/api/projects/7/line-up', () => HttpResponse.error()))

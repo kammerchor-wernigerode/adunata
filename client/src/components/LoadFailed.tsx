@@ -8,10 +8,12 @@ import { resultRendered } from '@/lib/resultRendered'
 
 type Reloaded = { status: string; data: unknown } | false
 
-export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string }) {
+type LoadFailedProps = { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[] }
+
+export function LoadFailed({ retry, focusAfterwards, alsoReloads }: LoadFailedProps) {
   const translate = useTranslate()
-  const id = `${focusAfterwards}-retry`
-  const { pending, retry: run } = useRetry(id)
+  const id = buttonIdOf(focusAfterwards)
+  const { pending, retry: run } = useRetry(id, alsoReloads?.map(buttonIdOf) ?? [])
 
   async function reload(mayMoveFocus: () => boolean) {
     const loaded = loadedAgain(await retry())
@@ -37,6 +39,10 @@ export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Re
       </AlertAction>
     </Alert>
   )
+}
+
+function buttonIdOf(headingId: string) {
+  return `${headingId}-retry`
 }
 
 function loadedAgain(result: Reloaded | Reloaded[]): boolean {

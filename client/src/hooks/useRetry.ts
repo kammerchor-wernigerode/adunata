@@ -5,13 +5,13 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { resultRendered } from '@/lib/resultRendered'
 import { succeeded } from '@/lib/succeeded'
 
-type Run = { id: string; pageLeft: boolean; knownIds: Set<string> }
+type Run = { id: string; pageLeft: boolean; knownIds: Set<string>; reloadedIds: string[] | undefined }
 
 let last: Run | undefined
 const running = new Set<Run>()
 const mounted = new Set<string>()
 
-export function useRetry(id: string) {
+export function useRetry(id: string, reloadedIds?: string[]) {
   const { pending, submit } = useSubmission()
   const router = useRouter()
 
@@ -27,7 +27,7 @@ export function useRetry(id: string) {
 
   function retry(reload: (mayMoveFocus: () => boolean) => Promise<boolean>) {
     const loading = [...running].filter((other) => !other.pageLeft).map((other) => other.id)
-    const run = { id, pageLeft: false, knownIds: new Set([...mounted, ...loading]) }
+    const run: Run = { id, pageLeft: false, knownIds: new Set([...mounted, ...loading]), reloadedIds }
     const mayMoveFocus = () => !run.pageLeft && !laterRetryRuns(id)
     return submit(
       async () => {
@@ -57,8 +57,8 @@ function laterRetryRuns(id: string) {
 
 function buttonAfterLastRetry() {
   if (!last || mounted.has(last.id)) return last?.id
-  const { knownIds } = last
-  return [...mounted].find((id) => !knownIds.has(id))
+  const { knownIds, reloadedIds } = last
+  return [...mounted].find((id) => !knownIds.has(id) && (reloadedIds?.includes(id) ?? true))
 }
 
 function returnFocus() {
