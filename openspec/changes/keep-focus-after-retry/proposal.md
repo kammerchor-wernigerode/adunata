@@ -9,7 +9,7 @@ Someone who works with a keyboard or a screen reader presses "Try again", in Ger
 - After a successful "Try again" in the alert of a part of a page, the focus moves to the heading of that part. A part without a heading of its own uses the main heading of the page.
 - This holds for the list of sections, the form of a section, the question about the deletion of a section, the invite pages of a project and of a gathering, the asked members, gatherings and line-up of a project, the list of members and the list of gatherings.
 - When the part has nothing to show after the retry and its heading is gone, the main heading takes the focus.
-- Someone who moved the focus elsewhere during the load keeps it there. Someone who retries two parts gets the focus at the part retried last. A retry that fails again keeps the focus on "Try again".
+- Someone who moved the focus elsewhere during the load keeps it there. Someone who retries two parts gets the focus at the part retried last, also when the other one fails again first. A retry that fails again keeps the focus on "Try again".
 - The build fails for a use of the alert that names no heading.
 
 ## Capabilities
@@ -24,7 +24,9 @@ None.
 
 ## Impact
 
-- `client/src/hooks/useRetry.ts`, which tells whether a later retry still loads
+- `client/src/hooks/useRetry.ts`, which tells whether a later retry still loads and holds back the focus of an earlier one, with its caller `client/src/components/RouteError.tsx`
+- `client/src/hooks/useSubmission.ts`, which takes a condition for the return of the focus
+- `client/src/lib/resultRendered.ts`, the wait for the rendered result
 - `client/src/components/LoadFailed.tsx` and its ten callers under `client/src/routes/_organizer/` that name no heading yet
 - The two pages that render the form of a section
 - Integration tests of these pages

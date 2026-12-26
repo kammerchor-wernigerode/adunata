@@ -4,6 +4,7 @@
 
 - [x] 1.1 In `client/src/components/LoadFailed.tsx`, after a successful retry, wait for `notifyManager.schedule` before looking for the heading, and fall back to `main h1` when no element has the id. Keep the check of the current focus. Leave the focus alone while a "Try again" pressed later still loads. Verify with an integration test of the scenario "Another part retried afterwards" and verify that the existing focus tests in `settings.integration.test.tsx`, `members.integration.test.tsx` and `projects.integration.test.tsx` pass.
 - [x] 1.2 Update the accessibility table in `docs/arc42/08-cross-cutting-concepts.md` as the design describes, following the skill `arc42`. Verify that the row names no single page for this rule and that `python3 dev/markdown_links.py` prints nothing.
+- [x] 1.3 In `client/src/hooks/useRetry.ts`, keep an earlier retry that fails from taking the focus while a "Try again" pressed later still loads. Verify with integration tests of the scenarios "Earlier retry fails while a later one loads" and "Only the asked members fail again".
 
 ## 2. Places with the main heading
 

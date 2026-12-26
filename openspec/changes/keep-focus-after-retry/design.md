@@ -20,7 +20,7 @@ TanStack Query tells its observers about a result in a later task than the one t
 **Non-Goals:**
 
 - The page "The page is not loading right now", in German "Die Seite lädt gerade nicht", of `RouteError` keeps its behavior.
-- `useRetry`, `useSubmission` and `useFocusAfterSave` keep theirs, and so does the order of focus between two alerts on one page.
+- `useFocusAfterSave` keeps its behavior, and so does `useSubmission` for every control other than "Try again".
 - No layout, text or style changes.
 
 ## Decisions
@@ -42,6 +42,10 @@ No record, for the same reason as above.
 ### The focus waits for the part retried last
 
 A pressed "Try again" is disabled while it loads, so the focus rests on the body. When someone retries two parts of the page of a project and the first one loads, its heading would take the focus from there. The part retried last could then neither move the focus to its heading nor back to its "Try again". `useRetry` already remembers which "Try again" was pressed last and which ones still load. `LoadFailed` asks it through a function and leaves the focus alone while a later retry loads.
+
+A failure of the earlier retry follows the same rule. It has two ways to take the focus. After an answer with an error status the alert stays, and `useSubmission` returns the focus to its button. `useRetry` therefore passes it a condition that is false while a later retry loads. After a request without any answer the alert leaves the page during the load and a new one appears. That one takes the focus only when no retry pressed last still loads.
+
+The new alert of a part has the same id for its button as the one before, derived from `focusAfterwards`. So `useRetry` recognizes the "Try again" pressed last after its alert has appeared anew. Once a retry has failed and the result has rendered, `useRetry` checks the focus again, because the alert can appear before its retry is over. When the pressed button is gone, the "Try again" that appeared last takes the focus. That is the one in the section "Asked" after a retry of the line-up in which only the asked members failed.
 
 No record, for the same reason as above.
 
@@ -78,4 +82,5 @@ Section 8, `docs/arc42/08-cross-cutting-concepts.md`, names the rule in its acce
 
 - [The wait relies on the order in which the query library runs its callbacks] → `notifyManager` is public API, and the tests of the section "Asked" fail on an assertion when the order changes.
 - [An id that matches no element moves the focus to the main heading without an error] → The focus is never lost, and each place has a test for its heading.
-- [The retry of the line-up also loads asked members that failed. When only they fail again, the line-up shows but the retry counts as failed] → The focus goes to the "Try again" that appears in the section "Asked", as `useRetry` does today.
+- [The retry of the line-up also loads asked members that failed. When only they fail again, the line-up shows but the retry counts as failed] → The focus goes to the "Try again" that appears in the section "Asked", once the retry is over.
+- [Two alerts with the same `focusAfterwards` on one page would share the id of their button] → Each alert names the heading of its own part, and no page shows two alerts for one heading.

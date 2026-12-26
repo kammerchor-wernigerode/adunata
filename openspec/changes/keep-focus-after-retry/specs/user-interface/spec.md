@@ -45,16 +45,27 @@ When a part leaves the page after a successful "Try again", in German "Erneut ve
 - **THEN** the section "Asked" is gone and the main heading with the name of the project has the focus
 
 ### Requirement: Limits of the focus after a retry of a part
-The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page. While a "Try again" that was pressed later still loads, the focus SHALL wait for the result of that one. When the retry fails again, "Try again" SHALL have the focus, as "Focus after a failed request" describes.
+The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page. When the retry fails again, "Try again" SHALL have the focus, as "Focus after a failed request" describes. When that "Try again" has left the page, the one of the alert that appeared last SHALL have it.
 
 #### Scenario: Focus moved during the load
 - **WHEN** an organizer presses "Try again" in the form of a section, moves the focus to "Save", in German "Speichern", while the members load and the load succeeds
 - **THEN** the list "Members", in German "Mitglieder", shows and "Save" still has the focus
 
+#### Scenario: Retry fails again
+- **WHEN** the list of members fails to load, an organizer presses "Try again" and the load fails again
+- **THEN** the alert stands, "Try again" is enabled and has the focus, and the main heading does not have it
+
+#### Scenario: Only the asked members fail again
+- **WHEN** the line-up and the asked members of a project fail to load, an organizer presses "Try again" in the section "Line-up" and only the asked members fail again
+- **THEN** "Try again" in the section "Asked", in German "Angefragt", has the focus
+
+### Requirement: Focus after retries of several parts
+While a "Try again", in German "Erneut versuchen", that was pressed later still loads, the focus SHALL wait for the result of that one, whether the earlier retry succeeds or fails.
+
 #### Scenario: Another part retried afterwards
 - **WHEN** the gatherings and the line-up of a project fail to load, an organizer presses "Try again" in the section "Gatherings" and then in the section "Line-up", in German "Mitwirkende", and the gatherings load before the line-up does
 - **THEN** the focus moves to the heading "Line-up ({count})", in German "Mitwirkende ({count})", once the line-up has loaded, and not to the heading "Gatherings" before
 
-#### Scenario: Retry fails again
-- **WHEN** the list of members fails to load, an organizer presses "Try again" and the load fails again
-- **THEN** the alert stands, "Try again" is enabled and has the focus, and the main heading does not have it
+#### Scenario: Earlier retry fails while a later one loads
+- **WHEN** the gatherings and the line-up of a project fail to load, an organizer presses "Try again" in the section "Gatherings" and then in the section "Line-up", and the gatherings fail again before the line-up has an answer, once with status 500 and once without any answer
+- **THEN** the focus stays off "Try again" in the section "Gatherings" while the line-up loads, moves to the heading "Line-up ({count})" when the line-up loads and to "Try again" in the section "Line-up" when it fails again
