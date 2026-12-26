@@ -261,7 +261,7 @@ The binary runs the server with `adunata serve`, which the image, the example un
 
 ### Recover organizer access
 
-An operator who lost access to every organizer mailbox makes another member an organizer with `adunata grant-organizer`. The command connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that the server of the same release has started against, because only `serve` migrates the database. The server of a newer release may have started against it too, as long as the database still [supports the release](#return-to-an-older-release) of the command. Otherwise the command changes nothing and exits with status 65.
+An operator who lost access to every organizer mailbox makes another member an organizer with `adunata grant-organizer`. The command connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that holds every migration of its release, because only `serve` migrates the database. The server of the same release or of a newer one must therefore have started against it. If a newer one has, the database must still [support the release](#return-to-an-older-release) of the command. Otherwise the command changes nothing and exits with status 65.
 
 The command needs the settings and the passwords of the service. The calls below pass them for each way of installing. Replace the address and both names. Put a name with a space or an apostrophe in double quotes, such as `"O'Brien"`. If the service names its [configuration file](configuration.md#configuration-file) with `--config`, add the same option to the command.
 
@@ -457,6 +457,8 @@ An older release starts on a database that a newer release has migrated, unless 
 If the older release starts on a newer schema, it logs one warning with the newest version in the database and the newest one that it supports. You can start the newer release again at any time. It applies no migration twice.
 
 If the database no longer supports the older release, that release exits with status 65 and changes nothing. The log names the oldest version that the database supports. Then start the newer release again. If you have a backup that the older release wrote, you can instead [restore](backup.md#restore) it with that release.
+
+A release that supports only versions below 27 does not know which versions the database supports. It exits with status 65 on every newer schema, and its log names the newest version in the database instead.
 
 Status 65 can also mean that the older release refuses the value of a [setting in the database](configuration.md#settings-in-the-database). The log then names the setting. Repair it as [Change a setting while the server is down](#change-a-setting-while-the-server-is-down) describes.
 
