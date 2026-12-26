@@ -1299,7 +1299,79 @@ describe('two failed parts of a project', () => {
     await act(resultRendered)
     expect(document.activeElement).toBe(document.body)
   })
+
+  it('leaves the focus off the heading of another project when the retry succeeds after the organizer opened it', async () => {
+    const { router, answerSections } = await retryLineUpUntilSectionsAnswer()
+    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+    await focusBodyOf('Passion')
+    await answerSections(HttpResponse.json([]))
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
+    await act(resultRendered)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('leaves the focus alone when the retry fails after the organizer left the page and came back', async () => {
+    const { router, answerSections } = await retryLineUpUntilSectionsAnswer()
+    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Passion' })
+    act(() => router.history.back())
+    await focusBodyOf('Weihnachtsoratorium')
+    await answerSections(HttpResponse.error())
+    await waitFor(() => expect(retryInLineUp().disabled).toBe(false))
+    await act(resultRendered)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('leaves the focus alone when another part fails long after a retry whose alert is gone', async () => {
+    signedIn()
+    server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })), http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    const { queryClient } = renderApp('/projects/7')
+    await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/projects/7/line-up'])
+    const answers: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/7/asked', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    await userEvent.click(retryInLineUp())
+    await waitFor(() => expect(answers).toHaveLength(1))
+    const heading = screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    act(() => heading.focus())
+    answers[0]!(new HttpResponse(null, { status: 500 }))
+    await screen.findByRole('button', { name: 'Try again' })
+    await act(resultRendered)
+    server.use(http.get('*/api/projects/7/asked', () => HttpResponse.json([])), http.get('*/api/projects/7/gatherings', () => HttpResponse.error()))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/asked'] }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
+    act(() => heading.blur())
+    await act(() => queryClient.resetQueries({ queryKey: ['/api/projects/7/gatherings'] }))
+    await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+    await act(resultRendered)
+    expect(document.activeElement).toBe(document.body)
+  })
 })
+
+async function retryLineUpUntilSectionsAnswer() {
+  signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
+  withLineUp([])
+  server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 }), { once: true }))
+  const { router, queryClient } = renderApp('/projects/7')
+  await screen.findByRole('button', { name: 'Try again' })
+  const answers: ((response: Response) => void)[] = []
+  server.use(http.get('*/api/sections', () => new Promise<Response>((resolve) => answers.push(resolve))))
+  await userEvent.click(retryInLineUp())
+  await waitFor(() => expect(answers).toHaveLength(1))
+  await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/projects/7/line-up'] })).toBe(0))
+  return {
+    router,
+    answerSections: async (response: Response) => {
+      answers.forEach((answer) => answer(response))
+      await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/sections'] })).toBe(0))
+    },
+  }
+}
+
+async function focusBodyOf(project: string) {
+  const heading = await screen.findByRole('heading', { level: 1, name: project })
+  await waitFor(() => expect(document.activeElement).toBe(heading))
+  act(() => heading.blur())
+}
 
 describe('action "Invite members" of a project', () => {
   it('comes first in the section "Line-up" and opens the selection', async () => {

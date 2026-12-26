@@ -1,7 +1,7 @@
 import { Alert, AlertAction } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
-import { laterRetryRuns, useRetry } from '@/hooks/useRetry'
+import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { failedToLoad } from '@/lib/dataOf'
 import { resultRendered } from '@/lib/resultRendered'
@@ -13,17 +13,16 @@ export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Re
   const id = `${focusAfterwards}-retry`
   const { pending, retry: run } = useRetry(id)
 
-  async function reload() {
+  async function reload(mayMoveFocus: () => boolean) {
     const loaded = loadedAgain(await retry())
     if (loaded) {
       await resultRendered()
-      focusHeading()
+      if (mayMoveFocus()) focusHeading()
     }
     return loaded
   }
 
   function focusHeading() {
-    if (laterRetryRuns(id)) return
     const heading = document.getElementById(focusAfterwards) ?? document.querySelector<HTMLElement>('main h1')
     if (heading && (document.activeElement?.id === id || focusRestsOn(heading))) heading.focus()
   }
