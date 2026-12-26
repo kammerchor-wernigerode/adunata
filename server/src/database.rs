@@ -180,7 +180,7 @@ async fn migrate_as_one(migrator: &Migrator, pool: &PgPool) -> Result<(), Startu
     refuse_newer_schema(&mut connection).await?;
     if current_schema_has_migrations_table(&mut connection)
         .await
-        .map_err(StartupError::Unreachable)?
+        .map_err(|error| StartupError::SchemaCheck(error.into()))?
     {
         let applied = applied_migrations(&mut connection).await?;
         refuse_unknown_or_changed_migrations(migrator, &applied)?;
@@ -276,7 +276,7 @@ async fn applied_migrations(
 ) -> Result<Vec<AppliedMigration>, StartupError> {
     if !has_migrations_table(connection)
         .await
-        .map_err(StartupError::Unreachable)?
+        .map_err(|error| StartupError::SchemaCheck(error.into()))?
     {
         return Ok(Vec::new());
     }
