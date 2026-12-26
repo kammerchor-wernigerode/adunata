@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Oldest schema version in the database
-The database SHALL hold the oldest schema version that still runs on it. A release runs on the database if its newest migration is not below that version. If the database holds no such value, Adunata SHALL take the newest applied migration as the oldest schema version.
+The database SHALL hold the oldest schema version that still runs on it. A release runs on the database if its newest migration is not below that version. If the database holds no such value, Adunata SHALL take the newest applied migration as the oldest schema version. A database without an applied migration supports every release.
 
 #### Scenario: First value
 - **WHEN** Adunata starts against an empty database or against one that a release before the first value migrated, and its migrations succeed
@@ -23,7 +23,7 @@ Only a migration SHALL change the oldest schema version in the database, and it 
 ## MODIFIED Requirements
 
 ### Requirement: Database migration on start
-Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL apply all pending migrations of a start together or none of them. It SHALL refuse to start if a migration fails or if its newest migration is below the oldest schema version that the database holds. It SHALL start on a schema that a newer release migrated as long as its newest migration is not below that version, and SHALL then ignore the applied migrations that it does not know. If the database does not confirm the commit of the migrations, it SHALL refuse to start with a message that leaves the outcome open. Only the command `serve` SHALL apply migrations.
+Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL apply all pending migrations of a start together or none of them. It SHALL refuse to start if a migration fails or if its newest migration is below the oldest schema version that the database holds. It SHALL start on a schema that a newer release migrated as long as its newest migration is not below that version, and SHALL then ignore the applied migrations that it does not know. An unfinished migration SHALL stop the start even if the release does not know it. If the database does not confirm the commit of the migrations, it SHALL refuse to start with a message that leaves the outcome open. Only the command `serve` SHALL apply migrations.
 
 #### Scenario: Start against an empty database
 - **WHEN** Adunata starts against an empty PostgreSQL database
@@ -109,6 +109,10 @@ The commands `serve` and `grant-organizer` SHALL exit with 78 when the configura
 - **WHEN** Adunata starts against a database that holds an applied migration which the build does not have, and the newest migration of the build is not below the oldest schema version
 - **THEN** Adunata accepts requests
 
+#### Scenario: Unfinished migration unknown to the build
+- **WHEN** Adunata starts against a database whose history marks a migration as unfinished which the build does not have
+- **THEN** it exits with status 65 and leaves the database unchanged
+
 #### Scenario: Migration fails on the data
 - **WHEN** a pending migration fails because the data or the schema in the database violates one of its statements
 - **THEN** Adunata exits with status 65
@@ -134,7 +138,7 @@ The commands `serve` and `grant-organizer` SHALL exit with 78 when the configura
 - **THEN** Adunata exits with status 1 and a message that names the address
 
 ### Requirement: Schema check of other commands
-A command other than `serve` that uses the database, such as `grant-organizer`, SHALL never change the schema. Before it reads or changes any other data, it SHALL check that the database holds every migration of its release with the same content and that the newest of them is not below the oldest schema version that the database holds. Applied migrations that the release does not know SHALL NOT stop the command. If the check fails, the command SHALL change nothing and exit with status 65, and the log SHALL name the cause.
+A command other than `serve` that uses the database, such as `grant-organizer`, SHALL never change the schema. Before it reads or changes any other data, it SHALL check that the database holds every migration of its release with the same content and that the newest migration of its release is not below the oldest schema version that the database holds. Applied migrations that the release does not know SHALL NOT stop the command. If the check fails, the command SHALL change nothing and exit with status 65, and the log SHALL name the cause.
 
 #### Scenario: Database behind the release
 - **WHEN** an operator runs `grant-organizer` against a database that lacks migrations of this release

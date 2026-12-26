@@ -103,6 +103,29 @@ SET CONSTRAINTS roster.sections_position_unique DEFERRED;
 
 Name the constraint and do not use `ALL`.
 
+The database holds the oldest schema version that still runs on it, and a release whose newest migration is older refuses to start. The test `each_new_migration_decides_which_releases_still_run` in `server/src/database.rs` fails with each new migration. Decide whether the migration ends the support of older releases and then change the pair of versions that the test expects.
+
+A migration raises the oldest version in these cases:
+
+- It renames, splits or removes something.
+- It adds `NOT NULL` to a column that the older release does not fill.
+- It adds or tightens a constraint that refuses what the older release writes. This includes a constraint on a new column that the older release leaves as it is.
+- It adds a new shape that the newer release reads instead of the old one, and nothing keeps both equal.
+- It changes the meaning of existing values, such as their unit or format.
+- The newer release cannot read rows correctly after the older one has written or changed them. An example is a column that the migration fills once and that the newer release expects to be filled. If the code of the newer release accepts the missing data, the case does not apply.
+- Until the first stable release, it adds a foreign key without a cascade to a table that already exists. The older release then cannot delete a row that the new table names.
+- Until the first stable release, it adds a table or column with personal data that has a retention period of its own. The older release never deletes that data.
+
+Such a migration ends with this statement, here for version 28:
+
+```sql
+UPDATE configuration.schema_compatibility SET oldest_version = GREATEST(oldest_version, 28);
+```
+
+The number is the first migration whose release no longer needs what this migration takes away. For a change in one step it is the number of the migration itself. If migration 28 added a new shape, kept it equal to the old one and its release used only the new one, a later migration that removes the old shape raises the version to 28.
+
+A change of the code that stops using an old shape ships with a migration. If it needs none, add one without an effect, such as `SELECT 1;`. Otherwise two releases could have the same newest migration while only one of them still needs the old shape. If a migration gets another number before its merge, change the number in its statement and in the test too.
+
 ## API contract
 
 The client calls the server through code that [Orval](https://orval.dev) generates from the OpenAPI document of the server. After a change to the API, regenerate both and commit them:

@@ -79,7 +79,7 @@ The number is the first migration whose release no longer needs what this migrat
 - **Expand and contract.** Migration 28 adds a new shape and keeps the old and the new one equal, and the code of its release uses only the new one. The value stays. A later migration 31 removes the old shape and raises the value to 28, not to 31. The release that brought migration 28 then still starts, and that is the previous minor release. This case needs the views and triggers of a later change. Without them, migration 28 raises the value to its own number as soon as its release stops reading the old shape. An older release would otherwise write only to the old shape, and the newer one would never see that data.
 - **Destructive change in one step.** Until the first stable release, a migration may still rename or remove something at once. It raises the value to its own number, and every older release refuses to start as today.
 
-`GREATEST` keeps the higher value if a contract migration runs after a migration with a higher number that already raised it further.
+`GREATEST` keeps the higher value if another migration already raised it further than this one asks for.
 
 A migration raises the value if an older release would fail or lose data on the new schema. These cases count:
 
