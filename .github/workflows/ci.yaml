@@ -56,14 +56,14 @@ jobs:
           code=false
           site=false
           if grep --quiet --extended-regexp '^"?(site/|docs/operating/|client/scripts/check-licenses\.mjs$|server/deny\.toml$|\.github/workflows/(ci|site)\.yaml$)' <<< "$changed"; then site=true; fi
-          if grep --quiet --extended-regexp '^"?docs/operating/installation\.md$' <<< "$changed"; then code=true; fi
-          if grep --invert-match --quiet --extended-regexp '^"?(site/|openspec/|factory/|\.claude/|\.agents/|docs/|\.idea/|AGENTS\.md$|CLAUDE\.md$|README\.md$|CONTRIBUTING\.md$|\.coderabbit\.yaml$|\.worktreeinclude$)' <<< "$changed"; then code=true; fi
+          if grep --quiet --extended-regexp '^"?(docs/operating/installation\.md|\.github/workflows/(ci|publish)\.yaml)$' <<< "$changed"; then code=true; fi
+          if grep --invert-match --quiet --extended-regexp '^"?(\.github/|site/|openspec/|factory/|\.claude/|\.agents/|docs/|\.idea/|AGENTS\.md$|CLAUDE\.md$|README\.md$|CONTRIBUTING\.md$|\.coderabbit\.yaml$|\.worktreeinclude$)' <<< "$changed"; then code=true; fi
           result "$code" "$site"
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         if: steps.paths.outputs.code == 'false'
       - name: Checks that read these paths
         if: steps.paths.outputs.code == 'false'
-        run: nix build --print-build-logs --no-link --keep-going --option abort-on-warn true .#checks.x86_64-linux.editorconfig .#checks.x86_64-linux.markdownLinks .#checks.x86_64-linux.structure .#checks.x86_64-linux.comments .#checks.x86_64-linux.scriptTests .#checks.x86_64-linux.nixFormatting .#checks.x86_64-linux.cargoDenyVersion .#checks.x86_64-linux.cargoAboutVersion
+        run: nix build --print-build-logs --no-link --keep-going --option abort-on-warn true .#checks.x86_64-linux.editorconfig .#checks.x86_64-linux.markdownLinks .#checks.x86_64-linux.structure .#checks.x86_64-linux.comments .#checks.x86_64-linux.scriptTests .#checks.x86_64-linux.workflows .#checks.x86_64-linux.releaseScripts .#checks.x86_64-linux.nixFormatting .#checks.x86_64-linux.cargoDenyVersion .#checks.x86_64-linux.cargoAboutVersion
       - name: Matrix
         id: matrix
         env:
@@ -184,6 +184,22 @@ jobs:
             image-${{ matrix.system }}.cdx.json
           retention-days: 1
           if-no-files-found: error
+      - name: Garbage collector roots for the results of this repository
+        shell: bash
+        run: |
+          paths=$(
+            nix path-info --derivation --recursive ".#checks.$SYSTEM.integration" ".#packages.$SYSTEM.releaseArchive" ".#checks.$SYSTEM.nixosVmTest" \
+              | { grep --extended-regexp '^/nix/store/[a-z0-9]+-(adunata|check-|vendor-cargo-deps|vm-test-run-adunata).*\.drv$' || true; } \
+              | xargs --no-run-if-empty nix-store --query --outputs \
+              | while read -r output; do if [ -e "$output" ]; then echo "$output"; fi; done
+          )
+          if [ -z "$paths" ]; then
+            echo "The Nix store holds no result under the names that this step looks for. Adapt them to the derivations of the flake."
+            exit 1
+          fi
+          mapfile -t results <<< "$paths"
+          nix build --out-link "$RUNNER_TEMP/result" "${results[@]}"
+          nix path-info --closure-size --human-readable "${results[@]}"
 
   e2e:
     name: End-to-end tests (${{ matrix.system }})

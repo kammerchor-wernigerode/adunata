@@ -4,6 +4,7 @@ on:
   workflow_run: # zizmor: ignore[dangerous-triggers] the jobs run only after a successful push to main of this repository, run no code of the triggering run and write none of its data to GITHUB_ENV
     workflows: [CI]
     types: [completed]
+    branches: [main]
 
 permissions: {}
 
