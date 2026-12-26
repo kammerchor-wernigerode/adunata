@@ -55,7 +55,7 @@ function main() {
   const changedPaths = findChangedPaths(process.env, runGit);
   const plan = planJobs(changedPaths, process.env.DRAFT === "true");
   const outputs = Object.entries(plan).map(([name, value]) => `${name}=${JSON.stringify(value)}`);
-  const paths = changedPaths.length === 0 ? ["unknown, so everything that builds runs"] : changedPaths;
+  const paths = changedPaths.length === 0 ? ["unknown, so everything that builds runs"] : changedPaths.map((path) => JSON.stringify(path));
   console.log(["Changed paths:", ...paths, "", "Plan:", ...outputs].join("\n"));
   appendFileSync(process.env.GITHUB_OUTPUT, `${outputs.join("\n")}\n`);
 }

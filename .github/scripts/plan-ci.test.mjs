@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { findChangedPaths, planJobs } from "./plan-ci.mjs";
 
@@ -43,6 +44,17 @@ test("a draft builds one platform without image, VM test and end-to-end tests", 
   const plan = planJobs(["server/src/main.rs"], true);
   assert.equal(plan.e2e, false);
   assert.deepEqual(plan.platforms.include.map(({ system, image, vm_test }) => [system, image, vm_test]), [["x86_64-linux", false, false]]);
+});
+
+test("every platform sets each matrix value that ci.yaml reads, or a step would skip without an error", () => {
+  const workflow = readFileSync(new URL("../workflows/ci.yaml", import.meta.url), "utf8");
+  const read = new Set([...workflow.matchAll(/\bmatrix\.(\w+)/g)].map((match) => match[1]));
+  assert.ok(read.size > 0);
+  for (const isDraft of [true, false]) {
+    for (const platform of planJobs([], isDraft).platforms.include) {
+      assert.deepEqual(new Set(Object.keys(platform)), read);
+    }
+  }
 });
 
 test("unknown changes start every job that builds", () => {

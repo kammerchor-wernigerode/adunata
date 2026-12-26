@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/../.."
 
 docker load --input "$1"
 docker compose --project-name adunata-image up --detach --wait postgres

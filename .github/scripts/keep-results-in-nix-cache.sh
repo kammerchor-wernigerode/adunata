@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/../.."
 
 system=$1
 own_results='^/nix/store/[a-z0-9]+-(adunata|check-|vendor-cargo-deps|vm-test-run-adunata).*\.drv$'

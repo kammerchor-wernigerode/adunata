@@ -793,7 +793,7 @@
             workflowScripts =
               pkgs.runCommand "check-workflow-scripts" { nativeBuildInputs = [ tools.nodejs_26 ]; }
                 ''
-                  node --test ${./.github/scripts}/*.test.mjs
+                  node --test ${./.github}/scripts/*.test.mjs
                   touch $out
                 '';
 
@@ -939,7 +939,6 @@
               nixFormatting
               scriptTests
               structure
-              workflowScripts
               workflows
               ;
           };

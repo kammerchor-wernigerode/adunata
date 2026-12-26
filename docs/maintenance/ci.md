@@ -4,7 +4,7 @@ The workflows live in [`.github/workflows/`](../../.github/workflows/). A workfl
 
 |Workflow|Starts|Result|
 |-|-|-|
-|[`CI`](#workflow-ci)|Pull request, push to `main`|The check `Verdict` and, for server or client, a release archive and an image|
+|[`CI`](#workflow-ci)|Pull request, push to `main`, by hand|The check `Verdict` and, for server or client, a release archive and an image|
 |[`review`](#workflow-review)|Pull request|Comments of Claude|
 |[`publish`](#workflow-publish)|After `CI` on `main`|The image of the commit and the tag `nightly`|
 |[`release`](releases.md)|Tag `v*`|A release on GitHub, the image of the version and the tag `latest`|
@@ -27,7 +27,7 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 
 ### Plan
 
-[`plan-ci.mjs`](../../.github/scripts/plan-ci.mjs) compares the changed paths with the lists in [`ci-paths.mjs`](../../.github/scripts/ci-paths.mjs). An entry that ends with `/` stands for a folder. A path that no list names starts the full run, so a new folder is never skipped by accident. When the script cannot tell what changed, as on a new branch or a run by hand, `site`, `build` and `e2e` run.
+[`plan-ci.mjs`](../../.github/scripts/plan-ci.mjs) compares the changed paths with the lists in [`ci-paths.mjs`](../../.github/scripts/ci-paths.mjs). An entry that ends with `/` stands for a folder. A path that no list names starts the full run, so a new folder is never skipped by accident. When the script cannot tell what changed, as on a new branch or a run by hand, `site` and `build` run and, except on drafts, `e2e`.
 
 |List|Holds|
 |-|-|
@@ -35,7 +35,7 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 |`exceptionsWithBuild`|Files inside those folders that start the full run anyway|
 |`pathsOfSite`|Files that start the job `site`|
 
-The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). `ci.yaml` and the scripts change the build itself. A change to `publish.yaml` needs an image, so that its push to `main` tries the changed workflow.
+The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). `ci.yaml` and the scripts change the build itself. The whole folder of scripts counts, so nobody has to list a new script. A change to `publish.yaml` needs an image, so that its push to `main` tries the changed workflow.
 
 ### Quick checks
 
@@ -48,7 +48,6 @@ The job `quick-checks` builds the target `quick` of the flake. It groups the che
 |`structure`|The building block view|
 |`scriptTests`|The building block view, which the tests of `dev/structure.py` copy, and the configuration reference, which `dev/test_nixos_module.py` compares with the NixOS module|
 |`workflows`|Every file in `.github/`|
-|`workflowScripts`|The scripts in `.github/scripts/`|
 |`comments`|Every script, Astro file and Nix file|
 |`nixFormatting`|Every Nix file|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|
