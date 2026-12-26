@@ -189,10 +189,14 @@ jobs:
         run: |
           paths=$(
             nix path-info --derivation --recursive ".#checks.$SYSTEM.integration" ".#packages.$SYSTEM.releaseArchive" ".#checks.$SYSTEM.nixosVmTest" \
-              | grep --extended-regexp '^/nix/store/[a-z0-9]+-(adunata|check-|vendor-cargo-deps|vm-test-run-adunata).*\.drv$' \
-              | xargs nix-store --query --outputs \
+              | { grep --extended-regexp '^/nix/store/[a-z0-9]+-(adunata|check-|vendor-cargo-deps|vm-test-run-adunata).*\.drv$' || true; } \
+              | xargs --no-run-if-empty nix-store --query --outputs \
               | while read -r output; do if [ -e "$output" ]; then echo "$output"; fi; done
           )
+          if [ -z "$paths" ]; then
+            echo "The Nix store holds no result under the names that this step looks for. Adapt them to the derivations of the flake."
+            exit 1
+          fi
           mapfile -t results <<< "$paths"
           nix build --out-link "$RUNNER_TEMP/result" "${results[@]}"
           nix path-info --closure-size --human-readable "${results[@]}"
