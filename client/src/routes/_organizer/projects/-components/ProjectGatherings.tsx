@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { useId } from 'react'
 import { useListProjectGatherings } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
@@ -13,6 +14,7 @@ const openUpcoming = 4
 
 /** The section "Gatherings" of the page of a project with the way to create one in it. */
 export function ProjectGatherings({ projectId }: { projectId: number }) {
+  const headingId = useId()
   const translate = useTranslate()
   const query = useListProjectGatherings(projectId)
   const failed = failedToLoad(query)
@@ -25,14 +27,16 @@ export function ProjectGatherings({ projectId }: { projectId: number }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <h2>{translate('project-gatherings')}</h2>
+        <h2 id={headingId} tabIndex={-1}>
+          {translate('project-gatherings')}
+        </h2>
         <Button asChild variant={empty ? 'default' : 'outline'} className="h-auto min-h-11 py-2 whitespace-normal">
           <Link to="/gatherings/new" search={{ project: projectId }}>
             {translate('gatherings-create')}
           </Link>
         </Button>
       </div>
-      {failed && <LoadFailed retry={query.refetch} />}
+      {failed && <LoadFailed retry={query.refetch} focusAfterwards={headingId} />}
       {empty && <p className="text-muted-foreground">{translate('project-gatherings-none')}</p>}
       {open.length > 0 && (
         <>

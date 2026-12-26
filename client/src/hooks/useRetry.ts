@@ -36,6 +36,10 @@ export function useRetry() {
   return { id, pending, retry }
 }
 
+export function laterRetryRuns(id: string) {
+  return retried !== undefined && retried !== id && running.has(retried)
+}
+
 function forget(id: string) {
   if (retried === id) retried = undefined
 }

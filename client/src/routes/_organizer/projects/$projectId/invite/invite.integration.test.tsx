@@ -18,7 +18,7 @@ import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { setupApiServer } from '@/testing/server'
 import { forgetSentInMemory } from './-sentInvitations'
@@ -167,6 +167,15 @@ describe('selection of members for a project', () => {
     expect(deutsch('invite-asked')).toBe('angefragt')
     expect(deutsch('project-invite-subtitle', { name: 'Passion', count: 3 })).toBe('zu Passion mit 3 kommenden Treffen')
     expect(deutsch('project-invite-subtitle', { name: 'Passion', count: 1 })).toBe('zu Passion mit einem kommenden Treffen')
+  })
+
+  it('moves the focus to the main heading once "Try again" loads the choice', async () => {
+    handlers()
+    server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/projects/7/invite')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await screen.findByRole('checkbox', { name: /Ben Adler/ })
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Invite members'))
   })
 
   it('names one upcoming gathering in its own form', async () => {

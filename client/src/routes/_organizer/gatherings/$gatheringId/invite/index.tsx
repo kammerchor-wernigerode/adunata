@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import {
   getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
@@ -44,6 +44,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
 
 /** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
+  const titleId = useId()
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
@@ -139,12 +140,12 @@ function InvitePage() {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <PageTitle title={title} tabTitle={translate('invite-title')} />
+        <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && (
           <p className="text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
         )}
       </div>
-      {loadFailed && <LoadFailed retry={retry} />}
+      {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
       {ready && shown === 'choice' && (
         <ChoiceStep
           cancel={

@@ -90,7 +90,7 @@ function SectionListPage() {
 
   return (
     <>
-      <PageTitle title={translate('sections-title')} action={sectionList && sectionList.length > 0 ? add : undefined} />
+      <PageTitle id={`${id}-title`} title={translate('sections-title')} action={sectionList && sectionList.length > 0 ? add : undefined} />
       <p className="-mt-2 text-muted-foreground">{translate('sections-hint')}</p>
       {saved && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
@@ -108,7 +108,7 @@ function SectionListPage() {
       <div role="alert" className="empty:hidden">
         {moveFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>
-      {failed && <LoadFailed retry={retry} />}
+      {failed && <LoadFailed retry={retry} focusAfterwards={`${id}-title`} />}
       {sectionList && sectionList.length === 0 && (
         <Section aria-labelledby={`${id}-empty`} className="flex flex-col items-start gap-3">
           <h2 id={`${id}-empty`} className="font-heading text-lg">

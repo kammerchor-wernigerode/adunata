@@ -79,6 +79,11 @@ export async function pressWithFocusOnBody(button: HTMLElement) {
   await user.pointer({ keys: '[/MouseLeft]', target: button })
 }
 
+export function focusedHeading(): string | undefined {
+  const active = document.activeElement
+  return active?.matches(':is(h1, h2)[tabindex="-1"]') ? `${active.tagName} ${active.textContent}` : undefined
+}
+
 export async function openQuestion(trigger: string) {
   await userEvent.click(await screen.findByRole('button', { name: trigger }))
   return screen.findByRole('alertdialog')

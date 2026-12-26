@@ -23,7 +23,7 @@ import {
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
 import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
-import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
@@ -855,6 +855,15 @@ describe('choice of members to invite', () => {
     const { router } = openChoice({ gathering: { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] } }, path)
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
     expect(router.state.location.search).toEqual({})
+  })
+
+  it('moves the focus to the main heading once "Try again" loads the choice', async () => {
+    handlers({})
+    server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/gatherings/5/invite')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Invite members'))
   })
 
   it('shows a failed list with a retry', async () => {

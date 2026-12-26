@@ -87,7 +87,9 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
   return (
     <section aria-labelledby="line-up-heading" className="flex flex-col gap-4">
       <div>
-        <h2 id="line-up-heading">{members ? translate('line-up-title', { count: members.length }) : translate('line-up-legend')}</h2>
+        <h2 id="line-up-heading" tabIndex={-1}>
+          {members ? translate('line-up-title', { count: members.length }) : translate('line-up-legend')}
+        </h2>
         {inactive > 0 && <p className="text-muted-foreground">{translate('line-up-inactive', { count: inactive })}</p>}
       </div>
       <div className="flex flex-col gap-2">
@@ -124,6 +126,7 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
       {failed && (
         <LoadFailed
           retry={() => Promise.all([lineUp.refetch(), sections.refetch(), failedToLoad(asked) && asked.refetch()])}
+          focusAfterwards="line-up-heading"
         />
       )}
       {members && members.length === 0 && <p className="text-muted-foreground">{translate('line-up-empty')}</p>}

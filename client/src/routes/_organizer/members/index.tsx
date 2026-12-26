@@ -1,6 +1,6 @@
 import { createFileRoute, Link, type ParsedLocation, type RouterEvents, useRouter, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   getListMembersQueryKey,
   getListMembersQueryOptions,
@@ -99,6 +99,7 @@ function emptyMessage(translate: Translate, search: string, filtered: boolean): 
 }
 
 function MemberListPage() {
+  const titleId = useId()
   const translate = useTranslate()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -200,6 +201,7 @@ function MemberListPage() {
   return (
     <>
       <PageTitle
+        id={titleId}
         title={translate('members-title')}
         action={
           <Button asChild>
@@ -239,7 +241,7 @@ function MemberListPage() {
           </p>
         </div>
       </div>
-      {failed && <LoadFailed retry={retry} />}
+      {failed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
       {list && found.length === 0 && (
         <div className="flex flex-col items-start gap-3">
           <p>{emptyMessage(translate, search, filtered)}</p>

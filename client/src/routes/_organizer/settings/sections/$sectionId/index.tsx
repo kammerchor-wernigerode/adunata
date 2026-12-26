@@ -1,5 +1,5 @@
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { getListMembersQueryOptions, getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
 import type { Section } from '@/api/generated/model'
 import { PageTitle } from '@/components/PageTitle'
@@ -19,6 +19,7 @@ export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/'
 })
 
 function EditSectionPage() {
+  const titleId = useId()
   const translate = useTranslate()
   const { sectionId } = Route.useParams()
   const sections = useListSections()
@@ -29,8 +30,8 @@ function EditSectionPage() {
   if (!section) return <Navigate to="/settings/sections" />
   return (
     <>
-      <PageTitle title={translate('section-edit-title', { name: section.name })} />
-      <SectionForm section={section} onDeleteQuestionChange={(open) => setAsked(open ? section : undefined)} />
+      <PageTitle id={titleId} title={translate('section-edit-title', { name: section.name })} />
+      <SectionForm titleId={titleId} section={section} onDeleteQuestionChange={(open) => setAsked(open ? section : undefined)} />
     </>
   )
 }

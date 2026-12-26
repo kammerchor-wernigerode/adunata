@@ -19,7 +19,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -276,6 +276,15 @@ describe('member list', () => {
     server.use(getListSectionsMockHandler(voices))
     await userEvent.click(retry)
     expect(await screen.findByText('Alto')).toBeTruthy()
+  })
+
+  it('moves the focus to the main heading once "Try again" loads the list', async () => {
+    signedIn()
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/members')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Members'))
   })
 
   it('returns the focus to "Try again" when the list fails to load again', async () => {

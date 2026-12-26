@@ -2,20 +2,20 @@
 
 ## 1. Shared alert
 
-- [ ] 1.1 In `client/src/components/LoadFailed.tsx`, after a successful retry, wait for `notifyManager.schedule` before looking for the heading, and fall back to `main h1` when no element has the id. Keep the check of the current focus. Leave the focus alone while a "Try again" pressed later still loads. Verify with an integration test of the scenario "Another part retried afterwards" and verify that the existing focus tests in `settings.integration.test.tsx`, `members.integration.test.tsx` and `projects.integration.test.tsx` pass.
-- [ ] 1.2 Update the accessibility table in `docs/arc42/08-cross-cutting-concepts.md` as the design describes, following the skill `arc42`. Verify that the row names no single page for this rule and that `python3 dev/markdown_links.py` prints nothing.
+- [x] 1.1 In `client/src/components/LoadFailed.tsx`, after a successful retry, wait for `notifyManager.schedule` before looking for the heading, and fall back to `main h1` when no element has the id. Keep the check of the current focus. Leave the focus alone while a "Try again" pressed later still loads. Verify with an integration test of the scenario "Another part retried afterwards" and verify that the existing focus tests in `settings.integration.test.tsx`, `members.integration.test.tsx` and `projects.integration.test.tsx` pass.
+- [x] 1.2 Update the accessibility table in `docs/arc42/08-cross-cutting-concepts.md` as the design describes, following the skill `arc42`. Verify that the row names no single page for this rule and that `python3 dev/markdown_links.py` prints nothing.
 
 ## 2. Places with the main heading
 
-- [ ] 2.1 Pass the id of the page title in `members/index.tsx`, `gatherings/index.tsx` and `settings/sections/index.tsx`. Verify with integration tests of the scenario "Lists with only the main heading", and extend the test of a second failure of the member list for "Retry fails again" only where it does not cover the scenario yet.
-- [ ] 2.2 Pass it on both invite pages. Verify with integration tests of the scenario "Choice of members to invite" for a project and for a gathering.
-- [ ] 2.3 Give `SectionForm` a required property for the id of the main heading and pass it from the pages that add and edit a section. Verify with integration tests of the scenarios "Form of a section" and "Focus moved during the load".
+- [x] 2.1 Pass the id of the page title in `members/index.tsx`, `gatherings/index.tsx` and `settings/sections/index.tsx`. Verify with integration tests of the scenario "Lists with only the main heading", and extend the test of a second failure of the member list for "Retry fails again" only where it does not cover the scenario yet.
+- [x] 2.2 Pass it on both invite pages. Verify with integration tests of the scenario "Choice of members to invite" for a project and for a gathering.
+- [x] 2.3 Give `SectionForm` a required property for the id of the main heading and pass it from the pages that add and edit a section. Verify with integration tests of the scenarios "Form of a section" and "Focus moved during the load".
 
 ## 3. Places with a heading of their own
 
-- [ ] 3.1 Name the heading in `DeleteSection.tsx`, `ProjectGatherings.tsx` and `ProjectLineUp.tsx` and give each `tabIndex={-1}`. Verify with integration tests of the scenarios "Deletion of a section" and "Gatherings and line-up of a project", which also check the `tabIndex`.
-- [ ] 3.2 Name the heading in `ProjectAsked.tsx` and give it `tabIndex={-1}` in both branches. Verify with integration tests of the scenarios "Asked members of a project", "Asked members after a lost connection" and "Nobody is asked", each of which waits for the focus on an element that is still on the page.
+- [x] 3.1 Name the heading in `DeleteSection.tsx`, `ProjectGatherings.tsx` and `ProjectLineUp.tsx` and give each `tabIndex={-1}`. Verify with integration tests of the scenarios "Deletion of a section" and "Gatherings and line-up of a project", which also check the `tabIndex`.
+- [x] 3.2 Name the heading in `ProjectAsked.tsx` and give it `tabIndex={-1}` in both branches. Verify with integration tests of the scenarios "Asked members of a project", "Asked members after a lost connection" and "Nobody is asked", each of which waits for the focus on an element that is still on the page.
 
 ## 4. Guard for later uses
 
-- [ ] 4.1 Make `focusAfterwards` required in `LoadFailed`. Verify that `pnpm run build` in `client/` passes and that it fails while one caller leaves the property out, then restore that caller.
+- [x] 4.1 Make `focusAfterwards` required in `LoadFailed`. Verify that `pnpm run build` in `client/` passes and that it fails while one caller leaves the property out, then restore that caller.

@@ -1,21 +1,30 @@
+import { notifyManager } from '@tanstack/react-query'
 import { Alert, AlertAction } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
-import { useRetry } from '@/hooks/useRetry'
+import { laterRetryRuns, useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { failedToLoad } from '@/lib/dataOf'
 
 type Reloaded = { status: string; data: unknown } | false
 
-export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards?: string }) {
+export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string }) {
   const translate = useTranslate()
   const { id, pending, retry: run } = useRetry()
 
   async function reload() {
     const loaded = loadedAgain(await retry())
-    const target = loaded && focusAfterwards && document.getElementById(focusAfterwards)
-    if (target && (document.activeElement?.id === id || focusRestsOn(target))) target.focus()
+    if (loaded) {
+      await resultRendered()
+      focusHeading()
+    }
     return loaded
+  }
+
+  function focusHeading() {
+    if (laterRetryRuns(id)) return
+    const heading = document.getElementById(focusAfterwards) ?? document.querySelector<HTMLElement>('main h1')
+    if (heading && (document.activeElement?.id === id || focusRestsOn(heading))) heading.focus()
   }
 
   return (
@@ -28,6 +37,10 @@ export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Re
       </AlertAction>
     </Alert>
   )
+}
+
+function resultRendered() {
+  return new Promise<void>((resolve) => notifyManager.schedule(resolve))
 }
 
 function loadedAgain(result: Reloaded | Reloaded[]): boolean {

@@ -25,7 +25,7 @@ import {
 import type { Gathering, GatheringInput, ListedGathering, ListedProject, ResponseCounts } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { focusedHeading, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
@@ -146,6 +146,18 @@ function openYears(section: HTMLElement) {
 function shownTitles(section: HTMLElement) {
   return within(section).queryAllByRole('link').map((link) => link.textContent)
 }
+
+describe('retry of the gathering list', () => {
+  it('moves the focus to the main heading once "Try again" loads the list', async () => {
+    signedIn()
+    server.use(listing([march], []))
+    server.use(http.get('*/api/gatherings', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/gatherings')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await screen.findByRole('heading', { level: 2, name: 'Upcoming' })
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Gatherings'))
+  })
+})
 
 describe('past gatherings by year', () => {
   it('shows the years latest first with their number of gatherings', async () => {

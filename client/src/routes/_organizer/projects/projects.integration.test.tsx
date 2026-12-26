@@ -26,7 +26,7 @@ import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, Proje
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
@@ -1101,26 +1101,80 @@ describe('line-up of a project', () => {
 
 const retryInLineUp = () => within(document.getElementById('line-up-heading')!.closest('section')!).getByRole<HTMLButtonElement>('button', { name: 'Try again' })
 
+describe('retry of a failed part of a project', () => {
+  it('moves the focus to the heading "Gatherings" once its gatherings load', async () => {
+    signedIn()
+    withGatherings({ upcoming: [entry(5)], pastAndCancelled: [] })
+    server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/projects/7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await screen.findByRole('link', { name: 'Probe 5' })
+    await waitFor(() => expect(focusedHeading()).toBe('H2 Gatherings'))
+  })
+
+  it('moves the focus to the heading with the count once the line-up loads', async () => {
+    signedIn()
+    withLineUp(lineUp(3))
+    server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/projects/7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(focusedHeading()).toBe('H2 Line-up (3)'))
+  })
+
+  it.each([
+    ['an error', () => new HttpResponse(null, { status: 500 })],
+    ['no answer', () => HttpResponse.error()],
+  ])('moves the focus to the heading of the loaded asked members after %s', async (_failure, answer) => {
+    signedIn()
+    server.use(getListAskedMockHandler(askedMembers(1)))
+    server.use(http.get('*/api/projects/7/asked', answer, { once: true }))
+    renderApp('/projects/7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(focusedHeading()).toBe('H2 Asked (1)'))
+  })
+
+  it('moves the focus to the main heading once the section "Asked" leaves the page', async () => {
+    signedIn()
+    server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/projects/7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull())
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Weihnachtsoratorium'))
+  })
+})
+
+async function gatheringsLoadBeforeLineUpAnswers() {
+  signedIn()
+  server.use(http.get('*/api/projects/7/gatherings', () => HttpResponse.error()), http.get('*/api/projects/7/line-up', () => HttpResponse.error()))
+  const { queryClient } = renderApp('/projects/7')
+  await waitFor(() => expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2))
+  const inGatherings = screen.getAllByRole('button', { name: 'Try again' }).find((button) => button !== retryInLineUp())!
+  const pressedLast = retryInLineUp()
+  const answers: Record<string, (response: Response) => void> = {}
+  const held = (name: string) => new Promise<Response>((resolve) => (answers[name] = resolve))
+  server.use(http.get('*/api/projects/7/gatherings', () => held('gatherings')), http.get('*/api/projects/7/line-up', () => held('line-up')))
+  await userEvent.click(inGatherings)
+  await userEvent.click(pressedLast)
+  await waitFor(() => expect(Object.keys(answers)).toHaveLength(2))
+  answers['gatherings']!(HttpResponse.json({ upcoming: [], pastAndCancelled: [] }))
+  await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/projects/7/gatherings'] })).toBe(0))
+  await screen.findByText(/^No gatherings yet/)
+  return { pressedLast, answerLineUp: answers['line-up']! }
+}
+
 describe('two failed parts of a project', () => {
   it('returns the focus to the "Try again" pressed last when it fails after the other one loaded', async () => {
-    signedIn()
-    server.use(http.get('*/api/projects/7/gatherings', () => HttpResponse.error()), http.get('*/api/projects/7/line-up', () => HttpResponse.error()))
-    const { queryClient } = renderApp('/projects/7')
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2))
-    const inGatherings = screen.getAllByRole('button', { name: 'Try again' }).find((button) => button !== retryInLineUp())!
-    const pressedLast = retryInLineUp()
-    const answers: Record<string, (response: Response) => void> = {}
-    const held = (name: string) => new Promise<Response>((resolve) => (answers[name] = resolve))
-    server.use(http.get('*/api/projects/7/gatherings', () => held('gatherings')), http.get('*/api/projects/7/line-up', () => held('line-up')))
-    await userEvent.click(inGatherings)
-    await userEvent.click(pressedLast)
-    await waitFor(() => expect(Object.keys(answers)).toHaveLength(2))
-    answers['gatherings']!(HttpResponse.json({ upcoming: [], pastAndCancelled: [] }))
-    await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/projects/7/gatherings'] })).toBe(0))
-    answers['line-up']!(HttpResponse.error())
+    const { pressedLast, answerLineUp } = await gatheringsLoadBeforeLineUpAnswers()
+    answerLineUp(HttpResponse.error())
     await waitFor(() => expect(retryInLineUp().disabled).toBe(false))
     expect(pressedLast.isConnected).toBe(false)
     await waitFor(() => expect(document.activeElement).toBe(retryInLineUp()))
+  })
+
+  it('moves the focus to the heading of the part retried last when it loads after the other one', async () => {
+    const { answerLineUp } = await gatheringsLoadBeforeLineUpAnswers()
+    answerLineUp(HttpResponse.json([]))
+    await waitFor(() => expect(focusedHeading()).toBe('H2 Line-up (0)'))
   })
 })
 

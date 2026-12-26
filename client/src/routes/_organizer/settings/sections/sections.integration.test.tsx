@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { QueryKey } from '@tanstack/react-query'
+import { notifyManager, type QueryKey } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -12,7 +12,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatherin
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -262,6 +262,7 @@ describe('list of sections', () => {
     await waitFor(() => expect(names()).toEqual(['Soprano', 'Alto', 'Tenor', 'Bass']))
     expect(counts()).toEqual(['No member', '22 members', 'No member', 'No member'])
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Sections'))
   })
 
   it('invites to add the first section while the members do not load', async () => {
@@ -413,6 +414,16 @@ describe('deletion of a section', () => {
     const deletion = (await screen.findByRole('heading', { level: 2, name: 'Delete section' })).closest('section')!
     expect(await within(deletion).findByRole('button', { name: 'Try again' })).toBeTruthy()
     expect(within(deletion).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+  })
+
+  it('moves the focus to its heading once "Try again" loads the members', async () => {
+    signedIn(choir(), membersOf(2, 22))
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/settings/sections/2')
+    const deletion = (await screen.findByRole('heading', { level: 2, name: 'Delete section' })).closest('section')!
+    await userEvent.click(await within(deletion).findByRole('button', { name: 'Try again' }))
+    expect(await within(deletion).findByText(/^Alto has 22 members/)).toBeTruthy()
+    await waitFor(() => expect(focusedHeading()).toBe('H2 Delete section'))
   })
 
   it('names the former members in the alert and in the line below the list', async () => {
@@ -709,6 +720,11 @@ function statusLine(): string {
   return within(membersField()).getByText(/selected/, { selector: 'p:not([role])' }).textContent
 }
 
+async function retryInForm() {
+  const form = (await screen.findByLabelText('Name')).closest('form')!
+  return within(form).findByRole('button', { name: 'Try again' })
+}
+
 async function openAlto() {
   const requests = signedIn(choir(), roster())
   const app = renderApp('/settings/sections/2')
@@ -911,6 +927,36 @@ describe('saving the members of a section', () => {
     server.use(http.get('*/api/members', () => HttpResponse.json(roster())))
     await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
     await screen.findByRole('group', { name: 'Members' })
+    expect(document.activeElement).toBe(save)
+  })
+
+  it.each([
+    ['/settings/sections/new', 'Add section'],
+    ['/settings/sections/2', 'Edit Alto'],
+  ])('moves the focus to the main heading of %s once "Try again" loads the list', async (address, heading) => {
+    signedIn(choir(), roster())
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp(address)
+    await userEvent.click(await retryInForm())
+    await screen.findByRole('group', { name: 'Members' })
+    await waitFor(() => expect(focusedHeading()).toBe(`H1 ${heading}`))
+  })
+
+  it('leaves the focus on "Save" when it moved there while "Try again" loads the list', async () => {
+    signedIn(choir(), roster())
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    const { queryClient } = renderApp('/settings/sections/2')
+    const retry = await retryInForm()
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    server.use(http.get('*/api/members', () => released.then(() => HttpResponse.json(roster()))))
+    await userEvent.click(retry)
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: getListMembersQueryKey() })).toBe(1))
+    const save = screen.getByRole('button', { name: 'Save' })
+    act(() => save.focus())
+    release()
+    await screen.findByRole('group', { name: 'Members' })
+    await act(() => new Promise<void>((resolve) => notifyManager.schedule(resolve)))
     expect(document.activeElement).toBe(save)
   })
 
