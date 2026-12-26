@@ -4,18 +4,29 @@ import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { failedToLoad } from '@/lib/dataOf'
+import { resultRendered } from '@/lib/resultRendered'
 
 type Reloaded = { status: string; data: unknown } | false
 
-export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards?: string }) {
-  const translate = useTranslate()
-  const { id, pending, retry: run } = useRetry()
+type LoadFailedProps = { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[] }
 
-  async function reload() {
+export function LoadFailed({ retry, focusAfterwards, alsoReloads }: LoadFailedProps) {
+  const translate = useTranslate()
+  const id = buttonIdOf(focusAfterwards)
+  const { pending, retry: run } = useRetry(id, alsoReloads?.map(buttonIdOf) ?? [])
+
+  async function reload(mayMoveFocus: () => boolean) {
     const loaded = loadedAgain(await retry())
-    const target = loaded && focusAfterwards && document.getElementById(focusAfterwards)
-    if (target && (document.activeElement?.id === id || focusRestsOn(target))) target.focus()
+    if (loaded) {
+      await resultRendered()
+      if (mayMoveFocus()) focusHeading()
+    }
     return loaded
+  }
+
+  function focusHeading() {
+    const heading = document.getElementById(focusAfterwards) ?? document.querySelector<HTMLElement>('main h1')
+    if (heading && (document.activeElement?.id === id || focusRestsOn(heading))) heading.focus()
   }
 
   return (
@@ -28,6 +39,10 @@ export function LoadFailed({ retry, focusAfterwards }: { retry: () => Promise<Re
       </AlertAction>
     </Alert>
   )
+}
+
+function buttonIdOf(headingId: string) {
+  return `${headingId}-retry`
 }
 
 function loadedAgain(result: Reloaded | Reloaded[]): boolean {

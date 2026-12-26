@@ -25,8 +25,8 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
     if (!lineUpList || !sectionList) return null
     return (
       <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
-        <h2 id="asked-heading">{translate('asked-heading')}</h2>
-        <LoadFailed retry={() => asked.refetch()} />
+        <h2 id="asked-heading" tabIndex={-1}>{translate('asked-heading')}</h2>
+        <LoadFailed retry={() => asked.refetch()} focusAfterwards="asked-heading" />
       </section>
     )
   }
@@ -38,7 +38,7 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
   return (
     <Collapsible asChild open={chosen ?? false} onOpenChange={setChosen}>
       <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
-        <h2 id="asked-heading">
+        <h2 id="asked-heading" tabIndex={-1}>
           <CollapsibleTrigger asChild>
             <Button variant="outline" className="group h-auto min-h-11 w-full justify-start px-3 py-2 text-left font-heading font-(--font-weight-title) whitespace-normal wrap-anywhere aria-expanded:bg-card">
               {translate('asked-title', { count: members.length })}

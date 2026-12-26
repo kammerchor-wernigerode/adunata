@@ -1,41 +1,91 @@
-import { useEffect, useId } from 'react'
+import { type AnyRouter, useRouter } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
+import { resultRendered } from '@/lib/resultRendered'
 import { succeeded } from '@/lib/succeeded'
 
-let retried: string | undefined
-const running = new Set<string>()
+type Run = { id: string; pageLeft: boolean; knownIds: Set<string>; reloadedIds: string[] | undefined }
 
-export function useRetry() {
-  const id = useId()
+let last: Run | undefined
+const running = new Set<Run>()
+const mounted = new Set<string>()
+
+export function useRetry(id: string, reloadedIds?: string[]) {
   const { pending, submit } = useSubmission()
+  const router = useRouter()
 
   useEffect(() => {
-    const button = document.getElementById(id)
-    const retriedIsGone = retried !== undefined && !document.getElementById(retried)
-    if (retriedIsGone && button && focusRestsOn(button)) {
-      button.focus()
-      retried = id
-    }
+    mounted.add(id)
+    if (buttonAfterLastRetry() === id) returnFocus()
     return () => {
-      if (!running.has(id)) queueMicrotask(() => forget(id))
+      mounted.delete(id)
+      const left = last
+      if (left?.id === id && !running.has(left)) queueMicrotask(() => forget(left))
     }
   }, [id])
 
-  function retry(reload: () => Promise<boolean>) {
-    return submit(async () => {
-      retried = id
-      running.add(id)
-      const loaded = await succeeded(reload)
-      running.delete(id)
-      if (loaded) forget(id)
-      return loaded
-    }, id)
+  function retry(reload: (mayMoveFocus: () => boolean) => Promise<boolean>) {
+    const loading = [...running].filter((other) => !other.pageLeft).map((other) => other.id)
+    const run: Run = { id, pageLeft: false, knownIds: new Set([...mounted, ...loading]), reloadedIds }
+    const mayMoveFocus = () => !run.pageLeft && !laterRetryRuns(id)
+    return submit(
+      async () => {
+        last = run
+        running.add(run)
+        forgetWithPage(run, router)
+        const loaded = await succeeded(() => reload(mayMoveFocus))
+        running.delete(run)
+        void resultRendered().then(() => {
+          if (last !== run) return
+          returnFocus()
+          if (!mounted.has(run.id)) forget(run)
+        })
+        return loaded
+      },
+      id,
+      mayMoveFocus,
+    )
   }
 
-  return { id, pending, retry }
+  return { pending, retry }
 }
 
-function forget(id: string) {
-  if (retried === id) retried = undefined
+function laterRetryRuns(id: string) {
+  return last !== undefined && last.id !== id && running.has(last)
+}
+
+function buttonAfterLastRetry() {
+  if (!last || mounted.has(last.id)) return last?.id
+  const { knownIds, reloadedIds } = last
+  return [...mounted].find((id) => !knownIds.has(id) && (reloadedIds?.includes(id) ?? true))
+}
+
+function returnFocus() {
+  if (!last || running.has(last)) return
+  const id = buttonAfterLastRetry()
+  const button = id === undefined ? null : document.getElementById(id)
+  if (id === undefined || !button || !focusRestsOn(button)) return
+  button.focus()
+  last.id = id
+}
+
+function forget(run: Run) {
+  if (last === run) last = undefined
+}
+
+function forgetWithPage(run: Run, router: AnyRouter) {
+  const { location, resolvedLocation } = router.state
+  const page = (resolvedLocation ?? location).pathname
+  if (location.pathname !== page) return leavePage(run)
+  const unsubscribe = router.subscribe('onBeforeLoad', ({ toLocation }) => {
+    if (toLocation.pathname === page) return
+    leavePage(run)
+    unsubscribe()
+  })
+}
+
+function leavePage(run: Run) {
+  run.pageLeft = true
+  forget(run)
 }

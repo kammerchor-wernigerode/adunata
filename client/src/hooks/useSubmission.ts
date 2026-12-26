@@ -12,14 +12,14 @@ export function useSubmission() {
   const [failed, setFailed] = useState(false)
   const focus = useFocusAfterSave(pending)
 
-  async function submit(action: () => Promise<boolean>, pressedId?: string) {
+  async function submit(action: () => Promise<boolean>, pressedId?: string, returnsFocus = () => true) {
     if (running.current) return
     running.current = true
     setPending(true)
     setFailed(false)
     const ok = await succeeded(action)
     running.current = false
-    if (!ok && pressedId !== undefined) focus.returnTo(pressedId)
+    if (!ok && pressedId !== undefined && returnsFocus()) focus.returnTo(pressedId)
     setPending(false)
     setFailed(!ok)
     if (!ok) void queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey() })

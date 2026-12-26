@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { useId } from 'react'
 import { getListMembersQueryOptions, getListSectionsQueryOptions } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
@@ -12,11 +13,12 @@ export const Route = createFileRoute('/_organizer/settings/sections/new/')({
 })
 
 function NewSectionPage() {
+  const titleId = useId()
   const translate = useTranslate()
   return (
     <>
-      <PageTitle title={translate('section-new-title')} />
-      <SectionForm />
+      <PageTitle id={titleId} title={translate('section-new-title')} />
+      <SectionForm titleId={titleId} />
     </>
   )
 }

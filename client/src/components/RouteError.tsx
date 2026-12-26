@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { useId } from 'react'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,8 @@ export function RouteError() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const organizer = useOrganizer()
-  const { id, pending, retry } = useRetry()
+  const id = useId()
+  const { pending, retry } = useRetry(id)
 
   async function reload() {
     await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) })

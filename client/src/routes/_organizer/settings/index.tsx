@@ -40,7 +40,7 @@ function SettingsPage() {
     return (
       <>
         <PageTitle id={titleId} title={translate('settings-title')} />
-        <LoadFailed retry={() => Promise.all([refetch(), sectionsQuery.refetch()])} focusAfterwards={titleId} />
+        <LoadFailed retry={() => Promise.all([refetch(), sectionsQuery.refetch()])} focusAfterwards={titleId} alsoReloads={[listsId, rulesId]} />
       </>
     )
   }

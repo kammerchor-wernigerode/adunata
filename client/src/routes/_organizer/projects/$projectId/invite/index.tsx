@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, type ParsedLocation, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import {
   getListProjectGatheringsQueryOptions,
   inviteToProject,
@@ -51,6 +51,7 @@ function flowOf(state: ParsedLocation['state']) {
 
 /** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
+  const titleId = useId()
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
@@ -210,12 +211,12 @@ function InvitePage() {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <PageTitle title={title} tabTitle={translate('invite-title')} />
+        <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && upcoming && (
           <p className="text-muted-foreground">{translate('project-invite-subtitle', { name: data.name, count: upcoming.length })}</p>
         )}
       </div>
-      {loadFailed && <LoadFailed retry={retry} />}
+      {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
       {ready && !leaving && shown === 'choice' && (
         <ChoiceStep
           cancel={

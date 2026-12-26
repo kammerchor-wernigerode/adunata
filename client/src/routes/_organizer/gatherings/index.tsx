@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { getListGatheringsQueryOptions, useListGatherings } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
@@ -19,6 +19,7 @@ export const Route = createFileRoute('/_organizer/gatherings/')({
 })
 
 function GatheringListPage() {
+  const titleId = useId()
   const translate = useTranslate()
   const deleted = useArrivalNotice('deleted')
   const gatherings = useListGatherings()
@@ -35,6 +36,7 @@ function GatheringListPage() {
   return (
     <>
       <PageTitle
+        id={titleId}
         title={translate('gatherings-title')}
         action={
           <div className="flex flex-wrap gap-3">
@@ -52,7 +54,7 @@ function GatheringListPage() {
           {translate('gatherings-deleted', { name: deleted })}
         </Alert>
       )}
-      {failed && <LoadFailed retry={gatherings.refetch} />}
+      {failed && <LoadFailed retry={gatherings.refetch} focusAfterwards={titleId} />}
       {ordered && <GatheringOrder order={order} onChange={choose} />}
       {list && (ordered && order === 'project' ? <ByProject list={list} /> : <ByDate list={list} />)}
     </>

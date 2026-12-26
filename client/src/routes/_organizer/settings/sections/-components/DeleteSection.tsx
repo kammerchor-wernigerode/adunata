@@ -45,14 +45,14 @@ export function DeleteSection({ section, locked, unsaved, onDeleted, onQuestionC
 
   return (
     <Section aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`} className="font-heading text-lg">
+      <h2 id={`${id}-heading`} tabIndex={-1} className="font-heading text-lg">
         {translate('section-delete')}
       </h2>
       <div className="mt-2 mb-3">
         {consequence !== undefined && <p className="wrap-anywhere">{consequence}</p>}
         {consequence === undefined && failedMembers && (
           <div ref={failureArea}>
-            <LoadFailed retry={members.refetch} />
+            <LoadFailed retry={members.refetch} focusAfterwards={`${id}-heading`} />
           </div>
         )}
       </div>

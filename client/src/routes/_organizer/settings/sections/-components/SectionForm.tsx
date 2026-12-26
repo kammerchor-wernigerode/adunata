@@ -36,7 +36,7 @@ function nameErrorMessage(translate: Translate, error: ServerFieldError): string
 }
 
 /** The form that adds a section or, given one, renames it, and stores the members ticked in its list "Members" with the name. While the list does not show, a save stores only the name, and the ticks return with the list. */
-export function SectionForm({ section, onDeleteQuestionChange }: { section?: EnsembleSection; onDeleteQuestionChange?: (open: boolean) => void }) {
+export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titleId: string; section?: EnsembleSection; onDeleteQuestionChange?: (open: boolean) => void }) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -131,7 +131,12 @@ export function SectionForm({ section, onDeleteQuestionChange }: { section?: Ens
               </Button>
             </ActionBar>
           </div>
-          {failed && <LoadFailed retry={() => Promise.all([failedToLoad(membersQuery) && membersQuery.refetch(), failedToLoad(sectionsQuery) && sectionsQuery.refetch()])} />}
+          {failed && (
+            <LoadFailed
+              retry={() => Promise.all([failedToLoad(membersQuery) && membersQuery.refetch(), failedToLoad(sectionsQuery) && sectionsQuery.refetch()])}
+              focusAfterwards={titleId}
+            />
+          )}
         </fieldset>
       </form>
       {section && (
