@@ -35,8 +35,8 @@ An organizer SHALL sign in by entering a mail address and opening the link that 
 
 ## ADDED Requirements
 
-### Requirement: Sign-in mail only while its link works
-Adunata SHALL set the expiry of the sign-in mail to the moment in which its sign-in link expires, so that it starts no delivery of a link that no longer works.
+### Requirement: Sign-in mail expires with its link
+Adunata SHALL set the expiry of the sign-in mail to the moment in which its sign-in link expires, so that it starts no delivery of a link after that link expired.
 
 #### Scenario: Outage longer than the life of the link
 - **WHEN** an organizer requests a sign-in link three times while the mail server is unreachable and the mail server comes back more than one hour after the last request

@@ -40,7 +40,7 @@ Record: needed, because the decision changes what [ADR 0033](../../../docs/decis
 
 The message gets a function that marks it as failed when it waits and the given time is at or after its expiry. It leaves the count of attempts alone and says whether it did so. `deliver_next_message` calls it after loading the message. For an expired message it skips the mailer and returns an `Attempt` whose outcome is a `DeliveryFailure` of the kind `expired`. Storing, committing and logging then follow the existing path. The end of a sign-in link is exclusive in the same way, because `redeem` refuses a link at its end.
 
-`attempt_failed` plans the next look at the message no later than its expiry. At that moment the check finds the mail expired, so the outbox drops the link as soon as it stops working and not up to one hour later. The end of the hours in `mail.retry-hours` stays an attempt. If both fall on the same moment, the expiry wins.
+`attempt_failed` plans the next look at the message no later than its expiry. The check then finds the mail expired, so the outbox drops the link when the background task reaches the mail and not up to one hour later. The task handles one mail at a time and takes the mail that has been due longest first, so older due mail can delay this. The end of the hours in `mail.retry-hours` stays an attempt. If both fall on the same moment, the expiry wins.
 
 Rejected: a condition in the query for due messages. It would hide expired messages from the task and need a second job that fails them. Rejected: failing the mail already at the attempt after which no other fits before the expiry. The log would then name a connection error where the expiry ended the wait, and the issue asks for a kind of its own.
 
@@ -62,7 +62,7 @@ Record: not needed. It is a parameter of an existing port.
 
 Migration `0028` adds the nullable column without a default. An older release ignores it and inserts mail without an expiry, which the newer release accepts. The oldest schema version stays 27, so the test `each_new_migration_decides_which_releases_still_run` expects the pair 28 and 27. If another migration takes the number first, use the next free one.
 
-A sign-in mail that waits during the update has no expiry and follows the old rule. Filling the column would need Delivery to recognise a sign-in mail, which it cannot.
+A sign-in mail that waits during the update has no expiry and follows the old rule. Filling the column would need Delivery to recognise a sign-in mail, which it cannot. `configuration.md` and `backup.md` name this exception, because a backup of an older release can bring such a mail back.
 
 Record: not needed. [CONTRIBUTING.md](../../../CONTRIBUTING.md#migrations) holds the rules for migrations.
 
@@ -104,7 +104,9 @@ File `docs/decisions/0034-mail-can-expire.md`. ADR 0033 stays accepted for the c
 >
 > After an outage an organizer receives no sign-in mail whose link expired before the attempt, and has to request a new link.
 >
-> The link leaves the database when it stops working, or at the next start if Adunata does not run then.
+> The mail with its link leaves the database when Delivery next reaches it after the expiry. That is usually at the expiry itself. It is later when older mail is due first or when Adunata does not run then.
+>
+> The next look at a mail after a failed attempt is no later than its expiry, and at the expiry there is no attempt. A mail server that works again in the last part of the hour can therefore come too late for a sign-in mail whose link still works.
 >
 > No page shows that a sign-in mail failed. The log names it.
 >
@@ -114,7 +116,9 @@ File `docs/decisions/0034-mail-can-expire.md`. ADR 0033 stays accepted for the c
 
 ## Risks / Trade-offs
 
-- The clocks of Adunata and of the database can differ on separate hosts. → Accepted. The difference is small on hosts with synchronised clocks, and the sign-in itself still refuses an expired link.
+- The clocks of Adunata and of the database can differ on separate hosts. → Accepted. The difference is small on hosts with synchronised clocks, and the sign-in itself still refuses an expired link. A database clock an hour or more ahead expires every sign-in mail before its first attempt, so `configuration.md` names this cause of `expired`.
+- The last part of the hour has no attempt, because the next one would come after the expiry. With attempts that fail at once, the last one happens about 43 minutes after the request. → Accepted. The organizer requests a new link, and `configuration.md` says so. A further attempt shortly before the expiry would need a rule of its own for the plan of attempts.
+- A link can stop working before it expires, when its organizer loses the role or is deactivated. Its mail still waits until the expiry. → Accepted for this change, because the mail did so before. The expiry follows only the time of the link.
 - An attempt that starts shortly before the expiry, or a mail server that queues the mail itself, can deliver the mail after the link expired. → Accepted. Adunata has no influence once the attempt runs, and the page of the link offers a new one.
 - Each request during a long outage leaves an entry at the level `error`. → Wanted, because each is a mail that nobody received. The limit of links per address bounds the number.
 
