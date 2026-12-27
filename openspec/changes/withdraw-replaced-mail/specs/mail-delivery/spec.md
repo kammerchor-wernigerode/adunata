@@ -37,7 +37,7 @@ A newer mail SHALL withdraw no mail that the mail server accepted or that Adunat
 - **THEN** these three mails still wait
 
 ### Requirement: Withdrawal during a delivery
-When the delivery of a mail is in progress, an action that withdraws the mail SHALL wait until that attempt ends. The mail SHALL stay as sent if the mail server accepted it, and SHALL be deleted if it would wait for another attempt. A change of the name or address of a recipient that is saved while the action waits, or that waits for the action, SHALL reach the newer mail.
+When the delivery of a mail is in progress, an action that withdraws the mail SHALL wait until that attempt ends. The mail SHALL stay as sent if the mail server accepted it, and SHALL be deleted if it would wait for another attempt. A change of the name or address of a recipient that is saved while the action waits, or that waits for the action, SHALL reach the newer mail. This does not cover a change that still waits when a second action withdraws that newer mail and queues another one.
 
 #### Scenario: Attempt succeeds
 - **WHEN** an organizer resends an invitation while Adunata delivers the earlier mail about it and the mail server accepts that mail

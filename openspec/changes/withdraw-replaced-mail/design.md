@@ -39,7 +39,7 @@ Record: none. The building block Delivery and the section on mail delivery hold 
 
 ### Withdraw everything first, then queue
 
-Each place withdraws for all recipients with an earlier mail before it queues the first mail. The transaction sees its own rows, so a withdrawal after the queueing would delete the new mail as well. It happens after the invitations and the line-up are stored, so messages stay last in the order of locks. Queueing afterwards inserts new rows and refers only to members that the use case already holds.
+Each place withdraws before it queues the first mail. `send` in `invitations.rs` does so for the recipients who were notified before, `send` in `projects.rs` for every recipient and `queue_cancellations` for every recipient with an invitation, notified or not. For each of these members the withdrawal locks all waiting mails, also when none of them is about the invitation or the project. The transaction sees its own rows, so a withdrawal after the queueing would delete the new mail as well. It happens after the invitations and the line-up are stored, so messages stay last in the order of locks. Queueing afterwards inserts new rows and refers only to members that the use case already holds.
 
 Record: none. The section on concurrency holds the subject.
 
@@ -47,13 +47,13 @@ Record: none. The section on concurrency holds the subject.
 
 The withdrawal can wait for a delivery in flight, and the name or address of a recipient can change meanwhile. The change corrects the waiting mail, which the action then deletes. Each place therefore reads its recipients after the withdrawal and before it queues.
 
-The change of an address can also wait for the action. Its single query with a lock does not see the mail that the action queued meanwhile, so `correct_recipient_in` loads the waiting messages a second time. A shared lock on the member was rejected here, because #477 decides about it for every sender and changes the order of locks. Two actions that follow each other while one change waits can still leave the old address, which section 11 names.
+The change of an address can also wait for the action. Its single query with a lock does not see the mail that the action queued meanwhile, so `correct_recipient_in` loads the waiting messages a second time. A shared lock on the member was rejected here, because #477 decides about it for every sender and changes the order of locks. Two actions that follow each other while one change waits can still leave the old address, which the requirement excludes and section 11 names.
 
 Record: none. The section on concurrency and section 11 hold the subject.
 
 ### A first invitation withdraws nothing
 
-`send` in `invitations.rs` withdraws only for invitations whose member was notified before. A new or silent invitation has no earlier mail, and taking a member out withdraws the mails about the invitation already. "Invite" and "Notify" therefore wait for no delivery. A first mail of a project still withdraws, because "Stop asking" leaves a waiting mail in the outbox.
+`send` in `invitations.rs` withdraws only for invitations whose member was notified before. A new or silent invitation has no earlier mail, and taking a member out withdraws the mails about the invitation already. "Invite" and "Notify" therefore wait for no delivery. A first mail of a project still withdraws, because "Stop asking" leaves a waiting mail in the outbox. It can therefore wait for a delivery to the same member about something else, such as a sign-in mail. A cancellation can wait in the same way for a member with an invitation who was never notified.
 
 Record: none. The section on concurrency holds the subject.
 
@@ -93,6 +93,6 @@ ADR 0033 stays as it is. Its decision about how long a mail waits does not chang
 ## Risks / Trade-offs
 
 - [An action waits for a delivery in flight, up to its limit of two minutes, and holds its locks meanwhile. A mail server that accepts connections and stays silent can cause this wait more than once in an action for many members, because the delivery goes on with the next mail.] → Accepted. A refused connection ends an attempt at once. Skipping the locked mail would let the older mail go out later.
-- [The action also waits for a delivery to the same member about something else.] → Accepted, because the limit is the same and a member has few waiting mails.
+- [The action also waits for a delivery to the same member about something else. This holds for a first mail of a project and for a cancellation too, even when the member has no earlier mail about the subject.] → Accepted, because the limit is the same and a member has few waiting mails.
 - [`withdraw` and `remove` lock the messages of several members by the identifier of the message. Together with an action that goes member by member, PostgreSQL can find a deadlock.] → It ends one of the two transactions, which then stores nothing and shows the usual error. This needs two actions at the same moment that share at least two members with waiting mails.
 - [A mail that the mail server accepted while the attempt counted as failed is withdrawn after the member got it.] → The newer mail follows, so the member misses nothing.
