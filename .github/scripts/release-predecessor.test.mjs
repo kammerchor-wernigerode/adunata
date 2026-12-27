@@ -242,6 +242,10 @@ test("a side without a table of settings is refused", (t) => {
   assert.equal(narrow.status, 1);
   assert.match(narrow.message, /lacks the column Default/);
 
+  const short = withSettings(t);
+  short.commit({ "docs/operating/configuration.md": `## Settings\n\n|${columns.join("|")}|\n|-|\n|\`smtp\`|\n` });
+  assert.match(short.run("settings", "2.1.1", "HEAD").message, /lacks a cell/);
+
   const { git, commit, run } = repository(t);
   commit({});
   git("tag", "v2.1.0");

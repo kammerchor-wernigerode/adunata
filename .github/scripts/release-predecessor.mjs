@@ -71,6 +71,7 @@ function settingsAt(reference, side) {
   return new Map(
     rows.map((row) => {
       const cells = cellsOf(row);
+      if (cells.length < names.length) throw new Refusal(`A row of the table of settings in ${REFERENCE} of ${side} lacks a cell: ${row}`);
       const setting = Object.fromEntries(COLUMNS.map((column) => [column, cells[names.indexOf(column)].replaceAll("`", "")]));
       return [`${setting.Table}.${setting.Key}`, setting];
     }),
