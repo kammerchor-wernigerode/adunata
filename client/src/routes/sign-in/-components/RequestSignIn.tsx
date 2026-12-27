@@ -8,19 +8,29 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
-import { holdsInvisibleCharacter, trimmed } from '@/lib/invisibleCharacter'
+import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
 import { SignInSent } from './SignInSent'
 
-const mailboxName = String.raw`[\p{Alphabetic}\p{N}.!#$%&'*+/=?^_\x60{|}~-]+`
-const labelEdge = String.raw`[a-z\d\u{80}-\u{10FFFF}]`
-const domainLabel = `${labelEdge}(?:(?:${labelEdge}|-){0,61}${labelEdge})?`
-const completeAddress = new RegExp(String.raw`^${mailboxName}@${domainLabel}(?:\.${domainLabel})*$`, 'iu')
+const mailboxName = /^[a-z\d.!#$%&'*+/=?^_`{|}~\u{80}-\u{10FFFF}-]+$/iu
+const hostName = /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i
+const internationalName = /^[a-z\d.\u{80}-\u{10FFFF}-]+$/iu
 
 type Problem = 'error-field-required' | 'error-mail-invalid'
 
+function isDomain(domain: string): boolean {
+  if (hostName.test(domain)) return true
+  const url = `http://${domain}`
+  return internationalName.test(domain) && URL.canParse(url) && hostName.test(new URL(url).hostname)
+}
+
+function isCompleteAddress(address: string): boolean {
+  const [mailbox = '', domain = '', ...rest] = address.split('@')
+  return rest.length === 0 && mailboxName.test(mailbox) && isDomain(domain)
+}
+
 function problemOf(address: string): Problem | undefined {
   if (address === '') return 'error-field-required'
-  return completeAddress.test(address) && !holdsInvisibleCharacter(address) ? undefined : 'error-mail-invalid'
+  return isCompleteAddress(address) && !holdsCharacterRefusedInMailAddress(address) ? undefined : 'error-mail-invalid'
 }
 
 /** The request for a sign-in link, which gives way to the sent state. The mail field has the focus from the start, so Enter sends an address that the browser filled in, and its description names the heading and the text a screen reader would skip. `focusTitle` moves the focus to the heading instead when the request replaces another step of the page. */
