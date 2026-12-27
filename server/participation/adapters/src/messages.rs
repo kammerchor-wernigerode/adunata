@@ -1,9 +1,9 @@
 use delivery_application::{
     MessageQueries, MessageRepository, Progress, Reference, newest_messages_in,
-    release_messages_in, remove_messages_in, withdraw_messages_in,
+    release_messages_in, remove_messages_in, withdraw_messages_in, withdraw_messages_of_member_in,
 };
 use participation_application::{
-    InvitationId, MailState, MailSubject, Messages, NewestMail, ProjectId,
+    InvitationId, MailState, MailSubject, MemberId, Messages, NewestMail, ProjectId,
 };
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -71,6 +71,16 @@ where
         about: &[MailSubject],
     ) -> Result<(), Failure> {
         withdraw_messages_in(&self.delivery, connection, &references_to(about)).await
+    }
+
+    async fn withdraw_for_member(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+        about: &[MailSubject],
+    ) -> Result<(), Failure> {
+        let references = references_to(about);
+        withdraw_messages_of_member_in(&self.delivery, connection, member, &references).await
     }
 
     async fn release(

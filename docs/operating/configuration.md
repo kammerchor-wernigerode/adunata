@@ -1,6 +1,6 @@
 # Configuration
 
-Adunata reads its configuration from environment variables and, if the operator names one, from a configuration file. Seven settings can also change [while Adunata runs](#settings-in-the-database). Adunata checks every setting of the environment and the file before it opens a port or connects to the database. If any setting is missing or invalid, Adunata prints every problem at once and exits with status 78. Whether `serve` can use the mail server settings shows only after it has connected to the database and applied pending migrations. If it cannot, it exits with status 78 as well.
+Adunata reads its configuration from environment variables and, if the operator names one, from a configuration file. Seven settings can also change [while Adunata runs](#settings-in-the-database). Adunata checks every setting of the environment and the file before it opens a port or connects to the database. If any setting is missing or invalid, Adunata prints every problem at once and exits with status 78. `serve` also sets up its mail client from the mail server settings before it connects, and exits with status 78 if it cannot.
 
 An empty variable counts as not set.
 
@@ -94,6 +94,8 @@ Adunata takes each setting from the first of these sources that sets it:
 4. the default in the table of settings
 
 Adunata refuses to start when the file cannot be read or parsed. It then reports only that problem, with the line and the column of a parse error but never the content of the line. An unknown table or key and a value of the wrong type stop the start as well. Their message names the file and the key, such as `smtp.port`, but not the value. Adunata reports a value of the right type that it rejects, such as `port = 99999`, under the name of its variable, such as `ADNT_SMTP_PORT`.
+
+In the environment, a variable whose name starts with `ADNT_` and that Adunata does not read stops nothing. Every command logs one warning that names the variable, never its value. It goes on as if the variable were not set. A misspelled or removed setting therefore comes from the next source in the list above, which is the configuration file, the database or the default.
 
 A file with a secret or with the personal data of the first organizer belongs to the user that runs Adunata, with mode `0600`. On NixOS the file that `services.adunata.configFile` names may belong to root. Keep a file under version control free of both. Use `password-file` keys there and leave out the table `bootstrap`. On NixOS name password files in the `passwordFile` options of the module instead of `password-file` keys, see [NixOS](installation.md#nixos).
 

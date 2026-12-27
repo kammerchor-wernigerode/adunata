@@ -23,6 +23,20 @@ pub fn about_invitations(ids: &[InvitationId]) -> Vec<MailSubject> {
     ids.iter().copied().map(MailSubject::Invitation).collect()
 }
 
+pub async fn withdraw_replaced<C: Send, P: Suppliers<C>>(
+    suppliers: &P,
+    connection: &mut C,
+    mut replaced: Vec<(MemberId, MailSubject)>,
+) -> Result<(), Failure> {
+    replaced.sort_unstable_by_key(|(member, _)| *member);
+    for (member, about) in replaced {
+        suppliers
+            .withdraw_for_member(connection, member, &[about])
+            .await?;
+    }
+    Ok(())
+}
+
 pub fn own_links<I: Instance>(
     instance: &I,
 ) -> impl FnMut() -> Result<SecretHash, Failure> + use<'_, I> {
@@ -128,4 +142,34 @@ pub async fn store_placement<C: Send, S: Store<C>>(
         store.store_invitations(connection, &invitations).await?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use use_case::testing::{Journal, run};
+
+    use super::*;
+    use crate::testing::Ports;
+
+    #[test]
+    fn senders_with_the_same_recipients_lock_their_mails_in_the_same_order() {
+        let ports = Ports::with_members(&[4, 5, 6]);
+        let replaced = [6, 4, 5]
+            .map(|member| (MemberId(member), MailSubject::Project(ProjectId(7))))
+            .to_vec();
+        run(withdraw_replaced(
+            &ports,
+            &mut *ports.connection(),
+            replaced,
+        ))
+        .unwrap();
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "withdraw mails about project 7 for 4",
+                "withdraw mails about project 7 for 5",
+                "withdraw mails about project 7 for 6",
+            ])
+        );
+    }
 }

@@ -525,6 +525,27 @@ mod tests {
         }
 
         #[tokio::test]
+        async fn withdrawal_for_one_member_keeps_the_project_mail_of_another() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let mia = recipient_at(&pool, "mia@example.org").await.member;
+            let ben = recipient_at(&pool, "ben@example.org").await.member;
+            message(&pool, mia, "project/1").await;
+            let to_ben = message(&pool, ben, "project/1").await;
+            let mut connection = pool.acquire().await.unwrap();
+            let project = MailSubject::Project(ProjectId(1));
+            suppliers()
+                .withdraw_for_member(&mut connection, mia, &[project])
+                .await
+                .unwrap();
+            let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM delivery.messages")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            assert_eq!(left, vec![to_ben]);
+        }
+
+        #[tokio::test]
         async fn drop_waiting_keeps_sent_mail_and_other_invitations() {
             let database = fresh_database().await;
             let pool = database.pool();

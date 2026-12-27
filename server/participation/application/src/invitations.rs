@@ -8,7 +8,8 @@ use time::Date;
 use use_case::{Failure, Transactions, finish};
 
 use crate::placing::{
-    about_invitations, distinct, invitations_for_change, members_as_held, without,
+    about_invitations, distinct, invitations_for_change, members_as_held, withdraw_replaced,
+    without,
 };
 use crate::{
     Instance, InvitationMailKind, Mail, MailState, MailSubject, Member, MemberOrder,
@@ -91,21 +92,39 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
 ) -> Result<usize, Failure> {
     let mut invitations = Vec::new();
     let mut letters = Vec::new();
+    let mut mailed_before = Vec::new();
     for (member, mut invitation) in recipients {
+        if invitation.is_notified() {
+            mailed_before.push(member.id);
+        }
         let secret = instance.create()?;
         invitation.mailed(secret.hash);
         invitations.push(invitation);
-        letters.push((member, secret.text));
+        letters.push((member.id, secret.text));
     }
     if letters.is_empty() {
         return Ok(0);
     }
     let stored = store.store_invitations(connection, &invitations).await?;
+    let replaced = stored
+        .iter()
+        .filter(|invitation| mailed_before.contains(&invitation.member()))
+        .filter_map(|invitation| {
+            let about = MailSubject::Invitation(invitation.id()?);
+            Some((invitation.member(), about))
+        })
+        .collect();
+    withdraw_replaced(suppliers, connection, replaced).await?;
+    let ids: Vec<MemberId> = letters.iter().map(|(member, _)| *member).collect();
+    let members = members_as_held(suppliers, connection, &ids).await?;
     let count = letters.len();
-    for (member, secret) in letters {
+    for (id, secret) in letters {
+        let Some(member) = members.iter().find(|member| member.id == id) else {
+            continue;
+        };
         let invitation = stored
             .iter()
-            .find(|invitation| invitation.member() == member.id)
+            .find(|invitation| invitation.member() == id)
             .and_then(Invitation::id)
             .ok_or_else(|| Failure::new(StoredInvitationIsGone))?;
         let mail = Mail::Invitation {
@@ -114,7 +133,7 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             gathering: planned.clone(),
             secret,
         };
-        suppliers.queue(connection, &member, mail).await?;
+        suppliers.queue(connection, member, mail).await?;
     }
     Ok(count)
 }
@@ -772,6 +791,7 @@ mod tests {
                 "hold members 4",
                 "lock invitations of 4 at 1",
                 "store invitations 4@1",
+                "withdraw mails about invitation 104 for 4",
                 "queue invitation 104 with secret-1 for 4",
                 "commit",
             ])

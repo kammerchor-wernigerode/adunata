@@ -155,7 +155,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Brings a finished message to its recipient.|
-|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose, to read how far the newest one per reference and member got and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
+|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose, to withdraw them for one member only, to read how far the newest one per reference and member got and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
 |Place in the source code|`server/delivery/`|
 |Open points|None.|
 
