@@ -6,7 +6,7 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { countMembers } from '@/lib/sectionFilter'
+import { countMembers } from '@/roster/sectionFilter'
 
 type DeleteSectionProps = {
   section: EnsembleSection

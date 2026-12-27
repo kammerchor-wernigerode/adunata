@@ -1,4 +1,4 @@
-import { StatusSign, type ResponseStatus } from '@/components/StatusSign'
+import { StatusSign, type ResponseStatus } from '@/participation/StatusSign'
 import { useTranslate } from '@/l10n/translate'
 
 export type { ResponseStatus }

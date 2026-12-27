@@ -6,7 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { edgeToEdgeClasses, foldTriggerClasses, usePageWidth } from '@/hooks/usePageWidth'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { ownAnswer } from '@/lib/ownAnswer'
+import { ownAnswer } from '@/participation/ownAnswer'
 import { cn } from '@/lib/utils'
 
 /** The past gatherings of a project behind a trigger that starts closed, each with its days and the own answer and without a form. */

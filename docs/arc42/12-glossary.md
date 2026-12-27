@@ -59,6 +59,7 @@
 |Shared kernel|architecture|The small part of the model that every context uses with the same meaning. It holds the identifiers of member, gathering and project.|
 |Context map|architecture|The diagram of the bounded contexts and of the direction in which each one uses or is notified by another.|
 |Ring|architecture|One of the layers inside a context, which are domain, application and adapters. A ring depends only on a ring further inside.|
+|Domain module|client|A folder of the client that holds the components, hooks and helpers of one bounded context that several pages share. It carries the name of that context.|
 |Read model|architecture|The data that a query returns for a page or a list. It is no aggregate and cannot be changed.|
 |Aggregate|architecture|The entities and value objects of a context that always change together. Its root entity is the only entry, and objects outside refer to it by its identifier.|
 |Entity|architecture|An object with an identity that never changes and a life cycle, such as a member or a gathering.|

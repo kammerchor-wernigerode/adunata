@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { MemberGathering } from '@/api/generated/model'
 import { Section } from '@/components/Section'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/participation/StatusBadge'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 

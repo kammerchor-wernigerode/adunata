@@ -20,7 +20,7 @@ import {
 import type { Gathering, Overview, OverviewRow, Totals } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { LocalizationContext, type Translate } from '@/l10n/translate'
-import { carSummary } from '@/lib/car'
+import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'

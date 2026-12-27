@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/participation/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { dayCount, formatPeriod } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
-import { carSummary } from '@/lib/car'
+import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { MailNotice } from './MailNotice'
 import { Period } from './Period'
 

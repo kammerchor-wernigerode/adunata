@@ -1,8 +1,8 @@
 import type { ListedGathering } from '@/api/generated/model'
-import { TallyBar } from '@/components/TallyBar'
+import { TallyBar } from '@/participation/TallyBar'
 import { formatDay } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { invitationCount } from '@/lib/invitationCount'
+import { invitationCount } from '@/participation/invitationCount'
 
 /** Where the responses of a gathering stand: tally bar and counts with the deadline, no invitations yet, or how many invitees heard of its cancellation, which only notified invitees did. */
 export function GatheringResponses({ listed: { gathering, counts } }: { listed: ListedGathering }) {

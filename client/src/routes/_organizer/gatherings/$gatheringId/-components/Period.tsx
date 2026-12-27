@@ -1,6 +1,6 @@
 import { addDays } from 'date-fns'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
-import { PresenceBar } from '@/components/PresenceBar'
+import { PresenceBar } from '@/participation/PresenceBar'
 import { dayCount, wallClock } from '@/l10n/dates'
 
 /** The stated period as a presence bar across the days of the gathering, named by the period in words. Without a period the member is present throughout. */

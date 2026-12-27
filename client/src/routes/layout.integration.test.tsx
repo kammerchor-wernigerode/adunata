@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import { EnglishLocalization } from '@/l10n/testing'
 import { PageTitle } from '@/components/PageTitle'
-import { RootLayout } from '@/components/RootLayout'
+import { RootLayout } from '@/app/RootLayout'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()

@@ -16,7 +16,7 @@ import {
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Member, MemberChange, Section } from '@/api/generated/model'
-import { sessionQueryOptions } from '@/hooks/useOrganizer'
+import { sessionQueryOptions } from '@/access/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
