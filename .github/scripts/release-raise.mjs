@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { compare, parse } from "./semver.mjs";
+import { compare, highestStable, parse } from "./semver.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const manifest = join(root, "server/Cargo.toml");
@@ -68,7 +68,7 @@ export function fetchOrigin() {
     throw new Error("HEAD lacks commits of origin/main. Merge or rebase it first.");
   }
   const published = new Set(git("ls-remote", "--tags", "origin").split(/\s+/));
-  const stale = git("tag", "--list", "v*").split("\n").filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag) && !published.has(`refs/tags/${tag}`));
+  const stale = git("tag", "--list", "v*").split("\n").filter((tag) => highestStable([tag.slice(1)]) !== undefined && !published.has(`refs/tags/${tag}`));
   if (stale.length > 0) {
     throw new Error(`origin has no tag ${stale.join(", ")}, but the checks would count it. Delete it with:\ngit tag --delete ${stale.join(" ")}`);
   }
@@ -79,6 +79,7 @@ function checkRelease(version) {
     cwd: root,
     stdio: ["inherit", "pipe", "pipe"],
     encoding: "utf8",
+    maxBuffer: Infinity,
   });
   const warnings = stdout.replaceAll(/^::warning title=[^:]*::/gm, "Warning: ");
   process.stdout.write(warnings);

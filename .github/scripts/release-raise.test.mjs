@@ -7,6 +7,9 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { raised } from "./release-raise.mjs";
 
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith("GIT_")) delete process.env[name];
+}
 Object.assign(process.env, {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_SYSTEM: "/dev/null",
@@ -59,6 +62,7 @@ test("a clone of one branch with an outdated tag and tags that no check counts i
   origin("tag", "--force", "--annotate", "--message", "Release", "v2027.0.0");
   git("tag", "v2027.1.0-rc.1");
   git("tag", "v-backup");
+  git("tag", "v2027.01.0");
   fetchOrigin();
   assert.equal(git("rev-parse", "v2027.0.0"), origin("rev-parse", "v2027.0.0"));
 });
