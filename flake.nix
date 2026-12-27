@@ -852,7 +852,13 @@
               '';
 
             workflowScripts =
-              pkgs.runCommand "check-workflow-scripts" { nativeBuildInputs = [ tools.nodejs_26 ]; }
+              pkgs.runCommand "check-workflow-scripts"
+                {
+                  nativeBuildInputs = [
+                    tools.nodejs_26
+                    tools.git
+                  ];
+                }
                 ''
                   node --test ${./.github}/scripts/*.test.mjs
                   touch $out

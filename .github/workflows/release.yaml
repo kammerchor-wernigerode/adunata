@@ -48,6 +48,16 @@ jobs:
         env:
           COMMIT: ${{ steps.main.outputs.commit }}
         run: .github/scripts/release-check-version.sh
+      - name: Check that patch release brings no migration
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.main.outputs.commit }}
+        run: node .github/scripts/release-predecessor.mjs migrations "$VERSION" "$COMMIT"
+      - name: Check that CI ran tests of previous release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.main.outputs.commit }}
+        run: node .github/scripts/release-predecessor.mjs tests "$VERSION" "$COMMIT"
       - name: Sign in to registry
         env:
           GH_TOKEN: ${{ github.token }}
