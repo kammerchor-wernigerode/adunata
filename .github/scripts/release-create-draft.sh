@@ -30,7 +30,7 @@ elif [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] |
   "$scripts/release-tag-notes.sh" "$notes"
   body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
   own=$(tr -d '\r' <<< "$body" | sed -E "/^(## What's Changed|\*\*Full Changelog\*\*)/,\$d")
-  if [ "$own" != "$(tr -d '\r' < "$notes")" ]; then
+  if [ -s "$notes" ] && [ "$own" != "$(tr -d '\r' < "$notes")" ]; then
     echo "::warning::The release $TAG is public with another text of \"Before you update\" than its tag holds now. Edit the release by hand."
   fi
 else
