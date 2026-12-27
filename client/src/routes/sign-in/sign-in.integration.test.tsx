@@ -85,6 +85,12 @@ describe('sign-in page', () => {
   it.each([
     ['an invisible character', 'ada@example.org\u200b', 'This mail address is incomplete. Enter an address such as name@example.org.'],
     ['nothing after the name', 'ada', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a comma in the domain', 'ada@example,org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a second at sign', 'ada@@example.org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['an empty part of the domain', 'ada@example..org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a dot at the end', 'ada@example.org.', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['angle brackets', '<ada@example.org>', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a typographic quote before the name', '„ada@example.org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
     ['white space alone', '\u00a0', 'Fill in this field.'],
     ['an empty field', '', 'Fill in this field.'],
   ])('refuses %s at the field without a request until the address changes', async (_, address, message) => {
@@ -121,10 +127,10 @@ describe('sign-in page', () => {
       }),
     )
     renderApp('/sign-in')
-    fireEvent.change(await screen.findByLabelText('Mail address'), { target: { value: 'ädä@example.org\u00a0' } })
+    fireEvent.change(await screen.findByLabelText('Mail address'), { target: { value: 'ädä@bücher.example\u00a0' } })
     await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
     await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })
-    expect(requested).toBe('ädä@example.org')
+    expect(requested).toBe('ädä@bücher.example')
   })
 
   it('names the mail field the same on every way to the page, so the browser offers an address entered before', async () => {

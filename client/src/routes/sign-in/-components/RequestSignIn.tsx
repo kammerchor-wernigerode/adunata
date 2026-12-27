@@ -11,11 +11,16 @@ import { useTranslate } from '@/l10n/translate'
 import { holdsInvisibleCharacter, trimmed } from '@/lib/invisibleCharacter'
 import { SignInSent } from './SignInSent'
 
+const mailboxName = String.raw`[\p{Alphabetic}\p{N}.!#$%&'*+/=?^_\x60{|}~-]+`
+const labelEdge = String.raw`[a-z\d\u{80}-\u{10FFFF}]`
+const domainLabel = `${labelEdge}(?:(?:${labelEdge}|-){0,61}${labelEdge})?`
+const completeAddress = new RegExp(String.raw`^${mailboxName}@${domainLabel}(?:\.${domainLabel})*$`, 'iu')
+
 type Problem = 'error-field-required' | 'error-mail-invalid'
 
 function problemOf(address: string): Problem | undefined {
   if (address === '') return 'error-field-required'
-  return /.@./u.test(address) && !holdsInvisibleCharacter(address) ? undefined : 'error-mail-invalid'
+  return completeAddress.test(address) && !holdsInvisibleCharacter(address) ? undefined : 'error-mail-invalid'
 }
 
 /** The request for a sign-in link, which gives way to the sent state. The mail field has the focus from the start, so Enter sends an address that the browser filled in, and its description names the heading and the text a screen reader would skip. `focusTitle` moves the focus to the heading instead when the request replaces another step of the page. */
