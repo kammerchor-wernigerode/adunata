@@ -56,6 +56,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
             <Input
               id={`${id}-mail`}
               type="email"
+              name="email"
               autoComplete="email"
               required
               readOnly={pending}

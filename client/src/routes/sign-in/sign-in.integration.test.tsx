@@ -65,6 +65,12 @@ describe('sign-in page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })).toBeTruthy()
   })
 
+  it('names the mail field the same on every way to the page, so the browser offers an address entered before', async () => {
+    signedOut()
+    renderApp('/sign-in')
+    expect((await screen.findByLabelText<HTMLInputElement>('Mail address')).name).toBe('email')
+  })
+
   it('names a failure of sending in an error alert below the button and keeps the focus in the form', async () => {
     signedOut()
     silenceProvokedErrors('fetch failed')
