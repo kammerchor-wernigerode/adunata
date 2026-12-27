@@ -9,6 +9,7 @@ An organizer cannot send a cancellation again after its mail failed for good. Th
 - The row of an invited member whose cancellation mail failed offers "Resend", in German "Neu senden", until the cancelled gathering has ended. The button sends the cancellation again.
 - The new endpoint `POST /api/invitations/{id}/cancellation-mail` queues the cancellation for the member of one invitation. Only an organizer may call it. It refuses a gathering that is not cancelled or has ended.
 - Adunata builds the mail again from the data of the cancelled gathering. It creates no link and revokes none.
+- A resent cancellation withdraws an earlier mail about the same invitation that still waits, as every newer mail about an invitation does.
 - The deletion of a cancelled gathering keeps a resent cancellation that still waits, as it keeps the first one today.
 - `POST /api/invitations/{id}/resend` stays as it is and still refuses a cancelled gathering.
 

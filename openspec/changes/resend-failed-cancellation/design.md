@@ -4,7 +4,7 @@
 
 See `proposal.md` for the motivation and `specs/` for the behavior.
 
-- `queue_cancellations` in `server/participation/application/src/events.rs` queues `Mail::Cancellation` with the reference to the invitation for each notified member. `Letters::message` in `server/participation/adapters/src/letters.rs` builds subject, texts and calendar file from a `PlannedGathering`, which Planning still holds after the cancellation.
+- `queue_cancellations` in `server/participation/application/src/events.rs` withdraws the waiting mails about the invitation of each notified member and then queues `Mail::Cancellation` with the reference to that invitation. `Letters::message` in `server/participation/adapters/src/letters.rs` builds subject, texts and calendar file from a `PlannedGathering`, which Planning still holds after the cancellation.
 - `resend` in `server/participation/application/src/invitations.rs` looks up the standing, holds the gathering through `open_gathering`, holds the member, locks the invitation and sends an invitation with a new secret.
 - The overview shows the newest mail per invitation and member, by the highest id in the outbox. A resent cancellation with the same reference therefore replaces the failed one in the row without further work.
 - `MailNotice.tsx` in `client/src/routes/_organizer/gatherings/$gatheringId/-components/` renders notice and button of a row.
@@ -20,7 +20,6 @@ See `proposal.md` for the motivation and `specs/` for the behavior.
 **Non-Goals:**
 
 - A page or a list for failed mails that belong to no invitation. Three failed cancellations show only in the log as `mail failed for good`: one to an asked member without an invitation, one to a member whom a mail of a project named the gathering and whose invitation is not notified, and one of a deleted gathering.
-- Withdrawing a waiting mail that a newer one replaces, which is #590.
 - An action on the page of a single invitation, which offers no action for a cancelled gathering today.
 
 ## Decisions
@@ -38,7 +37,9 @@ The path names what the request creates. `/api/invitations/{id}/cancellation` wa
 
 ### A use case next to `resend_invitation`
 
-`resend_cancellation` in `invitations.rs` takes the same locks in the same order as `resend`: gathering, member, invitation, message. The lookup of the member and the locked invitation is shared with `resend` instead of copied. It then queues `Mail::Cancellation` with the invitation and stores nothing, because neither link nor state of the invitation changes. The member is not filtered by activity, as a cancellation reaches inactive members too.
+`resend_cancellation` in `invitations.rs` takes the same locks in the same order as `resend`: gathering, member, invitation, message. The lookup of the member and the locked invitation is shared with `resend` instead of copied. It then withdraws the waiting mails about the invitation, reads the member again and queues `Mail::Cancellation` with the invitation. It stores nothing else, because neither link nor state of the invitation changes. The member is not filtered by activity, as a cancellation reaches inactive members too.
+
+The withdrawal uses the helper `withdraw_replaced` that every newer mail about an invitation uses, so the member finds only the newest cancellation after an outage of the mail server. It can wait for a delivery to the member that is in progress. A name or address can change meanwhile, so the use case reads the member after the withdrawal.
 
 A second call of `queue_cancellations` was rejected, because it mails every recipient of the gathering.
 
@@ -52,11 +53,11 @@ The member never heard of the gathering through the invitation, so no cancellati
 
 ### No check that the newest mail failed
 
-The endpoint does not refuse while the newest mail waits or was sent, as `resend` does not. The button only stands in a row with a failed mail and disappears after the first success. Two organizers who press it at the same time queue two mails, which is less harmful than none. A check would add another refusal for a case the page hardly reaches.
+The endpoint does not refuse while the newest mail waits or was sent, as `resend` does not. The button only stands in a row with a failed mail and disappears after the first success. When two organizers press it at the same time, the second mail withdraws the first one if that still waits. If the first one is already sent, the member gets two mails, which is less harmful than none. A check would add another refusal for a case the page hardly reaches.
 
 ### Release of every mail queued since the cancellation
 
-`Message::release` compares with "queued at or after" instead of "queued at". The parameters named `queued_at` along the call, from the port `Messages` of Participation to Delivery, become `queued_since`. A cancelled gathering refuses every invitation and reminder, so each mail about its invitations that is queued after the cancellation is a resent cancellation.
+`Message::release` compares with "queued at or after" instead of "queued at". The parameters named `queued_at` along the call, from the port `Messages` of Participation to Delivery, become `queued_since`. A cancelled gathering refuses every invitation and reminder, so each mail about its invitations that is queued after the cancellation is a resent cancellation. An earlier mail that still waits is withdrawn by the cancellation itself. The time still matters for a gathering that a release without that withdrawal cancelled, because its older mails can wait next to the cancellation.
 
 Two alternatives were rejected. A resent mail without a reference would survive the deletion but would not show in the row. A resent mail with the time of the cancellation as its queue time would end its wait too early, because the wait counts from that time.
 
@@ -70,14 +71,15 @@ After "Cancel gathering" the page loads the overview before the gathering. In th
 
 ### Documentation and records
 
-`docs/arc42/08-cross-cutting-concepts.md` changes in two sections:
+`docs/arc42/08-cross-cutting-concepts.md` changes in three sections:
 
 - "Personal links": resending a cancellation creates no secret and leaves the link as it is.
-- "Mail delivery": a sender builds a failed mail again from its own data, because the content is gone, and a release covers the messages queued since a time that the sender names.
+- "Mail delivery": a sender builds a failed mail again from its own data, because the content is gone, and a release covers the messages queued since a time that the sender names. A resent cancellation withdraws waiting mails like the first one.
+- "Concurrency": a resent cancellation takes the locks of a withdrawal for its one recipient.
 
-No decision needs a record. Links and the outbox are subjects of these two sections, and no existing record changes. ADR 0013 already says that a failed mail loses its content and that organizers resend instead of repairing it.
+No decision needs a record. Links, the outbox and locks are subjects of these sections, and no existing record changes. ADR 0013 already says that a failed mail loses its content and that organizers resend instead of repairing it.
 
 ## Risks / Trade-offs
 
-- [An invitation whose transaction began just after that of the cancellation but took the lock of the gathering first has a later queue time than the cancellation. If its mail still waits when the gathering is deleted, the release keeps it.] → The window lasts milliseconds. The member gets an invitation with a dead link besides the cancellation, which still tells what holds. A marker for the kind of a message would need a column for this case alone.
+- [The request waits for a delivery to the member that is in progress, up to its limit of two minutes.] → Accepted, as for every action that withdraws a mail.
 - [The mail fails again, for example because the address is wrong.] → The row shows "mail failed" again after the overview loads anew, and an organizer can correct the address first and resend then.

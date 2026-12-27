@@ -21,6 +21,13 @@ An organizer SHALL be able to send the cancellation of a gathering again to the 
 - **WHEN** an organizer resends a failed cancellation
 - **THEN** the row of the failed mail in the outbox still holds no recipient, subject, body or calendar file
 
+### Requirement: Waiting mail before a resent cancellation
+When an organizer resends a cancellation, Adunata SHALL delete every mail to that member about the same invitation that still waits in the outbox, in the transaction that queues the new mail.
+
+#### Scenario: Second resend while the first one waits
+- **WHEN** an organizer resends a failed cancellation twice before Adunata delivers the first resent mail
+- **THEN** the outbox holds exactly one waiting mail about that invitation, the cancellation of the second resend, and still holds the entry of the failed mail
+
 ### Requirement: Link after a resent cancellation
 Resending a cancellation SHALL create no personal link and SHALL revoke none. The mail SHALL contain no personal link.
 

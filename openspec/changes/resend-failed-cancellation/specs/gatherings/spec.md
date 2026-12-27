@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Outbox after deleting a gathering
-When an organizer deletes a gathering, Adunata SHALL delete every mail about its invitations in the outbox except a cancellation mail that still waits, which SHALL stay and go out. This SHALL also hold for a cancellation that an organizer resent. An invitation mail or a reminder that was requested at the same moment as the cancellation and still waits MAY stay and go out too.
+When an organizer deletes a gathering, Adunata SHALL delete every mail about its invitations in the outbox except a cancellation mail that still waits, which SHALL stay and go out. This SHALL also hold for a cancellation that an organizer resent.
 
 #### Scenario: Waiting mail of the invitations goes
 - **WHEN** an invitation mail or a reminder of the gathering still waits in the outbox and an organizer deletes the gathering, whether it is open or was cancelled after the mail was queued
