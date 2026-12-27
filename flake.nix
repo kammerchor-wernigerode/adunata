@@ -394,6 +394,7 @@
             // testServices
             // {
               ADUNATA_OPENAPI_DOCUMENT = ./client/openapi.json;
+              ADUNATA_CONFIGURATION_REFERENCE = ./docs/operating/configuration.md;
             };
 
           testsOnSchema =

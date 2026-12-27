@@ -14,6 +14,8 @@ Compose, the server and the client each read their settings from files in their 
 
 The server reads its files only in a debug build and only in its working directory, so run it and its tests in `server/`. The [configuration reference](docs/operating/configuration.md) explains each `ADNT_` variable. Without an untracked file, PostgreSQL listens on port 5432, Mailpit on 1025 and 8025, the server on 8080 and Vite on 5173.
 
+A new or changed setting also needs its row in that reference. The test `the_configuration_reference_names_the_settings_of_the_binary` fails when the table, the key, the variable, the default or a required setting differs from the binary. It does not read a condition such as "with the mail address".
+
 ## Sign in without a browser
 
 An agent gets a session without a browser. It starts the server with its log in a file, waits until the server accepts requests, takes the link from the log and sends its secret to the API:

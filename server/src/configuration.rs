@@ -3178,3 +3178,81 @@ mod tests {
         assert_eq!(unknown(&["PATH", "SMTP_HOST"]), Vec::<String>::new());
     }
 }
+
+#[cfg(test)]
+mod integration {
+    use super::*;
+
+    fn rows_of_the_reference() -> HashMap<String, [String; 3]> {
+        let path = std::env::var("ADUNATA_CONFIGURATION_REFERENCE")
+            .unwrap_or_else(|_| "../docs/operating/configuration.md".to_owned());
+        let content =
+            std::fs::read_to_string(&path).expect("configuration reference must be readable");
+        let (_, section) = content
+            .split_once("\n## Settings\n")
+            .expect("configuration reference must have the section Settings");
+        section
+            .lines()
+            .take_while(|line| !line.starts_with("## "))
+            .filter(|line| line.starts_with('|'))
+            .skip(2)
+            .map(|line| {
+                let cells: Vec<String> = line
+                    .split('|')
+                    .skip(1)
+                    .map(|cell| cell.replace('`', ""))
+                    .collect();
+                let [table, key, variable, required, default, ..] = cells.as_slice() else {
+                    panic!("row of the configuration reference lacks a column: {line}");
+                };
+                let row = [variable, required, default].map(Clone::clone);
+                (format!("{table}.{key}"), row)
+            })
+            .collect()
+    }
+
+    fn variables_missing_in_an_empty_environment() -> Vec<&'static str> {
+        let empty = |_: &str| None;
+        let problems = Configuration::load(&[&empty])
+            .err()
+            .expect("an empty environment must not be enough");
+        problems
+            .iter()
+            .filter_map(|problem| match problem {
+                Problem::Missing { setting } => Some(*setting),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_configuration_reference_names_the_settings_of_the_binary() {
+        let mut rows = rows_of_the_reference();
+        let missing = variables_missing_in_an_empty_environment();
+        let mut differences = Vec::new();
+        for key in setting_keys() {
+            let Some([variable, required, default]) = rows.remove(&key) else {
+                differences.push(format!("{key} has no row"));
+                continue;
+            };
+            let expected = variable_of(&key);
+            if variable != expected {
+                differences.push(format!(
+                    "{key} is read from {expected}, not from {variable}"
+                ));
+            }
+            let expected = default_of(&key).unwrap_or_default();
+            if default != expected {
+                differences.push(format!(
+                    "{key} has the default \"{expected}\", but the row says \"{default}\""
+                ));
+            }
+            let is_required = missing.contains(&variable_of(&key).as_str());
+            if matches!(required.as_str(), "yes" | "no") && is_required != (required == "yes") {
+                differences.push(format!("{key} is wrongly marked as required: {required}"));
+            }
+        }
+        differences.extend(rows.keys().map(|key| format!("{key} is no setting")));
+        assert_eq!(differences, Vec::<String>::new());
+    }
+}

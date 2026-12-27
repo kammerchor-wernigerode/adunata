@@ -37,7 +37,7 @@ If a pull request raises the version, the job also runs [`release-predecessor.mj
 |`exceptionsWithBuild`|Files inside those folders that start the full run anyway|
 |`pathsOfSite`|Files that start the job `site`|
 
-The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). `ci.yaml` and its scripts change the build itself. The whole folder of scripts counts, also those of `release`, so nobody has to list a new script. A change to `publish.yaml` or its scripts needs an image, so that its push to `main` tries the changed workflow.
+The exceptions have these reasons. The VM test runs commands from the [installation guide](../operating/installation.md). A test of the server compares the table of settings in the [configuration reference](../operating/configuration.md) with the binary. `ci.yaml` and its scripts change the build itself. The whole folder of scripts counts, also those of `release`, so nobody has to list a new script. A change to `publish.yaml` or its scripts needs an image, so that its push to `main` tries the changed workflow.
 
 ### Quick checks
 
