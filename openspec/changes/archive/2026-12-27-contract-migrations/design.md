@@ -2,7 +2,7 @@
 
 ## Context
 
-See [proposal.md](proposal.md) for the reason. This change builds on [start-on-newer-schema](../start-on-newer-schema/design.md), which is merged and not archived yet.
+See [proposal.md](proposal.md) for the reason. This change builds on [start-on-newer-schema](../2026-12-27-start-on-newer-schema/design.md), which is merged and not archived yet.
 
 The current state:
 
@@ -137,7 +137,7 @@ A new foreign key on an existing table is different. A cascade would delete rows
 
 This will be the most frequent contract migration, because many features bring a table that refers to a member or a gathering. Its pattern is therefore a file to copy.
 
-The [concept on the ownership of tables](../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) rejects cascades between contexts, because they delete rows of a context without its code and hide a forgotten receiver. The first is the purpose here and lasts one minor release. The second stays visible, because the check on the tests of `HEAD` applies the waiting files and then has no cascade.
+The [concept on the ownership of tables](../../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) rejects cascades between contexts, because they delete rows of a context without its code and hide a forgotten receiver. The first is the purpose here and lasts one minor release. The second stays visible, because the check on the tests of `HEAD` applies the waiting files and then has no cascade.
 
 If the newer release refuses to delete a member because of such rows, the key gets no cascade. The refusal is then right in the older release too.
 
@@ -179,7 +179,7 @@ Alternatives:
 
 - Put the migrations of `HEAD` into the source of the older release and compile it. The older release would then take them for its own, and nothing would check the comparison at the start.
 - An input of the flake. Operators on NixOS use this flake as an input, so their `flake.lock` would carry the older release with its own inputs. Without further settings, it would also collect every release before that.
-- Find the tag in a job of CI. The check would then not run on a laptop, and [ADR 0005](../../../docs/decisions/0005-nix-flake-as-build-definition.md) wants the same checks in both places.
+- Find the tag in a job of CI. The check would then not run on a laptop, and [ADR 0005](../../../../docs/decisions/0005-nix-flake-as-build-definition.md) wants the same checks in both places.
 - Compare the schemas or search the migrations for words such as `DROP`. Neither knows what the older code needs.
 
 ### The release workflow checks the previous release
@@ -190,7 +190,7 @@ The release workflow runs only after the raise of the version is on `main`. A mi
 
 ### No decision record
 
-The [concept on persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) holds the subject of the decisions on migrations, and the one on the ownership of tables holds the temporary cascade. The rule on patch releases belongs to the guide for releases and leaves ADR 0021 as it is, because that record says how a release is published and not which number it gets. Checks and the release process are tooling. So none needs a record.
+The [concept on persistence and migrations](../../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) holds the subject of the decisions on migrations, and the one on the ownership of tables holds the temporary cascade. The rule on patch releases belongs to the guide for releases and leaves ADR 0021 as it is, because that record says how a release is published and not which number it gets. Checks and the release process are tooling. So none needs a record.
 
 ## Architecture documentation
 

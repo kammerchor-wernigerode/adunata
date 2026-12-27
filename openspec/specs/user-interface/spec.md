@@ -1130,7 +1130,7 @@ The focus SHALL move to the heading only while it is still on "Try again", in Ge
 - **THEN** the list "Members", in German "Mitglieder", shows and "Save" still has the focus
 
 ### Requirement: Focus after a retry that fails again
-When the retry fails again, "Try again", in German "Erneut versuchen", SHALL have the focus, as "Focus after a failed request" describes. When that "Try again" has left the page, the one of the first alert that this retry made appear SHALL have it, and never the one of a part that had failed before or that this retry did not load. An alert that first appears after the retry is over SHALL not take the focus because of that retry.
+When the retry fails again, "Try again", in German "Erneut versuchen", SHALL have the focus, as "Focus after a failed request" describes. When that "Try again" has left the page, the one of the first alert that this retry made appear SHALL have it, and never the one of a part that had failed before or that this retry did not load. The requirement "Focus when the sections fail beside a retry of the settings" of the capability `instance-settings` is an exception to this limit.
 
 #### Scenario: Retry fails again
 - **WHEN** the list of members fails to load, an organizer presses "Try again" and the load fails again
@@ -1147,6 +1147,9 @@ When the retry fails again, "Try again", in German "Erneut versuchen", SHALL hav
 #### Scenario: Gatherings fail for the first time during the retry
 - **WHEN** the line-up and the asked members of a project fail to load while its gatherings still load, an organizer presses "Try again" in the section "Line-up", the gatherings fail, the line-up loads and then the asked members fail again
 - **THEN** "Try again" in the section "Asked" has the focus and the one in the section "Gatherings" does not
+
+### Requirement: Alert after the end of a retry
+An alert that first appears after a retry is over SHALL not take the focus because of that retry. The requirement "Focus when the sections fail beside a retry of the settings" of the capability `instance-settings` is an exception.
 
 #### Scenario: Another part fails long after the retry
 - **WHEN** an organizer presses "Try again" in the section "Line-up", moves the focus to the main heading, only the asked members fail again and load later, the focus returns to the body of the page and then the gatherings fail to load

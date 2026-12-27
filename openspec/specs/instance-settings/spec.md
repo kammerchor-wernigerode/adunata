@@ -252,15 +252,26 @@ Sections and settings SHALL fail to load separately. When both fail, the alert f
 - **THEN** the page shows the row "Sections", the heading "Details and rules" with the alert and no heading "Server"
 
 ### Requirement: Focus after a repeated load of the settings
-On the page "Settings" and on the form of a table, the focus after "Try again", in German "Erneut versuchen", SHALL follow the requirements on the focus after a retry of a part in the capability `user-interface`. The heading that takes the focus SHALL be "Lists of the ensemble" when only the sections had failed, "Details and rules" when only the settings of the page had failed and the main heading otherwise.
+On the page "Settings" and on the form of a table, the focus after "Try again", in German "Erneut versuchen", SHALL follow the requirements on the focus after a retry of a part in the capability `user-interface`. After a retry that loads everything it asked for, the heading that takes the focus SHALL be "Lists of the ensemble" when only the sections had failed, "Details and rules" when only the settings of the page had failed and the main heading otherwise.
 
 #### Scenario: Settings load on the second try
 - **WHEN** only the settings failed to load and an organizer presses "Try again" and they load
 - **THEN** the heading "Details and rules" has the focus
 
+### Requirement: Focus after a repeated load of the settings that fails
+After a "Try again", in German "Erneut versuchen", that fails on the page "Settings" or on the form of a table, the "Try again" of the alert that then stands for what the retry did not load SHALL take the focus. The requirements on the focus after a retry of a part in the capability `user-interface` SHALL hold here too.
+
 #### Scenario: Only one of two loads on the second try
 - **WHEN** sections and settings failed to load, an organizer presses "Try again" and only the sections load
 - **THEN** the "Try again" below the heading "Details and rules" has the focus
+
+#### Scenario: Sections fail during the retry of the settings
+- **WHEN** only the settings failed to load, an organizer presses "Try again" below the heading "Details and rules", a repeated load of the sections in the background fails while the settings load and then the settings fail again
+- **THEN** the alert stands below the main heading, the heading "Details and rules" is gone and the "Try again" of the alert has the focus
+
+#### Scenario: Focus moved during the retry of the settings
+- **WHEN** only the settings failed to load, an organizer presses "Try again" below the heading "Details and rules", moves the focus to a link of the navigation while the settings load, and settings and sections both fail
+- **THEN** the alert stands below the main heading and the link still has the focus
 
 ### Requirement: Form of a table
 Each table with a changeable setting SHALL have a form with the reading width at `/settings/ensemble`, `/settings/contact`, `/settings/legal`, `/settings/localization` or `/settings/retention`. Its main heading SHALL name the panel, such as "Edit Contact", in German "Kontakt bearbeiten". It SHALL hold a field for each changeable setting of the table and the time zone as text. A press on "Save", in German "Speichern", SHALL save only this table.
@@ -551,12 +562,42 @@ The command SHALL exit with status 2 for an unknown key, for a value that a chan
 - **THEN** the command exits with 2, says that a whole number of days or `never` is expected and changes nothing
 
 ### Requirement: Configuration and database of the command
-Every form of the command SHALL read the same environment and configuration file as `serve`. It SHALL exit with 78 when that configuration is invalid, with 65 when the schema does not match its release and with 75 when the connection to the database fails for a temporary reason, as `grant-organizer` does. It SHALL exit with 65 when it would print a value from the database that fails its check. It SHALL exit with 1 when it cannot write its output, unless the reader has closed it.
+Every form of the command SHALL read the same environment and configuration file as `serve`. It SHALL exit with 78 when that configuration is invalid, with 65 when the schema check of other commands in the capability `service-operation` fails and with 75 when the connection to the database fails for a temporary reason, as `grant-organizer` does.
 
 #### Scenario: Database behind or ahead of the release
-- **WHEN** an operator runs any form of the command with valid arguments against a database that is behind or ahead of the release
+- **WHEN** an operator runs any form of the command with valid arguments against a database that lacks migrations of the release or whose oldest schema version is above the newest migration of the release
 - **THEN** it exits with status 65 and the message of `grant-organizer` and changes nothing
+
+#### Scenario: Newer schema that supports the release
+- **WHEN** an operator runs any form of the command with valid arguments against a database that a newer release migrated and that still supports this release
+- **THEN** it works as on the schema of its own release
 
 #### Scenario: Required setting missing
 - **WHEN** an operator runs `adunata config --list` without `ADNT_SMTP_HOST` in any source
 - **THEN** it exits with status 78 and names the setting
+
+### Requirement: Output that the command cannot print
+The command SHALL exit with 65 when it would print a value from the database that fails its check. It SHALL exit with 1 when it cannot write its output, unless the reader has closed it.
+
+#### Scenario: Stored value fails its check
+- **WHEN** the database holds a value for a setting that fails its check, no source locks the setting and an operator runs the command to print it
+- **THEN** it exits with status 65
+
+#### Scenario: Output cannot be written
+- **WHEN** an operator runs `adunata config --list` and writing to standard output fails while the reader still has it open
+- **THEN** it exits with status 1
+
+#### Scenario: Reader has closed the output
+- **WHEN** an operator pipes `adunata config --list` into a program that stops reading early
+- **THEN** the command does not fail because of that
+
+### Requirement: Focus when the sections fail beside a retry of the settings
+When a retry below the heading "Details and rules" fails, the sections fail to load during it or after it and the alert for the whole page replaces the one below that heading, its "Try again", in German "Erneut versuchen", SHALL take the focus. This SHALL hold only while the person has stayed on the page since the retry and the focus is on the replaced "Try again" or on the body of the page.
+
+#### Scenario: Sections fail after the retry
+- **WHEN** only the settings failed to load, an organizer presses "Try again", the settings fail again, that "Try again" has the focus and then a repeated load of the sections in the background fails
+- **THEN** the alert stands below the main heading, the heading "Details and rules" is gone and the "Try again" of the alert has the focus
+
+#### Scenario: Focus moved after the retry
+- **WHEN** only the settings failed to load, an organizer presses "Try again", the settings fail again, the organizer moves the focus to a link of the navigation and then a repeated load of the sections in the background fails
+- **THEN** the alert stands below the main heading and the link still has the focus
