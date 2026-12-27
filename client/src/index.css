@@ -97,6 +97,8 @@
     --input: #7c8a93;
     --ring: var(--foreground);
     --radius: 0.5rem;
+    --bar-window: 30rem;
+    --bar-room: calc((100vh - var(--bar-window) + 0.5px) * 1000);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -128,6 +130,12 @@
   }
   html {
     @apply font-sans;
+    scrollbar-gutter: stable;
+  }
+  @supports (scrollbar-gutter: stable) {
+    html body[data-scroll-locked] {
+      margin-right: 0 !important;
+    }
   }
   h1, h2, h3 {
     @apply font-heading leading-tight;
