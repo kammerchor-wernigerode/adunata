@@ -766,7 +766,7 @@ mod integration {
                 .fetch_all(&instance.pool)
         };
         let before = waiting().await.unwrap();
-        assert_eq!(before.len(), 2);
+        assert_eq!(before.len(), 1);
         instance.remove(project, &[clara]).await;
         assert_eq!(waiting().await.unwrap(), before);
         assert_eq!(
@@ -1240,7 +1240,7 @@ mod integration {
                 .fetch_all(&instance.pool)
         };
         let before = waiting().await.unwrap();
-        assert_eq!(before.len(), 4);
+        assert_eq!(before.len(), 2);
         let remover = remover_of_line_up(&instance.pool, passion, &[clara]).await;
         let removing = started(
             &instance,

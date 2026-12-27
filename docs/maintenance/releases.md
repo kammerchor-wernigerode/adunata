@@ -4,7 +4,7 @@ Every push to `main` that passes CI starts the workflow [`publish`](../../.githu
 
 |Job of `release`|Runs|Does|
 |-|-|-|
-|`check`|For tag and trial run|Checks commit, version, migrations, previous release, run of CI, attestations and checksums|
+|`check`|For tag and trial run|Checks commit, version, migrations, settings, text of a minor release, previous release, run of CI, attestations and checksums|
 |`publish`|For tag, after `check`|Creates release as draft, tags image with version and publishes release|
 |`latest`|After `publish`|Moves `latest` to highest stable release|
 
@@ -12,34 +12,83 @@ A release runs the workflow and its [scripts](../../.github/scripts/) as the tag
 
 ## Choose the version
 
-A minor release raises the major or the minor version. A patch release runs exactly the migrations of the first release of its minor version, so an operator can return to any of its patch releases. Once `main` holds a new migration, the next release is therefore a minor one, even if it only fixes a fault. A [migration that waits](../../CONTRIBUTING.md#migrations-that-wait) does not count. This command, here for the version `2.1.1`, names the migrations that stand against a patch release:
+A version has the form `YEAR.MINOR.PATCH`, such as `2027.0.0`. A minor release is a release with the patch version 0. It may need an action from the operator. A patch release needs none. It may add an optional setting, a command, a flag, a page or a feature.
+
+The first part is a year and promises nothing about compatibility:
+
+- The first minor release that you raise in a year takes that year and the minor version 0, such as `2028.0.0`.
+- If that version is never released, the next raise takes the next minor version of the same year, here `2028.1.0`.
+- A patch release keeps the year of its minor version. A fix for `2027.3.0` is `2027.3.1`, also in January 2028.
+- A stable release keeps the version of its pre-release, also in the next year, because what was tested is what ships. `2027.4.0-rc.1` of December becomes `2027.4.0` in January.
+
+|Part of the instance|Forces a minor release|Checked by|
+|-|-|-|
+|Schema|A migration that the release would run|Workflow and checks of the pull request that raises the version|
+|Settings|Removed, renamed, no longer optional, changed default, new required setting|Workflow and checks of that pull request|
+|Settings|A new setting that is required only together with another one|Warning, you decide|
+|Settings|A value that the release no longer accepts, a changed meaning|You|
+|Options of the NixOS module|Removed, renamed, changed default|You|
+|Commands and flags|Removed, renamed, changed exit status|You|
+|Links in mails|A link of an earlier release no longer leads to its page|You|
+|Image, archive and host|Another port or user of the image, a newer glibc or PostgreSQL, another name of an asset, another path of the health endpoint, a variable outside the [table of settings](../operating/configuration.md#settings)|You|
+|Features, dependencies, fixes|Nothing|Nobody|
+
+A minor release removes or renames a setting, an option of the NixOS module, a command, a flag or a kind of link in mails only if an earlier minor release deprecated it. What is deprecated works as before until the release that removes it. The release notes name that release. The earliest removal is the minor release after the one that deprecates. You may wait longer. No check holds this rule, so check before each minor release that an earlier one deprecated everything that this one removes or renames.
+
+No check answers the following questions. Answer them before each patch release. If one answer is yes, raise the minor version.
+
+1. Is an option of the NixOS module removed or renamed, or does it have another default?
+2. Is a command or a flag removed or renamed, or does a command exit with another status?
+3. Does a link that an earlier release sent in a mail no longer lead to its page?
+4. Does a setting accept fewer values, or did its meaning change?
+5. Does the image, the archive or the host need something else, as the table above lists for them?
+
+Before you start work on an urgent fix, run the commands below for the next patch version, because `main` may already hold a migration or a changed setting.
+
+A patch release runs exactly the migrations of the first release of its minor version, so an operator can return to any of its patch releases. A [migration that waits](../../CONTRIBUTING.md#migrations-that-wait) does not count. This command, here for the version `2027.1.1`, names the migrations that stand against a patch release:
 
 ```sh
 git fetch --tags origin main
-node .github/scripts/release-predecessor.mjs migrations 2.1.1 origin/main
+node .github/scripts/release-predecessor.mjs migrations 2027.1.1 origin/main
+```
+
+A patch release also keeps every setting of the [configuration reference](../operating/configuration.md#settings) with its variable and default, makes none required that was optional and adds no required one. It is compared with every earlier stable release of its minor version, so a refused tag that stays hides no refusal. It can hide a warning, because warnings come from the comparison with the newest earlier tag alone. Delete a refused tag for that reason too. A minor release has to hold a table of settings that this comparison can read. A new setting that is required only together with another one, or a reworded condition passes with a warning on the run, so check that no instance has to set it now. This command names what stands against a patch release:
+
+```sh
+node .github/scripts/release-predecessor.mjs settings 2027.1.1 origin/main
+```
+
+Every release, also a minor one, keeps the migrations of every earlier stable release as they are. This command names those that changed or are missing:
+
+```sh
+node .github/scripts/release-predecessor.mjs released 2027.1.1 origin/main
 ```
 
 ## Publish a release
 
-1. Raise `version` of the package `adunata` in `server/Cargo.toml` and `client/package.json`, for example to `0.2.0`, and run `cargo update --workspace` in `server/` so that `server/Cargo.lock` follows. Regenerate the API document and the client code as [API contract](../../CONTRIBUTING.md#api-contract) describes, because the document carries the version. If `python3 dev/next_schema.py` names a migration that waits for this release, move it as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
+The first release of the project is the pre-release `2027.0.0-rc.1`. A trial run stops before the job `publish`, so the draft, its notes, the tag of the image and the publication run for the first time at a real release. A pre-release takes that path and leaves `latest` alone. It also shows how long the generated notes are without an earlier release.
+
+1. Raise `version` of the package `adunata` in `server/Cargo.toml` and `client/package.json`, for example to `2027.1.0`, and run `cargo update --workspace` in `server/` so that `server/Cargo.lock` follows. Regenerate the API document and the client code as [API contract](../../CONTRIBUTING.md#api-contract) describes, because the document carries the version. If `python3 dev/next_schema.py` names a migration that waits for this release, move it as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
 2. Merge the change through a pull request. Wait until CI and `publish` passed for its commit on `main`.
 3. Try the release without publishing anything. Under Actions, `Release`, Run workflow, enter the tag and that merge commit. The run checks the conditions, the archives and the attestations and stops before it writes anything.
-4. Tag the commit on `main` that CI ran for, which is the merge commit of the pull request, not the commit inside it. Push the tag:
+4. Tag the commit on `main` that CI ran for, which is the merge commit of the pull request, not the commit inside it. For a minor release, also a pre-release, write the body of the section "Before you update" into a file and make it the message of an annotated tag:
 
     ```sh
-    git tag v0.2.0 <commit>
-    git push origin v0.2.0
+    git tag --annotate --cleanup=whitespace --file before-you-update.md v2027.1.0 <commit>
+    git push origin v2027.1.0
     ```
 
-The workflow stops with a message when the tag is not on `main`, when the tag does not equal the version of all three files, when the commit does not raise the version above its first parent, when a patch release brings another migration, when `nix/previous-release.json` does not name the [first release of the newest stable minor version](#after-a-stable-minor-release), when `sha-<commit>` does not exist or when CI no longer keeps the archives of the commit. It also stops when an attestation is missing or cannot be verified and when the attested SBOM of an archive or an image differs from the SBOM inside it or, for an archive, from the file next to it. The message names the artifact and the kind of attestation. If a tag is refused and you do not release its commit, delete the tag with `git push --delete origin v0.2.0`. The checks otherwise take it for the previous release. Keep a tag whose release is public. CI keeps the archives for 30 days. After that, a new commit that raises the version is needed. If the version that was not released has the patch version 0, raise the minor version, because a patch release needs the tag of its first release. A commit whose artifacts have no attestations cannot become a release and needs a new commit too. A version with a pre-release part, such as `0.2.0-rc.1`, becomes a pre-release and leaves `latest` where it is. A failed run can run again within a day, because each step accepts what an earlier attempt left and the archives between its jobs last a day. Later, run all its jobs again. For `publish`, run all jobs again within a day, because CI keeps the images for a day. [Continuous integration](ci.md#workflow-publish) says why all of them. After that, a new run stops for a commit whose image has no index. The next push to `main` that passes CI then publishes its own commit.
+    The body names every action that the update needs from an operator or says that it needs none. It also names everything that the release deprecates, what replaces it and the release from which it is gone. The workflow writes the heading and puts the generated notes after the body. Git removes lines that start with `#` from a message unless you give `--cleanup=whitespace`. Use `--sign` instead of `--annotate` to sign the tag. A patch release needs no message, so `git tag v2027.1.1 <commit>` is enough. The workflow ignores a message that it has.
+
+The workflow stops with a message when the tag is not on `main`, when the tag does not equal the version of all three files, when the commit does not raise the version above its first parent, when a patch release brings another migration or removes, changes or newly requires a setting, when a release changes or lacks a released migration, when `nix/previous-release.json` does not name the [first release of the newest stable minor version](#after-a-stable-minor-release), when a minor release has no text for "Before you update", when `sha-<commit>` does not exist or when CI no longer keeps the archives of the commit. It also stops when an attestation is missing or cannot be verified and when the attested SBOM of an archive or an image differs from the SBOM inside it or, for an archive, from the file next to it. The message names the artifact and the kind of attestation. If a tag is refused and you do not release its commit, delete the tag with `git push --delete origin v2027.1.0`. The checks otherwise take it for the previous release. Keep a tag whose release is public. CI keeps the archives for 30 days. After that, a new commit that raises the version is needed. If the version that was not released has the patch version 0, raise the minor version, because a patch release needs the tag of its first release. A commit whose artifacts have no attestations cannot become a release and needs a new commit too. A version with a pre-release part, such as `2027.1.0-rc.1`, becomes a pre-release and leaves `latest` where it is. A new run deletes a draft of an earlier attempt and creates it again, so the notes always come from the tag that was pushed last. To change the text before the release is public, delete the tag and push it again. Afterwards, edit the release by hand. Two runs for the same tag publish one after the other. A failed run can run again within a day, because each step accepts what an earlier attempt left and the archives between its jobs last a day. Later, run all its jobs again. For `publish`, run all jobs again within a day, because CI keeps the images for a day. [Continuous integration](ci.md#workflow-publish) says why all of them. After that, a new run stops for a commit whose image has no index. The next push to `main` that passes CI then publishes its own commit.
 
 ## After a stable minor release
 
-CI runs the tests of the previous minor release on the schema of each commit, as [Tests on the schema of a newer release](../../CONTRIBUTING.md#tests-on-the-schema-of-a-newer-release) describes. The file `nix/previous-release.json` names that release. After each stable release with the patch version 0, open a pull request that writes its tag and commit into the file. This command prints the content, here for `v2.1.0`:
+CI runs the tests of the previous minor release on the schema of each commit, as [Tests on the schema of a newer release](../../CONTRIBUTING.md#tests-on-the-schema-of-a-newer-release) describes. The file `nix/previous-release.json` names that release. After each stable release with the patch version 0, open a pull request that writes its tag and commit into the file. This command prints the content, here for `v2027.1.0`:
 
 ```sh
 git fetch --tags origin
-printf '{ "tag": "%s", "commit": "%s" }\n' v2.1.0 "$(git rev-parse 'v2.1.0^{commit}')"
+printf '{ "tag": "%s", "commit": "%s" }\n' v2027.1.0 "$(git rev-parse 'v2027.1.0^{commit}')"
 ```
 
 The file always names the first release of the minor version, because its code is the oldest that has to work. A patch release leaves the file as it is. The command also drops the list `skippedTests` of the earlier release. Before the first stable release the file does not exist.

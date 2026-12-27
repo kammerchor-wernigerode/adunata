@@ -28,6 +28,8 @@
 |Link to a project|Participation|The personal link of one member to one project. It opens every gathering of the project for an asked member and the own gatherings for a member of the line-up, until the last day of the last gathering of the project has passed. An organizer can revoke it. Stopping to ask the member and taking the member out of the line-up end it.|
 |Instance|all|One installation of Adunata, run by one ensemble.|
 |Operator|all|The person who installs, configures and updates an instance.|
+|Minor release|all|A release with the patch version 0. It may need an action from the operator.|
+|Patch release|all|A release with a patch version above 0. It needs no action from the operator.|
 |Changeable setting|all|One of the seven settings that organizers and operators can change while Adunata runs, such as the name of the ensemble. Its value can live in the database. A value in the environment or the configuration file wins and locks the setting, so neither the page nor the command can change it.|
 |Setting of the start|all|A setting that only the environment or the configuration file can set, such as the mail server. A change of it needs a restart.|
 |Message|Delivery|A finished mail with its recipient, its content and at most one reference. It waits, is sent or has failed for good, and it keeps recipient and content only while it waits.|

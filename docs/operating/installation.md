@@ -2,7 +2,7 @@
 
 Adunata runs as one service next to PostgreSQL and a mail server. Put a [reverse proxy](#reverse-proxy) with HTTPS in front of it and point `ADNT_HTTP_PUBLIC_URL` at the address the proxy serves. The database user of Adunata needs the right to create schemas in its database, which the owner of the database has, because Adunata keeps the data of each part in a schema of its own, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The [configuration reference](configuration.md) lists every setting. Adunata checks the certificate of the mail server against the trust store of the host. With `sslmode=verify-ca` or `verify-full` it checks the certificate of the database there too. The host therefore needs a trust store with the authorities of both servers, see [certificate authorities](configuration.md#certificate-authorities).
 
-Connect Adunata directly to PostgreSQL. It keeps at most five connections open, so it gains nothing from a connection pooler. If you need one, it has to keep one session of PostgreSQL for each connection of a client. A pooler in transaction or statement mode does not work, because `serve` holds a lock of its session while it migrates and such a pooler hands the next transaction to another session. No pooler is tested.
+Connect Adunata directly to PostgreSQL. It keeps at most 20 connections open, so it gains nothing from a connection pooler. If you need one, it has to keep one session of PostgreSQL for each connection of a client. A pooler in transaction or statement mode does not work, because `serve` holds a lock of its session while it migrates and such a pooler hands the next transaction to another session. No pooler is tested.
 
 There are three supported ways to install Adunata. The image and the release binary exist for `x86_64` and `aarch64`. A NixOS test runs each way on `x86_64` in a virtual machine and takes commands from this guide, see [`nix/test.nix`](../../nix/test.nix).
 
@@ -378,7 +378,7 @@ The output of the command goes to the log, which `journalctl -u adunata` shows. 
 
 ### Check readiness
 
-`adunata healthcheck` asks the instance on `ADNT_HTTP_LISTEN_ADDRESS` for its [health](#health). It asks the loopback address of the same family when the instance listens on every interface, such as `0.0.0.0` or `::`. It exits with 0 when the instance is ready. It exits with 1 when the instance is not ready, cannot be reached, sends no answer within ten seconds or when the configuration is invalid. On failure it writes one line with the cause and never a setting value. It reads the same settings as the server and is meant as the healthcheck of a [container](#container).
+`adunata healthcheck` asks the instance on `ADNT_HTTP_LISTEN_ADDRESS` for its [health](#health). It asks the loopback address of the same family when the instance listens on every interface, such as `0.0.0.0` or `::`. It exits with 0 when the instance is ready. It exits with 1 when the instance is not ready, cannot be reached, sends no answer within ten seconds or when the configuration is invalid. On failure it writes one line with the cause and never a setting value. A [variable that Adunata does not read](configuration.md#configuration-file) adds its warning, as in every command. It reads the same settings as the server and is meant as the healthcheck of a [container](#container).
 
 ### Local mode
 
@@ -392,7 +392,19 @@ The output of the command goes to the log, which `journalctl -u adunata` shows. 
 
 ## Updates
 
-An update keeps the settings and the secrets of the instance and needs no backup. If you want one anyway, follow the guide to [backup and restore](backup.md). A newer release may need a setting that yours lacks, so compare your settings with the [configuration reference](configuration.md) of that release first.
+An update keeps the settings and the secrets of the instance and needs no backup. If you want one anyway, follow the guide to [backup and restore](backup.md). Before you update, read "Before you update" in the [release notes](https://github.com/kammerchor-wernigerode/adunata/releases) of each minor release that the update reaches or skips. A patch release needs no such step. An update may skip any number of releases and leaves the same data as one update per release.
+
+### What a version promises
+
+A version has the form `YEAR.MINOR.PATCH`, such as `2027.0.0`. The first part is a year. It rises with the first minor release of a year and promises nothing about compatibility. A release with the patch version 0 is a minor release. It may need an action from you. Its release notes name the action under "Before you update". A patch release needs no action.
+
+A patch release keeps the schema of the database, the settings, the options of the NixOS module, the commands with their exit statuses, the links in mails and what the image, the archive and the host need. It may still add an optional setting, a command or a feature, so it can bring a visible change. A tool that updates by itself and treats a higher minor version as compatible can install a release that needs an action.
+
+A setting is retired in two steps. A minor release first deprecates it. The setting keeps working and the release notes name the release from which it is gone. Only a later minor release removes or renames it. The same holds for an option of the NixOS module, a command and a link in a mail. Adunata refuses to start with a key in the configuration file that it no longer knows and names the key. For a variable that it no longer knows, it logs a warning that names the variable and takes the setting from the [next source](configuration.md#configuration-file), which is the configuration file, the database or the default.
+
+Only the newest release gets fixes, also for vulnerabilities. A fix can therefore arrive with a minor release.
+
+With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run a version tag.
 
 If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v0.2.0`:
 
@@ -452,7 +464,9 @@ Before the first stable release, the database schema may change in a way that no
 
 ### Return to an older release
 
-An older release starts on a database that a newer release has migrated, unless the database no longer supports it. From the first stable release on, a stable release always supports every release of the previous minor version, whatever its patch version. From 2.2.1 you can return to 2.1.0 or 2.1.3 without a backup. A step to a higher major version counts as one minor step, so from 3.0.0 you can return to 2.2 if no 2.3 exists. Adunata promises nothing for releases before the previous minor version, even if one of them starts.
+An older release starts on a database that a newer release has migrated, unless the database no longer supports it. From the first stable release on, a stable release always supports every release of the previous minor version, whatever its patch version. From `2027.2.1` you can return to `2027.1.0` or `2027.1.3` without a backup. A step to a higher year counts as one minor step, so from `2028.0.0` you can return to `2027.2` if no `2027.3` exists. Adunata promises nothing for releases before the previous minor version, even if one of them starts.
+
+After an update across several minor releases, the return still reaches only the minor version before the new release. The release that ran before such an update starts again only on a backup that it wrote, as the guide to [backup and restore](backup.md#restore) describes.
 
 What people change in the older release stays when you start the newer one again. The older release does not show data that only the newer one knows. Some of that data [does not expire meanwhile](personal-data.md#after-a-return-to-an-older-release).
 

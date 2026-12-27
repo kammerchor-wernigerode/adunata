@@ -23,6 +23,7 @@ export const exceptionsWithBuild = [
   ".github/scripts/",
   ".github/workflows/ci.yaml",
   ".github/workflows/publish.yaml",
+  "docs/operating/configuration.md",
   "docs/operating/installation.md",
 ];
 

@@ -254,6 +254,13 @@ pub trait Messages<C>: Sync {
         about: &[MailSubject],
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 
+    fn withdraw_for_member(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+        about: &[MailSubject],
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
     fn release(
         &self,
         connection: &mut C,

@@ -53,6 +53,22 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           COMMIT: ${{ steps.main.outputs.commit }}
         run: node .github/scripts/release-predecessor.mjs migrations "$VERSION" "$COMMIT"
+      - name: Check that patch release keeps settings
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.main.outputs.commit }}
+        run: node .github/scripts/release-predecessor.mjs settings "$VERSION" "$COMMIT"
+      - name: Check that released migrations are unchanged
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.main.outputs.commit }}
+        run: node .github/scripts/release-predecessor.mjs released "$VERSION" "$COMMIT"
+      - name: Check that minor release names what needs action
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.main.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/release-tag-notes.sh "$RUNNER_TEMP/notes.md"
       - name: Check that CI ran tests of previous release
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -97,6 +113,9 @@ jobs:
     needs: check
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
+    concurrency:
+      group: release-publish-${{ github.ref_name }}
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: write
