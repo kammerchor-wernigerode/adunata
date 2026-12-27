@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -54,6 +54,17 @@ describe('sign-in page', () => {
     const mail = await screen.findByLabelText<HTMLInputElement>('Mail address')
     expect(mail.value).toBe('ada@example.org')
     await waitFor(() => expect(document.activeElement).toBe(mail))
+  })
+
+  it.each(['/sign-in', '/members'])('sends an address the browser filled in with Enter alone after opening %s', async (path) => {
+    signedOut()
+    server.use(http.post('*/api/sign-in-requests', () => new HttpResponse(null, { status: 202 })))
+    renderApp(path)
+    const mail = await screen.findByLabelText('Mail address')
+    await waitFor(() => expect(document.activeElement).toBe(mail))
+    fireEvent.change(mail, { target: { value: 'ada@example.org' } })
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })).toBeTruthy()
   })
 
   it('shows the same sent state for an address that belongs to no organizer', async () => {
