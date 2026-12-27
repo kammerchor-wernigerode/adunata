@@ -93,7 +93,7 @@ impl MessageRepository<PgConnection> for Tables {
         connection: &mut PgConnection,
         now: OffsetDateTime,
     ) -> Result<Option<Message>, Failure> {
-        let row: Option<Row> = sqlx::query_as("SELECT * FROM delivery.messages WHERE sent_at IS NULL AND failed_at IS NULL AND next_attempt_at <= $1 ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED")
+        let row: Option<Row> = sqlx::query_as("SELECT * FROM delivery.messages WHERE sent_at IS NULL AND failed_at IS NULL AND next_attempt_at <= $1 ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED")
             .bind(now)
             .fetch_optional(connection)
             .await?;

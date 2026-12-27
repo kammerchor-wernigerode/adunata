@@ -1057,6 +1057,32 @@ mod tests {
         }
 
         #[tokio::test]
+        async fn mail_that_is_due_longest_goes_first() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            for _ in 0..2 {
+                enqueue_test_mail(&pool, &unique_token()).await;
+            }
+            let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM delivery.messages ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            sqlx::query("UPDATE delivery.messages SET next_attempt_at = now() - interval '1 hour' WHERE id = $1")
+                .bind(ids[1])
+                .execute(&pool)
+                .await
+                .unwrap();
+            let unreachable = delivery(1);
+            let (delivered, records) = logged_while(deliver_due(&pool, &unreachable)).await;
+            delivered.unwrap();
+            let tried: Vec<i64> = records
+                .iter()
+                .filter_map(|record| record["fields"]["outbox_id"].as_i64())
+                .collect();
+            assert_eq!(tried, [ids[1], ids[0]]);
+        }
+
+        #[tokio::test]
         async fn retry_delays_grow() {
             let database = fresh_database().await;
             let pool = database.pool();
