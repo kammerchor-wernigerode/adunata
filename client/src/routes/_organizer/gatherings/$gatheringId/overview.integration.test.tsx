@@ -626,15 +626,20 @@ describe('rows of the overview', () => {
   describe('of a cancelled gathering', () => {
     const cancelled: Gathering = { ...weekend, cancelled: true }
 
-    it('sends only the cancellation again and offers it anew once that mail fails too', async () => {
+    it.each([
+      ['an active', true],
+      ['a revoked', false],
+    ])('sends only the cancellation again and offers it anew once that mail fails too for %s link', async (_, linkActive) => {
       const sent = recordInvitationRequests(204)
-      const { queryClient } = organizerPage(cancelled)
+      const failed: OverviewRow = { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', linkActive, mail: 'failed' }
+      const { queryClient } = organizerPage(cancelled, overviewOf([failed]))
       const sophie = await rowOf('Sophie Graf')
-      server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.invitationId === 5 ? { ...row, mail: 'waiting' } : row)))))
+      server.use(getOverviewMockHandler(overviewOf([{ ...failed, mail: 'waiting' }])))
       await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
       await waitFor(() => expect(within(sophie).queryByText('mail failed')).toBeNull())
+      expect(within(sophie).queryByRole('button')).toBeNull()
       expect(sent).toEqual(['/api/invitations/5/cancellation-mail'])
-      server.use(getOverviewMockHandler(overview))
+      server.use(getOverviewMockHandler(overviewOf([failed])))
       await act(() => queryClient.invalidateQueries())
       expect(await within(sophie).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
     })

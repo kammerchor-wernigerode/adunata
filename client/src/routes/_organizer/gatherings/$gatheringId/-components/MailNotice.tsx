@@ -16,11 +16,10 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
   const { pending, failed, submit } = useSubmission()
   const resendId = useId()
   const mailFailed = row.mail === 'failed'
-  if (!row.notified || (!mailFailed && row.linkActive)) {
-    if (sent) setSent(false)
-    return null
-  }
-  const resendable = !gathering.ended && (mailFailed || !gathering.cancelled)
+  const noticed = row.notified && (mailFailed || !row.linkActive)
+  const resendable = noticed && !gathering.ended && (mailFailed || !gathering.cancelled)
+  if (sent && !resendable) setSent(false)
+  if (!noticed) return null
   const send = gathering.cancelled ? resendCancellation : resend
   return (
     <div className="flex flex-col gap-2">
