@@ -31,4 +31,5 @@ None.
 - Participation: one more method on the port `Messages`, its adapter and the three places that queue mails about invitations, projects and cancellations.
 - Tests of the server that count on an earlier waiting mail after a newer one was queued.
 - `docs/arc42/`: the sections on concurrency and mail delivery and the building block Delivery.
+- Pool of the server: 20 instead of five connections to the database, because more actions wait for a delivery. The installation guide names the number.
 - No change to the API, the client, the settings or the dependencies.

@@ -8,7 +8,7 @@
 
 ## 2. Newer mails withdraw waiting ones
 
-- [x] 2.1 Add the helper to `server/participation/application/src/placing.rs` that withdraws for pairs of member and subject in ascending order of the member. Call it in `send` of `invitations.rs` after the invitations are stored and before the first mail is queued. Verify that the journals of the unit tests for inviting and resending show the withdrawal between both steps, in the order of the members.
+- [x] 2.1 Add the helper to `server/participation/application/src/placing.rs` that withdraws for pairs of member and subject in ascending order of the member. Call it in `send` of `invitations.rs` after the invitations are stored and before the first mail is queued. Verify that the journals of the unit tests for inviting and resending show the withdrawal between both steps, and with a unit test of the helper that it goes through the members in ascending order.
 - [x] 2.2 Call the helper in `send` of `projects.rs` after the line-up and the invitations are stored and before the first mail is queued. Verify with the journals of the unit tests for asking and reminding.
 - [x] 2.3 Call the helper in `queue_cancellations` of `events.rs` before the first mail is queued, only when the mails belong to the invitation. Verify with the unit tests that a cancellation withdraws for the member with an invitation and not for the named member without one, and that the journal of a deletion stays unchanged.
 - [x] 2.4 Add integration tests in `server/src/invitations.rs` for a reminder and a resend that replace a waiting mail, for sent and failed mails that stay and for mails about something else that stay. Verify that they fail without 2.1.
@@ -24,3 +24,4 @@
 - [x] 3.2 Load the waiting messages a second time in `correct_recipient_in`. Verify with an integration test in which the change of an address waits for a reminder that withdrew the earlier mail.
 - [x] 3.3 Withdraw in `send` of `invitations.rs` only for members who were notified before. Verify with an integration test in which a first invitation ends while a delivery to the same member is in progress.
 - [x] 3.4 Describe the exception to the order of locks, the second read and both risks in `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/11-risks-and-technical-debt.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 3.5 Raise the pool in `server/src/database.rs` to 20 connections and name the number in `docs/operating/installation.md` and the risk that is left in `docs/arc42/11-risks-and-technical-debt.md`. Verify that the tests of the server pass and that `python3 dev/markdown_links.py` prints nothing.
