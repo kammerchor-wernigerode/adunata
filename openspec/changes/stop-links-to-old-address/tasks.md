@@ -22,10 +22,10 @@ Every scenario of the delta specs is an acceptance criterion. Tests go where the
 
 ## 4. Dialog in the form of a member
 
-- [ ] 4.1 Read the briefs that the local instructions name for forms, if they exist. Add the texts of the dialog to `server/locales/en.ftl` and `server/locales/de.ftl` as the spec quotes them.
-- [ ] 4.2 Add the dialog next to `MemberForm.tsx` and open it on 409. The save with a decision goes on as every save, including the change of the role after it.
-- [ ] 4.3 Test in `members.integration.test.tsx` the dialog with its number, each choice, "Cancel" with kept values and focus, the failure, the refused field and the save without a dialog.
-- [ ] 4.4 Add one end-to-end test that changes an address with "Save and send new links" and opens the old and the new link, and check the dialog at 390 px with text at 200 %.
+- [x] 4.1 Read the briefs that the local instructions name for forms, if they exist. Add the texts of the dialog to `server/locales/en.ftl` and `server/locales/de.ftl` as the spec quotes them.
+- [x] 4.2 Add the dialog next to `MemberForm.tsx` and open it on 409. The save with a decision goes on as every save, including the change of the role after it.
+- [x] 4.3 Test in `members.integration.test.tsx` the dialog with its number, each choice, "Cancel" with kept values and focus, the failure, the refused field and the save without a dialog.
+- [x] 4.4 Add one end-to-end test that changes an address with "Save and send new links" and opens the old and the new link, and check the dialog at 390 px with text at 200 %.
 
 ## 5. Documentation
 
