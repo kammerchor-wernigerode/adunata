@@ -22,7 +22,8 @@ pub use events::{
 pub use invitations::{
     GatheringLineUpChange, GatheringLineUpChanged, GatheringLineUpMember, InvitationEntry,
     InvitationRefusal, change_line_up_at_gathering, invitations_of_gathering, invite_members,
-    line_up_at_gathering, notify_members, remind_members, resend_invitation, revoke_invitation,
+    line_up_at_gathering, notify_members, remind_members, resend_cancellation, resend_invitation,
+    revoke_invitation,
 };
 pub use joins::{JoinCheck, JoinProposal, JoinedProject, check_join};
 pub use lists::{

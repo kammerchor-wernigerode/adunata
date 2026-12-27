@@ -509,6 +509,13 @@ export const AnswerResponse = zod.object({
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
 
 
+export const ResendCancellationParams = zod.object({
+  "id": zod.int().describe('Id of the invitation')
+})
+
+export const ResendCancellationResponse = zod.void()
+
+
 export const ResendParams = zod.object({
   "id": zod.int().describe('Id of the invitation')
 })

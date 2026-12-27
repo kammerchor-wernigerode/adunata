@@ -14,6 +14,7 @@ pub enum Phase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Closed {
     Cancelled,
+    NotCancelled,
     Ended,
     Begun,
     DeadlinePassed,
@@ -58,6 +59,16 @@ impl Gathering {
             Err(Closed::Ended)
         } else {
             Ok(())
+        }
+    }
+
+    pub fn check_cancellation_mail(&self) -> Result<(), Closed> {
+        if self.has_ended() {
+            Err(Closed::Ended)
+        } else if self.cancelled {
+            Ok(())
+        } else {
+            Err(Closed::NotCancelled)
         }
     }
 
@@ -201,6 +212,20 @@ mod tests {
             (in_phase(Phase::Open), Ok(())),
         ] {
             assert_eq!(gathering.check_reminder(), checked);
+        }
+    }
+
+    #[test]
+    fn a_cancellation_mail_goes_out_only_for_a_cancelled_gathering_until_its_end() {
+        for (gathering, checked) in [
+            (in_phase(Phase::Open), Err(Closed::NotCancelled)),
+            (in_phase(Phase::Begun), Err(Closed::NotCancelled)),
+            (in_phase(Phase::Ended), Err(Closed::Ended)),
+            (cancelled(Phase::Open), Ok(())),
+            (cancelled(Phase::Begun), Ok(())),
+            (cancelled(Phase::Ended), Err(Closed::Ended)),
+        ] {
+            assert_eq!(gathering.check_cancellation_mail(), checked);
         }
     }
 

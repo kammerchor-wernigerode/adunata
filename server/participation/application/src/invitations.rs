@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 
 use participation_domain::{
-    Closed, GatheringId, Invitation, InvitationId, MemberId, Standing, TakenOut,
+    Closed, Gathering, GatheringId, Invitation, InvitationId, MemberId, Standing, TakenOut,
 };
 use time::Date;
 use use_case::{Failure, Transactions, finish};
@@ -71,14 +71,24 @@ async fn open_gathering<C: Send, P: Suppliers<C>>(
     id: GatheringId,
     today: Date,
 ) -> Outcome<PlannedGathering> {
+    checked_gathering(suppliers, connection, id, today, Gathering::check_open).await
+}
+
+async fn checked_gathering<C: Send, P: Suppliers<C>>(
+    suppliers: &P,
+    connection: &mut C,
+    id: GatheringId,
+    today: Date,
+    check: fn(&Gathering) -> Result<(), Closed>,
+) -> Outcome<PlannedGathering> {
     if !suppliers.hold_gathering(connection, id).await? {
         return Ok(Err(InvitationRefusal::NotFound));
     }
     let Some(planned) = suppliers.gathering(connection, id, today).await? else {
         return Ok(Err(InvitationRefusal::NotFound));
     };
-    let open = planned.gathering.check_open();
-    Ok(open.map(|()| planned).map_err(InvitationRefusal::from))
+    let checked = check(&planned.gathering);
+    Ok(checked.map(|()| planned).map_err(InvitationRefusal::from))
 }
 
 async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
@@ -328,23 +338,9 @@ async fn resend<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         Ok(planned) => planned,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    let named = [standing.member];
-    let (_, invitations) =
-        invitations_for_change(store, suppliers, connection, &[gathering], &named).await?;
-    let members = suppliers
-        .members(connection, &named, MemberOrder::LastNameFirst)
-        .await?;
-    let recipients: Vec<(Member, Invitation)> = members
-        .into_iter()
-        .zip(
-            invitations
-                .into_iter()
-                .filter(|invitation| invitation.stands() && invitation.id() == Some(id)),
-        )
-        .collect();
-    if recipients.is_empty() {
+    let Some(recipient) = recipient_as_held(store, suppliers, connection, &standing).await? else {
         return Ok(Err(InvitationRefusal::NotFound));
-    }
+    };
     let kind = InvitationMailKind::Invitation;
     send(
         store,
@@ -352,9 +348,77 @@ async fn resend<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         instance,
         connection,
         (&planned, kind),
-        recipients,
+        vec![recipient],
     )
     .await?;
+    Ok(Ok(()))
+}
+
+async fn recipient_as_held<C: Send, S: Store<C>, P: Suppliers<C>>(
+    store: &S,
+    suppliers: &P,
+    connection: &mut C,
+    standing: &Standing,
+) -> Result<Option<(Member, Invitation)>, Failure> {
+    let gatherings = [standing.gathering];
+    let named = [standing.member];
+    let (held, invitations) =
+        invitations_for_change(store, suppliers, connection, &gatherings, &named).await?;
+    let members = members_as_held(suppliers, connection, &held).await?;
+    let invitation = invitations
+        .into_iter()
+        .find(|invitation| invitation.stands() && invitation.id() == standing.id);
+    Ok(members.into_iter().next().zip(invitation))
+}
+
+pub async fn resend_cancellation<T, S, P, I>(
+    transactions: &T,
+    store: &S,
+    suppliers: &P,
+    clock: &I,
+    _: &OrganizerProof,
+    id: InvitationId,
+) -> Outcome<()>
+where
+    T: Transactions,
+    S: Store<T::Connection>,
+    P: Suppliers<T::Connection>,
+    I: crate::Clock,
+{
+    let mut transaction = transactions.begin().await?;
+    let resent = cancel_again(store, suppliers, &mut *transaction, id, clock.today()).await?;
+    finish(transactions, transaction, resent).await
+}
+
+async fn cancel_again<C: Send, S: Store<C>, P: Suppliers<C>>(
+    store: &S,
+    suppliers: &P,
+    connection: &mut C,
+    id: InvitationId,
+    today: Date,
+) -> Outcome<()> {
+    let Some(standing) = store
+        .standing(connection, id)
+        .await?
+        .filter(|standing| standing.stands() && standing.notified)
+    else {
+        return Ok(Err(InvitationRefusal::NotFound));
+    };
+    let check = Gathering::check_cancellation_mail;
+    let gathering = standing.gathering;
+    let planned = match checked_gathering(suppliers, connection, gathering, today, check).await? {
+        Ok(planned) => planned,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let Some((member, _)) = recipient_as_held(store, suppliers, connection, &standing).await?
+    else {
+        return Ok(Err(InvitationRefusal::NotFound));
+    };
+    let mail = Mail::Cancellation {
+        invitation: Some(id),
+        gathering: planned,
+    };
+    suppliers.queue(connection, &member, mail).await?;
     Ok(Ok(()))
 }
 
@@ -618,6 +682,17 @@ mod tests {
         ))
     }
 
+    fn cancelled_again(ports: &Ports, id: i64) -> Outcome<()> {
+        run(resend_cancellation(
+            ports,
+            ports,
+            ports,
+            ports,
+            &proof(),
+            InvitationId(id),
+        ))
+    }
+
     fn changed(
         ports: &Ports,
         take_off: &[i64],
@@ -793,6 +868,59 @@ mod tests {
         }
         assert!(!ports.journal().holds("commit"));
         assert!(ports.invitation(1, 4).unwrap().link().is_some());
+    }
+
+    #[test]
+    fn a_resent_cancellation_locks_like_a_resend_and_stores_no_invitation() {
+        let ports = Ports::with_members(&[])
+            .with_member(4, false)
+            .with_gathering(cancelled(gathering(1, &[7])))
+            .with_notified(1, 4);
+        assert_eq!(cancelled_again(&ports, 104).unwrap(), Ok(()));
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "hold gathering 1",
+                "hold members 4",
+                "lock invitations of 4 at 1",
+                "queue cancellation of 1 about 104 for 4",
+                "commit",
+            ])
+        );
+    }
+
+    #[test]
+    fn a_cancellation_is_resent_only_while_the_cancelled_gathering_lasts() {
+        for (planned, closed) in [
+            (gathering(1, &[]), Closed::NotCancelled),
+            (in_phase(Phase::Ended, gathering(1, &[])), Closed::Ended),
+            (
+                cancelled(in_phase(Phase::Ended, gathering(1, &[]))),
+                Closed::Ended,
+            ),
+        ] {
+            let ports = Ports::with_members(&[4])
+                .with_gathering(planned)
+                .with_notified(1, 4);
+            assert_eq!(
+                cancelled_again(&ports, 104).unwrap(),
+                Err(InvitationRefusal::Closed(closed))
+            );
+            assert_eq!(ports.journal(), Journal::of(&["hold gathering 1"]));
+        }
+    }
+
+    #[test]
+    fn a_cancellation_is_not_resent_to_who_never_heard_of_the_gathering_or_is_taken_out() {
+        let ports = Ports::with_members(&[4, 5])
+            .with_gathering(cancelled(gathering(1, &[7])))
+            .with_taken_out(1, 4, TakenOut::ByHand)
+            .with_placed(1, 5);
+        for id in [104, 105, 999] {
+            let refusal = Err(InvitationRefusal::NotFound);
+            assert_eq!(cancelled_again(&ports, id).unwrap(), refusal, "{id}");
+        }
+        assert_eq!(ports.journal(), Journal::default());
     }
 
     #[test]

@@ -22,6 +22,7 @@ pub enum ErrorCode {
     FirstDayInPast,
     Ended,
     Cancelled,
+    NotCancelled,
     Begun,
     BeforeArrival,
     DeadlinePassed,

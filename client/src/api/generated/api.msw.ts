@@ -431,6 +431,16 @@ export const getAnswerMockHandler = (overrideResponse?: ResponseValues | ((info:
   }, options)
 }
 
+export const getResendCancellationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/invitations/:id/cancellation-mail', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getResendMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.post<{ id: string }>('*/api/invitations/:id/resend', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
@@ -899,6 +909,7 @@ export const getAdunataMock = () => [
   getInvitationPageMockHandler(),
   getCalendarFileMockHandler(),
   getAnswerMockHandler(),
+  getResendCancellationMockHandler(),
   getResendMockHandler(),
   getAnswerForMemberMockHandler(),
   getRevokeMockHandler(),

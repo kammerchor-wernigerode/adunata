@@ -110,6 +110,7 @@ pub fn router<S: Wiring>() -> OpenApiRouter<S> {
         .routes(routes!(list_invitations, invite))
         .routes(routes!(list_line_up_at, change_line_up_at))
         .routes(routes!(resend))
+        .routes(routes!(resend_cancellation))
         .routes(routes!(revoke))
         .routes(routes!(remind))
         .routes(routes!(notify))
@@ -118,6 +119,7 @@ pub fn router<S: Wiring>() -> OpenApiRouter<S> {
 fn code_of(closed: Closed) -> ErrorCode {
     match closed {
         Closed::Cancelled => ErrorCode::Cancelled,
+        Closed::NotCancelled => ErrorCode::NotCancelled,
         Closed::Ended => ErrorCode::Ended,
         Closed::Begun => ErrorCode::Begun,
         Closed::DeadlinePassed => ErrorCode::DeadlinePassed,
@@ -297,6 +299,35 @@ async fn resend<S: Wiring>(
     .await;
     let response = answered(resent, refused, |()| StatusCode::NO_CONTENT.into_response());
     action("resend an invitation", response)
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/invitations/{id}/cancellation-mail",
+    params(("id" = i64, Path, description = "Id of the invitation")),
+    responses(
+        (status = 204, description = "The cancellation queued again for the member, the link unchanged"),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such invitation, or its member is not notified or taken out at the gathering"),
+        (status = 422, description = "The gathering is not cancelled or has ended", body = web::ValidationErrors),
+    )
+)]
+async fn resend_cancellation<S: Wiring>(
+    Organizer(organizer): Organizer,
+    Wired(state): Wired<S>,
+    Path(id): Path<i64>,
+) -> Response {
+    let resent = application::resend_cancellation(
+        &state.transactions(),
+        &Tables,
+        &state.suppliers(),
+        &state.instance(),
+        &organizer,
+        InvitationId(id),
+    )
+    .await;
+    let response = answered(resent, refused, |()| StatusCode::NO_CONTENT.into_response());
+    action("resend a cancellation", response)
 }
 
 #[utoipa::path(

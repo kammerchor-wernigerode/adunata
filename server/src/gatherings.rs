@@ -808,6 +808,38 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn waiting_resent_cancellation_mail_stays() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+        let (anna, anna_invitation) = invitation(&pool, weekend, "Anna", true, None).await;
+        for path in [
+            format!("/api/gatherings/{weekend}/cancellation"),
+            format!("/api/invitations/{anna_invitation}/cancellation-mail"),
+        ] {
+            invitations::testing::fail_waiting_mails(&pool).await;
+            let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
+            assert_eq!(status, StatusCode::NO_CONTENT, "{path}");
+        }
+        assert_eq!(
+            delete_gathering(&pool, &cookie, weekend).await,
+            StatusCode::NO_CONTENT
+        );
+        let mails: Vec<_> = outbox(&pool)
+            .await
+            .into_iter()
+            .map(|(member, invitation, ..)| (member, invitation))
+            .collect();
+        assert_eq!(
+            mails,
+            vec![(Some(anna), None)],
+            "the failed mail goes, the resent one stays and the deletion queues none"
+        );
+        assert_eq!(deliver(&pool).await, vec![(Some(anna), true)]);
+    }
+
+    #[tokio::test]
     async fn no_mail_for_an_ended_gathering() {
         let database = fresh_database().await;
         let pool = database.pool();

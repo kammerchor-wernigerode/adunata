@@ -22,6 +22,7 @@ export const ErrorCode = {
   firstDayInPast: 'firstDayInPast',
   ended: 'ended',
   cancelled: 'cancelled',
+  notCancelled: 'notCancelled',
   begun: 'begun',
   beforeArrival: 'beforeArrival',
   deadlinePassed: 'deadlinePassed',
