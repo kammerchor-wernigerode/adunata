@@ -79,11 +79,32 @@ pub trait MessageQueries<C>: Sync {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DeliveryFailure(pub String);
+pub struct DeliveryFailure {
+    pub kind: String,
+    pub unsendable: bool,
+}
+
+impl DeliveryFailure {
+    #[must_use]
+    pub fn repeatable(kind: &str) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            unsendable: false,
+        }
+    }
+
+    #[must_use]
+    pub fn unsendable(kind: &str) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            unsendable: true,
+        }
+    }
+}
 
 impl fmt::Display for DeliveryFailure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.kind)
     }
 }
 

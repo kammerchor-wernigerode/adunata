@@ -13,14 +13,14 @@ const BATCH_SIZE: usize = 10;
 
 pub struct Delivery {
     pub mailer: SmtpMailer,
-    pub max_attempts: u32,
+    pub longest_wait: time::Duration,
 }
 
 impl Delivery {
     pub fn new(
         smtp: &Smtp,
         sender: Mailbox,
-        max_attempts: u32,
+        longest_wait: time::Duration,
         confine_to: Option<lettre::Address>,
     ) -> Result<Self, lettre::transport::smtp::Error> {
         let mailer = SmtpMailer {
@@ -32,7 +32,7 @@ impl Delivery {
         };
         Ok(Self {
             mailer,
-            max_attempts,
+            longest_wait,
         })
     }
 
@@ -88,19 +88,28 @@ pub async fn deliver_due(pool: &PgPool, delivery: &Delivery) -> Result<(), Failu
             &database,
             &Tables,
             &delivery.mailer,
-            delivery.max_attempts,
+            delivery.longest_wait,
         )
         .await?;
         let Some(attempt) = attempt else {
             return Ok(());
         };
         if let Err(failure) = attempt.outcome {
-            tracing::warn!(
-                outbox_id = attempt.message.0,
-                attempt = attempt.number,
-                %failure,
-                "mail delivery failed"
-            );
+            if attempt.failed_for_good {
+                tracing::error!(
+                    outbox_id = attempt.message.0,
+                    attempt = attempt.number,
+                    %failure,
+                    "mail failed for good"
+                );
+            } else {
+                tracing::warn!(
+                    outbox_id = attempt.message.0,
+                    attempt = attempt.number,
+                    %failure,
+                    "mail delivery failed"
+                );
+            }
         }
         attempt.stored?;
     }
@@ -147,7 +156,9 @@ pub mod testing {
         confine_to: Option<lettre::Address>,
     ) -> Delivery {
         let sender = "Adunata <adunata@example.org>".parse().unwrap();
-        let mut delivery = Delivery::new(&smtp(port, encryption), sender, 3, confine_to).unwrap();
+        let longest_wait = time::Duration::hours(24);
+        let mut delivery =
+            Delivery::new(&smtp(port, encryption), sender, longest_wait, confine_to).unwrap();
         delivery.answers_go_to(reply_to);
         delivery
     }
@@ -285,14 +296,14 @@ mod tests {
         };
         use crate::participation::testing::suppliers;
         use crate::settings::testing::set;
-        use crate::test_logs::captured_logs;
+        use crate::test_logs::{captured_logs, logged_while};
         use delivery_application::{
             Frame, MemberId, NewMessage, NewestMessage, Progress, Recipient, Reference,
             newest_messages_in, queue_message_in,
         };
         use participation_application::{InvitationId, MailSubject, Messages, ProjectId};
         use sqlx::PgConnection;
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 
         async fn queue(connection: &mut PgConnection, message: &NewMessage) -> Result<(), Failure> {
             queue_message_in(&Tables, connection, &Frame::default(), message).await
@@ -960,6 +971,91 @@ mod tests {
                 .unwrap();
         }
 
+        async fn end_the_longest_wait(pool: &PgPool) {
+            sqlx::query("UPDATE delivery.messages SET created_at = now() - interval '24 hours'")
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+
+        fn failures(records: &[serde_json::Value]) -> Vec<(&str, &str, u64, &str)> {
+            records
+                .iter()
+                .map(|record| (record, &record["fields"]))
+                .filter(|(_, fields)| fields["failure"].is_string())
+                .map(|(record, fields)| {
+                    (
+                        record["level"].as_str().unwrap(),
+                        fields["message"].as_str().unwrap(),
+                        fields["attempt"].as_u64().unwrap(),
+                        fields["failure"].as_str().unwrap(),
+                    )
+                })
+                .collect()
+        }
+
+        async fn mail_server_that_refuses_recipients() -> u16 {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            tokio::spawn(async move {
+                let (stream, _) = listener.accept().await.unwrap();
+                let (reader, mut writer) = stream.into_split();
+                writer.write_all(b"220 localhost\r\n").await.unwrap();
+                let mut commands = tokio::io::BufReader::new(reader).lines();
+                while let Ok(Some(command)) = commands.next_line().await {
+                    let reply: &[u8] = if command.starts_with("RCPT") {
+                        b"550 5.1.1 <organizer@example.org> is unknown\r\n"
+                    } else {
+                        b"250 localhost\r\n"
+                    };
+                    if writer.write_all(reply).await.is_err() {
+                        return;
+                    }
+                }
+            });
+            port
+        }
+
+        #[tokio::test]
+        async fn refusal_of_the_mail_server_keeps_the_mail_waiting() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            enqueue_test_mail(&pool, &unique_token()).await;
+            let port = mail_server_that_refuses_recipients().await;
+            let refusing = delivery(port);
+            let (delivered, records) = logged_while(deliver_due(&pool, &refusing)).await;
+            delivered.unwrap();
+            assert_eq!(state(&pool).await, (1, false, false));
+            assert!(content_left(&pool).await);
+            assert_eq!(
+                failures(&records),
+                [("WARN", "mail delivery failed", 1, "permanent rejection 550")]
+            );
+            let logged = serde_json::to_string(&records).unwrap();
+            assert!(!logged.contains("5.1.1"), "{logged}");
+            assert!(!logged.contains("organizer@example.org"), "{logged}");
+        }
+
+        #[tokio::test]
+        async fn mail_with_an_unusable_recipient_fails_at_its_first_attempt() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            enqueue_test_mail(&pool, &unique_token()).await;
+            sqlx::query("UPDATE delivery.messages SET recipient = 'no address'")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let unreachable = delivery(1);
+            let (delivered, records) = logged_while(deliver_due(&pool, &unreachable)).await;
+            delivered.unwrap();
+            assert_eq!(state(&pool).await, (1, false, true));
+            assert!(!content_left(&pool).await);
+            assert_eq!(
+                failures(&records),
+                [("ERROR", "mail failed for good", 1, "invalid recipient")]
+            );
+        }
+
         #[tokio::test]
         async fn retry_delays_grow() {
             let database = fresh_database().await;
@@ -1018,15 +1114,12 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             enqueue_test_mail(&pool, &unique_token()).await;
-            for attempt in 1..=3 {
-                assert!(
-                    content_left(&pool).await,
-                    "content must stay for attempt {attempt}"
-                );
-                make_due(&pool).await;
-                deliver_due(&pool, &delivery(1)).await.unwrap();
-            }
-            assert_eq!(state(&pool).await, (3, false, true));
+            deliver_due(&pool, &delivery(1)).await.unwrap();
+            assert!(content_left(&pool).await);
+            end_the_longest_wait(&pool).await;
+            make_due(&pool).await;
+            deliver_due(&pool, &delivery(1)).await.unwrap();
+            assert_eq!(state(&pool).await, (2, false, true));
             assert!(!content_left(&pool).await);
         }
 
@@ -1285,11 +1378,9 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             enqueue_calendar_mail(&pool, &unique_token()).await;
-            for _ in 0..3 {
-                make_due(&pool).await;
-                deliver_due(&pool, &delivery(1)).await.unwrap();
-            }
-            assert_eq!(state(&pool).await, (3, false, true));
+            end_the_longest_wait(&pool).await;
+            deliver_due(&pool, &delivery(1)).await.unwrap();
+            assert_eq!(state(&pool).await, (1, false, true));
             assert!(!content_left(&pool).await);
         }
 
@@ -1314,14 +1405,23 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             enqueue_test_mail(&pool, &unique_token()).await;
-            for _ in 0..3 {
-                sqlx::query("UPDATE delivery.messages SET next_attempt_at = now()")
-                    .execute(&pool)
-                    .await
-                    .unwrap();
-                deliver_due(&pool, &delivery(1)).await.unwrap();
-            }
-            assert_eq!(state(&pool).await, (3, false, true));
+            let unreachable = delivery(1);
+            let (delivered, first) = logged_while(deliver_due(&pool, &unreachable)).await;
+            delivered.unwrap();
+            assert_eq!(state(&pool).await, (1, false, false));
+            end_the_longest_wait(&pool).await;
+            make_due(&pool).await;
+            let (delivered, last) = logged_while(deliver_due(&pool, &unreachable)).await;
+            delivered.unwrap();
+            assert_eq!(state(&pool).await, (2, false, true));
+            assert_eq!(
+                failures(&first),
+                [("WARN", "mail delivery failed", 1, "connection")]
+            );
+            assert_eq!(
+                failures(&last),
+                [("ERROR", "mail failed for good", 2, "connection")]
+            );
         }
     }
 }

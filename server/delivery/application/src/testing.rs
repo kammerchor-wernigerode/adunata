@@ -16,7 +16,7 @@ pub const QUEUED_AT: OffsetDateTime = OffsetDateTime::UNIX_EPOCH;
 pub struct Ports {
     recorder: Recorder,
     messages: Vec<(MemberId, Message)>,
-    unreachable: bool,
+    failure: Option<DeliveryFailure>,
 }
 
 impl Ports {
@@ -68,7 +68,14 @@ impl Ports {
 
     pub fn with_unreachable_mail_server(self) -> Self {
         Self {
-            unreachable: true,
+            failure: Some(DeliveryFailure::repeatable("connection")),
+            ..self
+        }
+    }
+
+    pub fn with_unsendable_mail(self) -> Self {
+        Self {
+            failure: Some(DeliveryFailure::unsendable("invalid recipient")),
             ..self
         }
     }
@@ -136,11 +143,7 @@ impl Clock<Connection> for Ports {
 
 impl Mailer for Ports {
     async fn send(&self, _: &str, _: &Letter) -> Result<(), DeliveryFailure> {
-        if self.unreachable {
-            Err(DeliveryFailure("connection".to_owned()))
-        } else {
-            Ok(())
-        }
+        self.failure.clone().map_or(Ok(()), Err)
     }
 }
 

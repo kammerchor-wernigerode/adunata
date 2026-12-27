@@ -27,7 +27,7 @@ const SHOWN_SETTINGS_OF_THE_START: [&str; 8] = [
     "http.public-url",
     "localization.time-zone",
     "mail.sender",
-    "mail.max-attempts",
+    "mail.retry-hours",
     "smtp.host",
     "smtp.port",
     "smtp.encryption",

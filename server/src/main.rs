@@ -302,7 +302,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     let delivery = delivery::Delivery::new(
         &configuration.smtp,
         configuration.mail_sender,
-        configuration.mail_max_attempts,
+        time::Duration::hours(configuration.mail_retry_hours.into()),
         configuration.mail_confinement.redirect,
     )
     .unwrap_or_else(|error| {

@@ -56,8 +56,8 @@ impl Mailer for SmtpMailer {
         let message = self.message(identifier, letter)?;
         match tokio::time::timeout(self.time_limit, self.transport.send(message)).await {
             Ok(Ok(_)) => Ok(()),
-            Ok(Err(error)) => Err(DeliveryFailure(failure_kind(&error))),
-            Err(_) => Err(DeliveryFailure("timeout".to_owned())),
+            Ok(Err(error)) => Err(DeliveryFailure::repeatable(&failure_kind(&error))),
+            Err(_) => Err(DeliveryFailure::repeatable("timeout")),
         }
     }
 }
@@ -67,7 +67,7 @@ impl SmtpMailer {
         let address: Address = letter
             .address
             .parse()
-            .map_err(|_| DeliveryFailure("invalid recipient".to_owned()))?;
+            .map_err(|_| DeliveryFailure::unsendable("invalid recipient"))?;
         let builder = Message::builder()
             .from(self.sender.clone())
             .raw_header(self.message_id(identifier));
@@ -89,7 +89,7 @@ impl SmtpMailer {
         builder
             .subject(&letter.subject)
             .multipart(body(letter))
-            .map_err(|_| DeliveryFailure("invalid message".to_owned()))
+            .map_err(|_| DeliveryFailure::unsendable("invalid message"))
     }
 
     fn message_id(&self, identifier: &str) -> HeaderValue {
