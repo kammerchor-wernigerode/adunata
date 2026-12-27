@@ -530,3 +530,93 @@ fn unknown_variable_is_named_without_its_value_in_every_command() {
     );
     assert!(!log.contains("kept-to-myself"), "{log}");
 }
+
+mod integration {
+    use sqlx::postgres::{PgConnectOptions, PgPool};
+    use sqlx::{AssertSqlSafe, Connection, PgConnection};
+
+    use super::*;
+
+    fn server_url() -> url::Url {
+        let from_files = || {
+            [".env.local", ".env"].iter().find_map(|name| {
+                std::fs::read_to_string(name)
+                    .ok()?
+                    .lines()
+                    .find_map(|line| line.strip_prefix("ADNT_DATABASE_URL=").map(str::to_owned))
+            })
+        };
+        std::env::var("ADNT_DATABASE_URL")
+            .ok()
+            .filter(|url| !url.is_empty())
+            .or_else(from_files)
+            .expect("ADNT_DATABASE_URL must name the test database server")
+            .parse()
+            .expect("ADNT_DATABASE_URL must be a PostgreSQL URL")
+    }
+
+    type Case<'a> = (&'a [&'a str], &'a [(&'a str, &'a str)], &'a str);
+
+    async fn execute(statement: String) {
+        let mut server = PgConnection::connect(server_url().as_str())
+            .await
+            .expect("test database server must be reachable");
+        sqlx::raw_sql(AssertSqlSafe(statement))
+            .execute(&mut server)
+            .await
+            .expect("test user must be allowed to manage databases");
+    }
+
+    async fn applied_migrations(pool: &PgPool) -> Vec<(i64, Vec<u8>)> {
+        sqlx::query_as("SELECT version, checksum FROM _sqlx_migrations ORDER BY version")
+            .fetch_all(pool)
+            .await
+            .expect("table of applied migrations must be readable")
+    }
+
+    #[tokio::test]
+    async fn refused_setting_stops_before_a_pending_migration() {
+        let name = format!("adunata_startup_{}", std::process::id());
+        execute(format!(r#"CREATE DATABASE "{name}""#)).await;
+        let mut url = server_url();
+        url.set_path(&name);
+        let options: PgConnectOptions = url.as_str().parse().unwrap();
+        let pool = PgPool::connect_with(options).await.unwrap();
+        let migrator = sqlx::migrate!();
+        let newest = migrator.iter().map(|migration| migration.version).max();
+        let pending = newest.expect("at least one migration must exist");
+        migrator.run_to(pending - 1, &pool).await.unwrap();
+        let before = applied_migrations(&pool).await;
+
+        let file = configuration_file("unknown-key.toml", "[smpt]\nhost = \"localhost\"\n");
+        let occupied = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = occupied.local_addr().unwrap().to_string();
+        let settings = [
+            ("ADNT_HTTP_PUBLIC_URL", "https://adunata.example.org"),
+            ("ADNT_HTTP_LISTEN_ADDRESS", address.as_str()),
+            ("ADNT_DATABASE_URL", url.as_str()),
+            ("ADNT_MAIL_SENDER", "Adunata <adunata@example.org>"),
+            ("ADNT_LOCALIZATION_TIME_ZONE", "Europe/Berlin"),
+        ];
+        let host = ("ADNT_SMTP_HOST", "mail.example.org");
+        let cases: [Case; 3] = [
+            (&["--config", &file], &[host], "smpt.host"),
+            (&[], &[], "ADNT_SMTP_HOST is required"),
+            (
+                &[],
+                &[host, ("ADNT_SMTP_ENCRYPTION", "ssl")],
+                "ADNT_SMTP_ENCRYPTION must be",
+            ),
+        ];
+        for (arguments, mail_server, refusal) in cases {
+            let variables = [&settings[..], mail_server].concat();
+            let (code, log) = serve(arguments, &variables);
+            assert_eq!(code, Some(78), "{log}");
+            assert!(log.contains(refusal), "{log}");
+            assert_eq!(applied_migrations(&pool).await, before, "{refusal}");
+        }
+
+        pool.close().await;
+        execute(format!(r#"DROP DATABASE "{name}" WITH (FORCE)"#)).await;
+    }
+}

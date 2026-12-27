@@ -291,6 +291,16 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     if configuration.mail_confinement.redirect.is_some() {
         tracing::warn!("mail confinement is on, so every mail goes to the redirect address");
     }
+    let delivery = delivery::Delivery::new(
+        &configuration.smtp,
+        configuration.mail_sender.clone(),
+        configuration.mail_max_attempts,
+        configuration.mail_confinement.redirect.clone(),
+    )
+    .unwrap_or_else(|error| {
+        tracing::error!(%error, "mail server settings are unusable");
+        std::process::exit(INVALID_CONFIGURATION);
+    });
     let pool = Box::pin(database::connect_and_migrate(
         configuration.database.clone(),
     ))
@@ -300,16 +310,6 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         .await
         .unwrap_or_else(|status| std::process::exit(status));
     let changeable = current.last();
-    let delivery = delivery::Delivery::new(
-        &configuration.smtp,
-        configuration.mail_sender,
-        configuration.mail_max_attempts,
-        configuration.mail_confinement.redirect,
-    )
-    .unwrap_or_else(|error| {
-        tracing::error!(%error, "mail server settings are unusable");
-        std::process::exit(INVALID_CONFIGURATION);
-    });
     tokio::spawn(delivery::run(
         pool.clone(),
         delivery,
