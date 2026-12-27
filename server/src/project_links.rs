@@ -821,6 +821,10 @@ pub mod testing {
 
         /// Makes the member active through the form of the member.
         pub async fn activate(&self, member_id: i64) {
+            self.change_member(member_id, "active", json!(true)).await;
+        }
+
+        pub async fn change_member(&self, member_id: i64, field: &str, value: Value) {
             let members = self.as_organizer("GET", "/api/members", &Value::Null).await;
             let mut member = members
                 .json
@@ -830,7 +834,7 @@ pub mod testing {
                 .find(|member| member["id"] == member_id)
                 .unwrap()
                 .clone();
-            member["active"] = json!(true);
+            member[field] = value;
             let changed = self
                 .as_organizer("PUT", &format!("/api/members/{member_id}"), &member)
                 .await;

@@ -96,7 +96,7 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         let secret = instance.create()?;
         invitation.mailed(secret.hash);
         invitations.push(invitation);
-        letters.push((member, secret.text));
+        letters.push((member.id, secret.text));
     }
     if letters.is_empty() {
         return Ok(0);
@@ -110,11 +110,16 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         })
         .collect();
     withdraw_replaced(suppliers, connection, replaced).await?;
+    let ids: Vec<MemberId> = letters.iter().map(|(member, _)| *member).collect();
+    let members = members_as_held(suppliers, connection, &ids).await?;
     let count = letters.len();
-    for (member, secret) in letters {
+    for (id, secret) in letters {
+        let Some(member) = members.iter().find(|member| member.id == id) else {
+            continue;
+        };
         let invitation = stored
             .iter()
-            .find(|invitation| invitation.member() == member.id)
+            .find(|invitation| invitation.member() == id)
             .and_then(Invitation::id)
             .ok_or_else(|| Failure::new(StoredInvitationIsGone))?;
         let mail = Mail::Invitation {
@@ -123,7 +128,7 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             gathering: planned.clone(),
             secret,
         };
-        suppliers.queue(connection, &member, mail).await?;
+        suppliers.queue(connection, member, mail).await?;
     }
     Ok(count)
 }

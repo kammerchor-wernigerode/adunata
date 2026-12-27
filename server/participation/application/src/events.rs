@@ -64,9 +64,6 @@ async fn queue_cancellations<C: Send, S: Store<C>, P: Suppliers<C>>(
     let recipients = cancellation_recipients(&standings, &named);
     let ids: Vec<MemberId> = recipients.iter().map(|(member, _)| *member).collect();
     let held = suppliers.hold_members(connection, &ids).await?;
-    let members = suppliers
-        .members(connection, &held, MemberOrder::LastNameFirst)
-        .await?;
     if about_invitation {
         let replaced = recipients
             .iter()
@@ -76,6 +73,9 @@ async fn queue_cancellations<C: Send, S: Store<C>, P: Suppliers<C>>(
             .collect();
         withdraw_replaced(suppliers, connection, replaced).await?;
     }
+    let members = suppliers
+        .members(connection, &held, MemberOrder::LastNameFirst)
+        .await?;
     for (id, invitation) in recipients {
         if let Some(member) = members.iter().find(|member| member.id == id) {
             let mail = Mail::Cancellation {

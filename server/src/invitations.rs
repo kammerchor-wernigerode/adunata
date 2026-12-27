@@ -1263,10 +1263,11 @@ mod tests {
         use crate::configuration::{Retention, RetentionPeriod};
         use crate::database::testing::{fresh_database, until_requests_wait};
         use crate::participation::testing::{calendar_file_of, expire, invite_within};
+        use crate::project_links::testing::{Instance, instance};
         use axum::body::Body;
         use axum::http::{Request, header};
         use serde_json::{Value, json};
-        use sqlx::PgPool;
+        use sqlx::{PgPool, Postgres, Transaction};
         use tower::ServiceExt;
 
         async fn invitations(pool: &PgPool, gathering_id: i64) -> Vec<String> {
@@ -1589,6 +1590,116 @@ mod tests {
             assert_eq!(
                 progress_after_a_resend_during_a_delivery(KEPT_WAITING).await,
                 vec![(2, "waiting")]
+            );
+        }
+
+        struct WaitingMails {
+            instance: Instance,
+            anna: i64,
+            ben: i64,
+            weekend: i64,
+            project: i64,
+        }
+
+        async fn waiting_mails_to_anna_and_ben() -> WaitingMails {
+            let instance = instance().await;
+            let anna = instance.member("Anna").await;
+            let ben = instance.member("Ben").await;
+            let both = json!({ "memberIds": [anna, ben] });
+            let weekend = gathering(&instance.pool, "Rehearsal weekend", 10, 12).await;
+            invite(&instance.pool, &instance.cookie, weekend, both).await;
+            let project = instance.project("Passion").await;
+            instance.gathering_in(project, 5, 6).await;
+            instance.invite(project, &[anna, ben]).await;
+            WaitingMails {
+                instance,
+                anna,
+                ben,
+                weekend,
+                project,
+            }
+        }
+
+        async fn delivery_to(pool: &PgPool, member: i64) -> Transaction<'static, Postgres> {
+            let mut delivery = pool.begin().await.unwrap();
+            sqlx::query("SELECT id FROM delivery.messages WHERE member_id = $1 FOR UPDATE")
+                .bind(member)
+                .execute(&mut *delivery)
+                .await
+                .unwrap();
+            delivery
+        }
+
+        async fn addresses_of_mails_to(pool: &PgPool, member: i64) -> Vec<String> {
+            sqlx::query_scalar(
+                "SELECT recipient FROM delivery.messages WHERE member_id = $1 ORDER BY id",
+            )
+            .bind(member)
+            .fetch_all(pool)
+            .await
+            .unwrap()
+        }
+
+        #[tokio::test]
+        async fn address_changed_while_a_sender_waits_for_a_delivery_reaches_the_new_mail() {
+            for action in ["reminder", "cancellation", "mail of a project"] {
+                let WaitingMails {
+                    instance,
+                    anna,
+                    ben,
+                    weekend,
+                    project,
+                } = waiting_mails_to_anna_and_ben().await;
+                let (path, body) = match action {
+                    "reminder" => (format!("/api/gatherings/{weekend}/reminders"), Value::Null),
+                    "cancellation" => (
+                        format!("/api/gatherings/{weekend}/cancellation"),
+                        Value::Null,
+                    ),
+                    _ => (
+                        format!("/api/projects/{project}/invitations"),
+                        json!({ "memberIds": [anna, ben] }),
+                    ),
+                };
+                let delivery = delivery_to(&instance.pool, anna).await;
+                let (sent, ()) = tokio::join!(instance.as_organizer("POST", &path, &body), async {
+                    until_requests_wait(&instance.pool, 1).await;
+                    let address = json!("new@example.org");
+                    instance.change_member(ben, "mail", address).await;
+                    delivery.commit().await.unwrap();
+                });
+                assert!(sent.status.is_success(), "{action}: {}", sent.status);
+                assert_eq!(
+                    addresses_of_mails_to(&instance.pool, ben).await,
+                    vec!["new@example.org"; 2],
+                    "{action}"
+                );
+            }
+        }
+
+        #[tokio::test]
+        async fn change_of_an_address_that_waits_for_a_sender_corrects_the_new_mail() {
+            let WaitingMails {
+                instance,
+                anna,
+                ben,
+                weekend,
+                ..
+            } = waiting_mails_to_anna_and_ben().await;
+            let delivery = delivery_to(&instance.pool, ben).await;
+            let ((status, _), ()) =
+                tokio::join!(remind(&instance.pool, &instance.cookie, weekend), async {
+                    until_requests_wait(&instance.pool, 1).await;
+                    let address = json!("new@example.org");
+                    tokio::join!(instance.change_member(anna, "mail", address), async {
+                        until_requests_wait(&instance.pool, 2).await;
+                        delivery.commit().await.unwrap();
+                    });
+                });
+            assert_eq!(status, StatusCode::CREATED);
+            assert_eq!(
+                addresses_of_mails_to(&instance.pool, anna).await,
+                vec!["new@example.org"; 2]
             );
         }
 

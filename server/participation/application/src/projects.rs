@@ -152,8 +152,12 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         .map(|member| (*member, MailSubject::Project(project.id)))
         .collect();
     withdraw_replaced(suppliers, connection, replaced).await?;
+    let members = members_as_held(suppliers, connection, &members).await?;
     let count = letters.len();
     for letter in letters {
+        let Some(member) = members.iter().find(|known| known.id == letter.member.id) else {
+            continue;
+        };
         let mail = Mail::Project {
             kind: letter.kind,
             project: project.id,
@@ -161,7 +165,7 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             gatherings: letter.gatherings,
             secret: letter.secret,
         };
-        suppliers.queue(connection, &letter.member, mail).await?;
+        suppliers.queue(connection, member, mail).await?;
     }
     Ok(count)
 }
