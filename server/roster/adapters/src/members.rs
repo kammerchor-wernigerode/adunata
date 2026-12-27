@@ -175,4 +175,16 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn a_format_character_pasted_before_an_address_makes_it_invalid() {
+        for invisible in ["\u{200b}", "\u{202a}", "\u{feff}"] {
+            let address = format!("{invisible}ada@example.org");
+            assert_eq!(
+                mail_address(&address),
+                Err(ErrorCode::Invalid),
+                "{address:?}"
+            );
+        }
+    }
 }
