@@ -51,6 +51,19 @@ updates:
       flake-inputs:
         patterns: ["*"]
 
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+    groups:
+      services:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
