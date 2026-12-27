@@ -221,6 +221,10 @@ def has_evidence(review_text):
     return body not in {None, "", "None."} and "<file read or command run>" not in body
 
 
+def lists_evidence(entries):
+    return any(e.strip() not in {"", "None."} and "<what it showed>" not in e for e in entries)
+
+
 COMMENT_LABELS = {"praise", "nitpick", "suggestion", "issue", "todo", "question", "thought", "chore", "note",
                   "typo", "polish", "quibble"}
 NEVER_BLOCKING = {"praise", "nitpick", "thought", "note", "quibble"}
@@ -350,6 +354,8 @@ def render_review(data, rnd, reviewer, earlier=()):
         lines.append(comment_text(c))
     if not comments:
         lines.append("None.")
+    if data.get("evidence"):
+        lines += ["", "## Evidence", *[f"- {e}" for e in data["evidence"]]]
     return "\n".join(lines) + "\n"
 
 
@@ -366,6 +372,11 @@ def review_verdict(rd, reviewer, check_evidence):
         except json.JSONDecodeError:
             return "invalid"
         if not isinstance(data, dict) or not isinstance(data.get("commit"), str) or comments_problems(data.get("comments")):
+            return "invalid"
+        evidence = data.get("evidence", [])
+        if not isinstance(evidence, list) or not all(isinstance(e, str) for e in evidence):
+            return "invalid"
+        if check_evidence and not lists_evidence(evidence):
             return "invalid"
         earlier = earlier_items(rd)
         review.write_text(render_review(data, int(rd.name.split("-")[1]), reviewer, earlier))
@@ -653,7 +664,7 @@ def sync(job):
         job["remote"] = m.group(1) if m else (None if remote is None else "invalid")
         if job["agents"] and job["stage"] in {"review", "publish", "remote", "approve", "merging", "merged", "needs-human"}:
             fresh = job["stage"] in {"review", "publish"}
-            job["reviews"] = {r: review_verdict(rd, r, fresh and r == "openspec") for r in job["reviews"]}
+            job["reviews"] = {r: review_verdict(rd, r, fresh and r in {"openspec", "ui"}) for r in job["reviews"]}
     job["cost_usd"] = cost_usd(job)
     return job
 
@@ -875,8 +886,8 @@ def check_reviews_done(job):
     missing = [r for r, v in job["reviews"].items() if v == "pending"]
     require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}")
     bad = [r for r, v in job["reviews"].items() if v not in {"PASS", "CHANGES"}]
-    require(not bad, f"the review {bad[0]} is invalid: comments-{bad[0]}.json breaks the rules of a comment, "
-                     f"or review-{bad[0]}.md has no verdict on its first line or no Evidence" if bad else "")
+    require(not bad, f"the review {bad[0]} is invalid: comments-{bad[0]}.json breaks the rules of a comment "
+                     f"or lacks its evidence, or review-{bad[0]}.md has no verdict on its first line or no Evidence" if bad else "")
 
 
 def next_round(job, feedback=None, text_round=False):
@@ -2517,6 +2528,11 @@ def check_sync_of_comments():
             assert sync(job)["reviews"] == {"code": "CHANGES", "ui": "invalid", "openspec": "pending"}
             assert first_line(rd / "review-code.md") == "VERDICT: CHANGES" and not (rd / "review-ui.md").exists()
             (rd / "comments-ui.json").write_text(json.dumps({"commit": "abc", "comments": []}))
+            assert sync(job)["reviews"]["ui"] == "invalid"
+            for evidence in ([], ["None."], [" "], ["<page>: <what it showed>"], "Page at 390 px", True, [5]):
+                (rd / "comments-ui.json").write_text(json.dumps({"commit": "abc", "evidence": evidence, "comments": []}))
+                assert sync(job)["reviews"]["ui"] == "invalid", evidence
+            (rd / "comments-ui.json").write_text(json.dumps({"commit": "abc", "evidence": ["Page at 390 px"], "comments": []}))
             (rd / "review-openspec.md").write_text("VERDICT: PASS\n\n## Findings\nNone.\n")
             assert sync(job)["reviews"] == {"code": "CHANGES", "ui": "PASS", "openspec": "invalid"}
             (rd / "review-openspec.md").write_text("VERDICT: PASS\n\n## Evidence\n- git diff: 3 files\n")
@@ -2595,7 +2611,7 @@ def check_end_of_review(fake_job, refused):
         (round_dir(job) / "checks.md").write_text("GATE: PASS\nCOMMIT: abc\n")
         (round_dir(job) / "comments-code.json").write_text(
             json.dumps({"commit": "abc", "comments": [], "unreviewed_lines": 3}))
-        (round_dir(job) / "comments-ui.json").write_text(json.dumps({"commit": "abc", "comments": [todo]}))
+        (round_dir(job) / "comments-ui.json").write_text(json.dumps({"commit": "abc", "evidence": ["Page at 390 px"], "comments": [todo]}))
         (round_dir(job) / "earlier-comments.json").write_text("[]")
         job = sync(job)
         assert refused(advance, dict(job), "needs-human" if stage == "build" else "build")

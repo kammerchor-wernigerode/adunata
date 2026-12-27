@@ -40,6 +40,7 @@ Write an empty list of comments only when the changes hold no visual problem and
 ```json
 {
   "commit": "<sha of HEAD>",
+  "evidence": ["<page with its width, or file>: <what it showed>"],
   "comments": [
     {
       "path": "client/src/routes/project/-components/ProjectCard.tsx",
@@ -55,6 +56,7 @@ Write an empty list of comments only when the changes hold no visual problem and
 ```
 
 - `commit` is the output of `git rev-parse HEAD` in the worktree.
+- `evidence` lists each page you looked at with its width and each file you judged from, with what it showed. When you judged a page change from the code alone, say so and why. A review without it is invalid.
 - Each comment is a Conventional Comment. The label says what kind of comment it is, the subject is its main message in one sentence and the discussion gives the reason and the fix you want.
 - Labels: use `issue` for a problem, `question` when you are not sure that a problem exists, `suggestion` for an improvement and `todo` for a small fix that is necessary and needs no thought. `praise`, `nitpick`, `thought`, `chore`, `note`, `typo`, `polish` and `quibble` are valid too.
 - Add the decoration `ui` to every comment.
