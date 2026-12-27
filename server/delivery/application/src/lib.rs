@@ -12,6 +12,7 @@ pub use delivery_domain::{
 pub use messages::{
     correct_recipient_in, newest_messages_in, queue_message_in, release_messages_in,
     remove_messages_in, remove_messages_of_member_in, withdraw_messages_in,
+    withdraw_messages_of_member_in,
 };
 pub use ports::{
     Clock, DeliveryFailure, Mailer, MessageQueries, MessageRepository, NewestMessage, Progress,
