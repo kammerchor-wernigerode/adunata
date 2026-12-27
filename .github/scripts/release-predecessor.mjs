@@ -40,24 +40,33 @@ function problemOfMigrations(version, commit) {
   return `${version} is a patch release, but its migrations differ from those of ${first}:\n${changed}\nThe next release has to raise the minor version.`;
 }
 
-function newestStableBefore(version, tags) {
-  const earlier = git("tag", "--list", tags)
+function stableBefore(version, tags) {
+  return git("tag", "--list", tags)
     .split("\n")
     .map((tag) => tag.slice(1))
     .filter((candidate) => highestStable([candidate]) !== undefined && compare(candidate, version) < 0);
-  return highestStable(earlier);
+}
+
+function newestStableBefore(version, tags) {
+  return highestStable(stableBefore(version, tags));
 }
 
 function problemOfReleasedMigrations(version, commit) {
-  const newest = newestStableBefore(version, "v*");
-  if (newest === undefined) return undefined;
-  const changed = git("diff", "--name-only", "--no-renames", "--diff-filter=a", `v${newest}`, commit, "--", ":(glob)server/migrations/*");
-  if (changed === "") return undefined;
-  return `${version} changes or lacks migrations that v${newest} holds:\n${changed}\nA released migration stays as it is in every later release.`;
+  const changes = stableBefore(version, "v*")
+    .map((earlier) => [earlier, git("diff", "--name-only", "--no-renames", "--diff-filter=a", `v${earlier}`, commit, "--", ":(glob)server/migrations/*")])
+    .filter(([, changed]) => changed !== "")
+    .map(([earlier, changed]) => `${version} changes or lacks migrations that v${earlier} holds:\n${changed}`);
+  if (changes.length === 0) return undefined;
+  return `${changes.join("\n")}\nA released migration stays as it is in every later release.`;
 }
 
 function cellsOf(line) {
-  return line.split(/(?<!\\)\|/).slice(1).map((cell) => cell.trim());
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim());
 }
 
 function settingsAt(reference, side) {
@@ -78,7 +87,11 @@ function settingsAt(reference, side) {
   );
 }
 
+const warned = new Set();
+
 function warn(message) {
+  if (warned.has(message)) return;
+  warned.add(message);
   console.log(`::warning title=Setting of a patch release::${message.replaceAll("%", "%25")}`);
 }
 
@@ -103,22 +116,25 @@ function refusalsOfNewSetting(name, { Required }) {
   return [];
 }
 
+function refusalsAgainst(earlier, after) {
+  const before = settingsAt(earlier, earlier);
+  return [
+    ...[...before].flatMap(([name, setting]) => refusalsOfSetting(name, setting, after.get(name), earlier)),
+    ...[...after].filter(([name]) => !before.has(name)).flatMap(([name, setting]) => refusalsOfNewSetting(name, setting)),
+  ];
+}
+
 function problemOfSettings(version, commit) {
+  const after = settingsAt(commit, commit);
   const { core } = parse(version);
   if (core[2] === 0n) return undefined;
   const first = `v${core[0]}.${core[1]}.0`;
   if (commitOf(first) === undefined) {
     return `${version} is a patch release, but the tag ${first} of the first release of its minor version does not exist.`;
   }
-  const earlier = `v${newestStableBefore(version, `v${core[0]}.${core[1]}.*`)}`;
-  const after = settingsAt(commit, commit);
-  const before = settingsAt(earlier, earlier);
-  const refusals = [
-    ...[...before].flatMap(([name, setting]) => refusalsOfSetting(name, setting, after.get(name), earlier)),
-    ...[...after].filter(([name]) => !before.has(name)).flatMap(([name, setting]) => refusalsOfNewSetting(name, setting)),
-  ];
+  const refusals = [...new Set(stableBefore(version, `v${core[0]}.${core[1]}.*`).flatMap((earlier) => refusalsAgainst(`v${earlier}`, after)))];
   if (refusals.length === 0) return undefined;
-  return `${version} is a patch release, but its settings differ from those of ${earlier}:\n${refusals.join("\n")}\nThe next release has to be a minor release.`;
+  return `${version} is a patch release, but its settings differ from those of an earlier release of its minor version:\n${refusals.join("\n")}\nThe next release has to be a minor release.`;
 }
 
 function recordIn(commit) {

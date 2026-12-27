@@ -125,7 +125,7 @@ Documented in the section [Configuration](../../../docs/arc42/08-cross-cutting-c
 
 ### The comparison of settings reads the configuration reference
 
-`release-predecessor.mjs` gains a comparison of the rows under `## Settings` of `docs/operating/configuration.md` between the highest earlier stable release of the same minor version and the commit. The first release of the minor version is not enough as the other side, because a patch release may add a setting and a later one must keep it. A patch release whose first release has no tag is refused, as for the migrations. The comparison finds the columns table, key, variable, required and default by their header and ignores the meaning. It fails when either side has no row or lacks a column, so a moved table never passes as a table without changes.
+`release-predecessor.mjs` gains a comparison of the rows under `## Settings` of `docs/operating/configuration.md` between every earlier stable release of the same minor version and the commit. It reads the table of the commit for a minor release too, so that no minor release ships a table that its patch releases cannot read. The first release of the minor version is not enough as the other side, because a patch release may add a setting and a later one must keep it. A patch release whose first release has no tag is refused, as for the migrations. The comparison finds the columns table, key, variable, required and default by their header and ignores the meaning. It fails when either side has no row or lacks a column, so a moved table never passes as a table without changes.
 
 |Column "Required"|Outcome|
 |-|-|
@@ -148,7 +148,7 @@ This is tooling for releases and needs neither a section nor a record.
 
 ### Released migrations are compared at every release
 
-For every release, each file under `server/migrations/*` of the highest earlier stable release has to exist in the commit with the same content. A minor release may add files. The existing rule for patch releases stays, which also refuses an added file. The command `raise` and the workflow `release` run the comparison.
+For every release, each file under `server/migrations/*` of every earlier stable release has to exist in the commit with the same content. A minor release may add files. The existing rule for patch releases stays, which also refuses an added file. The command `raise` and the workflow `release` run the comparison.
 
 The start of an instance already refuses a changed migration. The comparison moves that refusal from the instance of an operator to the release.
 

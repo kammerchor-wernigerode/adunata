@@ -126,7 +126,7 @@ const manifest = (version) => ({
 
 test("a pull request that raises the version is refused before the release would be", (t) => {
   const { git, commit, run, first } = withFirstRelease(t);
-  const base = commit(manifest("2.1.0"));
+  const base = commit({ ...manifest("2.1.0"), ...reference([host]) });
   commit({ "server/migrations/0002_second.sql": "SELECT 2;" });
   assert.deepEqual(run("raise", base, "HEAD"), { status: 0, message: "" }, "no raise");
 
@@ -231,6 +231,35 @@ test("a setting of an earlier patch release stays", (t) => {
   git("tag", "v2.1.1");
   commit(reference([host, port, sender]));
   assert.match(run("settings", "2.1.2", "HEAD").message, /smtp\.username of v2\.1\.1 is missing/);
+});
+
+test("a refused tag that stays hides no change of an earlier release", (t) => {
+  const { git, commit, run } = withSettings(t);
+  commit({ ...reference([host, sender]), "server/migrations/0001_first.sql": "SELECT 1;" });
+  git("tag", "v2.1.1");
+  commit({});
+  assert.match(run("settings", "2.1.2", "HEAD").message, /smtp\.port of v2\.1\.0 is missing/);
+
+  const project = withFirstRelease(t);
+  project.commit({ "server/migrations/0001_first.sql": "SELECT 3;" });
+  project.git("tag", "v2.1.1");
+  project.commit({});
+  assert.match(project.run("released", "2.1.2", "HEAD").message, /v2\.1\.0 holds:\n.*0001_first\.sql/);
+});
+
+test("a row may leave out the pipe at its end", (t) => {
+  const { commit, run } = withSettings(t);
+  const [content] = Object.values(reference([host, port, sender]));
+  commit({ "docs/operating/configuration.md": content.replace(/Meaning\.\|\n\n## Secrets/, "Meaning.\n\n## Secrets") });
+  assert.deepEqual(run("settings", "2.1.1", "HEAD"), { status: 0, message: "" });
+});
+
+test("a minor release with a table that no later release can read is refused", (t) => {
+  const { commit, run } = withSettings(t);
+  commit(reference([host], columns.filter((column) => column !== "Default")));
+  const { status, message } = run("settings", "2.2.0", "HEAD");
+  assert.equal(status, 1);
+  assert.match(message, /lacks the column Default/);
 });
 
 test("a side without a table of settings is refused", (t) => {
