@@ -28,7 +28,7 @@
           null;
 
       serverManifest = fromTOML (builtins.readFile ./server/Cargo.toml);
-      inherit (serverManifest.package) version;
+      inherit (serverManifest.workspace.package) version;
 
       nixpkgsOnlyLicenses = [
         "GPL-2.0-only"
@@ -426,7 +426,7 @@
             pkgs.runCommand "adunata-next-schema.sql" { nativeBuildInputs = [ tools.python3 ]; } ''
               mkdir --parents root/server
               ln --symbolic ${./server/migrations} root/server/migrations
-              printf '[package]\nversion = "%s"\n' ${version} > root/server/Cargo.toml
+              printf '[workspace.package]\nversion = "%s"\n' ${version} > root/server/Cargo.toml
               python3 ${./dev/next_schema.py} --root root --write $out ${arguments}
             '';
 
@@ -811,13 +811,11 @@
                   (pkgs.lib.findFirst (crate: crate.name == "adunata") {
                     version = "no version";
                   } (fromTOML (builtins.readFile ./server/Cargo.lock)).package).version;
-                clientVersion =
-                  (builtins.fromJSON (builtins.readFile ./client/package.json)).version or "no version";
               in
               pkgs.runCommand "check-project-version" { } (
-                if lockedVersion != version || clientVersion != version then
+                if lockedVersion != version then
                   ''
-                    echo "server/Cargo.toml names version ${version}, server/Cargo.lock ${lockedVersion} and client/package.json ${clientVersion}. Set all three to the same version."
+                    echo "server/Cargo.toml names version ${version} and server/Cargo.lock ${lockedVersion}. Set both to the same version."
                     exit 1
                   ''
                 else if pkgs.lib.hasInfix "+" version then
