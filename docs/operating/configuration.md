@@ -69,16 +69,16 @@ Once the mail server works again, a waiting mail can take up to one more hour. A
 
 Until its wait ends, every reply of the mail server keeps the mail waiting, also a refusal. Only a mail that Adunata itself cannot build and a sign-in mail whose link expired fail earlier than `retry-hours` says.
 
-The log names each failed attempt with the outbox entry in `outbox_id`, the number of the attempt in `attempt` and the kind of failure in `failure`. It also names a mail that expired. Its `failure` is `expired`, and its `attempt` is the number of attempts that Adunata made, which is 0 if there was none.
+The log names each failed attempt with the outbox entry in `outbox_id`, the number of the attempt in `attempt` and the kind of failure in `failure`. It also names a mail that expired. Its `failure` is `expired`, and its `attempt` is the number of attempts whose result Adunata stored, which is 0 if there was none.
 
 |Message|Level|Meaning|
 |-|-|-|
 |`mail delivery failed`|`WARN`|Adunata tries again.|
 |`mail failed for good`|`ERROR`|Adunata marked the mail as failed and does not try again.|
 
-When the mail server refuses a mail, `failure` holds the reply code, such as `permanent rejection 535`. The code 535 usually means a wrong user name or password at the mail server. A code such as 550 or 553 can concern the recipient or the sender. The log of the mail server tells which one. The kind `expired` is no refusal. It means that the link of a sign-in mail expired before the mail server confirmed the mail to Adunata. The entries before it with the same `outbox_id` name the cause, if Adunata made an attempt. After an attempt that broke off without a reply, such as one with the `failure` `timeout`, the mail server may still have accepted the mail. The log of the mail server tells whether it did.
+When the mail server refuses a mail, `failure` holds the reply code, such as `permanent rejection 535`. The code 535 usually means a wrong user name or password at the mail server. A code such as 550 or 553 can concern the recipient or the sender. The log of the mail server tells which one. The kind `expired` is no refusal. It means that the link of a sign-in mail expired before Adunata stored that the mail server had accepted the mail. The entries before it with the same `outbox_id` name the cause, if an attempt failed. The mail server may still have accepted the mail in two cases. An attempt broke off without a reply, such as one with the `failure` `timeout`, or Adunata stopped or lost the database during an attempt and could not store its result. The log of the mail server tells whether it accepted the mail.
 
-An entry with `expired` and the `attempt` 0 means that the link had expired before the first attempt. Adunata did not run in that hour, other mail held up the outbox or the clocks disagree. Adunata sets the expiry by the clock of its host and checks it by the clock of the database. If the clock of the database is an hour or more ahead, every sign-in mail expires at once and nobody can sign in by mail. A smaller difference shortens or extends the time for delivery. Keep the clocks of both hosts synchronised.
+An entry with `expired` and the `attempt` 0 means that Adunata stored no result of an attempt before the link expired. Usually there was no attempt, because Adunata did not run in that hour, other mail held up the outbox or the clocks disagree. An attempt whose result Adunata could not store does not count either. Adunata sets the expiry by the clock of its host and checks it by the clock of the database. If the clock of the database is an hour or more ahead, every sign-in mail expires at once and nobody can sign in by mail. A smaller difference shortens or extends the time for delivery. Keep the clocks of both hosts synchronised.
 
 ## Configuration file
 
