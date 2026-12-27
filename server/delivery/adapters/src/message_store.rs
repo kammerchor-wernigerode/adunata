@@ -77,7 +77,7 @@ impl MessageRepository<PgConnection> for Tables {
         letter: &Letter,
         expires_at: Option<OffsetDateTime>,
     ) -> Result<(), Failure> {
-        sqlx::query("INSERT INTO delivery.messages (member_id, reference, recipient, recipient_name, subject, text_body, html_body, calendar, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)")
+        sqlx::query("INSERT INTO delivery.messages (member_id, reference, recipient, recipient_name, subject, text_body, html_body, calendar, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, statement_timestamp())")
             .bind(recipient.0)
             .bind(reference.map(|reference| &reference.0))
             .bind(&letter.address)
