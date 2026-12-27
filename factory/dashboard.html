@@ -128,6 +128,8 @@
   .d-head h2 { font: 600 19px/1.35 var(--body); margin: 0; overflow-wrap: anywhere; }
   .d-head .facts { margin: 0; grid-column: 2; }
   .d-head .next { grid-column: 2 / -1; align-items: center; }
+  #d-stale { grid-column: 1 / -1; }
+  #d-stale .stale { margin: 10px 0 0; }
   .d-head .act { white-space: normal; text-align: left; }
   .files { overflow-y: auto; padding: 12px; border-right: 1px solid var(--line); }
   .files h3 { font: 700 15px/1.2 var(--din); margin: 16px 10px 4px; }
@@ -196,6 +198,7 @@
     <button class="act" id="d-close">Close</button>
     <p class="facts" id="d-facts"></p>
     <div class="next" id="d-next"></div>
+    <div id="d-stale" role="alert"></div>
   </div>
   <nav class="files" id="d-files" aria-label="Files of the job"></nav>
   <article class="doc" id="d-scroll" tabindex="0" aria-label="File content"><div class="md" id="d-doc"></div></article>
@@ -272,7 +275,7 @@ const NOW = {
   gate: () => 'The local checks run.',
   review: reviewState,
   publish: () => 'Waits for pending checks on GitHub, then pushes.',
-  remote: (j) => `Waits for CI and the review bots${j.ci_since ? ` since ${clock(j.ci_since)}, until ${clock(new Date(j.ci_since).getTime() + snap.ci_timeout * 60000)} at the latest` : ''}.`,
+  remote: (j) => `Waits for CI and the review bots${j.ci_since ? ` since ${clock(j.ci_since)}` : ''}.`,
   approve: () => 'Everything passed. The merge is next.',
   merging: () => 'Everything passed. The PR is being merged.',
 }
@@ -322,20 +325,23 @@ const copyText = (label, text, cls = '') =>
 function mergeFacts(job) {
   if (!job.pr) return 'No PR yet.'
   if (!job.checks) return `CI and the review bots have not judged round ${job.round}.`
-  const { failed, uncounted, threads, coderabbit, round } = job.checks
+  const { failed, uncounted, threads, remarks, coderabbit, round } = job.checks
   return [
     failed ? `${plural(failed, 'check', 'checks')} failed` : 'CI passed',
     uncounted ? `${plural(uncounted, 'other check', 'other checks')} failed or cancelled` : '',
-    `${threads || 'no'} open ${threads === 1 ? 'thread' : 'threads'}${threads && job.rounds[round - 1].remote === 'PASS' ? ' that do not block' : ''}`,
+    threads || remarks ? '' : 'the review bots left no threads',
+    threads ? `the review bots left ${plural(threads, 'thread', 'threads')}${job.rounds[round - 1]?.remote === 'PASS' ? ', none blocks' : ''}` : '',
+    remarks ? `${plural(remarks, 'bot review has', 'bot reviews have')} remarks outside threads` : '',
     coderabbit ? `CodeRabbit ${coderabbit === 'pass' ? 'passed' : coderabbit === 'skipping' ? 'skipped' : coderabbit}` : '',
   ].filter(Boolean).join(', ') + (round === job.round ? '.' : `, all as of round ${round}.`)
 }
 
 const expanded = new Set()
 
-function blockingComment(id, { subject, text, where }) {
-  const scenario = text.match(/Scenario:\s*([\s\S]*?)(?=\s*Fix:|$)/)?.[1] || ''
+function blockingComment(id, { subject, text, where, reply }) {
+  const scenario = text.match(/Scenario:\s*([\s\S]*?)(?=\s*Fix:|$)/)?.[1] || text.split('\n\n')[0]
   return `<li><strong>${inline(subject)}</strong> ${inline(scenario.charAt(0).toUpperCase() + scenario.slice(1))}
+    ${reply ? `<p>The builder answered: ${inline(reply)}</p>` : ''}
     <details data-comment="${esc(id)}"><summary data-key="${esc(id)}">Whole comment, <code>${esc(where)}</code></summary>${markdown(text)}</details></li>`
 }
 
@@ -371,7 +377,7 @@ function foldLongReasons() {
     let more = why.nextElementSibling?.matches('.more') ? why.nextElementSibling : null
     if (!long) { more?.remove(); continue }
     if (!more) {
-      why.insertAdjacentHTML('afterend', `<button class="more" data-more="${esc(why.dataset.long)}"></button>`)
+      why.insertAdjacentHTML('afterend', `<button class="more" data-key="more:${esc(why.dataset.long)}" data-more="${esc(why.dataset.long)}"></button>`)
       more = why.nextElementSibling
     }
     more.ariaExpanded = open
@@ -447,13 +453,15 @@ const LABEL = { checks: 'gate', 'review-remote': 'CI, bots' }
 
 let details = null
 
+const IN_ROUND = /^round-(\d+)\/[^/]+$/
+
 function fileGroups(files) {
   const rank = (list, f) => (list.indexOf(f) + 100) % 100
-  const groups = new Map([['Job', files.filter((f) => !f.includes('/')).sort((a, b) => rank(ORDER, a) - rank(ORDER, b) || a.localeCompare(b))]])
-  const rounds = [...new Set(files.filter((f) => f.includes('/')).map((f) => Number(f.match(/^round-(\d+)/)[1])))].sort((a, b) => b - a)
+  const groups = new Map([['Job', files.filter((f) => !IN_ROUND.test(f)).sort((a, b) => rank(ORDER, a) - rank(ORDER, b) || a.localeCompare(b))]])
+  const rounds = [...new Set(files.filter((f) => IN_ROUND.test(f)).map((f) => Number(f.match(IN_ROUND)[1])))].sort((a, b) => b - a)
   const base = (f) => f.split('/')[1].replace('.md', '')
   for (const n of rounds) {
-    groups.set(`Round ${n}`, files.filter((f) => f.startsWith(`round-${n}/`)).sort((a, b) => rank(ROUND_ORDER, base(a)) - rank(ROUND_ORDER, base(b))))
+    groups.set(`Round ${n}`, files.filter((f) => Number(f.match(IN_ROUND)?.[1]) === n).sort((a, b) => rank(ROUND_ORDER, base(a)) - rank(ROUND_ORDER, base(b))))
   }
   return groups
 }
@@ -479,10 +487,16 @@ function describeJob(job) {
     + (job.round && !job.stage.match(/merged|rejected/) ? `<span><code>${esc(job.worktree)}</code></span>${copyText('Copy worktree path', job.worktree)}` : ''))
 }
 
+function markDetails(failure) {
+  details.failed = Boolean(failure)
+  replace($('d-stale'), failure ? `<div class="stale"><strong>Not updating.</strong> ${esc(failure)}. The page keeps trying.</div>` : '')
+}
+
 async function openDetails(id) {
   const job = findJob(id)
   details = { id, docs: {}, path: null }
   describeJob(job)
+  markDetails('')
   replace($('d-files'), '')
   replace($('d-doc'), '<p>Loading the files…</p>')
   $('details').showModal()
@@ -493,16 +507,17 @@ async function refreshDetails(everything = true) {
   const opened = details
   const job = findJob(opened.id)
   const finished = !job || job.ended && !job.waits
-  if (finished && !everything && opened.path) return
+  if (finished && !everything && opened.path && !opened.failed) return
   if (job) describeJob(job)
   try {
     const docs = await loadDocs(opened.id, everything ? {} : opened.docs, opened.path)
     if (details !== opened) return
     opened.docs = docs
+    markDetails('')
     const wanted = job?.waits ? job.waits.file : job?.stage === 'rejected' ? 'rejection.md' : 'build.md'
     showFile([opened.path, wanted, 'build.md', 'intake.md', 'issue.md'].find((f) => f in docs) || Object.keys(docs)[0])
   } catch (err) {
-    if (details === opened && !opened.path) replace($('d-doc'), `<p>${esc(err.message)}</p>`)
+    if (details === opened) markDetails(err.message)
   }
 }
 
@@ -518,9 +533,11 @@ function showFile(path) {
 }
 
 $('details').addEventListener('close', () => { details = null })
+let pressed = null
+document.addEventListener('pointerdown', (e) => { pressed = e.target })
 document.addEventListener('click', async (e) => {
   const button = e.target.closest('button')
-  if (!button) { if (e.target === $('details')) $('details').close(); return }
+  if (!button) { if (e.target === $('details') && pressed === e.target) $('details').close(); return }
   if (button.dataset.job) openDetails(button.dataset.job)
   if (button.dataset.file) showFile(button.dataset.file)
   if (button.id === 'd-close') $('details').close()
@@ -532,7 +549,7 @@ document.addEventListener('click', async (e) => {
   if (button.dataset.copy) {
     const label = button.innerHTML
     if (/Copied|Failed/.test(label)) return
-    const done = await navigator.clipboard.writeText(button.dataset.copy).then(() => true, () => false)
+    const done = await Promise.resolve().then(() => navigator.clipboard.writeText(button.dataset.copy)).then(() => true, () => false)
     const said = $($('details').open ? 'd-said' : 'said')
     button.style.minWidth = `${button.offsetWidth}px`
     button.textContent = done ? 'Copied' : 'Failed to copy'
@@ -690,6 +707,7 @@ async function poll() {
   } catch (err) {
     snap = { ...snap, failed: err.message }
     render()
+    if (details) markDetails(err.message)
   } finally {
     polling = false
   }

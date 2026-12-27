@@ -167,8 +167,7 @@ def write_overview():
         fcntl.flock(lock, fcntl.LOCK_EX)
         jobs = all_jobs()
         finished = sorted((j for j in jobs if j["stage"] in TERMINAL), key=lambda j: j["ended"], reverse=True)
-        overview = {"ci_timeout": CONFIG["ci"]["timeout_minutes"],
-                    "open": [open_job(j) for j in jobs if j["stage"] not in TERMINAL],
+        overview = {"open": [open_job(j) for j in jobs if j["stage"] not in TERMINAL],
                     "finished": finished[:FINISHED_SHOWN]}
         tmp = JOBS / "overview.tmp"
         tmp.write_text(json.dumps(overview, indent=2) + "\n")
@@ -209,7 +208,7 @@ def remote_result(job):
     coderabbit = re.search(r"^- CodeRabbit: (\w+)", text, re.M)
     return {"round": int(path.parent.name.split("-")[1]), "failed": int(failed.group(1)) if failed else None,
             "uncounted": int(uncounted.group(1)) if uncounted else 0,
-            "threads": len(remote_threads(text)), "coderabbit": coderabbit.group(1) if coderabbit else None}
+            "threads": len(remote_threads(text)), "remarks": len(remote_remarks(text)), "coderabbit": coderabbit.group(1) if coderabbit else None}
 
 
 def waiting_reason(job):
@@ -225,9 +224,12 @@ def waiting_reason(job):
     disputed = why.startswith(DISPUTED_WHY)
     if against and (disputed or why.startswith(EXHAUSTED_WHY)):
         earlier = earlier_items(round_dir(job))
+        replies = builder_replies(job)
         blocking = [{"subject": c["subject"], "text": c.get("discussion") or "",
-                     "where": f"{c['path']}:{c['line']}" if c.get("line") else c["path"]}
+                     "where": f"{c['path']}:{c['line']}" if c.get("line") else c["path"],
+                     "reply": replies.get(c.get("reraises"))}
                     for c in round_comments(job).values() if holds_up(c, earlier)]
+        blocking.sort(key=lambda c: not c["reply"])
         without_comments = [r for r in against if not (round_dir(job) / f"comments-{r}.json").exists()]
         rest = [f"`round-{job['round']}/review-{r}.md` asks for changes too." for r in without_comments]
         rest += [part for part in [why.partition("\n\n")[2]] if part]
@@ -2680,7 +2682,7 @@ def check_overview():
             saved(11, "build", 2)
             assert shown(11)["rounds"] == [{"gate": "PASS", "reviews": {"code": "PASS"}, "remote": "CHANGES"},
                                            {"gate": None, "reviews": {}, "remote": None}]
-            assert shown(11)["checks"] == {"round": 1, "failed": 2, "uncounted": 0, "threads": 1, "coderabbit": "skipping"}
+            assert shown(11)["checks"] == {"round": 1, "failed": 2, "uncounted": 0, "threads": 1, "remarks": 0, "coderabbit": "skipping"}
 
             saved(12, "needs-info", intake="DECISION: NEEDS-INFO\n\n## Questions\n1. Which text?\n")
             assert shown(12)["waits"]["text"] == "1. Which text?" and shown(12)["waits"]["file"] == "intake.md"
@@ -2693,9 +2695,12 @@ def check_overview():
             comment_of = {"path": "a.rs", "line": 3, "label": "issue", "subject": "It leaks.", "discussion": "Always."}
             job = saved(15, "needs-human", 1, {"code": "CHANGES"}, decision=f"ESCALATE\n\n## Why\n{DISPUTED_WHY} Decide on each: x.\n")
             (round_dir(job) / "comments-code.json").write_text(json.dumps({"commit": "abc", "comments": [
-                {**comment_of, "decorations": ["blocking"]}, {**comment_of, "decorations": []}]}))
+                {**comment_of, "decorations": ["blocking"]}, {**comment_of, "decorations": []},
+                {**comment_of, "decorations": ["blocking"], "reraises": "r0-code-1"}]}))
+            (job_dir(job["id"]) / "replies.json").write_text('{"r0-code-1": "It is freed."}')
             save(job)
-            assert shown(15)["waits"]["blocking"] == [{"subject": "It leaks.", "text": "Always.", "where": "a.rs:3"}]
+            raised = {"subject": "It leaks.", "text": "Always.", "where": "a.rs:3"}
+            assert shown(15)["waits"]["blocking"] == [{**raised, "reply": "It is freed."}, {**raised, "reply": None}]
             assert shown(15)["waits"]["file"] == "round-1/review-code.md"
             save({**job, "reviews": {"code": "CHANGES", "openspec": "CHANGES"}})
             assert shown(15)["waits"]["text"] == "`round-1/review-openspec.md` asks for changes too."

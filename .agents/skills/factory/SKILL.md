@@ -173,7 +173,7 @@ Anything else after `/factory` is the user talking to the factory. Work out what
   EOF
   ```
 
-  It saves `rejection.md`, posts the reason on the issue, removes the factory labels, closes the job's PR if it has one, and moves the job to Done. The issue stays open. To bring it back, delete `factory/jobs/<id>` and add the `factory` label again.
+  It saves `rejection.md`, posts the reason on the issue, removes the factory labels, closes the job's PR if it has one, and moves the job to Done. The issue stays open. To bring it back, delete `factory/jobs/<id>`, run `factory/bin/job overview` so that the dashboard forgets the old job, and add the `factory` label again.
 - **An answer to a `needs-info` question**: post their words on the issue, then `factory/bin/job advance <id> intake` and go to **intake**:
 
   ```bash
