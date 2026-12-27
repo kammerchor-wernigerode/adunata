@@ -28,8 +28,9 @@ elif [ "$state" = true ]; then
 elif [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] | "\(.name) \(.digest)"' | sort)" = "$(sha256sum ./* | sed 's|^\([0-9a-f]*\)  \./\(.*\)$|\2 sha256:\1|' | sort)" ]; then
   echo "The release $TAG is published already with the checked files."
   "$scripts/release-tag-notes.sh" "$notes"
-  body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body | tr -d '\r')
-  if [[ "$body" != "$(tr -d '\r' < "$notes")"* ]]; then
+  body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+  own=$(tr -d '\r' <<< "$body" | sed -E "/^(## What's Changed|\*\*Full Changelog\*\*)/,\$d")
+  if [ "$own" != "$(tr -d '\r' < "$notes")" ]; then
     echo "::warning::The release $TAG is public with another text of \"Before you update\" than its tag holds now. Edit the release by hand."
   fi
 else
