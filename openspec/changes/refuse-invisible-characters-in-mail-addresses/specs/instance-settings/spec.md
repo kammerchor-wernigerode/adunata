@@ -1,0 +1,40 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Invisible characters in the contact mail address
+Adunata SHALL refuse a contact mail address for the database that holds an invisible character, as the capability member-roster defines it, from the page's route and from the command.
+
+#### Scenario: Route
+- **WHEN** a client of the API sends `orga@exam`, U+200B and `ple.org` for `contact.mail`
+- **THEN** the server answers with status 422 and the code `invalid` for `contact.mail` and stores nothing
+
+#### Scenario: Command
+- **WHEN** an operator runs `adunata config contact.mail` with `orga@example.org` followed by U+FEFF as the value
+- **THEN** the command exits with 2 and the database is unchanged
+
+### Requirement: Contact mail address checked for invisible characters in the client
+The form of the contact mail address SHALL refuse an address with an invisible character before it sends anything, once it has dropped white space and U+FEFF at both ends. It SHALL show the message for an invalid contact mail address at the field and put the focus there.
+
+#### Scenario: Invisible character in the domain
+- **WHEN** an organizer enters `orga@exam`, U+200B and `ple.org` and presses "Save", in German "Speichern"
+- **THEN** no request to save goes out, and the field has the focus and shows "Enter an address such as orga@example.org, without umlauts or accents before the at sign."
+
+#### Scenario: Invisible character at the end
+- **WHEN** an organizer enters `orga@example.org` followed by U+200B and presses "Save"
+- **THEN** no request to save goes out and the field shows the same message
+
+### Requirement: Stored contact mail address with an invisible character
+An update SHALL remove invisible characters from a contact mail address that an earlier release stored in the database. An address with white space or a control character before the at sign SHALL instead be removed as a whole, because the character is part of the name of the mailbox.
+
+#### Scenario: Zero width space in the domain
+- **WHEN** the database holds `orga@exam`, U+200B and `ple.org` for `contact.mail` and Adunata starts after the update
+- **THEN** Adunata starts and the contact mail address is `orga@example.org`
+
+#### Scenario: Space in a quoted part
+- **WHEN** the database holds `"orga team"@example.org` for `contact.mail` and Adunata starts after the update
+- **THEN** Adunata starts and the database holds no contact mail address
+
+#### Scenario: Address without an invisible character
+- **WHEN** the database holds `orga@bücher.example` for `contact.mail` and Adunata starts after the update
+- **THEN** the contact mail address is unchanged
