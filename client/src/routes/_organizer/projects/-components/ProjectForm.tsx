@@ -15,17 +15,13 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import type { Translate } from '@/l10n/translate'
 import { useTranslate } from '@/l10n/translate'
 import { statusOf } from '@/lib/dataOf'
+import { trimmed } from '@/lib/invisibleCharacter'
 import { finished } from '@/lib/succeeded'
 import { DeleteProject } from './DeleteProject'
 
 type Values = { name: string; description: string }
 
 const fields = ['name', 'description'] as const
-
-/** The text without leading and trailing white space as the server trims it, by the Unicode property `White_Space`. */
-function trimmed(text: string) {
-  return text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
-}
 
 /** Whether a query lists projects or gatherings, which both name projects. */
 function namesProjects({ queryKey }: { queryKey: readonly unknown[] }) {
