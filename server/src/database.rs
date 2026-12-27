@@ -776,158 +776,6 @@ mod integration {
             .unwrap()
     }
 
-    #[tokio::test]
-    async fn start_against_an_empty_database() {
-        let database = empty_database().await;
-        let pool = connect_and_migrate(database.options()).await.unwrap();
-        assert!(table_exists(&pool, "participation.responses").await);
-        assert!(table_exists(&pool, "delivery.messages").await);
-    }
-
-    #[tokio::test]
-    async fn start_after_an_update() {
-        let database = empty_database().await;
-        let options = database.options();
-        let first = MIGRATOR
-            .iter()
-            .map(|migration| migration.version)
-            .min()
-            .unwrap();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(first, &older).await.unwrap();
-        assert!(!table_exists(&older, "public.responses").await);
-        older.close().await;
-
-        let pool = connect_and_migrate(options).await.unwrap();
-        assert!(table_exists(&pool, "participation.responses").await);
-        assert_eq!(
-            applied_version(&mut pool.acquire().await.unwrap())
-                .await
-                .unwrap(),
-            Some(latest_supported_version())
-        );
-    }
-
-    const CHANGE_OF_SCHEMA_AND_DATA: &str = "CREATE TABLE public.added (id BIGINT); UPDATE planning.projects SET name = 'changed by the update';";
-
-    async fn history(pool: &PgPool) -> Vec<String> {
-        sqlx::query_scalar(
-            "SELECT to_jsonb(stored)::text FROM _sqlx_migrations AS stored ORDER BY version",
-        )
-        .fetch_all(pool)
-        .await
-        .unwrap()
-    }
-
-    async fn failure_that_changes_nothing(second: &'static str) -> StartupError {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        sqlx::query("INSERT INTO planning.projects (name) VALUES ('Passion')")
-            .execute(&pool)
-            .await
-            .unwrap();
-        let history_before = history(&pool).await;
-        let project_before = rows_of(&pool, "planning.projects").await;
-
-        let error = migrate_as_one(&next_release(&[CHANGE_OF_SCHEMA_AND_DATA, second]), &pool)
-            .await
-            .expect_err("second migration must fail");
-
-        assert!(!table_exists(&pool, "public.added").await);
-        assert_eq!(rows_of(&pool, "planning.projects").await, project_before);
-        assert_eq!(history(&pool).await, history_before);
-        connect_and_migrate(pool.connect_options().as_ref().clone())
-            .await
-            .expect("release that ran before must start again");
-        error
-    }
-
-    #[tokio::test]
-    async fn failed_migration_takes_back_the_whole_update() {
-        let error = failure_that_changes_nothing("SELECT 'text'::bigint").await;
-        assert_eq!(error.exit_status(), 65, "{error}");
-    }
-
-    #[tokio::test]
-    async fn lost_connection_takes_back_the_whole_update() {
-        let error =
-            failure_that_changes_nothing("SELECT pg_terminate_backend(pg_backend_pid())").await;
-        assert_eq!(error.exit_status(), 75, "{error}");
-    }
-
-    #[tokio::test]
-    async fn connection_lost_during_the_commit_is_no_failed_migration() {
-        let error = failure_that_changes_nothing("CREATE FUNCTION public.end_session() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_terminate_backend(pg_backend_pid()); RETURN NULL; END'; CREATE TABLE public.checked (id BIGINT); CREATE CONSTRAINT TRIGGER at_commit AFTER INSERT ON public.checked DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.end_session(); INSERT INTO public.checked VALUES (1);").await;
-        assert!(
-            matches!(error, StartupError::UnconfirmedCommit(_)),
-            "{error}"
-        );
-        assert_eq!(error.exit_status(), 75, "{error}");
-    }
-
-    #[tokio::test]
-    async fn commit_that_the_database_refuses_is_a_failed_migration() {
-        let (error, records) = logged_while(failure_that_changes_nothing("CREATE TABLE public.checked (id BIGINT UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO public.checked VALUES (1), (1);")).await;
-        assert!(matches!(error, StartupError::Migration(_)), "{error}");
-        assert_eq!(error.exit_status(), 65, "{error}");
-        let warnings: Vec<_> = records
-            .iter()
-            .filter(|record| {
-                record["target"] == "sqlx::postgres::notice" && record["level"] == "WARN"
-            })
-            .collect();
-        assert!(warnings.is_empty(), "{warnings:?}");
-    }
-
-    #[tokio::test]
-    async fn commit_refused_with_a_temporary_error_is_a_failed_migration() {
-        for code in ["53100", "57014", "57P01"] {
-            let second = format!(
-                "CREATE FUNCTION public.refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION USING ERRCODE = '{code}'; END $$; CREATE TABLE public.checked (id BIGINT); CREATE CONSTRAINT TRIGGER at_commit AFTER INSERT ON public.checked DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.refuse(); INSERT INTO public.checked VALUES (1);"
-            );
-            let error = failure_that_changes_nothing(second.leak()).await;
-            assert!(matches!(error, StartupError::Migration(_)), "{error}");
-            assert_eq!(error.exit_status(), 75, "{error}");
-        }
-    }
-
-    #[tokio::test]
-    async fn failed_migration_leaves_an_empty_database_empty() {
-        let database = empty_database().await;
-        let pool = open_pool(database.options()).await.unwrap();
-        migrate_as_one(
-            &next_release(&[CHANGE_OF_SCHEMA_AND_DATA, "SELECT 'text'::bigint"]),
-            &pool,
-        )
-        .await
-        .expect_err("last migration must fail");
-        assert!(!table_exists(&pool, MIGRATIONS_TABLE).await);
-        assert!(!table_exists(&pool, "public.added").await);
-        assert!(!table_exists(&pool, "planning.projects").await);
-    }
-
-    #[tokio::test]
-    async fn two_starts_at_the_same_time_apply_each_migration_once() {
-        let database = empty_database().await;
-        let pool = open_pool(database.options()).await.unwrap();
-        let mut holder = pool.acquire().await.unwrap();
-        holder.lock().await.unwrap();
-        let (first, second, ()) = tokio::join!(
-            connect_and_migrate(database.options()),
-            connect_and_migrate(database.options()),
-            async {
-                until_requests_wait(&pool, 2).await;
-                holder.unlock().await.unwrap();
-            }
-        );
-        first.unwrap();
-        second.unwrap();
-        assert_eq!(history(&pool).await.len(), MIGRATOR.iter().count());
-    }
-
     fn entries_about_a_wait(records: &[serde_json::Value]) -> usize {
         records
             .iter()
@@ -963,78 +811,6 @@ mod integration {
         assert_eq!(entries_about_a_wait(&records), 0, "{records:?}");
     }
 
-    #[tokio::test]
-    async fn gathering_created_before_its_changes_were_counted() {
-        let database = empty_database().await;
-        let options = database.options();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(2, &older).await.unwrap();
-        sqlx::query("INSERT INTO public.gatherings (title, location, first_day, last_day, created_at) VALUES ('Rehearsal weekend', 'Drübeck Abbey', '2027-03-12', '2027-03-14', '2027-01-10T09:00:00.123456Z')")
-            .execute(&older)
-            .await
-            .unwrap();
-        older.close().await;
-
-        let pool = connect_and_migrate(options).await.unwrap();
-        let (version, unchanged): (i32, bool) =
-            sqlx::query_as("SELECT version, changed_at = created_at FROM planning.gatherings")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!((version, unchanged), (0, true));
-    }
-
-    #[tokio::test]
-    async fn stored_locations_become_one_place_each() {
-        let database = empty_database().await;
-        let options = database.options();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(6, &older).await.unwrap();
-        sqlx::query("INSERT INTO public.gatherings (title, location, first_day, last_day) VALUES ('Rehearsal weekend', 'Köln / Düsseldorf', '2027-03-12', '2027-03-14'), ('Concert', 'Music academy, Springfield', '2027-04-02', '2027-04-02')")
-            .execute(&older)
-            .await
-            .unwrap();
-        older.close().await;
-
-        let pool = connect_and_migrate(options).await.unwrap();
-        let places: Vec<Vec<String>> =
-            sqlx::query_scalar("SELECT places FROM planning.gatherings ORDER BY id")
-                .fetch_all(&pool)
-                .await
-                .unwrap();
-        assert_eq!(
-            places,
-            [
-                vec!["Köln / Düsseldorf"],
-                vec!["Music academy, Springfield"]
-            ]
-        );
-    }
-
-    /// Migrates a new database to the version before the line-ups, runs the statements of the given seed and connects, which applies every later migration.
-    async fn migrated_from_version_12(seed: &[&str]) -> (TestDatabase, PgPool) {
-        let database = empty_database().await;
-        let options = database.options();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(12, &older).await.unwrap();
-        sqlx::raw_sql(sqlx::AssertSqlSafe(seed.join("\n")))
-            .execute(&older)
-            .await
-            .unwrap();
-        older.close().await;
-        let pool = connect_and_migrate(options).await.unwrap();
-        (database, pool)
-    }
-
     /// Each invitation as gathering title, first name of the member and whether the member is notified.
     async fn invitations(pool: &PgPool) -> Vec<(String, String, bool)> {
         sqlx::query_as("SELECT gatherings.title, members.first_name, invitations.notified FROM participation.invitations JOIN planning.gatherings ON gatherings.id = invitations.gathering_id JOIN roster.members ON members.id = invitations.member_id ORDER BY gatherings.title, members.first_name")
@@ -1043,92 +819,7 @@ mod integration {
             .unwrap()
     }
 
-    async fn line_ups(pool: &PgPool) -> Vec<(String, String)> {
-        sqlx::query_as("SELECT projects.name, members.first_name FROM participation.line_ups JOIN planning.projects ON projects.id = line_ups.project_id JOIN roster.members ON members.id = line_ups.member_id ORDER BY projects.name, members.first_name")
-            .fetch_all(pool)
-            .await
-            .unwrap()
-    }
-
-    fn entry(title: &str, name: &str, notified: bool) -> (String, String, bool) {
-        (title.to_owned(), name.to_owned(), notified)
-    }
-
-    fn member_of(project: &str, name: &str) -> (String, String) {
-        (project.to_owned(), name.to_owned())
-    }
-
     const MEMBERS: &str = "INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de', true), ('Ben', 'Adler', 'ben@example.org', 'de', true), ('Erik', 'Berg', 'erik@example.org', 'de', false), ('Dora', 'Ohne', 'dora@example.org', 'de', true);";
-
-    #[tokio::test]
-    async fn existing_invitations_fill_the_line_ups() {
-        let (_database, pool) = migrated_from_version_12(&[
-            &MEMBERS.replace("roster.", "public."),
-            "INSERT INTO public.projects (name) VALUES ('Weihnachtsoratorium');",
-            "INSERT INTO public.gatherings (title, places, first_day, last_day, cancelled_at) VALUES ('Past', ARRAY['Wernigerode'], CURRENT_DATE - 10, CURRENT_DATE - 8, NULL), ('Upcoming', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL), ('Cancelled', ARRAY['Wernigerode'], CURRENT_DATE + 7, CURRENT_DATE + 8, now()), ('Running', ARRAY['Wernigerode'], CURRENT_DATE - 1, CURRENT_DATE, NULL), ('Yesterday', ARRAY['Wernigerode'], CURRENT_DATE - 2, CURRENT_DATE - 1, NULL), ('Elsewhere', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL);",
-            "INSERT INTO public.gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM public.gatherings, public.projects WHERE gatherings.title <> 'Elsewhere';",
-            "INSERT INTO public.invitations (gathering_id, member_id, secret_hash) SELECT gatherings.id, members.id, members.mail::bytea FROM public.gatherings, public.members WHERE gatherings.title = 'Past' AND members.first_name IN ('Clara', 'Ben', 'Erik');",
-            "INSERT INTO public.invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM public.gatherings, public.members WHERE gatherings.title = 'Elsewhere' AND members.first_name = 'Dora';",
-            "INSERT INTO public.responses (invitation_id, status, changed_by) SELECT invitations.id, 'accepted', 'member' FROM public.invitations JOIN public.members ON members.id = invitations.member_id WHERE members.first_name = 'Clara';",
-        ])
-        .await;
-        assert_eq!(
-            line_ups(&pool).await,
-            vec![
-                member_of("Weihnachtsoratorium", "Ben"),
-                member_of("Weihnachtsoratorium", "Clara"),
-                member_of("Weihnachtsoratorium", "Erik"),
-            ]
-        );
-        assert_eq!(
-            invitations(&pool).await,
-            vec![
-                entry("Elsewhere", "Dora", true),
-                entry("Past", "Ben", true),
-                entry("Past", "Clara", true),
-                entry("Past", "Erik", true),
-                entry("Running", "Ben", false),
-                entry("Running", "Clara", false),
-                entry("Upcoming", "Ben", false),
-                entry("Upcoming", "Clara", false),
-                entry("Yesterday", "Ben", false),
-                entry("Yesterday", "Clara", false),
-            ]
-        );
-        let accepted: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM participation.responses WHERE status = 'accepted'",
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert_eq!(accepted, 1);
-    }
-
-    #[tokio::test]
-    async fn gathering_in_two_projects_fills_both_line_ups() {
-        let (_database, pool) = migrated_from_version_12(&[
-            &MEMBERS.replace("roster.", "public."),
-            "INSERT INTO public.projects (name) VALUES ('Weihnachtsoratorium'), ('Passion');",
-            "INSERT INTO public.gatherings (title, places, first_day, last_day) VALUES ('Shared', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6), ('Passion only', ARRAY['Wernigerode'], CURRENT_DATE + 9, CURRENT_DATE + 9);",
-            "INSERT INTO public.gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM public.gatherings, public.projects WHERE gatherings.title = 'Shared' OR projects.name = 'Passion';",
-            "INSERT INTO public.invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM public.gatherings, public.members WHERE gatherings.title = 'Shared' AND members.first_name = 'Clara';",
-        ])
-        .await;
-        assert_eq!(
-            line_ups(&pool).await,
-            vec![
-                member_of("Passion", "Clara"),
-                member_of("Weihnachtsoratorium", "Clara"),
-            ]
-        );
-        assert_eq!(
-            invitations(&pool).await,
-            vec![
-                entry("Passion only", "Clara", false),
-                entry("Shared", "Clara", true),
-            ]
-        );
-    }
 
     #[tokio::test]
     async fn taken_out_names_how_the_member_left() {
@@ -1278,309 +969,6 @@ mod integration {
         assert_eq!(named().await, 1);
     }
 
-    async fn oldest_version_in(pool: &PgPool) -> Option<i64> {
-        stored_oldest_version(&mut pool.acquire().await.unwrap())
-            .await
-            .unwrap()
-    }
-
-    #[tokio::test]
-    async fn each_new_migration_decides_which_releases_still_run() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        assert_eq!(
-            (latest_supported_version(), oldest_version_in(&pool).await),
-            (27, Some(27)),
-            "decide whether the new migration ends the support of older releases, then change the expected pair of the newest migration and the oldest schema version, see CONTRIBUTING.md#migrations"
-        );
-    }
-
-    async fn start_that_waited_for(newer_release: &Migrator) -> Result<PgPool, StartupError> {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        let mut newer_instance = pool.acquire().await.unwrap();
-        newer_instance.lock().await.unwrap();
-        let (outcome, ()) = tokio::join!(
-            connect_and_migrate(pool.connect_options().as_ref().clone()),
-            async {
-                until_requests_wait(&pool, 1).await;
-                run_in_one_transaction(newer_release, &mut newer_instance)
-                    .await
-                    .unwrap();
-                newer_instance.unlock().await.unwrap();
-            }
-        );
-        outcome
-    }
-
-    #[tokio::test]
-    async fn older_release_that_waited_for_a_newer_one_starts() {
-        start_that_waited_for(&next_release(&[CHANGE_OF_SCHEMA_AND_DATA]))
-            .await
-            .unwrap();
-    }
-
-    #[tokio::test]
-    async fn older_release_that_waited_for_the_end_of_its_support_names_both_versions() {
-        let newer = latest_supported_version() + 1;
-        let error = start_that_waited_for(&next_release(&[end_support_below(newer)]))
-            .await
-            .expect_err("start must be refused");
-        assert!(
-            matches!(
-                error,
-                StartupError::SchemaTooNew { oldest, supported } if oldest == newer && supported == newer - 1
-            ),
-            "{error}"
-        );
-    }
-
-    fn warnings_about_a_newer_schema(records: &[serde_json::Value]) -> Vec<(i64, i64)> {
-        records
-            .iter()
-            .filter(|record| {
-                record["level"] == "WARN"
-                    && record["fields"]["message"]
-                        == "a newer release has migrated the database, and this release runs on its schema"
-            })
-            .map(|record| {
-                (
-                    record["fields"]["newest"].as_i64().unwrap(),
-                    record["fields"]["supported"].as_i64().unwrap(),
-                )
-            })
-            .collect()
-    }
-
-    #[tokio::test]
-    async fn start_after_a_downgrade() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        let added = [CHANGE_OF_SCHEMA_AND_DATA, "SELECT 1"];
-        update_to_next_release(&pool, &added).await;
-        let history_before = history(&pool).await;
-        let supported = latest_supported_version();
-
-        let options = pool.connect_options().as_ref().clone();
-        let (outcome, records) = logged_while(connect_and_migrate(options)).await;
-        outcome.unwrap();
-        assert_eq!(
-            warnings_about_a_newer_schema(&records),
-            [(supported + 2, supported)]
-        );
-        assert_eq!(history(&pool).await, history_before);
-
-        update_to_next_release(&pool, &added).await;
-        assert_eq!(history(&pool).await, history_before);
-    }
-
-    #[tokio::test]
-    async fn start_on_the_schema_of_its_own_release_logs_no_warning() {
-        let database = fresh_database().await;
-        let options = database.pool().connect_options().as_ref().clone();
-        let (outcome, records) = logged_while(connect_and_migrate(options)).await;
-        outcome.unwrap();
-        assert_eq!(warnings_about_a_newer_schema(&records), []);
-    }
-
-    #[tokio::test]
-    async fn start_after_a_downgrade_below_the_oldest_version() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        let oldest = update_that_ends_the_support(&pool).await;
-        let history_before = history(&pool).await;
-
-        let options = pool.connect_options().as_ref().clone();
-        for error in refusals_of_start_and_check(options).await {
-            assert_eq!(error.exit_status(), 65, "{error}");
-            let versions = format!(
-                "releases that support version {oldest} or newer, but this release supports versions up to {}.",
-                latest_supported_version()
-            );
-            assert!(error.to_string().contains(&versions), "{error}");
-        }
-        assert_eq!(history(&pool).await, history_before);
-        assert_eq!(oldest_version_in(&pool).await, Some(oldest));
-    }
-
-    #[tokio::test]
-    async fn release_at_the_oldest_version_still_starts() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        let expand = "SELECT 1";
-        let contract = end_support_below(latest_supported_version() + 1);
-        update_to_next_release(&pool, &[expand, contract]).await;
-
-        migrate_as_one(&next_release(&[expand]), &pool)
-            .await
-            .unwrap();
-        connect_and_migrate(pool.connect_options().as_ref().clone())
-            .await
-            .expect_err("release before the expand migration must be refused");
-    }
-
-    #[tokio::test]
-    async fn newer_schema_without_an_oldest_version_is_refused() {
-        for loss in [
-            "DELETE FROM configuration.schema_compatibility",
-            "DROP TABLE configuration.schema_compatibility",
-        ] {
-            let database = fresh_database().await;
-            let pool = database.pool();
-            update_to_next_release(&pool, &["SELECT 1", loss]).await;
-            let history_before = history(&pool).await;
-            let options = pool.connect_options().as_ref().clone();
-            for error in refusals_of_start_and_check(options).await {
-                assert!(
-                    matches!(
-                        error,
-                        StartupError::SchemaTooNew { oldest, .. } if oldest == latest_supported_version() + 2
-                    ),
-                    "{loss}: {error}"
-                );
-            }
-            assert_eq!(history(&pool).await, history_before);
-        }
-    }
-
-    #[tokio::test]
-    async fn unfinished_migration_of_a_newer_release_is_refused() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        update_to_next_release(&pool, &["SELECT 1"]).await;
-        let newer = latest_supported_version() + 1;
-        sqlx::query("UPDATE _sqlx_migrations SET success = false WHERE version = $1")
-            .bind(newer)
-            .execute(&pool)
-            .await
-            .unwrap();
-        let history_before = history(&pool).await;
-        let options = pool.connect_options().as_ref().clone();
-        for error in refusals_of_start_and_check(options).await {
-            assert!(
-                matches!(
-                    error,
-                    StartupError::SchemaCheck(MigrateError::Dirty(version)) if version == newer
-                ),
-                "{error}"
-            );
-            assert_eq!(error.exit_status(), 65, "{error}");
-        }
-        assert_eq!(history(&pool).await, history_before);
-    }
-
-    #[tokio::test]
-    async fn changed_migration_is_refused_on_a_newer_schema_too() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        update_to_next_release(&pool, &["SELECT 1"]).await;
-        sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = 3")
-            .execute(&pool)
-            .await
-            .unwrap();
-        let options = pool.connect_options().as_ref().clone();
-        for error in refusals_of_start_and_check(options).await {
-            assert!(
-                matches!(
-                    error,
-                    StartupError::SchemaCheck(MigrateError::VersionMismatch(3))
-                ),
-                "{error}"
-            );
-        }
-    }
-
-    async fn start_refusal_with_a_pending_migration_after(change: &'static str) -> StartupError {
-        let database = database_one_migration_behind().await;
-        let pool = PgPoolOptions::new()
-            .connect_with(database.options())
-            .await
-            .unwrap();
-        sqlx::query(change).execute(&pool).await.unwrap();
-        let history_before = history(&pool).await;
-
-        let error = connect_and_migrate(database.options())
-            .await
-            .expect_err("start must be refused");
-        assert_eq!(history(&pool).await, history_before, "{error}");
-        error
-    }
-
-    #[tokio::test]
-    async fn start_after_an_applied_migration_changed() {
-        let error = start_refusal_with_a_pending_migration_after(
-            "UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = 1",
-        )
-        .await;
-        assert!(
-            matches!(
-                error,
-                StartupError::SchemaCheck(MigrateError::VersionMismatch(_))
-            ),
-            "{error}"
-        );
-        assert!(
-            error
-                .to_string()
-                .starts_with("the check of the database schema failed: migration 1 "),
-            "{error}"
-        );
-        assert_eq!(error.exit_status(), 65);
-    }
-
-    #[tokio::test]
-    async fn start_after_an_unknown_migration_applies_the_pending_one() {
-        let database = database_one_migration_behind().await;
-        let older = open_pool(database.options()).await.unwrap();
-        sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (0, 'from another build', true, '\\x00', 0)")
-            .execute(&older)
-            .await
-            .unwrap();
-
-        let pool = connect_and_migrate(database.options()).await.unwrap();
-        assert_eq!(
-            applied_version(&mut pool.acquire().await.unwrap())
-                .await
-                .unwrap(),
-            Some(latest_supported_version())
-        );
-    }
-
-    #[tokio::test]
-    async fn start_after_an_unfinished_migration_does_not_claim_a_failed_migration() {
-        let error = start_refusal_with_a_pending_migration_after(
-            "UPDATE _sqlx_migrations SET success = false WHERE version = 3",
-        )
-        .await;
-        assert!(
-            matches!(error, StartupError::SchemaCheck(MigrateError::Dirty(3))),
-            "{error}"
-        );
-        assert!(
-            error
-                .to_string()
-                .starts_with("the check of the database schema failed: migration 3 "),
-            "{error}"
-        );
-        assert_eq!(error.exit_status(), 65);
-    }
-
-    #[tokio::test]
-    async fn start_that_cannot_read_the_history_does_not_claim_a_failed_migration() {
-        let error = start_refusal_with_a_pending_migration_after(
-            "ALTER TABLE _sqlx_migrations DROP COLUMN checksum",
-        )
-        .await;
-        let text = error.to_string();
-        assert!(
-            text.starts_with("the check of the database schema failed: "),
-            "{text}"
-        );
-        assert!(text.contains("checksum"), "{text}");
-        assert!(!text.contains("while executing migrations"), "{text}");
-        assert_eq!(error.exit_status(), 65);
-    }
-
     async fn refusals_of_start_and_check(options: PgConnectOptions) -> [StartupError; 2] {
         [
             connect_and_migrate(options.clone())
@@ -1658,28 +1046,6 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn lock_timeout_is_no_failed_migration() {
-        let database = empty_database().await;
-        let pool = open_pool(database.options()).await.unwrap();
-        let mut other_instance = pool.acquire().await.unwrap();
-        other_instance.lock().await.unwrap();
-
-        let error = connect_and_migrate(database.options().options([("lock_timeout", "100ms")]))
-            .await
-            .expect_err("start must give up the wait");
-        let text = error.to_string();
-        assert!(
-            text.starts_with(
-                "the lock for migrations could not be taken and no migration ran: error returned from database: "
-            ),
-            "{text}"
-        );
-        assert!(text.contains("lock timeout"), "{text}");
-        assert_eq!(error.exit_status(), 1, "{text}");
-        assert!(!table_exists(&pool, MIGRATIONS_TABLE).await);
-    }
-
-    #[tokio::test]
     async fn session_that_ends_during_the_wait_for_the_lock_is_no_failed_migration() {
         let database = empty_database().await;
         let pool = open_pool(database.options()).await.unwrap();
@@ -1700,95 +1066,6 @@ mod integration {
             "{text}"
         );
         assert_eq!(error.exit_status(), 75, "{text}");
-    }
-
-    #[tokio::test]
-    async fn start_that_waited_for_another_build_does_not_claim_a_failed_migration() {
-        let database = database_one_migration_behind().await;
-        let pool = open_pool(database.options()).await.unwrap();
-        let newest = latest_supported_version();
-        let mut other_build = pool.acquire().await.unwrap();
-        other_build.lock().await.unwrap();
-        let (outcome, ()) = tokio::join!(connect_and_migrate(database.options()), async {
-            until_requests_wait(&pool, 1).await;
-            sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES ($1, 'from another build', true, '\\x00', 0)")
-                .bind(newest)
-                .execute(&pool)
-                .await
-                .unwrap();
-            other_build.unlock().await.unwrap();
-        });
-        let error = outcome.expect_err("start must be refused");
-        assert!(
-            matches!(
-                error,
-                StartupError::SchemaCheck(MigrateError::VersionMismatch(version)) if version == newest
-            ),
-            "{error}"
-        );
-    }
-
-    #[tokio::test]
-    async fn start_after_a_reversible_migration_ignores_the_checksum_of_its_way_back() {
-        let database = fresh_database().await;
-        let way_back = Migration::new(
-            latest_supported_version(),
-            "way back".into(),
-            MigrationType::ReversibleDown,
-            sqlx::SqlStr::from_static("SELECT 1"),
-            false,
-        );
-        let migrator =
-            Migrator::with_migrations(MIGRATOR.iter().cloned().chain([way_back]).collect());
-        migrate_as_one(&migrator, &database.pool()).await.unwrap();
-    }
-
-    #[tokio::test]
-    async fn start_ignores_the_history_of_another_application_in_a_later_schema() {
-        let database = empty_database().await;
-        let other = PgPoolOptions::new()
-            .connect_with(database.options())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(1, &other).await.unwrap();
-        sqlx::raw_sql("UPDATE _sqlx_migrations SET checksum = '\\x00'; CREATE SCHEMA app")
-            .execute(&other)
-            .await
-            .unwrap();
-
-        let options = database.options().options([("search_path", "app,public")]);
-        let pool = connect_and_migrate(options).await.unwrap();
-        assert_eq!(
-            count_of(&pool, "SELECT max(version) FROM app._sqlx_migrations").await,
-            latest_supported_version()
-        );
-        assert_eq!(
-            count_of(&other, "SELECT max(version) FROM public._sqlx_migrations").await,
-            1
-        );
-    }
-
-    #[tokio::test]
-    async fn start_names_a_migration_that_fails_as_a_failed_migration() {
-        let database = empty_database().await;
-        let pool = PgPoolOptions::new()
-            .connect_with(database.options())
-            .await
-            .unwrap();
-        sqlx::query("CREATE TABLE public.mail_outbox (id bigint)")
-            .execute(&pool)
-            .await
-            .unwrap();
-
-        let error = connect_and_migrate(database.options())
-            .await
-            .expect_err("start must fail");
-        assert!(matches!(error, StartupError::Migration(_)), "{error}");
-        assert!(
-            error.to_string().starts_with("a migration failed: "),
-            "{error}"
-        );
-        assert_eq!(error.exit_status(), 65);
     }
 
     async fn refusal_after(change: &'static str) -> StartupError {
@@ -1881,207 +1158,6 @@ mod integration {
         assert_eq!(error.exit_status(), 1, "{error}");
     }
 
-    async fn count_of(pool: &PgPool, statement: &str) -> i64 {
-        sqlx::query_scalar(sqlx::AssertSqlSafe(statement.to_owned()))
-            .fetch_one(pool)
-            .await
-            .unwrap()
-    }
-
-    #[tokio::test]
-    async fn roster_moves_into_its_schema_and_the_role_into_a_table_of_its_own() {
-        let database = empty_database().await;
-        let options = database.options();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(17, &older).await.unwrap();
-        sqlx::raw_sql(sqlx::AssertSqlSafe(
-            [
-                "INSERT INTO public.members (first_name, last_name, mail, language, active, organizer) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de', true, true), ('Erik', 'Berg', 'erik@example.org', 'de', false, true);",
-                "INSERT INTO public.sections (name, position) VALUES ('Alto', 1);",
-                "UPDATE public.members SET section_id = (SELECT id FROM public.sections) WHERE first_name = 'Clara';",
-                "INSERT INTO public.projects (name) VALUES ('Passion');",
-                "INSERT INTO public.gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6);",
-                "INSERT INTO public.sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x01', now() FROM public.members WHERE first_name = 'Clara';",
-                "INSERT INTO public.sessions (member_id, secret_hash, expires_at) SELECT id, '\\x02', now() FROM public.members WHERE first_name = 'Clara';",
-                "INSERT INTO public.invitations (gathering_id, member_id, notified) SELECT gatherings.id, members.id, false FROM public.gatherings, public.members WHERE members.first_name = 'Clara';",
-                "INSERT INTO public.line_ups (project_id, member_id) SELECT projects.id, members.id FROM public.projects, public.members WHERE members.first_name = 'Clara';",
-                "INSERT INTO public.project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM public.projects, public.members WHERE members.first_name = 'Clara';",
-                "INSERT INTO public.mail_outbox (recipient, member_id, subject, text_body, html_body) SELECT mail, id, 's', 't', 'h' FROM public.members WHERE first_name = 'Clara';",
-            ]
-            .join("\n"),
-        ))
-        .execute(&older)
-        .await
-        .unwrap();
-        older.close().await;
-
-        let pool = connect_and_migrate(options).await.unwrap();
-        let members: Vec<(String, bool, bool)> = sqlx::query_as(
-            "SELECT first_name, active, section_id IS NOT NULL FROM roster.members ORDER BY id",
-        )
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-        assert_eq!(
-            members,
-            [
-                ("Clara".to_owned(), true, true),
-                ("Erik".to_owned(), false, false)
-            ]
-        );
-        let organizers: Vec<String> = sqlx::query_scalar(
-            "SELECT members.first_name FROM access.organizers JOIN roster.members ON members.id = organizers.member_id",
-        )
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-        assert_eq!(organizers, ["Clara"]);
-        for table in [
-            "access.sign_in_links",
-            "access.sessions",
-            "participation.invitations",
-            "participation.line_ups",
-            "participation.project_links",
-            "delivery.messages",
-        ] {
-            assert_eq!(
-                count_of(&pool, &format!("SELECT count(*) FROM {table}")).await,
-                1,
-                "{table}"
-            );
-        }
-        assert_eq!(
-            count_of(&pool, "SELECT count(*) FROM roster.members").await,
-            2
-        );
-        assert_eq!(
-            count_of(&pool, "SELECT count(*) FROM roster.sections").await,
-            1
-        );
-    }
-
-    #[tokio::test]
-    async fn access_moves_into_its_schema_with_its_rows_and_foreign_keys() {
-        let database = empty_database().await;
-        let options = database.options();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(18, &older).await.unwrap();
-        sqlx::raw_sql(
-            "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de'); INSERT INTO public.organizers (member_id) SELECT id FROM roster.members; INSERT INTO public.sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x01', now() FROM roster.members; INSERT INTO public.sessions (member_id, secret_hash, expires_at) SELECT id, '\\x02', now() FROM roster.members;",
-        )
-        .execute(&older)
-        .await
-        .unwrap();
-        older.close().await;
-
-        let pool = connect_and_migrate(options).await.unwrap();
-        for table in ["organizers", "sign_in_links", "sessions"] {
-            let rows = format!("SELECT count(*) FROM access.{table}");
-            assert_eq!(count_of(&pool, &rows).await, 1, "{table}");
-            let foreign_keys = format!(
-                "SELECT count(*) FROM pg_constraint WHERE conrelid = 'access.{table}'::regclass AND confrelid = 'roster.members'::regclass AND confdeltype = 'a'"
-            );
-            assert_eq!(count_of(&pool, &foreign_keys).await, 1, "{table}");
-        }
-        let without_instant = sqlx::query("INSERT INTO access.sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x03', now() FROM roster.members")
-            .execute(&pool)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            without_instant
-                .as_database_error()
-                .and_then(sqlx::error::DatabaseError::code)
-                .as_deref(),
-            Some("23502")
-        );
-    }
-
-    const MESSAGES_WITH_OLD_COLUMNS: &str = "(SELECT id, recipient, subject, text_body, html_body, attempts, next_attempt_at, sent_at, failed_at, created_at, calendar, member_id, substring(reference FROM '^invitation/(.*)$')::bigint AS invitation_id, substring(reference FROM '^project/(.*)$')::bigint AS project_id FROM delivery.messages)";
-
-    #[tokio::test]
-    async fn planning_moves_into_its_schema_and_other_contexts_lose_their_cascades() {
-        let database = empty_database().await;
-        let options = database.options();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(19, &older).await.unwrap();
-        let tables = [
-            ("public.gatherings", "planning.gatherings"),
-            ("public.projects", "planning.projects"),
-            ("public.gathering_projects", "planning.gathering_projects"),
-            ("public.invitations", "participation.invitations"),
-            ("public.responses", "participation.responses"),
-            ("public.line_ups", "participation.line_ups"),
-            ("public.project_links", "participation.project_links"),
-            ("public.asked_declines", "participation.asked_declines"),
-            (
-                "public.project_mail_gatherings",
-                "participation.project_mail_gatherings",
-            ),
-            (
-                "public.project_link_old_links",
-                "participation.project_link_old_links",
-            ),
-            ("public.mail_outbox", MESSAGES_WITH_OLD_COLUMNS),
-        ];
-        sqlx::raw_sql(sqlx::AssertSqlSafe(
-            [
-                "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de');",
-                "INSERT INTO public.projects (name, description) VALUES ('Passion', 'Bach');",
-                "INSERT INTO public.gatherings (title, places, description, first_day, last_day, response_deadline_days, version, changed_at, cancelled_at) VALUES ('Probe', ARRAY['Köln', 'Bonn'], 'Einsingen', '2027-03-12', '2027-03-14', 7, 3, '2027-01-02', '2027-01-02');",
-                "INSERT INTO public.gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM public.gatherings, public.projects;",
-                "INSERT INTO public.invitations (gathering_id, member_id, notified) SELECT gatherings.id, members.id, true FROM public.gatherings, public.members;",
-                "INSERT INTO public.responses (invitation_id, status, changed_by) SELECT id, 'accepted', 'member' FROM public.invitations;",
-                "INSERT INTO public.line_ups (project_id, member_id) SELECT projects.id, members.id FROM public.projects, public.members;",
-                "INSERT INTO public.project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM public.projects, public.members;",
-                "INSERT INTO public.asked_declines (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM public.project_links, public.gatherings;",
-                "INSERT INTO public.project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM public.project_links, public.gatherings;",
-                "INSERT INTO public.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, gatherings.id, 'old', 'link' FROM public.project_links, public.gatherings;",
-                "INSERT INTO public.mail_outbox (recipient, member_id, project_id, subject, text_body, html_body) SELECT 'clara@example.org', member_id, project_id, 's', 't', 'h' FROM public.project_links;",
-            ]
-            .join("\n"),
-        ))
-        .execute(&older)
-        .await
-        .unwrap();
-        let mut before = Vec::new();
-        for (old, _) in tables {
-            before.push(rows_of(&older, old).await);
-        }
-        older.close().await;
-
-        let pool = connect_and_migrate(options).await.unwrap();
-        for ((_, table), before) in tables.iter().zip(before) {
-            assert_eq!(rows_of(&pool, table).await, before, "{table}");
-        }
-        let foreign_keys: Vec<(String, String)> = sqlx::query_as(
-            "SELECT conrelid::regclass::text, confdeltype::text FROM pg_constraint WHERE confrelid IN ('planning.gatherings'::regclass, 'planning.projects'::regclass) ORDER BY 1, 2",
-        )
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-        let expected = [
-            ("participation.asked_declines", "a"),
-            ("participation.invitations", "a"),
-            ("participation.line_ups", "a"),
-            ("participation.project_link_old_links", "a"),
-            ("participation.project_links", "a"),
-            ("participation.project_mail_gatherings", "a"),
-            ("planning.gathering_projects", "c"),
-            ("planning.gathering_projects", "c"),
-        ]
-        .map(|(table, on_delete)| (table.to_owned(), on_delete.to_owned()));
-        assert_eq!(foreign_keys, expected);
-    }
-
     type Shown = (
         Option<i64>,
         Option<i64>,
@@ -2092,184 +1168,1115 @@ mod integration {
         bool,
     );
 
-    #[tokio::test]
-    async fn delivery_moves_into_its_schema_and_a_reference_holds_the_old_columns() {
-        let database = empty_database().await;
-        let options = database.options();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(21, &older).await.unwrap();
-        sqlx::raw_sql(
-            "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'new@example.org', 'de'); INSERT INTO public.mail_outbox (member_id, invitation_id, project_id, recipient, subject, text_body, html_body, calendar) SELECT id, 42, NULL::bigint, 'old@example.org', 'waiting', 't', 'h', 'c' FROM roster.members; INSERT INTO public.mail_outbox (member_id, invitation_id, attempts, sent_at) SELECT id, 42, 1, now() FROM roster.members; INSERT INTO public.mail_outbox (member_id, invitation_id, attempts, failed_at) SELECT id, 43, 8, now() FROM roster.members; INSERT INTO planning.projects (name) VALUES ('Passion'); INSERT INTO public.mail_outbox (member_id, project_id, sent_at) SELECT members.id, projects.id, now() FROM roster.members, planning.projects; INSERT INTO public.mail_outbox (recipient, subject, text_body, html_body) VALUES ('nobody@example.org', 'neither', 't', 'h');",
-        )
-        .execute(&older)
-        .await
-        .unwrap();
-        older.close().await;
+    mod own_schema {
+        use super::*;
 
-        let pool = connect_and_migrate(options).await.unwrap();
-        let project: i64 = sqlx::query_scalar("SELECT id FROM planning.projects")
+        #[tokio::test]
+        async fn start_against_an_empty_database() {
+            let database = empty_database().await;
+            let pool = connect_and_migrate(database.options()).await.unwrap();
+            assert!(table_exists(&pool, "participation.responses").await);
+            assert!(table_exists(&pool, "delivery.messages").await);
+        }
+
+        #[tokio::test]
+        async fn start_after_an_update() {
+            let database = empty_database().await;
+            let options = database.options();
+            let first = MIGRATOR
+                .iter()
+                .map(|migration| migration.version)
+                .min()
+                .unwrap();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(first, &older).await.unwrap();
+            assert!(!table_exists(&older, "public.responses").await);
+            older.close().await;
+
+            let pool = connect_and_migrate(options).await.unwrap();
+            assert!(table_exists(&pool, "participation.responses").await);
+            assert_eq!(
+                applied_version(&mut pool.acquire().await.unwrap())
+                    .await
+                    .unwrap(),
+                Some(latest_supported_version())
+            );
+        }
+
+        const CHANGE_OF_SCHEMA_AND_DATA: &str = "CREATE TABLE public.added (id BIGINT); UPDATE planning.projects SET name = 'changed by the update';";
+
+        async fn history(pool: &PgPool) -> Vec<String> {
+            sqlx::query_scalar(
+                "SELECT to_jsonb(stored)::text FROM _sqlx_migrations AS stored ORDER BY version",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap()
+        }
+
+        async fn failure_that_changes_nothing(second: &'static str) -> StartupError {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            sqlx::query("INSERT INTO planning.projects (name) VALUES ('Passion')")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let history_before = history(&pool).await;
+            let project_before = rows_of(&pool, "planning.projects").await;
+
+            let error = migrate_as_one(&next_release(&[CHANGE_OF_SCHEMA_AND_DATA, second]), &pool)
+                .await
+                .expect_err("second migration must fail");
+
+            assert!(!table_exists(&pool, "public.added").await);
+            assert_eq!(rows_of(&pool, "planning.projects").await, project_before);
+            assert_eq!(history(&pool).await, history_before);
+            connect_and_migrate(pool.connect_options().as_ref().clone())
+                .await
+                .expect("release that ran before must start again");
+            error
+        }
+
+        #[tokio::test]
+        async fn failed_migration_takes_back_the_whole_update() {
+            let error = failure_that_changes_nothing("SELECT 'text'::bigint").await;
+            assert_eq!(error.exit_status(), 65, "{error}");
+        }
+
+        #[tokio::test]
+        async fn lost_connection_takes_back_the_whole_update() {
+            let error =
+                failure_that_changes_nothing("SELECT pg_terminate_backend(pg_backend_pid())").await;
+            assert_eq!(error.exit_status(), 75, "{error}");
+        }
+
+        #[tokio::test]
+        async fn connection_lost_during_the_commit_is_no_failed_migration() {
+            let error = failure_that_changes_nothing("CREATE FUNCTION public.end_session() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_terminate_backend(pg_backend_pid()); RETURN NULL; END'; CREATE TABLE public.checked (id BIGINT); CREATE CONSTRAINT TRIGGER at_commit AFTER INSERT ON public.checked DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.end_session(); INSERT INTO public.checked VALUES (1);").await;
+            assert!(
+                matches!(error, StartupError::UnconfirmedCommit(_)),
+                "{error}"
+            );
+            assert_eq!(error.exit_status(), 75, "{error}");
+        }
+
+        #[tokio::test]
+        async fn commit_that_the_database_refuses_is_a_failed_migration() {
+            let (error, records) = logged_while(failure_that_changes_nothing("CREATE TABLE public.checked (id BIGINT UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO public.checked VALUES (1), (1);")).await;
+            assert!(matches!(error, StartupError::Migration(_)), "{error}");
+            assert_eq!(error.exit_status(), 65, "{error}");
+            let warnings: Vec<_> = records
+                .iter()
+                .filter(|record| {
+                    record["target"] == "sqlx::postgres::notice" && record["level"] == "WARN"
+                })
+                .collect();
+            assert!(warnings.is_empty(), "{warnings:?}");
+        }
+
+        #[tokio::test]
+        async fn commit_refused_with_a_temporary_error_is_a_failed_migration() {
+            for code in ["53100", "57014", "57P01"] {
+                let second = format!(
+                    "CREATE FUNCTION public.refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION USING ERRCODE = '{code}'; END $$; CREATE TABLE public.checked (id BIGINT); CREATE CONSTRAINT TRIGGER at_commit AFTER INSERT ON public.checked DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.refuse(); INSERT INTO public.checked VALUES (1);"
+                );
+                let error = failure_that_changes_nothing(second.leak()).await;
+                assert!(matches!(error, StartupError::Migration(_)), "{error}");
+                assert_eq!(error.exit_status(), 75, "{error}");
+            }
+        }
+
+        #[tokio::test]
+        async fn failed_migration_leaves_an_empty_database_empty() {
+            let database = empty_database().await;
+            let pool = open_pool(database.options()).await.unwrap();
+            migrate_as_one(
+                &next_release(&[CHANGE_OF_SCHEMA_AND_DATA, "SELECT 'text'::bigint"]),
+                &pool,
+            )
+            .await
+            .expect_err("last migration must fail");
+            assert!(!table_exists(&pool, MIGRATIONS_TABLE).await);
+            assert!(!table_exists(&pool, "public.added").await);
+            assert!(!table_exists(&pool, "planning.projects").await);
+        }
+
+        #[tokio::test]
+        async fn two_starts_at_the_same_time_apply_each_migration_once() {
+            let database = empty_database().await;
+            let pool = open_pool(database.options()).await.unwrap();
+            let mut holder = pool.acquire().await.unwrap();
+            holder.lock().await.unwrap();
+            let (first, second, ()) = tokio::join!(
+                connect_and_migrate(database.options()),
+                connect_and_migrate(database.options()),
+                async {
+                    until_requests_wait(&pool, 2).await;
+                    holder.unlock().await.unwrap();
+                }
+            );
+            first.unwrap();
+            second.unwrap();
+            assert_eq!(history(&pool).await.len(), MIGRATOR.iter().count());
+        }
+
+        #[tokio::test]
+        async fn gathering_created_before_its_changes_were_counted() {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(2, &older).await.unwrap();
+            sqlx::query("INSERT INTO public.gatherings (title, location, first_day, last_day, created_at) VALUES ('Rehearsal weekend', 'Drübeck Abbey', '2027-03-12', '2027-03-14', '2027-01-10T09:00:00.123456Z')")
+                .execute(&older)
+                .await
+                .unwrap();
+            older.close().await;
+
+            let pool = connect_and_migrate(options).await.unwrap();
+            let (version, unchanged): (i32, bool) =
+                sqlx::query_as("SELECT version, changed_at = created_at FROM planning.gatherings")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!((version, unchanged), (0, true));
+        }
+
+        #[tokio::test]
+        async fn stored_locations_become_one_place_each() {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(6, &older).await.unwrap();
+            sqlx::query("INSERT INTO public.gatherings (title, location, first_day, last_day) VALUES ('Rehearsal weekend', 'Köln / Düsseldorf', '2027-03-12', '2027-03-14'), ('Concert', 'Music academy, Springfield', '2027-04-02', '2027-04-02')")
+                .execute(&older)
+                .await
+                .unwrap();
+            older.close().await;
+
+            let pool = connect_and_migrate(options).await.unwrap();
+            let places: Vec<Vec<String>> =
+                sqlx::query_scalar("SELECT places FROM planning.gatherings ORDER BY id")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(
+                places,
+                [
+                    vec!["Köln / Düsseldorf"],
+                    vec!["Music academy, Springfield"]
+                ]
+            );
+        }
+
+        /// Migrates a new database to the version before the line-ups, runs the statements of the given seed and connects, which applies every later migration.
+        async fn migrated_from_version_12(seed: &[&str]) -> (TestDatabase, PgPool) {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(12, &older).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(seed.join("\n")))
+                .execute(&older)
+                .await
+                .unwrap();
+            older.close().await;
+            let pool = connect_and_migrate(options).await.unwrap();
+            (database, pool)
+        }
+
+        async fn line_ups(pool: &PgPool) -> Vec<(String, String)> {
+            sqlx::query_as("SELECT projects.name, members.first_name FROM participation.line_ups JOIN planning.projects ON projects.id = line_ups.project_id JOIN roster.members ON members.id = line_ups.member_id ORDER BY projects.name, members.first_name")
+                .fetch_all(pool)
+                .await
+                .unwrap()
+        }
+
+        fn entry(title: &str, name: &str, notified: bool) -> (String, String, bool) {
+            (title.to_owned(), name.to_owned(), notified)
+        }
+
+        fn member_of(project: &str, name: &str) -> (String, String) {
+            (project.to_owned(), name.to_owned())
+        }
+
+        #[tokio::test]
+        async fn existing_invitations_fill_the_line_ups() {
+            let (_database, pool) = migrated_from_version_12(&[
+                &MEMBERS.replace("roster.", "public."),
+                "INSERT INTO public.projects (name) VALUES ('Weihnachtsoratorium');",
+                "INSERT INTO public.gatherings (title, places, first_day, last_day, cancelled_at) VALUES ('Past', ARRAY['Wernigerode'], CURRENT_DATE - 10, CURRENT_DATE - 8, NULL), ('Upcoming', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL), ('Cancelled', ARRAY['Wernigerode'], CURRENT_DATE + 7, CURRENT_DATE + 8, now()), ('Running', ARRAY['Wernigerode'], CURRENT_DATE - 1, CURRENT_DATE, NULL), ('Yesterday', ARRAY['Wernigerode'], CURRENT_DATE - 2, CURRENT_DATE - 1, NULL), ('Elsewhere', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL);",
+                "INSERT INTO public.gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM public.gatherings, public.projects WHERE gatherings.title <> 'Elsewhere';",
+                "INSERT INTO public.invitations (gathering_id, member_id, secret_hash) SELECT gatherings.id, members.id, members.mail::bytea FROM public.gatherings, public.members WHERE gatherings.title = 'Past' AND members.first_name IN ('Clara', 'Ben', 'Erik');",
+                "INSERT INTO public.invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM public.gatherings, public.members WHERE gatherings.title = 'Elsewhere' AND members.first_name = 'Dora';",
+                "INSERT INTO public.responses (invitation_id, status, changed_by) SELECT invitations.id, 'accepted', 'member' FROM public.invitations JOIN public.members ON members.id = invitations.member_id WHERE members.first_name = 'Clara';",
+            ])
+            .await;
+            assert_eq!(
+                line_ups(&pool).await,
+                vec![
+                    member_of("Weihnachtsoratorium", "Ben"),
+                    member_of("Weihnachtsoratorium", "Clara"),
+                    member_of("Weihnachtsoratorium", "Erik"),
+                ]
+            );
+            assert_eq!(
+                invitations(&pool).await,
+                vec![
+                    entry("Elsewhere", "Dora", true),
+                    entry("Past", "Ben", true),
+                    entry("Past", "Clara", true),
+                    entry("Past", "Erik", true),
+                    entry("Running", "Ben", false),
+                    entry("Running", "Clara", false),
+                    entry("Upcoming", "Ben", false),
+                    entry("Upcoming", "Clara", false),
+                    entry("Yesterday", "Ben", false),
+                    entry("Yesterday", "Clara", false),
+                ]
+            );
+            let accepted: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM participation.responses WHERE status = 'accepted'",
+            )
             .fetch_one(&pool)
             .await
             .unwrap();
-        let shown: Vec<Shown> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT invitation_id, project_id, recipient, calendar, attempts, sent_at IS NOT NULL, failed_at IS NOT NULL FROM {MESSAGES_WITH_OLD_COLUMNS} AS messages ORDER BY id"
-        )))
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-        let text = |value: &str| Some(value.to_owned());
-        assert_eq!(
-            shown,
-            [
-                (
-                    Some(42),
-                    None,
-                    text("new@example.org"),
-                    text("c"),
-                    0,
-                    false,
-                    false
-                ),
-                (Some(42), None, None, None, 1, true, false),
-                (Some(43), None, None, None, 8, false, true),
-                (None, Some(project), None, None, 0, true, false),
-                (
-                    None,
-                    None,
-                    text("nobody@example.org"),
-                    None,
-                    0,
-                    false,
-                    false
-                ),
-            ]
-        );
-        let names: Vec<Option<String>> =
-            sqlx::query_scalar("SELECT recipient_name FROM delivery.messages ORDER BY id")
-                .fetch_all(&pool)
+            assert_eq!(accepted, 1);
+        }
+
+        #[tokio::test]
+        async fn gathering_in_two_projects_fills_both_line_ups() {
+            let (_database, pool) = migrated_from_version_12(&[
+                &MEMBERS.replace("roster.", "public."),
+                "INSERT INTO public.projects (name) VALUES ('Weihnachtsoratorium'), ('Passion');",
+                "INSERT INTO public.gatherings (title, places, first_day, last_day) VALUES ('Shared', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6), ('Passion only', ARRAY['Wernigerode'], CURRENT_DATE + 9, CURRENT_DATE + 9);",
+                "INSERT INTO public.gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM public.gatherings, public.projects WHERE gatherings.title = 'Shared' OR projects.name = 'Passion';",
+                "INSERT INTO public.invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM public.gatherings, public.members WHERE gatherings.title = 'Shared' AND members.first_name = 'Clara';",
+            ])
+            .await;
+            assert_eq!(
+                line_ups(&pool).await,
+                vec![
+                    member_of("Passion", "Clara"),
+                    member_of("Weihnachtsoratorium", "Clara"),
+                ]
+            );
+            assert_eq!(
+                invitations(&pool).await,
+                vec![
+                    entry("Passion only", "Clara", false),
+                    entry("Shared", "Clara", true),
+                ]
+            );
+        }
+
+        async fn oldest_version_in(pool: &PgPool) -> Option<i64> {
+            stored_oldest_version(&mut pool.acquire().await.unwrap())
+                .await
+                .unwrap()
+        }
+
+        #[tokio::test]
+        async fn each_new_migration_decides_which_releases_still_run() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            assert_eq!(
+                (latest_supported_version(), oldest_version_in(&pool).await),
+                (27, Some(27)),
+                "decide whether the new migration ends the support of older releases, then change the expected pair of the newest migration and the oldest schema version, see CONTRIBUTING.md#migrations"
+            );
+        }
+
+        async fn start_that_waited_for(newer_release: &Migrator) -> Result<PgPool, StartupError> {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let mut newer_instance = pool.acquire().await.unwrap();
+            newer_instance.lock().await.unwrap();
+            let (outcome, ()) = tokio::join!(
+                connect_and_migrate(pool.connect_options().as_ref().clone()),
+                async {
+                    until_requests_wait(&pool, 1).await;
+                    run_in_one_transaction(newer_release, &mut newer_instance)
+                        .await
+                        .unwrap();
+                    newer_instance.unlock().await.unwrap();
+                }
+            );
+            outcome
+        }
+
+        #[tokio::test]
+        async fn older_release_that_waited_for_a_newer_one_starts() {
+            start_that_waited_for(&next_release(&[CHANGE_OF_SCHEMA_AND_DATA]))
                 .await
                 .unwrap();
-        assert_eq!(names, [text("Clara Schumann"), None, None, None, None]);
-        assert_eq!(
-            count_of(&pool, "SELECT count(*) FROM pg_constraint WHERE conrelid = 'delivery.messages'::regclass AND contype = 'f' AND confrelid = 'roster.members'::regclass AND confdeltype = 'a'").await,
-            1
-        );
-    }
+        }
 
-    const TABLES_OF_PARTICIPATION: [&str; 7] = [
-        "invitations",
-        "responses",
-        "line_ups",
-        "project_links",
-        "asked_declines",
-        "project_mail_gatherings",
-        "project_link_old_links",
-    ];
+        #[tokio::test]
+        async fn older_release_that_waited_for_the_end_of_its_support_names_both_versions() {
+            let newer = latest_supported_version() + 1;
+            let error = start_that_waited_for(&next_release(&[end_support_below(newer)]))
+                .await
+                .expect_err("start must be refused");
+            assert!(
+                matches!(
+                    error,
+                    StartupError::SchemaTooNew { oldest, supported } if oldest == newer && supported == newer - 1
+                ),
+                "{error}"
+            );
+        }
 
-    #[tokio::test]
-    async fn participation_moves_into_its_schema_and_still_protects_what_it_names() {
-        let database = empty_database().await;
-        let options = database.options();
-        let older = PgPoolOptions::new()
-            .connect_with(options.clone())
+        fn warnings_about_a_newer_schema(records: &[serde_json::Value]) -> Vec<(i64, i64)> {
+            records
+                .iter()
+                .filter(|record| {
+                    record["level"] == "WARN"
+                        && record["fields"]["message"]
+                            == "a newer release has migrated the database, and this release runs on its schema"
+                })
+                .map(|record| {
+                    (
+                        record["fields"]["newest"].as_i64().unwrap(),
+                        record["fields"]["supported"].as_i64().unwrap(),
+                    )
+                })
+                .collect()
+        }
+
+        #[tokio::test]
+        async fn start_after_a_downgrade() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let added = [CHANGE_OF_SCHEMA_AND_DATA, "SELECT 1"];
+            update_to_next_release(&pool, &added).await;
+            let history_before = history(&pool).await;
+            let supported = latest_supported_version();
+
+            let options = pool.connect_options().as_ref().clone();
+            let (outcome, records) = logged_while(connect_and_migrate(options)).await;
+            outcome.unwrap();
+            assert_eq!(
+                warnings_about_a_newer_schema(&records),
+                [(supported + 2, supported)]
+            );
+            assert_eq!(history(&pool).await, history_before);
+
+            update_to_next_release(&pool, &added).await;
+            assert_eq!(history(&pool).await, history_before);
+        }
+
+        #[tokio::test]
+        async fn start_on_the_schema_of_its_own_release_logs_no_warning() {
+            let database = fresh_database().await;
+            let options = database.pool().connect_options().as_ref().clone();
+            let (outcome, records) = logged_while(connect_and_migrate(options)).await;
+            outcome.unwrap();
+            assert_eq!(warnings_about_a_newer_schema(&records), []);
+        }
+
+        #[tokio::test]
+        async fn start_after_a_downgrade_below_the_oldest_version() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let oldest = update_that_ends_the_support(&pool).await;
+            let history_before = history(&pool).await;
+
+            let options = pool.connect_options().as_ref().clone();
+            for error in refusals_of_start_and_check(options).await {
+                assert_eq!(error.exit_status(), 65, "{error}");
+                let versions = format!(
+                    "releases that support version {oldest} or newer, but this release supports versions up to {}.",
+                    latest_supported_version()
+                );
+                assert!(error.to_string().contains(&versions), "{error}");
+            }
+            assert_eq!(history(&pool).await, history_before);
+            assert_eq!(oldest_version_in(&pool).await, Some(oldest));
+        }
+
+        #[tokio::test]
+        async fn release_at_the_oldest_version_still_starts() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let expand = "SELECT 1";
+            let contract = end_support_below(latest_supported_version() + 1);
+            update_to_next_release(&pool, &[expand, contract]).await;
+
+            migrate_as_one(&next_release(&[expand]), &pool)
+                .await
+                .unwrap();
+            connect_and_migrate(pool.connect_options().as_ref().clone())
+                .await
+                .expect_err("release before the expand migration must be refused");
+        }
+
+        #[tokio::test]
+        async fn newer_schema_without_an_oldest_version_is_refused() {
+            for loss in [
+                "DELETE FROM configuration.schema_compatibility",
+                "DROP TABLE configuration.schema_compatibility",
+            ] {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                update_to_next_release(&pool, &["SELECT 1", loss]).await;
+                let history_before = history(&pool).await;
+                let options = pool.connect_options().as_ref().clone();
+                for error in refusals_of_start_and_check(options).await {
+                    assert!(
+                        matches!(
+                            error,
+                            StartupError::SchemaTooNew { oldest, .. } if oldest == latest_supported_version() + 2
+                        ),
+                        "{loss}: {error}"
+                    );
+                }
+                assert_eq!(history(&pool).await, history_before);
+            }
+        }
+
+        #[tokio::test]
+        async fn unfinished_migration_of_a_newer_release_is_refused() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            update_to_next_release(&pool, &["SELECT 1"]).await;
+            let newer = latest_supported_version() + 1;
+            sqlx::query("UPDATE _sqlx_migrations SET success = false WHERE version = $1")
+                .bind(newer)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let history_before = history(&pool).await;
+            let options = pool.connect_options().as_ref().clone();
+            for error in refusals_of_start_and_check(options).await {
+                assert!(
+                    matches!(
+                        error,
+                        StartupError::SchemaCheck(MigrateError::Dirty(version)) if version == newer
+                    ),
+                    "{error}"
+                );
+                assert_eq!(error.exit_status(), 65, "{error}");
+            }
+            assert_eq!(history(&pool).await, history_before);
+        }
+
+        #[tokio::test]
+        async fn changed_migration_is_refused_on_a_newer_schema_too() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            update_to_next_release(&pool, &["SELECT 1"]).await;
+            sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = 3")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let options = pool.connect_options().as_ref().clone();
+            for error in refusals_of_start_and_check(options).await {
+                assert!(
+                    matches!(
+                        error,
+                        StartupError::SchemaCheck(MigrateError::VersionMismatch(3))
+                    ),
+                    "{error}"
+                );
+            }
+        }
+
+        async fn start_refusal_with_a_pending_migration_after(
+            change: &'static str,
+        ) -> StartupError {
+            let database = database_one_migration_behind().await;
+            let pool = PgPoolOptions::new()
+                .connect_with(database.options())
+                .await
+                .unwrap();
+            sqlx::query(change).execute(&pool).await.unwrap();
+            let history_before = history(&pool).await;
+
+            let error = connect_and_migrate(database.options())
+                .await
+                .expect_err("start must be refused");
+            assert_eq!(history(&pool).await, history_before, "{error}");
+            error
+        }
+
+        #[tokio::test]
+        async fn start_after_an_applied_migration_changed() {
+            let error = start_refusal_with_a_pending_migration_after(
+                "UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = 1",
+            )
+            .await;
+            assert!(
+                matches!(
+                    error,
+                    StartupError::SchemaCheck(MigrateError::VersionMismatch(_))
+                ),
+                "{error}"
+            );
+            assert!(
+                error
+                    .to_string()
+                    .starts_with("the check of the database schema failed: migration 1 "),
+                "{error}"
+            );
+            assert_eq!(error.exit_status(), 65);
+        }
+
+        #[tokio::test]
+        async fn start_after_an_unknown_migration_applies_the_pending_one() {
+            let database = database_one_migration_behind().await;
+            let older = open_pool(database.options()).await.unwrap();
+            sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (0, 'from another build', true, '\\x00', 0)")
+                .execute(&older)
+                .await
+                .unwrap();
+
+            let pool = connect_and_migrate(database.options()).await.unwrap();
+            assert_eq!(
+                applied_version(&mut pool.acquire().await.unwrap())
+                    .await
+                    .unwrap(),
+                Some(latest_supported_version())
+            );
+        }
+
+        #[tokio::test]
+        async fn start_after_an_unfinished_migration_does_not_claim_a_failed_migration() {
+            let error = start_refusal_with_a_pending_migration_after(
+                "UPDATE _sqlx_migrations SET success = false WHERE version = 3",
+            )
+            .await;
+            assert!(
+                matches!(error, StartupError::SchemaCheck(MigrateError::Dirty(3))),
+                "{error}"
+            );
+            assert!(
+                error
+                    .to_string()
+                    .starts_with("the check of the database schema failed: migration 3 "),
+                "{error}"
+            );
+            assert_eq!(error.exit_status(), 65);
+        }
+
+        #[tokio::test]
+        async fn start_that_cannot_read_the_history_does_not_claim_a_failed_migration() {
+            let error = start_refusal_with_a_pending_migration_after(
+                "ALTER TABLE _sqlx_migrations DROP COLUMN checksum",
+            )
+            .await;
+            let text = error.to_string();
+            assert!(
+                text.starts_with("the check of the database schema failed: "),
+                "{text}"
+            );
+            assert!(text.contains("checksum"), "{text}");
+            assert!(!text.contains("while executing migrations"), "{text}");
+            assert_eq!(error.exit_status(), 65);
+        }
+
+        #[tokio::test]
+        async fn lock_timeout_is_no_failed_migration() {
+            let database = empty_database().await;
+            let pool = open_pool(database.options()).await.unwrap();
+            let mut other_instance = pool.acquire().await.unwrap();
+            other_instance.lock().await.unwrap();
+
+            let error =
+                connect_and_migrate(database.options().options([("lock_timeout", "100ms")]))
+                    .await
+                    .expect_err("start must give up the wait");
+            let text = error.to_string();
+            assert!(
+                text.starts_with(
+                    "the lock for migrations could not be taken and no migration ran: error returned from database: "
+                ),
+                "{text}"
+            );
+            assert!(text.contains("lock timeout"), "{text}");
+            assert_eq!(error.exit_status(), 1, "{text}");
+            assert!(!table_exists(&pool, MIGRATIONS_TABLE).await);
+        }
+
+        #[tokio::test]
+        async fn start_that_waited_for_another_build_does_not_claim_a_failed_migration() {
+            let database = database_one_migration_behind().await;
+            let pool = open_pool(database.options()).await.unwrap();
+            let newest = latest_supported_version();
+            let mut other_build = pool.acquire().await.unwrap();
+            other_build.lock().await.unwrap();
+            let (outcome, ()) = tokio::join!(connect_and_migrate(database.options()), async {
+                until_requests_wait(&pool, 1).await;
+                sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES ($1, 'from another build', true, '\\x00', 0)")
+                    .bind(newest)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                other_build.unlock().await.unwrap();
+            });
+            let error = outcome.expect_err("start must be refused");
+            assert!(
+                matches!(
+                    error,
+                    StartupError::SchemaCheck(MigrateError::VersionMismatch(version)) if version == newest
+                ),
+                "{error}"
+            );
+        }
+
+        #[tokio::test]
+        async fn start_after_a_reversible_migration_ignores_the_checksum_of_its_way_back() {
+            let database = fresh_database().await;
+            let way_back = Migration::new(
+                latest_supported_version(),
+                "way back".into(),
+                MigrationType::ReversibleDown,
+                sqlx::SqlStr::from_static("SELECT 1"),
+                false,
+            );
+            let migrator =
+                Migrator::with_migrations(MIGRATOR.iter().cloned().chain([way_back]).collect());
+            migrate_as_one(&migrator, &database.pool()).await.unwrap();
+        }
+
+        #[tokio::test]
+        async fn start_ignores_the_history_of_another_application_in_a_later_schema() {
+            let database = empty_database().await;
+            let other = PgPoolOptions::new()
+                .connect_with(database.options())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(1, &other).await.unwrap();
+            sqlx::raw_sql("UPDATE _sqlx_migrations SET checksum = '\\x00'; CREATE SCHEMA app")
+                .execute(&other)
+                .await
+                .unwrap();
+
+            let options = database.options().options([("search_path", "app,public")]);
+            let pool = connect_and_migrate(options).await.unwrap();
+            assert_eq!(
+                count_of(&pool, "SELECT max(version) FROM app._sqlx_migrations").await,
+                latest_supported_version()
+            );
+            assert_eq!(
+                count_of(&other, "SELECT max(version) FROM public._sqlx_migrations").await,
+                1
+            );
+        }
+
+        #[tokio::test]
+        async fn start_names_a_migration_that_fails_as_a_failed_migration() {
+            let database = empty_database().await;
+            let pool = PgPoolOptions::new()
+                .connect_with(database.options())
+                .await
+                .unwrap();
+            sqlx::query("CREATE TABLE public.mail_outbox (id bigint)")
+                .execute(&pool)
+                .await
+                .unwrap();
+
+            let error = connect_and_migrate(database.options())
+                .await
+                .expect_err("start must fail");
+            assert!(matches!(error, StartupError::Migration(_)), "{error}");
+            assert!(
+                error.to_string().starts_with("a migration failed: "),
+                "{error}"
+            );
+            assert_eq!(error.exit_status(), 65);
+        }
+
+        async fn count_of(pool: &PgPool, statement: &str) -> i64 {
+            sqlx::query_scalar(sqlx::AssertSqlSafe(statement.to_owned()))
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        }
+
+        #[tokio::test]
+        async fn roster_moves_into_its_schema_and_the_role_into_a_table_of_its_own() {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(17, &older).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(
+                [
+                    "INSERT INTO public.members (first_name, last_name, mail, language, active, organizer) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de', true, true), ('Erik', 'Berg', 'erik@example.org', 'de', false, true);",
+                    "INSERT INTO public.sections (name, position) VALUES ('Alto', 1);",
+                    "UPDATE public.members SET section_id = (SELECT id FROM public.sections) WHERE first_name = 'Clara';",
+                    "INSERT INTO public.projects (name) VALUES ('Passion');",
+                    "INSERT INTO public.gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6);",
+                    "INSERT INTO public.sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x01', now() FROM public.members WHERE first_name = 'Clara';",
+                    "INSERT INTO public.sessions (member_id, secret_hash, expires_at) SELECT id, '\\x02', now() FROM public.members WHERE first_name = 'Clara';",
+                    "INSERT INTO public.invitations (gathering_id, member_id, notified) SELECT gatherings.id, members.id, false FROM public.gatherings, public.members WHERE members.first_name = 'Clara';",
+                    "INSERT INTO public.line_ups (project_id, member_id) SELECT projects.id, members.id FROM public.projects, public.members WHERE members.first_name = 'Clara';",
+                    "INSERT INTO public.project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM public.projects, public.members WHERE members.first_name = 'Clara';",
+                    "INSERT INTO public.mail_outbox (recipient, member_id, subject, text_body, html_body) SELECT mail, id, 's', 't', 'h' FROM public.members WHERE first_name = 'Clara';",
+                ]
+                .join("\n"),
+            ))
+            .execute(&older)
             .await
             .unwrap();
-        MIGRATOR.run_to(23, &older).await.unwrap();
-        sqlx::raw_sql(sqlx::AssertSqlSafe(
-            [
-                "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de');",
-                "INSERT INTO planning.projects (name) VALUES ('Passion');",
-                "INSERT INTO planning.gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Köln'], '2027-03-12', '2027-03-14');",
-                "INSERT INTO public.invitations (gathering_id, member_id, secret_hash, notified, taken_out) SELECT gatherings.id, members.id, 'link', true, 'line_up' FROM planning.gatherings, roster.members;",
-                "INSERT INTO public.responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, comment, changed_by) SELECT id, 'accepted', '2027-03-12 18:00', '2027-03-14 15:00', 'need', 2, false, true, 'vegan', 'member' FROM public.invitations;",
-                "INSERT INTO public.line_ups (project_id, member_id) SELECT projects.id, members.id FROM planning.projects, roster.members;",
-                "INSERT INTO public.project_links (project_id, member_id, secret_hash, asked) SELECT projects.id, members.id, 'project', true FROM planning.projects, roster.members;",
-                "INSERT INTO public.asked_declines (project_id, member_id, gathering_id, comment) SELECT project_id, member_id, gatherings.id, 'ill' FROM public.project_links, planning.gatherings;",
-                "INSERT INTO public.project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM public.project_links, planning.gatherings;",
-                "INSERT INTO public.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, gatherings.id, 'old', 'project' FROM public.project_links, planning.gatherings;",
-            ]
-            .join("\n"),
-        ))
-        .execute(&older)
-        .await
-        .unwrap();
-        let mut before = Vec::new();
-        for table in TABLES_OF_PARTICIPATION {
-            before.push(rows_of(&older, &format!("public.{table}")).await);
-        }
-        older.close().await;
+            older.close().await;
 
-        let pool = connect_and_migrate(options).await.unwrap();
-        for (table, before) in TABLES_OF_PARTICIPATION.iter().zip(before) {
-            let moved = rows_of(&pool, &format!("participation.{table}")).await;
-            assert_eq!(moved, before, "{table}");
+            let pool = connect_and_migrate(options).await.unwrap();
+            let members: Vec<(String, bool, bool)> = sqlx::query_as(
+                "SELECT first_name, active, section_id IS NOT NULL FROM roster.members ORDER BY id",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            assert_eq!(
+                members,
+                [
+                    ("Clara".to_owned(), true, true),
+                    ("Erik".to_owned(), false, false)
+                ]
+            );
+            let organizers: Vec<String> = sqlx::query_scalar(
+                "SELECT members.first_name FROM access.organizers JOIN roster.members ON members.id = organizers.member_id",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            assert_eq!(organizers, ["Clara"]);
+            for table in [
+                "access.sign_in_links",
+                "access.sessions",
+                "participation.invitations",
+                "participation.line_ups",
+                "participation.project_links",
+                "delivery.messages",
+            ] {
+                assert_eq!(
+                    count_of(&pool, &format!("SELECT count(*) FROM {table}")).await,
+                    1,
+                    "{table}"
+                );
+            }
+            assert_eq!(
+                count_of(&pool, "SELECT count(*) FROM roster.members").await,
+                2
+            );
+            assert_eq!(
+                count_of(&pool, "SELECT count(*) FROM roster.sections").await,
+                1
+            );
         }
-        for owner in ["roster.members", "planning.gatherings", "planning.projects"] {
-            let refused = sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {owner}")))
+
+        #[tokio::test]
+        async fn access_moves_into_its_schema_with_its_rows_and_foreign_keys() {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(18, &older).await.unwrap();
+            sqlx::raw_sql(
+                "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de'); INSERT INTO public.organizers (member_id) SELECT id FROM roster.members; INSERT INTO public.sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x01', now() FROM roster.members; INSERT INTO public.sessions (member_id, secret_hash, expires_at) SELECT id, '\\x02', now() FROM roster.members;",
+            )
+            .execute(&older)
+            .await
+            .unwrap();
+            older.close().await;
+
+            let pool = connect_and_migrate(options).await.unwrap();
+            for table in ["organizers", "sign_in_links", "sessions"] {
+                let rows = format!("SELECT count(*) FROM access.{table}");
+                assert_eq!(count_of(&pool, &rows).await, 1, "{table}");
+                let foreign_keys = format!(
+                    "SELECT count(*) FROM pg_constraint WHERE conrelid = 'access.{table}'::regclass AND confrelid = 'roster.members'::regclass AND confdeltype = 'a'"
+                );
+                assert_eq!(count_of(&pool, &foreign_keys).await, 1, "{table}");
+            }
+            let without_instant = sqlx::query("INSERT INTO access.sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x03', now() FROM roster.members")
                 .execute(&pool)
                 .await
                 .unwrap_err();
-            let refused = refused.as_database_error().unwrap();
-            assert!(refused.is_foreign_key_violation(), "{owner}: {refused}");
+            assert_eq!(
+                without_instant
+                    .as_database_error()
+                    .and_then(sqlx::error::DatabaseError::code)
+                    .as_deref(),
+                Some("23502")
+            );
         }
-    }
 
-    async fn rows_of(pool: &PgPool, table: &str) -> Vec<String> {
-        let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT to_jsonb(stored)::text FROM {table} AS stored"
-        )))
-        .fetch_all(pool)
-        .await
-        .unwrap();
-        assert_eq!(rows.len(), 1, "{table}");
-        rows
-    }
+        const MESSAGES_WITH_OLD_COLUMNS: &str = "(SELECT id, recipient, subject, text_body, html_body, attempts, next_attempt_at, sent_at, failed_at, created_at, calendar, member_id, substring(reference FROM '^invitation/(.*)$')::bigint AS invitation_id, substring(reference FROM '^project/(.*)$')::bigint AS project_id FROM delivery.messages)";
 
-    #[tokio::test]
-    async fn the_old_schema_holds_only_the_table_of_the_migrations() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        let left: Vec<String> = sqlx::query_scalar(
-            "SELECT relname::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind NOT IN ('i', 'I')",
-        )
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-        assert_eq!(left, ["_sqlx_migrations"]);
-        let indexes_of_the_view = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'delivery' AND indexname LIKE '%\\_of\\_view'";
-        assert_eq!(count_of(&pool, indexes_of_the_view).await, 0);
-    }
-
-    #[tokio::test]
-    async fn roster_moves_into_its_schema_under_a_search_path_of_the_url() {
-        let database = empty_database().await;
-        let admin = PgPoolOptions::new()
-            .connect_with(database.options())
+        #[tokio::test]
+        async fn planning_moves_into_its_schema_and_other_contexts_lose_their_cascades() {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(19, &older).await.unwrap();
+            let tables = [
+                ("public.gatherings", "planning.gatherings"),
+                ("public.projects", "planning.projects"),
+                ("public.gathering_projects", "planning.gathering_projects"),
+                ("public.invitations", "participation.invitations"),
+                ("public.responses", "participation.responses"),
+                ("public.line_ups", "participation.line_ups"),
+                ("public.project_links", "participation.project_links"),
+                ("public.asked_declines", "participation.asked_declines"),
+                (
+                    "public.project_mail_gatherings",
+                    "participation.project_mail_gatherings",
+                ),
+                (
+                    "public.project_link_old_links",
+                    "participation.project_link_old_links",
+                ),
+                ("public.mail_outbox", MESSAGES_WITH_OLD_COLUMNS),
+            ];
+            sqlx::raw_sql(sqlx::AssertSqlSafe(
+                [
+                    "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de');",
+                    "INSERT INTO public.projects (name, description) VALUES ('Passion', 'Bach');",
+                    "INSERT INTO public.gatherings (title, places, description, first_day, last_day, response_deadline_days, version, changed_at, cancelled_at) VALUES ('Probe', ARRAY['Köln', 'Bonn'], 'Einsingen', '2027-03-12', '2027-03-14', 7, 3, '2027-01-02', '2027-01-02');",
+                    "INSERT INTO public.gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM public.gatherings, public.projects;",
+                    "INSERT INTO public.invitations (gathering_id, member_id, notified) SELECT gatherings.id, members.id, true FROM public.gatherings, public.members;",
+                    "INSERT INTO public.responses (invitation_id, status, changed_by) SELECT id, 'accepted', 'member' FROM public.invitations;",
+                    "INSERT INTO public.line_ups (project_id, member_id) SELECT projects.id, members.id FROM public.projects, public.members;",
+                    "INSERT INTO public.project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM public.projects, public.members;",
+                    "INSERT INTO public.asked_declines (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM public.project_links, public.gatherings;",
+                    "INSERT INTO public.project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM public.project_links, public.gatherings;",
+                    "INSERT INTO public.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, gatherings.id, 'old', 'link' FROM public.project_links, public.gatherings;",
+                    "INSERT INTO public.mail_outbox (recipient, member_id, project_id, subject, text_body, html_body) SELECT 'clara@example.org', member_id, project_id, 's', 't', 'h' FROM public.project_links;",
+                ]
+                .join("\n"),
+            ))
+            .execute(&older)
             .await
             .unwrap();
-        sqlx::query("CREATE SCHEMA app")
-            .execute(&admin)
+            let mut before = Vec::new();
+            for (old, _) in tables {
+                before.push(rows_of(&older, old).await);
+            }
+            older.close().await;
+
+            let pool = connect_and_migrate(options).await.unwrap();
+            for ((_, table), before) in tables.iter().zip(before) {
+                assert_eq!(rows_of(&pool, table).await, before, "{table}");
+            }
+            let foreign_keys: Vec<(String, String)> = sqlx::query_as(
+                "SELECT conrelid::regclass::text, confdeltype::text FROM pg_constraint WHERE confrelid IN ('planning.gatherings'::regclass, 'planning.projects'::regclass) ORDER BY 1, 2",
+            )
+            .fetch_all(&pool)
             .await
             .unwrap();
-        admin.close().await;
-        let pool = connect_and_migrate(database.options().options([("search_path", "app")]))
-            .await
-            .unwrap();
-        let kinds: Vec<(String, String)> = sqlx::query_as(
-            "SELECT relnamespace::regnamespace::text, relkind::text FROM pg_class WHERE relname IN ('members', 'organizers') ORDER BY relname, relnamespace::regnamespace::text",
-        )
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-        assert_eq!(
-            kinds,
-            [
-                ("roster".to_owned(), "r".to_owned()),
-                ("access".to_owned(), "r".to_owned())
+            let expected = [
+                ("participation.asked_declines", "a"),
+                ("participation.invitations", "a"),
+                ("participation.line_ups", "a"),
+                ("participation.project_link_old_links", "a"),
+                ("participation.project_links", "a"),
+                ("participation.project_mail_gatherings", "a"),
+                ("planning.gathering_projects", "c"),
+                ("planning.gathering_projects", "c"),
             ]
-        );
+            .map(|(table, on_delete)| (table.to_owned(), on_delete.to_owned()));
+            assert_eq!(foreign_keys, expected);
+        }
+
+        #[tokio::test]
+        async fn delivery_moves_into_its_schema_and_a_reference_holds_the_old_columns() {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(21, &older).await.unwrap();
+            sqlx::raw_sql(
+                "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'new@example.org', 'de'); INSERT INTO public.mail_outbox (member_id, invitation_id, project_id, recipient, subject, text_body, html_body, calendar) SELECT id, 42, NULL::bigint, 'old@example.org', 'waiting', 't', 'h', 'c' FROM roster.members; INSERT INTO public.mail_outbox (member_id, invitation_id, attempts, sent_at) SELECT id, 42, 1, now() FROM roster.members; INSERT INTO public.mail_outbox (member_id, invitation_id, attempts, failed_at) SELECT id, 43, 8, now() FROM roster.members; INSERT INTO planning.projects (name) VALUES ('Passion'); INSERT INTO public.mail_outbox (member_id, project_id, sent_at) SELECT members.id, projects.id, now() FROM roster.members, planning.projects; INSERT INTO public.mail_outbox (recipient, subject, text_body, html_body) VALUES ('nobody@example.org', 'neither', 't', 'h');",
+            )
+            .execute(&older)
+            .await
+            .unwrap();
+            older.close().await;
+
+            let pool = connect_and_migrate(options).await.unwrap();
+            let project: i64 = sqlx::query_scalar("SELECT id FROM planning.projects")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let shown: Vec<Shown> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                "SELECT invitation_id, project_id, recipient, calendar, attempts, sent_at IS NOT NULL, failed_at IS NOT NULL FROM {MESSAGES_WITH_OLD_COLUMNS} AS messages ORDER BY id"
+            )))
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            let text = |value: &str| Some(value.to_owned());
+            assert_eq!(
+                shown,
+                [
+                    (
+                        Some(42),
+                        None,
+                        text("new@example.org"),
+                        text("c"),
+                        0,
+                        false,
+                        false
+                    ),
+                    (Some(42), None, None, None, 1, true, false),
+                    (Some(43), None, None, None, 8, false, true),
+                    (None, Some(project), None, None, 0, true, false),
+                    (
+                        None,
+                        None,
+                        text("nobody@example.org"),
+                        None,
+                        0,
+                        false,
+                        false
+                    ),
+                ]
+            );
+            let names: Vec<Option<String>> =
+                sqlx::query_scalar("SELECT recipient_name FROM delivery.messages ORDER BY id")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(names, [text("Clara Schumann"), None, None, None, None]);
+            assert_eq!(
+                count_of(&pool, "SELECT count(*) FROM pg_constraint WHERE conrelid = 'delivery.messages'::regclass AND contype = 'f' AND confrelid = 'roster.members'::regclass AND confdeltype = 'a'").await,
+                1
+            );
+        }
+
+        const TABLES_OF_PARTICIPATION: [&str; 7] = [
+            "invitations",
+            "responses",
+            "line_ups",
+            "project_links",
+            "asked_declines",
+            "project_mail_gatherings",
+            "project_link_old_links",
+        ];
+
+        #[tokio::test]
+        async fn participation_moves_into_its_schema_and_still_protects_what_it_names() {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(23, &older).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(
+                [
+                    "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de');",
+                    "INSERT INTO planning.projects (name) VALUES ('Passion');",
+                    "INSERT INTO planning.gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Köln'], '2027-03-12', '2027-03-14');",
+                    "INSERT INTO public.invitations (gathering_id, member_id, secret_hash, notified, taken_out) SELECT gatherings.id, members.id, 'link', true, 'line_up' FROM planning.gatherings, roster.members;",
+                    "INSERT INTO public.responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, comment, changed_by) SELECT id, 'accepted', '2027-03-12 18:00', '2027-03-14 15:00', 'need', 2, false, true, 'vegan', 'member' FROM public.invitations;",
+                    "INSERT INTO public.line_ups (project_id, member_id) SELECT projects.id, members.id FROM planning.projects, roster.members;",
+                    "INSERT INTO public.project_links (project_id, member_id, secret_hash, asked) SELECT projects.id, members.id, 'project', true FROM planning.projects, roster.members;",
+                    "INSERT INTO public.asked_declines (project_id, member_id, gathering_id, comment) SELECT project_id, member_id, gatherings.id, 'ill' FROM public.project_links, planning.gatherings;",
+                    "INSERT INTO public.project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM public.project_links, planning.gatherings;",
+                    "INSERT INTO public.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, gatherings.id, 'old', 'project' FROM public.project_links, planning.gatherings;",
+                ]
+                .join("\n"),
+            ))
+            .execute(&older)
+            .await
+            .unwrap();
+            let mut before = Vec::new();
+            for table in TABLES_OF_PARTICIPATION {
+                before.push(rows_of(&older, &format!("public.{table}")).await);
+            }
+            older.close().await;
+
+            let pool = connect_and_migrate(options).await.unwrap();
+            for (table, before) in TABLES_OF_PARTICIPATION.iter().zip(before) {
+                let moved = rows_of(&pool, &format!("participation.{table}")).await;
+                assert_eq!(moved, before, "{table}");
+            }
+            for owner in ["roster.members", "planning.gatherings", "planning.projects"] {
+                let refused = sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {owner}")))
+                    .execute(&pool)
+                    .await
+                    .unwrap_err();
+                let refused = refused.as_database_error().unwrap();
+                assert!(refused.is_foreign_key_violation(), "{owner}: {refused}");
+            }
+        }
+
+        async fn rows_of(pool: &PgPool, table: &str) -> Vec<String> {
+            let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT to_jsonb(stored)::text FROM {table} AS stored"
+            )))
+            .fetch_all(pool)
+            .await
+            .unwrap();
+            assert_eq!(rows.len(), 1, "{table}");
+            rows
+        }
+
+        #[tokio::test]
+        async fn the_old_schema_holds_only_the_table_of_the_migrations() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let left: Vec<String> = sqlx::query_scalar(
+                "SELECT relname::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind NOT IN ('i', 'I')",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            assert_eq!(left, ["_sqlx_migrations"]);
+            let indexes_of_the_view = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'delivery' AND indexname LIKE '%\\_of\\_view'";
+            assert_eq!(count_of(&pool, indexes_of_the_view).await, 0);
+        }
+
+        #[tokio::test]
+        async fn roster_moves_into_its_schema_under_a_search_path_of_the_url() {
+            let database = empty_database().await;
+            let admin = PgPoolOptions::new()
+                .connect_with(database.options())
+                .await
+                .unwrap();
+            sqlx::query("CREATE SCHEMA app")
+                .execute(&admin)
+                .await
+                .unwrap();
+            admin.close().await;
+            let pool = connect_and_migrate(database.options().options([("search_path", "app")]))
+                .await
+                .unwrap();
+            let kinds: Vec<(String, String)> = sqlx::query_as(
+                "SELECT relnamespace::regnamespace::text, relkind::text FROM pg_class WHERE relname IN ('members', 'organizers') ORDER BY relname, relnamespace::regnamespace::text",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            assert_eq!(
+                kinds,
+                [
+                    ("roster".to_owned(), "r".to_owned()),
+                    ("access".to_owned(), "r".to_owned())
+                ]
+            );
+        }
     }
 }

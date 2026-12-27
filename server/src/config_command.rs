@@ -609,44 +609,48 @@ mod integration {
         assert_eq!(links().await, json!({ "ensembleName": "Lindenhall" }));
     }
 
-    fn every_form() -> [Request; 5] {
-        [
-            read("smtp.port"),
-            Request::List,
-            write("ensemble.name", "Lindenhall"),
-            write("smtp.port", "25"),
-            unset("ensemble.name"),
-        ]
-    }
+    mod own_schema {
+        use super::*;
 
-    #[tokio::test]
-    async fn every_form_answers_on_a_newer_schema_as_on_its_own() {
-        let own = fresh_database().await;
-        let newer = fresh_database().await;
-        update_to_next_release(&newer.pool(), &["CREATE TABLE public.added (id BIGINT)"]).await;
-        for (on_own, on_newer) in every_form().into_iter().zip(every_form()) {
-            assert_eq!(
-                answer_with(&newer.pool(), &[], on_newer).await,
-                answer_with(&own.pool(), &[], on_own).await
-            );
-            assert_eq!(stored(&newer.pool()).await, stored(&own.pool()).await);
+        fn every_form() -> [Request; 5] {
+            [
+                read("smtp.port"),
+                Request::List,
+                write("ensemble.name", "Lindenhall"),
+                write("smtp.port", "25"),
+                unset("ensemble.name"),
+            ]
         }
-    }
 
-    #[tokio::test]
-    async fn every_form_refuses_a_database_that_does_not_fit_the_release() {
-        let behind = database_one_migration_behind().await;
-        let unsupported = fresh_database().await;
-        update_that_ends_the_support(&unsupported.pool()).await;
-        for pool in [
-            PgPool::connect_with(behind.options()).await.unwrap(),
-            unsupported.pool(),
-        ] {
-            for request in every_form() {
+        #[tokio::test]
+        async fn every_form_answers_on_a_newer_schema_as_on_its_own() {
+            let own = fresh_database().await;
+            let newer = fresh_database().await;
+            update_to_next_release(&newer.pool(), &["CREATE TABLE public.added (id BIGINT)"]).await;
+            for (on_own, on_newer) in every_form().into_iter().zip(every_form()) {
                 assert_eq!(
-                    answer_with(&pool, &[], request).await,
-                    Err(Refusal::Logged(65))
+                    answer_with(&newer.pool(), &[], on_newer).await,
+                    answer_with(&own.pool(), &[], on_own).await
                 );
+                assert_eq!(stored(&newer.pool()).await, stored(&own.pool()).await);
+            }
+        }
+
+        #[tokio::test]
+        async fn every_form_refuses_a_database_that_does_not_fit_the_release() {
+            let behind = database_one_migration_behind().await;
+            let unsupported = fresh_database().await;
+            update_that_ends_the_support(&unsupported.pool()).await;
+            for pool in [
+                PgPool::connect_with(behind.options()).await.unwrap(),
+                unsupported.pool(),
+            ] {
+                for request in every_form() {
+                    assert_eq!(
+                        answer_with(&pool, &[], request).await,
+                        Err(Refusal::Logged(65))
+                    );
+                }
             }
         }
     }

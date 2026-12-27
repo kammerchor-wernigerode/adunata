@@ -649,13 +649,6 @@ mod integration {
                 .unwrap();
         }
 
-        async fn newest_version(pool: &PgPool) -> i64 {
-            sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations")
-                .fetch_one(pool)
-                .await
-                .unwrap()
-        }
-
         async fn grant_to_clara(pool: &PgPool) -> Result<(), i32> {
             let organizer = FirstOrganizer {
                 mail: "clara@example.org".to_owned(),
@@ -668,16 +661,6 @@ mod integration {
                 organizer,
             )
             .await
-        }
-
-        async fn refusal(pool: &PgPool) -> String {
-            let (outcome, records) = logged_while(grant_to_clara(pool)).await;
-            assert_eq!(outcome, Err(65));
-            records
-                .iter()
-                .find_map(|record| record["fields"]["error"].as_str())
-                .unwrap_or_else(|| panic!("no cause in {:?}", Value::from(records.clone())))
-                .to_owned()
         }
 
         #[tokio::test]
@@ -717,75 +700,96 @@ mod integration {
             assert_eq!(rows(&pool, MEMBERS).await, Vec::<String>::new());
         }
 
-        #[tokio::test]
-        async fn database_behind_the_release_stays_unchanged() {
-            let required = newest_version(&fresh_database().await.pool()).await;
-            let database = database_one_migration_behind().await;
-            let pool = PgPool::connect_with(database.options()).await.unwrap();
-            store_member(&pool).await;
-            let before = stored(&pool).await;
+        mod own_schema {
+            use super::*;
 
-            let cause = refusal(&pool).await;
-            let versions = format!(
-                "has version {}, but this release needs version {required}",
-                newest_version(&pool).await
-            );
-            assert!(cause.contains(&versions), "{cause}");
-            assert!(
-                cause.contains("Start the server of this release first"),
-                "{cause}"
-            );
-            assert_eq!(stored(&pool).await, before);
-        }
-
-        #[tokio::test]
-        async fn empty_database_stays_empty() {
-            let database = empty_database().await;
-            let pool = PgPool::connect_with(database.options()).await.unwrap();
-
-            let cause = refusal(&pool).await;
-            assert!(cause.contains("has version 0, but"), "{cause}");
-            assert!(
-                cause.contains("Start the server of this release first"),
-                "{cause}"
-            );
-            assert_eq!(rows(&pool, SCHEMAS_AND_TABLES).await, Vec::<String>::new());
-        }
-
-        #[tokio::test]
-        async fn member_becomes_organizer_on_a_newer_schema() {
-            let database = fresh_database().await;
-            let pool = database.pool();
-            store_member(&pool).await;
-            update_to_next_release(&pool, &["CREATE TABLE public.added (id BIGINT)"]).await;
-            let [schemas, history, ..] = stored(&pool).await;
-
-            assert_eq!(grant_to_clara(&pool).await, Ok(()));
-            assert_eq!(rows(&pool, ORGANIZERS).await.len(), 1);
-            assert_eq!(rows(&pool, SCHEMAS_AND_TABLES).await, schemas);
-            assert_eq!(rows(&pool, HISTORY).await, history);
-        }
-
-        #[tokio::test]
-        async fn database_that_no_longer_supports_the_release_stays_unchanged() {
-            let database = fresh_database().await;
-            let pool = database.pool();
-            store_member(&pool).await;
-            let oldest = update_that_ends_the_support(&pool).await;
-            let before = stored(&pool).await;
-
-            let cause = refusal(&pool).await;
-            let message_of_serve =
-                database::connect_and_migrate(pool.connect_options().as_ref().clone())
+            async fn newest_version(pool: &PgPool) -> i64 {
+                sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations")
+                    .fetch_one(pool)
                     .await
-                    .expect_err("start must be refused")
-                    .to_string();
-            assert_eq!(cause, message_of_serve);
-            assert!(
-                cause.contains(&format!("support version {oldest} or newer")),
-                "{cause}"
-            );
-            assert_eq!(stored(&pool).await, before);
+                    .unwrap()
+            }
+
+            async fn refusal(pool: &PgPool) -> String {
+                let (outcome, records) = logged_while(grant_to_clara(pool)).await;
+                assert_eq!(outcome, Err(65));
+                records
+                    .iter()
+                    .find_map(|record| record["fields"]["error"].as_str())
+                    .unwrap_or_else(|| panic!("no cause in {:?}", Value::from(records.clone())))
+                    .to_owned()
+            }
+
+            #[tokio::test]
+            async fn database_behind_the_release_stays_unchanged() {
+                let required = newest_version(&fresh_database().await.pool()).await;
+                let database = database_one_migration_behind().await;
+                let pool = PgPool::connect_with(database.options()).await.unwrap();
+                store_member(&pool).await;
+                let before = stored(&pool).await;
+
+                let cause = refusal(&pool).await;
+                let versions = format!(
+                    "has version {}, but this release needs version {required}",
+                    newest_version(&pool).await
+                );
+                assert!(cause.contains(&versions), "{cause}");
+                assert!(
+                    cause.contains("Start the server of this release first"),
+                    "{cause}"
+                );
+                assert_eq!(stored(&pool).await, before);
+            }
+
+            #[tokio::test]
+            async fn empty_database_stays_empty() {
+                let database = empty_database().await;
+                let pool = PgPool::connect_with(database.options()).await.unwrap();
+
+                let cause = refusal(&pool).await;
+                assert!(cause.contains("has version 0, but"), "{cause}");
+                assert!(
+                    cause.contains("Start the server of this release first"),
+                    "{cause}"
+                );
+                assert_eq!(rows(&pool, SCHEMAS_AND_TABLES).await, Vec::<String>::new());
+            }
+
+            #[tokio::test]
+            async fn member_becomes_organizer_on_a_newer_schema() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                store_member(&pool).await;
+                update_to_next_release(&pool, &["CREATE TABLE public.added (id BIGINT)"]).await;
+                let [schemas, history, ..] = stored(&pool).await;
+
+                assert_eq!(grant_to_clara(&pool).await, Ok(()));
+                assert_eq!(rows(&pool, ORGANIZERS).await.len(), 1);
+                assert_eq!(rows(&pool, SCHEMAS_AND_TABLES).await, schemas);
+                assert_eq!(rows(&pool, HISTORY).await, history);
+            }
+
+            #[tokio::test]
+            async fn database_that_no_longer_supports_the_release_stays_unchanged() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                store_member(&pool).await;
+                let oldest = update_that_ends_the_support(&pool).await;
+                let before = stored(&pool).await;
+
+                let cause = refusal(&pool).await;
+                let message_of_serve =
+                    database::connect_and_migrate(pool.connect_options().as_ref().clone())
+                        .await
+                        .expect_err("start must be refused")
+                        .to_string();
+                assert_eq!(cause, message_of_serve);
+                assert!(
+                    cause.contains(&format!("support version {oldest} or newer")),
+                    "{cause}"
+                );
+                assert_eq!(stored(&pool).await, before);
+            }
         }
     }
 
