@@ -7,7 +7,7 @@
 |0003|[Single-page client with API](../decisions/0003-single-page-client-with-api.md)|Accepted|
 |0004|[PostgreSQL as database](../decisions/0004-postgresql-as-database.md)|Accepted|
 |0005|[Nix flake as build definition](../decisions/0005-nix-flake-as-build-definition.md)|Accepted, partly superseded|
-|0006|[Outbox for mail](../decisions/0006-outbox-for-mail.md)|Accepted|
+|0006|[Outbox for mail](../decisions/0006-outbox-for-mail.md)|Accepted, partly superseded|
 |0007|[Modular monolith](../decisions/0007-modular-monolith.md)|Superseded|
 |0008|[Client libraries](../decisions/0008-client-libraries.md)|Accepted|
 |0009|[Optional tooling for parallel worktrees](../decisions/0009-optional-worktree-tooling.md)|Deprecated|
@@ -34,3 +34,4 @@
 |0030|[Sign-in link and sessions follow their aggregates](../decisions/0030-sign-in-link-and-sessions-follow-their-aggregates.md)|Accepted|
 |0031|[Message carries the name of its recipient and one reference](../decisions/0031-message-carries-name-of-recipient-and-one-reference.md)|Accepted|
 |0032|[SBOM and attestations for published artifacts](../decisions/0032-sbom-and-attestations-for-published-artifacts.md)|Accepted|
+|0033|[Mail waits for a configured time](../decisions/0033-mail-waits-for-a-configured-time.md)|Accepted|

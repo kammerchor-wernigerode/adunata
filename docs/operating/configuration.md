@@ -25,7 +25,7 @@ Each setting has a key in a table of the [configuration file](#configuration-fil
 |`smtp`|`password`|`ADNT_SMTP_PASSWORD`|no||The password at the mail server as a plain value. See [Secrets](#secrets).|
 |`smtp`|`password-file`|`ADNT_SMTP_PASSWORD_FILE`|no||Path to a file that holds the password at the mail server.|
 |`mail`|`sender`|`ADNT_MAIL_SENDER`|yes||The sender of every mail, such as `Adunata <adunata@example.org>`. When `name` in `ensemble` is set, give the sender the name of the ensemble as its display name too, because no setting changes the sender.|
-|`mail`|`max-attempts`|`ADNT_MAIL_MAX_ATTEMPTS`|no|`8`|How often Adunata tries to deliver a mail before it marks the mail as failed. A whole number from 1 to 100.|
+|`mail`|`retry-hours`|`ADNT_MAIL_RETRY_HOURS`|no|`24`|How many hours a mail waits for the mail server before Adunata marks it as failed, see [failed deliveries](#failed-deliveries). A whole number from 1 to 168.|
 |`mail`|`confine`|`ADNT_MAIL_CONFINE`|no||Mail confinement. With `true`, Adunata delivers every mail to `confine-to` instead of its recipient, see [mail confinement](installation.md#mail-confinement). Takes `true` or `false`, as a boolean in the file. Only `serve --dev` accepts it. `serve` without `--dev` exits with status 78 when it is set, even to `false`.|
 |`mail`|`confine-to`|`ADNT_MAIL_CONFINE_TO`|with `confine = true`||The mail address that receives every mail while confinement is on, such as `test@example.org`. Only `serve --dev` accepts it, like `confine`.|
 |`localization`|`default-language`|`ADNT_LOCALIZATION_DEFAULT_LANGUAGE`|no|`en`|Language of the first organizer and of members that `grant-organizer` creates. It applies when Adunata creates the member and changes no existing one. Organizers choose the language of every other member. One of `de` or `en`. [Can change while Adunata runs.](#settings-in-the-database)|
@@ -54,6 +54,23 @@ Two variables of OpenSSL change where Adunata looks. They are the only settings 
 If either is set, Adunata ignores the store of the host and trusts only the authorities in the file and the directories that are set. The container image keeps its own `SSL_CERT_FILE` unless you set it, so `SSL_CERT_DIR` alone adds to the bundle of the image. To trust only your own authorities in the container, set `SSL_CERT_FILE`. A bundle of your own needs the public authorities too if the mail server or the database uses one of them.
 
 If deliveries fail and the log shows `mail delivery failed` with `failure` set to `encryption`, the mail server offered no encryption or Adunata did not trust its certificate. Check that the host has a trust store, that it contains the authority of the mail server and that `SSL_CERT_FILE` and `SSL_CERT_DIR` point to existing files. If Adunata exits at start-up and the log shows `database is not ready` with a certificate error, check the same for the authority of the database or the file in `sslrootcert`.
+
+## Failed deliveries
+
+When a delivery fails, Adunata tries again after 10 seconds and doubles the pause each time up to one hour. A mail waits as many hours as `retry-hours` in the [settings](#settings) says. The hours count from the moment Adunata queued the mail, also while Adunata does not run. The last attempt happens at the end of these hours. If it fails, Adunata marks the mail as failed and deletes its recipient and its content. A mail whose hours passed while Adunata did not run gets one attempt at the next start, and any failure of that attempt is final, also a wrong password, an untrusted certificate or a rate limit. After a long stop, check that the mail server accepts mail from this instance before you start Adunata. A higher `retry-hours`, up to 168, gives mails that waited less than that more attempts.
+
+Once the mail server works again, a waiting mail can take up to one more hour. A restart of Adunata does not bring its next attempt forward.
+
+Until these hours have passed, every reply of the mail server keeps the mail waiting, also a refusal. Only a mail that Adunata itself cannot build fails earlier.
+
+The log names each failed attempt with the outbox entry in `outbox_id`, the number of the attempt in `attempt` and the kind of failure in `failure`.
+
+|Message|Level|Meaning|
+|-|-|-|
+|`mail delivery failed`|`WARN`|Adunata tries again.|
+|`mail failed for good`|`ERROR`|Adunata marked the mail as failed and does not try again.|
+
+When the mail server refuses a mail, `failure` holds the reply code, such as `permanent rejection 535`. The code 535 usually means a wrong user name or password at the mail server. A code such as 550 or 553 can concern the recipient or the sender. The log of the mail server tells which one.
 
 ## Configuration file
 

@@ -31,7 +31,7 @@ const ofTheStart: Record<string, string> = {
   'http.public-url': 'https://adunata.example.org',
   'localization.time-zone': 'Europe/Berlin',
   'mail.sender': 'Adunata <adunata@example.org>',
-  'mail.max-attempts': '10',
+  'mail.retry-hours': '48',
   'smtp.host': 'mail.example.org',
   'smtp.port': '587',
   'smtp.encryption': 'starttls',
@@ -120,6 +120,7 @@ describe('page "Settings"', () => {
     expect(screen.getByText('English').lang).toBe('en')
     expect(await valueOf('Delete comments')).toBe('after 1 day')
     expect(await valueOf('Delete responses')).toBe('never')
+    expect(await valueOf('Hours until a mail fails')).toBe('48')
     expect(await valueOf('Encryption')).toBe('STARTTLS')
     expect(await violations(container)).toEqual([])
     expect(formatMessage([german], 'settings-period', { days: 1 })).toBe('nach 1 Tag')

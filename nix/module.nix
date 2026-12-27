@@ -115,10 +115,10 @@ in
         description = "The sender of every mail.";
       };
 
-      maxAttempts = lib.mkOption {
-        type = lib.types.ints.between 1 100;
-        default = 8;
-        description = "How often Adunata tries to deliver a mail.";
+      retryHours = lib.mkOption {
+        type = lib.types.ints.between 1 168;
+        default = 24;
+        description = "How many hours a mail waits for the mail server before Adunata marks it as failed.";
       };
     };
 
@@ -253,7 +253,7 @@ in
         ADNT_SMTP_PORT = toString cfg.smtp.port;
         ADNT_SMTP_ENCRYPTION = cfg.smtp.encryption;
         ADNT_MAIL_SENDER = cfg.mail.sender;
-        ADNT_MAIL_MAX_ATTEMPTS = toString cfg.mail.maxAttempts;
+        ADNT_MAIL_RETRY_HOURS = toString cfg.mail.retryHours;
         ADNT_LOCALIZATION_TIME_ZONE = cfg.localization.timeZone;
       }
       // lib.optionalAttrs (cfg.localization.defaultLanguage != null) {

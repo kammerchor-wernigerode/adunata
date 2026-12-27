@@ -16,7 +16,7 @@ We considered sending during the request, which loses mail or fails actions duri
 
 ## Status
 
-Accepted
+Accepted. [ADR 0033](0033-mail-waits-for-a-configured-time.md) supersedes the sentence that a mail fails after a configurable number of attempts.
 
 ## Consequences
 

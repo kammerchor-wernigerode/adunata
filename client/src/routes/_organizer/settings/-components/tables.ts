@@ -29,7 +29,7 @@ export const changeableTables = {
 
 export const serverTables = {
   http: { title: 'settings-table-http', rows: { 'http.public-url': 'settings-public-url' } },
-  mail: { title: 'settings-table-mail', rows: { 'mail.sender': 'settings-mail-sender', 'mail.max-attempts': 'settings-mail-attempts' } },
+  mail: { title: 'settings-table-mail', rows: { 'mail.sender': 'settings-mail-sender', 'mail.retry-hours': 'settings-mail-retry-hours' } },
   smtp: {
     title: 'settings-table-smtp',
     rows: {
