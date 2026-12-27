@@ -23,6 +23,7 @@ function repository(t) {
   };
   const git = (...parameters) => execFileSync("git", parameters, { cwd: root, env, encoding: "utf8" }).trim();
   git("init", "--quiet");
+  git("config", "column.ui", "always");
   return {
     git,
     commit(files) {
@@ -121,7 +122,7 @@ test("the first stable release needs no predecessor", (t) => {
 });
 
 const manifest = (version) => ({
-  "server/Cargo.toml": `[workspace]\nmembers = ["."]\n\n[workspace.package] # server\nkeywords = ["ensemble"]\nversion = "${version}"\n\n[package]\nname = "adunata"\nversion.workspace = true\n\n[dependencies.other]\nversion = "9.9.9"\n`,
+  "server/Cargo.toml": `[workspace]\nmembers = ["."]\n\n[workspace.package] # server\nkeywords = ["ensemble"]\nversion = "${version}" # note\n\n[package]\nname = "adunata"\nversion.workspace = true\n\n[dependencies.other]\nversion = "9.9.9"\n`,
 });
 
 test("a pull request that raises the version is refused before the release would be", (t) => {

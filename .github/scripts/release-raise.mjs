@@ -26,7 +26,8 @@ function nextVersion(version, argument, year) {
   }
   const [first] = parse(argument).core;
   if (![year, year + 1n, ...(major > 0n ? [major] : [])].includes(first)) {
-    throw new Error(`The first part of ${argument} is neither the year of ${version}, the year ${year} nor the year after it.`);
+    const current = major > 0n ? `the year of ${version}, ` : "";
+    throw new Error(`The first part of ${argument} is neither ${current}the year ${year} nor the year after it.`);
   }
   return argument;
 }
@@ -77,7 +78,8 @@ export function fetchOrigin(next) {
     throw new Error(`origin has no tag ${stale.join(", ")}, but the checks would count it. Delete it with:\ngit tag --delete ${stale.join(" ")}`);
   }
   if (git("tag", "--list", "--no-column", `v${next}`) !== "") {
-    throw new Error(`The tag v${next} exists already. Name a higher version, or delete the tag on origin and here if it has no public release.`);
+    const where = published.has(`refs/tags/v${next}`) ? "on origin and here if it has no public release" : `with git tag --delete v${next}, because origin does not have it`;
+    throw new Error(`The tag v${next} exists already. Name a higher version, or delete the tag ${where}.`);
   }
 }
 
