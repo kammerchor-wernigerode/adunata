@@ -23,7 +23,7 @@ spec-writer (opus) → an OpenSpec change on the branch, with spec.md pointing t
 route (script)     → the same set, plus the OpenSpec reviewer when spec.md names a change
 builder (opus)     → a new one each round; commits only, never pushes; a settle run only replies
 gate (script)      → checks.sh; FAIL → builder gets the log, no reviewers start
-review             → code review (script) + routed ui and openspec, parallel, WAIT FOR ALL; blocking → builder
+review             → code review (script) + routed ui and openspec, parallel, wait for all; blocking → builder
 publish (script)   → all PASS: wait for pending checks, sync origin/<base>, one push, PR opened ready "Closes #<n>" or marked ready
 remote (script)    → wait for CI and the review bots → round-N/review-remote.md; CHANGES → builder → gate → review, but feedback that waits sends the job to the builder whatever the verdict
 merge (script)     → a comment or thread without a reply: settle first → builder replies, changes nothing; posts the replies, resolves the threads; a path of human_paths changed: decision as PR comment, label factory:needs-human; else gh pr merge of the head that remote verified. A job in needs-human that a person approves in the chat runs the same step without the paths
@@ -103,12 +103,12 @@ Each step below runs when the previous agent or script finishes. Report one shor
 - PASS: `factory/bin/job advance <id> review` and go to **review**. It fixes the reviewers of the round as the keys of `reviews` in `job.json` and writes `round-<N>/earlier-comments.json`.
 - FAIL: `factory/bin/job advance <id> build`. If it refuses because this was the last round, `factory/bin/job advance <id> needs-human` instead. Otherwise start a new builder for the next round with `The gate failed: read round-<N-1>/checks.md and checks.log, fix it, commit, and update build.md.` No reviewer runs on a failing build.
 
-**review.** Start every reviewer of the round **at once**, so they run in parallel. The keys of `reviews` in `job.json` name them:
+**review.** Start every reviewer of the round at once, so they run in parallel. The keys of `reviews` in `job.json` name them:
 
 - `code`: run `factory/bin/job review <id>` in the background. It runs the skill `code-review` of Claude Code on the changes since the last reviewed commit and writes `round-<N>/comments-code.json`. The level of the skill falls with each review of the job that made a call, along the list `review.levels` in `factory/config.json`. A review of the whole branch and the review of a round after feedback of a person use the first level of the list. In a text round whose changes stay within the limit for small tasks of `builder.md` and change the file of every blocking item of `round-<N>/earlier-comments.json`, it writes an empty list without a call. A blocking thread or remark of a remote review counts for this only until a code review that made a call ran in a later round. It needs the command line tool `claude`, also when you run in another coding agent.
 - every other key `<r>`: start the role `reviewer-<r>` with the model from `agents.reviewers` and the prompt `<header> Review round <N>.` When `job.json` `feedback` names a `feedback-<k>.md`, add `This round answers feedback-<k>.md.` to the prompt of `openspec`.
 
-**WAIT FOR ALL.** Each time one finishes, run `factory/bin/job sync <id>` so the dashboard fills in. `sync` renders `review-<r>.md` from each `comments-<r>.json`. When every reviewer has finished:
+Each time one finishes, run `factory/bin/job sync <id>` so the dashboard fills in. `sync` renders `review-<r>.md` from each `comments-<r>.json`. When every reviewer has finished:
 
 First check every review. `factory/bin/job sync <id>` reports a review as `invalid` when a comment breaks the rules of Conventional Comments, or when `review-openspec.md` has no verdict on its first line or no `## Evidence` section with content. For `code`, run `factory/bin/job review <id>` once more. For another reviewer, delete its `comments-<r>.json` or `review-<r>.md` and start it again, once. `job review` itself fails when Claude gave no valid answer twice. If a review is invalid again or `job review` fails, stop this job and tell the user. Choose a branch only when every review is valid.
 
