@@ -199,7 +199,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 
 The client is a single-page application, see [ADR 0003](../decisions/0003-single-page-client-with-api.md). The folders under [`client/src/`](../../client/src/) are its building blocks. The libraries behind them are in [ADR 0008](../decisions/0008-client-libraries.md).
 
-The building blocks lie on four levels. A block may use the blocks of its own level and of every level below it. It never uses a block of a level above it. The diagram shows the levels from top to bottom. An arrow between two levels means that the blocks of the upper level may use the blocks of the lower one. An arrow between two blocks is a dependency that exists. The diagram leaves out the arrows that skip a level, the arrows between the shared blocks and the folder `testing`.
+The building blocks lie on four levels. A block may use the blocks of its own level and of every level below it. It never uses a block of a level above it. The diagram shows the levels from top to bottom. Its arrows are the dependencies between two blocks of the same level. The diagram leaves out the dependencies from one level to a lower one, the dependencies between the shared blocks and the folder `testing`.
 
 ```mermaid
 flowchart TB
@@ -222,9 +222,9 @@ flowchart TB
     end
     generated[api/generated]
   end
-  pages --> modules
-  modules --> shared
-  shared --> generated
+  pages ~~~ modules
+  modules ~~~ shared
+  shared ~~~ generated
   routes --> app
   participation --> roster
 ```
