@@ -3,6 +3,8 @@ version: 2
 updates:
   - package-ecosystem: cargo
     directory: /server
+    allow:
+      - dependency-type: all
     schedule:
       interval: weekly
     cooldown:
