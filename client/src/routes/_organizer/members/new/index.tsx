@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { MemberForm } from '../-components/MemberForm'
@@ -10,7 +11,9 @@ function NewMemberPage() {
   return (
     <>
       <PageTitle title={translate('member-new-title')} />
-      <MemberForm />
+      <NarrowColumn>
+        <MemberForm />
+      </NarrowColumn>
     </>
   )
 }

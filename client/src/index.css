@@ -7,6 +7,17 @@
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+@custom-variant edge-to-edge {
+  @container page (width < theme(--container-reading)) {
+    @slot;
+  }
+  @container page (width < theme(--container-columns)) {
+    &:where(:not([data-column='narrow'] *)) {
+      @slot;
+    }
+  }
+}
+
 @theme {
     --container-reading: 34rem;
     --container-listing: 64rem;
@@ -139,6 +150,9 @@
   }
   button:not(:disabled):not([aria-disabled="true"]), [role="button"]:not([aria-disabled="true"]), select:not(:disabled), summary, label:has(> [role="radio"]) {
     cursor: pointer;
+  }
+  [role="alert"] {
+    max-width: var(--container-reading);
   }
   :focus-visible {
     outline: 2px solid var(--ring);

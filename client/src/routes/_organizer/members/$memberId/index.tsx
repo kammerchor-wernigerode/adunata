@@ -2,6 +2,7 @@ import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getListMembersQueryOptions, getListOrganizersQueryOptions, useListMembers, useListOrganizers } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -36,7 +37,9 @@ function EditMemberPage() {
   return (
     <>
       <PageTitle title={translate('member-edit-title', { name: `${member.firstName} ${member.lastName}` })} />
-      <MemberForm member={member} organizer={organizerIds.includes(member.id)} onDeleteQuestionChange={(open) => setAsked(open ? member : undefined)} />
+      <NarrowColumn>
+        <MemberForm member={member} organizer={organizerIds.includes(member.id)} onDeleteQuestionChange={(open) => setAsked(open ? member : undefined)} />
+      </NarrowColumn>
     </>
   )
 }

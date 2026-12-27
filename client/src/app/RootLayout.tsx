@@ -13,7 +13,8 @@ import { cn } from '@/lib/utils'
 export function RootLayout() {
   const name = useShownName()
   const organizer = useOrganizer()
-  const width = pageWidths[usePageWidth()]
+  const pageWidth = usePageWidth()
+  const width = pageWidths[pageWidth]
   const main = useRef<HTMLElement>(null)
   const pathname = useRouterState({ select: (state) => state.resolvedLocation?.pathname })
   const shownPathname = useRef(pathname)
@@ -38,7 +39,7 @@ export function RootLayout() {
         </div>
       </header>
       <div className="@container/page flex-1">
-        <main ref={main} className={cn('mx-auto flex flex-col gap-4 px-4 pt-2 pb-12', width)}>
+        <main ref={main} data-column={pageWidth === 'reading' ? 'narrow' : undefined} className={cn('mx-auto flex flex-col gap-4 px-4 pt-2 pb-12', width)}>
           <Outlet />
         </main>
       </div>

@@ -14,7 +14,7 @@ export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
           {translate('overview-download')}
         </a>
       </Button>
-      <p id="download-overview-notice" className="text-sm text-muted-foreground">
+      <p id="download-overview-notice" className="max-w-reading text-sm text-muted-foreground">
         {translate('overview-download-notice')}
       </p>
     </div>

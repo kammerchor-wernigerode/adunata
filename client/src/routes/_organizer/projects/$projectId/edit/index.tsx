@@ -1,5 +1,6 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useGetProject } from '@/api/generated/api'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
@@ -22,7 +23,9 @@ function EditProjectPage() {
   return (
     <>
       <PageTitle title={translate('project-edit-title', { name: project.name })} />
-      <ProjectForm key={project.id} project={project} />
+      <NarrowColumn>
+        <ProjectForm key={project.id} project={project} />
+      </NarrowColumn>
     </>
   )
 }

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { ProjectForm } from '../-components/ProjectForm'
@@ -10,7 +11,9 @@ function NewProjectPage() {
   return (
     <>
       <PageTitle title={translate('project-create-title')} />
-      <ProjectForm />
+      <NarrowColumn>
+        <ProjectForm />
+      </NarrowColumn>
     </>
   )
 }

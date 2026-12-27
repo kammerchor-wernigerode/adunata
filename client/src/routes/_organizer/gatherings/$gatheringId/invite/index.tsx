@@ -19,6 +19,7 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
@@ -156,37 +157,39 @@ function InvitePage() {
           <p className="text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
         )}
       </div>
-      {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
-      {ready && !leaving && shown === 'choice' && (
-        <ChoiceStep
-          cancel={
-            <Link to="/gatherings/$gatheringId" params={{ gatheringId }}>
-              {translate('member-cancel')}
-            </Link>
-          }
-          active={active}
-          labels={new Map([...invited].map((memberId) => [memberId, translate('invite-invited')]))}
-          sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
-          projects={projectList.filter((project) => project.activeLineUpCount > 0)}
-          options={gatheringOptions(gatheringList, id)}
-          historyPosition={position}
-          choice={choice}
-          onChange={change}
-          onContinue={toCheck}
-        />
-      )}
-      {ready && shown === 'check' && (
-        <CheckStep
-          count={translate('invite-check-count', { count: chosen.length, title: data.title })}
-          chosen={chosen}
-          everyone={notInvited.every((member) => chosen.includes(member))}
-          sections={sectionList}
-          pending={pending || leaving}
-          failed={failedWith(choice.ticked)}
-          onSend={(pressedId) => void send(pressedId)}
-          onBack={back}
-        />
-      )}
+      <NarrowColumn>
+        {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
+        {ready && !leaving && shown === 'choice' && (
+          <ChoiceStep
+            cancel={
+              <Link to="/gatherings/$gatheringId" params={{ gatheringId }}>
+                {translate('member-cancel')}
+              </Link>
+            }
+            active={active}
+            labels={new Map([...invited].map((memberId) => [memberId, translate('invite-invited')]))}
+            sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
+            projects={projectList.filter((project) => project.activeLineUpCount > 0)}
+            options={gatheringOptions(gatheringList, id)}
+            historyPosition={position}
+            choice={choice}
+            onChange={change}
+            onContinue={toCheck}
+          />
+        )}
+        {ready && shown === 'check' && (
+          <CheckStep
+            count={translate('invite-check-count', { count: chosen.length, title: data.title })}
+            chosen={chosen}
+            everyone={notInvited.every((member) => chosen.includes(member))}
+            sections={sectionList}
+            pending={pending || leaving}
+            failed={failedWith(choice.ticked)}
+            onSend={(pressedId) => void send(pressedId)}
+            onBack={back}
+          />
+        )}
+      </NarrowColumn>
     </>
   )
 }
