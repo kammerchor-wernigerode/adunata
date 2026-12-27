@@ -231,11 +231,11 @@ flowchart TB
 
 |Building block|Responsibility|Interface|
 |-|-|-|
-|`routes`|Holds one folder per page with the code that only this page and the pages below it use. A layout route guards the organizer pages.|The pages that the router shows for a path.|
-|`app`|Holds the frame around every page, which is the layout with header, navigation and footer, the page for an error of a route and the reaction to an expired session.|React components and functions.|
+|`routes`|Holds one folder per page with the code that only this page and the pages below it use. One layout route guards the organizer pages and gives them the wide [frame](12-glossary.md). Another gives the public pages the narrow one.|The pages that the router shows for a path.|
+|`app`|Holds the wide and the narrow frame with header, navigation and footer, the page for an error of a route, the page for an unknown address and the reaction to an expired session.|React components and functions.|
 |`participation`, `planning`, `roster`, `access`|Each is a [domain module](12-glossary.md). It holds the components, hooks and helpers that belong to one bounded context of the server and that several pages share.|React components, React hooks and functions.|
 |`components`|Holds the components that belong to no single context, such as the section of a page and the strip of days. The folder `ui` holds the copied shadcn components.|React components.|
-|`hooks`|Holds the state that belongs to no single context, such as the state of a submission and the width of the page.|React hooks.|
+|`hooks`|Holds the state that belongs to no single context, such as the state of a submission.|React hooks.|
 |`l10n`|Loads the catalog of the chosen language from the server and formats messages and dates.|A provider around the application and a function that translates a message.|
 |`lib`|Holds helpers without a user interface that belong to no single context, such as the query client.|Functions.|
 |`api/generated`|Calls the API. Orval generates this code and the mocks for tests from the OpenAPI document of the server.|One function per operation, with a query hook for a read and a mutation hook for a write.|
