@@ -14,7 +14,6 @@ export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/'
     const list = dataOf(sections)
     if (list && !list.some((section) => String(section.id) === sectionId)) throw redirect({ to: '/settings/sections' })
   },
-  staticData: { width: 'reading' },
   remountDeps: ({ params }) => params,
   component: EditSectionPage,
 })

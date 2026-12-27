@@ -1,11 +1,9 @@
 import { useLegalLinks } from '@/api/generated/api'
-import { pageWidths, usePageWidth } from '@/hooks/usePageWidth'
 import { useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
 
-export function LegalFooter() {
+export function LegalFooter({ width }: { width: string }) {
   const translate = useTranslate()
-  const width = pageWidths[usePageWidth()]
   const links = useLegalLinks().data?.data
   const entries = [
     { id: 'privacy', url: links?.privacyUrl, label: translate('privacy-notice') },

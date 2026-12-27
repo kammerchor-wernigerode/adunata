@@ -9,7 +9,6 @@ import { ProjectForm } from '../../-components/ProjectForm'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/edit/')({
   loader: ({ context: { queryClient }, params: { projectId } }) => loadProject(queryClient, projectId),
-  staticData: { width: 'reading' },
   component: EditProjectPage,
 })
 

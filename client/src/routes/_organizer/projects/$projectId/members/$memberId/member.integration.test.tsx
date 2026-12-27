@@ -99,12 +99,12 @@ describe('page of one member in a project', () => {
     expect(deutsch('line-up-member-section')).toBe('Mitwirkung')
   })
 
-  it('shares the listing width with the header', async () => {
+  it('shares the wide frame with the header', async () => {
     serve()
     renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 1, name: 'Clara Grün in Weihnachtsoratorium' })
-    expect(screen.getByRole('main').className).toContain('max-w-listing')
-    expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-listing')
+    expect(screen.getByRole('main').className).toContain('max-w-frame')
+    expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-frame')
     const block = screen.getByRole('region', { name: 'Line-up' })
     expect(block.querySelector('p')!.className).toContain('max-w-reading')
   })

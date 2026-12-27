@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { afterEach, describe, expect, it } from 'vitest'
+import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
+import type { Member } from '@/api/generated/model'
+import { renderApp, silenceProvokedErrors } from '@/testing/app'
+import { setupApiServer } from '@/testing/server'
+
+const server = setupApiServer()
+
+const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
+const signedIn = getCurrentSessionMockHandler(ada)
+const signedOut = http.get('*/api/session', () => new HttpResponse(null, { status: 401 }))
+const noInvitation = [
+  http.get('*/api/invitation', () => new HttpResponse(null, { status: 404 })),
+  http.get('*/api/project', () => new HttpResponse(null, { status: 404 })),
+]
+const notLoading = 'The page is not loading right now'
+
+afterEach(() => window.history.replaceState(null, '', '/'))
+
+function serve(...handlers: Parameters<typeof server.use>) {
+  server.use(
+    ...handlers,
+    getLegalLinksMockHandler({ privacyUrl: 'https://choir.example.org/privacy' }),
+    http.get('*/api/members', () => HttpResponse.json([ada])),
+    http.get('*/api/sections', () => HttpResponse.json([])),
+    http.get('*/api/organizers', () => HttpResponse.json([1])),
+    http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects: [] })),
+    http.get('*/api/projects', () => HttpResponse.json([])),
+  )
+}
+
+async function expectFrame(width: 'max-w-frame' | 'max-w-reading') {
+  const footer = await screen.findByRole('contentinfo')
+  const rows = [screen.getByRole('main'), screen.getByRole('banner').firstElementChild!, footer.firstElementChild!]
+  for (const row of rows) expect([...row.classList].filter((name) => name.startsWith('max-w-'))).toEqual([width])
+}
+
+function frameParts() {
+  return ['banner', 'main', 'contentinfo'].map((role) => screen.getByRole(role))
+}
+
+function heldRequest(path: string) {
+  let release: ((response: Response) => void) | undefined
+  return {
+    handler: http.get(path, () => new Promise<Response>((resolve) => (release = resolve))),
+    asked: () => waitFor(() => expect(release).toBeDefined()),
+    answer: (response: Response) => release!(response),
+  }
+}
+
+function headingInSection() {
+  return screen.getByRole('heading', { level: 1 }).closest('section') !== null
+}
+
+describe('frame of an area', () => {
+  it.each(['/members', '/no/such/page'])('stays away from %s until the session is known and is then the one of the organizer area', async (path) => {
+    const session = heldRequest('*/api/session')
+    serve(session.handler)
+    renderApp(path)
+    await session.asked()
+    for (const role of ['banner', 'main', 'contentinfo']) expect(screen.queryByRole(role)).toBeNull()
+    session.answer(HttpResponse.json(ada))
+    expect((await screen.findByRole('main')).className).toContain('max-w-frame')
+    await expectFrame('max-w-frame')
+  })
+
+  it('is the narrow one on the sign-in page', async () => {
+    serve(signedOut)
+    renderApp('/sign-in')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+    await expectFrame('max-w-reading')
+  })
+
+  it('is the narrow one on a personal link with a session and keeps the navigation', async () => {
+    serve(signedIn, ...noInvitation)
+    renderApp('/invitation')
+    await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    await expectFrame('max-w-reading')
+    expect(headingInSection()).toBe(true)
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
+  })
+
+  it('keeps its elements while the next page of the organizer area loads', async () => {
+    const members = heldRequest('*/api/members')
+    serve(signedIn, members.handler)
+    const { router } = renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await screen.findByRole('contentinfo')
+    const before = frameParts()
+    act(() => void router.navigate({ to: '/members' }))
+    await members.asked()
+    frameParts().forEach((part, index) => expect(part).toBe(before[index]))
+    members.answer(HttpResponse.json([ada]))
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    frameParts().forEach((part, index) => expect(part).toBe(before[index]))
+  })
+
+  it('hands the focus to the main heading after a change to the other area', async () => {
+    serve(signedIn, ...noInvitation)
+    const { router } = renderApp('/members')
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    act(() => void router.navigate({ to: '/invitation' }))
+    const invalid = await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    await waitFor(() => expect(document.activeElement).toBe(invalid))
+    act(() => void router.navigate({ to: '/members' }))
+    const members = await screen.findByRole('heading', { level: 1, name: 'Members' })
+    await waitFor(() => expect(document.activeElement).toBe(members))
+  })
+})
+
+describe('frame of the error page', () => {
+  it('is the narrow one when the session does not load', async () => {
+    silenceProvokedErrors('fetch failed')
+    serve(http.get('*/api/session', () => HttpResponse.error()))
+    renderApp('/members')
+    await screen.findByRole('heading', { level: 1, name: notLoading })
+    await expectFrame('max-w-reading')
+    expect(headingInSection()).toBe(true)
+  })
+
+  it('is the wide one with the section in the narrow column for an organizer', async () => {
+    silenceProvokedErrors('fetch failed')
+    serve(signedIn, http.get('*/api/gatherings/1', () => HttpResponse.error()))
+    renderApp('/gatherings/1')
+    await screen.findByRole('heading', { level: 1, name: notLoading })
+    await expectFrame('max-w-frame')
+    expect(headingInSection()).toBe(false)
+    expect(screen.getByRole('button', { name: 'Try again' }).closest('[data-column=narrow]')).toBeTruthy()
+  })
+
+  it('stays the narrow one with the heading in the section on a personal link with a session', async () => {
+    silenceProvokedErrors('fetch failed')
+    serve(signedIn, http.get('*/api/invitation', () => HttpResponse.error()))
+    window.history.replaceState(null, '', `/#${'f'.repeat(64)}`)
+    renderApp('/invitation')
+    await screen.findByRole('heading', { level: 1, name: notLoading })
+    await expectFrame('max-w-reading')
+    expect(headingInSection()).toBe(true)
+  })
+})
+
+describe('frame of an unknown address', () => {
+  it.each([
+    ['the wide one with a session', signedIn, '/no/such/page', 'max-w-frame'],
+    ['the wide one with a session below the address of a gathering', signedIn, '/gatherings/1/nothing', 'max-w-frame'],
+    ['the narrow one without a session', signedOut, '/no/such/page', 'max-w-reading'],
+  ] as const)('is %s', async (_name, session, path, width) => {
+    serve(session, http.get('*/api/gatherings/1', () => HttpResponse.json({ id: 1, title: 'Rehearsal', projects: [] })))
+    renderApp(path)
+    expect(within(await screen.findByRole('main')).getByText('Not Found')).toBeTruthy()
+    await expectFrame(width)
+  })
+})

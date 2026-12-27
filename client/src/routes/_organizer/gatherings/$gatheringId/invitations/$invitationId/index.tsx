@@ -28,7 +28,6 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invita
     const rows = dataOf(overview)?.rows
     if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
   },
-  staticData: { width: 'reading' },
   component: InvitationPage,
 })
 

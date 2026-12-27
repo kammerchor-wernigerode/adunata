@@ -9,7 +9,6 @@ import { SectionForm } from '../-components/SectionForm'
 export const Route = createFileRoute('/_organizer/settings/sections/new/')({
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())]),
-  staticData: { width: 'reading' },
   component: NewSectionPage,
 })
 

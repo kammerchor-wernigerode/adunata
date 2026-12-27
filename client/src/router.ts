@@ -1,14 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { createRouter, type RouterHistory } from '@tanstack/react-router'
+import { NotFound } from '@/app/NotFound'
 import { RouteError } from '@/app/RouteError'
-import type { PageWidth } from '@/hooks/usePageWidth'
 import { onExpiredSession } from '@/app/expiredSession'
 import { routeTree } from './routeTree.gen'
 
 export type RouterContext = { queryClient: QueryClient }
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
-  const router = createRouter({ routeTree, history, context: { queryClient }, defaultErrorComponent: RouteError })
+  const router = createRouter({ routeTree, history, context: { queryClient }, defaultErrorComponent: RouteError, defaultNotFoundComponent: NotFound })
   onExpiredSession(queryClient, () => {
     if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })
   })
@@ -19,11 +19,6 @@ declare module '@tanstack/react-router' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs an interface
   interface Register {
     router: ReturnType<typeof createAppRouter>
-  }
-
-  // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs an interface
-  interface StaticDataRouteOption {
-    width?: PageWidth
   }
 
   // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs an interface

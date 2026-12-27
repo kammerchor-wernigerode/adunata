@@ -32,7 +32,6 @@ import { recordSent, subscribeSent, wasSent } from '@/participation/invite/sentI
 type InviteSearch = { step?: 'check' }
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')({
-  staticData: { width: 'reading' },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { projectId } }) => {
     await loadProject(queryClient, projectId)
