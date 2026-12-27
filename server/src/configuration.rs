@@ -3270,7 +3270,7 @@ mod integration {
                 ));
             }
             let is_required = missing.contains(&variable_of(&key).as_str());
-            if matches!(required.as_str(), "yes" | "no") && is_required != (required == "yes") {
+            if is_required != (required == "yes") && (is_required || required == "yes") {
                 differences.push(format!("{key} is wrongly marked as required: {required}"));
             }
         }
