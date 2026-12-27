@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -28,6 +28,11 @@ function signedOut() {
   )
 }
 
+function description(element: HTMLElement) {
+  const ids = element.getAttribute('aria-describedby')!.split(' ')
+  return ids.map((id) => document.getElementById(id)?.textContent).join(' ')
+}
+
 describe('sign-in page', () => {
   it('sends a link and confirms without naming the account', async () => {
     signedOut()
@@ -54,6 +59,18 @@ describe('sign-in page', () => {
     const mail = await screen.findByLabelText<HTMLInputElement>('Mail address')
     expect(mail.value).toBe('ada@example.org')
     await waitFor(() => expect(document.activeElement).toBe(mail))
+  })
+
+  it.each(['/sign-in', '/members'])('sends an address the browser filled in with Enter alone after opening %s', async (path) => {
+    signedOut()
+    server.use(http.post('*/api/sign-in-requests', () => new HttpResponse(null, { status: 202 })))
+    renderApp(path)
+    const mail = await screen.findByLabelText('Mail address')
+    await waitFor(() => expect(document.activeElement).toBe(mail))
+    expect(description(mail)).toBe('Sign in You get a link by mail. You need no password.')
+    fireEvent.change(mail, { target: { value: 'ada@example.org' } })
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })).toBeTruthy()
   })
 
   it('shows the same sent state for an address that belongs to no organizer', async () => {
@@ -215,6 +232,7 @@ describe('sign-in page', () => {
     expect(router.state.location.pathname).toBe('/sign-in')
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull())
     expect(screen.queryByRole('button', { name: /^Account of/ })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Mail address')))
   })
 
   it('signs in with a link and shows the organizer navigation', async () => {
@@ -236,13 +254,48 @@ describe('sign-in page', () => {
     expect(await screen.findByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
   })
 
+  it('signs in with Enter right after the link opens, but not by opening it', async () => {
+    signedOut()
+    let confirmations = 0
+    server.use(
+      http.post('*/api/sessions', () => {
+        confirmations += 1
+        return new HttpResponse(null, { status: 401 })
+      }),
+    )
+    window.history.replaceState(null, '', '/sign-in#abc123')
+    renderApp('/sign-in')
+    const confirm = await screen.findByRole('button', { name: 'Sign in' })
+    await waitFor(() => expect(document.activeElement).toBe(confirm))
+    expect(description(confirm)).toMatch(/^Confirm sign-in ./)
+    expect(confirmations).toBe(0)
+    await userEvent.keyboard('{Enter}')
+    await screen.findByRole('heading', { level: 1, name: 'This link no longer works' })
+    expect(confirmations).toBe(1)
+  })
+
+  it('focuses "Sign in" when an organizer returns to an unconfirmed link from another page', async () => {
+    server.use(
+      getLegalLinksMockHandler({}),
+      getCurrentSessionMockHandler(ada),
+      http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects: [] })),
+    )
+    window.location.hash = 'abc123'
+    const { router } = renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await act(() => router.navigate({ to: '/sign-in' }))
+    const confirm = await screen.findByRole('button', { name: 'Sign in' })
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe('/sign-in'))
+    await waitFor(() => expect(document.activeElement).toBe(confirm))
+  })
+
   it('follows a sign-in link opened while the page is open', async () => {
     signedOut()
     renderApp('/sign-in')
     expect(await screen.findByLabelText('Mail address')).toBeTruthy()
     window.location.hash = 'abc123'
     window.dispatchEvent(new HashChangeEvent('hashchange'))
-    const confirm = await screen.findByRole('heading', { level: 1, name: 'Confirm sign-in' })
+    const confirm = await screen.findByRole('button', { name: 'Sign in' })
     await waitFor(() => expect(document.activeElement).toBe(confirm))
   })
 
