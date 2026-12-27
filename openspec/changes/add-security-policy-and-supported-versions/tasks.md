@@ -2,8 +2,8 @@
 
 ## 1. Tests with PostgreSQL 15
 
-- [ ] 1.1 Add `postgresql_15` to `toolsOf` in `flake.nix`, let `testServices` take the package of PostgreSQL and add the check `oldestPostgresqlTests` to `integrationChecks`, with the commands of `serverIntegrationTests`. Name the PostgreSQL license in the commit. Verify that `nix build .#checks.<system>.oldestPostgresqlTests` passes and that its tests run against PostgreSQL 15, for example with `nix derivation show`, while `serverIntegrationTests` still uses 17.
-- [ ] 1.2 Describe the check in the row `integration` of the targets and in the list of checks that only Nix runs in `CONTRIBUTING.md` and under "Build and end-to-end tests" in `docs/maintenance/ci.md`. Verify that both name the check and that a run without Nix does not claim it.
+- [x] 1.1 Add `postgresql_15` to `toolsOf` in `flake.nix`, let `testServices` take the package of PostgreSQL and add the check `oldestPostgresqlTests` to `integrationChecks`, with the commands of `serverIntegrationTests`. Name the PostgreSQL license in the commit. Verify that `nix build .#checks.<system>.oldestPostgresqlTests` passes and that its tests run against PostgreSQL 15, for example with `nix derivation show`, while `serverIntegrationTests` still uses 17.
+- [x] 1.2 Describe the check in the row `integration` of the targets and in the list of checks that only Nix runs in `CONTRIBUTING.md` and under "Build and end-to-end tests" in `docs/maintenance/ci.md`. Verify that both name the check and that a run without Nix does not claim it.
 
 ## 2. Security policy
 
@@ -25,4 +25,4 @@
 ## 5. Architecture documentation
 
 - [x] 5.1 Update "Versions" in `docs/arc42/08-cross-cutting-concepts.md` with the releases that get fixes and the rules for PostgreSQL and browsers with their reasons, and link to the installation guide for the numbers. Verify that no sentence there still says that only the newest release gets fixes.
-- [ ] 5.2 Say in the table of "Testing" in the same file that the levels "Adapter" and "Server integration" also run on the oldest supported version of PostgreSQL. Verify that the text names no command and no job.
+- [x] 5.2 Say in the table of "Testing" in the same file that the levels "Adapter" and "Server integration" also run on the oldest supported version of PostgreSQL. Verify that the text names no command and no job.
