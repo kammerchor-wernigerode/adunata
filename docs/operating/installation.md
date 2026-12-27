@@ -6,6 +6,26 @@ Connect Adunata directly to PostgreSQL. It keeps at most 20 connections open, so
 
 There are three supported ways to install Adunata. The image and the release binary exist for `x86_64` and `aarch64`. A NixOS test runs each way on `x86_64` in a virtual machine and takes commands from this guide, see [`nix/test.nix`](../../nix/test.nix).
 
+## Requirements
+
+These requirements hold for every way to install Adunata.
+
+### PostgreSQL
+
+Adunata supports PostgreSQL 15 and newer. It does not support a version that the PostgreSQL project [no longer supports](https://www.postgresql.org/support/versioning/). An older version may work, but it is neither tested nor supported.
+
+### Browsers
+
+Adunata supports the current versions of Firefox, Chrome, Safari and Edge, on desktop and on phones. The build of the client follows the rule [Baseline Widely Available](https://web.dev/baseline). The stylesheet needs a newer Firefox than that rule. These are the oldest versions that the client is built for:
+
+|Browser|Oldest version|
+|-|-|
+|Chrome and Edge|111|
+|Firefox|128|
+|Safari, also on iOS|16.4|
+
+The automated tests in a browser run in Chromium only.
+
 ## NixOS
 
 Add Adunata to the inputs of your system flake and import its module. Replace `v<version>` with the tag of the newest release, which the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) names. This way of installing needs a release, so it does not work while the list is empty:

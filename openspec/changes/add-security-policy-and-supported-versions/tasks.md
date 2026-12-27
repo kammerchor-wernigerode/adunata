@@ -13,8 +13,8 @@
 
 ## 3. Guides for operators
 
-- [ ] 3.1 Compare the oldest browsers in `design.md` with the default target of the installed Vite and with the compatibility page of Tailwind CSS, and look for another dependency in the bundle of the client that documents a higher limit. If a number differs, correct the table in `design.md`.
-- [ ] 3.2 Add the section "Requirements" before "NixOS" in `docs/operating/installation.md` with the supported versions of PostgreSQL and the browsers. Verify against the scenarios of "Supported versions of PostgreSQL" and "Supported browsers".
+- [x] 3.1 Compare the oldest browsers in `design.md` with the default target of the installed Vite and with the compatibility page of Tailwind CSS, and look for another dependency in the bundle of the client that documents a higher limit. If a number differs, correct the table in `design.md`.
+- [x] 3.2 Add the section "Requirements" before "NixOS" in `docs/operating/installation.md` with the supported versions of PostgreSQL and the browsers. Verify against the scenarios of "Supported versions of PostgreSQL" and "Supported browsers".
 - [x] 3.3 Change the sentences about fixes under "What a version promises" in the same guide. Verify against the scenario "Read which releases get fixes" and that `SECURITY.md` says the same.
 
 ## 4. Guides for maintainers
@@ -24,5 +24,5 @@
 
 ## 5. Architecture documentation
 
-- [ ] 5.1 Update "Versions" in `docs/arc42/08-cross-cutting-concepts.md` with the releases that get fixes and the rules for PostgreSQL and browsers with their reasons, and link to the installation guide for the numbers. Verify that no sentence there still says that only the newest release gets fixes.
+- [x] 5.1 Update "Versions" in `docs/arc42/08-cross-cutting-concepts.md` with the releases that get fixes and the rules for PostgreSQL and browsers with their reasons, and link to the installation guide for the numbers. Verify that no sentence there still says that only the newest release gets fixes.
 - [ ] 5.2 Say in the table of "Testing" in the same file that the levels "Adapter" and "Server integration" also run on the oldest supported version of PostgreSQL. Verify that the text names no command and no job.
