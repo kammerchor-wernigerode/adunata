@@ -43,6 +43,10 @@ Adunata SHALL refuse a mail address of a member with status 422 and the code `in
 - **WHEN** an organizer adds a member with the address `„ada@example.org` or `…ada@example.org`
 - **THEN** Adunata answers with status 422 and the code `invalid` at the field `mail` and stores no member
 
+#### Scenario: Letters in a quoted part
+- **WHEN** an organizer adds a member with the address `"ädä"@example.org`
+- **THEN** Adunata stores the member with this address
+
 ### Requirement: Check of the mail address in the form of a member
 The form of a member SHALL refuse a mail address with an invisible character before it sends anything. The field SHALL then show the message for an incomplete mail address, have `aria-invalid="true"` and have the focus. White space at both ends SHALL not count. A browser may drop an invisible character from the domain before the page reads the field. The form then SHALL check and send the address without it.
 
@@ -53,3 +57,10 @@ The form of a member SHALL refuse a mail address with an invisible character bef
 #### Scenario: Corrected address
 - **WHEN** the organizer then replaces the address with `ada@example.org` and presses "Save"
 - **THEN** the form sends the member with the address `ada@example.org`
+
+### Requirement: Signs outside ASCII in the form of a member
+The form of a member SHALL refuse a mail address in the same way when it holds a character outside ASCII before the at sign that is neither a letter nor a digit.
+
+#### Scenario: Pasted typographic quote
+- **WHEN** an organizer enters `„ada@example.org` in the form of a member and presses "Save"
+- **THEN** no request to save goes out and the field shows "This mail address is incomplete. Enter an address such as name@example.org."

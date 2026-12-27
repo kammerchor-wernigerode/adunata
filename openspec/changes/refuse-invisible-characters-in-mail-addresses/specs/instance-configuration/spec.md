@@ -17,6 +17,14 @@ Adunata SHALL refuse to start with status 78 before it touches the database when
 - **WHEN** `ADNT_MAIL_SENDER` is `Adunata <adunata@exam`, U+00AD and `ple.org>`
 - **THEN** Adunata reports `ADNT_MAIL_SENDER` as malformed
 
+#### Scenario: White space in the address of a named sender
+- **WHEN** `ADNT_MAIL_SENDER` is `Adunata <adunata@example.org>` with a space or a tab after the at sign
+- **THEN** Adunata reports `ADNT_MAIL_SENDER` as malformed
+
+#### Scenario: White space around the setting of the sender
+- **WHEN** `ADNT_MAIL_SENDER` is `Vocal Ensemble <adunata@example.org>` with a space before and after it
+- **THEN** Adunata accepts it, because the space does not belong to the address
+
 #### Scenario: Letters outside ASCII
 - **WHEN** `ADNT_BOOTSTRAP_ORGANIZER_MAIL` is `ädä@exämple.org` and `ADNT_CONTACT_MAIL` is `orga@bücher.example`
 - **THEN** Adunata accepts both
