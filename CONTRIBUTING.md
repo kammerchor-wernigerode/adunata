@@ -14,6 +14,8 @@ Compose, the server and the client each read their settings from files in their 
 
 The server reads its files only in a debug build and only in its working directory, so run it and its tests in `server/`. The [configuration reference](docs/operating/configuration.md) explains each `ADNT_` variable. Without an untracked file, PostgreSQL listens on port 5432, Mailpit on 1025 and 8025, the server on 8080 and Vite on 5173.
 
+A new or changed setting also needs its row in that reference. The test `the_configuration_reference_names_the_settings_of_the_binary` fails when the table, the key, the variable, the default or a required setting differs from the binary. It does not read a condition such as "with the mail address".
+
 ## Sign in without a browser
 
 An agent gets a session without a browser. It starts the server with its log in a file, waits until the server accepts requests, takes the link from the log and sends its secret to the API:
@@ -119,6 +121,13 @@ SET CONSTRAINTS roster.sections_position_unique DEFERRED;
 
 Name the constraint and do not use `ALL`.
 
+An operator may skip any number of releases. [Persistence and migrations](docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) holds the two rules that keep such an update safe, one about conversions of stored data and one about released migrations, with their reasons. In practice they mean:
+
+- Put every conversion of stored data into a migration. A release that accepts fewer values for a [setting in the database](docs/operating/configuration.md#settings-in-the-database) repairs the stored value there too.
+- Do not edit, merge or delete a migration that a stable release holds.
+
+A migration that changes rows gets a case in the tests in `server/src/database.rs` that migrate a seeded database from an old version to the newest one.
+
 The database holds the oldest schema version that still runs on it, and a release whose newest migration is older refuses to start. The test `each_new_migration_decides_which_releases_still_run` in `server/src/database.rs` fails with each new migration. Decide whether the migration ends the support of older releases and then change the pair of versions that the test expects.
 
 A migration ends the support with this statement at its end, here for version 28:
@@ -177,16 +186,16 @@ These mistakes look right and lose data or break a release:
 
 ### Migrations that wait
 
-A contract migration waits in `server/migrations/waiting/`. No release embeds this folder. The file name starts with the minor release from which the migration runs, such as `2_3_drop_old_name.sql`. This is the minor release after the one that brings the expand migration:
+A contract migration waits in `server/migrations/waiting/`. No release embeds this folder. The file name starts with the minor release from which the migration runs, such as `2027_3_drop_old_name.sql`. This is the minor release after the one that brings the expand migration:
 
 |Version in `server/Cargo.toml`|Expand migration ships in|Contract migration names|
 |-|-|-|
-|2.1.0|2.2.0|2.3|
-|2.2.0-rc.1|2.2.0|2.3|
+|2027.1.0|2027.2.0|2027.3|
+|2027.2.0-rc.1|2027.2.0|2027.3|
 
-The pull request that raises the version to 2.3 moves the file to `server/migrations/` under the next free number and changes the pair of versions in the test. `python3 dev/next_schema.py` fails as long as a file waits for a release that the version has reached. It names the new path. A migration may still change while it waits, because no database has run it.
+The pull request that raises the version to 2027.3 moves the file to `server/migrations/` under the next free number and changes the pair of versions in the test. `python3 dev/next_schema.py` fails as long as a file waits for a release that the version has reached. It names the new path. A migration may still change while it waits, because no database has run it.
 
-If the version rises to 3.0 instead of 2.2, the script asks for the move although no release holds the expand migration yet. Rename the file to `3_1_drop_old_name.sql` then. If 2.2 already holds the expand migration, 3.0 runs the contract migration.
+If the version rises to 2028.0 instead of 2027.2, the script asks for the move although no release holds the expand migration yet. Rename the file to `2028_1_drop_old_name.sql` then. If 2027.2 already holds the expand migration, 2028.0 runs the contract migration.
 
 ## API contract
 

@@ -30,7 +30,7 @@ test("a file matches only by its whole path and a folder only from the root", ()
 });
 
 test("exceptions inside folders without a build start the full run", () => {
-  for (const path of ["docs/operating/installation.md", ".github/workflows/publish.yaml", ".github/scripts/start-image.sh"]) {
+  for (const path of ["docs/operating/installation.md", "docs/operating/configuration.md", ".github/workflows/publish.yaml", ".github/scripts/start-image.sh"]) {
     assert.ok(jobsFor(path).includes("build"), path);
   }
 });
