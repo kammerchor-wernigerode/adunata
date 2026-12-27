@@ -1497,6 +1497,18 @@ mod integration {
             );
         }
 
+        #[tokio::test]
+        async fn migrations_need_no_right_to_create_temporary_objects() {
+            let database = fresh_database().await;
+            let temporary_schemas: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_namespace WHERE nspname LIKE 'pg\\_temp\\_%'",
+            )
+            .fetch_one(&database.pool())
+            .await
+            .unwrap();
+            assert_eq!(temporary_schemas, 0);
+        }
+
         async fn start_that_waited_for(newer_release: &Migrator) -> Result<PgPool, StartupError> {
             let database = fresh_database().await;
             let pool = database.pool();
