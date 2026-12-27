@@ -1275,6 +1275,7 @@ mod tests {
         use axum::http::{Request, header};
         use serde_json::{Value, json};
         use sqlx::{PgPool, Postgres, Transaction};
+        use std::pin::pin;
         use tower::ServiceExt;
 
         async fn invitations(pool: &PgPool, gathering_id: i64) -> Vec<String> {
@@ -3229,17 +3230,17 @@ mod tests {
             cancel_weekend(pool, &instance.cookie, weekend).await;
             let delivery = delivery_to(pool, clara).await;
             let address = json!("new@example.org");
-            let ((), (status, _), ()) = tokio::join!(
-                instance.change_member(clara, "mail", address),
-                async {
+            let ((), (status, _)) =
+                tokio::join!(instance.change_member(clara, "mail", address), async {
                     until_requests_wait(pool, 1).await;
-                    resend_cancellation(pool, &instance.cookie, id).await
-                },
-                async {
-                    until_requests_wait(pool, 2).await;
+                    let mut resend = pin!(resend_cancellation(pool, &instance.cookie, id));
+                    tokio::select! {
+                        _ = &mut resend => panic!("the resend leaves the waiting cancellation"),
+                        () = until_requests_wait(pool, 2) => {}
+                    }
                     delivery.commit().await.unwrap();
-                }
-            );
+                    resend.await
+                });
             assert_eq!(status, StatusCode::NO_CONTENT);
             assert_eq!(
                 addresses_of_mails_to(pool, clara).await,
