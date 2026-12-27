@@ -1704,6 +1704,21 @@ mod tests {
         }
 
         #[tokio::test]
+        async fn first_invitation_waits_for_no_delivery_of_another_mail() {
+            let WaitingMails { instance, anna, .. } = waiting_mails_to_anna_and_ben().await;
+            let concert = gathering(&instance.pool, "Concert", 20, 21).await;
+            let _delivery = delivery_to(&instance.pool, anna).await;
+            let anna = json!({ "memberIds": [anna] });
+            let (status, _) = tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                invite(&instance.pool, &instance.cookie, concert, anna),
+            )
+            .await
+            .expect("the invitation must not wait for the delivery");
+            assert_eq!(status, StatusCode::CREATED);
+        }
+
+        #[tokio::test]
         async fn reminder_replaces_the_waiting_invitation_mail() {
             let database = fresh_database().await;
             let pool = database.pool();

@@ -92,7 +92,11 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
 ) -> Result<usize, Failure> {
     let mut invitations = Vec::new();
     let mut letters = Vec::new();
+    let mut mailed_before = Vec::new();
     for (member, mut invitation) in recipients {
+        if invitation.is_notified() {
+            mailed_before.push(member.id);
+        }
         let secret = instance.create()?;
         invitation.mailed(secret.hash);
         invitations.push(invitation);
@@ -104,6 +108,7 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     let stored = store.store_invitations(connection, &invitations).await?;
     let replaced = stored
         .iter()
+        .filter(|invitation| mailed_before.contains(&invitation.member()))
         .filter_map(|invitation| {
             let about = MailSubject::Invitation(invitation.id()?);
             Some((invitation.member(), about))
@@ -668,8 +673,6 @@ mod tests {
                 "hold members 4,5,6",
                 "lock invitations of 4,5,6 at 1",
                 "store invitations 4@1,6@1",
-                "withdraw mails about invitation 104 for 4",
-                "withdraw mails about invitation 106 for 6",
                 "queue invitation 104 with secret-1 for 4",
                 "queue invitation 106 with secret-2 for 6",
                 "commit",
