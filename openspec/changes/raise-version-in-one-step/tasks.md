@@ -33,5 +33,5 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Run `factory/checks.sh` in the root of the checkout and verify that it passes.
-- [ ] 6.2 Run `openspec validate raise-version-in-one-step --strict` and verify that it passes.
+- [x] 6.1 Run `factory/checks.sh` in the root of the checkout and verify that it passes.
+- [x] 6.2 Run `openspec validate raise-version-in-one-step --strict` and verify that it passes.
