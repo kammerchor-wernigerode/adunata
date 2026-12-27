@@ -30,7 +30,6 @@ import { EditLineUpAt } from './EditLineUpAt'
 import { TakenOutList } from './TakenOutList'
 
 const cancelledStatementId = 'gathering-cancelled'
-const gatheringTitleId = 'gathering-title'
 
 /** Row of links that stand side by side in a wide container and below each other in a narrow one. */
 const linkRow = 'mb-4 flex flex-col items-start gap-3 @columns/page:flex-row @columns/page:flex-wrap'
@@ -49,7 +48,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const takenOff = useArrivalNotice('takenOff')
   const gatheringLineUpSaved = useArrivalNotice('gatheringLineUpSaved')
   const savedGathering = useArrivalNotice('savedGathering')
-  const focusAfterCancellation = useFocusAfterSave(open)
+  const focusAfterCancellation = useFocusAfterSave(!gathering.cancelled)
   const [asking, setAsking] = useState(false)
   const offersCancellation = open || asking
   useFocusAfterQuestion(asking, offersCancellation ? 'offered' : 'none', cancelledStatementId)
@@ -137,10 +136,9 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           gathering={gathering}
           mailNotCertain={overviewData === undefined || overviewData.rows.some((row) => !row.notified) || overviewData.cancellationMails > overviewData.rows.length}
           onCancelled={async () => {
-            focusAfterCancellation.press(gatheringTitleId)
             focusAfterCancellation.focus(cancelledStatementId)
-            await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
+            await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })

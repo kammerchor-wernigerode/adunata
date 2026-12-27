@@ -1,25 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { TriangleAlert } from 'lucide-react'
-import { useId, useState } from 'react'
-import { getOverviewQueryKey, resend, resendCancellation, useOverview } from '@/api/generated/api'
+import { useId } from 'react'
+import { getOverviewQueryKey, resend, resendCancellation } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
+import { showQueuedMail } from './queuedMail'
 
-/** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend. An open gathering sends the invitation again, a cancelled one only a failed mail as the cancellation, and an ended one offers no action. After a send the action stays away until the overview has loaded again. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice and for a row that is not notified yet. */
+/** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend. An open gathering sends the invitation again, a cancelled one only a failed mail as the cancellation, and an ended one offers no action. After a send the row shows the new mail as waiting, without the action, until the overview has loaded again. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice and for a row that is not notified yet. */
 export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Gathering }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
-  const { dataUpdatedAt } = useOverview(gathering.id, { query: { enabled: false } })
-  const [loadBeforeSend, setLoadBeforeSend] = useState<number>()
   const { pending, failed, submit, reset } = useSubmission()
   const resendId = useId()
   const mailFailed = row.mail === 'failed'
   const noticed = row.notified && (mailFailed || !row.linkActive)
   const resendable = noticed && !gathering.ended && (mailFailed || !gathering.cancelled)
-  const sent = loadBeforeSend === dataUpdatedAt
   if (failed && !resendable) reset()
   if (!noticed) return null
   const send = gathering.cancelled ? resendCancellation : resend
@@ -30,7 +28,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
           <TriangleAlert data-slot="sign" aria-hidden="true" className="size-5 shrink-0 text-warning" />
           {mailFailed ? translate('invitation-mail-failed') : translate('invitation-link-revoked')}
         </span>
-        {resendable && !sent && (
+        {resendable && (
           <Button
             id={resendId}
             size="sm"
@@ -40,9 +38,10 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
             onClick={() =>
               submit(async () => {
                 if ((await send(row.invitationId)).status !== 204) return false
-                const queryKey = getOverviewQueryKey(gathering.id)
-                setLoadBeforeSend(queryClient.getQueryState(queryKey)?.dataUpdatedAt)
-                await queryClient.invalidateQueries({ queryKey })
+                await showQueuedMail(queryClient, gathering.id, (shown) =>
+                  shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !gathering.cancelled } : shown,
+                )
+                await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
                 return true
               }, resendId)
             }
