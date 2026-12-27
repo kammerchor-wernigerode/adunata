@@ -1,7 +1,7 @@
 use kernel::MemberId;
 
 use crate::SectionId;
-use crate::text::{Refusal, holds_control_character, line_of_text};
+use crate::text::{Refusal, holds_control_character, holds_invisible_character, line_of_text};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PersonName(String);
@@ -40,7 +40,7 @@ impl MailAddress {
         let has_basic_shape = value
             .rsplit_once('@')
             .is_some_and(|(local, domain)| !local.is_empty() && !domain.is_empty());
-        if has_basic_shape {
+        if has_basic_shape && !holds_invisible_character(&value) {
             Ok(Self(value))
         } else {
             Err(Refusal::Invalid)
@@ -217,6 +217,23 @@ mod tests {
             MailAddress::new(" anna@example.org ").unwrap().as_str(),
             "anna@example.org"
         );
+    }
+
+    #[test]
+    fn a_mail_address_holds_no_invisible_character_wherever_it_stands() {
+        for address in [
+            "\u{200b}anna@example.org",
+            "anna\u{200b}@example.org",
+            "anna@exam\u{200b}ple.org",
+            "anna@example.org\u{200b}",
+        ] {
+            assert_eq!(
+                MailAddress::new(address),
+                Err(Refusal::Invalid),
+                "{address:?}"
+            );
+        }
+        assert!(MailAddress::new("ännä@exämple.org").is_ok());
     }
 
     #[test]
