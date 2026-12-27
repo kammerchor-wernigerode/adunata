@@ -567,6 +567,20 @@ mod integration {
             .expect("test user must be allowed to manage databases");
     }
 
+    struct TestDatabase(String);
+
+    impl Drop for TestDatabase {
+        fn drop(&mut self) {
+            let statement = format!(r#"DROP DATABASE "{}" WITH (FORCE)"#, self.0);
+            let dropped = std::thread::spawn(move || {
+                tokio::runtime::Runtime::new()
+                    .expect("runtime must start")
+                    .block_on(execute(statement));
+            });
+            dropped.join().expect("test database must be droppable");
+        }
+    }
+
     async fn applied_migrations(pool: &PgPool) -> Vec<(i64, Vec<u8>)> {
         sqlx::query_as("SELECT version, checksum FROM _sqlx_migrations ORDER BY version")
             .fetch_all(pool)
@@ -576,8 +590,9 @@ mod integration {
 
     #[tokio::test]
     async fn refused_setting_stops_before_a_pending_migration() {
-        let name = format!("adunata_startup_{}", std::process::id());
+        let name = format!("adunata_test_startup_{}", std::process::id());
         execute(format!(r#"CREATE DATABASE "{name}""#)).await;
+        let _database = TestDatabase(name.clone());
         let mut url = server_url();
         url.set_path(&name);
         let options: PgConnectOptions = url.as_str().parse().unwrap();
@@ -617,6 +632,5 @@ mod integration {
         }
 
         pool.close().await;
-        execute(format!(r#"DROP DATABASE "{name}" WITH (FORCE)"#)).await;
     }
 }
