@@ -38,7 +38,7 @@ Record: needed, because the decision changes what [ADR 0033](../../../docs/decis
 
 ### Delivery checks the expiry before each attempt
 
-The message gets a function that marks it as failed when it waits and the given time is at or after its expiry. It leaves the count of attempts alone and says whether it did so. `deliver_next_message` calls it after loading the message. For an expired message it skips the mailer and returns an `Attempt` whose outcome is a `DeliveryFailure` of the kind `expired`. Storing, committing and logging then follow the existing path. The end of a sign-in link is exclusive in the same way, because `redeem` refuses a link at its end.
+The message gets a function that marks it as failed when it waits and the given time is at or after its expiry. It leaves the count of attempts alone and says whether it did so. `deliver_next_message` calls it after loading the message, with a time that it reads after the load. Otherwise a slow load could cross the expiry, and an attempt would start after it. The clock of Delivery therefore reads `clock_timestamp()`, because `now()` returns the start of the transaction however late it is called. For an expired message it skips the mailer and returns an `Attempt` whose outcome is a `DeliveryFailure` of the kind `expired`. Storing, committing and logging then follow the existing path. The end of a sign-in link is exclusive in the same way, because `redeem` refuses a link at its end.
 
 `attempt_failed` plans the next look at the message no later than its expiry. The check then finds the mail expired, so the outbox drops the link when the background task reaches the mail and not up to one hour later. The task handles one mail at a time and takes the mail that has been due longest first, so older due mail can delay this. The end of the hours in `mail.retry-hours` stays an attempt. If both fall on the same moment, the expiry wins.
 
@@ -120,8 +120,8 @@ File `docs/decisions/0034-mail-can-expire.md`. ADR 0033 stays accepted for the c
 - The last part of the hour has no attempt, because the next one would come after the expiry. With attempts that fail at once, the last one happens about 43 minutes after the request. → Accepted. The organizer requests a new link, and `configuration.md` says so. A further attempt shortly before the expiry would need a rule of its own for the plan of attempts.
 - A link can stop working before it expires, when its organizer loses the role or is deactivated. Its mail still waits until the expiry. → Accepted for this change, because the mail did so before. The expiry follows only the time of the link.
 - An attempt that starts shortly before the expiry, or a mail server that queues the mail itself, can deliver the mail after the link expired. → Accepted. Adunata has no influence once the attempt runs, and the page of the link offers a new one.
-- Each request during a long outage leaves an entry at the level `error`. → Wanted, because each is a mail that nobody received. The limit of links per address bounds the number.
+- Each request during a long outage leaves an entry at the level `error`. → Wanted, because each is a mail that the mail server never confirmed. After an attempt that timed out the mail server may still have accepted it, and `configuration.md` says so. The limit of links per address bounds the number.
 
 ## Migration Plan
 
-The migration runs at the start of the new release. An operator has nothing to do. After a return to an older release, sign-in mails wait for the configured hours again.
+The migration runs at the start of the new release. An operator has nothing to do. After a return to an older release, sign-in mails wait for the configured hours again, also those that carry an expiry, because that release does not read the column. `configuration.md` and `personal-data.md` say so.
