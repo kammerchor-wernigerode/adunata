@@ -1680,8 +1680,10 @@ mod tests {
                 let (sent, ()) = tokio::join!(instance.as_organizer("POST", &path, &body), async {
                     until_requests_wait(&instance.pool, 1).await;
                     let address = json!("new@example.org");
-                    instance.change_member(ben, "mail", address).await;
-                    delivery.commit().await.unwrap();
+                    tokio::join!(instance.change_member(ben, "mail", address), async {
+                        until_requests_wait(&instance.pool, 2).await;
+                        delivery.commit().await.unwrap();
+                    });
                 });
                 assert!(sent.status.is_success(), "{action}: {}", sent.status);
                 assert_eq!(

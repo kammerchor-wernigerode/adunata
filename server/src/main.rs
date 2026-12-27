@@ -1,5 +1,7 @@
 mod access;
 mod actions;
+#[cfg(test)]
+mod address_changes;
 mod api;
 mod client;
 mod config_command;

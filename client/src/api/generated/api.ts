@@ -42,6 +42,7 @@ import type {
   LineUpEntry,
   LineUpMember,
   LineUpSaved,
+  LinksThatStop,
   ListedProject,
   Member,
   MemberChange,
@@ -3279,6 +3280,11 @@ export type changeMemberResponse404 = {
   status: 404
 }
 
+export type changeMemberResponse409 = {
+  data: LinksThatStop
+  status: 409
+}
+
 export type changeMemberResponse422 = {
   data: ValidationErrors
   status: 422
@@ -3287,7 +3293,7 @@ export type changeMemberResponse422 = {
 export type changeMemberResponseSuccess = (changeMemberResponse200) & {
   headers: Headers;
 };
-export type changeMemberResponseError = (changeMemberResponse401 | changeMemberResponse404 | changeMemberResponse422) & {
+export type changeMemberResponseError = (changeMemberResponse401 | changeMemberResponse404 | changeMemberResponse409 | changeMemberResponse422) & {
   headers: Headers;
 };
 
@@ -3326,7 +3332,7 @@ export const changeMember = async (id: number,
 
 export const getChangeMemberMutationKey = () => ['changeMember'] as const;
 
-export const getChangeMemberMutationOptions = <TError = void | ValidationErrors,
+export const getChangeMemberMutationOptions = <TError = void | LinksThatStop | ValidationErrors,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext>, fetch?: RequestInit}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext> => {
 
@@ -3355,10 +3361,10 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
 
     export type ChangeMemberMutationResult = NonNullable<Awaited<ReturnType<typeof changeMember>>>
     export type ChangeMemberMutationBody = MemberChange
-    export type ChangeMemberMutationError = void | ValidationErrors
+    export type ChangeMemberMutationError = void | LinksThatStop | ValidationErrors
     export type ChangeMemberMutationVariables = {id: number;data: MemberChange}
 
-    export const useChangeMember = <TError = void | ValidationErrors,
+    export const useChangeMember = <TError = void | LinksThatStop | ValidationErrors,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext>, fetch?: RequestInit}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeMember>>,

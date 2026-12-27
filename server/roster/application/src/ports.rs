@@ -163,6 +163,14 @@ pub trait MemberEvents<C>: Sync {
     ) -> impl Future<Output = Result<Result<(), Refused>, Failure>> + Send;
 }
 
+pub trait LinksToOldAddress<C>: Sync {
+    fn count_of(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<usize, Failure>> + Send;
+}
+
 pub trait SupportedLanguages: Sync {
     fn supports(&self, language: &Language) -> bool;
 }

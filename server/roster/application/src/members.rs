@@ -1,11 +1,11 @@
 use roster_domain::{
-    Language, MailAddress, Member, MemberDetails, MemberId, PersonName, SectionId,
+    Language, MailAddress, Member, MemberDetails, MemberEvent, MemberId, PersonName, SectionId,
 };
 use use_case::{Failure, Transactions, finish};
 
 use crate::{
-    MemberConflict, MemberEvents, MemberOrder, MemberQueries, MemberRepository, OrganizerProof,
-    Refused, SupportedLanguages,
+    LinksToOldAddress, MemberConflict, MemberEvents, MemberOrder, MemberQueries, MemberRepository,
+    OrganizerProof, Refused, SupportedLanguages,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +41,7 @@ pub enum MemberRefusal {
     UnknownSection,
     UnsupportedLanguage,
     Refused(Refused),
+    LinksStop(usize),
 }
 
 impl From<MemberConflict> for MemberRefusal {
@@ -101,11 +102,12 @@ pub async fn change_member<T, S, E, L>(
     id: MemberId,
     details: MemberDetails,
     active: bool,
+    new_links: Option<bool>,
 ) -> MemberOutcome<MemberView>
 where
     T: Transactions,
     S: MemberRepository<T::Connection>,
-    E: MemberEvents<T::Connection>,
+    E: MemberEvents<T::Connection> + LinksToOldAddress<T::Connection>,
     L: SupportedLanguages,
 {
     let mut transaction = transactions.begin().await?;
@@ -118,6 +120,7 @@ where
         id,
         details,
         active,
+        new_links,
     )
     .await?;
     finish(transactions, transaction, outcome).await
@@ -136,11 +139,12 @@ pub async fn change_member_in<C, R, E, L>(
     id: MemberId,
     details: MemberDetails,
     active: bool,
+    new_links: Option<bool>,
 ) -> MemberOutcome<MemberView>
 where
     C: Send,
     R: MemberRepository<C>,
-    E: MemberEvents<C>,
+    E: MemberEvents<C> + LinksToOldAddress<C>,
     L: SupportedLanguages,
 {
     if !languages.supports(&details.language) {
@@ -149,7 +153,7 @@ where
     let Some(mut member) = members.load_for_change(connection, id).await? else {
         return Ok(Err(MemberRefusal::NotFound));
     };
-    let contact_changed = member.revise(details);
+    let revised = member.revise(details, new_links.unwrap_or(false));
     let returned = if active {
         member.reactivate()
     } else {
@@ -163,7 +167,13 @@ where
     if let Err(conflict) = members.store(connection, &member).await? {
         return Ok(Err(conflict.into()));
     }
-    for event in returned.into_iter().chain(contact_changed) {
+    for event in returned.into_iter().chain(revised) {
+        if new_links.is_none() && matches!(event, MemberEvent::AddressChanged { .. }) {
+            let count = events.count_of(connection, id).await?;
+            if count > 0 {
+                return Ok(Err(MemberRefusal::LinksStop(count)));
+            }
+        }
         if let Err(refused) = events.announce(connection, event).await? {
             return Ok(Err(MemberRefusal::Refused(refused)));
         }
@@ -425,6 +435,16 @@ mod tests {
         details: MemberDetails,
         active: bool,
     ) -> MemberOutcome<MemberView> {
+        change_with(ports, id, details, active, None)
+    }
+
+    fn change_with(
+        ports: &Ports,
+        id: i64,
+        details: MemberDetails,
+        active: bool,
+        new_links: Option<bool>,
+    ) -> MemberOutcome<MemberView> {
         run(change_member(
             ports,
             ports,
@@ -434,6 +454,7 @@ mod tests {
             MemberId(id),
             details,
             active,
+            new_links,
         ))
     }
 
@@ -487,6 +508,8 @@ mod tests {
                 "load 4 for change",
                 "announce AboutToBeDeactivated(MemberId(4))",
                 "store 4 Clara inactive",
+                "count links of 4",
+                "announce AddressChanged { member: MemberId(4), new_links: false }",
                 "announce new contact Clara@example.org of 4",
                 "commit"
             ])
@@ -503,10 +526,58 @@ mod tests {
                 "load 4 for change",
                 "store 4 Clara active",
                 "announce BecameActive(MemberId(4))",
+                "count links of 4",
+                "announce AddressChanged { member: MemberId(4), new_links: false }",
                 "announce new contact Clara@example.org of 4",
                 "commit"
             ])
         );
+    }
+
+    #[test]
+    fn links_that_stop_ask_for_a_decision_and_roll_the_change_back() {
+        let ports = Ports::default().with_member(4, true).with_links(2);
+        let changed = change(&ports, 4, details("Clara"), true);
+        assert_eq!(changed.unwrap(), Err(MemberRefusal::LinksStop(2)));
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "load 4 for change",
+                "store 4 Clara active",
+                "count links of 4"
+            ])
+        );
+    }
+
+    #[test]
+    fn a_decision_reaches_the_receivers_without_a_second_question() {
+        for (new_links, announced) in [
+            (
+                true,
+                "announce AddressChanged { member: MemberId(4), new_links: true }",
+            ),
+            (
+                false,
+                "announce AddressChanged { member: MemberId(4), new_links: false }",
+            ),
+        ] {
+            let ports = Ports::default().with_member(4, true).with_links(2);
+            change_with(&ports, 4, details("Clara"), true, Some(new_links))
+                .unwrap()
+                .unwrap();
+            assert!(ports.journal().holds(announced));
+            assert!(!ports.journal().holds("count links of 4"));
+        }
+    }
+
+    #[test]
+    fn a_change_without_a_new_address_never_asks_about_links() {
+        let ports = Ports::default().with_member(4, true).with_links(2);
+        let renamed = MemberDetails {
+            last_name: PersonName::new("Berg").unwrap(),
+            ..details("Anna")
+        };
+        assert!(change(&ports, 4, renamed, true).unwrap().is_ok());
     }
 
     #[test]

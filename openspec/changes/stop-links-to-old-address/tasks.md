@@ -4,21 +4,21 @@ Every scenario of the delta specs is an acceptance criterion. Tests go where the
 
 ## 1. Sign-in links in Access
 
-- [ ] 1.1 Add the query that counts the unused and unexpired sign-in links of a member, and react to the new event with `delete_unused_links_of`. Test that sessions and used links stay.
+- [x] 1.1 Add the query that counts the unused and unexpired sign-in links of a member, and react to the new event with `delete_unused_links_of`. Test that sessions and used links stay.
 
 ## 2. Personal links in Participation
 
-- [ ] 2.1 Add the domain rule that says from invitation, link to a project, old links and state of the newest mail which links stop and which of them count, and the method on `LineUp` that stops only old links. Unit tests cover sent, failed, waiting, no mail, cancelled gathering with a waiting mail, revoked link, old link and ended project.
-- [ ] 2.2 Add the lookups for the invitations and the project links of one member, and the read of the newest mails after a lock on the waiting messages of the member.
-- [ ] 2.3 Add the use case that stops the links and, when asked, sends the new mails through the existing senders. It takes every lock in the order of design.md before the first mail. Test each refusal to send and the order of the locks with the journal of the mocks.
-- [ ] 2.4 Add the query for the number with the same rule.
+- [x] 2.1 Add the domain rule that says from invitation, link to a project, old links and state of the newest mail which links stop and which of them count, and the method on `LineUp` that stops only old links. Unit tests cover sent, failed, waiting, no mail, cancelled gathering with a waiting mail, revoked link, old link and ended project.
+- [x] 2.2 Add the lookups for the invitations and the project links of one member, and the read of the newest mails after a lock on the waiting messages of the member.
+- [x] 2.3 Add the use case that stops the links and, when asked, sends the new mails through the existing senders. It takes every lock in the order of design.md before the first mail. Test each refusal to send and the order of the locks with the journal of the mocks.
+- [x] 2.4 Add the query for the number with the same rule.
 
 ## 3. Address change in Roster and the route
 
-- [ ] 3.1 Add the event `AddressChanged` with the decision, raised only when the address differs ignoring case, and the port for the number. Unit tests cover the name alone, case alone and a new address.
-- [ ] 3.2 Refuse a change without a decision when the number is above 0, after every other refusal, and announce the events in the order of design.md. Wire Access, Participation and the port in `server/src/roster.rs`.
-- [ ] 3.3 Add `newLinks` and the answer 409 to `PUT /api/members/{id}` and regenerate the client with the command that `CONTRIBUTING.md` names.
-- [ ] 3.4 Cover the scenarios of the four delta specs in the integration tests of `server/src/`, among them the rollback, the delivery in flight and a resend that runs at the same time as the change and ends without a deadlock.
+- [x] 3.1 Add the event `AddressChanged` with the decision, raised only when the address differs ignoring case, and the port for the number. Unit tests cover the name alone, case alone and a new address.
+- [x] 3.2 Refuse a change without a decision when the number is above 0, after every other refusal, and announce the events in the order of design.md. Wire Access, Participation and the port in `server/src/roster.rs`.
+- [x] 3.3 Add `newLinks` and the answer 409 to `PUT /api/members/{id}` and regenerate the client with the command that `CONTRIBUTING.md` names.
+- [x] 3.4 Cover the scenarios of the four delta specs in the integration tests of `server/src/`, among them the rollback, the delivery in flight and a resend that runs at the same time as the change and ends without a deadlock.
 
 ## 4. Dialog in the form of a member
 

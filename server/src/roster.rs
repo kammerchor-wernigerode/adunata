@@ -1,6 +1,11 @@
+use std::time::SystemTime;
+
 use access_adapters::RosterEvents;
+use access_application::SignInLinkRepository;
 use roster_adapters::MemberPorts;
-use roster_application::{Language, MemberEvent, MemberEvents, Refused, SupportedLanguages};
+use roster_application::{
+    Language, LinksToOldAddress, MemberEvent, MemberEvents, MemberId, Refused, SupportedLanguages,
+};
 use sqlx::PgConnection;
 use use_case::Failure;
 
@@ -56,6 +61,20 @@ impl MemberEvents<PgConnection> for Receivers {
             return Ok(Err(refused));
         }
         delivery::roster_events().announce(connection, event).await
+    }
+}
+
+impl LinksToOldAddress<PgConnection> for Receivers {
+    async fn count_of(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<usize, Failure> {
+        let to_sign_in = access_adapters::Tables
+            .count_unused_links_of(connection, member, SystemTime::now())
+            .await?;
+        let participation = self.settings.roster_events_on(self.settings.today());
+        Ok(to_sign_in + participation.count_of(connection, member).await?)
     }
 }
 
@@ -178,7 +197,7 @@ mod integration {
             .unwrap();
         let mut details = member.details().clone();
         details.first_name = PersonName::new("Benno").unwrap();
-        member.revise(details);
+        member.revise(details, false);
         assert_eq!(Tables.store(&mut change, &member).await.unwrap(), Ok(()));
         change.commit().await.unwrap();
 

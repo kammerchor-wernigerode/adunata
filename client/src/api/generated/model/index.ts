@@ -39,6 +39,7 @@ export * from './lineUpEntry';
 export * from './lineUpMember';
 export * from './lineUpSaved';
 export * from './linkState';
+export * from './linksThatStop';
 export * from './listedGathering';
 export * from './listedProject';
 export * from './mailState';

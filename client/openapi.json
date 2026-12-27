@@ -1078,6 +1078,16 @@
           "404": {
             "description": "No such member"
           },
+          "409": {
+            "description": "Links that went to the old mail address stop and the change holds no decision about new ones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinksThatStop"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Change invalid or it would leave no active organizer",
             "content": {
@@ -3231,6 +3241,18 @@
           "takenOut"
         ]
       },
+      "LinksThatStop": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "ListedGathering": {
         "type": "object",
         "required": [
@@ -3348,6 +3370,12 @@
               "null"
             ],
             "format": "int64"
+          },
+          "newLinks": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
       },

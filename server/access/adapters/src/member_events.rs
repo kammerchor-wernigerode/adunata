@@ -38,6 +38,12 @@ where
             MemberEvent::AboutToBeDeleted(id) => {
                 forget_member_in(&self.store, &self.members, connection, id).await?
             }
+            MemberEvent::AddressChanged { member, .. } => {
+                self.store
+                    .delete_unused_links_of(connection, member)
+                    .await?;
+                Ok(())
+            }
             MemberEvent::BecameActive(_) | MemberEvent::ContactChanged { .. } => Ok(()),
         };
         Ok(outcome.map_err(|LastOrganizer| LAST_ORGANIZER))

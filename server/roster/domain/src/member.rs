@@ -96,6 +96,10 @@ impl MemberDetails {
             && self.last_name == other.last_name
             && self.mail == other.mail
     }
+
+    fn shares_mailbox_with(&self, other: &Self) -> bool {
+        self.mail.0.to_lowercase() == other.mail.0.to_lowercase()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,6 +107,10 @@ pub enum MemberEvent {
     AboutToBeDeactivated(MemberId),
     AboutToBeDeleted(MemberId),
     BecameActive(MemberId),
+    AddressChanged {
+        member: MemberId,
+        new_links: bool,
+    },
     ContactChanged {
         member: MemberId,
         mail: MailAddress,
@@ -142,13 +150,23 @@ impl Member {
         self.active
     }
 
-    pub fn revise(&mut self, details: MemberDetails) -> Option<MemberEvent> {
+    pub fn revise(&mut self, details: MemberDetails, new_links: bool) -> Vec<MemberEvent> {
         let before = std::mem::replace(&mut self.details, details);
-        (!self.details.reaches_like(&before)).then(|| MemberEvent::ContactChanged {
-            member: self.id,
-            mail: self.details.mail.clone(),
-            full_name: self.details.full_name(),
-        })
+        let mut events = Vec::new();
+        if !self.details.shares_mailbox_with(&before) {
+            events.push(MemberEvent::AddressChanged {
+                member: self.id,
+                new_links,
+            });
+        }
+        if !self.details.reaches_like(&before) {
+            events.push(MemberEvent::ContactChanged {
+                member: self.id,
+                mail: self.details.mail.clone(),
+                full_name: self.details.full_name(),
+            });
+        }
+        events
     }
 
     pub fn deactivate(&mut self) -> Option<MemberEvent> {
@@ -264,23 +282,49 @@ mod tests {
             last_name: PersonName::new("Berg").unwrap(),
             ..details()
         };
-        let mail = MemberDetails {
-            mail: MailAddress::new("new@example.org").unwrap(),
+        let upper_case = MemberDetails {
+            mail: MailAddress::new("Anna@example.org").unwrap(),
             ..details()
         };
         for (changed, address, full_name) in [
             (first_name, "anna@example.org", "Anne Bergmann"),
             (last_name, "anna@example.org", "Anna Berg"),
-            (mail, "new@example.org", "Anna Bergmann"),
+            (upper_case, "Anna@example.org", "Anna Bergmann"),
         ] {
             let mut member = Member::new(MemberId(4), details(), true);
             assert_eq!(
-                member.revise(changed),
-                Some(MemberEvent::ContactChanged {
+                member.revise(changed, true),
+                [MemberEvent::ContactChanged {
                     member: MemberId(4),
                     mail: MailAddress::new(address).unwrap(),
                     full_name: full_name.to_owned(),
-                })
+                }]
+            );
+        }
+    }
+
+    #[test]
+    fn a_new_address_is_announced_with_the_decision_before_the_new_contact() {
+        let mail = MailAddress::new("new@example.org").unwrap();
+        let changed = MemberDetails {
+            mail: mail.clone(),
+            ..details()
+        };
+        for new_links in [true, false] {
+            let mut member = Member::new(MemberId(4), details(), true);
+            assert_eq!(
+                member.revise(changed.clone(), new_links),
+                [
+                    MemberEvent::AddressChanged {
+                        member: MemberId(4),
+                        new_links,
+                    },
+                    MemberEvent::ContactChanged {
+                        member: MemberId(4),
+                        mail: mail.clone(),
+                        full_name: "Anna Bergmann".to_owned(),
+                    },
+                ]
             );
         }
     }
@@ -288,12 +332,12 @@ mod tests {
     #[test]
     fn a_change_of_only_the_language_or_of_nothing_announces_nothing() {
         let mut member = Member::new(MemberId(4), details(), true);
-        assert_eq!(member.revise(details()), None);
+        assert_eq!(member.revise(details(), true), []);
         let language = MemberDetails {
             language: Language::new("en").unwrap(),
             ..details()
         };
-        assert_eq!(member.revise(language), None);
+        assert_eq!(member.revise(language, true), []);
         assert_eq!(member.details().language.as_str(), "en");
     }
 
