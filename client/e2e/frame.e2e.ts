@@ -69,6 +69,15 @@ function near(value: number, expected: number, what: string) {
   expect(Math.abs(value - expected), `${what}: ${value} beside ${expected}`).toBeLessThanOrEqual(1)
 }
 
+async function colourAt(page: Page, x: number, y: number): Promise<number[]> {
+  const image = await page.screenshot({ clip: { x, y, width: 1, height: 1 } })
+  return page.evaluate(async (bytes) => {
+    const context = new OffscreenCanvas(1, 1).getContext('2d')!
+    context.drawImage(await createImageBitmap(new Blob([new Uint8Array(bytes)])), 0, 0)
+    return [...context.getImageData(0, 0, 1, 1).data]
+  }, [...image])
+}
+
 for (const width of [1280, 390]) {
   test(`header and main heading keep their place across the organizer area at ${width} px`, async ({ page }) => {
     await serve(page)
@@ -174,6 +183,17 @@ test('section runs from edge to edge in the whole frame and is a card in the nar
   await open(page, '/members/100')
   near((await boxOf(firstSection(page))).left, 16, 'left edge of the form')
   await expect(firstSection(page)).toHaveCSS('border-left-width', '1px')
+})
+
+test('dialog dims the room of the scroll bar like the page', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await open(page, '/members/100')
+  await page.getByRole('button', { name: 'Delete member' }).click()
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+  await page.locator('[data-slot=alert-dialog-overlay]').evaluate((overlay) => Promise.all(overlay.getAnimations().map((animation) => animation.finished)))
+  const [room, beside] = [await colourAt(page, 1278, 200), await colourAt(page, 1200, 200)]
+  room.forEach((channel, index) => near(channel, beside[index]!, 'colour of the room'))
 })
 
 test('bar has the edges of its section or of the card it ends', async ({ page }) => {
