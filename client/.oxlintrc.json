@@ -9,6 +9,9 @@
     "jsx-a11y",
     "vitest"
   ],
+  "jsPlugins": [
+    "./scripts/structure.mjs"
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -18,6 +21,7 @@
     "eqeqeq": "error",
     "no-console": "error",
     "import/no-cycle": "error",
+    "structure/imports": "error",
     "import/no-duplicates": "error",
     "import/no-unassigned-import": [
       "error",
