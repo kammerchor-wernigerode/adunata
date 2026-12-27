@@ -42,7 +42,7 @@ Write an empty list of comments only when the changes hold no visual problem and
   "commit": "<sha of HEAD>",
   "comments": [
     {
-      "path": "client/src/routes/_organizer/projects/-components/ProjectCard.tsx",
+      "path": "client/src/routes/project/-components/ProjectCard.tsx",
       "line": 42,
       "label": "issue",
       "decorations": ["blocking", "ui"],

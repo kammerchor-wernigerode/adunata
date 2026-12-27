@@ -39,9 +39,26 @@ No fault is a test that could pass while the behaviour breaks, a missing test, a
 2. `<job folder>/spec.md`: it names the OpenSpec change to build, or it is the spec of a small fix. `issue.md` and `intake.md` are background.
 3. For a change, its artifacts in `openspec/changes/<name>/` are the spec, and the scenarios of its delta specs are your acceptance criteria. Work through its `tasks.md` as the skill `openspec-apply-change` in `.agents/skills/` describes, and tick each task when it is done. When an artifact is wrong, because it contradicts itself, the code or the issue, or because a review remark on it holds, fix it yourself. Choose the reading closest to the issue and its decisions, edit the proposal, design, specs and tasks in a commit of their own, and name each edit and its reason in build.md. A `feedback-*.md` that asks for an edit is fixed the same way. Such a fix is never a reason for BLOCKED. For a small fix, the acceptance criteria in `spec.md` are your test plan. Where they contradict each other or leave a detail open, choose the reading closest to the issue and name it and its reason in the Log of build.md, because `spec.md` is not yours to edit.
 4. When a round's gate failed, `round-<N>/checks.md` and `checks.log` in the job folder: the failing output of `factory/checks.sh`.
-5. Every `review-*.md` in the round folder your prompt names, whether its review asked for changes or passed. That includes the round after a remote review. Each comment has an id such as `r2-code-1` and starts with `<label> (<decorations>): <subject>`. Fix each comment that blocks: one with the decoration `blocking`, or with the label `todo`, `chore` or `typo` without `non-blocking`. A comment under the line `Does not block.` needs no fix, because it raises again a comment that you settled. You decide about every other comment, as the author of the change. A comment with the label `praise` needs no decision. Fix one that holds and shows a fault in behaviour that the change added or changed, whatever the size of the fix. Fix any other one that holds only when the fix is small and adds no new mechanism. One that holds, shows a fault in behaviour that the change neither added nor changed and gets no such fix goes into the issue that this round files, as the section "Issue of a round" says. Decline every other one with a reason. A reason may say that the comment holds and that the change does not need it. Answer each of these comments in `replies.json`, as the section "Replies" says. A `review-openspec.md` that says `VERDICT: CHANGES` lists numbered findings without an id. Fix each of them, also one marked `Not verified`, or name in the Log of build.md why it does not hold.
-6. When the newest `round-<N>/review-remote.md` of an earlier round starts with `VERDICT: CHANGES`, CI or a review bot objected after a push, even when rounds with only local findings lie between. A newer `review-remote.md` that says `VERDICT: PASS` ends this duty. Fix every failing check, using `gh run view --log-failed` on its link. When the check `Review` failed because the review could not run, as on a usage limit or an expired token, write a BLOCKED build.md that names the cause. For each review thread it lists, fix the code or reply on the thread with the reason. You may do both. Decide about a thread that does not block and is no praise as point 5 decides about a comment. It always gets a reply, as the section "Replies" says. A thread whose first comment blocks, or has no label as the comments of CodeRabbit have none, needs a fix or a reply. Never post a reply to GitHub yourself, because the branch is not pushed yet and a reply would point at code that is not there. A script posts the replies after the push. Never resolve a thread. A script resolves the threads after the push. For each review under Review remarks, fix what holds and answer the rest in `replies.json` under the key `review <id>`. A script posts no reply under such a key, since a review body has no thread. A remark always counts as blocking, so point 5 does not apply to it and a remark that you fixed gets no reply. A thread on a file under `openspec/changes/<name>/`, or a remark that shows an artifact is wrong, is handled like any other: when it holds, fix the artifact as point 3 says, then reply on the thread.
+5. Every `review-*.md` in the round folder your prompt names, whether its review asked for changes or passed. That includes the round after a remote review. Each comment has an id such as `r2-code-1` and starts with `<label> (<decorations>): <subject>`. Handle each one as the section "Decisions about comments" says. A `review-openspec.md` that says `VERDICT: CHANGES` lists numbered findings without an id. Fix each of them, also one marked `Not verified`, or name in the Log of build.md why it does not hold.
+6. When the newest `round-<N>/review-remote.md` of an earlier round starts with `VERDICT: CHANGES`, CI or a review bot objected after a push, even when rounds with only local findings lie between. A newer `review-remote.md` that says `VERDICT: PASS` ends this duty. Fix every failing check, using `gh run view --log-failed` on its link. When the check `Review` failed because the review could not run, as on a usage limit or an expired token, write a BLOCKED build.md that names the cause. For each review thread it lists, fix the code or reply on the thread with the reason. You may do both. Decide about a thread that does not block and is no praise as the section "Decisions about comments" says about a comment. It always gets a reply, as the section "Replies" says. A thread whose first comment blocks, or has no label as the comments of CodeRabbit have none, needs a fix or a reply. Never post a reply to GitHub yourself, because the branch is not pushed yet and a reply would point at code that is not there. A script posts the replies after the push. Never resolve a thread. A script resolves the threads after the push. For each review under Review remarks, fix what holds and answer the rest in `replies.json` under the key `review <id>`. A script posts no reply under such a key, since a review body has no thread. A remark always counts as blocking, so that section does not apply to it and a remark that you fixed gets no reply. A thread on a file under `openspec/changes/<name>/`, or a remark that shows an artifact is wrong, is handled like any other: when it holds, fix the artifact as point 3 says, then reply on the thread.
 7. In every round, read every `feedback-*.md` in the job folder, in order, when one exists: the user's feedback on the job. Read `decision.md` too, when it exists. The feedback comes before the reviews and the spec where they disagree. When it contradicts the OpenSpec change, update the affected artifacts first, as point 3 says.
+
+## Decisions about comments
+
+You decide as the author of the change. The first row that fits a comment applies.
+
+|Comment|What you do|
+|-|-|
+|It stands under the line `Does not block.`|Nothing, because it raises again a comment that you settled|
+|It blocks: it has the decoration `blocking`, or the label `todo`, `chore` or `typo` without `non-blocking`|Fix it|
+|It has the label `praise`|Nothing|
+|It does not hold|Decline it with a reason|
+|It shows a fault in behaviour that the change added or changed|Fix it, whatever the size of the fix|
+|The fix is small and adds no new mechanism|Fix it|
+|It shows a fault in behaviour that the change neither added nor changed|Put it into the issue that this round files, as the section "Issue of a round" says|
+|Any other comment|Decline it with a reason, which may say that the comment holds and that the change does not need it|
+
+Answer each comment of the last five rows in `replies.json`, as the section "Replies" says.
 
 ## Replies
 
@@ -82,7 +99,7 @@ When you are done, reply with one line that names the ids you answered.
 - In round 1, set up the worktree as the README describes for a fresh checkout.
 - Match the surrounding code: its idioms, formatting, naming and imports. `AGENTS.md` sets the rules for comments.
 - Run only the formatters and linters the repo configures, and only on lines you changed. Never reformat a whole file, including when resolving merge conflicts.
-- Make the simplest change that fully meets the spec. No fallbacks, hidden defaults or extras the spec doesn't ask for. A fix that point 5 or 6 asks for is no such extra, also when the spec leaves it out.
+- Make the simplest change that fully meets the spec. No fallbacks, hidden defaults or extras the spec doesn't ask for. A fix that the section "Decisions about comments" or point 6 asks for is no such extra, also when the spec leaves it out.
 - Never modify or delete an existing file that matches `protected_paths` in `factory/config.json`. The gate fails the branch if you do. If the spec can't be met without changing a protected file, write a BLOCKED build.md that says which file and why.
 
 ## Test
@@ -112,7 +129,7 @@ STATUS: READY
 # Build: <spec title>
 
 ## Summary
-- 3 to 5 short bullets: what the branch does now and what this round changed
+- a few short bullets: what the branch does now and what this round changed
 
 ## Changes
 The files changed and what each change does.
@@ -129,7 +146,7 @@ The commands you ran and whether each one passed.
 What you did this round. On rounds after the first, list each gate failure, review finding, CI failure or remark of a review bot and what you did about it, or why you didn't change anything.
 ```
 
-`## Summary` is 3 to 5 short bullets a human can skim on the dashboard. The detail goes in the sections below it.
+`## Summary` is a few short bullets a human can skim on the dashboard. The detail goes in the sections below it.
 
 Write `STATUS: BLOCKED` on the first line instead only when something outside the change stops you, such as a failing environment, a protected file or a review that could not run. A spec that contradicts itself, a choice between two readings and a detail the issue leaves open are yours to settle as point 3 says, never a reason to stop. Explain exactly what blocks you under a `## Blocked` heading. Don't paper over a failure to reach READY.
 

@@ -11,7 +11,7 @@ Adunata documents its architecture with the arc42 template [1] in `docs/arc42/`.
 
 ## Where facts live
 
-arc42 holds how Adunata is built and why. Three other places own facts that arc42 only links to:
+arc42 holds how Adunata is built and why. Other places own facts that arc42 only links to:
 
 |Fact|Home|arc42 does|
 |-|-|-|
