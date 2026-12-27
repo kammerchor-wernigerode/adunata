@@ -400,7 +400,7 @@ A version has the form `YEAR.MINOR.PATCH`, such as `2027.0.0`. The first part is
 
 A patch release keeps the schema of the database, the settings, the options of the NixOS module, the commands with their exit statuses, the links in mails and what the image, the archive and the host need. It may still add an optional setting, a command or a feature, so it can bring a visible change. A tool that updates by itself and treats a higher minor version as compatible can install a release that needs an action.
 
-A setting is retired in two steps. A minor release first deprecates it. The setting keeps working and the release notes name the release from which it is gone. Only a later minor release removes or renames it. The same holds for an option of the NixOS module, a command and a link in a mail. Adunata refuses to start with a key in the configuration file that it no longer knows and names the key. For a variable that it no longer knows, it logs a warning that names the variable and goes on with the default of the setting.
+A setting is retired in two steps. A minor release first deprecates it. The setting keeps working and the release notes name the release from which it is gone. Only a later minor release removes or renames it. The same holds for an option of the NixOS module, a command and a link in a mail. Adunata refuses to start with a key in the configuration file that it no longer knows and names the key. For a variable that it no longer knows, it logs a warning that names the variable and takes the setting from the [next source](configuration.md#configuration-file), which is the configuration file, the database or the default.
 
 Only the newest release gets fixes, also for vulnerabilities. A fix can therefore arrive with a minor release.
 

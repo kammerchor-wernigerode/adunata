@@ -22,7 +22,7 @@ The operating documentation SHALL say what each part of a version `YEAR.MINOR.PA
 - **AND** it says that only a later minor release removes or renames the setting
 - **AND** it says that the same holds for an option of the NixOS module, a command and a link in a mail
 - **AND** it says that Adunata refuses to start with a key in the configuration file that it no longer knows and names the key
-- **AND** it says that Adunata logs a warning for a variable that it no longer knows, names the variable and goes on with the default of the setting
+- **AND** it says that Adunata logs a warning for a variable that it no longer knows, names the variable and takes the setting from the next source, which is the configuration file, the database or the default
 
 #### Scenario: Read which releases get fixes
 - **WHEN** an operator reads that section
@@ -31,7 +31,8 @@ The operating documentation SHALL say what each part of a version `YEAR.MINOR.PA
 #### Scenario: Read what the tag latest follows
 - **WHEN** an operator with the container reads that section
 - **THEN** it says that the tag `latest` follows every stable release, also a minor release that needs an action
-- **AND** it says that a release which needs an action it did not get stops before it changes the database and that the earlier image starts again
+- **AND** it says that a release which misses or refuses a setting of the environment, the configuration file or a secret file stops before it changes the database and that the earlier image starts again
+- **AND** it says that a release has no such check for anything else that it needs
 - **AND** it says that an operator who wants to read "Before you update" first runs a version tag
 
 #### Scenario: Read about tools that update by themselves
