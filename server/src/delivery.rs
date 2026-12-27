@@ -369,6 +369,7 @@ mod tests {
                 html: format!("<p>Rich {token}</p>"),
                 language: "en".to_owned(),
                 calendar: None,
+                expires_at: None,
             };
             queue(&mut connection, &mail).await.unwrap();
         }
@@ -446,6 +447,7 @@ mod tests {
                 html: String::new(),
                 language: "de".to_owned(),
                 calendar: None,
+                expires_at: None,
             };
             queue(&mut connection, &mail).await.unwrap();
             let id: i64 = sqlx::query_scalar("SELECT id FROM delivery.messages")
@@ -494,6 +496,7 @@ mod tests {
                     html: String::new(),
                     language: "de".to_owned(),
                     calendar: None,
+                    expires_at: None,
                 };
                 queue(&mut connection, &mail).await.unwrap();
             }
@@ -552,6 +555,7 @@ mod tests {
                     html: String::new(),
                     language: "de".to_owned(),
                     calendar: None,
+                    expires_at: None,
                 };
                 queue(&mut connection, &mail).await.unwrap();
             }
@@ -769,6 +773,7 @@ mod tests {
                     html: format!("<p>Rich {token}</p>"),
                     language: "en".to_owned(),
                     calendar: None,
+                    expires_at: None,
                 };
                 queue(&mut transaction, &mail).await.unwrap();
             }
@@ -819,6 +824,14 @@ mod tests {
         }
 
         async fn enqueue_test_mail(pool: &PgPool, token: &str) {
+            enqueue_mail_until(pool, token, None).await;
+        }
+
+        async fn enqueue_mail_until(
+            pool: &PgPool,
+            token: &str,
+            expires_at: Option<time::OffsetDateTime>,
+        ) {
             let mut connection = pool.acquire().await.unwrap();
             let mail = NewMessage {
                 recipient: recipient_at(pool, "organizer@example.org").await,
@@ -829,6 +842,7 @@ mod tests {
                 html: format!("<p>Rich {token}</p>"),
                 language: "en".to_owned(),
                 calendar: None,
+                expires_at,
             };
             queue(&mut connection, &mail).await.unwrap();
         }
@@ -1056,6 +1070,72 @@ mod tests {
             );
         }
 
+        fn in_an_hour() -> time::OffsetDateTime {
+            time::OffsetDateTime::now_utc() + time::Duration::HOUR
+        }
+
+        #[tokio::test]
+        async fn mail_that_expired_before_its_first_attempt_never_reaches_the_mail_server() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            let an_hour_ago = in_an_hour() - time::Duration::hours(2);
+            enqueue_mail_until(&pool, &token, Some(an_hour_ago)).await;
+            let mailpit = delivery(setting_port("ADNT_SMTP_PORT"));
+            let (delivered, records) = logged_while(deliver_due(&pool, &mailpit)).await;
+            delivered.unwrap();
+            assert_eq!(mailpit_count(&token).await, 0);
+            assert_eq!(state(&pool).await, (0, false, true));
+            assert!(!content_left(&pool).await);
+            assert_eq!(
+                failures(&records),
+                [("ERROR", "mail failed for good", 0, "expired")]
+            );
+        }
+
+        #[tokio::test]
+        async fn mail_that_expires_during_an_outage_fails_with_the_attempts_made() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_mail_until(&pool, &token, Some(in_an_hour())).await;
+            for _ in 0..2 {
+                deliver_due(&pool, &delivery(1)).await.unwrap();
+                make_due(&pool).await;
+            }
+            assert_eq!(state(&pool).await, (2, false, false));
+            sqlx::query("UPDATE delivery.messages SET expires_at = now()")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let mailpit = delivery(setting_port("ADNT_SMTP_PORT"));
+            let (delivered, records) = logged_while(deliver_due(&pool, &mailpit)).await;
+            delivered.unwrap();
+            assert_eq!(mailpit_count(&token).await, 0);
+            assert_eq!(state(&pool).await, (2, false, true));
+            assert!(!content_left(&pool).await);
+            assert_eq!(
+                failures(&records),
+                [("ERROR", "mail failed for good", 2, "expired")]
+            );
+            let logged = serde_json::to_string(&records).unwrap();
+            assert!(!logged.contains("organizer@example.org"), "{logged}");
+            assert!(!logged.contains(&token), "{logged}");
+        }
+
+        #[tokio::test]
+        async fn mail_whose_expiry_is_ahead_is_delivered() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_mail_until(&pool, &token, Some(in_an_hour())).await;
+            deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
+                .await
+                .unwrap();
+            assert_eq!(state(&pool).await, (1, true, false));
+            assert_eq!(mailpit_count(&token).await, 1);
+        }
+
         #[tokio::test]
         async fn mail_that_is_due_longest_goes_first() {
             let database = fresh_database().await;
@@ -1179,6 +1259,7 @@ mod tests {
                 html: format!("<p>Answer <a href=\"{link}\">here</a>.</p>"),
                 language: "en".to_owned(),
                 calendar: None,
+                expires_at: None,
             };
             queue(&mut connection, &mail).await.unwrap();
             drop(connection);
@@ -1205,6 +1286,7 @@ mod tests {
                 html: format!("<p>Rich {token}</p>"),
                 language: "de".to_owned(),
                 calendar: None,
+                expires_at: None,
             };
             queue(&mut connection, &mail).await.unwrap();
             drop(connection);
@@ -1240,6 +1322,7 @@ mod tests {
                 html: format!("<p>{}</p>", delivery_application::escape_html(&title)),
                 language: "en".to_owned(),
                 calendar: None,
+                expires_at: None,
             };
             queue(&mut connection, &mail).await.unwrap();
             drop(connection);
@@ -1275,6 +1358,7 @@ mod tests {
                 html: format!("<p>{token}</p>"),
                 language: "en".to_owned(),
                 calendar: None,
+                expires_at: None,
             };
             queue(&mut connection, &mail).await.unwrap();
             drop(connection);
@@ -1300,6 +1384,7 @@ mod tests {
                 html: "<p>Rolled back</p>".to_owned(),
                 language: "en".to_owned(),
                 calendar: None,
+                expires_at: None,
             };
             queue(&mut transaction, &mail).await.unwrap();
             transaction.rollback().await.unwrap();
@@ -1323,6 +1408,7 @@ mod tests {
                 html: format!("<p>Rich {token}</p>"),
                 language: "en".to_owned(),
                 calendar: Some(CALENDAR.to_owned()),
+                expires_at: None,
             };
             queue(&mut connection, &mail).await.unwrap();
         }

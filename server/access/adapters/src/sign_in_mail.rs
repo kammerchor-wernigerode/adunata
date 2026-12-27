@@ -85,6 +85,7 @@ impl<S, T: Texts> SignInMails<S, T> {
             preheader: text("sign-in-mail-preheader"),
             language: person.language.clone(),
             calendar: None,
+            expires_at: None,
         }
     }
 

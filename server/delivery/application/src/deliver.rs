@@ -29,14 +29,19 @@ where
     let Some(mut message) = store.load_next_due(&mut *transaction, now).await? else {
         return Ok(None);
     };
-    let State::Waiting { letter, .. } = &message.state else {
-        return Ok(None);
+    let outcome = if message.expire(now) {
+        Err(DeliveryFailure::unsendable("expired"))
+    } else {
+        let State::Waiting { letter, .. } = &message.state else {
+            return Ok(None);
+        };
+        let outcome = mailer.send(&message.identifier(), letter).await;
+        match &outcome {
+            Ok(()) => message.accepted(now),
+            Err(failure) => message.attempt_failed(now, longest_wait, failure.unsendable),
+        }
+        outcome
     };
-    let outcome = mailer.send(&message.identifier(), letter).await;
-    match &outcome {
-        Ok(()) => message.accepted(now),
-        Err(failure) => message.attempt_failed(now, longest_wait, failure.unsendable),
-    }
     let mut stored = store.store(&mut *transaction, &message).await;
     if stored.is_ok() {
         stored = transactions.commit(transaction).await;
@@ -55,7 +60,7 @@ mod tests {
     use use_case::testing::{Journal, run};
 
     use super::*;
-    use crate::testing::Ports;
+    use crate::testing::{Ports, QUEUED_AT};
 
     fn deliver(ports: &Ports) -> Option<Attempt> {
         run(deliver_next_message(
@@ -125,6 +130,43 @@ mod tests {
             ports.journal(),
             Journal::of(&["load next due", "store 1 failed -", "commit"])
         );
+    }
+
+    #[test]
+    fn an_expired_message_fails_for_good_without_reaching_the_mail_server() {
+        let ports = Ports::default()
+            .with_waiting(1, 4, None)
+            .after_attempts(2)
+            .expiring_at(QUEUED_AT);
+        let attempt = deliver(&ports).unwrap();
+        assert_eq!(ports.calls_of_the_mailer(), 0);
+        assert_eq!((attempt.number, attempt.failed_for_good), (2, true));
+        assert_eq!(attempt.outcome.unwrap_err().kind, "expired");
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&["load next due", "store 1 failed -", "commit"])
+        );
+    }
+
+    #[test]
+    fn an_expiry_that_cannot_be_stored_does_not_count_as_failed_for_good() {
+        let ports = Ports::default()
+            .with_waiting(1, 4, None)
+            .expiring_at(QUEUED_AT)
+            .failing_at("store 1 failed -");
+        let attempt = deliver(&ports).unwrap();
+        assert_eq!(ports.calls_of_the_mailer(), 0);
+        assert!(attempt.stored.is_err());
+        assert!(!attempt.failed_for_good);
+    }
+
+    #[test]
+    fn a_message_right_before_its_expiry_is_sent() {
+        let ports = Ports::default()
+            .with_waiting(1, 4, None)
+            .expiring_at(QUEUED_AT + Duration::MICROSECOND);
+        assert_eq!(deliver(&ports).unwrap().outcome, Ok(()));
+        assert_eq!(ports.calls_of_the_mailer(), 1);
     }
 
     #[test]
