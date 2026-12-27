@@ -15,8 +15,8 @@
 
 ## 3. Generated code without a version
 
-- [ ] 3.1 Set `override.header` of both outputs in `client/orval.config.ts` to a function that returns the lines without title and version, as `design.md` describes, and regenerate the client code. Verify that no file under `client/src/api/generated/` names "OpenAPI spec version", that each still says who generated it and that `pnpm run check:generated`, `pnpm run build` and `pnpm run lint` pass without a warning.
-- [ ] 3.2 Change `info.version` in a copy of `client/openapi.json`, regenerate and verify that no generated file differs. Restore the file afterwards.
+- [x] 3.1 Set `override.header` of both outputs in `client/orval.config.ts` to a function that returns the lines without title and version, as `design.md` describes, and regenerate the client code. Verify that no file under `client/src/api/generated/` names "OpenAPI spec version", that each still says who generated it and that `pnpm run check:generated`, `pnpm run build` and `pnpm run lint` pass without a warning.
+- [x] 3.2 Change `info.version` in a copy of `client/openapi.json`, regenerate and verify that no generated file differs. Restore the file afterwards.
 
 ## 4. Script that raises the version
 
