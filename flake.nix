@@ -423,12 +423,10 @@
           nextSchema =
             arguments:
             pkgs.runCommand "adunata-next-schema.sql" { nativeBuildInputs = [ tools.python3 ]; } ''
-              python3 ${./dev/next_schema.py} --root ${
-                pkgs.lib.fileset.toSource {
-                  root = ./.;
-                  fileset = pkgs.lib.fileset.union ./server/Cargo.toml ./server/migrations;
-                }
-              } --write $out ${arguments}
+              mkdir --parents root/server
+              ln --symbolic ${./server/migrations} root/server/migrations
+              printf '[package]\nversion = "%s"\n' ${version} > root/server/Cargo.toml
+              python3 ${./dev/next_schema.py} --root root --write $out ${arguments}
             '';
 
           system = pkgs.stdenv.hostPlatform.system;
