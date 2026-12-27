@@ -21,22 +21,26 @@ const list = {
 }
 
 /** Serves an organizer's session and the gathering list, so the page needs neither a sign-in link nor stored data. */
-async function openGatheringList(page: Page): Promise<void> {
+async function openGatheringList(page: Page, projects = list.projects): Promise<void> {
   await page.route('**/api/session', (route) =>
     route.fulfill({ json: { id: 1, firstName: 'Ada', lastName: 'Lovelace' } }),
   )
-  await page.route('**/api/gatherings', (route) => route.fulfill({ json: list }))
+  await page.route('**/api/gatherings', (route) => route.fulfill({ json: { ...list, projects } }))
   await page.goto('/gatherings')
   await expect(page.getByRole('heading', { level: 2, name: 'Current projects' })).toBeVisible()
 }
 
-/** How the page and the head of the group lay out at a width of the viewport and a size of the text, measured once the fonts of the client have loaded. */
-async function layoutAt(page: Page, width: number, fontSize: string) {
+async function resize(page: Page, width: number, fontSize: string): Promise<void> {
   await page.setViewportSize({ width, height: 844 })
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, fontSize)
   await page.evaluate(() => document.fonts.ready)
+}
+
+/** How the page and the head of the group lay out at a width of the viewport and a size of the text, measured once the fonts of the client have loaded. */
+async function layoutAt(page: Page, width: number, fontSize: string) {
+  await resize(page, width, fontSize)
   return page.getByRole('heading', { level: 3 }).filter({ has: page.getByRole('link') }).evaluate((head) => {
     const [name, span] = [head.querySelector('a')!, head.querySelector('span')!].map((element) => element.getBoundingClientRect())
     const viewport = document.documentElement.clientWidth
@@ -57,6 +61,46 @@ test('gathering list by project reflows a long name of a project', async ({ page
   ] as const) {
     expect(await layoutAt(page, width, fontSize), `${width} px with text at ${fontSize}`).toEqual({ fits: true, nameInside: true, nameWhole: longName, spanBelow: true })
   }
+})
+
+async function rowsAt(page: Page, width: number, fontSize: string) {
+  await resize(page, width, fontSize)
+  return page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Current projects' }) }).evaluate((section) => {
+    const rows = [...section.querySelectorAll('li')].map((row) => {
+      const link = row.querySelector('a')!
+      const [box, name, span] = [row, link, row.querySelector('span')!].map((element) => element.getBoundingClientRect())
+      return {
+        name: link.textContent,
+        nameInside: name!.left >= box!.left && name!.right <= box!.right && name!.top >= box!.top && name!.bottom <= box!.bottom,
+        nameWraps: name!.height > 2 * Number.parseFloat(getComputedStyle(link).fontSize),
+        spanBelow: span!.top >= name!.bottom - 1,
+        spanBeside: span!.left >= name!.right,
+        spanLeft: span!.left,
+      }
+    })
+    return { fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth, rows }
+  })
+}
+
+test('gathering list by date reflows a long name of a project and lines up the spans on a wide screen', async ({ page }) => {
+  await openGatheringList(page, [...list.projects, { ...list.projects[0]!, id: 2, name: 'Passion' }])
+  await page.getByRole('radio', { name: 'By date' }).click()
+  for (const [width, fontSize] of [
+    [320, '100%'],
+    [390, '100%'],
+    [390, '200%'],
+  ] as const) {
+    const { fits, rows } = await rowsAt(page, width, fontSize)
+    expect(fits, `${width} px with text at ${fontSize}`).toBe(true)
+    expect(rows[0], `${width} px with text at ${fontSize}`).toMatchObject({ name: longName, nameInside: true, spanBelow: true })
+  }
+  const { fits, rows } = await rowsAt(page, 1280, '100%')
+  expect(fits).toBe(true)
+  expect(rows).toMatchObject([
+    { name: longName, nameInside: true, nameWraps: true, spanBeside: true },
+    { name: 'Passion', nameInside: true, spanBeside: true },
+  ])
+  expect(rows[0]!.spanLeft).toBe(rows[1]!.spanLeft)
 })
 
 test('sub-heading "Past" under "Without project" takes the sans serif at 600', async ({ page }) => {
