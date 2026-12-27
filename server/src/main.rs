@@ -294,7 +294,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     let delivery = delivery::Delivery::new(
         &configuration.smtp,
         configuration.mail_sender.clone(),
-        configuration.mail_max_attempts,
+        time::Duration::hours(configuration.mail_retry_hours.into()),
         configuration.mail_confinement.redirect.clone(),
     )
     .unwrap_or_else(|error| {

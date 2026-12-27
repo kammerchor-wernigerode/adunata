@@ -61,7 +61,7 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |Comments of responses and of stored declines|The days in `retention.comment-days` after the last day of the gathering|
 |Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|The days in `retention.response-days` after the last day of the gathering|
 |Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
-|Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, up to the number of attempts in [`mail.max-attempts`](configuration.md#settings).|
+|Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, until the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) have passed since it queued the mail. If Adunata does not run when they end, all of it stays until the first attempt after the next start.|
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
 |Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
 |Local storage of the browser|Until the person clears it|

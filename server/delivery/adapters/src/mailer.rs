@@ -5,6 +5,7 @@ use lettre::message::header::{ContentType, HeaderName, HeaderValue};
 use lettre::message::{Attachment, Mailbox, MultiPart};
 use lettre::transport::smtp::Error;
 use lettre::transport::smtp::authentication::Credentials;
+use lettre::transport::smtp::response::{Code, Severity};
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 pub const TIME_LIMIT: Duration = Duration::from_mins(2);
@@ -55,8 +56,8 @@ impl Mailer for SmtpMailer {
         let message = self.message(identifier, letter)?;
         match tokio::time::timeout(self.time_limit, self.transport.send(message)).await {
             Ok(Ok(_)) => Ok(()),
-            Ok(Err(error)) => Err(DeliveryFailure(failure_kind(&error))),
-            Err(_) => Err(DeliveryFailure("timeout".to_owned())),
+            Ok(Err(error)) => Err(DeliveryFailure::repeatable(&failure_kind(&error))),
+            Err(_) => Err(DeliveryFailure::repeatable("timeout")),
         }
     }
 }
@@ -66,7 +67,7 @@ impl SmtpMailer {
         let address: Address = letter
             .address
             .parse()
-            .map_err(|_| DeliveryFailure("invalid recipient".to_owned()))?;
+            .map_err(|_| DeliveryFailure::unsendable("invalid recipient"))?;
         let builder = Message::builder()
             .from(self.sender.clone())
             .raw_header(self.message_id(identifier));
@@ -88,7 +89,7 @@ impl SmtpMailer {
         builder
             .subject(&letter.subject)
             .multipart(body(letter))
-            .map_err(|_| DeliveryFailure("invalid message".to_owned()))
+            .map_err(|_| DeliveryFailure::unsendable("invalid message"))
     }
 
     fn message_id(&self, identifier: &str) -> HeaderValue {
@@ -118,16 +119,21 @@ fn body(letter: &Letter) -> MultiPart {
 fn failure_kind(error: &Error) -> String {
     if error.is_client() {
         error.to_string()
-    } else if error.is_permanent() {
-        "permanent rejection".to_owned()
-    } else if error.is_transient() {
-        "temporary rejection".to_owned()
+    } else if let Some(code) = error.status() {
+        rejection(code)
     } else if error.is_tls() || failed_handshake(error) {
         "encryption".to_owned()
     } else if error.is_timeout() {
         "timeout".to_owned()
     } else {
         "connection".to_owned()
+    }
+}
+
+fn rejection(code: Code) -> String {
+    match code.severity {
+        Severity::TransientNegativeCompletion => format!("temporary rejection {code}"),
+        _ => format!("permanent rejection {code}"),
     }
 }
 
@@ -141,6 +147,8 @@ fn failed_handshake(error: &(dyn std::error::Error + 'static)) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use lettre::transport::smtp::response::{Category, Detail};
+
     use super::*;
 
     #[derive(Debug)]
@@ -181,6 +189,22 @@ mod tests {
             sent.contains("Message-ID: <7.42@bücher.example>\r\n"),
             "{sent}"
         );
+    }
+
+    #[test]
+    fn a_rejection_names_its_reply_code_and_nothing_else() {
+        let mailbox_unknown = Code::new(
+            Severity::PermanentNegativeCompletion,
+            Category::MailSystem,
+            Detail::Zero,
+        );
+        let try_again_later = Code::new(
+            Severity::TransientNegativeCompletion,
+            Category::MailSystem,
+            Detail::One,
+        );
+        assert_eq!(rejection(mailbox_unknown), "permanent rejection 550");
+        assert_eq!(rejection(try_again_later), "temporary rejection 451");
     }
 
     #[test]

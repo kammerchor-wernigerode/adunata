@@ -12,7 +12,7 @@ use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 const DEFAULT_LISTEN_ADDRESS: &str = "127.0.0.1:8080";
 const DEFAULT_SMTP_PORT: &str = "587";
 const DEFAULT_SMTP_ENCRYPTION: &str = "starttls";
-const DEFAULT_MAIL_MAX_ATTEMPTS: &str = "8";
+const DEFAULT_MAIL_RETRY_HOURS: &str = "24";
 const DEFAULT_LANGUAGE: &str = "en";
 const DEFAULT_TRUSTED_PROXIES: &str = "127.0.0.1/32,::1/128";
 const DEFAULT_RETENTION_COMMENT_DAYS: &str = "30";
@@ -51,7 +51,7 @@ pub struct Configuration {
     pub database: PgConnectOptions,
     pub smtp: Smtp,
     pub mail_sender: Mailbox,
-    pub mail_max_attempts: u32,
+    pub mail_retry_hours: u32,
     pub time_zone: InstanceTimeZone,
     pub trusted_proxies: Vec<Network>,
     pub first_organizer: Option<FirstOrganizer>,
@@ -284,7 +284,7 @@ pub fn default_of(key: &str) -> Option<&'static str> {
         "http.trusted-proxies" => Some(DEFAULT_TRUSTED_PROXIES),
         "smtp.port" => Some(DEFAULT_SMTP_PORT),
         "smtp.encryption" => Some(DEFAULT_SMTP_ENCRYPTION),
-        "mail.max-attempts" => Some(DEFAULT_MAIL_MAX_ATTEMPTS),
+        "mail.retry-hours" => Some(DEFAULT_MAIL_RETRY_HOURS),
         "localization.default-language" => Some(DEFAULT_LANGUAGE),
         "retention.comment-days" => Some(DEFAULT_RETENTION_COMMENT_DAYS),
         "retention.response-days" => Some(DEFAULT_RETENTION_RESPONSE_DAYS),
@@ -693,7 +693,7 @@ const SETTINGS: [(&str, &str); 27] = [
     ("smtp", "password"),
     ("smtp", "password-file"),
     ("mail", "sender"),
-    ("mail", "max-attempts"),
+    ("mail", "retry-hours"),
     ("mail", "confine"),
     ("mail", "confine-to"),
     ("localization", "default-language"),
@@ -953,7 +953,7 @@ impl Configuration {
             variable("ADNT_MAIL_SENDER").as_deref(),
             |value| value.parse::<Mailbox>().ok(),
         );
-        let mail_max_attempts = load_mail_max_attempts(&mut problems, variable);
+        let mail_retry_hours = load_mail_retry_hours(&mut problems, variable);
         let time_zone = load_time_zone(&mut problems, variable);
         let trusted_proxies = load_trusted_proxies(&mut problems, variable);
         let changeable = Changeable::load(&mut problems, variable);
@@ -966,7 +966,7 @@ impl Configuration {
             database,
             smtp,
             mail_sender,
-            mail_max_attempts,
+            mail_retry_hours,
             time_zone,
             trusted_proxies,
             changeable,
@@ -977,7 +977,7 @@ impl Configuration {
                 Some(database),
                 Some(smtp),
                 Some(mail_sender),
-                Some(mail_max_attempts),
+                Some(mail_retry_hours),
                 Some(time_zone),
                 Some(trusted_proxies),
                 Some(_),
@@ -995,7 +995,7 @@ impl Configuration {
                     database,
                     smtp,
                     mail_sender,
-                    mail_max_attempts,
+                    mail_retry_hours,
                     time_zone,
                     trusted_proxies,
                     first_organizer,
@@ -1146,24 +1146,17 @@ fn load_smtp(problems: &mut Vec<Problem>, sources: &[Source], variable: Source) 
     })
 }
 
-fn load_mail_max_attempts(problems: &mut Vec<Problem>, variable: Source) -> Option<u32> {
+fn load_mail_retry_hours(problems: &mut Vec<Problem>, variable: Source) -> Option<u32> {
     parse(
         problems,
-        "ADNT_MAIL_MAX_ATTEMPTS",
-        "a whole number from 1 to 100",
-        Some(
-            with_default(
-                variable,
-                "ADNT_MAIL_MAX_ATTEMPTS",
-                DEFAULT_MAIL_MAX_ATTEMPTS,
-            )
-            .as_str(),
-        ),
+        "ADNT_MAIL_RETRY_HOURS",
+        "a whole number from 1 to 168",
+        Some(with_default(variable, "ADNT_MAIL_RETRY_HOURS", DEFAULT_MAIL_RETRY_HOURS).as_str()),
         |value| {
             value
                 .parse::<u32>()
                 .ok()
-                .filter(|attempts| (1..=100).contains(attempts))
+                .filter(|hours| (1..=168).contains(hours))
         },
     )
 }
@@ -1896,6 +1889,35 @@ mod tests {
     }
 
     #[test]
+    fn removed_limit_by_attempts_in_file() {
+        assert_eq!(
+            file_problems("[mail]\nmax-attempts = 8\n"),
+            vec!["the configuration file adunata.toml sets mail.max-attempts, which is no setting"]
+        );
+    }
+
+    #[test]
+    fn hours_a_mail_waits_stay_between_an_hour_and_a_week() {
+        for (hours, accepted) in [("0", false), ("1", true), ("168", true), ("169", false)] {
+            let mut variables = required();
+            variables.insert("ADNT_MAIL_RETRY_HOURS", hours.to_owned());
+            match load(&variables) {
+                Ok(configuration) => {
+                    assert!(accepted, "{hours}");
+                    assert_eq!(configuration.mail_retry_hours.to_string(), hours);
+                }
+                Err(problems) => {
+                    assert!(!accepted, "{hours}");
+                    assert_eq!(problems.len(), 1);
+                    let message = problems[0].to_string();
+                    assert!(message.contains("ADNT_MAIL_RETRY_HOURS"), "{message}");
+                    assert!(message.contains("from 1 to 168"), "{message}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn key_at_the_top_of_the_file() {
         assert_eq!(
             file_problems("smtp-host = \"mail.example.org\"\n"),
@@ -2012,7 +2034,7 @@ mod tests {
         assert_eq!(configuration.smtp.host, "mail.example.org");
         assert_eq!(configuration.smtp.port, 587);
         assert_eq!(configuration.smtp.encryption, Encryption::StartTls);
-        assert_eq!(configuration.mail_max_attempts, 8);
+        assert_eq!(configuration.mail_retry_hours, 24);
         assert_eq!(
             changeable(&configuration).retention,
             Retention {

@@ -1,4 +1,5 @@
 use delivery_domain::{MessageId, State};
+use time::Duration;
 use use_case::{Failure, Transactions};
 
 use crate::{Clock, DeliveryFailure, Mailer, MessageRepository};
@@ -9,13 +10,14 @@ pub struct Attempt {
     pub number: u32,
     pub outcome: Result<(), DeliveryFailure>,
     pub stored: Result<(), Failure>,
+    pub failed_for_good: bool,
 }
 
 pub async fn deliver_next_message<T, S, M>(
     transactions: &T,
     store: &S,
     mailer: &M,
-    max_attempts: u32,
+    longest_wait: Duration,
 ) -> Result<Option<Attempt>, Failure>
 where
     T: Transactions,
@@ -31,9 +33,9 @@ where
         return Ok(None);
     };
     let outcome = mailer.send(&message.identifier(), letter).await;
-    match outcome {
+    match &outcome {
         Ok(()) => message.accepted(now),
-        Err(_) => message.attempt_failed(now, max_attempts),
+        Err(failure) => message.attempt_failed(now, longest_wait, failure.unsendable),
     }
     let mut stored = store.store(&mut *transaction, &message).await;
     if stored.is_ok() {
@@ -43,6 +45,7 @@ where
         message: message.id,
         number: message.attempts,
         outcome,
+        failed_for_good: stored.is_ok() && matches!(message.state, State::Failed(_)),
         stored,
     }))
 }
@@ -55,7 +58,13 @@ mod tests {
     use crate::testing::Ports;
 
     fn deliver(ports: &Ports) -> Option<Attempt> {
-        run(deliver_next_message(ports, ports, ports, 3)).unwrap()
+        run(deliver_next_message(
+            ports,
+            ports,
+            ports,
+            Duration::hours(24),
+        ))
+        .unwrap()
     }
 
     #[test]
@@ -75,9 +84,10 @@ mod tests {
             .with_waiting(1, 4, None)
             .with_unreachable_mail_server();
         let attempt = deliver(&ports).unwrap();
+        assert!(!attempt.failed_for_good);
         assert_eq!(
             (attempt.number, attempt.outcome),
-            (1, Err(DeliveryFailure("connection".to_owned())))
+            (1, Err(DeliveryFailure::repeatable("connection")))
         );
         assert_eq!(
             ports.journal(),
@@ -90,16 +100,42 @@ mod tests {
     }
 
     #[test]
-    fn a_message_refused_for_the_last_time_fails_for_good() {
+    fn a_message_refused_after_its_longest_wait_fails_for_good() {
         let ports = Ports::default()
             .with_waiting(1, 4, None)
             .after_attempts(2)
+            .queued_later(-Duration::hours(24))
             .with_unreachable_mail_server();
-        assert_eq!(deliver(&ports).unwrap().number, 3);
+        let attempt = deliver(&ports).unwrap();
+        assert_eq!((attempt.number, attempt.failed_for_good), (3, true));
         assert_eq!(
             ports.journal(),
             Journal::of(&["load next due", "store 1 failed -", "commit"])
         );
+    }
+
+    #[test]
+    fn a_message_that_cannot_be_built_fails_at_its_first_attempt() {
+        let ports = Ports::default()
+            .with_waiting(1, 4, None)
+            .with_unsendable_mail();
+        let attempt = deliver(&ports).unwrap();
+        assert_eq!((attempt.number, attempt.failed_for_good), (1, true));
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&["load next due", "store 1 failed -", "commit"])
+        );
+    }
+
+    #[test]
+    fn a_failure_that_cannot_be_stored_leaves_the_message_waiting() {
+        let ports = Ports::default()
+            .with_waiting(1, 4, None)
+            .with_unsendable_mail()
+            .failing_at("store 1 failed -");
+        let attempt = deliver(&ports).unwrap();
+        assert!(attempt.stored.is_err());
+        assert!(!attempt.failed_for_good);
     }
 
     #[test]

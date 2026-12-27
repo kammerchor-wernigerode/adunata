@@ -75,12 +75,18 @@ impl Message {
         self.state = State::Sent(now);
     }
 
-    pub fn attempt_failed(&mut self, now: OffsetDateTime, max_attempts: u32) {
+    pub fn attempt_failed(
+        &mut self,
+        now: OffsetDateTime,
+        longest_wait: Duration,
+        unsendable: bool,
+    ) {
         self.attempts += 1;
-        if self.attempts >= max_attempts {
+        let last_attempt = self.queued_at + longest_wait;
+        if unsendable || now >= last_attempt {
             self.state = State::Failed(now);
         } else if let State::Waiting { next_attempt, .. } = &mut self.state {
-            *next_attempt = now + delay_after(self.attempts);
+            *next_attempt = (now + delay_after(self.attempts)).min(last_attempt);
         }
     }
 
@@ -113,6 +119,7 @@ mod tests {
     use super::*;
 
     const NOW: OffsetDateTime = OffsetDateTime::UNIX_EPOCH;
+    const A_DAY: Duration = Duration::hours(24);
 
     fn waiting_after(attempts: u32) -> Message {
         Message {
@@ -138,7 +145,7 @@ mod tests {
     fn the_delay_doubles_from_10_seconds_up_to_an_hour() {
         for (attempt, seconds) in [(1, 10), (2, 20), (9, 2560), (10, 3600), (99, 3600)] {
             let mut message = waiting_after(attempt - 1);
-            message.attempt_failed(NOW, 100);
+            message.attempt_failed(NOW, Duration::weeks(1), false);
             let State::Waiting { next_attempt, .. } = message.state else {
                 panic!("attempt {attempt} must leave the message waiting");
             };
@@ -147,13 +154,33 @@ mod tests {
     }
 
     #[test]
-    fn the_attempt_that_reaches_the_maximum_fails_for_good_and_drops_the_content() {
+    fn the_attempt_after_the_longest_wait_fails_for_good_and_drops_the_content() {
         let mut message = waiting_after(1);
-        message.attempt_failed(NOW, 3);
+        let shortly_before = NOW + A_DAY - Duration::seconds(1);
+        message.attempt_failed(shortly_before, A_DAY, false);
         assert!(message.is_waiting());
-        message.attempt_failed(NOW, 3);
-        assert_eq!(message.state, State::Failed(NOW));
+        message.attempt_failed(NOW + A_DAY, A_DAY, false);
+        assert_eq!(message.state, State::Failed(NOW + A_DAY));
         assert_eq!(message.attempts, 3);
+    }
+
+    #[test]
+    fn the_last_attempt_is_planned_for_the_end_of_the_longest_wait() {
+        let mut message = waiting_after(20);
+        let half_an_hour_before = NOW + A_DAY - Duration::minutes(30);
+        message.attempt_failed(half_an_hour_before, A_DAY, false);
+        let State::Waiting { next_attempt, .. } = message.state else {
+            panic!("the message must wait for its last attempt");
+        };
+        assert_eq!(next_attempt, NOW + A_DAY);
+    }
+
+    #[test]
+    fn an_unsendable_message_fails_at_its_first_attempt() {
+        let mut message = waiting_after(0);
+        message.attempt_failed(NOW, A_DAY, true);
+        assert_eq!(message.state, State::Failed(NOW));
+        assert_eq!(message.attempts, 1);
     }
 
     #[test]
@@ -170,7 +197,7 @@ mod tests {
     fn the_identifier_tells_messages_apart_and_outlives_a_failed_attempt() {
         let message = waiting_after(0);
         let mut retried = message.clone();
-        retried.attempt_failed(NOW, 3);
+        retried.attempt_failed(NOW, A_DAY, false);
         assert_eq!(retried.identifier(), message.identifier());
 
         let mut same_instant = message.clone();

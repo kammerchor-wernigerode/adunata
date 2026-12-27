@@ -77,7 +77,7 @@ A restore takes the instance back to the moment of the backup:
 - Whatever someone deleted or revoked since then is back, including personal links.
 - The [settings in the database](configuration.md#settings-in-the-database) are back at their values from then, including the retention periods.
 - Links that Adunata created since then no longer work, such as those in invitations, reminders and sign-in mails. Organizers send the invitations again to members who hold such a link.
-- Mail that waited at the time of the backup goes out again once Adunata starts, even if Adunata had already sent it after the backup.
+- Mail that waited at the time of the backup goes out again once Adunata starts, even if Adunata had already sent it after the backup. A mail older than the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) gets one attempt and loses its content if that attempt fails, so check that the mail server accepts mail from this instance before you start Adunata.
 - Adunata deletes restored data such as responses, comments and line-ups as soon as it starts if their [retention period](configuration.md#settings) has ended by today.
 
 The steps keep the current database under the name `adunata_before_restore`, so a damaged backup costs no data. If a command fails, stop there and go on only once it has succeeded.
