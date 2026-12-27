@@ -543,7 +543,9 @@ mod integration {
                 std::fs::read_to_string(name)
                     .ok()?
                     .lines()
-                    .find_map(|line| line.strip_prefix("ADNT_DATABASE_URL=").map(str::to_owned))
+                    .find_map(|line| line.strip_prefix("ADNT_DATABASE_URL="))
+                    .filter(|url| !url.is_empty())
+                    .map(str::to_owned)
             })
         };
         std::env::var("ADNT_DATABASE_URL")
@@ -553,6 +555,21 @@ mod integration {
             .expect("ADNT_DATABASE_URL must name the test database server")
             .parse()
             .expect("ADNT_DATABASE_URL must be a PostgreSQL URL")
+    }
+
+    fn url_of_database(name: &str) -> url::Url {
+        let mut url = server_url();
+        let kept: Vec<(String, String)> = url
+            .query_pairs()
+            .filter(|(key, _)| key != "dbname")
+            .map(|(key, value)| (key.into_owned(), value.into_owned()))
+            .collect();
+        url.set_query(None);
+        if !kept.is_empty() {
+            url.query_pairs_mut().extend_pairs(kept);
+        }
+        url.set_path(name);
+        url
     }
 
     type Case<'a> = (&'a [&'a str], &'a [(&'a str, &'a str)], &'a str);
@@ -593,9 +610,9 @@ mod integration {
         let name = format!("adunata_test_startup_{}", std::process::id());
         execute(format!(r#"CREATE DATABASE "{name}""#)).await;
         let _database = TestDatabase(name.clone());
-        let mut url = server_url();
-        url.set_path(&name);
+        let url = url_of_database(&name);
         let options: PgConnectOptions = url.as_str().parse().unwrap();
+        assert_eq!(options.get_database(), Some(name.as_str()));
         let pool = PgPool::connect_with(options).await.unwrap();
         let migrator = sqlx::migrate!();
         let newest = migrator.iter().map(|migration| migration.version).max();
