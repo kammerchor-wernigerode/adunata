@@ -11,6 +11,10 @@ concurrency:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   scope:
     name: Review scope
@@ -36,18 +40,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          COMMITS: ${{ github.event.pull_request.commits }}
           ORG: ${{ github.repository_owner }}
         run: |
-          logins=$({
-            echo "$PR_AUTHOR"
-            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" \
-              --jq '.[] | (.author.login // "unknown"), (.committer.login // "unknown")'
-          } | sort -u | grep --invert-match --line-regexp web-flow)
+          skip() {
+            echo "::notice::$1, so Claude does not review this pull request."
+            echo "public=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ "$COMMITS" -gt 250 ]; then skip "GitHub lists at most 250 of the $COMMITS commits"; fi
+          commits=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" \
+            --jq '.[] | (.author.login // "unknown") + " " + (.committer.login // "unknown")')
+          listed=$(grep --count . <<< "$commits" || true)
+          if [ "$listed" -ne "$COMMITS" ]; then
+            echo "::error::GitHub lists $listed commits, but the pull request had $COMMITS when this run started."
+            exit 1
+          fi
+          logins=$(tr ' ' '\n' <<< "$PR_AUTHOR $commits" | sort -u | grep --invert-match --line-regexp web-flow)
           for login in $logins; do
-            if ! gh api --silent "orgs/$ORG/public_members/$login" 2> /dev/null; then
-              echo "::notice::$login is no public member of $ORG, so Claude does not review this pull request."
-              echo "public=false" >> "$GITHUB_OUTPUT"
-              exit 0
+            if ! answer=$(gh api --silent "orgs/$ORG/public_members/$login" 2>&1); then
+              if grep --quiet 'HTTP 404' <<< "$answer"; then skip "$login is no public member of $ORG"; fi
+              echo "::error::GitHub did not say whether $login is a public member of $ORG: $answer"
+              exit 1
             fi
           done
           echo "public=true" >> "$GITHUB_OUTPUT"
