@@ -52,18 +52,16 @@ function setting(name) {
   return JSON.parse(pnpm(".", "config", "get", name, "--json"));
 }
 
-function without(selectors, overrides) {
-  return Object.fromEntries(Object.entries(overrides).filter(([selector]) => !selectors.includes(selector)));
-}
-
-function isVulnerableWith(overrides, name) {
+function areObsolete(selectors, overrides) {
+  const packages = new Set(selectors.map(packageOf));
+  const others = Object.fromEntries(Object.entries(overrides).filter(([selector]) => !selectors.includes(selector)));
   const directory = mkdtempSync(join(tmpdir(), "check-overrides-"));
   try {
     projectFiles.forEach((file) => copyFileSync(file, join(directory, file)));
     pnpm(directory, "config", "delete", "--location=project", "patchedDependencies");
-    pnpm(directory, "config", "set", "--location=project", "--json", "overrides", JSON.stringify(overrides));
+    pnpm(directory, "config", "set", "--location=project", "--json", "overrides", JSON.stringify(others));
     pnpm(directory, "install", "--lockfile-only");
-    return advisories(directory).some((advisory) => advisory.module_name === name);
+    return !advisories(directory).some((advisory) => packages.has(advisory.module_name));
   } finally {
     rmSync(directory, { recursive: true });
   }
@@ -73,7 +71,7 @@ function obsoleteOverrides() {
   const overrides = setting("overrides") ?? {};
   const obsolete = [];
   for (const selector of Object.keys(overrides)) {
-    if (!isVulnerableWith(without([...obsolete, selector], overrides), packageOf(selector))) {
+    if (areObsolete([...obsolete, selector], overrides)) {
       obsolete.push(selector);
     }
   }
