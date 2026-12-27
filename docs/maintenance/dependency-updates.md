@@ -8,14 +8,30 @@ Besides the revisions in `flake.lock`, Dependabot raises the branch of `nixpkgs`
 
 Dependabot leaves out new major versions of PostgreSQL in `compose.yaml`, because a new major version cannot read the data of the old one. Raise the major version by hand, together with `postgresql_17` in `flake.nix` and the image in the [installation guide](../operating/installation.md). The VM test runs the PostgreSQL that nixpkgs chooses by default, because an operator on NixOS gets the same.
 
-[`client/pnpm-workspace.yaml`](../../client/pnpm-workspace.yaml) lets pnpm install only releases older than seven days, also those already in `pnpm-lock.yaml`. Only the packages under `allowBuilds` may run build scripts, and pnpm fails on a new package with a build script until it gets an entry there. To take a security fix younger than seven days, add its exact version to `minimumReleaseAgeExclude`, such as `picomatch@4.0.8`, then update it. `pnpm update` also moves a package that comes in through another one, as long as the fixed version fits the range that the other package requires. Remove the entry once the release is older than seven days. A version update whose fetch fails on a young release waits instead. Comment `@dependabot recreate` once the release is old enough.
+[`client/pnpm-workspace.yaml`](../../client/pnpm-workspace.yaml) lets pnpm install only releases older than seven days, also those already in `pnpm-lock.yaml`. Only the packages under `allowBuilds` may run build scripts, and pnpm fails on a new package with a build script until it gets an entry there. To take a security fix younger than seven days, add its exact version to `minimumReleaseAgeExclude`, such as `picomatch@4.0.8`, then update it. `pnpm update` also moves a package that comes in through another one, as long as the fixed version fits the range that the other package requires. A version update whose fetch fails on a young release waits instead. Comment `@dependabot recreate` once the release is old enough.
 
 ```sh
 cd client
 pnpm update <package>
 ```
 
-If the fix lies outside that range, pin it under `overrides` in `client/pnpm-workspace.yaml`.
+If the fix lies outside that range, add the fixed version under `overrides` in `client/pnpm-workspace.yaml`.
+
+An entry under `overrides` later holds a package on a version that the other packages no longer expect. The daily run of the workflow [`advisories`](../../.github/workflows/advisories.yaml) therefore fails once an entry of `client/` or `site/` is obsolete. On a pull request it only prints the entry. [`check-overrides.mjs`](../../client/scripts/check-overrides.mjs) decides that:
+
+- An entry under `overrides` is obsolete if its package has no advisory in the newest versions that pnpm resolves without the overrides. Remove the entry and run `pnpm update` and `pnpm audit`. `pnpm install` alone keeps the locked version of the other package, which can bring the vulnerable version back.
+- An entry under `minimumReleaseAgeExclude` is obsolete once its release is older than seven days. Remove the entry and run `pnpm install`.
+
+The check compares only the names of packages. It reports an override that exists for another reason than an advisory of its own package. It misses an obsolete override as long as another version of the same package has an advisory.
+
+To run the check by hand:
+
+```sh
+cd client
+node scripts/check-overrides.mjs
+cd ../site
+node ../client/scripts/check-overrides.mjs
+```
 
 nixpkgs has no pnpm with the fix for [GHSA-jg5c-8mvg-5wph](https://github.com/advisories/GHSA-jg5c-8mvg-5wph) yet, so `fixedPnpm` in [`flake.nix`](../../flake.nix) takes the binaries that pnpm publishes on npm. To raise their version, set `packageManager` in `client/package.json`, run `pnpm install --lockfile-only` in `client/` and copy the version and the `integrity` of the three `@pnpm/exe` packages from `client/pnpm-lock.yaml` to `flake.nix`. Once an update of `flake.lock` brings a fixed pnpm, the flake uses that one and the check `pnpmVersion` fails until you follow its message.
 
