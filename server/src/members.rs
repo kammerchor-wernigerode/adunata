@@ -287,6 +287,7 @@ mod integration {
             html: token.to_owned(),
             language: "en".to_owned(),
             calendar: None,
+            expires_at: None,
         };
         queue_message_in(
             &delivery_adapters::Tables,

@@ -59,6 +59,7 @@ struct Stored {
     links: Vec<SignInLink>,
     sessions: Vec<Session>,
     secrets: usize,
+    link_ends_in_mails: Vec<SystemTime>,
 }
 
 pub struct Ports {
@@ -152,6 +153,15 @@ impl Ports {
             .iter()
             .map(|link| String::from_utf8(link.secret_hash().to_vec()).unwrap())
             .collect()
+    }
+
+    pub fn link_ends(&self) -> Vec<SystemTime> {
+        let stored = self.stored.lock().unwrap();
+        stored.links.iter().map(SignInLink::ends_at).collect()
+    }
+
+    pub fn link_ends_in_mails(&self) -> Vec<SystemTime> {
+        self.stored.lock().unwrap().link_ends_in_mails.clone()
     }
 
     pub fn sessions_of(&self, id: i64) -> usize {
@@ -458,8 +468,12 @@ impl SignInMail<Connection> for Ports {
         connection: &mut Connection,
         person: &Person,
         secret: &str,
+        link_ends_at: SystemTime,
     ) -> Result<(), Failure> {
-        connection.write(format!("send {secret} to {}", person.id.0))
+        connection.write(format!("send {secret} to {}", person.id.0))?;
+        let mut stored = self.stored.lock().unwrap();
+        stored.link_ends_in_mails.push(link_ends_at);
+        Ok(())
     }
 }
 

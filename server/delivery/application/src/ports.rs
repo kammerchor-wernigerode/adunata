@@ -11,6 +11,7 @@ pub trait MessageRepository<C>: Sync {
         recipient: MemberId,
         reference: Option<&Reference>,
         letter: &Letter,
+        expires_at: Option<OffsetDateTime>,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 
     fn load_next_due(

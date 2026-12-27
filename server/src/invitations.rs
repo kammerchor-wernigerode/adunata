@@ -1310,6 +1310,13 @@ mod tests {
                 mails.extend(waiting);
             }
             assert_eq!(mails.len(), 2);
+            let expiring: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM delivery.messages WHERE expires_at IS NOT NULL",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(expiring, 0, "only a sign-in mail expires");
             for (text, html) in mails {
                 assert!(text.starts_with("Vocal Ensemble Lindenhall\n\n"), "{text}");
                 assert!(html.contains(">Vocal Ensemble Lindenhall</p>"), "{html}");

@@ -272,4 +272,4 @@ The other contexts have no level 3 for these reasons.
 - Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
 - Planning has two small aggregates, gathering and project, whose rules each touch one root. The membership of a gathering in projects belongs to the gathering.
 - Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links.
-- Delivery has one aggregate, the message of the outbox. Its rules say when the next attempt follows a failed one, which attempt is the last and what may still change while a message waits.
+- Delivery has one aggregate, the message of the outbox. Its rules say when the next attempt follows a failed one, which attempt is the last, when a message expires and what may still change while a message waits.

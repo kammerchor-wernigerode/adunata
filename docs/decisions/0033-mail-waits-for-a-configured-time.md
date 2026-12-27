@@ -20,7 +20,7 @@ We considered a higher default for the number of attempts, which keeps the arith
 
 ## Status
 
-Accepted. Supersedes the limit by attempts of [ADR 0006](0006-outbox-for-mail.md).
+Accepted. Supersedes the limit by attempts of [ADR 0006](0006-outbox-for-mail.md). For a mail with an expiry, [ADR 0034](0034-mail-can-expire.md) supersedes the statements that the last attempt happens at the limit, that only an attempt ends the wait and that a mail gets one attempt at a late start. It also supersedes the consequence that a sign-in mail can arrive after its link has expired.
 
 ## Consequences
 

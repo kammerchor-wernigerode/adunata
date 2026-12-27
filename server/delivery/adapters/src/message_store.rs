@@ -13,6 +13,7 @@ struct Row {
     id: i64,
     reference: Option<String>,
     created_at: OffsetDateTime,
+    expires_at: Option<OffsetDateTime>,
     attempts: i32,
     next_attempt_at: OffsetDateTime,
     sent_at: Option<OffsetDateTime>,
@@ -48,6 +49,7 @@ impl TryFrom<Row> for Message {
             id: MessageId(row.id),
             reference: row.reference.map(Reference),
             queued_at: row.created_at,
+            expires_at: row.expires_at,
             attempts: u32::try_from(row.attempts)?,
             state,
         })
@@ -73,8 +75,9 @@ impl MessageRepository<PgConnection> for Tables {
         recipient: MemberId,
         reference: Option<&Reference>,
         letter: &Letter,
+        expires_at: Option<OffsetDateTime>,
     ) -> Result<(), Failure> {
-        sqlx::query("INSERT INTO delivery.messages (member_id, reference, recipient, recipient_name, subject, text_body, html_body, calendar) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
+        sqlx::query("INSERT INTO delivery.messages (member_id, reference, recipient, recipient_name, subject, text_body, html_body, calendar, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)")
             .bind(recipient.0)
             .bind(reference.map(|reference| &reference.0))
             .bind(&letter.address)
@@ -83,6 +86,7 @@ impl MessageRepository<PgConnection> for Tables {
             .bind(&letter.text)
             .bind(&letter.html)
             .bind(&letter.calendar)
+            .bind(expires_at)
             .execute(connection)
             .await?;
         Ok(())
@@ -224,7 +228,7 @@ impl MessageQueries<PgConnection> for Tables {
 
 impl Clock<PgConnection> for Tables {
     async fn now(&self, connection: &mut PgConnection) -> Result<OffsetDateTime, Failure> {
-        Ok(sqlx::query_scalar("SELECT now()")
+        Ok(sqlx::query_scalar("SELECT clock_timestamp()")
             .fetch_one(connection)
             .await?)
     }
