@@ -90,12 +90,20 @@ function isAccepted(name: SettingName, value: string): boolean {
       return /^[!-?A-~]+@[^\s@]+$/.test(value) && !controlCharacter.test(value)
     case 'privacyUrl':
     case 'imprintUrl':
-      return /^https?:\/\/[^\s/?#]/i.test(value) && !controlCharacter.test(value) && URL.canParse(value)
+      return /^https?:\/\/[^\s/?#]/i.test(value) && !controlCharacter.test(value) && isAddress(value)
     case 'commentDays':
     case 'responseDays':
       return value === never || (/^\d{1,10}$/.test(value) && Number(value) <= longestPeriod)
     default:
       return true
+  }
+}
+
+function isAddress(value: string): boolean {
+  try {
+    return new URL(value).href !== ''
+  } catch {
+    return false
   }
 }
 
