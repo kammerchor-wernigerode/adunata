@@ -25,7 +25,7 @@ The form of the contact mail address SHALL refuse an address with an invisible c
 - **THEN** no request to save goes out and the field shows the same message
 
 ### Requirement: Stored contact mail address with an invisible character
-An update SHALL remove invisible characters from a contact mail address that an earlier release stored in the database. An address with white space or a control character before the at sign SHALL instead be removed as a whole, because the character is part of the name of the mailbox.
+An update SHALL remove invisible characters from a contact mail address that an earlier release stored in the database. An address with white space or a control character before the at sign or with one of the blank symbols U+2800 and U+1D159 SHALL instead be removed as a whole, because the character is part of the name of the mailbox or of its domain.
 
 #### Scenario: Zero width space in the domain
 - **WHEN** the database holds `orga@exam`, U+200B and `ple.org` for `contact.mail` and Adunata starts after the update
@@ -33,6 +33,10 @@ An update SHALL remove invisible characters from a contact mail address that an 
 
 #### Scenario: Space in a quoted part
 - **WHEN** the database holds `"orga team"@example.org` for `contact.mail` and Adunata starts after the update
+- **THEN** Adunata starts and the database holds no contact mail address
+
+#### Scenario: Blank symbol in the domain
+- **WHEN** the database holds `orga@`, U+2800 and `.org` for `contact.mail` and Adunata starts after the update
 - **THEN** Adunata starts and the database holds no contact mail address
 
 #### Scenario: Address without an invisible character

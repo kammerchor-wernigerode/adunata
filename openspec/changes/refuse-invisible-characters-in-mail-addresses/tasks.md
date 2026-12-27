@@ -17,7 +17,7 @@
 ## 3. Stored contact mail address
 
 - [ ] 3.1 Add the migration `server/migrations/0029_remove_invisible_characters_from_contact_mail.sql` as design.md describes, without ending the support of older releases, and change the pair in `each_new_migration_decides_which_releases_still_run` to 29 and 27
-- [ ] 3.2 Add a case to the tests in `server/src/database.rs` that migrate a seeded database. It covers the three scenarios of "Stored contact mail address with an invisible character", each with a check that the new release accepts the result
+- [ ] 3.2 Add a case to the tests in `server/src/database.rs` that migrate a seeded database. It covers the four scenarios of "Stored contact mail address with an invisible character", each with a check that the new release accepts the result
 
 ## 4. Client
 

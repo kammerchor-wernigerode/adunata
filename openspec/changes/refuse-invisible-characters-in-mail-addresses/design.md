@@ -59,8 +59,8 @@ Record: none, because the section Configuration of `docs/arc42/08-cross-cutting-
 
 A stored setting that fails its check ends the start with status 65. The architecture therefore asks a release that accepts fewer values to repair the stored value in a migration. Migration 0029 does two things for `contact.mail` in `configuration.settings`:
 
-1. It deletes the row when the value holds a character from U+0001 to U+0020 or U+007F. Such a value is only possible in a quoted part before the at sign, where the character belongs to the name of the mailbox. Removing only the character would send answers to somebody else.
-2. It removes every other character of the table from the value with `regexp_replace`. PostgreSQL reads `\uXXXX` and `\UXXXXXXXX` in its patterns. What earlier releases let pass here stands in the domain, where the mapping of international domains drops it, so mail goes to the same address as before.
+1. It deletes the row when the value holds a character from U+0001 to U+0020, U+007F, U+2800 or U+1D159. The control characters and the space are only possible in a quoted part before the at sign, where they belong to the name of the mailbox. The two blank symbols are only possible in the domain. The mapping of international domains keeps them, so they belong to its name. Removing only the character would send answers to somebody else, and `orga@`, U+2800 and `.org` would become the invalid `orga@.org`, which stops the start.
+2. It removes every other character of the table from the value with `regexp_replace`. The patterns of both steps compare the bytes of the value in UTF-8. A database in the encoding `SQL_ASCII`, which `initdb` chooses for the locale C, compares single bytes, so a pattern with `\u200B` would find nothing there and one with `\u00AD` would damage an `í`. What earlier releases let pass of these characters stands in the domain, where the mapping of international domains drops it, so mail goes to the same address as before.
 
 Older releases still read the result, so the migration does not end their support.
 
@@ -76,7 +76,7 @@ A file in `client/src/lib/` exports `holdsInvisibleCharacter`, which tests again
 
 It also takes over `trimmed` from `ProjectForm.tsx`, which trims by `White_Space` as the server does. `String.prototype.trim` also drops U+FEFF, which the server does not, so the member form and the sign-in page use `trimmed` before the check. The settings form keeps `trim`, because it sends the trimmed value. An address with U+FEFF at its end is therefore saved without it.
 
-The member form reports `{ field: 'mail', code: 'invalid' }` through its function `report`, as it does for an inactive organizer. Other mistakes in the address still get the answer of the server.
+The member form reports `{ field: 'mail', code: 'invalid' }` through its function `report`, together with the error of an inactive organizer. Other mistakes in the address still get the answer of the server.
 
 Record: none, because the section on validation already says that the client checks first.
 
