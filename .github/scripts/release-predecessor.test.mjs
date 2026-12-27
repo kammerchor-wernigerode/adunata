@@ -233,6 +233,14 @@ test("a setting of an earlier patch release stays", (t) => {
   assert.match(run("settings", "2.1.2", "HEAD").message, /smtp\.username of v2\.1\.1 is missing/);
 });
 
+test("a later patch release repeats no warning about a setting that an earlier one shipped", (t) => {
+  const { git, commit, run } = withSettings(t);
+  commit(reference([host, port, sender, { name: "smtp.username", required: "with a password" }]));
+  git("tag", "v2.1.1");
+  commit({});
+  assert.deepEqual(run("settings", "2.1.2", "HEAD"), { status: 0, message: "" });
+});
+
 test("a refused tag that stays hides no change of an earlier release", (t) => {
   const { git, commit, run } = withSettings(t);
   commit({ ...reference([host, sender]), "server/migrations/0001_first.sql": "SELECT 1;" });

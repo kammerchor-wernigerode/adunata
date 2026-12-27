@@ -57,7 +57,7 @@ function problemOfReleasedMigrations(version, commit) {
     .filter(([, changed]) => changed !== "")
     .map(([earlier, changed]) => `${version} changes or lacks migrations that v${earlier} holds:\n${changed}`);
   if (changes.length === 0) return undefined;
-  return `${changes.join("\n")}\nA released migration stays as it is in every later release.`;
+  return `${changes.join("\n")}\nA released migration stays as it is in every later release. If one of these tags was refused and has no public release, delete it.`;
 }
 
 function cellsOf(line) {
@@ -87,15 +87,11 @@ function settingsAt(reference, side) {
   );
 }
 
-const warned = new Set();
-
-function warn(message) {
-  if (warned.has(message)) return;
-  warned.add(message);
+function warnOnce(message) {
   console.log(`::warning title=Setting of a patch release::${message.replaceAll("%", "%25")}`);
 }
 
-function refusalsOfSetting(name, before, after, earlier) {
+function refusalsOfSetting(name, before, after, earlier, warn) {
   if (after === undefined) return [`${name} of ${earlier} is missing.`];
   const refusals = ["Variable", "Default"]
     .filter((column) => before[column] !== after[column])
@@ -110,17 +106,17 @@ function refusalsOfSetting(name, before, after, earlier) {
   return refusals;
 }
 
-function refusalsOfNewSetting(name, { Required }) {
+function refusalsOfNewSetting(name, { Required }, warn) {
   if (Required === "yes") return [`${name} is new and required.`];
   if (Required !== "no") warn(`${name} is new and required ${Required}, so check that no instance has to set it now.`);
   return [];
 }
 
-function refusalsAgainst(earlier, after) {
+function refusalsAgainst(earlier, after, warn) {
   const before = settingsAt(earlier, earlier);
   return [
-    ...[...before].flatMap(([name, setting]) => refusalsOfSetting(name, setting, after.get(name), earlier)),
-    ...[...after].filter(([name]) => !before.has(name)).flatMap(([name, setting]) => refusalsOfNewSetting(name, setting)),
+    ...[...before].flatMap(([name, setting]) => refusalsOfSetting(name, setting, after.get(name), earlier, warn)),
+    ...[...after].filter(([name]) => !before.has(name)).flatMap(([name, setting]) => refusalsOfNewSetting(name, setting, warn)),
   ];
 }
 
@@ -132,9 +128,11 @@ function problemOfSettings(version, commit) {
   if (commitOf(first) === undefined) {
     return `${version} is a patch release, but the tag ${first} of the first release of its minor version does not exist.`;
   }
-  const refusals = [...new Set(stableBefore(version, `v${core[0]}.${core[1]}.*`).flatMap((earlier) => refusalsAgainst(`v${earlier}`, after)))];
+  const earlier = stableBefore(version, `v${core[0]}.${core[1]}.*`);
+  const newest = highestStable(earlier);
+  const refusals = [...new Set(earlier.flatMap((release) => refusalsAgainst(`v${release}`, after, release === newest ? warnOnce : () => {})))];
   if (refusals.length === 0) return undefined;
-  return `${version} is a patch release, but its settings differ from those of an earlier release of its minor version:\n${refusals.join("\n")}\nThe next release has to be a minor release.`;
+  return `${version} is a patch release, but its settings differ from those of an earlier release of its minor version:\n${refusals.join("\n")}\nThe next release has to be a minor release. If one of these tags was refused and has no public release, delete it.`;
 }
 
 function recordIn(commit) {
