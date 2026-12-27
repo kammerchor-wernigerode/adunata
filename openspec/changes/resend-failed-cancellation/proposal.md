@@ -20,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-- `invitations`: an organizer can resend the cancellation to a notified invited member, with the refusals of the endpoint.
+- `invitations`: an organizer can resend the cancellation to a notified invited member, with the refusals of the endpoint. The refusal of resends for a cancelled gathering now names resends of an invitation only.
 - `responses`: the row of the overview offers "Resend" for a failed mail of a cancelled gathering too.
 - `gatherings`: the rule for the outbox after a deletion covers a resent cancellation.
 

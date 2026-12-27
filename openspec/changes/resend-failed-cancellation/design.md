@@ -62,7 +62,7 @@ Two alternatives were rejected. A resent mail without a reference would survive 
 
 ### Button in the row
 
-`MailNotice.tsx` picks the request by the state of the gathering: `resend` while it is open, the new request while it is cancelled, not ended and the row says "mail failed". A revoked link alone gives no button at a cancelled gathering, because it needs no new mail there. Label, accessible name, focus, alert and the reload of the overview stay as they are. The prototype draws no other layout for this row, and the change adds no text.
+`MailNotice.tsx` picks the request by the state of the gathering: `resend` while it is open, the new request while it is cancelled, not ended and the row says "mail failed". A revoked link alone gives no button at a cancelled gathering, because it needs no new mail there. Label, accessible name, focus, alert and the reload of the overview stay as they are. Once the reloaded row offers no resend, because it shows no notice or at a cancelled gathering only "link revoked", the component forgets that it sent a mail, so the button returns when the new mail fails while the page stays open. The prototype draws no other layout for this row, and the change adds no text.
 
 ### Documentation and records
 

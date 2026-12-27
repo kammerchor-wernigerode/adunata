@@ -62,3 +62,20 @@ Adunata SHALL refuse to resend a cancellation with status 422 and an error at th
 #### Scenario: Resend of the invitation stays refused
 - **WHEN** an organizer sends `POST /api/invitations/{id}/resend` for an invitation to a cancelled gathering
 - **THEN** the answer has status 422 with the code `cancelled` at the field `gathering`, the link stays as it is and the outbox holds no new mail
+
+## MODIFIED Requirements
+
+### Requirement: Limits of inviting members
+Adunata SHALL invite each member at most once per gathering. Adunata SHALL refuse invitations and resends of an invitation for a gathering that is cancelled or has ended. Deactivating a member SHALL leave the member's existing invitations and links working.
+
+#### Scenario: Closed gathering
+- **WHEN** an organizer opens the address of the choice of a cancelled or ended gathering
+- **THEN** the overview of the gathering opens
+
+#### Scenario: Ended gathering
+- **WHEN** an organizer tries to invite members to a gathering whose last day has passed
+- **THEN** Adunata refuses and creates no invitation
+
+#### Scenario: Member added later
+- **WHEN** an organizer adds a member after the first round of invitations and applies "All active members" in the choice
+- **THEN** only the new member gets a tick and only the new member is invited
