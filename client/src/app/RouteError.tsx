@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useId } from 'react'
+import { useOrganizer } from '@/access/useOrganizer'
 import { useFrame } from '@/app/frame'
 import { PageFrame } from '@/app/PageFrame'
 import { NarrowColumn } from '@/components/NarrowColumn'
@@ -15,7 +16,8 @@ export function RouteError() {
   const translate = useTranslate()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const frame = useFrame()
+  const surrounding = useFrame()
+  const organizer = useOrganizer()
   const id = useId()
   const { pending, retry } = useRetry(id)
 
@@ -26,6 +28,7 @@ export function RouteError() {
   }
 
   const title = <PageTitle title={translate('error-page-title')} />
+  const frame = surrounding ?? (organizer ? 'organizer' : 'narrow')
   const inOrganizerFrame = frame === 'organizer'
   const section = (
     <Section>
@@ -38,12 +41,13 @@ export function RouteError() {
       </Button>
     </Section>
   )
-  if (!frame) return <PageFrame kind="narrow">{section}</PageFrame>
-  if (!inOrganizerFrame) return section
-  return (
+  const content = inOrganizerFrame ? (
     <>
       {title}
       <NarrowColumn>{section}</NarrowColumn>
     </>
+  ) : (
+    section
   )
+  return surrounding ? content : <PageFrame kind={frame}>{content}</PageFrame>
 }

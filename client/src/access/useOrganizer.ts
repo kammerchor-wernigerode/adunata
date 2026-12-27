@@ -6,9 +6,9 @@ export function sessionQueryOptions() {
   return getCurrentSessionQueryOptions(sessionQuery)
 }
 
-/** The signed-in organizer, `null` without a valid session and `undefined` while it loads. */
+/** The signed-in organizer, `null` without a valid session and `undefined` before the first answer. */
 export function useOrganizer() {
   const session = useCurrentSession(sessionQuery)
-  if (session.isPending) return undefined
+  if (!session.isFetched) return undefined
   return session.data?.status === 200 ? session.data.data : null
 }

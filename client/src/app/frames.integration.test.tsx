@@ -2,6 +2,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
+import { sessionQueryOptions } from '@/access/useOrganizer'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
@@ -121,6 +122,19 @@ describe('frame of the error page', () => {
     expect(headingInSection()).toBe(true)
   })
 
+  it('stays the wide one when a later check of the session fails', async () => {
+    silenceProvokedErrors('fetch failed')
+    serve(signedIn)
+    const { router, queryClient } = renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    server.use(http.get('*/api/session', () => HttpResponse.error()))
+    await act(() => queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' }))
+    act(() => void router.navigate({ to: '/members' }))
+    await screen.findByRole('heading', { level: 1, name: notLoading })
+    await expectFrame('max-w-frame')
+    expect(headingInSection()).toBe(false)
+  })
+
   it('is the wide one with the section in the narrow column for an organizer', async () => {
     silenceProvokedErrors('fetch failed')
     serve(signedIn, http.get('*/api/gatherings/1', () => HttpResponse.error()))
@@ -143,6 +157,19 @@ describe('frame of the error page', () => {
 })
 
 describe('frame of an unknown address', () => {
+  it('stands still and asks for the session no more than twice when the session does not load', async () => {
+    silenceProvokedErrors('fetch failed')
+    let requests = 0
+    serve(http.get('*/api/session', () => (++requests < 6 ? HttpResponse.error() : HttpResponse.json(ada))))
+    const { queryClient } = renderApp('/no/such/page')
+    const main = await screen.findByRole('main')
+    await waitFor(() => expect(requests).toBeGreaterThanOrEqual(2))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(requests).toBe(2)
+    expect(screen.getByRole('main')).toBe(main)
+    await expectFrame('max-w-reading')
+  })
+
   it.each([
     ['the wide one with a session', signedIn, '/no/such/page', 'max-w-frame'],
     ['the wide one with a session below the address of a gathering', signedIn, '/gatherings/1/nothing', 'max-w-frame'],
