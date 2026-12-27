@@ -22,7 +22,9 @@ Accepted. Supersedes three statements of [ADR 0033](0033-mail-waits-for-a-config
 
 After an outage an organizer receives no sign-in mail whose link expired before the attempt, and has to request a new link.
 
-The link leaves the database when it stops working, or at the next start if Adunata does not run then.
+The mail with its link leaves the database when Delivery next reaches it after the expiry. That is usually at the expiry itself. It is later when older mail is due first or when Adunata does not run then.
+
+The next look at a mail after a failed attempt is no later than its expiry, and at the expiry there is no attempt. A mail server that works again in the last part of the hour can therefore come too late for a sign-in mail whose link still works.
 
 No page shows that a sign-in mail failed. The log names it.
 

@@ -59,9 +59,13 @@ If deliveries fail and the log shows `mail delivery failed` with `failure` set t
 
 When a delivery fails, Adunata tries again after 10 seconds and doubles the pause each time up to one hour. A mail waits as many hours as `retry-hours` in the [settings](#settings) says. The hours count from the moment Adunata queued the mail, also while Adunata does not run. The last attempt happens at the end of these hours. If it fails, Adunata marks the mail as failed and deletes its recipient and its content. A mail whose hours passed while Adunata did not run gets one attempt at the next start, and any failure of that attempt is final, also a wrong password, an untrusted certificate or a rate limit. After a long stop, check that the mail server accepts mail from this instance before you start Adunata. A higher `retry-hours`, up to 168, gives mails that waited less than that more attempts.
 
-A sign-in mail waits no longer than its link works, which is one hour from the request. After that Adunata makes no further attempt, marks the mail as failed and deletes its recipient and its content. If the link expired while Adunata did not run, the mail gets no attempt at the next start. A higher `retry-hours` does not change this. The organizer requests a new link.
+A sign-in mail waits no longer than its link works, which is one hour from the request. After that Adunata makes no further attempt. It marks the mail as failed and deletes its recipient and its content as soon as older mail that is due has had its attempt. If the link expired while Adunata did not run, the mail gets no attempt at the next start. A higher `retry-hours` does not change this. The organizer requests a new link.
 
-Once the mail server works again, a waiting mail can take up to one more hour. A restart of Adunata does not bring its next attempt forward.
+The last part of this hour has no attempt, because the next pause would end after it. When every attempt fails at once, the last one happens about 43 minutes after the request. If the mail server works again only after that, the sign-in mail does not go out, although its link still works.
+
+A sign-in mail that an earlier release queued without an expiry waits as long as `retry-hours` says and can arrive after its link expired. This concerns mail that waited during the update and mail from a backup of such a release.
+
+Once the mail server works again, a waiting mail can take up to one more hour. A sign-in mail can expire in that time. A restart of Adunata does not bring its next attempt forward.
 
 Until its wait ends, every reply of the mail server keeps the mail waiting, also a refusal. Only a mail that Adunata itself cannot build and a sign-in mail whose link expired fail earlier than `retry-hours` says.
 
@@ -73,6 +77,8 @@ The log names each failed attempt with the outbox entry in `outbox_id`, the numb
 |`mail failed for good`|`ERROR`|Adunata marked the mail as failed and does not try again.|
 
 When the mail server refuses a mail, `failure` holds the reply code, such as `permanent rejection 535`. The code 535 usually means a wrong user name or password at the mail server. A code such as 550 or 553 can concern the recipient or the sender. The log of the mail server tells which one. The kind `expired` is no refusal. It means that a sign-in mail did not reach the mail server before its link expired. The entries before it with the same `outbox_id` name the cause, if Adunata made an attempt.
+
+An entry with `expired` and the `attempt` 0 means that the link had expired before the first attempt. Adunata did not run in that hour, other mail held up the outbox or the clocks disagree. Adunata sets the expiry by the clock of its host and checks it by the clock of the database. If the clock of the database is an hour or more ahead, every sign-in mail expires at once and nobody can sign in by mail. A smaller difference shortens or extends the time for delivery. Keep the clocks of both hosts synchronised.
 
 ## Configuration file
 
