@@ -42,9 +42,8 @@ jobs:
       - name: Check raised version against earlier releases
         if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           MERGED: ${{ github.sha }}
-        run: node .github/scripts/release-predecessor.mjs raise "$BASE" "$MERGED"
+        run: node .github/scripts/release-predecessor.mjs raise "$(git rev-parse "$MERGED^1")" "$MERGED"
 
   quick-checks:
     name: Check documentation and configuration
