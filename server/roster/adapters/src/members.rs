@@ -200,6 +200,13 @@ mod tests {
     }
 
     #[test]
+    fn a_typographic_sign_before_the_at_sign_makes_an_address_invalid() {
+        for address in ["„ada@example.org", "…ada@example.org"] {
+            assert_eq!(mail_address(address), Err(ErrorCode::Invalid), "{address}");
+        }
+    }
+
+    #[test]
     fn letters_outside_ascii_and_white_space_at_both_ends_stay_allowed() {
         for (input, stored) in [
             ("ädä@exämple.org", "ädä@exämple.org"),

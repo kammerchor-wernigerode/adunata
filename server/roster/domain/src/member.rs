@@ -1,7 +1,9 @@
 use kernel::MemberId;
 
 use crate::SectionId;
-use crate::text::{Refusal, holds_control_character, holds_invisible_character, line_of_text};
+use crate::text::{
+    Refusal, holds_character_refused_in_mail_address, holds_control_character, line_of_text,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PersonName(String);
@@ -40,7 +42,7 @@ impl MailAddress {
         let has_basic_shape = value
             .rsplit_once('@')
             .is_some_and(|(local, domain)| !local.is_empty() && !domain.is_empty());
-        if has_basic_shape && !holds_invisible_character(&value) {
+        if has_basic_shape && !holds_character_refused_in_mail_address(&value) {
             Ok(Self(value))
         } else {
             Err(Refusal::Invalid)

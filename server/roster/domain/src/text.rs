@@ -11,7 +11,18 @@ pub fn holds_control_character(text: &str) -> bool {
 }
 
 #[must_use]
-pub fn holds_invisible_character(text: &str) -> bool {
+pub fn holds_character_refused_in_mail_address(address: &str) -> bool {
+    holds_invisible_character(address)
+        || address
+            .rsplit_once('@')
+            .is_some_and(|(local, _)| local.chars().any(is_sign_outside_ascii))
+}
+
+fn is_sign_outside_ascii(character: char) -> bool {
+    !character.is_ascii() && !character.is_alphanumeric()
+}
+
+fn holds_invisible_character(text: &str) -> bool {
     text.chars().any(is_invisible)
 }
 
@@ -120,6 +131,22 @@ mod tests {
     #[test]
     fn visible_characters_outside_ascii_do_not_count_as_invisible() {
         assert!(!holds_invisible_character("äéßя漢"));
+    }
+
+    #[test]
+    fn a_mail_address_takes_letters_but_no_signs_outside_ascii_before_the_at_sign() {
+        for address in ["„ada@example.org", "…ada@example.org", "ada”@example.org"] {
+            assert!(
+                holds_character_refused_in_mail_address(address),
+                "{address}"
+            );
+        }
+        for address in ["ädä@example.org", "नीता@example.org", "ada@☕.example"] {
+            assert!(
+                !holds_character_refused_in_mail_address(address),
+                "{address}"
+            );
+        }
     }
 
     #[test]

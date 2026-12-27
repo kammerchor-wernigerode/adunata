@@ -5,7 +5,9 @@ use std::path::Path;
 
 use axum::http::Uri;
 use lettre::message::Mailbox;
-use roster_application::{MailAddress, PersonName, Refusal, holds_invisible_character};
+use roster_application::{
+    MailAddress, PersonName, Refusal, holds_character_refused_in_mail_address,
+};
 use sqlx::postgres::PgConnectOptions;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
@@ -1278,7 +1280,7 @@ fn load_contact_mail(problems: &mut Vec<Problem>, variable: Source) -> Option<le
 }
 
 pub fn mail_address(value: &str) -> Option<lettre::Address> {
-    if holds_invisible_character(value) {
+    if holds_character_refused_in_mail_address(value) {
         return None;
     }
     value.parse().ok()
@@ -1286,7 +1288,7 @@ pub fn mail_address(value: &str) -> Option<lettre::Address> {
 
 fn sender_mailbox(value: &str) -> Option<Mailbox> {
     let mailbox: Mailbox = value.parse().ok()?;
-    (!holds_invisible_character(mailbox.email.as_ref())).then_some(mailbox)
+    (!holds_character_refused_in_mail_address(mailbox.email.as_ref())).then_some(mailbox)
 }
 
 pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
@@ -2417,7 +2419,7 @@ mod tests {
     }
 
     #[test]
-    fn display_name_of_the_sender_may_hold_spaces_but_its_address_nothing_invisible() {
+    fn display_name_of_the_sender_may_hold_spaces_but_its_address_no_refused_character() {
         let mut variables = required();
         variables.insert(
             "ADNT_MAIL_SENDER",
@@ -2425,17 +2427,22 @@ mod tests {
         );
         let sender = load(&variables).unwrap().mail_sender;
         assert_eq!(sender.name.as_deref(), Some("Vocal Ensemble"));
-        variables.insert(
-            "ADNT_MAIL_SENDER",
-            "Adunata <adunata@exam\u{ad}ple.org>".to_owned(),
-        );
-        assert!(matches!(
-            problems(&variables)[..],
-            [Problem::Malformed {
-                setting: "ADNT_MAIL_SENDER",
-                ..
-            }]
-        ));
+        for refused in [
+            "Adunata <adunata@exam\u{ad}ple.org>",
+            "Adunata <„adunata@example.org>",
+        ] {
+            variables.insert("ADNT_MAIL_SENDER", refused.to_owned());
+            assert!(
+                matches!(
+                    problems(&variables)[..],
+                    [Problem::Malformed {
+                        setting: "ADNT_MAIL_SENDER",
+                        ..
+                    }]
+                ),
+                "{refused:?}"
+            );
+        }
     }
 
     #[test]
