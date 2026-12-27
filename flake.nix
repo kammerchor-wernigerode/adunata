@@ -282,7 +282,9 @@
             root = ./server;
             fileset = pkgs.lib.fileset.unions [
               cargoSources
-              ./server/migrations
+              (pkgs.lib.fileset.difference ./server/migrations (
+                pkgs.lib.fileset.maybeMissing ./server/migrations/waiting
+              ))
               ./server/locales
             ];
           };
@@ -906,6 +908,14 @@
               touch $out
             '';
 
+            waitingMigrations =
+              pkgs.runCommand "check-waiting-migrations" { nativeBuildInputs = [ tools.python3 ]; }
+                ''
+                  cd ${self}
+                  python3 dev/next_schema.py
+                  touch $out
+                '';
+
             scriptTests =
               pkgs.runCommand "check-script-tests"
                 {
@@ -950,6 +960,7 @@
               nixFormatting
               scriptTests
               structure
+              waitingMigrations
               workflows
               ;
           };
