@@ -1597,7 +1597,7 @@ def ran_code_review(events):
     blocks_of = lambda kind: [b for e in events if e.get("type") == kind and isinstance(e["message"]["content"], list)
                               for b in e["message"]["content"]]
     succeeded = {b["tool_use_id"] for b in blocks_of("user") if b.get("type") == "tool_result" and not b.get("is_error")}
-    return any(b.get("type") == "tool_use" and b.get("name") == "Skill" and b["input"].get("skill") == "code-review"
+    return any(b.get("type") == "tool_use" and b.get("name") == "Skill" and str(b["input"].get("skill")).removeprefix("/") == "code-review"
                and b["id"] in succeeded for b in blocks_of("assistant"))
 
 
@@ -1611,8 +1611,8 @@ def parse_review_answer(stdout):
     if output is None:
         return None, 0.0, ["the output holds no result"]
     cost = output.get("total_cost_usd") or 0.0
-    if output.get("subtype") != "success":
-        return None, cost, [f"the run ended with {output.get('subtype')}"]
+    if output.get("subtype") != "success" or output.get("is_error"):
+        return None, cost, [f"the run ended with {output.get('subtype')}, is_error {bool(output.get('is_error'))}: {str(output.get('result'))[:300]}"]
     if not ran_code_review(events):
         return None, cost, ["Claude did not run the skill code-review"]
     text = (output.get("result") or "").strip()
@@ -2067,12 +2067,13 @@ def self_check():
     assert [review_level(levels, n) for n in (0, 1, 2, 5)] == ["xhigh", "high", "medium", "medium"]
     assert [review_level(["high"], n) for n in (0, 1, 5)] == ["high"] * 3
 
-    def answer_of(result, cost=0, skill="code-review", failed=False, subtype="success"):
+    def answer_of(result, cost=0, skill="code-review", failed=False, subtype="success", is_error=False):
         events = [0, {"type": "user", "message": {"content": "Review the changes.\u0085"}},
                   {"type": "assistant", "message": {"content": [
                       {"type": "tool_use", "id": "t1", "name": "Skill", "input": {"skill": skill}}]}},
                   {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": failed}]}},
-                  {"type": "result", "subtype": subtype, "result": result, "total_cost_usd": cost}]
+                  {"type": "result", "subtype": subtype, "is_error": is_error, "result": result,
+                   "total_cost_usd": cost}]
         return "\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n"
 
     assert parse_review_answer(answer_of("```json\n[]\n```", 2.5)) == ([], 2.5, [])
@@ -2080,7 +2081,9 @@ def self_check():
     assert parse_review_answer(answer_of("Here they are:\n```json\n[]\n```", 1)) == ([], 1, [])
     for other in ({"skill": "openspec-verify-change"}, {"failed": True}):
         assert parse_review_answer(answer_of("[]", 1, **other)) == (None, 1, ["Claude did not run the skill code-review"])
-    assert parse_review_answer(answer_of(None, 1, subtype="error_max_turns")) == (None, 1, ["the run ended with error_max_turns"])
+    assert parse_review_answer(answer_of("[]", 1, skill="/code-review")) == ([], 1, [])
+    assert parse_review_answer(answer_of(None, 1, subtype="error_max_turns"))[2] == ["the run ended with error_max_turns, is_error False: None"]
+    assert parse_review_answer(answer_of("Login expired", is_error=True))[2] == ["the run ended with success, is_error True: Login expired"]
     assert parse_review_answer("Error: rate limited")[:2] == (None, 0.0)
     for given, wanted in (([], None), (["r2-code-3"], "r2-code-3"), ("r2-code-3", "r2-code-3")):
         answer = json.dumps([{"path": "a.rs", "line": 3, "label": "issue", "decorations": [], "subject": "S.",
