@@ -9,6 +9,11 @@ export function packageOf(selector) {
   return selector.replace(/^.*[^@<>=\s|]>(?!=)/, "").replace(/(?<=.)@.*$/, "");
 }
 
+export function exactReleases(exclusion) {
+  const [, name, versions] = exclusion.match(/^(.+?)@(\d.*)$/) ?? [];
+  return name ? versions.split("||").map((version) => ({ name, version: version.trim() })) : [];
+}
+
 function runPnpm(directory, args) {
   const { error, status, stdout, stderr } = spawnSync("pnpm", args, {
     cwd: directory,
@@ -43,50 +48,53 @@ function advisories(directory) {
   return Object.values(report.advisories);
 }
 
-function vulnerablePackagesWithoutOverrides() {
+function setting(name) {
+  return JSON.parse(pnpm(".", "config", "get", name, "--json"));
+}
+
+function without(selectors, overrides) {
+  return Object.fromEntries(Object.entries(overrides).filter(([selector]) => !selectors.includes(selector)));
+}
+
+function isVulnerableWith(overrides, name) {
   const directory = mkdtempSync(join(tmpdir(), "check-overrides-"));
   try {
     projectFiles.forEach((file) => copyFileSync(file, join(directory, file)));
-    pnpm(directory, "config", "delete", "--location=project", "overrides");
+    pnpm(directory, "config", "delete", "--location=project", "patchedDependencies");
+    pnpm(directory, "config", "set", "--location=project", "--json", "overrides", JSON.stringify(overrides));
     pnpm(directory, "install", "--lockfile-only");
-    return new Set(advisories(directory).map((advisory) => advisory.module_name));
+    return advisories(directory).some((advisory) => advisory.module_name === name);
   } finally {
     rmSync(directory, { recursive: true });
   }
 }
 
-function setting(name) {
-  return JSON.parse(pnpm(".", "config", "get", name, "--json"));
-}
-
 function obsoleteOverrides() {
-  const selectors = Object.keys(setting("overrides") ?? {});
-  if (selectors.length === 0) {
-    return [];
+  const overrides = setting("overrides") ?? {};
+  const obsolete = [];
+  for (const selector of Object.keys(overrides)) {
+    if (!isVulnerableWith(without([...obsolete, selector], overrides), packageOf(selector))) {
+      obsolete.push(selector);
+    }
   }
-  const vulnerable = vulnerablePackagesWithoutOverrides();
-  return selectors
-    .filter((selector) => !vulnerable.has(packageOf(selector)))
-    .map((selector) => `${selector} under overrides, because its package has no advisory without it`);
+  return obsolete.map((selector) => `${selector} under overrides, because its package has no advisory without it`);
 }
 
-function releaseTime(exclusion) {
-  const [, name, version] = exclusion.match(/^(.+)@(\d+\.\d+\.\d+[^\s|]*)$/) ?? [];
-  if (!name) {
-    throw new Error(`${exclusion} under minimumReleaseAgeExclude names no exact version`);
-  }
-  const time = Date.parse(JSON.parse(pnpm(".", "view", name, "time", "--json"))[version]);
-  if (Number.isNaN(time)) {
-    throw new Error(`the registry knows no release ${exclusion}`);
-  }
-  return time;
+function isOldEnough({ name, version }) {
+  const released = Date.parse(JSON.parse(pnpm(".", "view", name, "time", "--json"))[version]);
+  return !(released > Date.now() - (setting("minimumReleaseAge") ?? 0) * 60_000);
 }
 
 function obsoleteExclusions() {
-  const oldEnough = Date.now() - (setting("minimumReleaseAge") ?? 0) * 60_000;
-  return (setting("minimumReleaseAgeExclude") ?? [])
-    .filter((exclusion) => releaseTime(exclusion) <= oldEnough)
-    .map((exclusion) => `${exclusion} under minimumReleaseAgeExclude, because the release is old enough`);
+  return (setting("minimumReleaseAgeExclude") ?? []).flatMap((exclusion) => {
+    const releases = exactReleases(exclusion);
+    if (releases.length === 0) {
+      return [`${exclusion} under minimumReleaseAgeExclude, because it names no exact version`];
+    }
+    return releases
+      .filter(isOldEnough)
+      .map(({ name, version }) => `${name}@${version} under minimumReleaseAgeExclude, because the registry has no young release of it`);
+  });
 }
 
 function check() {

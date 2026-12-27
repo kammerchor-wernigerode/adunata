@@ -10,7 +10,7 @@ The workflows live in [`.github/workflows/`](../../.github/workflows/). A workfl
 |[`release`](releases.md)|Tag `v*`|A release on GitHub, the image of the version and the tag `latest`|
 |[`site`](#workflow-site)|Push to `main` that changes the product site, after `release` for a tag|The product site on GitHub Pages|
 |[`client-dependencies`](#workflow-client-dependencies)|Pull request that changes the lock file of the client|The hash of the client dependencies for Dependabot|
-|[`advisories`](#workflow-advisories)|Daily, pull request that changes a lock file|A failure for advisories of crates, for severe ones of npm packages and for obsolete overrides|
+|[`advisories`](#workflow-advisories)|Daily, pull request that changes a lock file|A failure for advisories of crates, for severe ones of npm packages and for obsolete overrides and exclusions from the release age|
 
 The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. The [contributing guide](../../CONTRIBUTING.md#checks-before-a-push) lists the targets of the flake.
 
@@ -113,4 +113,4 @@ The workflow `client-dependencies` writes the hash of the client dependencies to
 
 ## Workflow `advisories`
 
-The workflow `advisories` checks `server/Cargo.lock` with `cargo deny check advisories` and `client/pnpm-lock.yaml` as well as `site/pnpm-lock.yaml` with `pnpm audit` against the advisory databases. It needs network access, so it runs outside the flake with the tools of its nixpkgs. It runs daily and on pull requests that change a lock file or its configuration. It fails on an advisory of a crate and on an advisory of a client package of severity high or critical that `client/audit-exceptions.json` does not except until a date. It also fails on every advisory of severity high or critical of a package of the site, which has no file of exceptions. Outside pull requests it also fails on an [obsolete override](dependency-updates.md) of the client or of the site. [Dependency updates](dependency-updates.md) describes how to except an advisory.
+The workflow `advisories` checks `server/Cargo.lock` with `cargo deny check advisories` and `client/pnpm-lock.yaml` as well as `site/pnpm-lock.yaml` with `pnpm audit` against the advisory databases. It needs network access, so it runs outside the flake with the tools of its nixpkgs. It runs daily and on pull requests that change a lock file or its configuration. It fails on an advisory of a crate and on an advisory of a client package of severity high or critical that `client/audit-exceptions.json` does not except until a date. It also fails on every advisory of severity high or critical of a package of the site, which has no file of exceptions. Outside pull requests it also fails on an [obsolete override or exclusion from the release age](dependency-updates.md) of the client or of the site. [Dependency updates](dependency-updates.md) describes how to except an advisory.
