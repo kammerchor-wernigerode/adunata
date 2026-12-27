@@ -316,7 +316,7 @@ mod tests {
                 ensemble_name: ensemble_name.map(str::to_owned),
                 local_mode: false,
             }
-            .message(person, LINK)
+            .message(person, LINK, SystemTime::UNIX_EPOCH)
         }
 
         #[test]
@@ -694,6 +694,20 @@ mod tests {
                 .await
                 .unwrap();
                 assert!((seconds - 3600.0).abs() < 1.0, "{seconds}");
+            }
+
+            #[tokio::test]
+            async fn sign_in_mail_expires_together_with_its_link() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                request_link(&pool, "ada@example.org").await;
+                let (mail, link): (Option<time::OffsetDateTime>, time::OffsetDateTime) =
+                    sqlx::query_as("SELECT message.expires_at, link.expires_at FROM delivery.messages message, access.sign_in_links link")
+                        .fetch_one(&pool)
+                        .await
+                        .unwrap();
+                assert_eq!(mail, Some(link));
             }
 
             #[tokio::test]

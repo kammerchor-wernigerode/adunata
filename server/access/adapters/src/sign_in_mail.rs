@@ -1,3 +1,5 @@
+use std::time::SystemTime;
+
 use access_application::{Person, SignInMail};
 use delivery_application::{
     Frame, MessageRepository, NewMessage, Recipient, button, escape_html, heading, legal_footer,
@@ -28,12 +30,13 @@ where
         connection: &mut PgConnection,
         person: &Person,
         secret: &str,
+        link_ends_at: SystemTime,
     ) -> Result<(), Failure> {
         let link = format!("{}#{secret}", self.sign_in_page);
         let frame = Frame {
             ensemble_name: self.ensemble_name.clone(),
         };
-        let message = self.message(person, &link);
+        let message = self.message(person, &link, link_ends_at);
         queue_message_in(&self.messages, connection, &frame, &message).await?;
         if self.local_mode {
             tracing::info!(link, "sign-in link for local mode");
@@ -43,7 +46,7 @@ where
 }
 
 impl<S, T: Texts> SignInMails<S, T> {
-    pub fn message(&self, person: &Person, link: &str) -> NewMessage {
+    pub fn message(&self, person: &Person, link: &str, link_ends_at: SystemTime) -> NewMessage {
         let language = person.language.as_str();
         let ensemble = self.ensemble_name.as_deref();
         let values = [
@@ -85,7 +88,7 @@ impl<S, T: Texts> SignInMails<S, T> {
             preheader: text("sign-in-mail-preheader"),
             language: person.language.clone(),
             calendar: None,
-            expires_at: None,
+            expires_at: Some(link_ends_at.into()),
         }
     }
 
