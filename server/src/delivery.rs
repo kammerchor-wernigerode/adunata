@@ -298,7 +298,7 @@ mod tests {
         use crate::settings::testing::set;
         use crate::test_logs::{captured_logs, logged_while};
         use delivery_application::{
-            Frame, MemberId, NewMessage, NewestMessage, Progress, Recipient, Reference,
+            Clock, Frame, MemberId, NewMessage, NewestMessage, Progress, Recipient, Reference,
             newest_messages_in, queue_message_in,
         };
         use participation_application::{InvitationId, MailSubject, Messages, ProjectId};
@@ -1093,6 +1093,15 @@ mod tests {
 
         fn in_an_hour() -> time::OffsetDateTime {
             time::OffsetDateTime::now_utc() + time::Duration::HOUR
+        }
+
+        #[tokio::test]
+        async fn clock_of_the_outbox_moves_on_within_a_transaction() {
+            let database = fresh_database().await;
+            let mut transaction = database.pool().begin().await.unwrap();
+            let first = Tables.now(&mut transaction).await.unwrap();
+            let second = Tables.now(&mut transaction).await.unwrap();
+            assert!(second > first, "{second} must be later than {first}");
         }
 
         #[tokio::test]

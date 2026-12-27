@@ -228,7 +228,7 @@ impl MessageQueries<PgConnection> for Tables {
 
 impl Clock<PgConnection> for Tables {
     async fn now(&self, connection: &mut PgConnection) -> Result<OffsetDateTime, Failure> {
-        Ok(sqlx::query_scalar("SELECT now()")
+        Ok(sqlx::query_scalar("SELECT clock_timestamp()")
             .fetch_one(connection)
             .await?)
     }

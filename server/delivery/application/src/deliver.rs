@@ -25,10 +25,11 @@ where
     M: Mailer,
 {
     let mut transaction = transactions.begin().await?;
-    let now = store.now(&mut *transaction).await?;
-    let Some(mut message) = store.load_next_due(&mut *transaction, now).await? else {
+    let due_by = store.now(&mut *transaction).await?;
+    let Some(mut message) = store.load_next_due(&mut *transaction, due_by).await? else {
         return Ok(None);
     };
+    let now = store.now(&mut *transaction).await?;
     let outcome = if message.expire(now) {
         Err(DeliveryFailure::unsendable("expired"))
     } else {
@@ -146,6 +147,17 @@ mod tests {
             ports.journal(),
             Journal::of(&["load next due", "store 1 failed -", "commit"])
         );
+    }
+
+    #[test]
+    fn a_message_that_expires_while_it_is_loaded_never_reaches_the_mail_server() {
+        let ports = Ports::default()
+            .with_waiting(1, 4, None)
+            .expiring_at(QUEUED_AT + Duration::SECOND)
+            .loading_for(Duration::SECOND);
+        let attempt = deliver(&ports).unwrap();
+        assert_eq!(ports.calls_of_the_mailer(), 0);
+        assert_eq!(attempt.outcome.unwrap_err().kind, "expired");
     }
 
     #[test]

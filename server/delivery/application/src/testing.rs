@@ -3,7 +3,7 @@
     reason = "mocks implement ports whose futures are ready at once"
 )]
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use delivery_domain::{Letter, MemberId, Message, MessageId, Reference, State};
 use time::{Duration, OffsetDateTime};
@@ -20,6 +20,8 @@ pub struct Ports {
     messages: Vec<(MemberId, Message)>,
     failure: Option<DeliveryFailure>,
     calls_of_the_mailer: AtomicUsize,
+    time_to_load: Duration,
+    loaded: AtomicBool,
 }
 
 impl Ports {
@@ -75,6 +77,13 @@ impl Ports {
             message.expires_at = Some(expiry);
         }
         self
+    }
+
+    pub fn loading_for(self, time_to_load: Duration) -> Self {
+        Self {
+            time_to_load,
+            ..self
+        }
     }
 
     pub fn calls_of_the_mailer(&self) -> usize {
@@ -152,7 +161,12 @@ impl Transactions for Ports {
 
 impl Clock<Connection> for Ports {
     async fn now(&self, _: &mut Connection) -> Result<OffsetDateTime, Failure> {
-        Ok(QUEUED_AT)
+        let loaded = self.loaded.load(Ordering::Relaxed);
+        Ok(if loaded {
+            QUEUED_AT + self.time_to_load
+        } else {
+            QUEUED_AT
+        })
     }
 }
 
@@ -181,6 +195,7 @@ impl MessageRepository<Connection> for Ports {
         _: OffsetDateTime,
     ) -> Result<Option<Message>, Failure> {
         connection.write("load next due".to_owned())?;
+        self.loaded.store(true, Ordering::Relaxed);
         Ok(self
             .messages
             .iter()
