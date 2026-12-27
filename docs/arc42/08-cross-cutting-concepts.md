@@ -147,7 +147,7 @@ A release with the patch version 0 is a minor release. It may need an action fro
 
 A minor release removes or renames a setting, an option of the NixOS module, a command or a link in a mail only if an earlier minor release deprecated it. What is deprecated works as before for at least one minor version, the same steps as an [expand and a contract migration](#persistence-and-migrations). An instance that follows the newest release so hears of a removal before it happens. Removing in any release with a note was rejected, because such an instance would learn of it from a refused start. Never removing was rejected, because every old name would stay for good.
 
-Only the newest release gets fixes, also for vulnerabilities. Fixes for the previous minor version were rejected together with release branches.
+Only the newest minor version gets fixes, also for vulnerabilities. A fix arrives as a patch release. If `main` already holds a change that a patch release may not bring, the fix arrives with the next minor release, because releases come from `main`. Fixes for the previous minor version were rejected together with release branches.
 
 ## Validation and error handling
 

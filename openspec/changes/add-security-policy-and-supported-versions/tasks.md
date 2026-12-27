@@ -7,15 +7,15 @@
 
 ## 2. Security policy
 
-- [ ] 2.1 Write `SECURITY.md` in the root with the link to the private report, the request not to open a public issue and the releases that get a fix, linked to "What a version promises" in the installation guide. Add it to the table "Documentation" in `README.md`. Verify against the scenarios of "Private report of a vulnerability" and with `python3 dev/markdown_links.py`.
-- [ ] 2.2 Add private vulnerability reporting to the table in `docs/maintenance/repository-settings.md`. Verify that the row names where the setting is.
-- [ ] 2.3 Add `SECURITY.md` to `pathsWithoutBuild` in `.github/scripts/ci-paths.mjs`. Verify that `node --test .github/scripts/plan-ci.test.mjs` passes.
+- [x] 2.1 Write `SECURITY.md` in the root with the link to the private report, the request not to open a public issue and the releases that get a fix, linked to "What a version promises" in the installation guide. Add it to the table "Documentation" in `README.md`. Verify against the scenarios of "Private report of a vulnerability" and with `python3 dev/markdown_links.py`.
+- [x] 2.2 Add private vulnerability reporting to the table in `docs/maintenance/repository-settings.md`. Verify that the row names where the setting is.
+- [x] 2.3 Add `SECURITY.md` to `pathsWithoutBuild` in `.github/scripts/ci-paths.mjs`. Verify that `node --test .github/scripts/plan-ci.test.mjs` passes.
 
 ## 3. Guides for operators
 
 - [ ] 3.1 Compare the oldest browsers in `design.md` with the default target of the installed Vite and with the compatibility page of Tailwind CSS, and look for another dependency in the bundle of the client that documents a higher limit. If a number differs, correct the table in `design.md`.
 - [ ] 3.2 Add the section "Requirements" before "NixOS" in `docs/operating/installation.md` with the supported versions of PostgreSQL and the browsers. Verify against the scenarios of "Supported versions of PostgreSQL" and "Supported browsers".
-- [ ] 3.3 Change the sentences about fixes under "What a version promises" in the same guide. Verify against the scenario "Read which releases get fixes" and that `SECURITY.md` says the same.
+- [x] 3.3 Change the sentences about fixes under "What a version promises" in the same guide. Verify against the scenario "Read which releases get fixes" and that `SECURITY.md` says the same.
 
 ## 4. Guides for maintainers
 

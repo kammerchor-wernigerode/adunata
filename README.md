@@ -27,6 +27,7 @@ Adunata runs on NixOS, in a container or as a systemd service on a Linux distrib
 |[`docs/decisions/`](docs/decisions/)|Architecture decision records|
 |[`openspec/specs/`](openspec/specs/)|Current behavior as requirements|
 |[`CONTRIBUTING.md`](CONTRIBUTING.md)|Settings, tests and checks for contributors|
+|[`SECURITY.md`](SECURITY.md)|How to report a vulnerability and which releases get a fix|
 |[`docs/maintenance/`](docs/maintenance/)|Releases, dependency updates, CI and repository settings for maintainers|
 
 ## Development
