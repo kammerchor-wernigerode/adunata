@@ -51,6 +51,7 @@ tester.run('imports', structure.rules.imports, {
     fails('format.ts', 'export const format = 1', 'noBlock'),
     fails('lib/dataOf.ts', "import type { RouterContext } from '@/router'", 'higherLevel'),
     fails('participation/StatusBadge.tsx', "import { router } from '../router'", 'higherLevel'),
+    fails('participation/StatusBadge.tsx', "import { router } from '../router.js'", 'higherLevel'),
     fails('components/Section.tsx', "import { StatusBadge } from '@/components/../participation/StatusBadge'", 'higherLevel'),
     fails('components/Section.tsx', 'const later = import(`@/participation/StatusBadge`)', 'higherLevel'),
     fails('components/Section.test.tsx', 'vi.mock(`@/participation/StatusBadge`)', 'higherLevel'),

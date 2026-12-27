@@ -13,7 +13,7 @@ const whiteBox = 'docs/arc42/05-building-block-view.md#white-box-client'
 
 function blockOf(file) {
   const [first, ...below] = file.split('/')
-  return below.length > 0 ? first : first.replace(/\.tsx?$/, '')
+  return below.length > 0 ? first : first.replace(/\.[cm]?[jt]sx?$/, '')
 }
 
 function levelOf(file) {
