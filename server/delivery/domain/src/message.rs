@@ -27,6 +27,7 @@ pub struct NewMessage {
     pub html: String,
     pub language: String,
     pub calendar: Option<String>,
+    pub expires_at: Option<OffsetDateTime>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +55,7 @@ pub struct Message {
     pub id: MessageId,
     pub reference: Option<Reference>,
     pub queued_at: OffsetDateTime,
+    pub expires_at: Option<OffsetDateTime>,
     pub attempts: u32,
     pub state: State,
 }
@@ -68,6 +70,14 @@ impl Message {
     #[must_use]
     pub fn is_waiting(&self) -> bool {
         matches!(self.state, State::Waiting { .. })
+    }
+
+    pub fn expire(&mut self, now: OffsetDateTime) -> bool {
+        let expires = self.is_waiting() && self.expires_at.is_some_and(|expiry| now >= expiry);
+        if expires {
+            self.state = State::Failed(now);
+        }
+        expires
     }
 
     pub fn accepted(&mut self, now: OffsetDateTime) {
@@ -86,7 +96,10 @@ impl Message {
         if unsendable || now >= last_attempt {
             self.state = State::Failed(now);
         } else if let State::Waiting { next_attempt, .. } = &mut self.state {
-            *next_attempt = (now + delay_after(self.attempts)).min(last_attempt);
+            let end_of_wait = self
+                .expires_at
+                .map_or(last_attempt, |expiry| expiry.min(last_attempt));
+            *next_attempt = (now + delay_after(self.attempts)).min(end_of_wait);
         }
     }
 
@@ -126,6 +139,7 @@ mod tests {
             id: MessageId(1),
             reference: Some(Reference("invitation/42".to_owned())),
             queued_at: NOW,
+            expires_at: None,
             attempts,
             state: State::Waiting {
                 letter: Letter {
@@ -139,6 +153,61 @@ mod tests {
                 next_attempt: NOW,
             },
         }
+    }
+
+    fn expiring_after(attempts: u32, life: Duration) -> Message {
+        Message {
+            expires_at: Some(NOW + life),
+            ..waiting_after(attempts)
+        }
+    }
+
+    #[test]
+    fn a_message_expires_exactly_at_its_expiry_without_a_further_attempt() {
+        let mut message = expiring_after(2, Duration::HOUR);
+        assert!(!message.expire(NOW + Duration::HOUR - Duration::MICROSECOND));
+        assert!(message.is_waiting());
+        assert!(message.expire(NOW + Duration::HOUR));
+        assert_eq!(message.state, State::Failed(NOW + Duration::HOUR));
+        assert_eq!(message.attempts, 2);
+    }
+
+    #[test]
+    fn a_message_without_an_expiry_never_expires() {
+        let mut message = waiting_after(0);
+        assert!(!message.expire(NOW + Duration::weeks(52)));
+        assert!(message.is_waiting());
+    }
+
+    #[test]
+    fn a_sent_message_stays_sent_after_its_expiry() {
+        let mut message = expiring_after(0, Duration::HOUR);
+        message.accepted(NOW);
+        assert!(!message.expire(NOW + Duration::HOUR));
+        assert_eq!(message.state, State::Sent(NOW));
+    }
+
+    #[test]
+    fn the_next_attempt_is_planned_no_later_than_the_earlier_end_of_the_wait() {
+        for (life, longest_wait, planned) in [
+            (Duration::MINUTE, A_DAY, Duration::MINUTE),
+            (A_DAY, Duration::MINUTE, Duration::MINUTE),
+            (A_DAY, A_DAY, Duration::HOUR),
+        ] {
+            let mut message = expiring_after(20, life);
+            message.attempt_failed(NOW, longest_wait, false);
+            let State::Waiting { next_attempt, .. } = message.state else {
+                panic!("a life of {life} and a wait of {longest_wait} must leave it waiting");
+            };
+            assert_eq!(next_attempt - NOW, planned, "{life} {longest_wait}");
+        }
+    }
+
+    #[test]
+    fn the_longest_wait_ends_a_message_before_its_expiry() {
+        let mut message = expiring_after(0, Duration::weeks(1));
+        message.attempt_failed(NOW + A_DAY, A_DAY, false);
+        assert_eq!(message.state, State::Failed(NOW + A_DAY));
     }
 
     #[test]

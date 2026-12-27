@@ -1,5 +1,5 @@
 import type { GatheringList as List } from '@/api/generated/model'
-import { GatheringList } from '@/components/GatheringList'
+import { GatheringList } from '@/participation/GatheringList'
 import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
 import { GatheringSection } from './GatheringSection'

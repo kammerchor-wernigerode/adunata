@@ -1,6 +1,6 @@
 import type { ListedGathering } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
-import { GatheringList } from '@/components/GatheringList'
+import { GatheringList } from '@/participation/GatheringList'
 import { useYearChoices } from './pastYearsStorage'
 import { groupByYear } from './projectGroups'
 import { YearBox } from './YearBox'

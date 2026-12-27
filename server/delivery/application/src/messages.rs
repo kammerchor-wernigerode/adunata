@@ -12,8 +12,9 @@ pub async fn queue_message_in<C: Send, R: MessageRepository<C>>(
 ) -> Result<(), Failure> {
     let member = message.recipient.member;
     let reference = message.reference.as_ref();
+    let letter = frame.letter(message);
     messages
-        .insert(connection, member, reference, &frame.letter(message))
+        .insert(connection, member, reference, &letter, message.expires_at)
         .await
 }
 

@@ -15,7 +15,7 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, Member } from '@/api/generated/model'
-import { recordSent } from '@/routes/_organizer/projects/$projectId/invite/-sentInvitations'
+import { recordSent } from './sentInvitations'
 import { renderApp } from '@/testing/app'
 import { recordRequests, setupApiServer } from '@/testing/server'
 import { forgetSends } from './useInvitationSend'

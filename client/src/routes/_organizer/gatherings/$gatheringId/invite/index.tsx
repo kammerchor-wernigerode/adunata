@@ -22,11 +22,11 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { CheckStep } from '@/components/invite/CheckStep'
-import { type Choice, ChoiceStep } from '@/components/invite/ChoiceStep'
-import { activeMembers, gatheringOptions, shortSpan } from '@/components/invite/choice'
-import { useChoice } from '@/components/invite/useChoice'
-import { useInvitationSend } from '@/components/invite/useInvitationSend'
+import { CheckStep } from '@/participation/invite/CheckStep'
+import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
+import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invite/choice'
+import { useChoice } from '@/participation/invite/useChoice'
+import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 
 type InviteSearch = { step?: 'check' }
 

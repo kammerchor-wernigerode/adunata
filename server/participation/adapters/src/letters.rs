@@ -79,6 +79,7 @@ impl<T: Texts> Letters<T> {
             html: format!("{}{footer_html}", content.html),
             language: recipient.language.clone(),
             calendar: Some(calendar),
+            expires_at: None,
         }
     }
 

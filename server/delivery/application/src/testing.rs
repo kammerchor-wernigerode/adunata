@@ -3,6 +3,8 @@
     reason = "mocks implement ports whose futures are ready at once"
 )]
 
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
 use delivery_domain::{Letter, MemberId, Message, MessageId, Reference, State};
 use time::{Duration, OffsetDateTime};
 use use_case::testing::{Connection, Journal, Recorder, Transaction};
@@ -17,6 +19,9 @@ pub struct Ports {
     recorder: Recorder,
     messages: Vec<(MemberId, Message)>,
     failure: Option<DeliveryFailure>,
+    calls_of_the_mailer: AtomicUsize,
+    time_to_load: Duration,
+    loaded: AtomicBool,
 }
 
 impl Ports {
@@ -25,6 +30,7 @@ impl Ports {
             id: MessageId(id),
             reference: reference.map(|text| Reference(text.to_owned())),
             queued_at: QUEUED_AT,
+            expires_at: None,
             attempts: 0,
             state,
         };
@@ -64,6 +70,24 @@ impl Ports {
             message.queued_at += delay;
         }
         self
+    }
+
+    pub fn expiring_at(mut self, expiry: OffsetDateTime) -> Self {
+        for (_, message) in &mut self.messages {
+            message.expires_at = Some(expiry);
+        }
+        self
+    }
+
+    pub fn loading_for(self, time_to_load: Duration) -> Self {
+        Self {
+            time_to_load,
+            ..self
+        }
+    }
+
+    pub fn calls_of_the_mailer(&self) -> usize {
+        self.calls_of_the_mailer.load(Ordering::Relaxed)
     }
 
     pub fn with_unreachable_mail_server(self) -> Self {
@@ -137,12 +161,18 @@ impl Transactions for Ports {
 
 impl Clock<Connection> for Ports {
     async fn now(&self, _: &mut Connection) -> Result<OffsetDateTime, Failure> {
-        Ok(QUEUED_AT)
+        let loaded = self.loaded.load(Ordering::Relaxed);
+        Ok(if loaded {
+            QUEUED_AT + self.time_to_load
+        } else {
+            QUEUED_AT
+        })
     }
 }
 
 impl Mailer for Ports {
     async fn send(&self, _: &str, _: &Letter) -> Result<(), DeliveryFailure> {
+        self.calls_of_the_mailer.fetch_add(1, Ordering::Relaxed);
         self.failure.clone().map_or(Ok(()), Err)
     }
 }
@@ -154,6 +184,7 @@ impl MessageRepository<Connection> for Ports {
         recipient: MemberId,
         _: Option<&Reference>,
         letter: &Letter,
+        _: Option<OffsetDateTime>,
     ) -> Result<(), Failure> {
         connection.write(format!("insert {} for {}", letter.subject, recipient.0))
     }
@@ -164,6 +195,7 @@ impl MessageRepository<Connection> for Ports {
         _: OffsetDateTime,
     ) -> Result<Option<Message>, Failure> {
         connection.write("load next due".to_owned())?;
+        self.loaded.store(true, Ordering::Relaxed);
         Ok(self
             .messages
             .iter()

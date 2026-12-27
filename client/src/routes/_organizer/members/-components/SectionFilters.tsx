@@ -8,7 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
-import { countMembers, type SectionFilter } from '@/lib/sectionFilter'
+import { countMembers, type SectionFilter } from '@/roster/sectionFilter'
 
 /** The width in rem from which the group of sections stands open with its label beside the chips. */
 const wide = 48

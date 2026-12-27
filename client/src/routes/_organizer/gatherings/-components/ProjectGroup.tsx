@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { GatheringList } from '@/components/GatheringList'
+import { GatheringList } from '@/participation/GatheringList'
 import { Section } from '@/components/Section'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'

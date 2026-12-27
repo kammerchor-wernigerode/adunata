@@ -19,10 +19,15 @@ function commitOf(tag) {
   }
 }
 
+function versionIn(manifest, table) {
+  const header = new RegExp(`^${table.replaceAll(".", "\\.")}\\][ \\t]*(#[^\\n]*)?\\r?\\n`);
+  const section = manifest.split(/^\[/m).find((part) => header.test(part)) ?? "";
+  return /^version = "([^"]+)"[ \t]*(?:#.*)?\r?$/m.exec(section)?.[1];
+}
+
 function versionAt(commit) {
   const manifest = git("show", `${commit}:server/Cargo.toml`);
-  const section = manifest.split(/^\[/m).find((part) => /^package\][ \t]*(#[^\n]*)?\r?\n/.test(part)) ?? "";
-  const [, version] = /^version = "([^"]+)"\r?$/m.exec(section) ?? [];
+  const version = versionIn(manifest, "workspace.package") ?? versionIn(manifest, "package");
   if (version === undefined) throw new Error(`server/Cargo.toml of ${commit} names no version`);
   return version;
 }
@@ -41,7 +46,7 @@ function problemOfMigrations(version, commit) {
 }
 
 function stableBefore(version, tags) {
-  return git("tag", "--list", tags)
+  return git("tag", "--list", "--no-column", tags)
     .split("\n")
     .map((tag) => tag.slice(1))
     .filter((candidate) => highestStable([candidate]) !== undefined && compare(candidate, version) < 0);
@@ -151,9 +156,7 @@ function problemOfTests(version, commit) {
   return `The checks of ${commit} have to run the tests of ${tag}, but ${RECORD} ${found}. Set it to ${JSON.stringify({ tag, commit: expected })} before a commit raises the version. If main already holds the raise to ${version}, set the file and raise the version to the next minor release in one pull request.`;
 }
 
-function problemOfRaise(base, commit) {
-  const version = versionAt(commit);
-  if (compare(version, versionAt(base)) <= 0) return undefined;
+function problemOfVersion(version, commit) {
   return (
     problemOfMigrations(version, commit) ??
     problemOfReleasedMigrations(version, commit) ??
@@ -162,10 +165,16 @@ function problemOfRaise(base, commit) {
   );
 }
 
-const problems = { migrations: problemOfMigrations, released: problemOfReleasedMigrations, settings: problemOfSettings, tests: problemOfTests, raise: problemOfRaise };
+function problemOfRaise(base, commit) {
+  const version = versionAt(commit);
+  if (compare(version, versionAt(base)) <= 0) return undefined;
+  return problemOfVersion(version, commit);
+}
+
+const problems = { migrations: problemOfMigrations, released: problemOfReleasedMigrations, settings: problemOfSettings, tests: problemOfTests, all: problemOfVersion, raise: problemOfRaise };
 const [command, reference, commit, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(problems, command ?? "") || commit === undefined || rest.length > 0) {
-  console.error("Usage: release-predecessor.mjs migrations|released|settings|tests <version that the commit becomes> <commit> | release-predecessor.mjs raise <base> <commit>");
+  console.error("Usage: release-predecessor.mjs migrations|released|settings|tests|all <version that the commit becomes> <commit> | release-predecessor.mjs raise <base> <commit>");
   process.exit(2);
 }
 try {

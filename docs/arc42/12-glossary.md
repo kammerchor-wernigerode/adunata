@@ -32,7 +32,7 @@
 |Patch release|all|A release with a patch version above 0. It needs no action from the operator.|
 |Changeable setting|all|One of the seven settings that organizers and operators can change while Adunata runs, such as the name of the ensemble. Its value can live in the database. A value in the environment or the configuration file wins and locks the setting, so neither the page nor the command can change it.|
 |Setting of the start|all|A setting that only the environment or the configuration file can set, such as the mail server. A change of it needs a restart.|
-|Message|Delivery|A finished mail with its recipient, its content and at most one reference. It waits, is sent or has failed for good, and it keeps recipient and content only while it waits.|
+|Message|Delivery|A finished mail with its recipient, its content and at most one reference. It can carry an expiry, from which on Delivery no longer sends it. It waits, is sent or has failed for good, and it keeps recipient and content only while it waits.|
 |Reference|Delivery|A short text that the sender of a message chooses to find the message again. Delivery compares it and never reads its parts.|
 |Outbox|Delivery|The table `delivery.messages`, in which Adunata stores each message before a background task sends it.|
 |First organizer|Access|The organizer whom the operator names in the configuration, so that someone can sign in to a new instance.|
@@ -59,6 +59,7 @@
 |Shared kernel|architecture|The small part of the model that every context uses with the same meaning. It holds the identifiers of member, gathering and project.|
 |Context map|architecture|The diagram of the bounded contexts and of the direction in which each one uses or is notified by another.|
 |Ring|architecture|One of the layers inside a context, which are domain, application and adapters. A ring depends only on a ring further inside.|
+|Domain module|client|A folder of the client that holds the components, hooks and helpers of one bounded context that several pages share. It carries the name of that context.|
 |Read model|architecture|The data that a query returns for a page or a list. It is no aggregate and cannot be changed.|
 |Aggregate|architecture|The entities and value objects of a context that always change together. Its root entity is the only entry, and objects outside refer to it by its identifier.|
 |Entity|architecture|An object with an identity that never changes and a life cycle, such as a member or a gathering.|

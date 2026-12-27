@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { sessionQueryOptions } from '@/hooks/useOrganizer'
+import { sessionQueryOptions } from '@/access/useOrganizer'
 import { dataOf } from '@/lib/dataOf'
 
 /** Shows organizer pages only with a valid session and sends everyone else to the sign-in page. */

@@ -1,6 +1,6 @@
 import { subMonths } from 'date-fns'
 import type { Gathering, GatheringList, Member, Section } from '@/api/generated/model'
-import { invitationCount } from '@/lib/invitationCount'
+import { invitationCount } from '@/participation/invitationCount'
 
 /** The span of a gathering without weekdays, such as "July 3 – 5, 2027". */
 export function shortSpan(gathering: Gathering, locale: string): string {

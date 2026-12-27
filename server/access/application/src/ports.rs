@@ -191,6 +191,7 @@ pub trait SignInMail<C>: Sync {
         connection: &mut C,
         person: &Person,
         secret: &str,
+        link_ends_at: SystemTime,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 }
 

@@ -23,6 +23,7 @@ function repository(t) {
   };
   const git = (...parameters) => execFileSync("git", parameters, { cwd: root, env, encoding: "utf8" }).trim();
   git("init", "--quiet");
+  git("config", "column.ui", "always");
   return {
     git,
     commit(files) {
@@ -121,7 +122,7 @@ test("the first stable release needs no predecessor", (t) => {
 });
 
 const manifest = (version) => ({
-  "server/Cargo.toml": `[workspace]\nmembers = ["."]\n\n[package] # server\nname = "adunata"\nkeywords = ["ensemble"]\nversion = "${version}"\n\n[dependencies.other]\nversion = "9.9.9"\n`,
+  "server/Cargo.toml": `[workspace]\nmembers = ["."]\n\n[workspace.package] # server\nkeywords = ["ensemble"]\nversion = "${version}" # note\n\n[package]\nname = "adunata"\nversion.workspace = true\n\n[dependencies.other]\nversion = "9.9.9"\n`,
 });
 
 test("a pull request that raises the version is refused before the release would be", (t) => {
@@ -141,9 +142,35 @@ test("a pull request that raises the version is refused before the release would
   assert.equal(git("status", "--short"), "");
 });
 
+test("a base that names the version in the table of the package is compared too", (t) => {
+  const { commit, run } = withFirstRelease(t);
+  const base = commit({ "server/Cargo.toml": `[package]\nname = "adunata"\nversion = "2.1.0"\n`, ...reference([host]) });
+  commit(manifest("2.2.0"));
+  assert.match(run("raise", base, "HEAD").message, /v2\.1\.0.*is missing/);
+});
+
+test("all runs every check for a version that the commit does not name yet", (t) => {
+  const { git, commit, run } = repository(t);
+  commit({ ...reference([host]), "server/migrations/0001_first.sql": "SELECT 1;" });
+  git("tag", "v2.1.0");
+  const released = git("rev-parse", "HEAD");
+  for (const [changes, version, refusal] of [
+    [{}, "2.2.0", /v2\.1\.0.*is missing/],
+    [{ [record]: JSON.stringify({ tag: "v2.1.0", commit: released }) }, "2.1.1", undefined],
+    [reference([]), "2.2.0", /holds no row of settings/],
+    [{ ...reference([host]), "server/migrations/0002_second.sql": "SELECT 2;" }, "2.1.1", /0002_second\.sql/],
+    [{ "server/migrations/0001_first.sql": "SELECT 3;" }, "2.2.0", /v2\.1\.0 holds/],
+  ]) {
+    commit(changes);
+    const { status, message } = run("all", version, "HEAD");
+    assert.equal(status, refusal === undefined ? 0 : 1, message);
+    if (refusal !== undefined) assert.match(message, refusal);
+  }
+});
+
 test("a commit that does not exist is no passed check", (t) => {
   const { run } = withFirstRelease(t);
-  for (const command of ["migrations", "released", "settings", "tests", "raise"]) {
+  for (const command of ["migrations", "released", "settings", "tests", "all", "raise"]) {
     assert.equal(run(command, "2.1.1", "missing").status, 2, command);
   }
 });

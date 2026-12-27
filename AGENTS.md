@@ -85,7 +85,7 @@ Rust code stays plain, so that it is easy to read and to change.
 ### TypeScript and React
 
 - The capability `user-interface` in [`openspec/specs/user-interface/spec.md`](openspec/specs/user-interface/spec.md) holds the rules for colour, type, edges, widths and spacing of every page.
-- Each route has its own folder under `client/src/routes/`. Code that only one route uses sits next to it in a folder or file with the prefix `-`. Shared components, hooks and helpers live in `client/src/components/`, `client/src/hooks/`, `client/src/lib/` or a module of their own such as `client/src/l10n/`, never in the root of `client/src/routes/`.
+- Each route has its own folder under `client/src/routes/`. Code that only one route and the routes below it use sits next to it in a folder or file with the prefix `-`. Shared code lives in the building block that the [white box of the client](docs/arc42/05-building-block-view.md#white-box-client) names for it. That is a domain module for code of one bounded context, `client/src/app/` for the frame around every page and a shared folder such as `client/src/components/` for the rest. The lint rule `structure/imports` holds the levels and the border of a route, as [Tests and lints](CONTRIBUTING.md#tests-and-lints) describes.
 - Use what TanStack Router offers before writing a component for it. Layout routes wrap pages, `beforeLoad` guards them and loaders redirect with `redirect`.
 - Build every control from a shadcn component. If one is missing, add it with the command line tool of shadcn instead of styling a native element.
 - A file holds one component. Props and other object shapes are a `type`, never an `interface`, unless a library demands one.

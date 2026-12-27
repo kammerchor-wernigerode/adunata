@@ -8,11 +8,11 @@ There are three supported ways to install Adunata. The image and the release bin
 
 ## NixOS
 
-Add Adunata to the inputs of your system flake and import its module. Replace `v0.1.0` with the tag of the newest release from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases). This way of installing needs a release, so it does not work while the list is empty:
+Add Adunata to the inputs of your system flake and import its module. Replace `v<version>` with the tag of the newest release, which the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) names. This way of installing needs a release, so it does not work while the list is empty:
 
 ```nix
 {
-  inputs.adunata.url = "github:kammerchor-wernigerode/adunata/v0.1.0";
+  inputs.adunata.url = "github:kammerchor-wernigerode/adunata/v<version>";
 
   outputs = { nixpkgs, adunata, ... }: {
     nixosConfigurations.server = nixpkgs.lib.nixosSystem {
@@ -67,7 +67,7 @@ Adunata publishes its image to `ghcr.io/kammerchor-wernigerode/adunata` for `lin
 |Tag|Image|
 |-|-|
 |`latest`|The highest release without a pre-release part|
-|`<version>`, such as `0.1.0`|The release of that version|
+|`<version>`|The release of that version|
 |`nightly`|The newest commit on `main` that passed every check. It changes with every merge, including database migrations, so it suits test instances, not production.|
 |`sha-<commit>`|The commit on `main` with that full hash|
 
@@ -406,10 +406,10 @@ Only the newest release gets fixes, also for vulnerabilities. A fix can therefor
 
 With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run a version tag.
 
-If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v0.2.0`:
+If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v<version>`:
 
 ```sh
-gh api "repos/kammerchor-wernigerode/adunata/compare/<commit>...v0.2.0" --jq .status
+gh api "repos/kammerchor-wernigerode/adunata/compare/<commit>...v<version>" --jq .status
 ```
 
 The release contains the commit if the command prints `ahead` or `identical`.
@@ -423,7 +423,7 @@ The steps depend on how you installed Adunata:
   nixos-rebuild switch --flake .#server
   ```
 
-  An input without a tag in its URL follows the newest commit on `main`, which may be newer than the latest release. To select a release, put its tag in the URL, such as `github:kammerchor-wernigerode/adunata/v0.2.0`. With a tag, change it to the one of the newer release before you run the commands.
+  An input without a tag in its URL follows the newest commit on `main`, which may be newer than the latest release. To select a release, put its tag in the URL, such as `github:kammerchor-wernigerode/adunata/v<version>`. With a tag, change it to the one of the newer release before you run the commands.
 - With the container, pull the image and recreate the container. With Compose, run these commands in the directory of the Compose file:
 
   ```sh

@@ -54,10 +54,11 @@ where
         }
     }
     let secret = secrets.create()?;
-    store
-        .insert_link(connection, &SignInLink::issued(person.id, secret.hash, now))
+    let link = SignInLink::issued(person.id, secret.hash, now);
+    store.insert_link(connection, &link).await?;
+    mails
+        .send(connection, &person, &secret.text, link.ends_at())
         .await?;
-    mails.send(connection, &person, &secret.text).await?;
     transactions.commit(transaction).await
 }
 
@@ -180,6 +181,15 @@ mod tests {
                 "commit"
             ])
         );
+    }
+
+    #[test]
+    fn the_mail_is_told_the_end_of_the_stored_link() {
+        let ports = Ports::with_organizer(4);
+        request(&ports, LimitPerAddress::Applies, 4).unwrap();
+        let ends = ports.link_ends();
+        assert_eq!(ends.len(), 1);
+        assert_eq!(ports.link_ends_in_mails(), ends);
     }
 
     #[test]
