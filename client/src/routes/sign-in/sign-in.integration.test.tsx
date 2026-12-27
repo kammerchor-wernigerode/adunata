@@ -236,13 +236,33 @@ describe('sign-in page', () => {
     expect(await screen.findByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
   })
 
+  it('signs in with Enter right after the link opens, but not by opening it', async () => {
+    signedOut()
+    let confirmations = 0
+    server.use(
+      http.post('*/api/sessions', () => {
+        confirmations += 1
+        return new HttpResponse(null, { status: 401 })
+      }),
+    )
+    window.history.replaceState(null, '', '/sign-in#abc123')
+    renderApp('/sign-in')
+    const confirm = await screen.findByRole('button', { name: 'Sign in' })
+    await waitFor(() => expect(document.activeElement).toBe(confirm))
+    expect(document.getElementById(confirm.getAttribute('aria-describedby')!)?.textContent).toBeTruthy()
+    expect(confirmations).toBe(0)
+    await userEvent.keyboard('{Enter}')
+    await screen.findByRole('heading', { level: 1, name: 'This link no longer works' })
+    expect(confirmations).toBe(1)
+  })
+
   it('follows a sign-in link opened while the page is open', async () => {
     signedOut()
     renderApp('/sign-in')
     expect(await screen.findByLabelText('Mail address')).toBeTruthy()
     window.location.hash = 'abc123'
     window.dispatchEvent(new HashChangeEvent('hashchange'))
-    const confirm = await screen.findByRole('heading', { level: 1, name: 'Confirm sign-in' })
+    const confirm = await screen.findByRole('button', { name: 'Sign in' })
     await waitFor(() => expect(document.activeElement).toBe(confirm))
   })
 

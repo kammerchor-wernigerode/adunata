@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-/** The confirmation of a sign-in link, which gives way to the expired link. `focusTitle` moves the focus to its heading when it replaces another step of the page. */
-export function ConfirmSignIn({ secret, focusTitle, onRequestNew }: { secret: string; focusTitle: boolean; onRequestNew: () => void }) {
+/** The confirmation of a sign-in link, which gives way to the expired link. The button has the focus from the start, so Enter signs in, and its description names the text a screen reader would skip. */
+export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequestNew: () => void }) {
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -21,8 +21,9 @@ export function ConfirmSignIn({ secret, focusTitle, onRequestNew }: { secret: st
   const { pending, failed, submit } = useSubmission()
 
   useEffect(() => {
-    if (invalid || focusTitle) section.current?.querySelector<HTMLElement>('h1')?.focus()
-  }, [invalid, focusTitle])
+    if (invalid) section.current?.querySelector<HTMLElement>('h1')?.focus()
+    else document.getElementById(confirmId)?.focus()
+  }, [invalid, confirmId])
 
   function confirm() {
     return submit(async () => {
@@ -60,8 +61,10 @@ export function ConfirmSignIn({ secret, focusTitle, onRequestNew }: { secret: st
   return (
     <Section ref={section}>
       <PageTitle title={translate('sign-in-confirm-title')} />
-      <p className="mt-2">{translate('sign-in-confirm-text')}</p>
-      <Button id={confirmId} className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={confirm}>
+      <p id={`${confirmId}-text`} className="mt-2">
+        {translate('sign-in-confirm-text')}
+      </p>
+      <Button id={confirmId} aria-describedby={`${confirmId}-text`} className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={confirm}>
         {translate('sign-in-confirm')}
       </Button>
       <div role="alert" className="mt-4 empty:mt-0">
