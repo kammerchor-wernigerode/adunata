@@ -17,7 +17,8 @@ function commitOf(tag) {
 
 function versionAt(commit) {
   const manifest = git("show", `${commit}:server/Cargo.toml`);
-  const [, version] = /^\[package\]$[^[]*?^version = "([^"]+)"$/m.exec(manifest) ?? [];
+  const section = manifest.split(/^\[/m).find((part) => part.startsWith("package]\n")) ?? "";
+  const [, version] = /^version = "([^"]+)"$/m.exec(section) ?? [];
   if (version === undefined) throw new Error(`server/Cargo.toml of ${commit} names no version`);
   return version;
 }

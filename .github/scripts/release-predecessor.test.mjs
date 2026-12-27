@@ -121,7 +121,7 @@ test("the first stable release needs no predecessor", (t) => {
 });
 
 const manifest = (version) => ({
-  "server/Cargo.toml": `[workspace]\nmembers = ["."]\n\n[package]\nname = "adunata"\nversion = "${version}"\n\n[dependencies.other]\nversion = "9.9.9"\n`,
+  "server/Cargo.toml": `[workspace]\nmembers = ["."]\n\n[package]\nname = "adunata"\nkeywords = ["ensemble"]\nversion = "${version}"\n\n[dependencies.other]\nversion = "9.9.9"\n`,
 });
 
 test("a pull request that raises the version is refused before the release would be", (t) => {
