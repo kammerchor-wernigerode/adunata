@@ -96,7 +96,7 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
       return
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
-    refuseUnexpectedly()
+    return refuseUnexpectedly()
   }
 
   return (

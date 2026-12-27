@@ -95,7 +95,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     if (result.status === 204) return done()
     if (result.status === 422) return report(result.data.errors)
     if (result.status === 401) return navigate({ to: '/sign-in' })
-    refuseUnexpectedly()
+    return refuseUnexpectedly()
   }
 
   function described(field: FieldPath<MemberValues>) {

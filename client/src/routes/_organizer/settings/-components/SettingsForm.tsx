@@ -76,7 +76,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     if (typeof answer === 'object') return ask(answer)
     if (answer) return
     setOutcome('failed')
-    focusAfterSave.focusPressed()
+    return focusAfterSave.focusPressed()
   }
 
   function ask(next: Question) {

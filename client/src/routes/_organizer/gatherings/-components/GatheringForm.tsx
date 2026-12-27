@@ -204,7 +204,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       await refreshCounts()
       return openStep(values, translate('join-check-changed', { title: values.title }))
     }
-    await settle(result, values, addAnother, false)
+    return settle(result, values, addAnother, false)
   }
 
   async function refreshCounts() {
@@ -229,7 +229,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       await refreshCounts()
       return checkAgain(values)
     }
-    await settle(answer, values, false, false)
+    return settle(answer, values, false, false)
   }
 
   /** Saves the change confirmed in the step. Once the server took the save, nothing that follows reopens the step, so a second click never saves without the join. */
@@ -251,7 +251,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
         showStep(result.status === 422 ? undefined : { ...step, pending: false })
         return settle(result, values, false, true)
       }
-      failInStep(step)
+      return failInStep(step)
     })
     if (!done) failInStep(step)
   }
@@ -277,7 +277,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       return showStep({ values, check: result.data, error: translate('join-check-changed', { title: values.title }), pending: false })
     }
     showStep(undefined)
-    await refuse(result, values)
+    return refuse(result, values)
   }
 
   function backToForm() {
@@ -289,7 +289,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   async function refuse(result: checkJoinResponse, values: GatheringInput) {
     if (result.status === 401) return signIn()
     if (result.status !== 422) return refuseUnexpectedly()
-    refuseFields(values, result.data.errors)
+    return refuseFields(values, result.data.errors)
   }
 
   async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
@@ -310,7 +310,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     }
     if (result.status === 401) return signIn()
     if (result.status !== 422) return refuseUnexpectedly()
-    refuseFields(values, result.data.errors)
+    return refuseFields(values, result.data.errors)
   }
 
   async function invitationsAfterSave(gatheringId: number) {
@@ -326,7 +326,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     showStep(undefined)
     if (!gathering) return startNext(stored)
     form.reset({ title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: stored.firstDay, lastDay: stored.lastDay, projectIds: stored.projectIds })
-    setSaved(stored)
+    return setSaved(stored)
   }
 
   /** Names each refused value at its field, or above the buttons when no field holds it, and moves the focus to the first refused field. */

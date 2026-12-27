@@ -177,7 +177,7 @@ function InvitePage() {
     const current = currentStep(sending)
     if (current === 'check') return navigate({ ...projectPage, replace: true })
     if (current === 'choice') replaceWithEmptyChoice()
-    await navigate(projectPage)
+    return navigate(projectPage)
   }
 
   function currentStep(sending: string | undefined) {
