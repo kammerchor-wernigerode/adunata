@@ -48,7 +48,7 @@ Record: not needed as a record of its own. The [mail concept](../../../docs/arc4
 
 ### The log uses the existing entry with the kind `expired`
 
-`deliver_due` in `server/src/delivery.rs` needs no change. It writes `mail failed for good` with `outbox_id`, `attempt` and `failure`. For an expired mail `attempt` holds the number of attempts made, which is 0 when none happened. The kind is `expired` and not a word about links, because Delivery knows none. If the outbox cannot store the failure, the entry is `mail delivery failed` with the kind `expired`, the mail keeps waiting and the next pass checks it again without sending it.
+`deliver_due` in `server/src/delivery.rs` needs no change. It writes `mail failed for good` with `outbox_id`, `attempt` and `failure`. For an expired mail `attempt` holds the number of attempts made, which is 0 when none happened. An attempt whose result the outbox could not store is not counted, as for every other mail. The kind is `expired` and not a word about links, because Delivery knows none. If the outbox cannot store the failure, the entry is `mail delivery failed` with the kind `expired`, the mail keeps waiting and the next pass checks it again without sending it.
 
 Record: not needed. The mail concept and the [configuration reference](../../../docs/operating/configuration.md#failed-deliveries) hold it.
 
@@ -120,7 +120,7 @@ File `docs/decisions/0034-mail-can-expire.md`. ADR 0033 stays accepted for the c
 - The last part of the hour has no attempt, because the next one would come after the expiry. With attempts that fail at once, the last one happens about 43 minutes after the request. → Accepted. The organizer requests a new link, and `configuration.md` says so. A further attempt shortly before the expiry would need a rule of its own for the plan of attempts.
 - A link can stop working before it expires, when its organizer loses the role or is deactivated. Its mail still waits until the expiry. → Accepted for this change, because the mail did so before. The expiry follows only the time of the link.
 - An attempt that starts shortly before the expiry, or a mail server that queues the mail itself, can deliver the mail after the link expired. → Accepted. Adunata has no influence once the attempt runs, and the page of the link offers a new one.
-- Each request during a long outage leaves an entry at the level `error`. → Wanted, because each is a mail that the mail server never confirmed. After an attempt that timed out the mail server may still have accepted it, and `configuration.md` says so. The limit of links per address bounds the number.
+- Each request during a long outage leaves an entry at the level `error`. → Wanted, because each is a mail whose acceptance the outbox does not hold. The mail server may still have accepted it, after an attempt that timed out or when Adunata stopped or lost the database before it stored the result. `configuration.md` says so. The limit of links per address bounds the number.
 
 ## Migration Plan
 
