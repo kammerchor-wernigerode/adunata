@@ -259,7 +259,7 @@ On the page "Settings" and on the form of a table, the focus after "Try again", 
 - **THEN** the heading "Details and rules" has the focus
 
 ### Requirement: Focus after a repeated load of the settings that fails
-After a "Try again", in German "Erneut versuchen", that fails on the page "Settings" or on the form of a table, the "Try again" of the alert that then stands for what the retry did not load SHALL take the focus. The requirements on the focus after a retry of a part in the capability `user-interface` SHALL hold here too.
+After a "Try again", in German "Erneut versuchen", that fails on the page "Settings" or on the form of a table, the "Try again" of the alert that then stands for what the retry did not load SHALL take the focus. The requirements on the focus after a retry of a part in the capability `user-interface` SHALL hold here too, except where "Focus when the sections fail beside a retry of the settings" says otherwise.
 
 #### Scenario: Only one of two loads on the second try
 - **WHEN** sections and settings failed to load, an organizer presses "Try again" and only the sections load
@@ -564,7 +564,7 @@ The command SHALL exit with status 2 for an unknown key, for a value that a chan
 ### Requirement: Configuration and database of the command
 Every form of the command SHALL read the same environment and configuration file as `serve`. It SHALL exit with 78 when that configuration is invalid, with 65 when the schema check of other commands in the capability `service-operation` fails and with 75 when the connection to the database fails for a temporary reason, as `grant-organizer` does.
 
-#### Scenario: Database behind or ahead of the release
+#### Scenario: Database behind the release or without support for it
 - **WHEN** an operator runs any form of the command with valid arguments against a database that lacks migrations of the release or whose oldest schema version is above the newest migration of the release
 - **THEN** it exits with status 65 and the message of `grant-organizer` and changes nothing
 

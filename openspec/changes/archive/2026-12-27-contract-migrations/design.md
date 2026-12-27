@@ -2,7 +2,7 @@
 
 ## Context
 
-See [proposal.md](proposal.md) for the reason. This change builds on [start-on-newer-schema](../2026-12-27-start-on-newer-schema/design.md), which is merged and not archived yet.
+See [proposal.md](proposal.md) for the reason. This change builds on [start-on-newer-schema](../2026-12-27-start-on-newer-schema/design.md), which is merged.
 
 The current state:
 

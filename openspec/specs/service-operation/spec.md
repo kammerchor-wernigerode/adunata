@@ -196,7 +196,7 @@ The commands `serve` and `grant-organizer` SHALL exit with 78 when the configura
 - **WHEN** an operator runs `adunata` with an unknown command
 - **THEN** it exits with status 2
 
-#### Scenario: Applied migration changed or missing
+#### Scenario: Applied migration changed
 - **WHEN** Adunata starts against a database that holds an applied migration which the build has with other content
 - **THEN** it exits with status 65
 
