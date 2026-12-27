@@ -239,7 +239,7 @@ flowchart TB
 |`l10n`|Loads the catalog of the chosen language from the server and formats messages and dates.|A provider around the application and a function that translates a message.|
 |`lib`|Holds helpers without a user interface that belong to no single context, such as the query client.|Functions.|
 |`api/generated`|Calls the API. Orval generates this code and the mocks for tests from the OpenAPI document of the server.|One function per operation, with a query hook for a read and a mutation hook for a write.|
-|`testing`|Holds helpers that render the application and answer its requests in a test. It stands outside the levels. Only tests use it, and it may use every block.|Functions.|
+|`testing`|Holds helpers that render the application and answer its requests in a test. It stands outside the levels. Only tests use it. It may use every block and the private files of every route.|Functions.|
 
 Code stays with the page that uses it. A file or a folder with the prefix `-` belongs to the route that holds it, and only that route and the routes below it import it. Code that belongs to one context moves into the domain module of that context once pages of two parts of the route tree use it. The other parts of the same flow move with it, such as the state that the flow keeps. A domain module carries the name of the bounded context of the server that owns the term, so nobody has to decide anew where a term belongs. A page may use several domain modules, because a page often shows the data of several contexts. A file is imported by its own path. A [check](../../CONTRIBUTING.md#tests-and-lints) holds the direction of the levels and the border of a route.
 

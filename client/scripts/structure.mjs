@@ -33,8 +33,9 @@ function ownerOfPrivate(file) {
 function importedFile(importer, specifier) {
   const fromAlias = specifier.startsWith('@/')
   if (!fromAlias && !specifier.startsWith('.')) return undefined
-  const imported = path.posix.normalize(fromAlias ? specifier.slice(2) : path.posix.join(path.posix.dirname(importer), specifier))
-  return imported.startsWith('..') ? undefined : imported
+  const folder = fromAlias ? sourceFolder : path.posix.join(sourceFolder, path.posix.dirname(importer))
+  const imported = path.posix.join(folder, fromAlias ? specifier.slice(2) : specifier)
+  return imported.startsWith(sourceFolder) ? imported.slice(sourceFolder.length) : undefined
 }
 
 function problemOf(importer, specifier) {
