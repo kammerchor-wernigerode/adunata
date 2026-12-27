@@ -222,6 +222,21 @@ describe('invitation actions', () => {
     expect(requests).toContain('GET /api/gatherings/5/overview')
   })
 
+  it('moves the focus to the title when the page learns only after the question closed that the gathering has ended', async () => {
+    const { queryClient } = organizerPage()
+    await screen.findByRole('button', { name: 'Cancel gathering' })
+    server.use(
+      http.post('*/api/gatherings/5/cancellation', () => HttpResponse.json({ errors: [] }, { status: 422 })),
+      http.get('*/api/gatherings/5', () => HttpResponse.error()),
+    )
+    await confirmQuestion('Cancel gathering')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    server.use(getGetGatheringMockHandler({ ...weekend, ended: true }))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5'] }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel gathering' })).toBeNull())
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Rehearsal weekend' }))
+  })
+
   it('opens the gathering list when the gathering to cancel is deleted meanwhile', async () => {
     const { router } = organizerPage()
     server.use(
