@@ -663,7 +663,7 @@ pub mod testing {
         Ok(())
     }
 
-    /// Creates an empty database without any schema on the server of `ADNT_DATABASE_URL`.
+    /// Creates a database as a copy of `template1` on the server of `ADNT_DATABASE_URL`. It is empty unless a check has loaded a schema into `template1`.
     pub async fn empty_database() -> TestDatabase {
         let server: PgConnectOptions = test_setting("ADNT_DATABASE_URL")
             .expect("ADNT_DATABASE_URL must name the test database server")
