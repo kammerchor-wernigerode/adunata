@@ -10,8 +10,8 @@ pub use delivery_domain::{
     SEPARATOR, STRIP_EDGE, State, button, escape_html, heading, legal_footer, muted,
 };
 pub use messages::{
-    correct_recipient_in, newest_messages_in, queue_message_in, release_messages_in,
-    remove_messages_in, remove_messages_of_member_in, withdraw_messages_in,
+    correct_recipient_in, hold_waiting_messages_of_member_in, newest_messages_in, queue_message_in,
+    release_messages_in, remove_messages_in, remove_messages_of_member_in, withdraw_messages_in,
     withdraw_messages_of_member_in,
 };
 pub use ports::{

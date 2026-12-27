@@ -94,6 +94,20 @@ impl SignInLinkRepository<PgConnection> for Tables {
         Ok(created.into_iter().map(SystemTime::from).collect())
     }
 
+    async fn count_unused_links_of(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+        now: SystemTime,
+    ) -> Result<usize, Failure> {
+        let unused: Vec<i64> = sqlx::query_scalar("SELECT id FROM access.sign_in_links WHERE member_id = $1 AND used_at IS NULL AND expires_at > $2")
+            .bind(member.0)
+            .bind(OffsetDateTime::from(now))
+            .fetch_all(connection)
+            .await?;
+        Ok(unused.len())
+    }
+
     async fn delete_unused_links_of(
         &self,
         connection: &mut PgConnection,

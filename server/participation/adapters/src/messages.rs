@@ -1,6 +1,7 @@
 use delivery_application::{
-    MessageQueries, MessageRepository, Progress, Reference, newest_messages_in,
-    release_messages_in, remove_messages_in, withdraw_messages_in, withdraw_messages_of_member_in,
+    MessageQueries, MessageRepository, Progress, Reference, hold_waiting_messages_of_member_in,
+    newest_messages_in, release_messages_in, remove_messages_in, withdraw_messages_in,
+    withdraw_messages_of_member_in,
 };
 use participation_application::{
     InvitationId, MailState, MailSubject, MemberId, Messages, NewestMail, ProjectId,
@@ -47,6 +48,14 @@ where
     D: MessageQueries<PgConnection> + MessageRepository<PgConnection>,
     T: Sync,
 {
+    async fn hold_waiting(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<(), Failure> {
+        hold_waiting_messages_of_member_in(&self.delivery, connection, member).await
+    }
+
     async fn newest(
         &self,
         connection: &mut PgConnection,

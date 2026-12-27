@@ -1,4 +1,6 @@
-use participation_domain::{Gathering, GatheringId, InvitationId, MemberId, ProjectId, SecretHash};
+use participation_domain::{
+    Gathering, GatheringId, InvitationId, MailState, MemberId, ProjectId, SecretHash,
+};
 use time::{Date, OffsetDateTime, PrimitiveDateTime};
 use use_case::Failure;
 
@@ -228,13 +230,6 @@ pub enum MailSubject {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MailState {
-    Waiting,
-    Sent,
-    Failed,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NewestMail {
     pub about: MailSubject,
     pub member: MemberId,
@@ -242,6 +237,12 @@ pub struct NewestMail {
 }
 
 pub trait Messages<C>: Sync {
+    fn hold_waiting(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
     fn newest(
         &self,
         connection: &mut C,
