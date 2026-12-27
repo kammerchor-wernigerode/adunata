@@ -47,7 +47,7 @@ const INVALID_CONFIGURATION: i32 = 78;
 #[command(version, about)]
 struct Cli {
     /// Configuration file in TOML. A setting in the environment wins over the same setting in the file.
-    #[arg(long, global = true, env = "ADNT_CONFIG_FILE", value_name = "PATH")]
+    #[arg(long, global = true, env = configuration::CONFIG_FILE, value_name = "PATH")]
     config: Option<String>,
     #[command(subcommand)]
     command: Option<Command>,
@@ -118,11 +118,12 @@ async fn main() {
         std::process::exit(2);
     };
     let log = tracing_subscriber::fmt().json();
-    if matches!(command, Command::Config(_)) {
+    if matches!(command, Command::Config(_) | Command::Openapi) {
         log.with_writer(std::io::stderr).init();
     } else {
         log.init();
     }
+    configuration::warn_about_unknown_variables();
     let file = cli.config.filter(|path| !path.is_empty());
     match command {
         Command::Serve { local, dev } => {
@@ -290,6 +291,16 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     if configuration.mail_confinement.redirect.is_some() {
         tracing::warn!("mail confinement is on, so every mail goes to the redirect address");
     }
+    let delivery = delivery::Delivery::new(
+        &configuration.smtp,
+        configuration.mail_sender.clone(),
+        time::Duration::hours(configuration.mail_retry_hours.into()),
+        configuration.mail_confinement.redirect.clone(),
+    )
+    .unwrap_or_else(|error| {
+        tracing::error!(%error, "mail server settings are unusable");
+        std::process::exit(INVALID_CONFIGURATION);
+    });
     let pool = Box::pin(database::connect_and_migrate(
         configuration.database.clone(),
     ))
@@ -299,16 +310,6 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         .await
         .unwrap_or_else(|status| std::process::exit(status));
     let changeable = current.last();
-    let delivery = delivery::Delivery::new(
-        &configuration.smtp,
-        configuration.mail_sender,
-        time::Duration::hours(configuration.mail_retry_hours.into()),
-        configuration.mail_confinement.redirect,
-    )
-    .unwrap_or_else(|error| {
-        tracing::error!(%error, "mail server settings are unusable");
-        std::process::exit(INVALID_CONFIGURATION);
-    });
     tokio::spawn(delivery::run(
         pool.clone(),
         delivery,

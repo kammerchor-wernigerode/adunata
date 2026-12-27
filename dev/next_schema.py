@@ -26,7 +26,7 @@ HISTORY = """CREATE TABLE _sqlx_migrations (
 def minor_release_of(version):
     match = VERSION.match(version)
     if match is None:
-        raise ValueError(f"{version} is no version such as 2.1.0")
+        raise ValueError(f"{version} is no version such as 2027.1.0")
     return int(match[1]), int(match[2])
 
 
@@ -79,7 +79,7 @@ def problems_of(root):
         if file not in known
     ]
     problems += [
-        f"{file.relative_to(root)} names no release. Start its name with the minor release from which it runs, such as 2_3_drop_old_name.sql, see {GUIDE}."
+        f"{file.relative_to(root)} names no release. Start its name with the minor release from which it runs, such as 2027_3_drop_old_name.sql, see {GUIDE}."
         for file in waiting_files(root)
         if WAITING_NAME.fullmatch(file.name) is None
     ]
