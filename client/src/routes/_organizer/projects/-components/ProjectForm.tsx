@@ -92,7 +92,7 @@ export function ProjectForm({ project }: { project?: Project }) {
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
     if (project && statusOf(result) === 404) return gone(project)
-    refuseUnexpectedly()
+    return refuseUnexpectedly()
   }
 
   /** Drops a deleted project and refetches the lists and gatherings that still name it. */

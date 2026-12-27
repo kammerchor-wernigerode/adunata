@@ -178,6 +178,13 @@
               // args
             );
 
+          setTsgolintInterpreter = ''
+            tsgolint=$(node --print "require('node:module').createRequire(require.resolve('oxlint-tsgolint/package.json')).resolve('@oxlint-tsgolint/' + process.platform + '-' + process.arch + '/tsgolint')")
+            if patchelf --print-interpreter "$tsgolint"; then
+              patchelf --set-interpreter ${pkgs.stdenv.cc.bintools.dynamicLinker} "$tsgolint"
+            fi
+          '';
+
           client = clientPackage {
             src = clientSourceOf (pkgs.lib.fileset.difference clientFiles clientTestFiles);
             outputs = [
@@ -704,7 +711,10 @@
 
           clientLint = clientPackage {
             pname = "adunata-client-lint";
-            buildPhase = "pnpm run lint";
+            buildPhase = ''
+              ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux setTsgolintInterpreter}
+              pnpm run lint
+            '';
             installPhase = "touch $out";
           };
         };
