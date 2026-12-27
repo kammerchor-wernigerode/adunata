@@ -45,7 +45,7 @@ function git(...parameters) {
   return execFileSync("git", parameters, { cwd: root, encoding: "utf8" });
 }
 
-function requireCleanTreeAndTools() {
+export function requireCleanTreeAndTools() {
   const changes = git("status", "--porcelain", "--untracked-files=normal");
   if (changes !== "") throw new Error(`Commit or remove these changes first:\n${changes}`);
   run("cargo", ["--version"], { stdio: "ignore" });
@@ -62,26 +62,27 @@ function versionInManifest() {
   return version;
 }
 
-function fetchOrigin() {
-  run("git", ["fetch", "--tags", "origin"]);
+export function fetchOrigin() {
+  run("git", ["fetch", "--force", "--tags", "origin", "+refs/heads/main:refs/remotes/origin/main"]);
   if (!passes("git", "merge-base", "--is-ancestor", "origin/main", "HEAD")) {
     throw new Error("HEAD lacks commits of origin/main. Merge or rebase it first.");
   }
   const published = new Set(git("ls-remote", "--tags", "origin").split(/\s+/));
-  const stale = git("tag", "--list", "v*").split("\n").filter((tag) => tag !== "" && !published.has(`refs/tags/${tag}`));
+  const stale = git("tag", "--list", "v*").split("\n").filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag) && !published.has(`refs/tags/${tag}`));
   if (stale.length > 0) {
     throw new Error(`origin has no tag ${stale.join(", ")}, but the checks would count it. Delete it with:\ngit tag --delete ${stale.join(" ")}`);
   }
 }
 
 function checkRelease(version) {
-  const { status, stdout } = spawnSync(process.execPath, [".github/scripts/release-predecessor.mjs", "all", version, "HEAD"], {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [".github/scripts/release-predecessor.mjs", "all", version, "HEAD"], {
     cwd: root,
-    stdio: ["inherit", "pipe", "inherit"],
+    stdio: ["inherit", "pipe", "pipe"],
     encoding: "utf8",
   });
   const warnings = stdout.replaceAll(/^::warning title=[^:]*::/gm, "Warning: ");
   process.stdout.write(warnings);
+  process.stderr.write(stderr);
   return { passed: status === 0, warnings };
 }
 

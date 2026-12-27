@@ -52,7 +52,7 @@ Where the version of the project stands today:
 
 1. It stops if `git status --porcelain` prints anything, which covers untracked files, or if a tool is missing. It needs Cargo, pnpm, Python 3.11 or newer, `client/node_modules` and `client/dist`, because the server embeds the built client. The development shell of the flake provides the tools, and the script needs no Nix.
 2. It reads the version, computes the new one and prints both. It stops if the new one is not higher.
-3. It runs `git fetch --tags origin` and stops if that fails. The checks read tags, and without the tags of the remote they would find no earlier release and pass.
+3. It fetches the tags and `main` of `origin`, lets the tags of `origin` replace outdated local ones and stops if that fails. The checks read tags, and without the tags of the remote they would find no earlier release and pass.
 4. It runs every check of `release-predecessor.mjs` for the new version and the commit `HEAD`, before it edits anything. These are the checks of the migrations, of the settings, of the released migrations and of `nix/previous-release.json`. A refusal names what stands against the raise, and a warning of the comparison of settings shows here too.
 5. It writes the new version to `server/Cargo.toml` and runs `cargo update --workspace` in `server/`.
 6. It writes `client/openapi.json` only after the server command succeeded, then runs the generator of the client.
@@ -62,7 +62,7 @@ Where the version of the project stands today:
 
 A refusal in the first four steps leaves the tree unchanged. A failure in step 5 or 6 leaves edited files. The script started from a clean tree, so it prints the command that takes them back, which is `git restore` for the tracked files and `git clean` for the folder of the generated code. It has no code that restores files.
 
-The script lives next to `semver.mjs`, because it imports it and because the tests of that folder already run. A pure function computes the version from the old one, the argument and the year. The test covers that function and needs no repository.
+The script lives next to `semver.mjs`, because it imports it and because the tests of that folder already run. A pure function computes the version from the old one, the argument and the year. The test covers that function without a repository. It covers the refusals for the work tree, for `main` and for the tags against a temporary clone with a local `origin`.
 
 Alternative: an existing tool such as `cargo-release`, `knope` or `bump-my-version`. Rejected, because none knows the rule for the year, the generators, `nix/previous-release.json` or the migrations that wait. It would replace one edit and one Cargo command and add a dependency and a configuration.
 

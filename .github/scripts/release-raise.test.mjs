@@ -1,6 +1,67 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { raised } from "./release-raise.mjs";
+
+Object.assign(process.env, {
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+  GIT_AUTHOR_NAME: "Test",
+  GIT_AUTHOR_EMAIL: "test@example.org",
+  GIT_COMMITTER_NAME: "Test",
+  GIT_COMMITTER_EMAIL: "test@example.org",
+});
+
+async function cloneOf(t, prepare = () => {}, ...options) {
+  const folder = mkdtempSync(join(tmpdir(), "release-raise-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const gitIn = (name) => (...parameters) => execFileSync("git", parameters, { cwd: join(folder, name), encoding: "utf8" });
+  execFileSync("git", ["init", "--quiet", "--initial-branch=main", join(folder, "origin")]);
+  const origin = gitIn("origin");
+  origin("commit", "--quiet", "--allow-empty", "--message", "First");
+  prepare(origin);
+  execFileSync("git", ["clone", "--quiet", ...options, join(folder, "origin"), join(folder, "clone")]);
+  for (const script of ["release-raise.mjs", "semver.mjs"]) {
+    cpSync(fileURLToPath(new URL(script, import.meta.url)), join(folder, "clone/.github/scripts", script), { recursive: true });
+  }
+  const scripts = await import(pathToFileURL(join(folder, "clone/.github/scripts/release-raise.mjs")).href);
+  return { ...scripts, origin, git: gitIn("clone"), write: (path) => writeFileSync(join(folder, "clone", path), "") };
+}
+
+test("a work tree with a change that nobody committed is refused by name", async (t) => {
+  const { requireCleanTreeAndTools, write } = await cloneOf(t);
+  write("stray.txt");
+  assert.throws(requireCleanTreeAndTools, /Commit or remove[^]*stray\.txt/);
+});
+
+test("a branch that lacks a commit of main is refused", async (t) => {
+  const { fetchOrigin, origin } = await cloneOf(t);
+  origin("commit", "--quiet", "--allow-empty", "--message", "Second");
+  assert.throws(fetchOrigin, /lacks commits of origin\/main/);
+});
+
+test("a stable tag that origin lacks is refused with the command that deletes it", async (t) => {
+  const { fetchOrigin, git } = await cloneOf(t);
+  git("tag", "v2027.1.0");
+  assert.throws(fetchOrigin, /git tag --delete v2027\.1\.0$/);
+});
+
+test("a clone of one branch with an outdated tag and tags that no check counts is accepted", async (t) => {
+  const prepare = (origin) => {
+    origin("tag", "v2027.0.0");
+    origin("branch", "topic");
+  };
+  const { fetchOrigin, origin, git } = await cloneOf(t, prepare, "--single-branch", "--branch", "topic");
+  origin("tag", "--force", "--annotate", "--message", "Release", "v2027.0.0");
+  git("tag", "v2027.1.0-rc.1");
+  git("tag", "v-backup");
+  fetchOrigin();
+  assert.equal(git("rev-parse", "v2027.0.0"), origin("rev-parse", "v2027.0.0"));
+});
 
 test("minor, patch and an explicit version raise as the guide says", () => {
   for (const [version, argument, year, expected] of [
