@@ -36,10 +36,10 @@
 
 ## 6. Guides for operators
 
-- [ ] 6.1 Add to the section about updates in `docs/operating/installation.md` what a version promises, as the requirement "Documented meaning of a version" lists it, with the deprecation before a removal and with what the tag `latest` follows. Verify each scenario of that requirement against the text.
-- [ ] 6.2 Replace the advice of that section to compare the settings before every update by the advice to read "Before you update" of each minor release that the update reaches or skips, and say that an update may skip releases. Verify against the requirements "Documented update steps" and "Update across several releases".
-- [ ] 6.3 Add to "Return to an older release" how far a return reaches after an update across several minor releases, with the link to backup and restore, and write "year" where the text says "major version". Keep the statement that an update needs no backup. Verify against the requirements "Documented return by one minor release" and "Update without a backup".
-- [ ] 6.4 Replace the versions that explain the return in that section, such as `2.2.1`, `2.1.0` and `3.0.0`, by versions of the new form. Leave the example tags `v0.1.0` and `v0.2.0` to the change `raise-version-in-one-step`. Verify with `python3 dev/markdown_links.py` that it prints nothing.
+- [x] 6.1 Add to the section about updates in `docs/operating/installation.md` what a version promises, as the requirement "Documented meaning of a version" lists it, with the deprecation before a removal and with what the tag `latest` follows. Verify each scenario of that requirement against the text.
+- [x] 6.2 Replace the advice of that section to compare the settings before every update by the advice to read "Before you update" of each minor release that the update reaches or skips, and say that an update may skip releases. Verify against the requirements "Documented update steps" and "Update across several releases".
+- [x] 6.3 Add to "Return to an older release" how far a return reaches after an update across several minor releases, with the link to backup and restore, and write "year" where the text says "major version". Keep the statement that an update needs no backup. Verify against the requirements "Documented return by one minor release" and "Update without a backup".
+- [x] 6.4 Replace the versions that explain the return in that section, such as `2.2.1`, `2.1.0` and `3.0.0`, by versions of the new form. Leave the example tags `v0.1.0` and `v0.2.0` to the change `raise-version-in-one-step`. Verify with `python3 dev/markdown_links.py` that it prints nothing.
 
 ## 7. Rules for contributors and architecture documentation
 
