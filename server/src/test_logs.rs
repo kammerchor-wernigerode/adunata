@@ -44,6 +44,8 @@ impl CapturedLogs {
     }
 }
 
+const SQLX_TARGETS_ABOUT_SLOW_WORK: [&str; 2] = ["sqlx::query", "sqlx::pool::acquire"];
+
 pub async fn logged_while<F: Future>(future: F) -> (F::Output, Vec<serde_json::Value>) {
     use tracing::instrument::WithSubscriber;
     captured_logs();
@@ -54,5 +56,47 @@ pub async fn logged_while<F: Future>(future: F) -> (F::Output, Vec<serde_json::V
         .with_writer(move || writer.clone())
         .finish();
     let output = future.with_subscriber(subscriber).await;
-    (output, logs.records())
+    let mut records = logs.records();
+    records.retain(|record| {
+        !SQLX_TARGETS_ABOUT_SLOW_WORK
+            .iter()
+            .any(|target| record["target"] == *target)
+    });
+    (output, records)
+}
+
+mod integration {
+    use std::time::Duration;
+
+    use sqlx::ConnectOptions;
+    use sqlx::postgres::PgPoolOptions;
+
+    use super::logged_while;
+    use crate::database::testing::empty_database;
+
+    #[tokio::test]
+    async fn slow_database_work_does_not_change_the_count_of_records() {
+        let database = empty_database().await;
+        let options = database
+            .options()
+            .log_slow_statements("warn".parse().unwrap(), Duration::ZERO);
+        let pool = PgPoolOptions::new()
+            .acquire_slow_threshold(Duration::ZERO)
+            .connect_with(options)
+            .await
+            .unwrap();
+
+        let ((), records) = logged_while(async {
+            tracing::info!("first");
+            sqlx::query("SELECT 1").execute(&pool).await.unwrap();
+            tracing::info!("second");
+        })
+        .await;
+
+        let messages: Vec<_> = records
+            .iter()
+            .map(|record| &record["fields"]["message"])
+            .collect();
+        assert_eq!(messages, ["first", "second"], "{records:?}");
+    }
 }
