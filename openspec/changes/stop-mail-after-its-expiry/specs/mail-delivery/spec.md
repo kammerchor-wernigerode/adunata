@@ -68,10 +68,10 @@ A mail MAY carry an expiry that the action sets when it queues the mail. At or a
 
 #### Scenario: Content of an expired mail
 - **WHEN** Adunata marks a mail as failed because it expired
-- **THEN** the outbox keeps no recipient, subject, content, calendar file or link of that mail, and its number of attempts counts only the attempts that Adunata made
+- **THEN** the outbox keeps no recipient, subject, content, calendar file or link of that mail, and its number of attempts counts only the attempts whose result the outbox stored
 
 ### Requirement: Log entry of an expired mail
-Adunata SHALL log a mail that it marks as failed because of its expiry with the message `mail failed for good` at the level `error`, once the outbox holds the mail as failed. The entry SHALL name the outbox entry, the number of attempts made so far and the kind of failure `expired`, which no other failure uses.
+Adunata SHALL log a mail that it marks as failed because of its expiry with the message `mail failed for good` at the level `error`, once the outbox holds the mail as failed. The entry SHALL name the outbox entry, the number of attempts whose result the outbox stored and the kind of failure `expired`, which no other failure uses.
 
 #### Scenario: Expired after failed attempts
 - **WHEN** a mail expires after two failed attempts

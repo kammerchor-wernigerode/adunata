@@ -48,7 +48,7 @@ Record: not needed as a record of its own. The [mail concept](../../../docs/arc4
 
 ### The log uses the existing entry with the kind `expired`
 
-`deliver_due` in `server/src/delivery.rs` needs no change. It writes `mail failed for good` with `outbox_id`, `attempt` and `failure`. For an expired mail `attempt` holds the number of attempts made, which is 0 when none happened. An attempt whose result the outbox could not store is not counted, as for every other mail. The kind is `expired` and not a word about links, because Delivery knows none. If the outbox cannot store the failure, the entry is `mail delivery failed` with the kind `expired`, the mail keeps waiting and the next pass checks it again without sending it.
+`deliver_due` in `server/src/delivery.rs` needs no change. It writes `mail failed for good` with `outbox_id`, `attempt` and `failure`. For an expired mail `attempt` holds the number of attempts whose result the outbox stored, which is 0 when there is none. An attempt whose result it could not store is not counted, as for every other mail. The kind is `expired` and not a word about links, because Delivery knows none. If the outbox cannot store the failure, the entry is `mail delivery failed` with the kind `expired`, the mail keeps waiting and the next pass checks it again without sending it.
 
 Record: not needed. The mail concept and the [configuration reference](../../../docs/operating/configuration.md#failed-deliveries) hold it.
 
