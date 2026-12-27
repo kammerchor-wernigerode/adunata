@@ -210,6 +210,7 @@ mod tests {
     fn letters_outside_ascii_and_white_space_at_both_ends_stay_allowed() {
         for (input, stored) in [
             ("ädä@exämple.org", "ädä@exämple.org"),
+            ("\"ädä\"@example.org", "\"ädä\"@example.org"),
             (" ada@example.org\u{a0}", "ada@example.org"),
         ] {
             assert_eq!(mail_address(input).unwrap().as_str(), stored);
