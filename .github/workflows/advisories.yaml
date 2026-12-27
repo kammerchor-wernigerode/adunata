@@ -10,6 +10,7 @@ on:
       - client/pnpm-lock.yaml
       - client/audit-exceptions.json
       - client/scripts/check-advisories.mjs
+      - client/scripts/check-overrides.mjs
       - site/pnpm-lock.yaml
       - .github/workflows/advisories.yaml
   workflow_dispatch:
@@ -41,3 +42,11 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: site
         run: nix shell --inputs-from .. nixpkgs#pnpm nixpkgs#nodejs_26 --command pnpm audit --audit-level high
+      - name: Obsolete overrides of client
+        if: ${{ !cancelled() }}
+        working-directory: client
+        run: nix shell --inputs-from .. nixpkgs#pnpm nixpkgs#nodejs_26 --command node scripts/check-overrides.mjs
+      - name: Obsolete overrides of site
+        if: ${{ !cancelled() }}
+        working-directory: site
+        run: nix shell --inputs-from .. nixpkgs#pnpm nixpkgs#nodejs_26 --command node ../client/scripts/check-overrides.mjs

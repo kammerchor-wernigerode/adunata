@@ -3,6 +3,8 @@ version: 2
 updates:
   - package-ecosystem: cargo
     directory: /server
+    allow:
+      - dependency-type: all
     schedule:
       interval: weekly
     cooldown:
@@ -47,6 +49,19 @@ updates:
       default-days: 7
     groups:
       flake-inputs:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+    groups:
+      services:
         patterns: ["*"]
 
   - package-ecosystem: github-actions
