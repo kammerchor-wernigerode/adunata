@@ -36,7 +36,7 @@ The time counts from `queued_at` on the clock of the database, also while Adunat
 
 Rejected: a higher default of `mail.max-attempts`. An operator would still compute the hours from the delays. Rejected: both limits side by side. Two settings for one question need a rule for which one wins.
 
-Record: needed, because the decision changes what [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md) says about the end of the retries. The draft is below.
+Record: needed, because the decision changes what [ADR 0006](../../../../docs/decisions/0006-outbox-for-mail.md) says about the end of the retries. The draft is below.
 
 ### Only a mail that Adunata cannot build ends early
 
@@ -46,11 +46,11 @@ Every reply of the mail server keeps the mail waiting, a 5xx reply too. Adunata 
 
 Rejected: an early end for every 5xx reply other than those of the sign-in. It loses a whole batch when the mail server refuses the sender. Rejected: an early end for an enhanced status code of the class 5.1. It reads the reply text and does nothing for a mail server without enhanced codes.
 
-Record: not needed as a record of its own. The [mail concept](../../../docs/arc42/08-cross-cutting-concepts.md) of the cross-cutting concepts documents how a failed delivery is treated, and the new record names the early end as part of the limit.
+Record: not needed as a record of its own. The [mail concept](../../../../docs/arc42/08-cross-cutting-concepts.md) of the cross-cutting concepts documents how a failed delivery is treated, and the new record names the early end as part of the limit.
 
 ### The log names the reply code and the last attempt
 
-The kind of a refusal holds the reply code, as in `permanent rejection 550` and `temporary rejection 451`. An operator can then tell a wrong password from a refused sender while the mail waits. The [logging concept](../../../docs/arc42/08-cross-cutting-concepts.md#logging) keeps the text of a reply out of the log, because it often repeats the recipient. The three digits hold no personal data.
+The kind of a refusal holds the reply code, as in `permanent rejection 550` and `temporary rejection 451`. An operator can then tell a wrong password from a refused sender while the mail waits. The [logging concept](../../../../docs/arc42/08-cross-cutting-concepts.md#logging) keeps the text of a reply out of the log, because it often repeats the recipient. The three digits hold no personal data.
 
 `Attempt` gets a field that says whether the message failed for good. It is true only when the message failed and the outbox stored it. `deliver_due` writes `mail failed for good` at the level `error` for such an attempt and `mail delivery failed` at the level `warn` for every other failed one, with the same fields. An attempt that could not be stored leaves the mail waiting, so it never writes the entry of the last attempt.
 
@@ -62,22 +62,22 @@ Record: not needed. The logging concept and the mail concept hold it.
 
 The upper limit of 168 hours is one week. A longer wait keeps personal links in the database for longer than an outage plausibly lasts.
 
-Record: not needed. The setting is a value in the [configuration reference](../../../docs/operating/configuration.md).
+Record: not needed. The setting is a value in the [configuration reference](../../../../docs/operating/configuration.md).
 
 ### Affected arc42 sections
 
 |Section|Change|
 |-|-|
-|[Solution strategy](../../../docs/arc42/04-solution-strategy.md)|The row "Mail" says that the task retries for a configured time and links the new record next to ADR 0006.|
-|[Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md), mail|The paragraph about a failed delivery names the limit by time, the early end for a mail that Adunata cannot build, the reply code in the kind of failure and the two log entries.|
-|[Architecture decisions](../../../docs/arc42/09-architecture-decisions.md)|The table gets a row for the new record, and the row of ADR 0006 reads "Accepted, partly superseded".|
-|[Quality requirements](../../../docs/arc42/10-quality-requirements.md)|The scenario "Mail server outage" speaks of an outage of hours and names the test that proves the wait.|
+|[Solution strategy](../../../../docs/arc42/04-solution-strategy.md)|The row "Mail" says that the task retries for a configured time and links the new record next to ADR 0006.|
+|[Cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md), mail|The paragraph about a failed delivery names the limit by time, the early end for a mail that Adunata cannot build, the reply code in the kind of failure and the two log entries.|
+|[Architecture decisions](../../../../docs/arc42/09-architecture-decisions.md)|The table gets a row for the new record, and the row of ADR 0006 reads "Accepted, partly superseded".|
+|[Quality requirements](../../../../docs/arc42/10-quality-requirements.md)|The scenario "Mail server outage" speaks of an outage of hours and names the test that proves the wait.|
 
 The building block view and the glossary stay as they are. Both speak of the last attempt and of a mail that failed for good without naming a number.
 
 ### Draft of the decision record
 
-File `docs/decisions/0033-mail-waits-for-a-configured-time.md`. It changes the limit of [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md), which stays accepted for the outbox itself and gets a note in its status that links this record.
+File `docs/decisions/0033-mail-waits-for-a-configured-time.md`. It changes the limit of [ADR 0006](../../../../docs/decisions/0006-outbox-for-mail.md), which stays accepted for the outbox itself and gets a note in its status that links this record.
 
 > # ADR 0033: Mail waits for a configured time
 >

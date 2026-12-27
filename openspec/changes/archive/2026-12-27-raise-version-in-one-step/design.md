@@ -91,7 +91,7 @@ The rule for the year has its home in the release guide. This decision only says
 
 ### Member crates inherit the version of the workspace
 
-`[workspace.package]` of `server/Cargo.toml` holds `version`. The package `adunata` and the 18 member crates say `version.workspace = true`. `server/Cargo.toml` still holds the one version of the project, as [ADR 0021](../../../docs/decisions/0021-published-artifacts-their-tags-and-the-project-version.md) says, so that record stays as it is.
+`[workspace.package]` of `server/Cargo.toml` holds `version`. The package `adunata` and the 18 member crates say `version.workspace = true`. `server/Cargo.toml` still holds the one version of the project, as [ADR 0021](../../../../docs/decisions/0021-published-artifacts-their-tags-and-the-project-version.md) says, so that record stays as it is.
 
 The four readers read `workspace.package.version`. `release-predecessor.mjs` compares the base and the head of a pull request, so it accepts the old table for a commit that has no version in the new one. Only the pull request of this change needs that, and it raises nothing. One test covers the old form. A task files an issue that removes the second form once this change is merged. `release-check-version.sh` reads a tagged commit and its first parent, and both hold the new table at the first raise, so it needs no second form. `flake.nix` writes the manifest for `dev/next_schema.py` with the new table.
 
@@ -137,7 +137,7 @@ This keeps the process of the release guide as it is and needs no record.
 
 ### Affected sections of the architecture documentation
 
-None. The change touches tooling for releases, the layout of manifests and guides. The [glossary](../../../docs/arc42/12-glossary.md) holds no version of the project.
+None. The change touches tooling for releases, the layout of manifests and guides. The [glossary](../../../../docs/arc42/12-glossary.md) holds no version of the project.
 
 ## Risks / Trade-offs
 

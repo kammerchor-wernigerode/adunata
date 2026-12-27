@@ -1108,7 +1108,7 @@ An organizer SHALL be able to delete every gathering, whether it is open, cancel
 - **THEN** Adunata shows the page of an invalid link
 
 ### Requirement: Outbox after deleting a gathering
-When an organizer deletes a gathering, Adunata SHALL delete every mail about its invitations in the outbox except a cancellation mail that still waits, which SHALL stay and go out.
+When an organizer deletes a gathering, Adunata SHALL delete every mail about its invitations in the outbox except a cancellation mail that still waits, which SHALL stay and go out. This SHALL also hold for a cancellation that an organizer resent.
 
 #### Scenario: Waiting mail of the invitations goes
 - **WHEN** an invitation mail or a reminder of the gathering still waits in the outbox and an organizer deletes the gathering, whether it is open or was cancelled after the mail was queued
@@ -1117,6 +1117,14 @@ When an organizer deletes a gathering, Adunata SHALL delete every mail about its
 #### Scenario: Waiting cancellation mail of a cancelled gathering stays
 - **WHEN** an organizer cancels a gathering, deletes it before the cancellation mail is sent, and the cancellation mail to a notified member and the one to an asked member still wait
 - **THEN** both cancellation mails stay in the outbox without a reference, the delivery sends both, and the deletion queues no other mail
+
+#### Scenario: Waiting resent cancellation stays
+- **WHEN** the cancellation mail to a notified member failed for good, an organizer resends it and deletes the cancelled gathering while the resent mail still waits
+- **THEN** the resent mail stays in the outbox without a reference, the delivery sends it, the failed mail is gone and the deletion queues no other mail
+
+#### Scenario: Resend requested while the cancellation runs
+- **WHEN** an organizer requests the resend before a cancellation of the gathering ends, Adunata accepts it after the cancellation and an organizer deletes the gathering while the resent mail still waits
+- **THEN** the resent mail stays in the outbox without a reference and the delivery sends it
 
 ### Requirement: Mail on deleting an open gathering
 Deleting a gathering that is neither cancelled nor ended SHALL queue the cancellation mail for every member a cancellation of the gathering would reach, with the texts and the calendar file a cancellation of the gathering would send. The calendar file SHALL carry `STATUS:CANCELLED` and a `SEQUENCE` one higher than before. The mail SHALL belong to the member and to no invitation, so it stays in the outbox after the gathering is gone and is delivered.
@@ -1398,3 +1406,18 @@ The overview of a gathering SHALL show a section "Delete gathering", in German "
 #### Scenario: Gathering deleted meanwhile
 - **WHEN** the server answers the deletion with status 404
 - **THEN** the gathering list opens as after a deletion
+
+### Requirement: Cancellation withdraws waiting mail about the invitation
+When the cancellation of a gathering queues a cancellation mail to a member with an invitation there, Adunata SHALL delete the invitation mail and the reminder about that invitation that still wait in the outbox, in the same transaction. The member SHALL get the cancellation mail also when no earlier mail about the gathering arrived. A waiting mail of a project that names the gathering SHALL stay.
+
+#### Scenario: Invitation mail and reminder wait
+- **WHEN** an invitation mail or a reminder about a gathering to Clara still waits in the outbox and an organizer cancels the gathering
+- **THEN** the outbox holds one waiting mail about her invitation, the cancellation mail
+
+#### Scenario: Invitation mail already sent
+- **WHEN** the invitation mail to Clara was sent and an organizer cancels the gathering
+- **THEN** the sent entry stays in the outbox next to the waiting cancellation mail
+
+#### Scenario: Member asked through a project
+- **WHEN** a mail of a project that names the gathering to the asked member Clara still waits, she has no invitation there and an organizer cancels the gathering
+- **THEN** the outbox holds the cancellation mail to Clara and still holds the mail of the project

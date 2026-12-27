@@ -4,7 +4,7 @@
 
 See `proposal.md` for the motivation.
 
-- Releases are tags on commits of `main`. A patch release therefore holds everything that `main` gained since the release before it. [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) rejects release branches for patches.
+- Releases are tags on commits of `main`. A patch release therefore holds everything that `main` gained since the release before it. [Persistence and migrations](../../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) rejects release branches for patches.
 - `.github/scripts/release-predecessor.mjs` compares `server/migrations/*` of a patch release with the tag of the first release of its minor version. It checks nothing for a release with the patch version 0. The workflow `release` calls it for a tag, and the workflow `CI` calls it for a pull request that raises the version.
 - The table under `## Settings` in `docs/operating/configuration.md` names table, key, variable, required and default of each setting. `server/src/configuration.rs` holds the same facts in `SETTINGS`, in `default_of` and in the problems it reports for an empty environment. No check compares the two. `dev/test_nixos_module.py` compares the table with the options of the NixOS module.
 - Adunata refuses to start with a table or key in the configuration file that it does not know and names it. It ignores a variable `ADNT_*` that it does not know. The NixOS module and the container examples set variables.
@@ -59,7 +59,7 @@ Alternatives:
 - The same settings in both directions, so that a new optional setting forces a minor release. Rejected, because the update itself needs no action. Only an operator who sets the new setting and then returns has to remove it, and the refused start names the key. A minor release costs a pull request for `nix/previous-release.json` and moves the window for a return.
 - Only the schema, as today. Rejected, because a patch release could then remove a setting and stop the start of an instance.
 
-Documented in a new section "Versions" of [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md), because the rule spans the schema, the configuration, the commands and mail. It needs no record. [ADR 0021](../../../docs/decisions/0021-published-artifacts-their-tags-and-the-project-version.md) names where the version lives and which tag publishes what, and this decision changes neither.
+Documented in a new section "Versions" of [cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md), because the rule spans the schema, the configuration, the commands and mail. It needs no record. [ADR 0021](../../../../docs/decisions/0021-published-artifacts-their-tags-and-the-project-version.md) names where the version lives and which tag publishes what, and this decision changes neither.
 
 ### What a minor release removes was deprecated before
 
@@ -110,7 +110,7 @@ Alternatives:
 - Rely on the deprecation alone and let a late check stay after the migrations. Rejected, because the move of one check is cheap and an operator who missed a whole minor version of notes still keeps a database that the earlier release starts on.
 - Only a text in the guide that warns about `latest`. Rejected, because an instance that updates by itself would then stop on a migrated database.
 
-Documented in the section [Configuration](../../../docs/arc42/08-cross-cutting-concepts.md#configuration) of the cross-cutting concepts, which holds when Adunata reads and checks its settings. It needs no record.
+Documented in the section [Configuration](../../../../docs/arc42/08-cross-cutting-concepts.md#configuration) of the cross-cutting concepts, which holds when Adunata reads and checks its settings. It needs no record.
 
 ### An unknown variable gets a warning
 
@@ -121,7 +121,7 @@ Alternatives:
 - Refuse to start, as for the configuration file. Rejected, because a return to an earlier patch release would then need the removal of every newer variable, also on NixOS, where the module sets them.
 - Document that only the file is checked. Rejected, because a renamed setting for a retention period would then change when personal data is deleted and no log would say so.
 
-Documented in the section [Configuration](../../../docs/arc42/08-cross-cutting-concepts.md#configuration) of the cross-cutting concepts. It needs no record.
+Documented in the section [Configuration](../../../../docs/arc42/08-cross-cutting-concepts.md#configuration) of the cross-cutting concepts. It needs no record.
 
 ### The comparison of settings reads the configuration reference
 
@@ -202,13 +202,13 @@ An update that skips releases runs the same migrations in the same order as one 
 
 The comparison of released migrations above holds the second rule. A review holds the first one, because no check can tell a conversion from other code.
 
-A second difference stays. An update that skips releases applies all pending migrations in one transaction, and one update per release commits in between. A check of a deferred constraint that is still pending and a `SET` of an earlier migration therefore reach the later ones. [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) describes both effects and what a migration does about them. The tests in `server/src/database.rs` that migrate a seeded database from an old version to the newest one in one start exercise exactly this path. A migration that changes rows gets a case there.
+A second difference stays. An update that skips releases applies all pending migrations in one transaction, and one update per release commits in between. A check of a deferred constraint that is still pending and a `SET` of an earlier migration therefore reach the later ones. [Persistence and migrations](../../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) describes both effects and what a migration does about them. The tests in `server/src/database.rs` that migrate a seeded database from an old version to the newest one in one start exercise exactly this path. A migration that changes rows gets a case there.
 
 Alternative: a test that restores the database of each earlier release and updates it step by step and at once. Rejected, because the seeded tests above cover the update at once with data, and the step by step update is the weaker case.
 
 Alternative: allow an update only from the previous minor release. Rejected, because an ensemble that updates once a year would need every release in between.
 
-Documented in [Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations), with the rejected alternatives. It needs no record, because that section holds the subject.
+Documented in [Persistence and migrations](../../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations), with the rejected alternatives. It needs no record, because that section holds the subject.
 
 ### Only the newest release gets fixes
 
@@ -238,11 +238,11 @@ This is the release process and needs neither a section nor a record.
 
 |Section|Change|
 |-|-|
-|[Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md)|New section "Versions" with the form of the version, the rule for patch and minor releases, the deprecation before a removal, the fixes for the newest release only and the rejected alternatives. It links the guides for the list of what forces a minor release.|
-|[Persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations)|The two rules for an update across several releases with their rejected alternatives. The sentence about patch releases links the new section.|
-|[Configuration](../../../docs/arc42/08-cross-cutting-concepts.md#configuration)|The warning for an unknown variable and the rule that a start refuses a setting before it changes the database, each with its rejected alternatives.|
-|[Quality requirements](../../../docs/arc42/10-quality-requirements.md)|A scenario for an update that skips releases, one for a patch release that needs no action and one for a start that needs an action, each with its check.|
-|[Glossary](../../../docs/arc42/12-glossary.md)|The terms "Minor release" and "Patch release".|
+|[Cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md)|New section "Versions" with the form of the version, the rule for patch and minor releases, the deprecation before a removal, the fixes for the newest release only and the rejected alternatives. It links the guides for the list of what forces a minor release.|
+|[Persistence and migrations](../../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations)|The two rules for an update across several releases with their rejected alternatives. The sentence about patch releases links the new section.|
+|[Configuration](../../../../docs/arc42/08-cross-cutting-concepts.md#configuration)|The warning for an unknown variable and the rule that a start refuses a setting before it changes the database, each with its rejected alternatives.|
+|[Quality requirements](../../../../docs/arc42/10-quality-requirements.md)|A scenario for an update that skips releases, one for a patch release that needs no action and one for a start that needs an action, each with its check.|
+|[Glossary](../../../../docs/arc42/12-glossary.md)|The terms "Minor release" and "Patch release".|
 
 ## Risks / Trade-offs
 

@@ -141,7 +141,7 @@ Only an organizer SHALL be able to read or change the settings through the API. 
 - **THEN** the server answers with status 401 and changes nothing
 
 ### Requirement: Settings the API returns
-The API SHALL return the changeable settings and `http.public-url`, `localization.time-zone`, `mail.sender`, `mail.max-attempts`, `smtp.host`, `smtp.port`, `smtp.encryption` and `smtp.username`. For the password of the mail server it SHALL return only whether one is set. It SHALL return nothing of the tables `database` and `bootstrap`, of `http.listen-address`, of `http.trusted-proxies` and of mail confinement.
+The API SHALL return the changeable settings and `http.public-url`, `localization.time-zone`, `mail.sender`, `mail.retry-hours`, `smtp.host`, `smtp.port`, `smtp.encryption` and `smtp.username`. For the password of the mail server it SHALL return only whether one is set. It SHALL return nothing of the tables `database` and `bootstrap`, of `http.listen-address`, of `http.trusted-proxies` and of mail confinement.
 
 #### Scenario: Password of the mail server
 - **WHEN** the operator set `ADNT_SMTP_PASSWORD_FILE` to a file with a password and an organizer reads the settings
@@ -150,6 +150,10 @@ The API SHALL return the changeable settings and `http.public-url`, `localizatio
 #### Scenario: Settings the page leaves out
 - **WHEN** an organizer reads the settings of an instance with mail confinement
 - **THEN** the answer names neither the database, the first organizer, the listen address, the trusted proxies nor the redirect address
+
+#### Scenario: Hours a mail waits
+- **WHEN** the operator set `ADNT_MAIL_RETRY_HOURS` to `48` and an organizer reads the settings
+- **THEN** the answer holds `mail.retry-hours` with the value `48` and no `mail.max-attempts`
 
 ### Requirement: Change of single settings
 A change through the API SHALL touch only the settings it names and SHALL store all of them or none. The page SHALL send only the settings whose fields the organizer changed.
@@ -332,11 +336,15 @@ Under "Server" only the heading of the group SHALL have a lock, with the explana
 - **THEN** the group "Server" holds one lock with the accessible name "Server. The operator sets these values."
 
 ### Requirement: Settings of the start on the page
-The panel "Web address" SHALL show the public address. The panel "Mails" SHALL show the sender and the attempts per mail. The panel "Mail server" SHALL show host, port, encryption, user name and password. Each SHALL be text and never a field.
+The panel "Web address" SHALL show the public address. The panel "Mails" SHALL show the sender and, under "Hours until a mail fails", in German "Stunden, bis eine Mail scheitert", the hours a mail waits for the mail server. The panel "Mail server" SHALL show host, port, encryption, user name and password. Each SHALL be text and never a field.
 
 #### Scenario: Mail server on the page
 - **WHEN** the operator set the mail server `mail.example.org` with a user name and an organizer opens the page
 - **THEN** the panel "Mail server" shows host, port, encryption and user name as text
+
+#### Scenario: Hours on the page
+- **WHEN** the operator set no `ADNT_MAIL_RETRY_HOURS` and an organizer opens the page
+- **THEN** the panel "Mails" shows "Hours until a mail fails", in German "Stunden, bis eine Mail scheitert", with the value 24 as text
 
 ### Requirement: Password of the mail server on the page
 A password that is set SHALL show as eight dots, whatever its length, and a screen reader SHALL read "A password is set.", in German "Ein Passwort ist gesetzt.", in their place. Without a password the row SHALL read "Not set", in German "Nicht gesetzt".

@@ -37,7 +37,7 @@ A newer mail SHALL withdraw no mail that the mail server accepted or that Adunat
 - **THEN** these three mails still wait
 
 ### Requirement: Withdrawal during a delivery
-When the delivery of a mail is in progress, an action that withdraws the mail SHALL wait until that attempt ends. The mail SHALL stay as sent if the mail server accepted it, and SHALL be deleted if it would wait for another attempt. A change of the name or address of a recipient that is saved while the action waits, or that waits for the action, SHALL reach the newer mail. This does not cover a change that still waits when a second action withdraws that newer mail and queues another one, or when the delivery of the newer mail starts.
+When the delivery of a mail is in progress, an action that withdraws the mail SHALL wait until that attempt ends. The mail SHALL stay as sent if the mail server accepted it, and SHALL be deleted if it would wait for another attempt.
 
 #### Scenario: Attempt succeeds
 - **WHEN** an organizer resends an invitation while Adunata delivers the earlier mail about it and the mail server accepts that mail
@@ -46,6 +46,9 @@ When the delivery of a mail is in progress, an action that withdraws the mail SH
 #### Scenario: Attempt fails
 - **WHEN** an organizer resends an invitation while Adunata delivers the earlier mail about it and the attempt fails with the mail still waiting
 - **THEN** the resend ends after the attempt, and the outbox holds only the new mail about that invitation
+
+### Requirement: Change of a recipient during a withdrawal
+A change of the name or address of a recipient that is saved while an action that withdraws mail waits for a delivery, or that waits for such an action, SHALL reach the newer mail. This does not cover a change that still waits when a second action withdraws that newer mail and queues another one, or when the delivery of the newer mail starts.
 
 #### Scenario: Address changes while the action waits
 - **WHEN** a reminder to Anna and Ben waits for a delivery to Anna and an organizer saves a new address for Ben meanwhile
