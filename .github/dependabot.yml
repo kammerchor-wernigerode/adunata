@@ -9,9 +9,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    ignore:
-      - dependency-name: email_address
-        versions: ["0.2.10"]
     groups:
       crates:
         update-types: [minor, patch]
