@@ -429,7 +429,9 @@ async fn cancel_again<C: Send, S: Store<C>, P: Suppliers<C>>(
         Ok(planned) => planned,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    let Some((member, _)) = recipient_as_held(store, suppliers, connection, &standing).await?
+    let Some((member, _)) = recipient_as_held(store, suppliers, connection, &standing)
+        .await?
+        .filter(|(_, invitation)| invitation.is_notified())
     else {
         return Ok(Err(InvitationRefusal::NotFound));
     };

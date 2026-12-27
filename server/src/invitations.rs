@@ -3256,6 +3256,37 @@ mod tests {
         }
 
         #[tokio::test]
+        async fn cancellation_is_not_resent_to_a_member_taken_back_while_the_request_waits() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, invitation) = one_invitation(&pool, &cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            cancel_weekend(&pool, &cookie, weekend).await;
+            let before = mails(&pool).await;
+            let mut taking_back = pool.begin().await.unwrap();
+            sqlx::query("SELECT 1 FROM planning.gatherings WHERE id = $1 FOR UPDATE")
+                .bind(weekend)
+                .execute(&mut *taking_back)
+                .await
+                .unwrap();
+            let resend = tokio::spawn({
+                let pool = pool.clone();
+                let cookie = cookie.clone();
+                async move { resend_cancellation(&pool, &cookie, id).await.0 }
+            });
+            until_requests_wait(&pool, 1).await;
+            sqlx::query("UPDATE participation.invitations SET notified = false, secret_hash = NULL WHERE id = $1")
+                .bind(id)
+                .execute(&mut *taking_back)
+                .await
+                .unwrap();
+            taking_back.commit().await.unwrap();
+            assert_eq!(resend.await.unwrap(), StatusCode::NOT_FOUND);
+            assert_eq!(mails(&pool).await, before);
+        }
+
+        #[tokio::test]
         async fn cancellation_is_not_resent_without_a_notified_invitation_or_a_session() {
             let database = fresh_database().await;
             let pool = database.pool();
