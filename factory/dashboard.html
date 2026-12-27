@@ -329,8 +329,8 @@ function mergeFacts(job) {
   return [
     failed ? `${plural(failed, 'check', 'checks')} failed` : 'CI passed',
     uncounted ? `${plural(uncounted, 'other check', 'other checks')} failed or cancelled` : '',
-    threads || remarks ? '' : 'the review bots left no threads',
-    threads ? `the review bots left ${plural(threads, 'thread', 'threads')}${job.rounds[round - 1]?.remote === 'PASS' ? ', none blocks' : ''}` : '',
+    threads || remarks ? '' : 'the last remote review found no open threads',
+    threads ? `the last remote review found ${plural(threads, 'open thread', 'open threads')}${job.rounds[round - 1]?.remote === 'PASS' ? ', none blocks' : ''}` : '',
     remarks ? `${plural(remarks, 'bot review has', 'bot reviews have')} remarks outside threads` : '',
     coderabbit ? `CodeRabbit ${coderabbit === 'pass' ? 'passed' : coderabbit === 'skipping' ? 'skipped' : coderabbit}` : '',
   ].filter(Boolean).join(', ') + (round === job.round ? '.' : `, all as of round ${round}.`)
@@ -339,7 +339,7 @@ function mergeFacts(job) {
 const expanded = new Set()
 
 function blockingComment(id, { subject, text, where, reply }) {
-  const scenario = text.match(/Scenario:\s*([\s\S]*?)(?=\s*Fix:|$)/)?.[1] || text.split('\n\n')[0]
+  const scenario = text.match(/Scenario:\s*([\s\S]*?)(?=\s*Fix:|$)/)?.[1] || (/^\s*([-*+>|#]|\d+\.|```)/.test(text) ? '' : text.split('\n\n')[0].replace(/\s*Fix:[\s\S]*/, ''))
   return `<li><strong>${inline(subject)}</strong> ${inline(scenario.charAt(0).toUpperCase() + scenario.slice(1))}
     ${reply ? `<p>The builder answered: ${inline(reply)}</p>` : ''}
     <details data-comment="${esc(id)}"><summary data-key="${esc(id)}">Whole comment, <code>${esc(where)}</code></summary>${markdown(text)}</details></li>`
@@ -472,6 +472,7 @@ function verdictWord(first) {
 }
 
 function fileName(f) {
+  if (f.includes('/') && !IN_ROUND.test(f)) return f.replace('.md', '')
   const name = f.replace(/^.*\//, '').replace('.md', '')
   return LABEL[name] || name.replace('review-', '')
 }
@@ -510,7 +511,7 @@ async function refreshDetails(everything = true) {
   if (finished && !everything && opened.path && !opened.failed) return
   if (job) describeJob(job)
   try {
-    const docs = await loadDocs(opened.id, everything ? {} : opened.docs, opened.path)
+    const docs = await loadDocs(opened.id, everything || opened.failed ? {} : opened.docs, opened.path)
     if (details !== opened) return
     opened.docs = docs
     markDetails('')
