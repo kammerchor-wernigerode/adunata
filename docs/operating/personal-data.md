@@ -81,7 +81,7 @@ Comments still go after `comment-days` then.
 
 ### After a return to an older release
 
-A newer release can store data that the older one does not know. If you [return to the older release](installation.md#return-to-an-older-release), it deletes this data together with the member, the gathering or the project that the data belongs to. Two exceptions apply. If the newer release refuses the deletion because of the data, the older one refuses it too. A waiting mail of a kind that the older release does not know stays and is still sent. It does not delete the data when its period ends. The data then stays until the newer release starts again, which deletes it in its next hourly run.
+A newer release can store data that the older one does not know. If you [return to the older release](installation.md#return-to-an-older-release), it deletes this data together with the member, the gathering or the project that the data belongs to. Two exceptions apply. If the newer release refuses the deletion because of the data, the older one refuses it too. A waiting mail of a kind that the older release does not know stays and is still sent. A release that does not know the expiry of a sign-in mail keeps its content [as long as any other mail](configuration.md#failed-deliveries). It does not delete the data when its period ends. The data then stays until the newer release starts again, which deletes it in its next hourly run.
 
 ### Data that a newer release no longer uses
 
