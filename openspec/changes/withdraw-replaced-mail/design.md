@@ -39,7 +39,21 @@ Record: none. The building block Delivery and the section on mail delivery hold 
 
 ### Withdraw everything first, then queue
 
-Each place withdraws for all recipients before it queues the first mail. The transaction sees its own rows, so a withdrawal after the queueing would delete the new mail as well. It happens after the invitations and the line-up are stored, so messages stay last in the order of locks. Queueing afterwards inserts new rows and refers only to members that the use case already holds.
+Each place withdraws for all recipients with an earlier mail before it queues the first mail. The transaction sees its own rows, so a withdrawal after the queueing would delete the new mail as well. It happens after the invitations and the line-up are stored, so messages stay last in the order of locks. Queueing afterwards inserts new rows and refers only to members that the use case already holds.
+
+Record: none. The section on concurrency holds the subject.
+
+### Read the recipients after the withdrawal
+
+The withdrawal can wait for a delivery in flight, and the name or address of a recipient can change meanwhile. The change corrects the waiting mail, which the action then deletes. Each place therefore reads its recipients after the withdrawal and before it queues.
+
+The change of an address can also wait for the action. Its single query with a lock does not see the mail that the action queued meanwhile, so `correct_recipient_in` loads the waiting messages a second time. A shared lock on the member was rejected here, because #477 decides about it for every sender and changes the order of locks. Two actions that follow each other while one change waits can still leave the old address, which section 11 names.
+
+Record: none. The section on concurrency and section 11 hold the subject.
+
+### A first invitation withdraws nothing
+
+`send` in `invitations.rs` withdraws only for invitations whose member was notified before. A new or silent invitation has no earlier mail, and taking a member out withdraws the mails about the invitation already. "Invite" and "Notify" therefore wait for no delivery. A first mail of a project still withdraws, because "Stop asking" leaves a waiting mail in the outbox.
 
 Record: none. The section on concurrency holds the subject.
 
@@ -70,7 +84,8 @@ Record: none, because it is behaviour that the capability `projects` states.
 ### Architecture documentation
 
 - `docs/arc42/08-cross-cutting-concepts.md`, section "Mail delivery": a newer mail withdraws the waiting ones to the same member with the same reference, and why the member belongs to the withdrawal.
-- `docs/arc42/08-cross-cutting-concepts.md`, section "Concurrency": the order of locks of a withdrawal for several members, and that the action waits for a delivery in flight.
+- `docs/arc42/08-cross-cutting-concepts.md`, section "Concurrency": the order of locks of a withdrawal for several members, that the action waits for a delivery in flight and when it reads its recipients.
+- `docs/arc42/11-risks-and-technical-debt.md`: what is left of the risk about a change of the address, and the possible deadlock.
 - `docs/arc42/05-building-block-view.md`, building block Delivery: the interface names the withdrawal for one member.
 
 ADR 0033 stays as it is. Its decision about how long a mail waits does not change. It names the older mail after a newer one as a consequence, and the section on mail delivery states the current behaviour.

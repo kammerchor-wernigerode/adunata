@@ -37,7 +37,7 @@ A newer mail SHALL withdraw no mail that the mail server accepted or that Adunat
 - **THEN** these three mails still wait
 
 ### Requirement: Withdrawal during a delivery
-When the delivery of a mail is in progress, an action that withdraws the mail SHALL wait until that attempt ends. The mail SHALL stay as sent if the mail server accepted it, and SHALL be deleted if it would wait for another attempt.
+When the delivery of a mail is in progress, an action that withdraws the mail SHALL wait until that attempt ends. The mail SHALL stay as sent if the mail server accepted it, and SHALL be deleted if it would wait for another attempt. A change of the name or address of a recipient that is saved while the action waits, or that waits for the action, SHALL reach the newer mail.
 
 #### Scenario: Attempt succeeds
 - **WHEN** an organizer resends an invitation while Adunata delivers the earlier mail about it and the mail server accepts that mail
@@ -46,3 +46,11 @@ When the delivery of a mail is in progress, an action that withdraws the mail SH
 #### Scenario: Attempt fails
 - **WHEN** an organizer resends an invitation while Adunata delivers the earlier mail about it and the attempt fails with the mail still waiting
 - **THEN** the resend ends after the attempt, and the outbox holds only the new mail about that invitation
+
+#### Scenario: Address changes while the action waits
+- **WHEN** a reminder to Anna and Ben waits for a delivery to Anna and an organizer saves a new address for Ben meanwhile
+- **THEN** the reminder to Ben goes to the new address
+
+#### Scenario: Change of the address waits for the action
+- **WHEN** a reminder to Anna and Ben has withdrawn the waiting mail to Anna and still waits for a delivery to Ben, and an organizer saves a new address for Anna
+- **THEN** the save ends after the reminder is stored, and the reminder to Anna goes to the new address
