@@ -40,6 +40,7 @@ export function AccountMenu({ organizer }: AccountMenuProps) {
     return submit(async () => {
       const result: { status: number } = await signOut()
       if (result.status !== 204) return false
+      leavingPage.current = true
       await navigate({ to: '/sign-in' })
       await queryClient.resetQueries({ queryKey: getCurrentSessionQueryKey() })
       queryClient.removeQueries({ type: 'inactive' })
