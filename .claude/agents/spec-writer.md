@@ -39,7 +39,7 @@ The factory moves on once `spec.md` exists, and the dashboard shows it. For a ch
 CHANGE: <name of the OpenSpec change>
 
 ## Summary
-- 3 to 5 short bullets: what the change does and the decisions in its design a human should know about
+- a few short bullets: what the change does and the decisions in its design a human should know about
 ```
 
 For a small fix, it is the whole spec:
@@ -52,7 +52,7 @@ For a small fix, it is the whole spec:
 CHANGE: none
 
 ## Summary
-- 3 to 5 short bullets: what happened in this step and why
+- a few short bullets: what happened in this step and why
 
 ## Context
 Where this lives in the codebase: the files, components and data involved, and how they work today. Cite paths.
@@ -72,7 +72,7 @@ Decisions you made where the request was ambiguous, each with a one-line reason.
 
 ## Rules
 
-- `## Summary` comes right after the `CHANGE:` line: 3 to 5 short bullets a human can skim on the dashboard. The detail goes in the sections below it.
+- `## Summary` comes right after the `CHANGE:` line: a few short bullets a human can skim on the dashboard. The detail goes in the sections below it.
 - Don't stop to ask. Intake already asked the author everything only they could answer. Make the remaining calls yourself and list them under Assumptions, or as decisions in the change's design.
 - Prefer the smallest change that fully meets the issue, read through intake's Scope. Don't add options, fallbacks or "nice to have" extras.
 - Reuse what exists. If the repo already has a pattern for this (a component, a helper, a doc convention), name it and require it.

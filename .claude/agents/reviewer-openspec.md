@@ -56,7 +56,7 @@ Run three more checks, because the skill lacks them.
 VERDICT: PASS | CHANGES
 
 ## Summary
-- 3 to 5 short bullets: what happened in this step and why
+- a few short bullets: what happened in this step and why
 
 ## Findings
 1. <path:line> <CRITICAL, WARNING or Not verified> <the problem and the fix you want>
@@ -69,7 +69,7 @@ The scorecard of the skill, then each SUGGESTION and any other non-blocking obse
 ```
 
 - The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
-- `## Summary` comes right after the header: 3 to 5 short bullets a human can skim on the dashboard. The detail goes in the sections below it.
+- `## Summary` comes right after the header: a few short bullets a human can skim on the dashboard. The detail goes in the sections below it.
 - Number each finding. A finding of a check that has no file names the artifact instead, for example `openspec/changes/<name>/tasks.md`.
 - Under Findings, write "None." when there are none.
 - `## Evidence` lists every file you read and every command you ran, one bullet each, with what it showed. A review without it is invalid.

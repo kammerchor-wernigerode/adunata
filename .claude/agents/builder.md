@@ -129,7 +129,7 @@ STATUS: READY
 # Build: <spec title>
 
 ## Summary
-- 3 to 5 short bullets: what the branch does now and what this round changed
+- a few short bullets: what the branch does now and what this round changed
 
 ## Changes
 The files changed and what each change does.
@@ -146,7 +146,7 @@ The commands you ran and whether each one passed.
 What you did this round. On rounds after the first, list each gate failure, review finding, CI failure or remark of a review bot and what you did about it, or why you didn't change anything.
 ```
 
-`## Summary` is 3 to 5 short bullets a human can skim on the dashboard. The detail goes in the sections below it.
+`## Summary` is a few short bullets a human can skim on the dashboard. The detail goes in the sections below it.
 
 Write `STATUS: BLOCKED` on the first line instead only when something outside the change stops you, such as a failing environment, a protected file or a review that could not run. A spec that contradicts itself, a choice between two readings and a detail the issue leaves open are yours to settle as point 3 says, never a reason to stop. Explain exactly what blocks you under a `## Blocked` heading. Don't paper over a failure to reach READY.
 
