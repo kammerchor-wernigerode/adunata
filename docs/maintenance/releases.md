@@ -58,7 +58,7 @@ A patch release also keeps every setting of the [configuration reference](../ope
 node .github/scripts/release-predecessor.mjs settings 2027.1.1 origin/main
 ```
 
-Every release, also a minor one, keeps the migrations of the highest earlier stable release as they are. This command names those that changed or are missing:
+Every release, also a minor one, keeps the migrations of every earlier stable release as they are. This command names those that changed or are missing:
 
 ```sh
 node .github/scripts/release-predecessor.mjs released 2027.1.1 origin/main

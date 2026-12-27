@@ -149,7 +149,7 @@ The release process SHALL refuse a patch release whose configuration reference l
 - **THEN** its checks fail and name the setting
 
 ### Requirement: Released migrations stay unchanged
-The release process SHALL refuse a release whose commit lacks a migration of the highest earlier stable release or holds it with another content. A minor release SHALL be free to add migrations.
+The release process SHALL refuse a release whose commit lacks a migration of an earlier stable release or holds it with another content. A minor release SHALL be free to add migrations.
 
 #### Scenario: Changed migration
 - **WHEN** a maintainer tags `v2027.2.0` on a commit that changed a migration which `v2027.1.0` holds
@@ -164,7 +164,7 @@ The release process SHALL refuse a release whose commit lacks a migration of the
 - **THEN** the migrations do not stop the release
 
 #### Scenario: Pull request that raises the version
-- **WHEN** a pull request raises the version and changed a migration of the highest earlier stable release
+- **WHEN** a pull request raises the version and changed a migration of an earlier stable release
 - **THEN** its checks fail and name the migration
 
 #### Scenario: No stable release yet
