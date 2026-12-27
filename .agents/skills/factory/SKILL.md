@@ -38,10 +38,11 @@ A job has at most `max_rounds` build rounds (`config.json`). A round is one buil
 ```
 <repo>/factory/config.json                     concurrency, rounds, labels, routing, CI, prices
 <repo>/factory/checks.sh                       the repo's checks; the gate runs it
-<repo>/factory/bin/job                         the only writer of job.json
+<repo>/factory/bin/job                         the only writer of job.json and overview.json
 <repo>/factory/bin/gate                        runs checks.sh in a worktree → round-N/checks.md
 <repo>/factory/bin/route                       risk + surfaces, and the change that spec.md names → the job's agents
-<repo>/factory/jobs/<job-id>/job.json          the job's state; the dashboard reads it
+<repo>/factory/jobs/overview.json              the open jobs and the last five finished ones; the dashboard polls it, and every change of a job writes it
+<repo>/factory/jobs/<job-id>/job.json          the job's state
 <repo>/factory/jobs/<job-id>/issue.md          the issue, quoted as data
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md           points to the OpenSpec change, or the spec of a small fix
@@ -172,7 +173,7 @@ Anything else after `/factory` is the user talking to the factory. Work out what
   EOF
   ```
 
-  It saves `rejection.md`, posts the reason on the issue, removes the factory labels, closes the job's PR if it has one, and moves the job to Done. The issue stays open. To bring it back, delete `factory/jobs/<id>` and add the `factory` label again.
+  It saves `rejection.md`, posts the reason on the issue, removes the factory labels, closes the job's PR if it has one, and moves the job to Done. The issue stays open. To bring it back, delete `factory/jobs/<id>`, run `factory/bin/job overview` so that the dashboard forgets the old job, and add the `factory` label again.
 - **An answer to a `needs-info` question**: post their words on the issue, then `factory/bin/job advance <id> intake` and go to **intake**:
 
   ```bash
