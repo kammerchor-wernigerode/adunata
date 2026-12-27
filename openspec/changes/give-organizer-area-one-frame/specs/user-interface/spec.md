@@ -82,7 +82,7 @@ The main heading SHALL follow the frame and not the session. A page in the narro
 - **THEN** the main heading stands inside the only section of the page
 
 #### Scenario: Error page without navigation
-- **WHEN** a personal link fails to load without a session, or a page of the organizer area fails to load because the session does not load
+- **WHEN** a personal link fails to load without a session, or a page of the organizer area fails to load because the first request for the session fails
 - **THEN** the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", stands inside the only section of the error page
 
 #### Scenario: Error page of a personal link with a session
@@ -128,6 +128,14 @@ A page of the organizer area SHALL get the frame of the organizer area only with
 - **WHEN** someone opens `/members` for the first time while the server does not answer
 - **THEN** the error page stands in the narrow frame in the middle
 
+#### Scenario: Later check of the session fails
+- **WHEN** a signed-in organizer changes to another page of the organizer area and the request that checks the session again fails
+- **THEN** the error page stands in the frame of the organizer area, and its header still shows navigation and account
+
+#### Scenario: Unknown address without an answer
+- **WHEN** someone opens an address that no page has and every request for the session fails
+- **THEN** the page shows "Not Found" in the narrow frame, and the frame stays
+
 #### Scenario: Unknown address
 - **WHEN** someone opens an address that no page has, once with and once without a valid session
 - **THEN** the page shows "Not Found" in the frame of the organizer area with a session and in the narrow frame without one
@@ -156,7 +164,7 @@ The left edge of the content and the top of the main heading SHALL stand at the 
 - **THEN** header, main area and footer of the frame stay the same elements
 
 ### Requirement: Room of the scroll bar
-The page SHALL always keep the room of the scroll bar free, on a short page and while a dialog is open too.
+The page SHALL always keep the room of the scroll bar free, on a short page and while a dialog is open too. An open dialog SHALL dim that room like the page.
 
 #### Scenario: Short and long page
 - **WHEN** an organizer moves from a page shorter than the window to a page taller than it, in a browser whose scroll bar takes room
@@ -165,6 +173,7 @@ The page SHALL always keep the room of the scroll bar free, on a short page and 
 #### Scenario: Open dialog
 - **WHEN** an organizer opens and closes a dialog on a page taller than the window, in the same browser
 - **THEN** the left edge of the header stays at the same place the whole time
+- **AND** while the dialog is open, the room of the scroll bar has the colour of the dimmed page beside it
 
 ### Requirement: Action bar and focus
 A bar that sticks to the bottom of the window SHALL never cover the field that has the focus. In a window lower than 30rem, measured with the text size of the page, the bar SHALL not stick and SHALL stand at the end of its form.

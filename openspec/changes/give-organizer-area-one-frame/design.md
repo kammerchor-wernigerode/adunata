@@ -37,9 +37,9 @@ Rejected: a `route.tsx` in each of the three folders. It moves nothing, but stat
 
 ### Error page and unknown address
 
-`RouteError` reads the context of the frame. In the organizer frame the heading stands above a section in the narrow column, in the narrow frame inside the section. Without a frame around it, which happens when `beforeLoad` of `_organizer` fails, it puts itself into the narrow frame.
+`RouteError` reads the context of the frame. In the organizer frame the heading stands above a section in the narrow column, in the narrow frame inside the section. Without a frame around it, which happens when `beforeLoad` of `_organizer` fails, it picks the frame by `useOrganizer`. The first request for a session that fails leads to the narrow frame. When a later check of a session fails, the cached session still counts, so the organizer frame and its navigation stay.
 
-An unknown address lies below no layout route, and today `RootLayout` gives it the header. A small `defaultNotFoundComponent` keeps the text "Not Found" and picks the frame by `useOrganizer`: nothing while the session is unknown, the organizer frame with a session and the narrow frame without one. #602 replaces the content.
+An unknown address lies below no layout route, and today `RootLayout` gives it the header. A small `defaultNotFoundComponent` keeps the text "Not Found" and picks the frame by `useOrganizer`: nothing while the session is unknown, the organizer frame with a session and the narrow frame without one. `useOrganizer` counts the session as unknown only before its first answer. A header that mounts after a failed request asks once more, and a session that turned unknown again would take the frame away and repeat the request without end. #602 replaces the content.
 
 ### Narrow column as a component
 
@@ -68,7 +68,7 @@ The container `page` stays around the main area inside the frame. It measures th
 
 ### Room of the scroll bar
 
-`html` gets `scrollbar-gutter: stable`. The dialogs of Radix lock the page with `react-remove-scroll`, which adds a right margin to `body` as wide as the scroll bar. With a reserved room that margin moves the page a second time. A rule for `body[data-scroll-locked]`, more specific than the one of the library and with `!important`, sets it to 0 inside `@supports (scrollbar-gutter: stable)`.
+`html` gets `scrollbar-gutter: stable`. The dialogs of Radix lock the page with `react-remove-scroll`, which adds a right margin to `body` as wide as the scroll bar. With a reserved room that margin moves the page a second time. A rule for `body[data-scroll-locked]`, more specific than the one of the library and with `!important`, sets it to 0 inside `@supports (scrollbar-gutter: stable)`. The overlay of a dialog does not cover the reserved room, so `html` takes the dimmed page colour while an overlay is there.
 
 Rejected: `overflow-y: scroll` on `html`. The lock of a dialog sets `overflow` on `body`, which then no longer reaches the window.
 
