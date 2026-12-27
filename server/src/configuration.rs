@@ -1288,7 +1288,14 @@ pub fn mail_address(value: &str) -> Option<lettre::Address> {
 
 fn sender_mailbox(value: &str) -> Option<Mailbox> {
     let mailbox: Mailbox = value.parse().ok()?;
-    (!holds_character_refused_in_mail_address(mailbox.email.as_ref())).then_some(mailbox)
+    let address = mailbox.email.as_ref();
+    (names_address_as_written(value, address) && !holds_character_refused_in_mail_address(address))
+        .then_some(mailbox)
+}
+
+fn names_address_as_written(mailbox: &str, address: &str) -> bool {
+    let mailbox = mailbox.trim();
+    mailbox == address || mailbox.ends_with(&format!("<{address}>"))
 }
 
 pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
@@ -2423,13 +2430,19 @@ mod tests {
         let mut variables = required();
         variables.insert(
             "ADNT_MAIL_SENDER",
-            "Vocal Ensemble <adunata@example.org>".to_owned(),
+            " Vocal Ensemble <adunata@example.org> ".to_owned(),
         );
         let sender = load(&variables).unwrap().mail_sender;
         assert_eq!(sender.name.as_deref(), Some("Vocal Ensemble"));
         for refused in [
             "Adunata <adunata@exam\u{ad}ple.org>",
             "Adunata <„adunata@example.org>",
+            "Adunata <adunata@\texample.org>",
+            "Adunata <adunata@ example.org>",
+            "Adunata <adunata@example. org>",
+            "Adunata < adunata@example.org>",
+            "adunata@ example.org",
+            "\"adunata@example.org\" <adunata@ example.org>",
         ] {
             variables.insert("ADNT_MAIL_SENDER", refused.to_owned());
             assert!(
