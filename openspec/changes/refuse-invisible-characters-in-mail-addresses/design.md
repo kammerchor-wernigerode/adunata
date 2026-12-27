@@ -76,6 +76,8 @@ A file in `client/src/lib/` exports `holdsInvisibleCharacter`, which tests again
 
 It also takes over `trimmed` from `ProjectForm.tsx`, which trims by `White_Space` as the server does. `String.prototype.trim` also drops U+FEFF, which the server does not, so the member form and the sign-in page use `trimmed` before the check. The settings form keeps `trim`, because it sends the trimmed value. An address with U+FEFF at its end is therefore saved without it.
 
+The fields keep `type="email"`. Chromium maps the domain of such a field as delivery does and drops characters such as U+200B from it before the page reads the value. The form then sends the address that works, so nobody waits for a mail in vain. Chromium keeps an invisible character before the at sign, and the form refuses it.
+
 The member form reports `{ field: 'mail', code: 'invalid' }` through its function `report`, together with the error of an inactive organizer. Other mistakes in the address still get the answer of the server.
 
 Record: none, because the section on validation already says that the client checks first.

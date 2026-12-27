@@ -37,10 +37,10 @@ Adunata SHALL refuse a mail address of a member that holds an invisible characte
 - **THEN** Adunata answers with status 422 and the code `invalid` at the field `mail`
 
 ### Requirement: Check of the mail address in the form of a member
-The form of a member SHALL refuse a mail address with an invisible character before it sends anything. The field SHALL then show the message for an incomplete mail address, have `aria-invalid="true"` and have the focus. White space at both ends SHALL not count.
+The form of a member SHALL refuse a mail address with an invisible character before it sends anything. The field SHALL then show the message for an incomplete mail address, have `aria-invalid="true"` and have the focus. White space at both ends SHALL not count. A browser may drop an invisible character from the domain before the page reads the field. The form then SHALL check and send the address without it.
 
 #### Scenario: Pasted zero width space
-- **WHEN** an organizer enters `ada@example.org` followed by U+200B in the form of a new or an existing member and presses "Save", in German "Speichern"
+- **WHEN** an organizer enters `ada`, U+200B and `@example.org` in the form of a new or an existing member and presses "Save", in German "Speichern"
 - **THEN** no request to save goes out, the field "Mail address" has the focus and `aria-invalid="true"` and shows "This mail address is incomplete. Enter an address such as name@example.org.", in German "Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein."
 
 #### Scenario: Corrected address

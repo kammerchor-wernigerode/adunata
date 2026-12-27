@@ -13,8 +13,12 @@ The subcommand that makes a member an organizer SHALL refuse a mail address that
 The request for a sign-in link SHALL check the address before it sends anything. It SHALL refuse an empty field, an address without text on both sides of an at sign and an address with an invisible character, as the capability member-roster defines it. White space at both ends SHALL not count. The error SHALL stand at the field, which SHALL have `aria-invalid="true"` and the focus. The next change of the field SHALL remove the error.
 
 #### Scenario: Invisible character
-- **WHEN** someone enters `ada@example.org` followed by U+200B on the sign-in page and presses "Send sign-in link", in German "Anmeldelink senden"
+- **WHEN** someone enters `ada`, U+200B and `@example.org` on the sign-in page and presses "Send sign-in link", in German "Anmeldelink senden"
 - **THEN** no request goes out and the field has the focus and shows "This mail address is incomplete. Enter an address such as name@example.org.", in German "Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein."
+
+#### Scenario: Browser drops the character
+- **WHEN** someone enters `ada@example.org` followed by U+200B and the browser drops U+200B from the domain before the page reads the field
+- **THEN** the request goes out with `ada@example.org`
 
 #### Scenario: Incomplete address
 - **WHEN** someone enters `ada` and presses "Send sign-in link"

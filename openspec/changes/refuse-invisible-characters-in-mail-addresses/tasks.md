@@ -23,7 +23,7 @@
 
 - [x] 4.1 Add `holdsInvisibleCharacter` to `client/src/lib/`, move `trimmed` there from `ProjectForm.tsx` and use it in both places. Verify with a unit test of the same characters as in task 1.1
 - [x] 4.2 Refuse an invisible character in the mail address in `MemberForm.tsx` before the request and verify with tests in `members.integration.test.tsx` for the scenarios of "Check of the mail address in the form of a member"
-- [x] 4.3 Refuse it for `contactMail` in `settingValues.ts` and verify with cases in `settingValues.test.ts` for U+200B in the domain and at the end
+- [x] 4.3 Refuse it for `contactMail` in `settingValues.ts` and verify with cases in `settingValues.test.ts` for an invisible character in the domain, before the at sign and at the end
 - [x] 4.4 Check the address in `RequestSignIn.tsx` as design.md describes and verify with tests in `sign-in.integration.test.tsx` for the scenarios of "Check of the address in the request for a sign-in link". The existing tests of the page still pass
 
 ## 5. Dependency

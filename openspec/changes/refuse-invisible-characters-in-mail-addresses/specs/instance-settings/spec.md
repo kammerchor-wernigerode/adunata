@@ -14,14 +14,14 @@ Adunata SHALL refuse a contact mail address for the database that holds an invis
 - **THEN** the command exits with 2 and the database is unchanged
 
 ### Requirement: Contact mail address checked for invisible characters in the client
-The form of the contact mail address SHALL refuse an address with an invisible character before it sends anything, once it has dropped white space and U+FEFF at both ends. It SHALL show the message for an invalid contact mail address at the field and put the focus there.
+The form of the contact mail address SHALL refuse an address with an invisible character before it sends anything, once it has dropped white space and U+FEFF at both ends. It SHALL show the message for an invalid contact mail address at the field and put the focus there. A browser may drop an invisible character from the domain before the page reads the field. The form then SHALL check and send the address without it.
 
 #### Scenario: Invisible character in the domain
-- **WHEN** an organizer enters `orga@exam`, U+200B and `ple.org` and presses "Save", in German "Speichern"
+- **WHEN** an organizer enters `orga@exam`, U+202E and `ple.org` and presses "Save", in German "Speichern"
 - **THEN** no request to save goes out, and the field has the focus and shows "Enter an address such as orga@example.org, without umlauts or accents before the at sign."
 
-#### Scenario: Invisible character at the end
-- **WHEN** an organizer enters `orga@example.org` followed by U+200B and presses "Save"
+#### Scenario: Invisible character before the at sign
+- **WHEN** an organizer enters `orga`, U+200B and `@example.org` and presses "Save"
 - **THEN** no request to save goes out and the field shows the same message
 
 ### Requirement: Stored contact mail address with an invisible character
