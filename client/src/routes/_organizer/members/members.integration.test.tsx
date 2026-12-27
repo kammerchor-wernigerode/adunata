@@ -818,9 +818,10 @@ describe('organizer role in the member form', () => {
   })
 
   it.each([
-    ['a new', '/members/new', 'POST /api/members'],
-    ['an existing', '/members/2', 'PUT /api/members/2'],
-  ])('keeps an address with an invisible character of %s member from the server until it is corrected', async (_, address, expectedRequest) => {
+    ['an invisible character', 'a new', 'ada\u200b@example.org', '/members/new', 'POST /api/members'],
+    ['an invisible character', 'an existing', 'ada\u200b@example.org', '/members/2', 'PUT /api/members/2'],
+    ['a typographic quote', 'a new', '„ada@example.org', '/members/new', 'POST /api/members'],
+  ])('keeps an address with %s of %s member from the server until it is corrected', async (_, __, refused, address, expectedRequest) => {
     signedIn()
     const { requests, changes } = recordingSaves()
     server.use(
@@ -832,7 +833,7 @@ describe('organizer role in the member form', () => {
     )
     renderApp(address)
     const mail = await screen.findByLabelText('Mail address')
-    fireEvent.change(mail, { target: { value: 'ada\u200b@example.org' } })
+    fireEvent.change(mail, { target: { value: refused } })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(document.activeElement).toBe(mail))
     expect(mail.getAttribute('aria-invalid')).toBe('true')

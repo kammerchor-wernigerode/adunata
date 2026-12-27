@@ -14,7 +14,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
-import { holdsInvisibleCharacter, trimmed } from '@/lib/invisibleCharacter'
+import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
 import { finished } from '@/lib/succeeded'
 import { DeleteMember } from './DeleteMember'
 import { memberErrorMessage } from './memberErrorMessage'
@@ -31,7 +31,7 @@ function changesWithMember({ queryKey }: Query) {
 
 function problemsOf(values: MemberValues): ServerFieldError[] {
   const problems: ServerFieldError[] = []
-  if (holdsInvisibleCharacter(trimmed(values.mail))) problems.push({ field: 'mail', code: 'invalid' })
+  if (holdsCharacterRefusedInMailAddress(trimmed(values.mail))) problems.push({ field: 'mail', code: 'invalid' })
   if (values.organizer && !values.active) problems.push({ field: 'organizer', code: 'invalid' })
   return problems
 }

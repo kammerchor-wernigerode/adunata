@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { holdsInvisibleCharacter, trimmed } from './invisibleCharacter'
+import { holdsCharacterRefusedInMailAddress, holdsInvisibleCharacter, trimmed } from './invisibleCharacter'
 
 function codePoint(character: string) {
   return `U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`
@@ -18,6 +18,16 @@ describe('invisible characters as the server counts them', () => {
 
   it.each(['\u200bada@example.org', 'ada\u200b@example.org', 'ada@exam\u200bple.org', 'ada@example.org\u200b'])('finds a zero width space at every position of an address', (address) => {
     expect(holdsInvisibleCharacter(address)).toBe(true)
+  })
+})
+
+describe('characters that a mail address refuses as on the server', () => {
+  it.each(['„ada@example.org', '…ada@example.org', 'ada”@example.org', 'ada\u200b@example.org'])('refuses %s', (address) => {
+    expect(holdsCharacterRefusedInMailAddress(address)).toBe(true)
+  })
+
+  it.each(['ädä@example.org', 'नीता@example.org', 'ada@☕.example'])('takes %s', (address) => {
+    expect(holdsCharacterRefusedInMailAddress(address)).toBe(false)
   })
 })
 
