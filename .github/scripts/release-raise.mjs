@@ -37,6 +37,10 @@ function run(command, parameters, { folder = "", stdio = "inherit" } = {}) {
   return stdout;
 }
 
+function passes(command, ...parameters) {
+  return spawnSync(command, parameters, { cwd: root, stdio: "inherit" }).status === 0;
+}
+
 function requireCleanTreeAndTools() {
   const changes = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
   if (changes !== "") throw new Error(`Commit or remove these changes first:\n${changes}`);
@@ -62,13 +66,13 @@ function raise(argument) {
   const next = raised(version, argument, new Date().getUTCFullYear());
   console.log(`Raising the version from ${version} to ${next}.`);
   run("git", ["fetch", "--tags", "origin"]);
-  run(process.execPath, [".github/scripts/release-predecessor.mjs", "all", next, "HEAD"]);
+  if (!passes(process.execPath, ".github/scripts/release-predecessor.mjs", "all", next, "HEAD")) return false;
   try {
     writeVersion(next);
   } catch (error) {
     throw new Error(`${error.message}\nTake the edits back with:\ngit restore :/ && git clean -d --force -- :/client/src/api/generated`);
   }
-  run("python3", ["dev/next_schema.py"]);
+  return passes("python3", "dev/next_schema.py");
 }
 
 if (realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
@@ -78,7 +82,7 @@ if (realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1
     process.exitCode = 2;
   } else {
     try {
-      raise(argument);
+      process.exitCode = raise(argument) ? 0 : 1;
     } catch (error) {
       console.error(error.message);
       process.exitCode = 1;
