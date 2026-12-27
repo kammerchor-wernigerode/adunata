@@ -87,7 +87,7 @@ function settingsAt(reference, side) {
   );
 }
 
-function warnOnce(message) {
+function warn(message) {
   console.log(`::warning title=Setting of a patch release::${message.replaceAll("%", "%25")}`);
 }
 
@@ -130,7 +130,7 @@ function problemOfSettings(version, commit) {
   }
   const earlier = stableBefore(version, `v${core[0]}.${core[1]}.*`);
   const newest = highestStable(earlier);
-  const refusals = [...new Set(earlier.flatMap((release) => refusalsAgainst(`v${release}`, after, release === newest ? warnOnce : () => {})))];
+  const refusals = [...new Set(earlier.flatMap((release) => refusalsAgainst(`v${release}`, after, release === newest ? warn : () => {})))];
   if (refusals.length === 0) return undefined;
   return `${version} is a patch release, but its settings differ from those of an earlier release of its minor version:\n${refusals.join("\n")}\nThe next release has to be a minor release. If one of these tags was refused and has no public release, delete it.`;
 }

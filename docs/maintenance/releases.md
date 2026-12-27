@@ -52,7 +52,7 @@ git fetch --tags origin main
 node .github/scripts/release-predecessor.mjs migrations 2027.1.1 origin/main
 ```
 
-A patch release also keeps every setting of the [configuration reference](../operating/configuration.md#settings) with its variable and default, makes none required that was optional and adds no required one. It is compared with every earlier stable release of its minor version, so a refused tag that stays hides nothing. A minor release has to hold a table of settings that this comparison can read. A new setting that is required only together with another one, or a reworded condition passes with a warning on the run, so check that no instance has to set it now. This command names what stands against a patch release:
+A patch release also keeps every setting of the [configuration reference](../operating/configuration.md#settings) with its variable and default, makes none required that was optional and adds no required one. It is compared with every earlier stable release of its minor version, so a refused tag that stays hides no refusal. It can hide a warning, because warnings come from the comparison with the newest earlier tag alone. Delete a refused tag for that reason too. A minor release has to hold a table of settings that this comparison can read. A new setting that is required only together with another one, or a reworded condition passes with a warning on the run, so check that no instance has to set it now. This command names what stands against a patch release:
 
 ```sh
 node .github/scripts/release-predecessor.mjs settings 2027.1.1 origin/main
