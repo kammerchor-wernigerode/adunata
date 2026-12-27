@@ -2,6 +2,10 @@ import { execFileSync } from "node:child_process";
 import { compare, highestStable, parse } from "./semver.mjs";
 
 const RECORD = "nix/previous-release.json";
+const REFERENCE = "docs/operating/configuration.md";
+const COLUMNS = ["Table", "Key", "Variable", "Required", "Default"];
+
+class Refusal extends Error {}
 
 function git(...parameters) {
   return execFileSync("git", parameters, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -52,6 +56,70 @@ function problemOfReleasedMigrations(version, commit) {
   return `${version} changes or lacks migrations that v${newest} holds:\n${changed}\nA released migration stays as it is in every later release.`;
 }
 
+function cellsOf(line) {
+  return line.split(/(?<!\\)\|/).slice(1).map((cell) => cell.trim());
+}
+
+function settingsAt(reference, side) {
+  const content = git("ls-tree", reference, "--", REFERENCE) === "" ? "" : git("show", `${reference}:${REFERENCE}`);
+  const [, section = ""] = content.split(/^## Settings[ \t]*\r?$/m);
+  const [header = "", , ...rows] = section.split(/^## /m)[0].split(/\r?\n/).filter((line) => line.startsWith("|"));
+  const names = cellsOf(header);
+  const missing = COLUMNS.filter((column) => !names.includes(column));
+  if (rows.length === 0) throw new Refusal(`${REFERENCE} of ${side} holds no row of settings under "## Settings".`);
+  if (missing.length > 0) throw new Refusal(`The table of settings in ${REFERENCE} of ${side} lacks the column ${missing.join(", ")}.`);
+  return new Map(
+    rows.map((row) => {
+      const cells = cellsOf(row);
+      const setting = Object.fromEntries(COLUMNS.map((column) => [column, cells[names.indexOf(column)].replaceAll("`", "")]));
+      return [`${setting.Table}.${setting.Key}`, setting];
+    }),
+  );
+}
+
+function warn(message) {
+  console.log(`::warning title=Setting of a patch release::${message.replaceAll("%", "%25")}`);
+}
+
+function refusalsOfSetting(name, before, after, earlier) {
+  if (after === undefined) return [`${name} of ${earlier} is missing.`];
+  const refusals = ["Variable", "Default"]
+    .filter((column) => before[column] !== after[column])
+    .map((column) => `${name} has the ${column.toLowerCase()} "${after[column]}", but "${before[column]}" in ${earlier}.`);
+  const noLongerOptional = before.Required === "no" && after.Required !== "no";
+  const nowAlwaysRequired = before.Required !== "yes" && after.Required === "yes";
+  if (noLongerOptional || nowAlwaysRequired) {
+    refusals.push(`${name} is required "${after.Required}", but "${before.Required}" in ${earlier}.`);
+  } else if (before.Required !== after.Required && !["yes", "no"].includes(after.Required)) {
+    warn(`${name} has another condition than in ${earlier}, so check that no instance has to set it now.`);
+  }
+  return refusals;
+}
+
+function refusalsOfNewSetting(name, { Required }) {
+  if (Required === "yes") return [`${name} is new and required.`];
+  if (Required !== "no") warn(`${name} is new and required ${Required}, so check that no instance has to set it now.`);
+  return [];
+}
+
+function problemOfSettings(version, commit) {
+  const { core } = parse(version);
+  if (core[2] === 0n) return undefined;
+  const first = `v${core[0]}.${core[1]}.0`;
+  if (commitOf(first) === undefined) {
+    return `${version} is a patch release, but the tag ${first} of the first release of its minor version does not exist.`;
+  }
+  const earlier = `v${newestStableBefore(version, `v${core[0]}.${core[1]}.*`)}`;
+  const after = settingsAt(commit, commit);
+  const before = settingsAt(earlier, earlier);
+  const refusals = [
+    ...[...before].flatMap(([name, setting]) => refusalsOfSetting(name, setting, after.get(name), earlier)),
+    ...[...after].filter(([name]) => !before.has(name)).flatMap(([name, setting]) => refusalsOfNewSetting(name, setting)),
+  ];
+  if (refusals.length === 0) return undefined;
+  return `${version} is a patch release, but its settings differ from those of ${earlier}:\n${refusals.join("\n")}\nThe next release has to be a minor release.`;
+}
+
 function recordIn(commit) {
   if (git("ls-tree", commit, "--", RECORD) === "") return undefined;
   return JSON.parse(git("show", `${commit}:${RECORD}`));
@@ -74,14 +142,15 @@ function problemOfRaise(base, commit) {
   return (
     problemOfMigrations(version, commit) ??
     problemOfReleasedMigrations(version, commit) ??
+    problemOfSettings(version, commit) ??
     problemOfTests(version, commit)
   );
 }
 
-const problems = { migrations: problemOfMigrations, released: problemOfReleasedMigrations, tests: problemOfTests, raise: problemOfRaise };
+const problems = { migrations: problemOfMigrations, released: problemOfReleasedMigrations, settings: problemOfSettings, tests: problemOfTests, raise: problemOfRaise };
 const [command, reference, commit, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(problems, command ?? "") || commit === undefined || rest.length > 0) {
-  console.error("Usage: release-predecessor.mjs migrations|released|tests <version that the commit becomes> <commit> | release-predecessor.mjs raise <base> <commit>");
+  console.error("Usage: release-predecessor.mjs migrations|released|settings|tests <version that the commit becomes> <commit> | release-predecessor.mjs raise <base> <commit>");
   process.exit(2);
 }
 try {
@@ -92,5 +161,5 @@ try {
   }
 } catch (error) {
   console.error(error.message);
-  process.exitCode = 2;
+  process.exitCode = error instanceof Refusal ? 1 : 2;
 }

@@ -53,6 +53,11 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           COMMIT: ${{ steps.main.outputs.commit }}
         run: node .github/scripts/release-predecessor.mjs migrations "$VERSION" "$COMMIT"
+      - name: Check that patch release keeps settings
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.main.outputs.commit }}
+        run: node .github/scripts/release-predecessor.mjs settings "$VERSION" "$COMMIT"
       - name: Check that released migrations are unchanged
         env:
           VERSION: ${{ steps.version.outputs.version }}

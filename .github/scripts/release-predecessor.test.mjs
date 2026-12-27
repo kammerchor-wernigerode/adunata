@@ -35,8 +35,8 @@ function repository(t) {
       return git("rev-parse", "HEAD");
     },
     run(...parameters) {
-      const { status, stderr } = spawnSync(process.execPath, [script, ...parameters], { cwd: root, env, encoding: "utf8" });
-      return { status, message: stderr };
+      const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...parameters], { cwd: root, env, encoding: "utf8" });
+      return { status, message: stderr, ...(stdout === "" ? {} : { warnings: stdout }) };
     },
   };
 }
@@ -143,9 +143,119 @@ test("a pull request that raises the version is refused before the release would
 
 test("a commit that does not exist is no passed check", (t) => {
   const { run } = withFirstRelease(t);
-  for (const command of ["migrations", "released", "tests", "raise"]) {
+  for (const command of ["migrations", "released", "settings", "tests", "raise"]) {
     assert.equal(run(command, "2.1.1", "missing").status, 2, command);
   }
+});
+
+const columns = ["Table", "Key", "Variable", "Required", "Default", "Meaning"];
+
+function reference(settings, names = columns) {
+  const row = (cells) => `|${cells.join("|")}|`;
+  const rows = settings.map((setting) => {
+    const [table, key] = setting.name.split(".");
+    const cells = {
+      Table: `\`${table}\``,
+      Key: `\`${key}\``,
+      Variable: `\`${setting.variable ?? `ADNT_${table}_${key}`.toUpperCase()}\``,
+      Required: setting.required ?? "no",
+      Default: setting.default ?? "",
+      Meaning: setting.meaning ?? "Meaning.",
+    };
+    return row(names.map((name) => cells[name]));
+  });
+  const table = [row(names), row(names.map(() => "-")), ...rows].join("\n");
+  return { "docs/operating/configuration.md": `# Configuration\n\n## Settings\n\n${table}\n\n## Secrets\n\n|Variable|Meaning|\n|-|-|\n|\`SSL_CERT_FILE\`|File.|\n` };
+}
+
+const host = { name: "smtp.host", required: "yes" };
+const port = { name: "smtp.port", default: "`587`" };
+const sender = { name: "mail.sender", required: "with the mail address" };
+
+function withSettings(t, settings = [host, port, sender]) {
+  const project = repository(t);
+  project.commit(reference(settings));
+  project.git("tag", "v2.1.0");
+  return {
+    ...project,
+    check(after, names) {
+      project.commit(reference(after, names));
+      return project.run("settings", "2.1.1", "HEAD");
+    },
+  };
+}
+
+test("a patch release that removes or changes a setting is refused by name", (t) => {
+  for (const [changed, expected] of [
+    [[host, sender], /smtp\.port of v2\.1\.0 is missing/],
+    [[host, { ...port, name: "mail.port" }, sender], /smtp\.port of v2\.1\.0 is missing/],
+    [[host, { ...port, name: "smtp.submission-port" }, sender], /smtp\.port of v2\.1\.0 is missing/],
+    [[host, { ...port, variable: "ADNT_PORT" }, sender], /smtp\.port has the variable "ADNT_PORT", but "ADNT_SMTP_PORT"/],
+    [[host, { ...port, default: "`25`" }, sender], /smtp\.port has the default "25", but "587"/],
+    [[host, { ...port, required: "yes" }, sender], /smtp\.port is required "yes", but "no"/],
+    [[host, { ...port, required: "with the host" }, sender], /smtp\.port is required "with the host", but "no"/],
+    [[host, port, { ...sender, required: "yes" }], /mail\.sender is required "yes", but "with the mail address"/],
+    [[host, port, sender, { name: "http.public-url", required: "yes" }], /http\.public-url is new and required/],
+  ]) {
+    const { status, message } = withSettings(t).check(changed);
+    assert.equal(status, 1, message);
+    assert.match(message, expected);
+    assert.match(message, /has to be a minor release/);
+  }
+});
+
+test("a patch release may add, loosen and reword settings", (t) => {
+  for (const changed of [
+    [host, port, sender, { name: "smtp.username" }],
+    [{ ...host, required: "no" }, port, { ...sender, required: "no" }],
+    [{ ...host, meaning: "Another meaning with a \\| pipe and a | pipe." }, port, sender],
+  ]) {
+    assert.deepEqual(withSettings(t).check(changed), { status: 0, message: "" });
+  }
+});
+
+test("a new or reworded condition passes with a warning that names the setting", (t) => {
+  for (const [changed, name] of [
+    [[host, port, sender, { name: "smtp.username", required: "with a password" }], /^::warning .*smtp\.username/],
+    [[host, port, { ...sender, required: "with the host" }], /^::warning .*mail\.sender/],
+  ]) {
+    const { status, warnings } = withSettings(t).check(changed);
+    assert.equal(status, 0);
+    assert.match(warnings, name);
+  }
+});
+
+test("a setting of an earlier patch release stays", (t) => {
+  const { git, commit, run } = withSettings(t);
+  commit(reference([host, port, sender, { name: "smtp.username" }]));
+  git("tag", "v2.1.1");
+  commit(reference([host, port, sender]));
+  assert.match(run("settings", "2.1.2", "HEAD").message, /smtp\.username of v2\.1\.1 is missing/);
+});
+
+test("a side without a table of settings is refused", (t) => {
+  const empty = withSettings(t).check([]);
+  assert.equal(empty.status, 1);
+  assert.match(empty.message, /holds no row of settings/);
+
+  const narrow = withSettings(t).check([host], columns.filter((column) => column !== "Default"));
+  assert.equal(narrow.status, 1);
+  assert.match(narrow.message, /lacks the column Default/);
+
+  const { git, commit, run } = repository(t);
+  commit({});
+  git("tag", "v2.1.0");
+  commit(reference([host]));
+  assert.match(run("settings", "2.1.1", "HEAD").message, /of v2\.1\.0 holds no row/);
+});
+
+test("settings stop no minor release, but a patch release needs its first release", (t) => {
+  const { commit, run } = withSettings(t);
+  commit(reference([host]));
+  assert.deepEqual(run("settings", "2.2.0", "HEAD"), { status: 0, message: "" });
+  const { status, message } = run("settings", "2.2.1", "HEAD");
+  assert.equal(status, 1);
+  assert.match(message, /v2\.2\.0/);
 });
 
 test("a release that changes or lacks a released migration is refused by name", (t) => {
