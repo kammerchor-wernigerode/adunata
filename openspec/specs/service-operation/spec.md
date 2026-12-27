@@ -41,7 +41,7 @@ Adunata SHALL serve the browser client and its API from one process on one port.
 - **THEN** the same process answers the request
 
 ### Requirement: Database migration on start
-Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL apply all pending migrations of a start together or none of them. It SHALL refuse to start if a migration fails or if the database schema is newer than it supports. If the database does not confirm the commit of the migrations, it SHALL refuse to start with a message that leaves the outcome open. Only the command `serve` SHALL apply migrations.
+Adunata SHALL bring the database schema to the version it expects before it accepts requests. It SHALL apply all pending migrations of a start together or none of them. It SHALL refuse to start if a migration fails. If the database does not confirm the commit of the migrations, it SHALL refuse to start with a message that leaves the outcome open. Only the command `serve` SHALL apply migrations.
 
 #### Scenario: Start against an empty database
 - **WHEN** Adunata starts against an empty PostgreSQL database
@@ -50,10 +50,6 @@ Adunata SHALL bring the database schema to the version it expects before it acce
 #### Scenario: Start after an update
 - **WHEN** an operator starts a newer release against the database of an older release
 - **THEN** Adunata applies the pending migrations and then accepts requests
-
-#### Scenario: Start after a downgrade
-- **WHEN** an operator starts an older release against a database migrated by a newer release
-- **THEN** Adunata exits with status 65 and a message that names both schema versions and leaves the database unchanged
 
 #### Scenario: Later migration of an update fails
 - **WHEN** a start has two pending migrations, the first succeeds and the second fails
@@ -87,9 +83,29 @@ Adunata SHALL bring the database schema to the version it expects before it acce
 - **WHEN** two instances of the same release start at the same time against a database with pending migrations
 - **THEN** each migration is applied once and both instances start
 
+### Requirement: Start on the schema of a newer release
+Adunata SHALL start on a schema that a newer release migrated as long as its newest migration is not below the oldest schema version that the database holds, and SHALL then ignore the applied migrations that it does not know. It SHALL refuse to start if its newest migration is below that version. An unfinished migration SHALL stop the start even if the release does not know it.
+
+#### Scenario: Start after a downgrade
+- **WHEN** a newer release has applied migrations that leave the oldest schema version as it was, and an operator starts the older release that ran before
+- **THEN** Adunata accepts requests and leaves the schema and the history of applied migrations unchanged
+- **AND** the log holds one warning that names the newest applied version and the newest version that the release supports
+
+#### Scenario: Start after a downgrade below the oldest schema version
+- **WHEN** a newer release has applied a migration that raised the oldest schema version above the newest migration of an older release, and an operator starts that older release
+- **THEN** Adunata exits with status 65 and a message that names the oldest schema version and the newest version that the release supports, and leaves the database unchanged
+
+#### Scenario: Newer release again after a downgrade
+- **WHEN** an older release has run on the schema of a newer release and an operator starts the newer release again
+- **THEN** the newer release applies no migration a second time and accepts requests
+
 #### Scenario: Older release waits for a newer one
-- **WHEN** an older release starts while a newer one applies its migrations, and these succeed
-- **THEN** the older release exits with status 65 and a message that names both schema versions
+- **WHEN** an older release starts while a newer one applies its migrations, and these succeed and leave the oldest schema version as it was
+- **THEN** the older release starts once the newer one has finished its migrations
+
+#### Scenario: Older release waits for a newer one that ends its support
+- **WHEN** an older release starts while a newer one applies its migrations, and these succeed and raise the oldest schema version above the newest migration of the older release
+- **THEN** the older release exits with status 65 and the message for a downgrade below the oldest schema version
 
 ### Requirement: Health reporting
 Adunata SHALL report on a health endpoint whether it is ready to serve requests. The response SHALL contain no personal data and no configuration values.
@@ -180,9 +196,17 @@ The commands `serve` and `grant-organizer` SHALL exit with 78 when the configura
 - **WHEN** an operator runs `adunata` with an unknown command
 - **THEN** it exits with status 2
 
-#### Scenario: Applied migration changed or missing
-- **WHEN** Adunata starts against a database that holds an applied migration which the build does not have or has with other content
+#### Scenario: Applied migration changed
+- **WHEN** Adunata starts against a database that holds an applied migration which the build has with other content
 - **THEN** it exits with status 65
+
+#### Scenario: Applied migration unknown to the build
+- **WHEN** Adunata starts against a database that holds an applied migration which the build does not have, and the newest migration of the build is not below the oldest schema version
+- **THEN** Adunata accepts requests
+
+#### Scenario: Unfinished migration unknown to the build
+- **WHEN** Adunata starts against a database whose history marks a migration as unfinished which the build does not have
+- **THEN** it exits with status 65 and leaves the database unchanged
 
 #### Scenario: Migration fails on the data
 - **WHEN** a pending migration fails because the data or the schema in the database violates one of its statements
@@ -483,7 +507,7 @@ When an action that creates, changes, cancels or deletes a gathering or that cre
 - **THEN** the answer has status 500 and holds only an identifier, and the log holds one entry with the same identifier
 
 ### Requirement: Schema check of other commands
-A command other than `serve` that uses the database, such as `grant-organizer`, SHALL never change the schema. Before it reads or changes any other data, it SHALL check that the schema matches its release. If it does not match, the command SHALL change nothing and exit with status 65, and the log SHALL name the cause.
+A command other than `serve` that uses the database, such as `grant-organizer`, SHALL never change the schema. Before it reads or changes any other data, it SHALL check that the database holds every migration of its release with the same content and that the newest migration of its release is not below the oldest schema version that the database holds. If the check fails, the command SHALL change nothing and exit with status 65, and the log SHALL name the cause.
 
 #### Scenario: Database behind the release
 - **WHEN** an operator runs `grant-organizer` against a database that lacks migrations of this release
@@ -493,17 +517,24 @@ A command other than `serve` that uses the database, such as `grant-organizer`, 
 - **WHEN** an operator runs `grant-organizer` against an empty database
 - **THEN** it exits with status 65 with the message for a database behind the release, which names version 0 for the database, and the database stays empty
 
-#### Scenario: Database ahead of the release
-- **WHEN** an operator runs `grant-organizer` against a database that a newer release migrated
+#### Scenario: Database no longer supports the release
+- **WHEN** an operator runs `grant-organizer` against a database whose oldest schema version is above the newest migration of this release
 - **THEN** it exits with status 65 and the same message as `serve`, and schema, members and roles stay unchanged
 
 #### Scenario: Applied migration with other content
-- **WHEN** an operator runs `grant-organizer` against a database that holds an applied migration which the release does not have or has with other content
+- **WHEN** an operator runs `grant-organizer` against a database that holds an applied migration which the release has with other content
 - **THEN** it exits with status 65, and schema, members and roles stay unchanged
 
 #### Scenario: Database matches the release
 - **WHEN** an operator runs `grant-organizer` against a database that the server of the same release has migrated
 - **THEN** the member is an active organizer and the command exits with status 0
+
+### Requirement: Other commands on the schema of a newer release
+Applied migrations that its release does not know SHALL NOT stop a command other than `serve` that uses the database, such as `grant-organizer`, as long as the check in "Schema check of other commands" passes.
+
+#### Scenario: Database ahead of the release
+- **WHEN** an operator runs `grant-organizer` against a database that a newer release migrated and whose oldest schema version is not above the newest migration of this release
+- **THEN** the member is an active organizer, the command exits with status 0 and the schema stays unchanged
 
 ### Requirement: Settings of the NixOS module
 The NixOS module SHALL have an option for each setting in the table of settings of the configuration reference. The plain passwords of the database and the mail server and the two settings of mail confinement SHALL be the only exceptions. An optional setting whose option is unset SHALL stay out of the environment of the service, unless the option has a default.
@@ -639,7 +670,7 @@ The operating documentation SHALL describe for each supported installation metho
 
 #### Scenario: Release for a restore
 - **WHEN** an operator reads the restore in the guide
-- **THEN** it says that the release must be the one that wrote the backup or a newer one and that an older release exits with status 65 if the backup holds a migration that it does not know
+- **THEN** it says that the release must be the one that wrote the backup or a newer one and that an older release exits with status 65 if its newest migration is below the oldest schema version in the backup
 
 ### Requirement: Waiting mail after a restore
 Adunata SHALL send mail that waited in the outbox at the time of the backup after a restore, even when it had sent that mail after the backup. The operating documentation SHALL say so.
@@ -665,7 +696,8 @@ The operating documentation SHALL describe an update that needs no backup. It SH
 
 #### Scenario: Older release after an update
 - **WHEN** an operator reads in that section how to go back to an older release after an update that applied migrations
-- **THEN** it says that the older release does not start on the migrated database and links to the restore for an operator who has a backup
+- **THEN** it says that the older release starts on the migrated database unless the database no longer supports it, that the older release otherwise exits with status 65 and changes nothing, and that the operator then starts the newer release again or restores a backup that the older release wrote, with a link to the restore
+- **AND** it says that the operator first takes settings out of the configuration file that the older release does not know
 
 ### Requirement: SBOM of each artifact
 Each OCI image per architecture and each release archive SHALL have one SBOM in CycloneDX as JSON that the build of the artifact produces. It SHALL name Adunata with its version and list each third-party crate compiled into the server for the target of the build and each client package that `client/pnpm-lock.yaml` resolves for the client, including transitive and peer dependencies. Tools of the build, such as compilers and pnpm, SHALL NOT be listed.
@@ -902,7 +934,7 @@ The operating documentation SHALL give the steps of an update for each supported
 - **THEN** it links to the guide for backup and restore and says that the update needs none
 
 ### Requirement: Cause of a failed schema check or lock
-If the database answers the query for its schema version with an error, `serve` and every command that only checks the schema SHALL log that the check of the database schema failed, together with that error. When this query fails, they SHALL call the database unreachable only if the connection to it fails. If `serve` fails to take the lock for migrations, it SHALL log a message that names the lock, says that no migration ran and holds the cause.
+If the database answers the query for its schema version or for the oldest schema version with an error, `serve` and every command that only checks the schema SHALL log that the check of the database schema failed, together with that error. When such a query fails, they SHALL call the database unreachable only if the connection to it fails. If `serve` fails to take the lock for migrations, it SHALL log a message that names the lock, says that no migration ran and holds the cause.
 
 #### Scenario: Start without the privilege to read the applied migrations
 - **WHEN** `serve` starts and the database user may not read the table of applied migrations
@@ -927,3 +959,137 @@ If the database answers the query for its schema version with an error, `serve` 
 #### Scenario: Connection lost while waiting for the lock
 - **WHEN** the connection to the database breaks off while `serve` waits for the lock for migrations
 - **THEN** it exits with status 75, and the log names the lock for migrations and says that no migration ran
+
+#### Scenario: Oldest schema version cannot be read
+- **WHEN** `serve` or `grant-organizer` runs and the database user may not read the oldest schema version
+- **THEN** it exits with status 1, the log says that the check of the database schema failed and holds the error of the database, and the database stays unchanged
+
+### Requirement: Oldest schema version in the database
+The database SHALL hold the oldest schema version that still runs on it. A release runs on the database if its newest migration is not below that version. If the database holds no such value, Adunata SHALL take the newest applied migration as the oldest schema version. A database without an applied migration supports every release.
+
+#### Scenario: First value
+- **WHEN** Adunata starts against an empty database or against one that a release before the first value migrated, and its migrations succeed
+- **THEN** the database holds an oldest schema version, and the release that started runs on it
+
+#### Scenario: Value missing on a newer schema
+- **WHEN** a database holds an applied migration newer than every migration of the release but no oldest schema version, and an operator starts that release
+- **THEN** it exits with status 65 and leaves the database unchanged
+
+### Requirement: Change of the oldest schema version
+Only a migration SHALL change the oldest schema version in the database, and it SHALL never lower it. A migration after which releases below some version no longer run SHALL raise it to that version. A release no longer runs if it would fail on the new schema, if it would lose data or if a newer release could not correctly read what it wrote there. A migration after which every older release still runs SHALL leave the value as it is.
+
+#### Scenario: Migration ends the support of older releases
+- **WHEN** a start applies a migration that raises the oldest schema version
+- **THEN** a release whose newest migration equals the new value still starts, and a release whose newest migration is below it exits with status 65
+
+### Requirement: Migrations that wait for a minor release
+A migration that removes what the previous minor release still uses, or that refuses what it writes, SHALL name the minor release from which it runs. A release SHALL run it only if its own major and minor version is not below the named one. No release at or above the named one SHALL be built without it.
+
+#### Scenario: Release before the named one
+- **WHEN** an operator starts a release whose source holds a migration that names a later minor release
+- **THEN** it applies its own pending migrations, accepts requests and does not apply the waiting one
+
+#### Scenario: Migration that tightens a rule
+- **WHEN** a migration adds a constraint that refuses rows which the previous minor release can write
+- **THEN** it names the next minor release but one and does not run before it
+
+#### Scenario: Patch release
+- **WHEN** an operator updates to a patch release whose minor release is below the named one
+- **THEN** the migration stays unapplied
+
+#### Scenario: Named minor release
+- **WHEN** an operator starts the named minor release on the database of the previous minor release
+- **THEN** it applies the migration and accepts requests
+
+#### Scenario: Higher major version instead
+- **WHEN** a migration names the minor release 2.3 and the release after 2.2 is 3.0
+- **THEN** the release 3.0 applies the migration
+
+#### Scenario: Migration still waits in its own release
+- **WHEN** the version of the project reaches the release that a waiting migration names
+- **THEN** the build fails and names the migration until it no longer waits
+
+#### Scenario: Update across several minor releases
+- **WHEN** an operator updates across several minor releases at once
+- **THEN** the start applies every pending migration whose named release is reached, in the order of their numbers, together or not at all
+
+### Requirement: Same migrations in every patch release
+A patch release SHALL run exactly the migrations that the first release of its minor version runs. The release process SHALL refuse a patch release that would run another one. A migration that waits for a later release does not count.
+
+#### Scenario: New migration in a patch release
+- **WHEN** a maintainer tags `v2.1.1` on a commit that holds a migration which `v2.1.0` lacks and which 2.1 would run
+- **THEN** nothing is published, and the message names the migration and says that the next release has to raise the minor version
+
+#### Scenario: Fix without a migration
+- **WHEN** a maintainer tags `v2.1.1` on a commit whose only new migration waits for 2.3
+- **THEN** the migrations do not stop the release
+
+#### Scenario: Pull request with an unsuitable version
+- **WHEN** a pull request raises the version to a patch release and holds a new migration that this release would run
+- **THEN** its checks fail and name the migration
+
+### Requirement: Return by one minor release
+A stable release, whatever its patch version, SHALL work on a database that a release of the next minor version migrated. The next minor version is the one of the next release that raises major or minor. The newer release SHALL afterwards start on that database and read what the older one wrote.
+
+#### Scenario: Write after the return
+- **WHEN** an operator returns to the previous minor release, a person changes data there, and the operator starts the newer release again
+- **THEN** the newer release shows the change
+
+#### Scenario: Data that the older release did not change
+- **WHEN** the newer release stored data in a new shape and the older release then changes something else in the same row
+- **THEN** the newer release still shows its data unchanged
+
+#### Scenario: Deletion in the older release
+- **WHEN** the newer release stored rows in a table that the older one does not know, and an organizer deletes the member, the gathering or the project that they belong to with the older release
+- **THEN** the older release deletes it together with these rows, unless the newer release would refuse the deletion because of them
+
+#### Scenario: Deletion with data that the newer release no longer uses
+- **WHEN** the database holds rows of a table that the newer release no longer uses, and an organizer deletes the member, the gathering or the project that they belong to with the newer release
+- **THEN** the newer release deletes it together with these rows
+
+#### Scenario: Deletion with a new reference in a known table
+- **WHEN** the newer release added a reference to a member, a gathering or a project to a table that the older release knows, and an organizer deletes its target with the older release
+- **THEN** the older release deletes the target, and the row that held the reference stays without it
+
+#### Scenario: Retention period ends during the return
+- **WHEN** the retention period of data in a table that the older release does not know ends while the older release runs
+- **THEN** the data stays until the newer release starts again, which then deletes it
+
+### Requirement: Documented return by one minor release
+The operating documentation SHALL say that an operator can return from a stable release to a release of the previous minor version without a backup, and what differs during that time.
+
+#### Scenario: Read how far back
+- **WHEN** an operator reads how to return to an older release
+- **THEN** the guide says that every patch release of the previous minor version works on the database, that a step to a higher major version counts as one minor step and that nothing is promised for older ones, even if they start
+
+#### Scenario: Read about personal data during the return
+- **WHEN** an operator reads the guide to personal data, which the guide to updates links at the return to an older release
+- **THEN** it says that data which only the newer release knows is deleted with its member, gathering or project but does not expire until the newer release runs again
+- **AND** it names a waiting mail of an unknown kind and a refused deletion as exceptions
+
+#### Scenario: Read about data that a release no longer uses
+- **WHEN** an operator reads the guide to personal data
+- **THEN** it says that data which a release no longer uses does not expire until the next minor release removes it
+
+### Requirement: Release checked against its predecessor
+A release SHALL be refused unless the checks of its commit ran the tests of the first release of the newest stable minor version before it against its schema. The first stable release and releases before it have no predecessor to check.
+
+#### Scenario: Checks used an older release
+- **WHEN** a maintainer tags a commit whose checks ran the tests of another release than that, or of a commit that its tag does not name
+- **THEN** nothing is published and the message names the release that the checks have to use
+
+#### Scenario: Checks without a predecessor
+- **WHEN** a maintainer tags a commit whose checks ran no tests of an earlier release although a stable release exists
+- **THEN** nothing is published and the message names the release that the checks have to use
+
+#### Scenario: Pull request that raises the version
+- **WHEN** a pull request raises the version while its checks run the tests of another release than that
+- **THEN** its checks fail and name the release that they have to use
+
+#### Scenario: Pre-release
+- **WHEN** a maintainer tags the pre-release `v2.2.0-rc.1` and the newest stable minor version is 2.1
+- **THEN** its checks have to use `v2.1.0`
+
+#### Scenario: No stable release yet
+- **WHEN** a maintainer tags the first stable release
+- **THEN** the missing predecessor does not stop the release

@@ -110,7 +110,7 @@ Refusing the start costs nothing that anybody was promised before the first stab
 Alternatives:
 
 - Let the older release start and document the limit. A person who asks for the deletion of their data would then have to wait until the newer release runs again.
-- `ON DELETE CASCADE` in every new table. The [concept on the ownership of tables](../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) rejects cascades between contexts, because they delete rows of a context without its code. A cascade also does not delete rows whose period ends.
+- `ON DELETE CASCADE` in every new table. The [concept on the ownership of tables](../../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) rejects cascades between contexts, because they delete rows of a context without its code. A cascade also does not delete rows whose period ends.
 
 After the first stable release this rule would block the way back for many ordinary features. It therefore stands only in the contributing guide, marked as valid until that release, and not in the spec. Its replacement has to be decided before the first migration after the stable release that adds such a table, whether the change with contract migrations exists by then or not. Candidates are a cascade that the contract migration removes again, a table that ships with its deletion one minor release before anything writes to it and the documented limit.
 
@@ -157,7 +157,7 @@ Every release reads the name of the table, its column and their meaning in datab
 
 ### No decision record
 
-The [concept on persistence and migrations](../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) holds the subject of every decision above, so none needs a record. [ADR 0019](../../../docs/decisions/0019-exit-statuses-from-sysexits-for-a-failed-start.md) stays as it is, because 65 still means that the data does not fit the build.
+The [concept on persistence and migrations](../../../../docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) holds the subject of every decision above, so none needs a record. [ADR 0019](../../../../docs/decisions/0019-exit-statuses-from-sysexits-for-a-failed-start.md) stays as it is, because 65 still means that the data does not fit the build.
 
 ## Architecture documentation
 
