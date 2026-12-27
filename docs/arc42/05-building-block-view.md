@@ -65,7 +65,7 @@ flowchart TB
 |Solid|The context at the tail uses the use cases of the context at the head.|
 |Dashed|The context at the tail is notified by the context at the head through a domain event.|
 
-The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel, the technical building blocks use case and web and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member, and about a member whose name or address changed, so that it corrects the mails that wait. The solid arrows hold no cycle.
+The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel, the technical building blocks use case and web and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member, and about a member whose name or address changed, so that it corrects the mails that wait. Access and Participation are notified by Roster about a member with a new address, so that they stop the links that went to the old one. The solid arrows hold no cycle.
 
 The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The technical building block [use case](#use-case) holds what the application rings of all contexts share. It knows no context either. Application crates, adapter crates and the binary use it.
 
@@ -106,8 +106,8 @@ A list that shows data of Planning together with data of Participation, such as 
 |Notified context|Raising context|Events|
 |-|-|-|
 |Participation|Planning|A cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a project about to be deleted|
-|Participation|Roster|A member about to be deleted, a member who became active again|
-|Access|Roster|A member about to be deactivated, a member about to be deleted|
+|Participation|Roster|A member about to be deleted, a member who became active again, a member with a new address|
+|Access|Roster|A member about to be deactivated, a member about to be deleted, a member with a new address|
 |Delivery|Roster|A member about to be deleted, a member whose name or address changed|
 
 #### Place in the source code
@@ -119,7 +119,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
-|Interface|Use cases to keep members and sections, to read them in an order that the caller names and to hold members against their deletion, and the domain events about a member who leaves, returns or gets another name or address.|
+|Interface|Use cases to keep members and sections, to read them in an order that the caller names and to hold members against their deletion, and the domain events about a member who leaves, returns or gets another name or address. A port asks how many links of a member a new address stops, and the binary answers it with the numbers of Access and Participation.|
 |Place in the source code|`server/roster/`|
 |Open points|None.|
 
@@ -137,7 +137,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Decides who is invited to which gathering and keeps their answers.|
-|Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, and the use cases that react to the events of Planning and Roster.|
+|Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, the number of links to gatherings and projects that a new address of a member stops, and the use cases that react to the events of Planning and Roster.|
 |Place in the source code|`server/participation/`|
 |Open points|None.|
 
@@ -146,7 +146,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Decides who may use organizer functions and keeps their sessions.|
-|Interface|Use cases to sign in, to sign out and to list, grant or revoke the role, the check of a session with which the binary issues the proof of each context, and the refusal of a domain event of Roster.|
+|Interface|Use cases to sign in, to sign out and to list, grant or revoke the role, the check of a session with which the binary issues the proof of each context, the number of unused sign-in links that a new address of a member stops, and the reaction to the events of Roster, which can refuse one.|
 |Place in the source code|`server/access/`|
 |Open points|None.|
 

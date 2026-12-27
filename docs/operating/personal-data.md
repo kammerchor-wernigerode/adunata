@@ -67,6 +67,8 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |Local storage of the browser|Until the person clears it|
 |Session storage of the browser and state of the entries in its history|Until the tab closes. A browser that restores closed tabs or its last session can bring both back.|
 
+A change of the mail address of a member ends the links to gatherings and projects that went to the old address and every unused sign-in link. A link in a mail that still waits stays, because that mail goes to the new address. The sessions of an organizer stay.
+
 "Stop asking" and "Remove from the line-up" end the link of a member to a project. A record that ties the member to the project stays without a working link until the period of the project ends or somebody deletes the project or the member.
 
 ### Effect of `never`
