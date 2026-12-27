@@ -147,7 +147,7 @@ A release with the patch version 0 is a minor release. It may need an action fro
 
 A minor release removes or renames a setting, an option of the NixOS module, a command or a link in a mail only if an earlier minor release deprecated it. What is deprecated works as before for at least one minor version, the same steps as an [expand and a contract migration](#persistence-and-migrations). An instance that follows the newest release so hears of a removal before it happens. Removing in any release with a note was rejected, because such an instance would learn of it from a refused start. Never removing was rejected, because every old name would stay for good.
 
-Only the newest minor version gets fixes, also for vulnerabilities. A fix arrives as a patch release. If `main` already holds a change that a patch release may not bring, the fix arrives with the next minor release, because releases come from `main`. Fixes for the previous minor version were rejected together with release branches.
+Only the newest minor version gets fixes, also for vulnerabilities, because releases come from `main`. Fixes for the previous minor version were rejected together with release branches. The [installation guide](../operating/installation.md#what-a-version-promises) says with which release a fix arrives.
 
 Adunata supports the versions of PostgreSQL from an oldest one on, as long as the PostgreSQL project supports them. A version without fixes from that project would put the data of members at risk. The oldest version rises only with a minor release, because an operator then has to update the database. Adunata does not refuse an older version, which may work.
 
