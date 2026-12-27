@@ -29,19 +29,39 @@ Adunata SHALL store every mail in an outbox in the same transaction as the actio
 - **THEN** the action reports success and the mail stays in the outbox
 
 ### Requirement: Retry of failed deliveries
-Adunata SHALL retry a failed delivery with increasing delays. It SHALL stop retrying after a configurable number of attempts and mark the mail as failed.
+Adunata SHALL retry a failed delivery with increasing delays. It SHALL stop retrying once a configurable number of hours has passed since the mail was queued and mark the mail as failed. The number SHALL be a whole number from 1 to 168 and SHALL be 24 by default. The last attempt SHALL happen when that time has passed, unless the mail expires earlier. The time SHALL count from the moment the mail was queued, also while Adunata does not run.
 
 #### Scenario: Mail server comes back
 - **WHEN** a delivery fails and the mail server is reachable again at a later attempt
 - **THEN** Adunata delivers the mail and marks it as sent
 
 #### Scenario: Permanent failure
-- **WHEN** a delivery has failed for the configured number of attempts
+- **WHEN** a delivery fails and the configured number of hours has passed since the mail was queued
 - **THEN** Adunata marks the mail as failed and stops retrying
 
 #### Scenario: Restart with pending mail
-- **WHEN** Adunata restarts while the outbox holds mail that is not yet sent
+- **WHEN** Adunata restarts while the outbox holds mail that is not yet sent and has not expired
 - **THEN** it resumes sending that mail
+
+#### Scenario: Outage over a night
+- **WHEN** the mail server is unreachable for 12 hours after a mail without an expiry was queued and Adunata runs with the default settings
+- **THEN** the mail still waits, and Adunata delivers it at the next attempt after the mail server is back
+
+#### Scenario: Last attempt at the limit
+- **WHEN** a delivery of a mail without an expiry fails and the usual delay would end after the configured number of hours
+- **THEN** Adunata plans the next attempt for the moment in which that time has passed
+
+#### Scenario: Refusal of the mail server
+- **WHEN** the mail server answers an attempt with a 5xx reply, such as 550 or 535, or with a 4xx reply and the configured number of hours has not passed
+- **THEN** the mail keeps waiting for its next attempt or its expiry
+
+#### Scenario: Number of hours out of range
+- **WHEN** Adunata starts with `ADNT_MAIL_RETRY_HOURS` set to `0` or to `169`
+- **THEN** it exits with status 78 and a message that names `ADNT_MAIL_RETRY_HOURS` and the range
+
+#### Scenario: Start after the time has passed
+- **WHEN** Adunata starts with a waiting mail without an expiry that was queued longer ago than the configured number of hours and the mail server refuses the next attempt
+- **THEN** Adunata marks the mail as failed after that one attempt
 
 ### Requirement: No resend after success
 Adunata SHALL mark a mail as sent as soon as the mail server accepts it. It SHALL never resend a mail that is marked as sent.
@@ -65,11 +85,11 @@ Adunata SHALL remove the recipient, the subject, the content and the calendar fi
 - **THEN** the outbox keeps no recipient, subject, content, calendar file or link of that mail
 
 #### Scenario: Failed mail
-- **WHEN** Adunata marks a mail as failed after the configured number of attempts
-- **THEN** the outbox keeps no recipient, subject, content, calendar file or link of that mail and still records that it failed
+- **WHEN** Adunata marks a mail as failed
+- **THEN** the outbox keeps no recipient, subject, content, calendar file or link of that mail and still records that it failed and after how many attempts
 
 #### Scenario: Retry keeps the calendar file
-- **WHEN** the delivery of a mail with a calendar file fails and attempts remain
+- **WHEN** the delivery of a mail with a calendar file fails and the mail keeps waiting
 - **THEN** the outbox still holds the calendar file, and the next successful attempt delivers it as the attachment
 
 ### Requirement: Mail of deleted members
@@ -358,3 +378,127 @@ When the operator set a contact mail address, the reply line of the HTML part SH
 #### Scenario: Reminder with a contact mail address
 - **WHEN** the operator set a contact mail address and Adunata sends a reminder of a gathering, a reminder of a project and a mail "Invite again", once with and once without the name of the ensemble
 - **THEN** each HTML part holds "Answer with the button.", in German "Antworte über den Button.", each plain text part holds "Answer through the link.", in German "Antworte über den Link.", and no part says that a reply does not arrive or does not reach Adunata
+
+### Requirement: Early end for a mail that Adunata cannot build
+Adunata SHALL mark a mail as failed at its first attempt when it cannot build the mail or its recipient address, because no later attempt can change that. A reply of the mail server SHALL never end the retries before the configured time.
+
+#### Scenario: Recipient address that cannot be sent to
+- **WHEN** the outbox holds a waiting mail whose recipient address Adunata cannot turn into an address of a mail
+- **THEN** Adunata marks the mail as failed at its first attempt and contacts no mail server for it
+
+### Requirement: Log entry of the last attempt
+Adunata SHALL log the attempt that marks a mail as failed with the message `mail failed for good` at the level `error`, once the outbox holds the mail as failed. It SHALL log a failed attempt that it repeats with the message `mail delivery failed` at the level `warn`. Both entries SHALL name the outbox entry, the number of the attempt and the kind of failure. For a refusal of the mail server the kind SHALL hold the three digits of the reply code and nothing of the reply text.
+
+#### Scenario: Attempt that Adunata repeats
+- **WHEN** a delivery fails and the mail keeps waiting
+- **THEN** the log holds one entry `mail delivery failed` for that attempt and no entry `mail failed for good`
+
+#### Scenario: Attempt that ends the wait
+- **WHEN** a delivery fails and Adunata marks the mail as failed
+- **THEN** the log holds one entry `mail failed for good` at the level `error` for that attempt, with the outbox entry, the number of the attempt and the kind of failure, and no entry `mail delivery failed` for it
+
+#### Scenario: Reply code in the log
+- **WHEN** the mail server answers an attempt with the reply `535 5.7.8 Authentication credentials invalid`
+- **THEN** the entry names the kind `permanent rejection 535` and holds no other part of the reply
+
+#### Scenario: Failure that cannot be stored
+- **WHEN** an attempt would mark a mail as failed and the outbox cannot store that
+- **THEN** the log holds the entry `mail delivery failed` for the attempt and no entry `mail failed for good`, and the mail keeps waiting
+
+### Requirement: Newer mail withdraws waiting mail
+When an action queues an invitation mail or a reminder of a gathering to a member, Adunata SHALL delete every mail to that member about the same invitation that still waits in the outbox. When an action queues a mail of a project to a member, Adunata SHALL delete every waiting mail of that project to that member. Both SHALL happen in the transaction that queues the newer mail.
+
+#### Scenario: Reminder while the invitation mail waits
+- **WHEN** the invitation mail to Clara still waits in the outbox and an organizer reminds the pending members of the gathering
+- **THEN** the outbox holds the reminder to Clara and no longer holds her invitation mail
+
+#### Scenario: Resend while two mails wait
+- **WHEN** an invitation is resent twice while the mail server is down
+- **THEN** the outbox holds exactly one waiting mail about that invitation, and its link opens the response form
+
+#### Scenario: Mail of a project to one of two members
+- **WHEN** mails of the project "Passion" to Mia and to Ben wait in the outbox and an organizer sends a newer mail of the project to Mia only
+- **THEN** the outbox holds the newer mail to Mia, no longer holds her earlier mail and still holds the mail to Ben
+
+#### Scenario: Reminder of a project
+- **WHEN** a mail of a project to Clara waits in the outbox and an organizer reminds the line-up that holds her
+- **THEN** the only waiting mail of that project to Clara is the reminder
+
+#### Scenario: Action that fails
+- **WHEN** an action that would queue a newer mail fails and is rolled back
+- **THEN** the earlier mail still waits in the outbox
+
+### Requirement: Mails that a newer mail leaves alone
+A newer mail SHALL withdraw no mail that the mail server accepted or that Adunata marked as failed. It SHALL withdraw no mail to the member about another invitation or another project and no mail without a reference to an invitation or a project.
+
+#### Scenario: Sent and failed mail
+- **WHEN** the outbox holds a sent and a failed mail about an invitation and an organizer resends the invitation
+- **THEN** both entries stay in the outbox next to the new mail
+
+#### Scenario: Mail about something else
+- **WHEN** an invitation mail to another gathering, a mail of a project and a sign-in mail to the same member wait and an organizer resends an invitation to that member
+- **THEN** these three mails still wait
+
+### Requirement: Withdrawal during a delivery
+When the delivery of a mail is in progress, an action that withdraws the mail SHALL wait until that attempt ends. The mail SHALL stay as sent if the mail server accepted it, and SHALL be deleted if it would wait for another attempt.
+
+#### Scenario: Attempt succeeds
+- **WHEN** an organizer resends an invitation while Adunata delivers the earlier mail about it and the mail server accepts that mail
+- **THEN** the resend ends after the attempt, and the outbox holds the earlier mail as sent and the new mail as waiting
+
+#### Scenario: Attempt fails
+- **WHEN** an organizer resends an invitation while Adunata delivers the earlier mail about it and the attempt fails with the mail still waiting
+- **THEN** the resend ends after the attempt, and the outbox holds only the new mail about that invitation
+
+### Requirement: Change of a recipient during a withdrawal
+A change of the name or address of a recipient that is saved while an action that withdraws mail waits for a delivery, or that waits for such an action, SHALL reach the newer mail. This does not cover a change that still waits when a second action withdraws that newer mail and queues another one, or when the delivery of the newer mail starts.
+
+#### Scenario: Address changes while the action waits
+- **WHEN** a reminder to Anna and Ben waits for a delivery to Anna and an organizer saves a new address for Ben meanwhile
+- **THEN** the reminder to Ben goes to the new address
+
+#### Scenario: Change of the address waits for the action
+- **WHEN** a reminder to Anna and Ben has withdrawn the waiting mail to Anna and still waits for a delivery to Ben, and an organizer saves a new address for Anna, and no delivery of the reminder to Anna starts before the save ends
+- **THEN** the save ends after the reminder is stored, and the reminder to Anna goes to the new address
+
+### Requirement: Expiry of a mail
+A mail MAY carry an expiry that the action sets when it queues the mail. At or after the expiry Adunata SHALL start no attempt to deliver the mail and SHALL mark it as failed, also when the expiry passed while Adunata did not run. The earlier of the expiry and the end of the configured hours SHALL end the wait. A mail without an expiry SHALL wait as the requirement on retries says.
+
+#### Scenario: Mail server comes back after the expiry
+- **WHEN** a waiting mail reaches its expiry during an outage and the mail server is reachable again afterwards
+- **THEN** the mail server receives nothing of that mail, and the outbox holds it as failed
+
+#### Scenario: Exactly at the expiry
+- **WHEN** a mail is due in the moment of its expiry
+- **THEN** Adunata contacts no mail server for it and marks it as failed
+
+#### Scenario: Before the expiry
+- **WHEN** a mail with an expiry is due before that time and the mail server accepts it
+- **THEN** Adunata delivers the mail and marks it as sent
+
+#### Scenario: Delay that would end after the expiry
+- **WHEN** a delivery fails before the expiry and the usual delay would end after it
+- **THEN** the mail waits until its expiry, and Adunata then marks it as failed without a further attempt
+
+#### Scenario: Expiry after the configured hours
+- **WHEN** a delivery fails after the configured number of hours has passed and the expiry of the mail is still ahead
+- **THEN** Adunata marks the mail as failed after that attempt
+
+#### Scenario: Expiry while Adunata did not run
+- **WHEN** Adunata starts with a waiting mail whose expiry has passed and the mail server is reachable
+- **THEN** Adunata makes no attempt for the mail and marks it as failed
+
+#### Scenario: Content of an expired mail
+- **WHEN** Adunata marks a mail as failed because it expired
+- **THEN** the outbox keeps no recipient, subject, content, calendar file or link of that mail, and its number of attempts counts only the attempts whose result the outbox stored
+
+### Requirement: Log entry of an expired mail
+Adunata SHALL log a mail that it marks as failed because of its expiry with the message `mail failed for good` at the level `error`, once the outbox holds the mail as failed. The entry SHALL name the outbox entry, the number of attempts whose result the outbox stored and the kind of failure `expired`, which no other failure uses.
+
+#### Scenario: Expired after failed attempts
+- **WHEN** a mail expires after two failed attempts
+- **THEN** the log holds one entry `mail failed for good` at the level `error` for it with the attempt number 2 and the kind `expired`, and the entry names neither recipient nor link
+
+#### Scenario: Expired before the first attempt
+- **WHEN** a mail expires before Adunata made an attempt
+- **THEN** the entry `mail failed for good` has the attempt number 0 and the kind `expired`

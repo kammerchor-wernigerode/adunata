@@ -28,10 +28,10 @@ The binary SHALL offer the operator a subcommand that makes the member with a gi
 - **THEN** that member is an active organizer and can request a sign-in link
 
 ### Requirement: Sign-in by mail link
-An organizer SHALL sign in by entering a mail address and opening the link that Adunata then sends to it. The link SHALL work once and expire one hour after Adunata sent it. In local mode Adunata SHALL also create one link at start-up without mail, as the capability local-mode describes.
+An organizer SHALL sign in by entering a mail address and opening the link that Adunata then sends to it. The link SHALL work once and expire one hour after the request. In local mode Adunata SHALL also create one link at start-up without mail, as the capability local-mode describes.
 
 #### Scenario: Successful sign-in
-- **WHEN** an active organizer requests a sign-in link, opens it within one hour and confirms with the button
+- **WHEN** an active organizer requests a sign-in link, opens it within one hour of the request and confirms with the button
 - **THEN** Adunata starts a session for that organizer and the link no longer works
 
 #### Scenario: Link sent
@@ -227,3 +227,22 @@ The member list SHALL read who holds the organizer role apart from the members a
 #### Scenario: Form without the roles
 - **WHEN** an organizer opens the form of a member and the server answers the request for the roles with status 500
 - **THEN** the page shows the error of a member that could not be loaded and no form, so no checkbox shows a role that was not read
+
+### Requirement: Sign-in mail expires with its link
+Adunata SHALL set the expiry of the sign-in mail to the moment in which its sign-in link expires, so that it starts no delivery of a link after that link expired.
+
+#### Scenario: Outage longer than the life of the link
+- **WHEN** an organizer requests a sign-in link three times while the mail server is unreachable and the mail server comes back more than one hour after the last request
+- **THEN** the organizer receives none of the three sign-in mails, and the outbox holds all three as failed
+
+#### Scenario: Outage shorter than the life of the link
+- **WHEN** an organizer requests a sign-in link while the mail server is unreachable and a later attempt within one hour of the request reaches the mail server
+- **THEN** the organizer receives the sign-in mail, and its link works until one hour after the request
+
+#### Scenario: Higher number of hours
+- **WHEN** the operator set `ADNT_MAIL_RETRY_HOURS` to `168` and an organizer requests a sign-in link
+- **THEN** the sign-in mail still expires together with its link
+
+#### Scenario: Other mails
+- **WHEN** Adunata queues an invitation, a reminder or a cancellation
+- **THEN** the mail has no expiry

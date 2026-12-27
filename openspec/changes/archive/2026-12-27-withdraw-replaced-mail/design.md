@@ -8,7 +8,7 @@ The port `Messages` in `suppliers.rs` has `withdraw`, which takes only a `MailSu
 
 Delivery sends a mail inside the transaction that locks its row. `load_waiting_of_member_for_change` therefore waits for an attempt in flight and then reads whether the mail still waits.
 
-The concept of [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) puts messages of the outbox last in the order of locks.
+The concept of [concurrency](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) puts messages of the outbox last in the order of locks.
 
 ## Goals / Non-Goals
 

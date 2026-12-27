@@ -10,7 +10,7 @@ See `proposal.md` for the motivation. These facts of the code shape the approach
 - `SignInLink::issued` already computes the end of the link, and `request_sign_in_link` hands only the person and the secret to the port `SignInMail`.
 - Access takes the time from the host of Adunata, and Delivery takes it from the database.
 
-The change builds on `retry-mail-for-hours`, which is merged and not archived. Its delta for "Retry of failed deliveries" is newer than `openspec/specs/mail-delivery/spec.md`, and the delta of this change starts from it. Archive `retry-mail-for-hours` first.
+The change builds on [retry-mail-for-hours](../2026-12-27-retry-mail-for-hours/design.md), which is merged. The delta of this change for "Retry of failed deliveries" starts from the delta of that change.
 
 ## Goals / Non-Goals
 
@@ -34,7 +34,7 @@ The change builds on `retry-mail-for-hours`, which is merged and not archived. I
 
 Rejected in the issue: a withdrawal by the hourly run of Access. A mail with an expired link could still go out for up to an hour, and the mail would need a reference that no page uses. Rejected: a duration in place of a time. Access would have to subtract the time since it issued the link, and the column would need the time of queueing to mean anything.
 
-Record: needed, because the decision changes what [ADR 0033](../../../docs/decisions/0033-mail-waits-for-a-configured-time.md) says about the end of the wait. The draft is below.
+Record: needed, because the decision changes what [ADR 0033](../../../../docs/decisions/0033-mail-waits-for-a-configured-time.md) says about the end of the wait. The draft is below.
 
 ### Delivery checks the expiry before each attempt
 
@@ -44,13 +44,13 @@ The message gets a function that marks it as failed when it waits and the given 
 
 Rejected: a condition in the query for due messages. It would hide expired messages from the task and need a second job that fails them. Rejected: failing the mail already at the attempt after which no other fits before the expiry. The log would then name a connection error where the expiry ended the wait, and the issue asks for a kind of its own.
 
-Record: not needed as a record of its own. The [mail concept](../../../docs/arc42/08-cross-cutting-concepts.md) documents it.
+Record: not needed as a record of its own. The [mail concept](../../../../docs/arc42/08-cross-cutting-concepts.md) documents it.
 
 ### The log uses the existing entry with the kind `expired`
 
 `deliver_due` in `server/src/delivery.rs` needs no change. It writes `mail failed for good` with `outbox_id`, `attempt` and `failure`. For an expired mail `attempt` holds the number of attempts whose result the outbox stored, which is 0 when there is none. An attempt whose result it could not store is not counted, as for every other mail. The kind is `expired` and not a word about links, because Delivery knows none. If the outbox cannot store the failure, the entry is `mail delivery failed` with the kind `expired`, the mail keeps waiting and the next pass checks it again without sending it.
 
-Record: not needed. The mail concept and the [configuration reference](../../../docs/operating/configuration.md#failed-deliveries) hold it.
+Record: not needed. The mail concept and the [configuration reference](../../../../docs/operating/configuration.md#failed-deliveries) hold it.
 
 ### Access hands over the end of the link
 
@@ -64,17 +64,17 @@ Migration `0028` adds the nullable column without a default. An older release ig
 
 A sign-in mail that waits during the update has no expiry and follows the old rule. Filling the column would need Delivery to recognise a sign-in mail, which it cannot. `configuration.md` and `backup.md` name this exception, because a backup of an older release can bring such a mail back.
 
-Record: not needed. [CONTRIBUTING.md](../../../CONTRIBUTING.md#migrations) holds the rules for migrations.
+Record: not needed. [CONTRIBUTING.md](../../../../CONTRIBUTING.md#migrations) holds the rules for migrations.
 
 ### Affected arc42 sections
 
 |Section|Change|
 |-|-|
-|[Solution strategy](../../../docs/arc42/04-solution-strategy.md)|The row "Mail" says that a mail can expire earlier and links the new record.|
-|[Building block view](../../../docs/arc42/05-building-block-view.md)|The sentence about the aggregate of Delivery names the expiry among the rules of the message.|
-|[Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md), mail|The paragraph about the wait names the expiry, who sets it and that only Delivery can enforce it. The paragraph about the log says that an expired mail has a kind of its own.|
-|[Architecture decisions](../../../docs/arc42/09-architecture-decisions.md)|The table gets a row for the new record, and the row of ADR 0033 reads "Accepted, partly superseded".|
-|[Glossary](../../../docs/arc42/12-glossary.md)|The entry "Message" says that a message can carry an expiry.|
+|[Solution strategy](../../../../docs/arc42/04-solution-strategy.md)|The row "Mail" says that a mail can expire earlier and links the new record.|
+|[Building block view](../../../../docs/arc42/05-building-block-view.md)|The sentence about the aggregate of Delivery names the expiry among the rules of the message.|
+|[Cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md), mail|The paragraph about the wait names the expiry, who sets it and that only Delivery can enforce it. The paragraph about the log says that an expired mail has a kind of its own.|
+|[Architecture decisions](../../../../docs/arc42/09-architecture-decisions.md)|The table gets a row for the new record, and the row of ADR 0033 reads "Accepted, partly superseded".|
+|[Glossary](../../../../docs/arc42/12-glossary.md)|The entry "Message" says that a message can carry an expiry.|
 
 ### Draft of the decision record
 
