@@ -37,7 +37,7 @@ A minor release removes or renames a setting, an option of the NixOS module, a c
 
 The oldest supported version of PostgreSQL rises with the first minor release after the PostgreSQL project [ended its support](https://www.postgresql.org/support/versioning/) for that version. A patch release never raises it. PostgreSQL 15 reaches its end on 2027-11-11. The release notes name the raise under "Before you update". Change these places in the pull request that raises the version of Adunata:
 
-- the [requirements](../operating/installation.md#requirements) in the installation guide
+- the [requirements](../operating/installation.md#requirements) in the installation guide, with the date on which support for the new oldest version ends
 - `postgresql_15` in `flake.nix`, in the list of tools and in the check `oldestPostgresqlTests`
 - the requirements on PostgreSQL in [`openspec/specs/service-operation/spec.md`](../../openspec/specs/service-operation/spec.md), through an OpenSpec change
 - the version and the date in this section
