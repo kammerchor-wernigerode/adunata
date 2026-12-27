@@ -57,11 +57,11 @@ If deliveries fail and the log shows `mail delivery failed` with `failure` set t
 
 ## Failed deliveries
 
-When a delivery fails, Adunata tries again after 10 seconds and doubles the pause each time up to one hour. A mail waits as many hours as `retry-hours` in the [settings](#settings) says. The hours count from the moment Adunata queued the mail, also while Adunata does not run. The last attempt happens at the end of these hours. If it fails, Adunata marks the mail as failed and deletes its recipient and its content. A mail whose hours passed while Adunata did not run gets one attempt at the next start, so check that the mail server is reachable before you start Adunata after a long stop.
+When a delivery fails, Adunata tries again after 10 seconds and doubles the pause each time up to one hour. A mail waits as many hours as `retry-hours` in the [settings](#settings) says. The hours count from the moment Adunata queued the mail, also while Adunata does not run. The last attempt happens at the end of these hours. If it fails, Adunata marks the mail as failed and deletes its recipient and its content. A mail whose hours passed while Adunata did not run gets one attempt at the next start, and any failure of that attempt is final, also a wrong password, an untrusted certificate or a rate limit. After a long stop, check that the mail server accepts mail from this instance before you start Adunata. A higher `retry-hours`, up to 168, gives mails that waited less than that more attempts.
 
 Once the mail server works again, a waiting mail can take up to one more hour. A restart of Adunata does not bring its next attempt forward.
 
-Every reply of the mail server keeps the mail waiting, also a refusal. Only a mail that Adunata itself cannot build fails at its first attempt.
+Until these hours have passed, every reply of the mail server keeps the mail waiting, also a refusal. Only a mail that Adunata itself cannot build fails earlier.
 
 The log names each failed attempt with the outbox entry in `outbox_id`, the number of the attempt in `attempt` and the kind of failure in `failure`.
 

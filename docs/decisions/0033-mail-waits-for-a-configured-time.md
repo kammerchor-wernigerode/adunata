@@ -26,12 +26,12 @@ Accepted. Supersedes the limit by attempts of [ADR 0006](0006-outbox-for-mail.md
 
 A mail survives an outage of an evening and a night with the default settings.
 
-A personal link can stay in the database for up to the configured hours while the mail server is down.
+A personal link can stay in the database for the configured hours while the mail server is down, and longer while Adunata does not run, because only an attempt ends the wait.
 
 A mail to a mailbox that the mail server refuses for good waits the whole time before organizers see the warning. The log names the reply code at each attempt.
 
 The time counts while Adunata does not run. A mail that waited longer than the limit at a start gets one attempt.
 
-An older mail can arrive after a newer one about the same gathering, because each mail keeps its own pause. After a long outage a member may read a reminder first and then the invitation, whose link the reminder replaced.
+An older mail can arrive after a newer one about the same gathering, because each mail keeps its own pause and the mail that has been due longest goes first. After a long outage a member may read a reminder first and then the invitation, whose link the reminder replaced.
 
 A sign-in mail can arrive after its link has expired.
