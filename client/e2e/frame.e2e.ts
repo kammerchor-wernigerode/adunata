@@ -30,7 +30,7 @@ const settings = keys.map((key) => ({ key, value: values[key], source: 'default'
 const answers: Record<string, unknown> = {
   session: organizer,
   members,
-  organizers: [{ memberId: 1 }],
+  organizers: [1],
   sections,
   settings: { settings, mailPasswordSet: true },
   projects: [project],
@@ -99,7 +99,7 @@ test('list fills the wide frame, forms the narrow column and a personal link the
     await open(page, '/members')
     const heading = await boxOf(mainHeading(page))
     near((await boxOf(firstSection(page))).width, 62 * 16, `list at ${width} px`)
-    for (const path of ['/members/100', '/settings/contact', '/settings/sections/1', '/gatherings/new', '/gatherings/5/invite']) {
+    for (const path of ['/members/100', '/settings/contact', '/settings/sections/1', '/gatherings/new', '/gatherings/5/invite', '/projects/new']) {
       await open(page, path)
       const section = await boxOf(firstSection(page))
       near(section.left, heading.left, `${path} at ${width} px, left edge`)
@@ -160,6 +160,20 @@ test('header keeps its place on a short page, on a long page and while a dialog 
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(page.locator('body')).not.toHaveAttribute('data-scroll-locked')
   expect((await boxOf(nameOfEnsemble(page))).left).toBe(left)
+})
+
+test('section runs from edge to edge in the whole frame and is a card in the narrow column at 600 px', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 600, height: 844 })
+  await open(page, '/members')
+  const room = await page.evaluate(() => document.body.getBoundingClientRect().width)
+  const list = await boxOf(firstSection(page))
+  near(list.left, 0, 'left edge of the list')
+  near(list.right, room, 'right edge of the list')
+  await expect(firstSection(page)).toHaveCSS('border-left-width', '0px')
+  await open(page, '/members/100')
+  near((await boxOf(firstSection(page))).left, 16, 'left edge of the form')
+  await expect(firstSection(page)).toHaveCSS('border-left-width', '1px')
 })
 
 test('bar has the edges of its section or of the card it ends', async ({ page }) => {
