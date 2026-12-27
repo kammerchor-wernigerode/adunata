@@ -1090,7 +1090,7 @@ describe('gathering list by project', () => {
     renderApp('/gatherings')
     await screen.findByRole('radiogroup', { name: 'Order' })
     expect(chip('By date').getAttribute('aria-checked')).toBe('true')
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Upcoming', 'Past'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Current projects', 'Upcoming', 'Past'])
     expect(localStorage.getItem('adunata.gathering-order')).toBe('date')
   })
 
@@ -1118,6 +1118,7 @@ describe('gathering list by project', () => {
     renderApp('/gatherings')
     expect(await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).toBeTruthy()
     expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Current projects' })).toBeNull()
     expect(localStorage.getItem('adunata.gathering-order')).toBe(remembered)
   })
 
@@ -1322,7 +1323,7 @@ describe('gathering list by project', () => {
     expect(document.activeElement).toBe(chip('By date'))
     expect(screen.getByRole('heading', { level: 2, name: 'Upcoming' })).toBeTruthy()
     await userEvent.tab()
-    expect(document.activeElement).toBe(within(sectionOf('Upcoming')).getByRole('link', { name: march.title }))
+    expect(document.activeElement).toBe(within(sectionOf('Current projects')).getByRole('link', { name: oratorio.name }))
   })
 
   it('keeps the focus on the choice after a click', async () => {
@@ -1387,5 +1388,37 @@ describe('gathering list by project', () => {
       'Vergangene Projekte',
       'Vergangene',
     ])
+  })
+})
+
+describe('current projects in the list by date', () => {
+  beforeEach(() => {
+    localStorage.setItem('adunata.gathering-order', 'date')
+  })
+
+  it('shows one row per current project above the gatherings, in the order of the response and without gatherings or past projects', async () => {
+    const advent = projectNamed(10, 'Adventsmusik')
+    const december = { ...oratorio, firstDay: '2026-12-04', lastDay: '2026-12-20' }
+    byProject([{ ...march, projectIds: [8], projects: [named(passion)] }], [autumn], [advent, passion, december, pastProject(1, 'Sommer', '2025-07-01', '2025-07-02')])
+    const { container } = renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Current projects', 'Upcoming', 'Past'])
+    const rows = within(sectionOf('Current projects')).getAllByRole('listitem')
+    expect(rows.map((row) => within(row).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]))).toEqual([
+      [['Adventsmusik', '/projects/10']],
+      [['Passion', '/projects/8']],
+      [['Weihnachtsoratorium', '/projects/7']],
+    ])
+    const spans = ['No gatherings yet', 'Fri, March 12 – Sun, March 14, 2027', 'Fri, December 4 – Sun, December 20, 2026'].map((text, index) => within(rows[index]!).getByText(text))
+    for (const span of spans) expect(span.className.split(' ')).toEqual(expect.arrayContaining(['text-sm', 'text-muted-foreground']))
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('leaves the section out when every project is past', async () => {
+    byProject([march], [autumn], [pastProject(1, 'Sommer', '2025-07-01', '2025-07-02')])
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Upcoming', 'Past'])
+    expect(screen.queryByRole('link', { name: 'Sommer' })).toBeNull()
   })
 })
