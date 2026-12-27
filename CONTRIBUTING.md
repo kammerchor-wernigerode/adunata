@@ -228,6 +228,14 @@ pnpm exec shadcn add <component>
 
 Commit the component together with those packages.
 
+The copies differ from shadcn on purpose, so no tool updates them. This command shows how a copy differs from the current version of shadcn without writing a file:
+
+```sh
+pnpm exec shadcn add <component> --diff
+```
+
+Take over by hand what the client needs, such as a fix.
+
 ## Product site
 
 The product site in `site/` is an Astro project of its own. It shares no package and no lock file with the client. Its build needs neither Nix nor a running service. It needs Node in the version that `engines` in [`site/package.json`](site/package.json) names and pnpm. Start it with a server that reloads on each change:
