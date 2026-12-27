@@ -316,7 +316,7 @@ The plain text part SHALL NOT carry the preheader, so the preheader adds nothing
 - **THEN** its plain text part holds the words of the preheader no more often than the visible content of its HTML part, compared without regard to case
 
 ### Requirement: Waiting mail follows the member
-While a mail to a member waits in the outbox, Adunata SHALL send it to the address and with the name that the member has at the time of the delivery. A mail that the mail server accepted or that Adunata marked as failed SHALL stay as it is. A mail that an action queues in the same moment in which the address or the name changes MAY keep the old one.
+While a mail to a member waits in the outbox, Adunata SHALL send it to the address and with the name that the member has at the time of the delivery. A mail that the mail server accepted or that Adunata marked as failed SHALL stay as it is. A mail that an action queues in the same moment in which the address or the name changes MAY keep the old one, except where "Change of a recipient during a withdrawal" says otherwise.
 
 #### Scenario: Address changed while the mail server is down
 - **WHEN** an invitation mail to a member waits because the mail server is unreachable, an organizer changes the mail address of the member and the mail server comes back
@@ -335,7 +335,7 @@ While a mail to a member waits in the outbox, Adunata SHALL send it to the addre
 - **THEN** the mail still goes to the old address
 
 #### Scenario: Mail queued while the address changes
-- **WHEN** an action queues a mail to a member and has not finished when an organizer changes the mail address of the member
+- **WHEN** an action that withdraws no waiting mail queues a mail to a member and has not finished when an organizer changes the mail address of the member
 - **THEN** the mail may go to the old address, so a personal link in it may reach the mailbox that the organizer replaced
 
 ### Requirement: Answers go to the contact mail address

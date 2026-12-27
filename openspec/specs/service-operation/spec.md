@@ -984,7 +984,7 @@ Only a migration SHALL change the oldest schema version in the database, and it 
 - **THEN** a release whose newest migration equals the new value still starts, and a release whose newest migration is below it exits with status 65
 
 ### Requirement: Migrations that wait for a minor release
-A migration that removes what the previous minor release still uses, or that refuses what it writes, SHALL name the minor release from which it runs. A release SHALL run it only if its own major and minor version is not below the named one. No release at or above the named one SHALL be built without it.
+A migration that removes what the previous minor release still uses, or that refuses what it writes, SHALL name the minor release from which it runs. A release SHALL run it only if its own year and minor version is not below the named one. No release at or above the named one SHALL be built without it.
 
 #### Scenario: Release before the named one
 - **WHEN** an operator starts a release whose source holds a migration that names a later minor release
@@ -1002,9 +1002,9 @@ A migration that removes what the previous minor release still uses, or that ref
 - **WHEN** an operator starts the named minor release on the database of the previous minor release
 - **THEN** it applies the migration and accepts requests
 
-#### Scenario: Higher major version instead
-- **WHEN** a migration names the minor release 2.3 and the release after 2.2 is 3.0
-- **THEN** the release 3.0 applies the migration
+#### Scenario: Higher year instead
+- **WHEN** a migration names the minor release 2027.3 and the release after 2027.2 is 2028.0
+- **THEN** the release 2028.0 applies the migration
 
 #### Scenario: Migration still waits in its own release
 - **WHEN** the version of the project reaches the release that a waiting migration names
@@ -1030,7 +1030,7 @@ A patch release SHALL run exactly the migrations that the first release of its m
 - **THEN** its checks fail and name the migration
 
 ### Requirement: Return by one minor release
-A stable release, whatever its patch version, SHALL work on a database that a release of the next minor version migrated. The next minor version is the one of the next release that raises major or minor. The newer release SHALL afterwards start on that database and read what the older one wrote.
+A stable release, whatever its patch version, SHALL work on a database that a release of the next minor version migrated. The next minor version is the one of the next release that raises the year or the minor version. The newer release SHALL afterwards start on that database and read what the older one wrote.
 
 #### Scenario: Write after the return
 - **WHEN** an operator returns to the previous minor release, a person changes data there, and the operator starts the newer release again
