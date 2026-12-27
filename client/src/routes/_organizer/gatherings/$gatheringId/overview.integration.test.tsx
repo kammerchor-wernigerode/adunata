@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -572,6 +573,7 @@ describe('rows of the overview', () => {
     const button = within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })
     expect(button.textContent).toBe('Resend')
     expect(await violations(container)).toEqual([])
+    server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.mail === 'failed' ? { ...row, mail: 'waiting' } : row)))))
     await userEvent.click(button)
     expect(resent).toBe(true)
     await waitFor(() => expect(within(sophie).queryByRole('button', { name: /Resend/ })).toBeNull())
@@ -642,6 +644,33 @@ describe('rows of the overview', () => {
       server.use(getOverviewMockHandler(overviewOf([failed])))
       await act(() => queryClient.invalidateQueries())
       expect(await within(sophie).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+    })
+
+    it('offers the action again only once the overview has loaded after an accepted resend', async () => {
+      recordInvitationRequests(204)
+      const { queryClient } = organizerPage(cancelled)
+      const sophie = await rowOf('Sophie Graf')
+      server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
+      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+      expect(within(sophie).getByText('mail failed')).toBeTruthy()
+      expect(within(sophie).queryByRole('button')).toBeNull()
+      server.use(getOverviewMockHandler(overview))
+      await act(() => queryClient.invalidateQueries())
+      expect(await within(sophie).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+    })
+
+    it('drops the error alert once the row offers no action', async () => {
+      recordInvitationRequests(500)
+      const failed: OverviewRow = { ...base, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', linkActive: false, mail: 'failed' }
+      const { queryClient } = organizerPage(cancelled, overviewOf([failed]))
+      const sophie = await rowOf('Sophie Graf')
+      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      expect(await within(sophie).findByText('Something went wrong. Try again.')).toBeTruthy()
+      server.use(getOverviewMockHandler(overviewOf([{ ...failed, mail: 'waiting' }])))
+      await act(() => queryClient.invalidateQueries())
+      expect(await within(sophie).findByText('link revoked')).toBeTruthy()
+      expect(within(sophie).queryByText('Something went wrong. Try again.')).toBeNull()
     })
 
     it('keeps the action and shows an error alert when the server refuses it', async () => {
