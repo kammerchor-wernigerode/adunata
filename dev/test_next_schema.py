@@ -29,7 +29,7 @@ class NextSchema(unittest.TestCase):
         file.write_text(text, encoding="utf-8")
 
     def version(self, version):
-        self.write("server/Cargo.toml", f'[package]\nname = "adunata"\nversion = "{version}"\n')
+        self.write("server/Cargo.toml", f'[workspace.package]\nversion = "{version}"\n')
 
     def wait(self, name, text=END_OF_SUPPORT):
         self.write(f"server/migrations/waiting/{name}", text)

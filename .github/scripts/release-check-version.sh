@@ -3,7 +3,7 @@ set -e
 
 versionAt() {
   case $2 in
-    server/Cargo.toml) git show "$1:$2" | python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer).get("package", {}).get("version", ""))' ;;
+    server/Cargo.toml) git show "$1:$2" | python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer).get("workspace", {}).get("package", {}).get("version", ""))' ;;
     server/Cargo.lock) git show "$1:$2" | python3 -c 'import sys, tomllib; print(next((p["version"] for p in tomllib.load(sys.stdin.buffer).get("package", []) if p["name"] == "adunata"), ""))' ;;
     client/package.json) git show "$1:$2" | jq --raw-output .version ;;
   esac

@@ -2,9 +2,9 @@
 
 ## 1. Version of the workspace
 
-- [ ] 1.1 Move `version` to `[workspace.package]` of `server/Cargo.toml`, set `version.workspace = true` in the package `adunata` and in each of the 18 member crates and run `cargo update --workspace` in `server/`. Verify that `cargo metadata --no-deps` names the same version for all 19 packages and that `cargo build --locked` passes.
+- [x] 1.1 Move `version` to `[workspace.package]` of `server/Cargo.toml`, set `version.workspace = true` in the package `adunata` and in each of the 18 member crates and run `cargo update --workspace` in `server/`. Verify that `cargo metadata --no-deps` names the same version for all 19 packages and that `cargo build --locked` passes.
 - [ ] 1.2 Let `flake.nix` read the version from `workspace.package` and write the manifest for `dev/next_schema.py` with that table. Let `dev/next_schema.py` read it there. Adapt `dev/test_next_schema.py`. Verify that `python3 dev/test_next_schema.py` passes and that the flake checks `projectVersion` and `nextReleaseSchema` evaluate, through `factory/checks.sh`.
-- [ ] 1.3 Let `.github/scripts/release-check-version.sh` and `.github/scripts/release-predecessor.mjs` read `workspace.package.version`. Let only `release-predecessor.mjs` fall back to `[package] version` for a commit without it, as `design.md` describes, with one case for the old form in `.github/scripts/release-predecessor.test.mjs`. Verify that `node --test .github/scripts/*.test.mjs` passes.
+- [x] 1.3 Let `.github/scripts/release-check-version.sh` and `.github/scripts/release-predecessor.mjs` read `workspace.package.version`. Let only `release-predecessor.mjs` fall back to `[package] version` for a commit without it, as `design.md` describes, with one case for the old form in `.github/scripts/release-predecessor.test.mjs`. Verify that `node --test .github/scripts/*.test.mjs` passes.
 - [ ] 1.4 File a GitHub issue that removes the fallback to `[package] version` and its test once this change is merged. Verify that the issue names the file and the reason.
 - [ ] 1.5 Name `[workspace.package]` as the place of the version in `docs/maintenance/releases.md` and wherever `CONTRIBUTING.md` names the table. Verify with `grep` that no guide still names `[package] version` or "the package `adunata`" as the place to raise.
 

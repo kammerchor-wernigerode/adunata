@@ -28,7 +28,7 @@
           null;
 
       serverManifest = fromTOML (builtins.readFile ./server/Cargo.toml);
-      inherit (serverManifest.package) version;
+      inherit (serverManifest.workspace.package) version;
 
       nixpkgsOnlyLicenses = [
         "GPL-2.0-only"
@@ -426,7 +426,7 @@
             pkgs.runCommand "adunata-next-schema.sql" { nativeBuildInputs = [ tools.python3 ]; } ''
               mkdir --parents root/server
               ln --symbolic ${./server/migrations} root/server/migrations
-              printf '[package]\nversion = "%s"\n' ${version} > root/server/Cargo.toml
+              printf '[workspace.package]\nversion = "%s"\n' ${version} > root/server/Cargo.toml
               python3 ${./dev/next_schema.py} --root root --write $out ${arguments}
             '';
 

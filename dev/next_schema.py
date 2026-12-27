@@ -32,7 +32,7 @@ def minor_release_of(version):
 
 def current_release(root):
     manifest = tomllib.loads((root / "server/Cargo.toml").read_text(encoding="utf-8"))
-    return minor_release_of(manifest["package"]["version"])
+    return minor_release_of(manifest["workspace"]["package"]["version"])
 
 
 def numbered_migrations(root):

@@ -121,7 +121,7 @@ test("the first stable release needs no predecessor", (t) => {
 });
 
 const manifest = (version) => ({
-  "server/Cargo.toml": `[workspace]\nmembers = ["."]\n\n[package] # server\nname = "adunata"\nkeywords = ["ensemble"]\nversion = "${version}"\n\n[dependencies.other]\nversion = "9.9.9"\n`,
+  "server/Cargo.toml": `[workspace]\nmembers = ["."]\n\n[workspace.package] # server\nkeywords = ["ensemble"]\nversion = "${version}"\n\n[package]\nname = "adunata"\nversion.workspace = true\n\n[dependencies.other]\nversion = "9.9.9"\n`,
 });
 
 test("a pull request that raises the version is refused before the release would be", (t) => {
@@ -139,6 +139,13 @@ test("a pull request that raises the version is refused before the release would
   commit({ [record]: JSON.stringify({ tag: "v2.1.0", commit: first, skippedTests: ["a::integration::b"] }) });
   assert.deepEqual(run("raise", base, "HEAD"), { status: 0, message: "" });
   assert.equal(git("status", "--short"), "");
+});
+
+test("a base that names the version in the table of the package is compared too", (t) => {
+  const { commit, run } = withFirstRelease(t);
+  const base = commit({ "server/Cargo.toml": `[package]\nname = "adunata"\nversion = "2.1.0"\n`, ...reference([host]) });
+  commit(manifest("2.2.0"));
+  assert.match(run("raise", base, "HEAD").message, /v2\.1\.0.*is missing/);
 });
 
 test("a commit that does not exist is no passed check", (t) => {
