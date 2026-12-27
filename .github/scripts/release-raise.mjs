@@ -6,7 +6,7 @@ import { compare, parse } from "./semver.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const manifest = join(root, "server/Cargo.toml");
-const versionOfWorkspace = /(^\[workspace\.package\]\r?\n(?:(?!\[).*\n)*?version = ")([^"]+)/m;
+const versionOfWorkspace = /(^\[workspace\.package\][ \t]*(?:#[^\n]*)?\r?\n(?:(?!\[).*\n)*?version = ")([^"]+)/m;
 
 export function raised(version, argument, year) {
   const next = nextVersion(version, argument, BigInt(year));
@@ -41,8 +41,12 @@ function passes(command, ...parameters) {
   return spawnSync(command, parameters, { cwd: root, stdio: "inherit" }).status === 0;
 }
 
+function git(...parameters) {
+  return execFileSync("git", parameters, { cwd: root, encoding: "utf8" });
+}
+
 function requireCleanTreeAndTools() {
-  const changes = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
+  const changes = git("status", "--porcelain", "--untracked-files=normal");
   if (changes !== "") throw new Error(`Commit or remove these changes first:\n${changes}`);
   run("cargo", ["--version"], { stdio: "ignore" });
   run("pnpm", ["--version"], { folder: "client", stdio: "ignore" });
@@ -50,6 +54,35 @@ function requireCleanTreeAndTools() {
   for (const folder of ["client/node_modules", "client/dist"]) {
     if (!existsSync(join(root, folder))) throw new Error(`${folder} is missing. Run pnpm install and pnpm run build in client/.`);
   }
+}
+
+function versionInManifest() {
+  const [, , version] = versionOfWorkspace.exec(readFileSync(manifest, "utf8")) ?? [];
+  if (version === undefined) throw new Error("server/Cargo.toml names no version under [workspace.package].");
+  return version;
+}
+
+function fetchOrigin() {
+  run("git", ["fetch", "--tags", "origin"]);
+  if (!passes("git", "merge-base", "--is-ancestor", "origin/main", "HEAD")) {
+    throw new Error("HEAD lacks commits of origin/main. Merge or rebase it first.");
+  }
+  const published = new Set(git("ls-remote", "--tags", "origin").split(/\s+/));
+  const stale = git("tag", "--list", "v*").split("\n").filter((tag) => tag !== "" && !published.has(`refs/tags/${tag}`));
+  if (stale.length > 0) {
+    throw new Error(`origin has no tag ${stale.join(", ")}, but the checks would count it. Delete it with:\ngit tag --delete ${stale.join(" ")}`);
+  }
+}
+
+function checkRelease(version) {
+  const { status, stdout } = spawnSync(process.execPath, [".github/scripts/release-predecessor.mjs", "all", version, "HEAD"], {
+    cwd: root,
+    stdio: ["inherit", "pipe", "inherit"],
+    encoding: "utf8",
+  });
+  const warnings = stdout.replaceAll(/^::warning title=[^:]*::/gm, "Warning: ");
+  process.stdout.write(warnings);
+  return { passed: status === 0, warnings };
 }
 
 function writeVersion(version) {
@@ -62,16 +95,19 @@ function writeVersion(version) {
 
 function raise(argument) {
   requireCleanTreeAndTools();
-  const [, , version] = versionOfWorkspace.exec(readFileSync(manifest, "utf8")) ?? [];
+  const version = versionInManifest();
   const next = raised(version, argument, new Date().getUTCFullYear());
   console.log(`Raising the version from ${version} to ${next}.`);
-  run("git", ["fetch", "--tags", "origin"]);
-  if (!passes(process.execPath, ".github/scripts/release-predecessor.mjs", "all", next, "HEAD")) return false;
+  fetchOrigin();
+  const { passed, warnings } = checkRelease(next);
+  if (!passed) return false;
+  process.on("SIGINT", () => {});
   try {
     writeVersion(next);
   } catch (error) {
-    throw new Error(`${error.message}\nTake the edits back with:\ngit restore :/ && git clean -d --force -- :/client/src/api/generated`);
+    throw new Error(`${error.message}\nTake the edits back with:\ngit restore -- :/server/Cargo.toml :/server/Cargo.lock :/client/openapi.json :/client/src/api/generated && git clean -d --force -- :/client/src/api/generated`);
   }
+  process.stdout.write(warnings);
   return passes("python3", "dev/next_schema.py");
 }
 
