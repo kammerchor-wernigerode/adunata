@@ -4,13 +4,24 @@ Every push to `main` that passes CI starts the workflow [`publish`](../../.githu
 
 |Job of `release`|Runs|Does|
 |-|-|-|
-|`check`|For tag and trial run|Checks commit, version, run of CI, attestations and checksums|
+|`check`|For tag and trial run|Checks commit, version, migrations, previous release, run of CI, attestations and checksums|
 |`publish`|For tag, after `check`|Creates release as draft, tags image with version and publishes release|
 |`latest`|After `publish`|Moves `latest` to highest stable release|
 
 A release runs the workflow and its [scripts](../../.github/scripts/) as the tagged commit holds them. A trial run takes both from the branch it starts on, so it can pass where the tag of an older commit fails.
 
-1. Raise `version` of the package `adunata` in `server/Cargo.toml` and `client/package.json`, for example to `0.2.0`, and run `cargo update --workspace` in `server/` so that `server/Cargo.lock` follows. Regenerate the API document and the client code as [API contract](../../CONTRIBUTING.md#api-contract) describes, because the document carries the version. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
+## Choose the version
+
+A minor release raises the major or the minor version. A patch release runs exactly the migrations of the first release of its minor version, so an operator can return to any of its patch releases. Once `main` holds a new migration, the next release is therefore a minor one, even if it only fixes a fault. A [migration that waits](../../CONTRIBUTING.md#migrations-that-wait) does not count. This command, here for the version `2.1.1`, names the migrations that stand against a patch release:
+
+```sh
+git fetch --tags origin main
+node .github/scripts/release-predecessor.mjs migrations 2.1.1 origin/main
+```
+
+## Publish a release
+
+1. Raise `version` of the package `adunata` in `server/Cargo.toml` and `client/package.json`, for example to `0.2.0`, and run `cargo update --workspace` in `server/` so that `server/Cargo.lock` follows. Regenerate the API document and the client code as [API contract](../../CONTRIBUTING.md#api-contract) describes, because the document carries the version. If `python3 dev/next_schema.py` names a migration that waits for this release, move it as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
 2. Merge the change through a pull request. Wait until CI and `publish` passed for its commit on `main`.
 3. Try the release without publishing anything. Under Actions, `Release`, Run workflow, enter the tag and that merge commit. The run checks the conditions, the archives and the attestations and stops before it writes anything.
 4. Tag the commit on `main` that CI ran for, which is the merge commit of the pull request, not the commit inside it. Push the tag:
@@ -20,4 +31,17 @@ A release runs the workflow and its [scripts](../../.github/scripts/) as the tag
     git push origin v0.2.0
     ```
 
-The workflow stops with a message when the tag is not on `main`, when the tag does not equal the version of all three files, when the commit does not raise the version above its first parent, when `sha-<commit>` does not exist or when CI no longer keeps the archives of the commit. It also stops when an attestation is missing or cannot be verified and when the attested SBOM of an archive or an image differs from the SBOM inside it or, for an archive, from the file next to it. The message names the artifact and the kind of attestation. CI keeps the archives for 30 days. After that, a new commit that raises the version is needed. A commit whose artifacts have no attestations cannot become a release and needs a new commit too. A version with a pre-release part, such as `0.2.0-rc.1`, becomes a pre-release and leaves `latest` where it is. A failed run can run again within a day, because each step accepts what an earlier attempt left and the archives between its jobs last a day. Later, run all its jobs again. For `publish`, run all jobs again within a day, because CI keeps the images for a day. [Continuous integration](ci.md#workflow-publish) says why all of them. After that, a new run stops for a commit whose image has no index. The next push to `main` that passes CI then publishes its own commit.
+The workflow stops with a message when the tag is not on `main`, when the tag does not equal the version of all three files, when the commit does not raise the version above its first parent, when a patch release brings another migration, when `nix/previous-release.json` does not name the [first release of the newest stable minor version](#after-a-stable-minor-release), when `sha-<commit>` does not exist or when CI no longer keeps the archives of the commit. It also stops when an attestation is missing or cannot be verified and when the attested SBOM of an archive or an image differs from the SBOM inside it or, for an archive, from the file next to it. The message names the artifact and the kind of attestation. If a tag is refused and you do not release its commit, delete the tag with `git push --delete origin v0.2.0`. The checks otherwise take it for the previous release. Keep a tag whose release is public. CI keeps the archives for 30 days. After that, a new commit that raises the version is needed. If the version that was not released has the patch version 0, raise the minor version, because a patch release needs the tag of its first release. A commit whose artifacts have no attestations cannot become a release and needs a new commit too. A version with a pre-release part, such as `0.2.0-rc.1`, becomes a pre-release and leaves `latest` where it is. A failed run can run again within a day, because each step accepts what an earlier attempt left and the archives between its jobs last a day. Later, run all its jobs again. For `publish`, run all jobs again within a day, because CI keeps the images for a day. [Continuous integration](ci.md#workflow-publish) says why all of them. After that, a new run stops for a commit whose image has no index. The next push to `main` that passes CI then publishes its own commit.
+
+## After a stable minor release
+
+CI runs the tests of the previous minor release on the schema of each commit, as [Tests on the schema of a newer release](../../CONTRIBUTING.md#tests-on-the-schema-of-a-newer-release) describes. The file `nix/previous-release.json` names that release. After each stable release with the patch version 0, open a pull request that writes its tag and commit into the file. This command prints the content, here for `v2.1.0`:
+
+```sh
+git fetch --tags origin
+printf '{ "tag": "%s", "commit": "%s" }\n' v2.1.0 "$(git rev-parse 'v2.1.0^{commit}')"
+```
+
+The file always names the first release of the minor version, because its code is the oldest that has to work. A patch release leaves the file as it is. The command also drops the list `skippedTests` of the earlier release. Before the first stable release the file does not exist.
+
+CI refuses a pull request that raises the version while the file names another release or another commit than the tag. The workflow `release` checks the same again. If the raise is already on `main`, for example because the tag came later, that version cannot be released any more. Set the file and raise the version to the next minor release in one pull request. A migration that would then run together with its expand migration gets a later release in its name, as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes.

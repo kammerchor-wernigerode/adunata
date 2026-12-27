@@ -452,7 +452,11 @@ Before the first stable release, the database schema may change in a way that no
 
 ### Return to an older release
 
-An older release starts on a database that a newer release has migrated, unless the database no longer supports it. To return, first take every setting out of the configuration file that the older release does not know. Otherwise it exits with status 78 and names them. Then select the older release in the same way as for an update.
+An older release starts on a database that a newer release has migrated, unless the database no longer supports it. From the first stable release on, a stable release always supports every release of the previous minor version, whatever its patch version. From 2.2.1 you can return to 2.1.0 or 2.1.3 without a backup. A step to a higher major version counts as one minor step, so from 3.0.0 you can return to 2.2 if no 2.3 exists. Adunata promises nothing for releases before the previous minor version, even if one of them starts.
+
+What people change in the older release stays when you start the newer one again. The older release does not show data that only the newer one knows. Some of that data [does not expire meanwhile](personal-data.md#after-a-return-to-an-older-release).
+
+To return, first take every setting out of the configuration file that the older release does not know. Otherwise it exits with status 78 and names them. Then select the older release in the same way as for an update.
 
 If the older release starts on a newer schema, it logs one warning with the newest version in the database and the newest one that it supports. You can start the newer release again at any time. It applies no migration twice.
 

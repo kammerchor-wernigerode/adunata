@@ -51,11 +51,27 @@ curl -s -b "$jar" "${link%%/sign-in#*}/api/session"
 |Root|`python3 dev/markdown_links.py`|Links between Markdown files, as the skill [`markdown-links`](.agents/skills/markdown-links/SKILL.md) describes. Prints each broken link to stderr and nothing else|
 |Root|`python3 dev/comments.py`|Comments in code, as the skill [`delete-comment`](.agents/skills/delete-comment/SKILL.md) describes. Fails when a file holds more comment lines than `dev/comments-baseline.json` allows or when the baseline names a file that is gone. Names a file that holds fewer. It reads only files that Git tracks, as the flake check does. `--update` lowers the baseline after a deletion, `--list` prints every comment that counts|
 |Root|`python3 dev/structure.py`|Structure of the crates of the server, as the [structure of a context](docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context) and the [building block view](docs/arc42/05-building-block-view.md#place-in-the-source-code) describe. Fails on a dependency between crates that the rings forbid, on a library in the kernel, in `use-case` or in a crate of a domain or an application that `ALLOWED_LIBRARIES` does not list, on an adapter that names the schema of another context or of the binary, on production code of the binary that names the schema of a context, on an adapter that takes more than the port, the event and the refusal from a context that only notifies it, on a crate outside the places of the building block view, on a crate in the folder of a context that is no ring of it, on a black box whose folder is missing and on a crate other than the binary or Access that issues the proof of an organizer or admits a member. Each failure names both building blocks, the rule and the way that works. `dev/test_structure.py` holds its tests|
+|Root|`python3 dev/next_schema.py`|[Migrations that wait](#migrations-that-wait). Fails when a file names no release, a release that the version of the project has reached or one more than two minor releases away. Fails when a waiting migration does not raise the oldest version to the number of an existing migration. Fails for a name in `server/migrations/` that the script cannot read. `--write <file>` writes the schema of the database after all of them as SQL|
 |Root|`python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`|Tests of the scripts in `dev/`. `dev/test_nixos_module.py` also compares the table of settings in the [configuration reference](docs/operating/configuration.md#settings) with `nix/module.nix` and names each setting that the module lacks. Add an option that sets the variable to the module or add the variable with a reason to `WITHOUT_OPTION` in that file|
 
 `cargo test --workspace` finds PostgreSQL through `ADNT_DATABASE_URL` and Mailpit through `ADNT_SMTP_PORT` and `MAILPIT_UI_PORT`. It creates a separate database for each test and drops it when the test ends, so the user in `ADNT_DATABASE_URL` needs the right to create databases.
 
 The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) defines which test is a unit test. The target `test` of the flake skips the integration tests and starts neither PostgreSQL nor Mailpit, so a test that needs them outside a module named `integration` fails there. Nothing enforces the rule for sockets, files and the router.
+
+### Tests on the schema of a newer release
+
+Two checks of the flake run the integration tests on a database that a newer release has migrated. `dev/next_schema.py` writes that schema. The check loads it into `template1`, which PostgreSQL copies for each test.
+
+|Check|Runs the tests of|On the schema of|
+|-|-|-|
+|`nextReleaseSchema`|This commit|This commit with every waiting migration and one more that ends the support of every earlier release|
+|`previousReleaseTests`|The release in `nix/previous-release.json`|This commit with the migrations that wait for the minor release after that one|
+
+`nextReleaseSchema` fails if the code still uses a shape that a waiting migration removes. `previousReleaseTests` fails if a migration breaks a function of the previous release that its tests call. These tests write no rows into tables that they do not know, so a missing cascade stays hidden. The check exists only with `nix/previous-release.json`, which [Releases](docs/maintenance/releases.md#after-a-stable-minor-release) describes.
+
+Both skip the modules named `own_schema`. Put an integration test there if it migrates a database step by step, needs an empty one, adds a next migration or expects exactly the schema of its own release. Every other integration test has to pass on both schemas, because nobody can change the tests of a release after its tag.
+
+If a change makes a test of the previous release fail on purpose without breaking that release, add the test to the list `skippedTests` in `nix/previous-release.json`. An example is a test that lists all tables. Write its full path, such as `sections::integration::request_without_a_session`, because the check skips every test whose path contains the text. The commit that adds it says why.
 
 A test run that is killed leaves its databases behind. Drop them in the root of the checkout while no tests run there:
 
@@ -105,26 +121,72 @@ Name the constraint and do not use `ALL`.
 
 The database holds the oldest schema version that still runs on it, and a release whose newest migration is older refuses to start. The test `each_new_migration_decides_which_releases_still_run` in `server/src/database.rs` fails with each new migration. Decide whether the migration ends the support of older releases and then change the pair of versions that the test expects.
 
-A migration raises the oldest version in these cases:
-
-- It renames, splits or removes something.
-- It adds `NOT NULL` to a column that the older release does not fill.
-- It adds or tightens a constraint that refuses what the older release writes. This includes a constraint on a new column that the older release leaves as it is.
-- It adds a new shape that the newer release reads instead of the old one, and nothing keeps both equal.
-- It changes the meaning of existing values, such as their unit or format.
-- The newer release cannot read rows correctly after the older one has written or changed them. An example is a column that the migration fills once and that the newer release expects to be filled. If the code of the newer release accepts the missing data, the case does not apply.
-- Until the first stable release, it adds a foreign key without a cascade to a table that already exists. The older release then cannot delete a row that the new table names.
-- Until the first stable release, it adds a table or column with personal data that has a retention period of its own. The older release never deletes that data.
-
-Such a migration ends with this statement, here for version 28:
+A migration ends the support with this statement at its end, here for version 28:
 
 ```sql
 UPDATE configuration.schema_compatibility SET oldest_version = GREATEST(oldest_version, 28);
 ```
 
-The number is the first migration whose release no longer needs what this migration takes away. For a change in one step it is the number of the migration itself. If migration 28 added a new shape, kept it equal to the old one and its release used only the new one, a later migration that removes the old shape raises the version to 28.
+The number is the first migration whose release no longer needs what this migration takes away. If a migration gets another number before its merge, change the number in every statement that names it and in the test too. The statement can also stand in a migration that waits.
 
-A change of the code that stops using an old shape ships with a migration. If it needs none, add one without an effect, such as `SELECT 1;`. Otherwise two releases could have the same newest migration while only one of them still needs the old shape. If a migration gets another number before its merge, change the number in its statement and in the test too.
+### Changes that an older release cannot follow
+
+An operator can return from a release to every release of the previous minor version. A change that the older release cannot follow therefore takes two migrations. The expand migration adds the new shape and keeps the old one working. The contract migration removes the old shape one minor release later. Write both in the same change.
+
+The contract migration raises the oldest version to the number of its expand migration. This rule holds from the first stable release on. Until then one migration may do both. It then raises the oldest version to its own number.
+
+|Change|Expand migration|Contract migration|Pattern|
+|-|-|-|-|
+|Rename a column|Add the new column, copy the values, keep both equal with a trigger and check that with a constraint. Repeat every index, key and constraint that contains the old column for the new one, also a `CHECK` and one over several columns.|Move the default to the new column. Drop trigger, function, constraint and old column.|[Expand](server/src/migration_patterns/rename_column_expand.sql), [contract](server/src/migration_patterns/rename_column_contract.sql)|
+|Split a column|As for a new name. The trigger writes the new columns only if the old one changed. The constraint compares the old column with the value built from the new ones. A part that the split can leave empty stays nullable, even if the old column is `NOT NULL`.|As for a new name|[Expand](server/src/migration_patterns/split_column_expand.sql), [contract](server/src/migration_patterns/split_column_contract.sql)|
+|Remove a column|Give a `NOT NULL` column a default, which differs per row if the column is `UNIQUE`. Give a foreign key `ON DELETE SET NULL`. Drop each `CHECK` that ties the column to others and add its part on the other columns again. A nullable column without either needs only a migration without an effect.|Drop the column|[Expand](server/src/migration_patterns/remove_column_expand.sql), [contract](server/src/migration_patterns/remove_column_contract.sql)|
+|Add `NOT NULL` to an existing column|Fill the column, add `NOT NULL` and replace null with a trigger|Drop the trigger and its function|[Expand](server/src/migration_patterns/require_value_expand.sql), [contract](server/src/migration_patterns/require_value_contract.sql)|
+|Add a table with a foreign key to a table that the older release knows|Give the foreign key `ON DELETE CASCADE`. Every other new table that refers to the new one needs it too.|Replace each foreign key by one without a cascade|[Expand](server/src/migration_patterns/new_table_expand.sql), [contract](server/src/migration_patterns/new_table_contract.sql)|
+|Add a column with a foreign key to an existing table|Make the column nullable with `ON DELETE SET NULL`. A key over several columns names the new one, as in `ON DELETE SET NULL (new_column)`, because PostgreSQL otherwise empties all of them.|Replace the foreign key by one without `ON DELETE SET NULL`|[Expand](server/src/migration_patterns/new_reference_expand.sql), [contract](server/src/migration_patterns/new_reference_contract.sql)|
+|Add a column with `NOT NULL`|Give it a constant default or generate it from other columns|None, unless the default has to go||
+|Add a column that the code changes with each write, such as a counter or a time of the last change|Give it a default and set it with a trigger when a write changes the row but not this column|Drop the trigger and its function||
+|Add or tighten a constraint, also one on a new column that the older release leaves as it is|A migration without an effect. The code of the release already keeps the rule.|Repair the rows that the older release wrote against the rule, then add the constraint||
+|Remove or replace a constraint, an index or a key that the older release uses, for example in `ON CONFLICT`|Add the new one next to the old one. The code of the release still keeps the old rule.|Drop the old one. Only from this release on the code may write what the old rule refused.||
+|Rename a table|Rename it and add a view with the old name|Drop the view||
+|Change the meaning, the unit or the format of a column or fill a column once that the newer release expects to be filled|As for a split, with a new column for the new meaning|As for a split||
+|Move a column to another table|Add the new column, copy the values and keep both equal with an `AFTER` trigger on each table. Each trigger writes only a value that differs, otherwise the two call each other without end. No `CHECK` can compare two tables, so test both directions.|Drop both triggers, their functions and the old column||
+|Add a table that needs a row for each existing parent|Fill it and add the row for a new parent with a trigger on the parent|Drop the trigger and its function||
+|Remove a table|Give each of its foreign keys `ON DELETE CASCADE`, because the code of the release no longer deletes its rows|Drop the table|[Expand](server/src/migration_patterns/remove_table_expand.sql), [contract](server/src/migration_patterns/remove_table_contract.sql)|
+
+The tests in `server/src/migration_patterns.rs` run each pattern with writes of both releases. Copy the files of a pattern, end the contract migration with the statement on the oldest version and write the same test for your migration. A change without a pattern adds one with its first use. `SELECT 1;` is a migration without an effect. The expand migration needs its own number even then, because the contract migration names it. Otherwise two releases could have the same newest migration while only one of them still needs the old shape.
+
+No row is needed for a missing value that the code of the newer release accepts, such as an empty new column.
+
+The [ownership of tables](docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says when a foreign key gets no cascade.
+
+Two cases need no contract migration. A value that the older release cannot read goes into a new column. Data with a retention period of its own that only the newer release knows does not expire while the older one runs, as the [guide to personal data](docs/operating/personal-data.md#after-a-return-to-an-older-release) says. Until the first stable release, a migration that adds such data raises the oldest version. Data that the newer release no longer uses does not expire either until the contract migration removes it. The [same guide](docs/operating/personal-data.md#data-that-a-newer-release-no-longer-uses) says so. If this data must not stay that long, delete it in the expand migration. An older release then finds none after a return.
+
+These mistakes look right and lose data or break a release:
+
+- A trigger that takes the first value that is not null drops a change that the older release makes to the old column. Compare with `OLD` as the patterns do.
+- A constraint that compares both columns with `=` accepts a row in which one side is null. Use `IS NOT DISTINCT FROM`.
+- A default on the new column replaces what the older release inserts. Leave the default on the old column until the contract migration.
+- A default on a nullable old column also replaces a null that the newer release inserts. Drop that default in the expand migration if the older release always writes the column. Otherwise the newer release must not insert null there.
+- PostgreSQL drops every index, key and constraint that contains a column together with it and says nothing.
+- A `UNIQUE` constraint on a removed column stays until the contract migration, because `ON CONFLICT` in the older release needs it.
+- The trigger of a new name, used for a split, splits a value again whenever anything else in the row changes. It then overwrites what the newer release stored.
+- While two columns are `UNIQUE`, an upsert that names one of them can still fail with a duplicate key on the other, if two requests write the same value at once. Use `ON CONFLICT DO NOTHING` without a target or try again after the error 23505.
+- `BEFORE` triggers of a table run in the order of their names. If a column gets a new name and `NOT NULL` in one release, the replacement of null has to run first and act on the old column. Put both steps into one function.
+- A contract migration that leaves the trigger behind makes every later write fail.
+- A view has no primary key, so a query that groups by the key of a renamed table fails on it. It has no system columns such as `xmin` either, which a test in `server/src/sections.rs` reads. Rewrite such a query one minor release earlier.
+
+### Migrations that wait
+
+A contract migration waits in `server/migrations/waiting/`. No release embeds this folder. The file name starts with the minor release from which the migration runs, such as `2_3_drop_old_name.sql`. This is the minor release after the one that brings the expand migration:
+
+|Version in `server/Cargo.toml`|Expand migration ships in|Contract migration names|
+|-|-|-|
+|2.1.0|2.2.0|2.3|
+|2.2.0-rc.1|2.2.0|2.3|
+
+The pull request that raises the version to 2.3 moves the file to `server/migrations/` under the next free number and changes the pair of versions in the test. `python3 dev/next_schema.py` fails as long as a file waits for a release that the version has reached. It names the new path. A migration may still change while it waits, because no database has run it.
+
+If the version rises to 3.0 instead of 2.2, the script asks for the move although no release holds the expand migration yet. Rename the file to `3_1_drop_old_name.sql` then. If 2.2 already holds the expand migration, 3.0 runs the contract migration.
 
 ## API contract
 
@@ -197,7 +259,7 @@ factory/checks.sh
 
 With Nix it builds `.#checks.<system>.integration` for the local system. Without Nix it runs the checks of that target that need no Nix, one by one in the order of the lifecycle, and needs the services running. It skips the checks that need Nix, which the next paragraph names, so CI may still fail on one of them. The [software factory](AGENTS.md#software-factory) runs the same script on each of its branches.
 
-The rows `lint` and `build` of the table below hold the checks that the script skips without Nix, such as the formatting of Nix files, zizmor over the workflows, the comparison of the versions, the linkage of the release binary, the closure of the image and the schema of the SBOMs. [Continuous integration](docs/maintenance/ci.md) says which checks CI runs for which change. The end-to-end tests stay optional before a push.
+The rows `lint` and `build` of the table below hold the checks that the script skips without Nix, such as the formatting of Nix files, zizmor over the workflows, the comparison of the versions, the linkage of the release binary, the closure of the image and the schema of the SBOMs. The row `integration` holds two more, `nextReleaseSchema` and `previousReleaseTests`. [Continuous integration](docs/maintenance/ci.md) says which checks CI runs for which change. The end-to-end tests stay optional before a push.
 
 ### Targets of the flake
 
@@ -205,10 +267,10 @@ The flake groups its checks into targets that build on each other like the phase
 
 |Target|Contains|Builds on|
 |-|-|-|
-|`lint`|Formatting of Rust, Nix and every file per `.editorconfig`, the links between Markdown files, the comment check, the structure of the crates of the server, the tests of the scripts in `dev/`, Clippy, oxlint, the types of the client and its tests, the licenses of crates and installed client packages against the approved list in `server/deny.toml` and the exceptions for client packages in `client/license-exceptions.json`, the licenses of the tools from nixpkgs and of the packages in the OCI image against that list and a few licenses allowed only for them, crates only from crates.io and with a version requirement, zizmor over the GitHub workflows and the Dependabot configuration, the tests of the scripts in `.github/scripts/`, whether `server/Cargo.toml`, `server/Cargo.lock` and `client/package.json` name the same version without build metadata, whether `server/about.toml` accepts the same licenses for the notices, whether the notices of the Rust standard library come from the version that builds the server and whether the versions of Rust, pnpm, `editorconfig-checker`, `cargo-deny` and `cargo-about` pinned for work without Nix match the flake|nothing|
+|`lint`|Formatting of Rust, Nix and every file per `.editorconfig`, the links between Markdown files, the comment check, the structure of the crates of the server, the release that each waiting migration names, the tests of the scripts in `dev/`, Clippy, oxlint, the types of the client and its tests, the licenses of crates and installed client packages against the approved list in `server/deny.toml` and the exceptions for client packages in `client/license-exceptions.json`, the licenses of the tools from nixpkgs and of the packages in the OCI image against that list and a few licenses allowed only for them, crates only from crates.io and with a version requirement, zizmor over the GitHub workflows and the Dependabot configuration, the tests of the scripts in `.github/scripts/`, whether `server/Cargo.toml`, `server/Cargo.lock` and `client/package.json` name the same version without build metadata, whether `server/about.toml` accepts the same licenses for the notices, whether the notices of the Rust standard library come from the version that builds the server and whether the versions of Rust, pnpm, `editorconfig-checker`, `cargo-deny` and `cargo-about` pinned for work without Nix match the flake|nothing|
 |`build`|The server with the embedded client and its license notices and, on Linux, the linkage of the release binary and whether the packages from nixpkgs in the OCI image match the list of packages whose notices the image carries and whether the SBOMs of the archive and the image match the CycloneDX schema|`lint`|
 |`test`|Unit tests of server and client|`build`|
-|`integration`|Integration tests of server and client, startup tests of the binary and the contract|`test`|
+|`integration`|Integration tests of server and client, startup tests of the binary, the contract and the integration tests on [the schema of a newer release](#tests-on-the-schema-of-a-newer-release)|`test`|
 |`nixos`|The NixOS VM test, Linux only|`integration`|
 
 The target `quick` stands beside them. It holds the checks of `lint` that read files without a build, and CI runs it alone when [no build reads the changed files](docs/maintenance/ci.md#quick-checks).

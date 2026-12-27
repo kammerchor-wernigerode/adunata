@@ -62,6 +62,8 @@
 |Entity|architecture|An object with an identity that never changes and a life cycle, such as a member or a gathering.|
 |Value object|architecture|An object without identity that describes the state of another object, such as a mail address or a response. It checks itself when it is created.|
 |Domain service|architecture|A rule of the domain that belongs to no single aggregate, such as placing a line-up at the gatherings of its project.|
+|Expand migration|architecture|A migration that adds a new shape of the data and keeps the old one working for the previous minor release. See [persistence and migrations](08-cross-cutting-concepts.md#persistence-and-migrations).|
+|Contract migration|architecture|A migration that removes the old shape one minor release after its expand migration.|
 |Domain event|architecture|A fact that a context announces, such as a cancelled gathering. It takes effect in the transaction of the use case that raised it, and a receiver may refuse it.|
 |Repository|architecture|The port that loads and stores whole aggregates through their root. Each aggregate has one.|
 |Use case|architecture|One action of a context, either a command or a query. It runs in one [transaction](08-cross-cutting-concepts.md#transactions).|
