@@ -19,8 +19,8 @@
 
 ## 4. Guides for maintainers
 
-- [ ] 4.1 Say under "Choose the version" in `docs/maintenance/releases.md` when the oldest supported version of PostgreSQL rises and which places to change, which are the installation guide, the check and `postgresql_15` in `flake.nix` and the requirement in `openspec/specs/service-operation/spec.md`. Verify against the scenario "Read when the version rises".
-- [ ] 4.2 Say in `docs/maintenance/dependency-updates.md` that a new major version of Vite or Tailwind CSS can raise the oldest browsers and that the numbers in the installation guide follow. Verify that the text links to the section "Requirements".
+- [x] 4.1 Say under "Choose the version" in `docs/maintenance/releases.md` when the oldest supported version of PostgreSQL rises and which places to change, which are the installation guide, the check and `postgresql_15` in `flake.nix` and the requirement in `openspec/specs/service-operation/spec.md`. Verify against the scenario "Read when the version rises".
+- [x] 4.2 Say in `docs/maintenance/dependency-updates.md` that a new major version of Vite or Tailwind CSS can raise the oldest browsers and that the numbers in the installation guide follow. Verify that the text links to the section "Requirements".
 
 ## 5. Architecture documentation
 
