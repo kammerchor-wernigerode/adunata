@@ -25,15 +25,18 @@ function nextVersion(version, argument, year) {
     return year > major ? `${year}.0.0` : `${major}.${minor + 1n}.0`;
   }
   const [first] = parse(argument).core;
-  if (![major, year, year + 1n].includes(first)) {
+  if (![year, year + 1n, ...(major > 0n ? [major] : [])].includes(first)) {
     throw new Error(`The first part of ${argument} is neither the year of ${version}, the year ${year} nor the year after it.`);
   }
   return argument;
 }
 
 function run(command, parameters, { folder = "", stdio = "inherit" } = {}) {
-  const { status, error, stdout } = spawnSync(command, parameters, { cwd: join(root, folder), stdio, maxBuffer: Infinity });
-  if (error !== undefined || status !== 0) throw new Error(`${command} ${parameters.join(" ")} failed.`);
+  const { status, signal, error, stdout } = spawnSync(command, parameters, { cwd: join(root, folder), stdio, maxBuffer: Infinity });
+  if (error !== undefined || status !== 0) {
+    const reason = error?.message ?? (signal === null ? `status ${status}` : `signal ${signal}`);
+    throw new Error(`${command} ${parameters.join(" ")} failed with ${reason}.`);
+  }
   return stdout;
 }
 
@@ -42,15 +45,16 @@ function passes(command, ...parameters) {
 }
 
 function git(...parameters) {
-  return execFileSync("git", parameters, { cwd: root, encoding: "utf8" });
+  return execFileSync("git", parameters, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
 export function requireCleanTreeAndTools() {
   const changes = git("status", "--porcelain", "--untracked-files=normal");
   if (changes !== "") throw new Error(`Commit or remove these changes first:\n${changes}`);
-  run("cargo", ["--version"], { stdio: "ignore" });
-  run("pnpm", ["--version"], { folder: "client", stdio: "ignore" });
-  run("python3", ["-c", "import sys, tomllib"], { stdio: "ignore" });
+  const quiet = ["ignore", "ignore", "inherit"];
+  run("cargo", ["--version"], { folder: "server", stdio: quiet });
+  run("pnpm", ["--version"], { folder: "client", stdio: quiet });
+  run("python3", ["-c", "import sys, tomllib"], { stdio: quiet });
   for (const folder of ["client/node_modules", "client/dist"]) {
     if (!existsSync(join(root, folder))) throw new Error(`${folder} is missing. Run pnpm install and pnpm run build in client/.`);
   }
@@ -62,15 +66,18 @@ function versionInManifest() {
   return version;
 }
 
-export function fetchOrigin() {
+export function fetchOrigin(next) {
   run("git", ["fetch", "--force", "--tags", "origin", "+refs/heads/main:refs/remotes/origin/main"]);
-  if (!passes("git", "merge-base", "--is-ancestor", "origin/main", "HEAD")) {
+  if (!passes("git", "merge-base", "--is-ancestor", "refs/remotes/origin/main", "HEAD")) {
     throw new Error("HEAD lacks commits of origin/main. Merge or rebase it first.");
   }
   const published = new Set(git("ls-remote", "--tags", "origin").split(/\s+/));
-  const stale = git("tag", "--list", "v*").split("\n").filter((tag) => highestStable([tag.slice(1)]) !== undefined && !published.has(`refs/tags/${tag}`));
+  const stale = git("tag", "--list", "--no-column", "v*").split("\n").filter((tag) => highestStable([tag.slice(1)]) !== undefined && !published.has(`refs/tags/${tag}`));
   if (stale.length > 0) {
     throw new Error(`origin has no tag ${stale.join(", ")}, but the checks would count it. Delete it with:\ngit tag --delete ${stale.join(" ")}`);
+  }
+  if (git("tag", "--list", "--no-column", `v${next}`) !== "") {
+    throw new Error(`The tag v${next} exists already. Name a higher version, or delete the tag on origin and here if it has no public release.`);
   }
 }
 
@@ -81,7 +88,7 @@ function checkRelease(version) {
     encoding: "utf8",
     maxBuffer: Infinity,
   });
-  const warnings = stdout.replaceAll(/^::warning title=[^:]*::/gm, "Warning: ");
+  const warnings = stdout.replaceAll(/^::warning title=[^:]*::/gm, "Warning: ").replaceAll("%25", "%");
   process.stdout.write(warnings);
   process.stderr.write(stderr);
   return { passed: status === 0, warnings };
@@ -100,7 +107,7 @@ function raise(argument) {
   const version = versionInManifest();
   const next = raised(version, argument, new Date().getUTCFullYear());
   console.log(`Raising the version from ${version} to ${next}.`);
-  fetchOrigin();
+  fetchOrigin(next);
   const { passed, warnings } = checkRelease(next);
   if (!passed) return false;
   process.on("SIGINT", () => {});

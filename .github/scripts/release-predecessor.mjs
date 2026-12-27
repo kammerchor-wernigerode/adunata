@@ -22,7 +22,7 @@ function commitOf(tag) {
 function versionIn(manifest, table) {
   const header = new RegExp(`^${table.replaceAll(".", "\\.")}\\][ \\t]*(#[^\\n]*)?\\r?\\n`);
   const section = manifest.split(/^\[/m).find((part) => header.test(part)) ?? "";
-  return /^version = "([^"]+)"\r?$/m.exec(section)?.[1];
+  return /^version = "([^"]+)"[ \t]*(?:#.*)?\r?$/m.exec(section)?.[1];
 }
 
 function versionAt(commit) {
@@ -46,7 +46,7 @@ function problemOfMigrations(version, commit) {
 }
 
 function stableBefore(version, tags) {
-  return git("tag", "--list", tags)
+  return git("tag", "--list", "--no-column", tags)
     .split("\n")
     .map((tag) => tag.slice(1))
     .filter((candidate) => highestStable([candidate]) !== undefined && compare(candidate, version) < 0);

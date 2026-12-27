@@ -20,7 +20,7 @@ Where the version of the project stands today:
 - Four places read `[package] version` of `server/Cargo.toml`. They are `flake.nix`, which also writes a manifest with that table for `dev/next_schema.py`, `.github/scripts/release-check-version.sh`, `.github/scripts/release-predecessor.mjs` and `dev/next_schema.py`.
 - The flake check `projectVersion` and `release-check-version.sh` compare `server/Cargo.toml`, `server/Cargo.lock` and `client/package.json`. Nothing else reads the version of `client/package.json`. The contract check fails when `client/openapi.json` or the generated code is out of date.
 - `.github/scripts/semver.mjs` exports `parse` and `compare`. `factory/checks.sh` and the flake run every `.github/scripts/*.test.mjs`.
-- `python3 dev/next_schema.py` fails while a migration waits for a release that the version has reached. `.github/scripts/release-predecessor.mjs` refuses a raise whose migrations, settings or `nix/previous-release.json` do not fit. Its checks read commits and tags, and its command `raise` compares the versions of two commits.
+- `python3 dev/next_schema.py` fails while a migration waits for a release that the version has reached. `.github/scripts/release-predecessor.mjs` refuses a raise whose migrations, settings or `nix/previous-release.json` do not fit. Its checks read commits and tags and its command `raise` compares the versions of two commits.
 - The crates already inherit `edition`, `license` and `publish` from `[workspace.package]`.
 - The generator of the client deletes the folder of the generated code before it writes.
 - No release exists and every version is `0.0.0`.
@@ -42,7 +42,7 @@ Where the version of the project stands today:
 - No move of a migration that waits. The move also changes a test and may be a rename, so `dev/next_schema.py` keeps naming it and a person does it.
 - No write of `nix/previous-release.json`. Its tag exists only after the release.
 - No third-party tool for the raise.
-- The meaning of the parts of a version and the rule for the year. `docs/maintenance/releases.md` holds them since the change `state-version-promise`, and this change links them.
+- The meaning of the parts of a version and the rule for the year. `docs/maintenance/releases.md` holds them since the change `state-version-promise` and this change links them.
 
 ## Decisions
 
@@ -50,9 +50,9 @@ Where the version of the project stands today:
 
 `.github/scripts/release-raise.mjs` takes one argument and works in this order:
 
-1. It stops if `git status --porcelain` prints anything, which covers untracked files, or if a tool is missing. It needs Cargo, pnpm, Python 3.11 or newer, `client/node_modules` and `client/dist`, because the server embeds the built client. The development shell of the flake provides the tools, and the script needs no Nix.
+1. It stops if `git status --porcelain` prints anything, which covers untracked files, or if a tool is missing. It needs Cargo, pnpm, Python 3.11 or newer, `client/node_modules` and `client/dist`, because the server embeds the built client. The development shell of the flake provides the tools and the script needs no Nix.
 2. It reads the version, computes the new one and prints both. It stops if the new one is not higher.
-3. It fetches the tags and `main` of `origin`, lets the tags of `origin` replace outdated local ones and stops if that fails. The checks read tags, and without the tags of the remote they would find no earlier release and pass.
+3. It fetches the tags and `main` of `origin`, lets the tags of `origin` replace outdated local ones and stops if that fails. The checks read tags and without the tags of the remote they would find no earlier release and pass.
 4. It runs every check of `release-predecessor.mjs` for the new version and the commit `HEAD`, before it edits anything. These are the checks of the migrations, of the settings, of the released migrations and of `nix/previous-release.json`. A refusal names what stands against the raise, and a warning of the comparison of settings shows here too.
 5. It writes the new version to `server/Cargo.toml` and runs `cargo update --workspace` in `server/`.
 6. It writes `client/openapi.json` only after the server command succeeded, then runs the generator of the client.
@@ -81,11 +81,13 @@ This is tooling for releases and needs neither a section of the architecture doc
 
 The script takes the year from the clock of the machine in UTC. Around the turn of the year the maintainer names the version. The limit for the first part of an explicit version catches a typo such as `2072.0.0`, which no later release could take back, because every version has to rise.
 
-`minor` and `patch` refuse to start from a pre-release, because the next version is then either another pre-release or the stable release, and only the maintainer knows which. The stable release after a pre-release keeps its version, also in the next year, as "Choose the version" says. The explicit version allows that, because the year of the current version is always accepted. The first raise from `0.0.0` works with `minor`, because every year is above 0.
+`minor` and `patch` refuse to start from a pre-release, because the next version is then either another pre-release or the stable release, and only the maintainer knows which. The stable release after a pre-release keeps its version, also in the next year, as "Choose the version" says. The explicit version allows that, because the year of the current version is accepted unless it is 0. The first raise from `0.0.0` works with `minor`, because every year is above 0.
 
 Alternative: arguments such as `rc` and `final`. Rejected, because they would have to guess between the next pre-release and the stable release, and the explicit version is as short.
 
 Alternative: always an explicit version for the first release of a year. Rejected, because the rule is a statement about the date and a script can apply it.
+
+The rule for the year has its home in the release guide. This decision only says how a script applies it. It needs no record.
 
 ### Member crates inherit the version of the workspace
 
@@ -107,11 +109,15 @@ The builder first proves that `pnpm run build`, `pnpm run lint` and the SBOM of 
 
 Alternative: keep the copy. Rejected as the first choice, because a copy that exists only to be compared is one more place to forget.
 
+The field is metadata of a package that nobody publishes, so this needs no record.
+
 ### The generated code names no version
 
 `client/orval.config.ts` sets `override.header` of both outputs to a function that returns the lines that say who generated the file and that nobody edits it. Orval 8.53.0 takes `false` or a function there and falls back to its own header for any other value. The title and the version of the API document are gone from the header. A raise then changes `client/openapi.json` and no generated file. The contract check stays as it is.
 
 Alternative: no header at all. Rejected, because the line that forbids edits helps a reader who opens such a file.
+
+This configures a generator of the development setup and needs no record.
 
 ### The installation guide names a placeholder
 
@@ -119,11 +125,15 @@ Alternative: no header at all. Rejected, because the line that forbids edits hel
 
 Alternative: a real version that the script raises. Rejected, because the guide would then be one more place that follows the version.
 
+This is the wording of a guide and needs no record.
+
 ### `nix/previous-release.json` stays a pull request of its own
 
 The pull request right after a stable minor release lets CI run the tests of that release from the next commit on. The script only runs the existing check of the file before it edits anything.
 
-Alternative: the next raise writes the file. Rejected, because every commit between the release and the raise would have run the tests of an older release, and a broken return would show only at the raise.
+Alternative: a file that the next raise writes. Rejected, because every commit between the release and the raise would have run the tests of an older release, and a broken return would show only at the raise.
+
+This keeps the process of the release guide as it is and needs no record.
 
 ### Affected sections of the architecture documentation
 

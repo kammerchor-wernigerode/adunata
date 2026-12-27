@@ -11,7 +11,7 @@
 ## 2. Client without a version
 
 - [x] 2.1 Remove `version` from `client/package.json` on a scratch commit and verify that `pnpm run build` and `pnpm run lint` pass without a warning and that the SBOM of the client builds in the flake and passes `python3 dev/validate_sbom.py` as the checks run it. If one of them needs the field, keep it, report the reason and skip 2.2.
-- [x] 2.2 Let the flake check `projectVersion` and `.github/scripts/release-check-version.sh` compare `server/Cargo.toml` with `server/Cargo.lock` only, and change the texts in `docs/maintenance/releases.md` that speak of three files. Verify through `factory/checks.sh` that `projectVersion` passes and fails for a lock file with another version.
+- [x] 2.2 Let the flake check `projectVersion` and `.github/scripts/release-check-version.sh` compare `server/Cargo.toml` with `server/Cargo.lock` only and change the texts in `docs/maintenance/releases.md` that speak of three files. Verify through `factory/checks.sh` that `projectVersion` passes and fails for a lock file with another version.
 
 ## 3. Generated code without a version
 

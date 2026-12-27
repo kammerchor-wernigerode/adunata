@@ -44,13 +44,13 @@ test("a work tree with a change that nobody committed is refused by name", async
 test("a branch that lacks a commit of main is refused", async (t) => {
   const { fetchOrigin, origin } = await cloneOf(t);
   origin("commit", "--quiet", "--allow-empty", "--message", "Second");
-  assert.throws(fetchOrigin, /lacks commits of origin\/main/);
+  assert.throws(() => fetchOrigin("2027.1.0"), /lacks commits of origin\/main/);
 });
 
 test("a stable tag that origin lacks is refused with the command that deletes it", async (t) => {
   const { fetchOrigin, git } = await cloneOf(t);
   git("tag", "v2027.1.0");
-  assert.throws(fetchOrigin, /git tag --delete v2027\.1\.0$/);
+  assert.throws(() => fetchOrigin("2027.2.0"), /git tag --delete v2027\.1\.0$/);
 });
 
 test("a clone of one branch with an outdated tag and tags that no check counts is accepted", async (t) => {
@@ -63,8 +63,9 @@ test("a clone of one branch with an outdated tag and tags that no check counts i
   git("tag", "v2027.1.0-rc.1");
   git("tag", "v-backup");
   git("tag", "v2027.01.0");
-  fetchOrigin();
+  fetchOrigin("2027.1.0");
   assert.equal(git("rev-parse", "v2027.0.0"), origin("rev-parse", "v2027.0.0"));
+  assert.throws(() => fetchOrigin("2027.0.0"), /v2027\.0\.0 exists already/);
 });
 
 test("minor, patch and an explicit version raise as the guide says", () => {
@@ -93,6 +94,7 @@ test("a raise that nobody could take back or that nobody decided is refused", ()
     ["2027.4.0", "2027.4.0-rc.1", /not higher/],
     ["2027.4.0", "2072.0.0", /neither the year/],
     ["2025.4.0", "2026.0.0", /neither the year/],
+    ["0.0.0", "0.1.0", /neither the year/],
     ["2027.4.0", "major", /no version/],
     ["2027.4.0", "v2027.5.0", /no version/],
   ]) {
