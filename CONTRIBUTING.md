@@ -179,16 +179,16 @@ These mistakes look right and lose data or break a release:
 
 ### Migrations that wait
 
-A contract migration waits in `server/migrations/waiting/`. No release embeds this folder. The file name starts with the minor release from which the migration runs, such as `2_3_drop_old_name.sql`. This is the minor release after the one that brings the expand migration:
+A contract migration waits in `server/migrations/waiting/`. No release embeds this folder. The file name starts with the minor release from which the migration runs, such as `2027_3_drop_old_name.sql`. This is the minor release after the one that brings the expand migration:
 
 |Version in `server/Cargo.toml`|Expand migration ships in|Contract migration names|
 |-|-|-|
-|2.1.0|2.2.0|2.3|
-|2.2.0-rc.1|2.2.0|2.3|
+|2027.1.0|2027.2.0|2027.3|
+|2027.2.0-rc.1|2027.2.0|2027.3|
 
-The pull request that raises the version to 2.3 moves the file to `server/migrations/` under the next free number and changes the pair of versions in the test. `python3 dev/next_schema.py` fails as long as a file waits for a release that the version has reached. It names the new path. A migration may still change while it waits, because no database has run it.
+The pull request that raises the version to 2027.3 moves the file to `server/migrations/` under the next free number and changes the pair of versions in the test. `python3 dev/next_schema.py` fails as long as a file waits for a release that the version has reached. It names the new path. A migration may still change while it waits, because no database has run it.
 
-If the version rises to 3.0 instead of 2.2, the script asks for the move although no release holds the expand migration yet. Rename the file to `3_1_drop_old_name.sql` then. If 2.2 already holds the expand migration, 3.0 runs the contract migration.
+If the version rises to 2028.0 instead of 2027.2, the script asks for the move although no release holds the expand migration yet. Rename the file to `2028_1_drop_old_name.sql` then. If 2027.2 already holds the expand migration, 2028.0 runs the contract migration.
 
 ## API contract
 
