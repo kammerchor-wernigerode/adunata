@@ -224,9 +224,9 @@ describe('sign-in page', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
     await screen.findByRole('heading', { level: 1, name: 'Sign in' })
     expect(router.state.location.pathname).toBe('/sign-in')
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Mail address')))
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull())
     expect(screen.queryByRole('button', { name: /^Account of/ })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Mail address')))
   })
 
   it('signs in with a link and shows the organizer navigation', async () => {
