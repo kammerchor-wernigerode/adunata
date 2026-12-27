@@ -55,13 +55,13 @@ pub async fn release_messages_in<C: Send, R: MessageRepository<C>>(
     messages: &R,
     connection: &mut C,
     references: &[Reference],
-    queued_at: OffsetDateTime,
+    queued_since: OffsetDateTime,
 ) -> Result<(), Failure> {
     for mut message in messages
         .load_waiting_by_reference_for_change(connection, references)
         .await?
     {
-        if message.release(queued_at) {
+        if message.release(queued_since) {
             messages.store(connection, &message).await?;
         }
     }
@@ -193,23 +193,26 @@ mod tests {
     }
 
     #[test]
-    fn a_release_leaves_a_message_queued_at_another_instant() {
+    fn a_release_leaves_a_message_queued_earlier() {
         let ports = Ports::default()
-            .with_waiting(1, 4, Some("invitation/42"))
+            .with_waiting(3, 4, Some("invitation/42"))
             .queued_later(Duration::hours(1))
-            .with_waiting(2, 4, Some("invitation/42"));
+            .with_waiting(2, 4, Some("invitation/42"))
+            .queued_later(Duration::hours(1))
+            .with_waiting(1, 4, Some("invitation/42"));
         let mut connection = run(ports.begin()).unwrap();
         run(release_messages_in(
             &ports,
             &mut *connection,
             &invitation(),
-            QUEUED_AT,
+            QUEUED_AT + Duration::hours(1),
         ))
         .unwrap();
         assert_eq!(
             ports.journal(),
             Journal::of(&[
                 "lock waiting invitation/42",
+                "store 3 waiting for 4@example.org -",
                 "store 2 waiting for 4@example.org -"
             ])
         );

@@ -799,6 +799,44 @@
         }
       }
     },
+    "/api/invitations/{id}/cancellation-mail": {
+      "post": {
+        "operationId": "resend_cancellation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the invitation",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The cancellation queued again for the member, the link unchanged"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such invitation, or its member is not notified or taken out at the gathering"
+          },
+          "422": {
+            "description": "The gathering is not cancelled or has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/invitations/{id}/resend": {
       "post": {
         "operationId": "resend",
@@ -2326,6 +2364,7 @@
           "firstDayInPast",
           "ended",
           "cancelled",
+          "notCancelled",
           "begun",
           "beforeArrival",
           "deadlinePassed",

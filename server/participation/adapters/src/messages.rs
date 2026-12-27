@@ -87,9 +87,15 @@ where
         &self,
         connection: &mut PgConnection,
         about: &[MailSubject],
-        queued_at: OffsetDateTime,
+        queued_since: OffsetDateTime,
     ) -> Result<(), Failure> {
-        release_messages_in(&self.delivery, connection, &references_to(about), queued_at).await
+        release_messages_in(
+            &self.delivery,
+            connection,
+            &references_to(about),
+            queued_since,
+        )
+        .await
     }
 
     async fn remove(

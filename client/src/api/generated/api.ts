@@ -2518,6 +2518,110 @@ export const useAnswer = <TError = void | ValidationErrors,
       return useMutation(getAnswerMutationOptions(options), queryClient);
     }
 
+export type resendCancellationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type resendCancellationResponse401 = {
+  data: void
+  status: 401
+}
+
+export type resendCancellationResponse404 = {
+  data: void
+  status: 404
+}
+
+export type resendCancellationResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type resendCancellationResponseSuccess = (resendCancellationResponse204) & {
+  headers: Headers;
+};
+export type resendCancellationResponseError = (resendCancellationResponse401 | resendCancellationResponse404 | resendCancellationResponse422) & {
+  headers: Headers;
+};
+
+export type resendCancellationResponse = (resendCancellationResponseSuccess | resendCancellationResponseError)
+
+export const getResendCancellationUrl = (id: number,) => {
+
+
+
+
+  return `/api/invitations/${id}/cancellation-mail`
+}
+
+export const resendCancellation = async (id: number, options?: RequestInit): Promise<resendCancellationResponse> => {
+
+  const res = await fetch(getResendCancellationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: resendCancellationResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as resendCancellationResponse
+}
+
+
+
+
+
+export const getResendCancellationMutationKey = () => ['resendCancellation'] as const;
+
+export const getResendCancellationMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendCancellation>>, TError,ResendCancellationMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof resendCancellation>>, TError,ResendCancellationMutationVariables, TContext> => {
+
+const mutationKey = getResendCancellationMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendCancellation>>, ResendCancellationMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  resendCancellation(id,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendCancellationMutationResult = NonNullable<Awaited<ReturnType<typeof resendCancellation>>>
+
+    export type ResendCancellationMutationError = void | ValidationErrors
+    export type ResendCancellationMutationVariables = {id: number}
+
+    export const useResendCancellation = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendCancellation>>, TError,ResendCancellationMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendCancellation>>,
+        TError,
+        ResendCancellationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendCancellationMutationOptions(options), queryClient);
+    }
+
 export type resendResponse204 = {
   data: void
   status: 204

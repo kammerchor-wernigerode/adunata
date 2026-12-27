@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -23,7 +24,7 @@ import { LocalizationContext, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
-import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 import { DownloadOverview } from './-components/DownloadOverview'
@@ -114,6 +115,17 @@ function organizerHandlers(gathering: Gathering = weekend, shown: Overview = ove
 function organizerPage(gathering: Gathering = weekend, shown: Overview = overview) {
   organizerHandlers(gathering, shown)
   return renderApp('/gatherings/5')
+}
+
+function recordInvitationRequests(status: number): string[] {
+  const sent: string[] = []
+  server.use(
+    http.post('*/api/invitations/:id/:action', ({ request }) => {
+      sent.push(new URL(request.url).pathname)
+      return status === 204 ? new HttpResponse(null, { status }) : HttpResponse.json({ errors: [] }, { status })
+    }),
+  )
+  return sent
 }
 
 function names(): string[] {
@@ -561,6 +573,7 @@ describe('rows of the overview', () => {
     const button = within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })
     expect(button.textContent).toBe('Resend')
     expect(await violations(container)).toEqual([])
+    server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.mail === 'failed' ? { ...row, mail: 'waiting' } : row)))))
     await userEvent.click(button)
     expect(resent).toBe(true)
     await waitFor(() => expect(within(sophie).queryByRole('button', { name: /Resend/ })).toBeNull())
@@ -602,14 +615,153 @@ describe('rows of the overview', () => {
     expect(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }).textContent).toBe('Resend')
   })
 
+  it('shows neither the revoked link nor the action after an accepted resend whose overview does not load', async () => {
+    recordInvitationRequests(204)
+    const revoked = { ...base, invitationId: 6, firstName: 'Paul', lastName: 'Roth', linkActive: false }
+    const { queryClient } = organizerPage(weekend, overviewOf([revoked]))
+    const paul = await rowOf('Paul Roth')
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
+    await userEvent.click(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }))
+    await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+    expect(within(paul).queryByText('link revoked')).toBeNull()
+    expect(within(paul).queryByRole('button')).toBeNull()
+  })
+
+  it('keeps a failed mail when the gathering ended before the cancellation and the overview does not load', async () => {
+    const { queryClient } = organizerPage()
+    await rowOf('Sophie Graf')
+    server.use(
+      http.post('*/api/gatherings/5/cancellation', () => HttpResponse.json({ errors: [{ field: 'gathering', code: 'ended' }] }, { status: 422 })),
+      getGetGatheringMockHandler({ ...weekend, begun: true, ended: true }),
+      http.get('*/api/gatherings/5/overview', () => HttpResponse.error()),
+    )
+    await confirmQuestion('Cancel gathering')
+    await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+    expect(within(await rowOf('Sophie Graf')).getByText('mail failed')).toBeTruthy()
+  })
+
   it.each([
     ['ended', { ...weekend, begun: true, ended: true }],
-    ['cancelled', { ...weekend, cancelled: true }],
+    ['cancelled and ended', { ...weekend, cancelled: true, begun: true, ended: true }],
   ])('shows the warning without the resend action on a %s gathering', async (_, gathering) => {
     organizerPage(gathering)
     const sophie = await rowOf('Sophie Graf')
     expect(within(sophie).getByText('mail failed')).toBeTruthy()
     expect(within(sophie).queryByRole('button')).toBeNull()
+  })
+
+  describe('of a cancelled gathering', () => {
+    const cancelled: Gathering = { ...weekend, cancelled: true }
+
+    it.each([
+      ['an active', true],
+      ['a revoked', false],
+    ])('sends only the cancellation again and offers it anew once that mail fails too for %s link', async (_, linkActive) => {
+      const sent = recordInvitationRequests(204)
+      const failed: OverviewRow = { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', linkActive, mail: 'failed' }
+      const { queryClient } = organizerPage(cancelled, overviewOf([failed]))
+      const sophie = await rowOf('Sophie Graf')
+      server.use(getOverviewMockHandler(overviewOf([{ ...failed, mail: 'waiting' }])))
+      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      await waitFor(() => expect(within(sophie).queryByText('mail failed')).toBeNull())
+      expect(within(sophie).queryByRole('button')).toBeNull()
+      expect(sent).toEqual(['/api/invitations/5/cancellation-mail'])
+      server.use(getOverviewMockHandler(overviewOf([failed])))
+      await act(() => queryClient.invalidateQueries())
+      expect(await within(sophie).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+    })
+
+    it('offers the action again only once the overview has loaded after an accepted resend', async () => {
+      recordInvitationRequests(204)
+      const { queryClient } = organizerPage(cancelled)
+      const sophie = await rowOf('Sophie Graf')
+      server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
+      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+      expect(within(sophie).queryByText('mail failed')).toBeNull()
+      expect(within(sophie).queryByRole('button')).toBeNull()
+      await userEvent.type(screen.getByRole('searchbox'), 'Anna')
+      expect(names()).toEqual(['Anna Becker'])
+      await userEvent.clear(screen.getByRole('searchbox'))
+      const shownAgain = await rowOf('Sophie Graf')
+      expect(within(shownAgain).queryByRole('button')).toBeNull()
+      server.use(getOverviewMockHandler(overview))
+      await act(() => queryClient.invalidateQueries())
+      expect(await within(shownAgain).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+    })
+
+    it.each([
+      ['the cancellation is accepted', () => new HttpResponse(null, { status: 204 })],
+      ['the gathering is cancelled meanwhile', () => HttpResponse.json({ errors: [{ field: 'gathering', code: 'cancelled' }] }, { status: 422 })],
+    ])('offers no resend for an invitation mail that failed before when %s and the overview does not load', async (_, answer) => {
+      const { queryClient } = organizerPage()
+      const sophie = await rowOf('Sophie Graf')
+      expect(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+      server.use(
+        http.post('*/api/gatherings/5/cancellation', answer),
+        getGetGatheringMockHandler(cancelled),
+        http.get('*/api/gatherings/5/overview', () => HttpResponse.error()),
+      )
+      await confirmQuestion('Cancel gathering')
+      await screen.findByText('Cancelled')
+      await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+      expect(within(await rowOf('Sophie Graf')).queryByRole('button')).toBeNull()
+    })
+
+    it('offers no resend when a load of the overview from before the cancellation answers after it', async () => {
+      const { queryClient } = organizerPage()
+      await rowOf('Sophie Graf')
+      const overviewLoads: ((response: Response) => void)[] = []
+      const gatheringLoads: ((response: Response) => void)[] = []
+      server.use(
+        http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 204 })),
+        http.get('*/api/gatherings/5', () => new Promise<Response>((resolve) => gatheringLoads.push(resolve))),
+        http.get('*/api/gatherings/5/overview', () =>
+          overviewLoads.length > 0 ? HttpResponse.error() : new Promise<Response>((resolve) => overviewLoads.push(resolve)),
+        ),
+      )
+      act(() => void queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(5) }))
+      await waitFor(() => expect(overviewLoads).toHaveLength(1))
+      await confirmQuestion('Cancel gathering')
+      await waitFor(() => expect(gatheringLoads).toHaveLength(1))
+      overviewLoads[0]!(HttpResponse.json(overview))
+      await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.fetchStatus).toBe('idle'))
+      gatheringLoads[0]!(HttpResponse.json(cancelled))
+      await screen.findByText('Cancelled')
+      await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+      expect(within(await rowOf('Sophie Graf')).queryByRole('button')).toBeNull()
+    })
+
+    it('drops the error alert once the row offers no action', async () => {
+      recordInvitationRequests(500)
+      const failed: OverviewRow = { ...base, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', linkActive: false, mail: 'failed' }
+      const { queryClient } = organizerPage(cancelled, overviewOf([failed]))
+      const sophie = await rowOf('Sophie Graf')
+      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      expect(await within(sophie).findByText('Something went wrong. Try again.')).toBeTruthy()
+      server.use(getOverviewMockHandler(overviewOf([{ ...failed, mail: 'waiting' }])))
+      await act(() => queryClient.invalidateQueries())
+      expect(await within(sophie).findByText('link revoked')).toBeTruthy()
+      expect(within(sophie).queryByText('Something went wrong. Try again.')).toBeNull()
+    })
+
+    it('keeps the action and shows an error alert when the server refuses it', async () => {
+      const sent = recordInvitationRequests(422)
+      organizerPage(cancelled)
+      const sophie = await rowOf('Sophie Graf')
+      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      expect(await within(sophie).findByText('Something went wrong. Try again.')).toBeTruthy()
+      expect(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+      expect(sent).toEqual(['/api/invitations/5/cancellation-mail'])
+    })
+
+    it('shows a revoked link without the action', async () => {
+      const revoked = { ...base, invitationId: 6, firstName: 'Paul', lastName: 'Roth', linkActive: false }
+      organizerPage(cancelled, overviewOf([revoked]))
+      const paul = await rowOf('Paul Roth')
+      expect(within(paul).getByText('link revoked')).toBeTruthy()
+      expect(within(paul).queryByRole('button')).toBeNull()
+    })
   })
 
   it('shows no initials', async () => {

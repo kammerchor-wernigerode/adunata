@@ -22,6 +22,13 @@ pub mod testing {
         }
     }
 
+    pub async fn fail_waiting_mails(pool: &PgPool) {
+        sqlx::query("UPDATE delivery.messages SET failed_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE sent_at IS NULL AND failed_at IS NULL")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
     pub async fn invitations_with_mails(pool: &PgPool) -> Vec<(i64, i64)> {
         sqlx::query_as("SELECT substring(reference FROM '^invitation/(.*)$')::bigint, count(*) FROM delivery.messages GROUP BY 1 ORDER BY 1")
             .fetch_all(pool)
@@ -1268,6 +1275,7 @@ mod tests {
         use axum::http::{Request, header};
         use serde_json::{Value, json};
         use sqlx::{PgPool, Postgres, Transaction};
+        use std::pin::pin;
         use tower::ServiceExt;
 
         async fn invitations(pool: &PgPool, gathering_id: i64) -> Vec<String> {
@@ -3046,6 +3054,262 @@ mod tests {
             assert!(opens(&pool, &invitation_secret(&pool).await).await);
         }
 
+        async fn resend_cancellation(
+            pool: &PgPool,
+            cookie: &str,
+            invitation_id: i64,
+        ) -> (StatusCode, Value) {
+            send(
+                api::testing::state(pool.clone()),
+                cookie,
+                "POST",
+                &format!("/api/invitations/{invitation_id}/cancellation-mail"),
+                &Value::Null,
+            )
+            .await
+        }
+
+        async fn move_to(pool: &PgPool, gathering_id: i64, first: i32, last: i32) {
+            sqlx::query(
+                "UPDATE planning.gatherings SET first_day = $2, last_day = $3 WHERE id = $1",
+            )
+            .bind(gathering_id)
+            .bind(api::testing::day(first))
+            .bind(api::testing::day(last))
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+
+        async fn mail_in_overview(pool: &PgPool, cookie: &str, gathering_id: i64) -> Value {
+            let state = api::testing::state(pool.clone());
+            let path = format!("/api/gatherings/{gathering_id}/overview");
+            let (_, overview) = send(state, cookie, "GET", &path, &Value::Null).await;
+            overview["rows"][0]["mail"].clone()
+        }
+
+        type StoredMail = (
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        );
+
+        async fn newest_mail(pool: &PgPool) -> StoredMail {
+            sqlx::query_as("SELECT reference, recipient, subject, text_body, html_body, calendar FROM delivery.messages ORDER BY id DESC LIMIT 1")
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        }
+
+        #[tokio::test]
+        async fn only_the_cancellation_is_resent_equal_to_the_failed_one_and_leaves_the_link() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, invitation) = one_invitation(&pool, &cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            let secret = invitation_secret(&pool).await;
+            testing::fail_waiting_mails(&pool).await;
+            cancel_weekend(&pool, &cookie, weekend).await;
+            let first = newest_mail(&pool).await;
+            assert_eq!(first.0, Some(format!("invitation/{id}")));
+            assert!(first.2.as_ref().unwrap().starts_with("Abgesagt: "));
+            assert!(first.5.as_ref().unwrap().contains("STATUS:CANCELLED"));
+            testing::fail_waiting_mails(&pool).await;
+            assert_eq!(mail_in_overview(&pool, &cookie, weekend).await, "failed");
+            let state = api::testing::state(pool.clone());
+            let path = format!("/api/invitations/{id}/resend");
+            assert_eq!(
+                send(state, &cookie, "POST", &path, &Value::Null).await,
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    json!({ "errors": [{ "field": "gathering", "code": "cancelled" }] })
+                )
+            );
+            assert_eq!(mails(&pool).await, 2);
+
+            let (status, _) = resend_cancellation(&pool, &cookie, id).await;
+
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert_eq!(mails(&pool).await, 3);
+            assert_eq!(newest_mail(&pool).await, first);
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM delivery.messages WHERE num_nonnulls(recipient, subject, text_body, html_body, calendar) > 0",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(waiting, 1, "the failed mails stay without content");
+            assert_eq!(mail_in_overview(&pool, &cookie, weekend).await, "waiting");
+            assert!(opens(&pool, &secret).await);
+            assert!(!first.3.unwrap().contains("/invitation#"));
+            testing::fail_waiting_mails(&pool).await;
+            assert_eq!(mail_in_overview(&pool, &cookie, weekend).await, "failed");
+        }
+
+        #[tokio::test]
+        async fn cancellation_is_resent_to_an_inactive_member_whose_link_stays_revoked() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, invitation) = one_invitation(&pool, &cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            let secret = invitation_secret(&pool).await;
+            let state = api::testing::state(pool.clone());
+            let path = format!("/api/invitations/{id}/revocation");
+            send(state, &cookie, "POST", &path, &Value::Null).await;
+            cancel_weekend(&pool, &cookie, weekend).await;
+            set_active(&pool, invitation["memberId"].as_i64().unwrap(), false).await;
+            testing::fail_waiting_mails(&pool).await;
+            let (status, _) = resend_cancellation(&pool, &cookie, id).await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert_eq!(
+                newest_mail(&pool).await.1.as_deref(),
+                Some("Clara@example.org")
+            );
+            assert!(!opens(&pool, &secret).await);
+        }
+
+        #[tokio::test]
+        async fn cancellation_is_resent_until_the_last_day_of_a_cancelled_gathering() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, invitation) = one_invitation(&pool, &cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            let refused = |code: &str| {
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    json!({ "errors": [{ "field": "gathering", "code": code }] }),
+                )
+            };
+            assert_eq!(
+                resend_cancellation(&pool, &cookie, id).await,
+                refused("notCancelled")
+            );
+            move_to(&pool, weekend, -3, -1).await;
+            assert_eq!(
+                resend_cancellation(&pool, &cookie, id).await,
+                refused("ended")
+            );
+            move_to(&pool, weekend, -2, 0).await;
+            testing::fail_waiting_mails(&pool).await;
+            cancel_weekend(&pool, &cookie, weekend).await;
+            testing::fail_waiting_mails(&pool).await;
+            assert_eq!(mails(&pool).await, 2);
+            let (status, _) = resend_cancellation(&pool, &cookie, id).await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert_eq!(mails(&pool).await, 3);
+            move_to(&pool, weekend, -3, -1).await;
+            assert_eq!(
+                resend_cancellation(&pool, &cookie, id).await,
+                refused("ended")
+            );
+            assert_eq!(mails(&pool).await, 3);
+        }
+
+        #[tokio::test]
+        async fn second_resend_of_a_cancellation_replaces_the_waiting_one() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, invitation) = one_invitation(&pool, &cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            cancel_weekend(&pool, &cookie, weekend).await;
+            testing::fail_waiting_mails(&pool).await;
+            for _ in 0..2 {
+                let (status, _) = resend_cancellation(&pool, &cookie, id).await;
+                assert_eq!(status, StatusCode::NO_CONTENT);
+            }
+            assert_eq!(progress(&pool).await, vec![(2, "failed"), (4, "waiting")]);
+        }
+
+        #[tokio::test]
+        async fn address_changed_while_a_resent_cancellation_waits_reaches_the_new_mail() {
+            let instance = instance().await;
+            let pool = &instance.pool;
+            let (weekend, invitation) = one_invitation(pool, &instance.cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            let clara = invitation["memberId"].as_i64().unwrap();
+            cancel_weekend(pool, &instance.cookie, weekend).await;
+            let delivery = delivery_to(pool, clara).await;
+            let address = json!("new@example.org");
+            let ((), (status, _)) =
+                tokio::join!(instance.change_member(clara, "mail", address), async {
+                    until_requests_wait(pool, 1).await;
+                    let mut resend = pin!(resend_cancellation(pool, &instance.cookie, id));
+                    tokio::select! {
+                        _ = &mut resend => panic!("the resend leaves the waiting cancellation"),
+                        () = until_requests_wait(pool, 2) => {}
+                    }
+                    delivery.commit().await.unwrap();
+                    resend.await
+                });
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert_eq!(
+                addresses_of_mails_to(pool, clara).await,
+                vec!["new@example.org"]
+            );
+        }
+
+        #[tokio::test]
+        async fn cancellation_is_not_resent_to_a_member_taken_back_while_the_request_waits() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, invitation) = one_invitation(&pool, &cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            cancel_weekend(&pool, &cookie, weekend).await;
+            let before = mails(&pool).await;
+            let mut taking_back = pool.begin().await.unwrap();
+            sqlx::query("SELECT 1 FROM planning.gatherings WHERE id = $1 FOR UPDATE")
+                .bind(weekend)
+                .execute(&mut *taking_back)
+                .await
+                .unwrap();
+            let resend = tokio::spawn({
+                let pool = pool.clone();
+                let cookie = cookie.clone();
+                async move { resend_cancellation(&pool, &cookie, id).await.0 }
+            });
+            until_requests_wait(&pool, 1).await;
+            sqlx::query("UPDATE participation.invitations SET notified = false, secret_hash = NULL WHERE id = $1")
+                .bind(id)
+                .execute(&mut *taking_back)
+                .await
+                .unwrap();
+            taking_back.commit().await.unwrap();
+            assert_eq!(resend.await.unwrap(), StatusCode::NOT_FOUND);
+            assert_eq!(mails(&pool).await, before);
+        }
+
+        #[tokio::test]
+        async fn cancellation_is_not_resent_without_a_notified_invitation_or_a_session() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let johannes = member(&pool, "Johannes", "en").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara]).await;
+            insert_taken_out(&pool, weekend, johannes, "gathering").await;
+            cancel_weekend(&pool, &cookie, weekend).await;
+            let not_notified = invitation_of(&pool, weekend, clara).await;
+            let taken_out = invitation_of(&pool, weekend, johannes).await;
+            for id in [not_notified, taken_out, 999_999] {
+                let (status, _) = resend_cancellation(&pool, &cookie, id).await;
+                assert_eq!(status, StatusCode::NOT_FOUND, "{id}");
+            }
+            let (status, _) = resend_cancellation(&pool, "", not_notified).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            assert!(!notified(&pool, weekend, "Clara").await);
+            assert_eq!(mails(&pool).await, 0);
+        }
+
         async fn change_at(
             pool: &PgPool,
             cookie: &str,
@@ -3314,6 +3578,11 @@ mod tests {
             let state = api::testing::state(pool.clone());
             for (method, path, body) in [
                 ("POST", format!("/api/invitations/{id}/resend"), Value::Null),
+                (
+                    "POST",
+                    format!("/api/invitations/{id}/cancellation-mail"),
+                    Value::Null,
+                ),
                 (
                     "POST",
                     format!("/api/invitations/{id}/revocation"),

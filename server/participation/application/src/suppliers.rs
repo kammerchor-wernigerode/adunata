@@ -265,7 +265,7 @@ pub trait Messages<C>: Sync {
         &self,
         connection: &mut C,
         about: &[MailSubject],
-        queued_at: OffsetDateTime,
+        queued_since: OffsetDateTime,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 
     fn remove(
