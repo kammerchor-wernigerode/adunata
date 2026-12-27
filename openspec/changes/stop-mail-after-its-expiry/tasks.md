@@ -17,4 +17,4 @@
 
 ## 3. Integration
 
-- [ ] 3.1 Run `factory/checks.sh` in the root of the checkout. It passes.
+- [x] 3.1 Run `factory/checks.sh` in the root of the checkout. It passes.
