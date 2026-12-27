@@ -138,6 +138,20 @@ describe('invitation actions', () => {
     expect(queryClient.getQueryState(getGetGatheringCountsQueryKey(5))?.isInvalidated).toBe(true)
   })
 
+  it('loads the overview before it shows the gathering as cancelled, so no row offers to resend an outdated failure', async () => {
+    organizerPage()
+    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    server.use(
+      http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 204 })),
+      getGetGatheringMockHandler({ ...weekend, cancelled: true }),
+    )
+    const requests = recordRequests(server)
+    await confirmQuestion('Cancel gathering')
+    await screen.findByText('Cancelled')
+    const loads = requests.filter((request) => ['GET /api/gatherings/5', 'GET /api/gatherings/5/overview'].includes(request))
+    expect(loads.slice(0, 2)).toEqual(['GET /api/gatherings/5/overview', 'GET /api/gatherings/5'])
+  })
+
   it('shows a gathering without invitations as nobody invited yet, without summary', async () => {
     const { container } = organizerPage([])
     expect(await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })).toBeTruthy()

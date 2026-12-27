@@ -137,8 +137,8 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           mailNotCertain={overviewData === undefined || overviewData.rows.some((row) => !row.notified) || overviewData.cancellationMails > overviewData.rows.length}
           onCancelled={async () => {
             focusAfterCancellation.focus(cancelledStatementId)
-            await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
+            await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
