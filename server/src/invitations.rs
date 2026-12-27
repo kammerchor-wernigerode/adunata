@@ -3104,6 +3104,7 @@ mod tests {
             let (weekend, invitation) = one_invitation(&pool, &cookie).await;
             let id = invitation["id"].as_i64().unwrap();
             let secret = invitation_secret(&pool).await;
+            testing::fail_waiting_mails(&pool).await;
             cancel_weekend(&pool, &cookie, weekend).await;
             let first = newest_mail(&pool).await;
             assert_eq!(first.0, Some(format!("invitation/{id}")));
@@ -3187,7 +3188,9 @@ mod tests {
                 refused("ended")
             );
             move_to(&pool, weekend, -2, 0).await;
+            testing::fail_waiting_mails(&pool).await;
             cancel_weekend(&pool, &cookie, weekend).await;
+            testing::fail_waiting_mails(&pool).await;
             assert_eq!(mails(&pool).await, 2);
             let (status, _) = resend_cancellation(&pool, &cookie, id).await;
             assert_eq!(status, StatusCode::NO_CONTENT);
@@ -3198,6 +3201,50 @@ mod tests {
                 refused("ended")
             );
             assert_eq!(mails(&pool).await, 3);
+        }
+
+        #[tokio::test]
+        async fn second_resend_of_a_cancellation_replaces_the_waiting_one() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, invitation) = one_invitation(&pool, &cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            cancel_weekend(&pool, &cookie, weekend).await;
+            testing::fail_waiting_mails(&pool).await;
+            for _ in 0..2 {
+                let (status, _) = resend_cancellation(&pool, &cookie, id).await;
+                assert_eq!(status, StatusCode::NO_CONTENT);
+            }
+            assert_eq!(progress(&pool).await, vec![(2, "failed"), (4, "waiting")]);
+        }
+
+        #[tokio::test]
+        async fn address_changed_while_a_resent_cancellation_waits_reaches_the_new_mail() {
+            let instance = instance().await;
+            let pool = &instance.pool;
+            let (weekend, invitation) = one_invitation(pool, &instance.cookie).await;
+            let id = invitation["id"].as_i64().unwrap();
+            let clara = invitation["memberId"].as_i64().unwrap();
+            cancel_weekend(pool, &instance.cookie, weekend).await;
+            let delivery = delivery_to(pool, clara).await;
+            let address = json!("new@example.org");
+            let ((), (status, _), ()) = tokio::join!(
+                instance.change_member(clara, "mail", address),
+                async {
+                    until_requests_wait(pool, 1).await;
+                    resend_cancellation(pool, &instance.cookie, id).await
+                },
+                async {
+                    until_requests_wait(pool, 2).await;
+                    delivery.commit().await.unwrap();
+                }
+            );
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert_eq!(
+                addresses_of_mails_to(pool, clara).await,
+                vec!["new@example.org"]
+            );
         }
 
         #[tokio::test]

@@ -433,11 +433,15 @@ async fn cancel_again<C: Send, S: Store<C>, P: Suppliers<C>>(
     else {
         return Ok(Err(InvitationRefusal::NotFound));
     };
-    let mail = Mail::Cancellation {
-        invitation: Some(id),
-        gathering: planned,
-    };
-    suppliers.queue(connection, &member, mail).await?;
+    let replaced = vec![(member.id, MailSubject::Invitation(id))];
+    withdraw_replaced(suppliers, connection, replaced).await?;
+    for member in members_as_held(suppliers, connection, &[member.id]).await? {
+        let mail = Mail::Cancellation {
+            invitation: Some(id),
+            gathering: planned.clone(),
+        };
+        suppliers.queue(connection, &member, mail).await?;
+    }
     Ok(Ok(()))
 }
 
@@ -903,6 +907,7 @@ mod tests {
                 "hold gathering 1",
                 "hold members 4",
                 "lock invitations of 4 at 1",
+                "withdraw mails about invitation 104 for 4",
                 "queue cancellation of 1 about 104 for 4",
                 "commit",
             ])
