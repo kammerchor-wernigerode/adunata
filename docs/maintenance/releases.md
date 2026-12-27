@@ -68,7 +68,19 @@ node .github/scripts/release-predecessor.mjs released 2027.1.1 origin/main
 
 The first release of the project is the pre-release `2027.0.0-rc.1`. A trial run stops before the job `publish`, so the draft, its notes, the tag of the image and the publication run for the first time at a real release. A pre-release takes that path and leaves `latest` alone. It also shows how long the generated notes are without an earlier release.
 
-1. Raise `version` under `[workspace.package]` in `server/Cargo.toml`, for example to `2027.1.0`, and run `cargo update --workspace` in `server/` so that `server/Cargo.lock` follows. Regenerate the API document and the client code as [API contract](../../CONTRIBUTING.md#api-contract) describes, because the document carries the version. If `python3 dev/next_schema.py` names a migration that waits for this release, move it as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
+1. On a branch with a clean work tree, run the script that raises the version with `minor`, `patch` or a version:
+
+    ```sh
+    node .github/scripts/release-raise.mjs minor
+    ```
+
+    `minor` and `patch` raise the version as [Choose the version](#choose-the-version) says, and `minor` takes the year from the clock of your machine in UTC. Neither starts from a pre-release. A version such as `2027.0.0-rc.1` overrules both, so name every pre-release and the stable release after it this way. Its first part is the year of the current version, the current year or the year after it. Around the turn of the year, name the version.
+
+    The script needs Cargo, pnpm and Python 3.11 or newer, which the development shell of the flake provides. It also needs a network for the tags of `origin`, the packages of the client and a build of the client in `client/dist`, because the server embeds it. Run `pnpm install` and `pnpm run build` in `client/` first.
+
+    The script shows the new version. Before it edits anything, it checks `HEAD` for the migrations of a patch release, its settings, the released migrations and `nix/previous-release.json`. It then raises `version` under `[workspace.package]` in `server/Cargo.toml`, updates `server/Cargo.lock` and `client/openapi.json` and regenerates the client code. It commits nothing, pushes nothing and creates no tag. If it fails while it edits, it prints the command that takes its edits back.
+
+    Two things stay for you. If the script ends by naming a migration that waits for this release, move it as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes. The edits of the script stay. The first raise of a year can ask for this move although no release holds the expand migration yet. Rename the migration then instead. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
 2. Merge the change through a pull request. Wait until CI and `publish` passed for its commit on `main`.
 3. Try the release without publishing anything. Under Actions, `Release`, Run workflow, enter the tag and that merge commit. The run checks the conditions, the archives and the attestations and stops before it writes anything.
 4. Tag the commit on `main` that CI ran for, which is the merge commit of the pull request, not the commit inside it. For a minor release, also a pre-release, write the body of the section "Before you update" into a file and make it the message of an annotated tag:

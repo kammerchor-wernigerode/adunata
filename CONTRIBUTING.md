@@ -199,7 +199,7 @@ If the version rises to 2028.0 instead of 2027.2, the script asks for the move a
 
 ## API contract
 
-The client calls the server through code that [Orval](https://orval.dev) generates from the OpenAPI document of the server. After a change to the API, regenerate both and commit them:
+The client calls the server through code that [Orval](https://orval.dev) generates from the OpenAPI document of the server. After a change to the API, regenerate both and commit them. A raise of the version changes `client/openapi.json` too, and the [release script](docs/maintenance/releases.md#publish-a-release) takes care of that, so do not regenerate by hand for it.
 
 ```sh
 cd server
