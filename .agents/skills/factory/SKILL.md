@@ -153,9 +153,11 @@ Run one issue with the same steps. If `factory/bin/job queue` shows a job for it
 
 Anything else after `/factory` is the user talking to the factory. Work out what they want and act on it. Every change of state still goes through the scripts. When it isn't clear which job they mean, or whether it's feedback or a new feature, ask.
 
+**Text for GitHub.** What the user says about a job can end up on its issue or pull request, and the builder or spec writer works from the same text. Pass on the user's own words wherever they meet two conditions, because then nothing gets lost. The text is in English, quotes of the user included, and a reader understands it without the chat. Where the words miss a condition, translate them or add the context they lack, such as the issue or page that "this" or "both" means, and keep what they say. A text of the product, such as a German label, stays in its original wording next to its English meaning, because the builder needs the exact string. When you cannot tell what a statement means, ask in the chat first, because a wrong guess costs a round. Show a text that you changed in the chat, so that the user can correct it.
+
 - **A question** (status, cost, why a job escalated, what a reviewer said): answer from `factory/bin/job summary`, `job.json` and the job's files. Here you may read a file in full when the answer is in it.
 - **What needs them**: run `factory/bin/job queue`. For each `wait` line, say what the job is waiting for: the question in `decision.md` for `needs-human`, the question in `intake.md` for `needs-info`. For a `needs-human` job without a PR, name the branch `factory/<id>` and the worktree from `job.json`, and offer feedback or rejection, never a merge.
-- **Feedback on a `spec`, `needs-human`, `publish`, `remote`, `approve` or `merging` job**: pass their words verbatim on stdin. A `factory/bin/job publish` still running for a job in `publish` stops by itself, and for a job in `remote` it finishes the round:
+- **Feedback on a `spec`, `needs-human`, `publish`, `remote`, `approve` or `merging` job**: pass their words on stdin as **Text for GitHub** says. A `factory/bin/job publish` still running for a job in `publish` stops by itself, and for a job in `remote` it finishes the round:
 
   ```bash
   factory/bin/job feedback <n> <<'EOF'
@@ -163,9 +165,9 @@ Anything else after `/factory` is the user talking to the factory. Work out what
   EOF
   ```
 
-  For a job in `spec` it only saves `feedback-<k>.md` and leaves the job there: start `spec-writer` again with `<header>` and continue at **spec**. `spec.md` changes, so `advance` refuses until `route` has run again. For a job in `remote` it only saves `feedback-<k>.md` and leaves the job there. The running `factory/bin/job publish <id>` writes `round-<N>/review-remote.md` once CI and the review bots are done and then sends the job to build. If no `publish` runs for the job, start it in the background. Continue at its result line in **publish**, and go to **build** only when the job is there. A second feedback while the first waits is refused. If the job escalates before `publish` ends, the waiting feedback stays and `factory/bin/job advance <id> build` applies it. For any other job it saves `feedback-<k>.md` and starts the next round with a fresh round budget. A job in `publish`, `approve` or `merging` first goes to `needs-human`, with their words replacing the decision in `decision.md`. Once the job is in build, go to **build** with `Read round-<N-1>/. The user gave feedback: read feedback-<k>.md and address it, decide about every comment of its review-*.md files, commit, and update build.md for round <N>.` and continue like any job.
+  For a job in `spec` it only saves `feedback-<k>.md` and leaves the job there: start `spec-writer` again with `<header>` and continue at **spec**. `spec.md` changes, so `advance` refuses until `route` has run again. For a job in `remote` it only saves `feedback-<k>.md` and leaves the job there. The running `factory/bin/job publish <id>` writes `round-<N>/review-remote.md` once CI and the review bots are done and then sends the job to build. If no `publish` runs for the job, start it in the background. Continue at its result line in **publish**, and go to **build** only when the job is there. A second feedback while the first waits is refused. If the job escalates before `publish` ends, the waiting feedback stays and `factory/bin/job advance <id> build` applies it. For any other job it saves `feedback-<k>.md` and starts the next round with a fresh round budget. A job in `publish`, `approve` or `merging` first goes to `needs-human`, with their words replacing the decision in `decision.md`, which the script posts on the PR, or on the issue when the job has no PR. Once the job is in build, go to **build** with `Read round-<N-1>/. The user gave feedback: read feedback-<k>.md and address it, decide about every comment of its review-*.md files, commit, and update build.md for round <N>.` and continue like any job.
 - **Approving a `needs-human` job**, such as "merge 300" or "it can merge": this is no feedback. Do what **A person approves a job in the chat** under the step **merge** says.
-- **Rejecting or benching a `needs-info` or `needs-human` job**: pass their reason verbatim on stdin:
+- **Rejecting or benching a `needs-info` or `needs-human` job**: pass their reason on stdin as **Text for GitHub** says:
 
   ```bash
   factory/bin/job reject <n> <<'EOF'
@@ -174,18 +176,18 @@ Anything else after `/factory` is the user talking to the factory. Work out what
   ```
 
   It saves `rejection.md`, posts the reason on the issue, removes the factory labels, closes the job's PR if it has one, and moves the job to Done. The issue stays open. To bring it back, delete `factory/jobs/<id>`, run `factory/bin/job overview` so that the dashboard forgets the old job, and add the `factory` label again.
-- **An answer to a `needs-info` question**: post their words on the issue, then `factory/bin/job advance <id> intake` and go to **intake**:
+- **An answer to a `needs-info` question**: post their words on the issue as **Text for GitHub** says, then `factory/bin/job advance <id> intake` and go to **intake**:
 
   ```bash
   gh issue comment <n> --body-file - <<'EOF'
   <their answer>
   EOF
   ```
-- **A new feature**: create the issue, then do **/factory run <n>** with the new number:
+- **A new feature**: create the issue with a title and body as **Text for GitHub** says, then do **/factory run <n>** with the new number:
 
   ```bash
   gh issue create --label factory --title '<short imperative title>' --body-file - <<'EOF'
-  <the feature, verbatim>
+  <the feature>
   EOF
   ```
 
