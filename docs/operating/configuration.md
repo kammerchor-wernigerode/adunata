@@ -40,6 +40,8 @@ Each setting has a key in a table of the [configuration file](#configuration-fil
 |`bootstrap`|`organizer-first-name`|`ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME`|with the mail address||First name of the first organizer, with at most 100 characters and without control characters such as a tab or a line break. Spaces at both ends are dropped.|
 |`bootstrap`|`organizer-last-name`|`ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME`|with the mail address||Last name of the first organizer, with at most 100 characters and without control characters such as a tab or a line break. Spaces at both ends are dropped.|
 
+Adunata refuses a mail address with an invisible character, such as a zero width space from a copied text. Type the address by hand if Adunata refuses one that looks right.
+
 ## Certificate authorities
 
 Adunata checks the certificate of the mail server against the trust store of the host, such as `/etc/ssl/certs` on most distributions or `security.pki` on NixOS. It checks the certificate of the database there too if `sslmode` in the database URL is `verify-ca` or `verify-full`. To trust a private certificate authority, add it to that store and restart Adunata. For the database alone, `sslrootcert` in the URL adds the file of one authority to the store. The container image has no host store and brings the CA bundle of nixpkgs instead.
