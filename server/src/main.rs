@@ -15,6 +15,8 @@ mod legal;
 mod line_ups;
 mod localization;
 mod members;
+#[cfg(test)]
+mod migration_patterns;
 mod participation;
 mod planning;
 mod project_links;

@@ -293,6 +293,7 @@
                 pkgs.lib.fileset.maybeMissing ./server/migrations/waiting
               ))
               ./server/locales
+              ./server/src/migration_patterns
             ];
           };
           serverArgs = {
