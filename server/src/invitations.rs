@@ -1289,6 +1289,7 @@ mod tests {
                 ("invitations", everyone(&pool).await),
                 ("cancellation", Value::Null),
             ];
+            let mut mails: Vec<(String, String)> = Vec::new();
             for (action, body) in requests {
                 crate::settings::testing::set(
                     &pool,
@@ -1300,12 +1301,13 @@ mod tests {
                 let path = format!("/api/gatherings/{weekend}/{action}");
                 let (status, _) = send(state, &cookie, "POST", &path, &body).await;
                 assert!(status.is_success(), "{action}: {status}");
+                let waiting: Vec<(String, String)> =
+                    sqlx::query_as("SELECT text_body, html_body FROM delivery.messages")
+                        .fetch_all(&pool)
+                        .await
+                        .unwrap();
+                mails.extend(waiting);
             }
-            let mails: Vec<(String, String)> =
-                sqlx::query_as("SELECT text_body, html_body FROM delivery.messages ORDER BY id")
-                    .fetch_all(&pool)
-                    .await
-                    .unwrap();
             assert_eq!(mails.len(), 2);
             for (text, html) in mails {
                 assert!(text.starts_with("Vocal Ensemble Lindenhall\n\n"), "{text}");
@@ -1518,6 +1520,151 @@ mod tests {
             (weekend, list[0].clone())
         }
 
+        async fn resend_invitation(pool: &PgPool, cookie: &str, invitation: &Value) -> StatusCode {
+            send(
+                api::testing::state(pool.clone()),
+                cookie,
+                "POST",
+                &format!("/api/invitations/{}/resend", invitation["id"]),
+                &Value::Null,
+            )
+            .await
+            .0
+        }
+
+        async fn progress(pool: &PgPool) -> Vec<(i64, &'static str)> {
+            let messages: Vec<(i64, bool, bool)> = sqlx::query_as(
+                "SELECT id, sent_at IS NOT NULL, failed_at IS NOT NULL FROM delivery.messages ORDER BY id",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap();
+            messages
+                .into_iter()
+                .map(|message| match message {
+                    (id, true, _) => (id, "sent"),
+                    (id, _, true) => (id, "failed"),
+                    (id, ..) => (id, "waiting"),
+                })
+                .collect()
+        }
+
+        const DELIVERED: &str = "UPDATE delivery.messages SET sent_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL";
+        const FAILED_FOR_GOOD: &str = "UPDATE delivery.messages SET failed_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE sent_at IS NULL";
+        const KEPT_WAITING: &str = "UPDATE delivery.messages SET attempts = attempts + 1, next_attempt_at = now() + interval '1 minute'";
+
+        async fn progress_after_a_resend_during_a_delivery(
+            outcome: &'static str,
+        ) -> Vec<(i64, &'static str)> {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (_, invitation) = one_invitation(&pool, &cookie).await;
+            let mut delivery = pool.begin().await.unwrap();
+            sqlx::query("SELECT id FROM delivery.messages FOR UPDATE")
+                .execute(&mut *delivery)
+                .await
+                .unwrap();
+            let resending = tokio::spawn({
+                let pool = pool.clone();
+                async move { resend_invitation(&pool, &cookie, &invitation).await }
+            });
+            until_requests_wait(&pool, 1).await;
+            sqlx::query(outcome).execute(&mut *delivery).await.unwrap();
+            delivery.commit().await.unwrap();
+            assert_eq!(resending.await.unwrap(), StatusCode::NO_CONTENT);
+            progress(&pool).await
+        }
+
+        #[tokio::test]
+        async fn resend_during_a_delivery_that_succeeds_keeps_the_sent_mail() {
+            assert_eq!(
+                progress_after_a_resend_during_a_delivery(DELIVERED).await,
+                vec![(1, "sent"), (2, "waiting")]
+            );
+        }
+
+        #[tokio::test]
+        async fn resend_during_a_delivery_that_fails_withdraws_the_mail() {
+            assert_eq!(
+                progress_after_a_resend_during_a_delivery(KEPT_WAITING).await,
+                vec![(2, "waiting")]
+            );
+        }
+
+        #[tokio::test]
+        async fn reminder_replaces_the_waiting_invitation_mail() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, _) = one_invitation(&pool, &cookie).await;
+            remind(&pool, &cookie, weekend).await;
+            assert_eq!(reminded(&pool).await, vec!["Clara@example.org"]);
+            assert_eq!(mails(&pool).await, 1);
+        }
+
+        #[tokio::test]
+        async fn resend_keeps_sent_and_failed_mail() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (_, invitation) = one_invitation(&pool, &cookie).await;
+            for outcome in [DELIVERED, FAILED_FOR_GOOD] {
+                sqlx::query(outcome).execute(&pool).await.unwrap();
+                resend_invitation(&pool, &cookie, &invitation).await;
+            }
+            assert_eq!(
+                progress(&pool).await,
+                vec![(1, "sent"), (2, "failed"), (3, "waiting")]
+            );
+        }
+
+        #[tokio::test]
+        async fn resend_keeps_waiting_mail_about_anything_else() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (_, invitation) = one_invitation(&pool, &cookie).await;
+            let concert = gathering(&pool, "Concert", 20, 21).await;
+            let clara = json!({ "memberIds": [invitation["memberId"]] });
+            invite(&pool, &cookie, concert, clara).await;
+            for reference in [Some("project/1"), None] {
+                sqlx::query("INSERT INTO delivery.messages (member_id, reference, recipient, subject, text_body, html_body) VALUES ($1, $2, 'Clara@example.org', '', '', '')")
+                    .bind(invitation["memberId"].as_i64().unwrap())
+                    .bind(reference)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+            }
+            resend_invitation(&pool, &cookie, &invitation).await;
+            assert_eq!(
+                progress(&pool).await,
+                vec![
+                    (2, "waiting"),
+                    (3, "waiting"),
+                    (4, "waiting"),
+                    (5, "waiting")
+                ]
+            );
+        }
+
+        #[tokio::test]
+        async fn resend_that_fails_keeps_the_waiting_mail() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (_, invitation) = one_invitation(&pool, &cookie).await;
+            sqlx::raw_sql("CREATE FUNCTION refuse_mail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no mail'; END $$; CREATE TRIGGER refuse_mail BEFORE INSERT ON delivery.messages FOR EACH ROW EXECUTE FUNCTION refuse_mail();")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let status = resend_invitation(&pool, &cookie, &invitation).await;
+            assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+            assert_eq!(progress(&pool).await, vec![(1, "waiting")]);
+            let secret = invitation_secret(&pool).await;
+            assert!(opens(&pool, &secret).await);
+        }
+
         #[tokio::test]
         async fn resend() {
             let database = fresh_database().await;
@@ -1528,18 +1675,13 @@ mod tests {
             assert_eq!(invitation["linkActive"], true);
             assert_eq!(invitation["mail"], "waiting");
             let old = invitation_secret(&pool).await;
-            let (status, _) = send(
-                api::testing::state(pool.clone()),
-                &cookie,
-                "POST",
-                &format!("/api/invitations/{}/resend", invitation["id"]),
-                &Value::Null,
-            )
-            .await;
-            assert_eq!(status, StatusCode::NO_CONTENT);
+            for _ in 0..2 {
+                let status = resend_invitation(&pool, &cookie, &invitation).await;
+                assert_eq!(status, StatusCode::NO_CONTENT);
+            }
             let new = invitation_secret(&pool).await;
             assert_ne!(old, new);
-            assert_eq!(mails(&pool).await, 2);
+            assert_eq!(mails(&pool).await, 1);
             assert!(opens(&pool, &new).await);
         }
 
@@ -1614,11 +1756,10 @@ mod tests {
                 )
                 .await;
                 let texts = texts_in_outbox(&pool).await;
-                assert_eq!(texts.len(), 2, "{method}");
-                assert_eq!(texts[0], stored[0], "{method}");
+                assert_eq!(texts.len(), 1, "{method}");
                 match resent {
-                    Some(line) => assert_eq!(texts[1].lines().nth(3), Some(line)),
-                    None => assert!(!texts[1].contains("Teil von"), "{}", texts[1]),
+                    Some(line) => assert_eq!(texts[0].lines().nth(3), Some(line)),
+                    None => assert!(!texts[0].contains("Teil von"), "{}", texts[0]),
                 }
             }
         }
@@ -1963,6 +2104,13 @@ mod tests {
                 .unwrap()
         }
 
+        async fn subjects_and_html(pool: &PgPool) -> Vec<(String, String)> {
+            sqlx::query_as("SELECT subject, html_body FROM delivery.messages WHERE recipient IN ('Clara@example.org', 'Johannes@example.org') ORDER BY recipient, id")
+                .fetch_all(pool)
+                .await
+                .unwrap()
+        }
+
         #[tokio::test]
         async fn outbox_starts_each_mail_with_its_preheader() {
             let database = fresh_database().await;
@@ -1972,21 +2120,11 @@ mod tests {
             member(&pool, "Johannes", "en").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, everyone(&pool).await).await;
+            let mut mails = subjects_and_html(&pool).await;
             remind(&pool, &cookie, weekend).await;
-            send(
-                api::testing::state(pool.clone()),
-                &cookie,
-                "POST",
-                &format!("/api/gatherings/{weekend}/cancellation"),
-                &Value::Null,
-            )
-            .await;
-            let mails: Vec<(String, String)> = sqlx::query_as(
-                    "SELECT subject, html_body FROM delivery.messages WHERE recipient IN ('Clara@example.org', 'Johannes@example.org') ORDER BY recipient, id",
-                )
-                .fetch_all(&pool)
-                .await
-                .unwrap();
+            mails.extend(subjects_and_html(&pool).await);
+            cancel_weekend(&pool, &cookie, weekend).await;
+            mails.extend(subjects_and_html(&pool).await);
             let preheaders: Vec<&str> = mails
                 .iter()
                 .map(|(subject, html)| {
@@ -2008,10 +2146,10 @@ mod tests {
                 preheaders,
                 vec![
                     "Sag uns, ob und wann du kommst.",
-                    "Von dir ist noch keine Antwort eingegangen.",
-                    "Das Treffen findet nicht statt. Du musst nichts weiter tun.",
                     "Tell us whether and when you come.",
+                    "Von dir ist noch keine Antwort eingegangen.",
                     "We have no answer from you yet.",
+                    "Das Treffen findet nicht statt. Du musst nichts weiter tun.",
                     "The gathering does not take place. There is nothing more for you to do.",
                 ]
             );
@@ -2046,7 +2184,10 @@ mod tests {
                 json!({ "count": 2 }),
                 "a second reminder goes out too"
             );
-            assert_eq!(reminded(&pool).await.len(), 4);
+            assert_eq!(
+                reminded(&pool).await,
+                vec!["Clara@example.org", "Johannes@example.org"]
+            );
         }
 
         #[tokio::test]
@@ -2231,16 +2372,10 @@ mod tests {
                 &Value::Null,
             )
             .await;
-            let (status, _) = send(
-                api::testing::state(pool.clone()),
-                &cookie,
-                "POST",
-                &format!("/api/invitations/{}/resend", list[0]["id"]),
-                &Value::Null,
-            )
-            .await;
+            let first = invitation_secret(&pool).await;
+            let status = resend_invitation(&pool, &cookie, &list[0]).await;
             assert_eq!(status, StatusCode::NO_CONTENT);
-            assert_eq!(mails(&pool).await, 2);
+            assert_ne!(invitation_secret(&pool).await, first);
         }
 
         #[tokio::test]
@@ -2259,16 +2394,10 @@ mod tests {
                 &Value::Null,
             )
             .await;
-            let (status, _) = send(
-                api::testing::state(pool.clone()),
-                &cookie,
-                "POST",
-                &format!("/api/invitations/{}/resend", list[0]["id"]),
-                &Value::Null,
-            )
-            .await;
+            let first = invitation_secret(&pool).await;
+            let status = resend_invitation(&pool, &cookie, &list[0]).await;
             assert_eq!(status, StatusCode::NO_CONTENT);
-            assert_eq!(mails(&pool).await, 2);
+            assert_ne!(invitation_secret(&pool).await, first);
         }
 
         async fn project_of(pool: &PgPool, gathering_id: i64) -> i64 {

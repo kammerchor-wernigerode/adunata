@@ -11,7 +11,7 @@ use crate::answers::active_among;
 use crate::joins::{concerned_members, confirmation_of, joining_projects};
 use crate::placing::{
     Place, about_invitations, distinct, own_links, placement, placement_of, projects_of,
-    store_placement,
+    store_placement, withdraw_replaced,
 };
 use crate::{Clock, Instance, Mail, MailSubject, MemberOrder, PlannedGathering, Store, Suppliers};
 
@@ -67,6 +67,15 @@ async fn queue_cancellations<C: Send, S: Store<C>, P: Suppliers<C>>(
     let members = suppliers
         .members(connection, &held, MemberOrder::LastNameFirst)
         .await?;
+    if about_invitation {
+        let replaced = recipients
+            .iter()
+            .filter_map(|(member, invitation)| {
+                Some((*member, MailSubject::Invitation((*invitation)?)))
+            })
+            .collect();
+        withdraw_replaced(suppliers, connection, replaced).await?;
+    }
     for (id, invitation) in recipients {
         if let Some(member) = members.iter().find(|member| member.id == id) {
             let mail = Mail::Cancellation {
@@ -353,6 +362,7 @@ mod tests {
             ports.journal(),
             Journal::of(&[
                 "hold members 4,5",
+                "withdraw mails about invitation 104 for 4",
                 "queue cancellation of 1 about 104 for 4",
                 "queue cancellation of 1 about nothing for 5",
             ])

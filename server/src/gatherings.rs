@@ -755,6 +755,55 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn cancellation_replaces_only_the_waiting_mail_about_the_invitation() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+        let (anna, anna_invitation) = invitation(&pool, weekend, "Anna", true, None).await;
+        let (ben, ben_invitation) = invitation(&pool, weekend, "Ben", true, None).await;
+        let clara = invitations::testing::member(&pool, "Clara", "en").await;
+        let project = invitations::testing::named_by_project_mail(&pool, weekend, clara).await;
+        let about_anna = format!("invitation/{anna_invitation}");
+        let about_ben = format!("invitation/{ben_invitation}");
+        let about_project = format!("project/{project}");
+        for (member, reference, sent) in [
+            (anna, &about_anna, false),
+            (anna, &about_anna, false),
+            (ben, &about_ben, true),
+            (clara, &about_project, false),
+        ] {
+            sqlx::query("INSERT INTO delivery.messages (member_id, reference, recipient, subject, text_body, html_body, sent_at) SELECT $1, $2, content, content, content, content, CASE WHEN $3 THEN now() END FROM (SELECT CASE WHEN NOT $3 THEN 'waiting' END AS content) AS mail")
+                .bind(member)
+                .bind(reference)
+                .bind(sent)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let path = format!("/api/gatherings/{weekend}/cancellation");
+        let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let left: Vec<(i64, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT member_id, reference, split_part(subject, ':', 1) FROM delivery.messages ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let cancelled = || Some("Cancelled".to_owned());
+        assert_eq!(
+            left,
+            vec![
+                (ben, Some(about_ben.clone()), None),
+                (clara, Some(about_project), Some("waiting".to_owned())),
+                (anna, Some(about_anna), cancelled()),
+                (ben, Some(about_ben), cancelled()),
+                (clara, None, cancelled()),
+            ]
+        );
+    }
+
+    #[tokio::test]
     async fn waiting_cancellation_mail_of_a_cancelled_gathering_stays() {
         let database = fresh_database().await;
         let pool = database.pool();
@@ -763,22 +812,23 @@ mod integration {
         let (anna, anna_invitation) = invitation(&pool, weekend, "Anna", true, None).await;
         let clara = invitations::testing::member(&pool, "Clara", "en").await;
         invitations::testing::named_by_project_mail(&pool, weekend, clara).await;
+        let path = format!("/api/gatherings/{weekend}/cancellation");
+        let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(
+            outbox(&pool)
+                .await
+                .into_iter()
+                .map(|(member, invitation, ..)| (member, invitation))
+                .collect::<Vec<_>>(),
+            vec![(Some(anna), Some(anna_invitation)), (Some(clara), None)]
+        );
         sqlx::query("INSERT INTO delivery.messages (recipient, member_id, reference, subject, text_body, html_body, created_at) VALUES ('Anna@example.org', $1, 'invitation/' || $2::bigint, 'Reminder', '', '', now() - interval '1 hour')")
             .bind(anna)
             .bind(anna_invitation)
             .execute(&pool)
             .await
             .unwrap();
-        let path = format!("/api/gatherings/{weekend}/cancellation");
-        let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
-        assert_eq!(status, StatusCode::NO_CONTENT);
-        assert_eq!(
-            outbox(&pool).await[1..]
-                .iter()
-                .map(|(member, invitation, ..)| (*member, *invitation))
-                .collect::<Vec<_>>(),
-            vec![(Some(anna), Some(anna_invitation)), (Some(clara), None)]
-        );
         assert_eq!(
             delete_gathering(&pool, &cookie, weekend).await,
             StatusCode::NO_CONTENT

@@ -8,7 +8,8 @@ use time::Date;
 use use_case::{Failure, Transactions, finish};
 
 use crate::placing::{
-    about_invitations, distinct, invitations_for_change, members_as_held, without,
+    about_invitations, distinct, invitations_for_change, members_as_held, withdraw_replaced,
+    without,
 };
 use crate::{
     Instance, InvitationMailKind, Mail, MailState, MailSubject, Member, MemberOrder,
@@ -101,6 +102,14 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         return Ok(0);
     }
     let stored = store.store_invitations(connection, &invitations).await?;
+    let replaced = stored
+        .iter()
+        .filter_map(|invitation| {
+            let about = MailSubject::Invitation(invitation.id()?);
+            Some((invitation.member(), about))
+        })
+        .collect();
+    withdraw_replaced(suppliers, connection, replaced).await?;
     let count = letters.len();
     for (member, secret) in letters {
         let invitation = stored
@@ -654,6 +663,8 @@ mod tests {
                 "hold members 4,5,6",
                 "lock invitations of 4,5,6 at 1",
                 "store invitations 4@1,6@1",
+                "withdraw mails about invitation 104 for 4",
+                "withdraw mails about invitation 106 for 6",
                 "queue invitation 104 with secret-1 for 4",
                 "queue invitation 106 with secret-2 for 6",
                 "commit",
@@ -772,6 +783,7 @@ mod tests {
                 "hold members 4",
                 "lock invitations of 4 at 1",
                 "store invitations 4@1",
+                "withdraw mails about invitation 104 for 4",
                 "queue invitation 104 with secret-1 for 4",
                 "commit",
             ])

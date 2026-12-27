@@ -1120,7 +1120,7 @@ mod integration {
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
-    use super::testing::{create, instance, maybe, no, revoke, yes};
+    use super::testing::{Queued, create, instance, maybe, no, revoke, yes};
     use crate::api;
     use crate::database::testing::until_requests_wait;
     use crate::invitations::testing::gathering;
@@ -2336,8 +2336,8 @@ mod integration {
         let again = instance.invite(project, &[mia, ben]).await;
         assert_eq!(again.json, json!({ "count": 2 }));
         let outbox = instance.outbox().await;
-        assert_eq!(outbox.len(), 4);
-        for queued in &outbox[..2] {
+        assert_eq!(outbox.len(), 2);
+        for queued in &first_mails {
             assert!(
                 queued.subject.starts_with("Einladung:"),
                 "{}",
@@ -2348,7 +2348,7 @@ mod integration {
                 StatusCode::NOT_FOUND
             );
         }
-        for queued in &outbox[2..] {
+        for queued in &outbox {
             assert!(
                 queued.subject.starts_with("Noch einmal:"),
                 "{}",
@@ -2367,6 +2367,58 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn invite_again_replaces_only_the_waiting_mail_of_that_member() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let mia = instance.member("Mia").await;
+        let ben = instance.member("Ben").await;
+        instance.invite(project, &[mia, ben]).await;
+        instance.invite(project, &[mia]).await;
+        let outbox = instance.outbox().await;
+        let mails: Vec<(i64, &str)> = outbox
+            .iter()
+            .map(|queued| (queued.member_id, queued.subject.as_str()))
+            .collect();
+        assert_eq!(
+            mails,
+            vec![
+                (ben, "Einladung: Passion, ein Treffen"),
+                (mia, "Noch einmal: Passion, ein Treffen")
+            ]
+        );
+        for queued in &outbox {
+            assert_eq!(instance.page(&queued.secret()).await.status, StatusCode::OK);
+        }
+    }
+
+    #[tokio::test]
+    async fn reminder_replaces_only_the_waiting_mail_of_that_member() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[clara, ben]).await;
+        instance.remind(project, &json!({})).await;
+        let mail_to = |outbox: &[Queued], member: i64| -> Vec<String> {
+            outbox
+                .iter()
+                .filter(|queued| queued.member_id == member)
+                .map(Queued::secret)
+                .collect()
+        };
+        let before = instance.outbox().await;
+        instance
+            .remind(project, &json!({ "memberIds": [clara] }))
+            .await;
+        let after = instance.outbox().await;
+        assert_eq!(after.len(), 2);
+        assert_eq!(mail_to(&after, ben), mail_to(&before, ben));
+        assert_ne!(mail_to(&after, clara), mail_to(&before, clara));
+    }
+
+    #[tokio::test]
     async fn one_send_with_both_kinds() {
         let instance = instance().await;
         let project = instance.project("Passion").await;
@@ -2378,7 +2430,7 @@ mod integration {
         assert_eq!(invited.json, json!({ "count": 2 }));
         let outbox = instance.outbox().await;
         let subjects = |member: i64| -> Vec<&str> {
-            outbox[1..]
+            outbox
                 .iter()
                 .filter(|queued| queued.member_id == member)
                 .map(|queued| queued.subject.as_str())
@@ -2530,7 +2582,7 @@ mod integration {
             .await;
         assert_eq!(asked.json, json!([]));
         instance.invite(project, &[mia]).await;
-        let first_mail = &instance.outbox().await[1];
+        let first_mail = &instance.outbox().await[0];
         assert!(
             first_mail.subject.starts_with("Einladung:"),
             "{}",
@@ -2624,7 +2676,7 @@ mod integration {
             .await;
         assert_eq!(removed_again.status, StatusCode::CREATED);
         instance.invite(project, &[clara]).await;
-        let new_mail = &instance.outbox().await[1];
+        let new_mail = &instance.outbox().await[0];
         assert_eq!(
             instance.page(&new_mail.secret()).await.status,
             StatusCode::OK
@@ -2890,11 +2942,11 @@ mod integration {
         let again = instance.invite(project, &[clara]).await;
         assert_eq!(again.json, json!({ "count": 1 }));
         assert!(instance.asked(project, clara).await);
-        let second = instance.outbox().await[1].secret();
+        let second = instance.outbox().await[0].secret();
         assert_ne!(first, second);
         assert_eq!(instance.page(&first).await.status, StatusCode::NOT_FOUND);
         assert_eq!(instance.page(&second).await.status, StatusCode::OK);
-        assert!(instance.outbox().await[1].text_body.contains("Probe"));
+        assert!(instance.outbox().await[0].text_body.contains("Probe"));
     }
 
     #[tokio::test]
@@ -3675,8 +3727,8 @@ mod integration {
             json!({ "count": 1 })
         );
         let outbox = instance.outbox().await;
-        assert_eq!(outbox.len(), 2);
-        let second = outbox[1].secret();
+        assert_eq!(outbox.len(), 1);
+        let second = outbox[0].secret();
         assert_eq!(instance.page(&first).await.status, StatusCode::NOT_FOUND);
         assert_eq!(instance.page(&second).await.status, StatusCode::OK);
         assert_eq!(

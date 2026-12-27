@@ -23,6 +23,20 @@ pub fn about_invitations(ids: &[InvitationId]) -> Vec<MailSubject> {
     ids.iter().copied().map(MailSubject::Invitation).collect()
 }
 
+pub async fn withdraw_replaced<C: Send, P: Suppliers<C>>(
+    suppliers: &P,
+    connection: &mut C,
+    mut replaced: Vec<(MemberId, MailSubject)>,
+) -> Result<(), Failure> {
+    replaced.sort_unstable_by_key(|(member, _)| *member);
+    for (member, about) in replaced {
+        suppliers
+            .withdraw_for_member(connection, member, &[about])
+            .await?;
+    }
+    Ok(())
+}
+
 pub fn own_links<I: Instance>(
     instance: &I,
 ) -> impl FnMut() -> Result<SecretHash, Failure> + use<'_, I> {

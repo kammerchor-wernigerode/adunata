@@ -8,7 +8,7 @@ use use_case::{Failure, Transactions, finish};
 use crate::answers::{active_among, own_standing};
 use crate::placing::{
     about_invitations, distinct, line_up_of, members_as_held, own_links, placement, projects_of,
-    store_placement, without,
+    store_placement, withdraw_replaced, without,
 };
 use crate::{
     Clock, Instance, Mail, MailState, MailSubject, Member, MemberOrder, OrganizerProof,
@@ -147,6 +147,11 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     if !invitations.is_empty() {
         store.store_invitations(connection, &invitations).await?;
     }
+    let replaced = members
+        .iter()
+        .map(|member| (*member, MailSubject::Project(project.id)))
+        .collect();
+    withdraw_replaced(suppliers, connection, replaced).await?;
     let count = letters.len();
     for letter in letters {
         let mail = Mail::Project {
@@ -787,6 +792,7 @@ mod tests {
                 "store line-up 7 with 4",
                 "lock invitations of 4 at 1",
                 "store invitations 4@1",
+                "withdraw mails about project 7 for 4",
                 "queue first mail of project 7 naming 1 with secret-1 for 4",
                 "commit",
             ])
@@ -867,6 +873,7 @@ mod tests {
                 "store line-up 7 with 4",
                 "lock invitations of 4 at 2",
                 "store invitations 4@2",
+                "withdraw mails about project 7 for 4",
                 "queue reminder of project 7 naming 2 with secret-1 for 4",
                 "commit",
             ])
