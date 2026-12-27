@@ -17,6 +17,10 @@ While the gathering is neither cancelled nor ended, the button "Resend", in Germ
 - **WHEN** the cancellation mail to a member failed and the cancelled gathering has ended
 - **THEN** the row shows "mail failed", in German "Mail gescheitert", and no button "Resend"
 
+#### Scenario: Failed invitation mail before the cancellation
+- **WHEN** the invitation mail to a member failed and an organizer cancels the gathering on its page
+- **THEN** the page loads the overview before it shows the gathering as cancelled, so the row shows the state of the cancellation mail
+
 #### Scenario: Open gathering
 - **WHEN** the invitation mail to a member failed, the gathering is open and an organizer presses "Resend"
 - **THEN** the page sends `POST /api/invitations/{id}/resend` and no `POST /api/invitations/{id}/cancellation-mail`
@@ -42,11 +46,19 @@ For a notified invitation whose mail failed or whose link is revoked, the row SH
 - **THEN** the row shows neither the sign of a warning nor "link revoked" nor "Resend"
 
 ### Requirement: Outcome of resending from the overview
-After the server accepts a resend from a row of the overview, the button SHALL disappear. If the server refuses or fails, the button SHALL stay and an error alert SHALL name the failure.
+After the server accepts a resend from a row of the overview, the button SHALL disappear until the overview has loaded again. From then on the loaded row SHALL decide whether it shows the button. If the server refuses or fails, the button SHALL stay and an error alert SHALL name the failure. The alert SHALL disappear once the row no longer offers the button.
 
 #### Scenario: Resend accepted
 - **WHEN** an organizer resends an invitation or a cancellation and the server accepts
 - **THEN** the button "Resend", in German "Neu senden", disappears from that row and the page loads the overview again
+
+#### Scenario: Overview does not load after a resend
+- **WHEN** the server accepts a resend and the overview then fails to load because of the network
+- **THEN** the row shows no button "Resend", in German "Neu senden", until the overview has loaded again, and shows it then if the mail failed
+
+#### Scenario: Action gone after a failure
+- **WHEN** a resend of a cancellation to a member with a revoked link failed and the overview then loads with the mail waiting
+- **THEN** the row shows "link revoked", in German "Link widerrufen", without the button and without an error alert
 
 #### Scenario: Resend refused
 - **WHEN** an organizer resends an invitation or a cancellation and the server refuses

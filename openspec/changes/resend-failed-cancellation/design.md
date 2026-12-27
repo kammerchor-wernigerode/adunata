@@ -19,7 +19,7 @@ See `proposal.md` for the motivation and `specs/` for the behavior.
 
 **Non-Goals:**
 
-- A page or a list for failed mails that belong to no invitation. A failed cancellation to an asked member without an invitation and one of a deleted gathering show only in the log as `mail failed for good`.
+- A page or a list for failed mails that belong to no invitation. Three failed cancellations show only in the log as `mail failed for good`: one to an asked member without an invitation, one to a member whom a mail of a project named the gathering and whose invitation is not notified, and one of a deleted gathering.
 - Withdrawing a waiting mail that a newer one replaces, which is #590.
 - An action on the page of a single invitation, which offers no action for a cancelled gathering today.
 
@@ -48,7 +48,7 @@ The domain gets one check next to `check_open` in `server/participation/domain/s
 
 ### An invitation that is not notified answers 404
 
-The member never heard of the gathering through the invitation, and `gatherings` says that such a member gets no cancellation. For this endpoint there is no cancellation to resend. The page never sends the request, because such a row shows no notice.
+The member never heard of the gathering through the invitation, so no cancellation carries the reference to it and this endpoint has none to resend. `gatherings` withholds the cancellation only from a member who is neither notified nor named. A member to whom a mail of a project named the gathering gets one without a reference, for example after being taken out and taken back. If that mail fails, the row cannot show it, which the Non-Goals name. The page never sends the request, because such a row shows no notice.
 
 ### No check that the newest mail failed
 
@@ -62,7 +62,11 @@ Two alternatives were rejected. A resent mail without a reference would survive 
 
 ### Button in the row
 
-`MailNotice.tsx` picks the request by the state of the gathering: `resend` while it is open, the new request while it is cancelled, not ended and the row says "mail failed". A revoked link alone gives no button at a cancelled gathering, because it needs no new mail there. Label, accessible name, focus, alert and the reload of the overview stay as they are. Once the reloaded row offers no resend, because it shows no notice or at a cancelled gathering only "link revoked", the component forgets that it sent a mail, so the button returns when the new mail fails while the page stays open. The prototype draws no other layout for this row, and the change adds no text.
+`MailNotice.tsx` picks the request by the state of the gathering: `resend` while it is open, the new request while it is cancelled, not ended and the row says "mail failed". A revoked link alone gives no button at a cancelled gathering, because it needs no new mail there. Label, accessible name, focus and the reload of the overview stay as they are.
+
+After an accepted request the component keeps the time of the overview it showed and hides the button until a newer overview has loaded. The row then decides alone, so the button returns whenever the new mail has failed, also for a revoked link. A reload that fails on the network leaves the old row, which would otherwise offer a second send. The error alert goes once the row offers no resend, because "Try again" without a button leads nowhere.
+
+After "Cancel gathering" the page loads the overview before the gathering. In the other order, a row whose invitation mail had failed would offer to resend a cancellation that is already waiting. The prototype draws no other layout for this row, and the change adds no text.
 
 ### Documentation and records
 
