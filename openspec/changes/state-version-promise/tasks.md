@@ -44,8 +44,8 @@
 ## 7. Rules for contributors and architecture documentation
 
 - [x] 7.1 Add the two rules for an update across several releases to the section about migrations in `CONTRIBUTING.md`, and say that a migration that changes rows gets a case in the tests that migrate a seeded database. Verify that the text names both rules and the tests and links the architecture documentation for the reason.
-- [ ] 7.2 Add the section "Versions" to `docs/arc42/08-cross-cutting-concepts.md`, the two rules with their rejected alternatives to "Persistence and migrations" and the warning and the order of the checks at the start to "Configuration", as the table in `design.md` says and as the skill `arc42` describes. Verify that the sections hold concepts and link the guides for commands and lists.
-- [ ] 7.3 Add the three scenarios to `docs/arc42/10-quality-requirements.md` and the two terms to `docs/arc42/12-glossary.md`. Verify with `python3 dev/markdown_links.py` that it prints nothing.
+- [x] 7.2 Add the section "Versions" to `docs/arc42/08-cross-cutting-concepts.md`, the two rules with their rejected alternatives to "Persistence and migrations" and the warning and the order of the checks at the start to "Configuration", as the table in `design.md` says and as the skill `arc42` describes. Verify that the sections hold concepts and link the guides for commands and lists.
+- [x] 7.3 Add the three scenarios to `docs/arc42/10-quality-requirements.md` and the two terms to `docs/arc42/12-glossary.md`. Verify with `python3 dev/markdown_links.py` that it prints nothing.
 
 ## 8. Integration
 
