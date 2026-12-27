@@ -143,7 +143,41 @@ test("a pull request that raises the version is refused before the release would
 
 test("a commit that does not exist is no passed check", (t) => {
   const { run } = withFirstRelease(t);
-  for (const command of ["migrations", "tests", "raise"]) {
+  for (const command of ["migrations", "released", "tests", "raise"]) {
     assert.equal(run(command, "2.1.1", "missing").status, 2, command);
   }
+});
+
+test("a release that changes or lacks a released migration is refused by name", (t) => {
+  for (const change of [
+    ({ commit }) => commit({ "server/migrations/0001_first.sql": "SELECT 3;" }),
+    ({ git, commit }) => {
+      git("rm", "--quiet", "server/migrations/0001_first.sql");
+      commit({});
+    },
+  ]) {
+    const project = withFirstRelease(t);
+    change(project);
+    for (const version of ["2.1.1", "2.2.0", "3.0.0-rc.1"]) {
+      const { status, message } = project.run("released", version, "HEAD");
+      assert.equal(status, 1, version);
+      assert.match(message, /0001_first\.sql/);
+    }
+  }
+});
+
+test("a release may add migrations to the released ones", (t) => {
+  const { commit, run } = withFirstRelease(t);
+  commit({ "server/migrations/0002_second.sql": "SELECT 2;" });
+  for (const version of ["2.1.1", "2.2.0"]) {
+    assert.deepEqual(run("released", version, "HEAD"), { status: 0, message: "" }, version);
+  }
+});
+
+test("the first stable release has no released migrations to keep", (t) => {
+  const { git, commit, run } = repository(t);
+  commit({ "server/migrations/0001_first.sql": "SELECT 1;" });
+  git("tag", "v1.0.0-rc.1");
+  commit({ "server/migrations/0001_first.sql": "SELECT 2;" });
+  assert.deepEqual(run("released", "1.0.0", "HEAD"), { status: 0, message: "" });
 });

@@ -53,6 +53,11 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           COMMIT: ${{ steps.main.outputs.commit }}
         run: node .github/scripts/release-predecessor.mjs migrations "$VERSION" "$COMMIT"
+      - name: Check that released migrations are unchanged
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.main.outputs.commit }}
+        run: node .github/scripts/release-predecessor.mjs released "$VERSION" "$COMMIT"
       - name: Check that CI ran tests of previous release
         env:
           VERSION: ${{ steps.version.outputs.version }}
