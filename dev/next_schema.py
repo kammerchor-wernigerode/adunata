@@ -10,6 +10,7 @@ GUIDE = "CONTRIBUTING.md#migrations"
 NUMBERED_NAME = re.compile(r"(\d+)_(\w+)\.sql")
 WAITING_NAME = re.compile(r"(\d+)_(\d+)_(\w+)\.sql")
 VERSION = re.compile(r"v?(\d+)\.(\d+)\.")
+SQL_COMMENT = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
 END_OF_SUPPORT = re.compile(r"oldest_version\s*=\s*GREATEST\(\s*oldest_version\s*,\s*(\d+)\s*\)", re.IGNORECASE)
 HISTORY = """CREATE TABLE _sqlx_migrations (
     version BIGINT PRIMARY KEY,
@@ -57,11 +58,13 @@ def is_near(release, current):
 
 def problem_of_support(root, file, numbers):
     name = file.relative_to(root)
-    match = END_OF_SUPPORT.search(file.read_text(encoding="utf-8"))
-    if match is None:
+    statements = SQL_COMMENT.sub("", file.read_text(encoding="utf-8"))
+    raised = [int(match[1]) for match in END_OF_SUPPORT.finditer(statements)]
+    if not raised:
         return f"{name} does not end the support of the releases that still need what it removes. End it with the statement on configuration.schema_compatibility, see {GUIDE}."
-    if int(match[1]) not in numbers:
-        return f"{name} raises the oldest version to {match[1]}, but server/migrations holds no migration with this number. Name the number of its expand migration, see {GUIDE}."
+    unknown = [number for number in raised if number not in numbers]
+    if unknown:
+        return f"{name} raises the oldest version to {unknown[0]}, but server/migrations holds no migration with this number. Name the number of its expand migration, see {GUIDE}."
     return None
 
 
@@ -79,6 +82,11 @@ def problems_of(root):
         f"{file.relative_to(root)} names no release. Start its name with the minor release from which it runs, such as 2_3_drop_old_name.sql, see {GUIDE}."
         for file in waiting_files(root)
         if WAITING_NAME.fullmatch(file.name) is None
+    ]
+    problems += [
+        f"{file.relative_to(root)} has the number {number} of {earlier.relative_to(root)}. Give it the next free number."
+        for (earlier_number, _, earlier), (number, _, file) in zip(numbered, numbered[1:])
+        if earlier_number == number
     ]
     next_number = max(numbers, default=0) + 1
     for release, name, file in waiting_migrations(root):

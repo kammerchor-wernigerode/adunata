@@ -90,6 +90,23 @@ class NextSchema(unittest.TestCase):
         (problem,) = next_schema.problems_of(self.root)
         self.assertIn("290", problem)
 
+    def test_a_number_inside_a_comment_or_a_second_unknown_number_fails(self):
+        for text, expected in (
+            (f"-- {END_OF_SUPPORT}SELECT 1;\n", "does not end the support"),
+            (f"/* {END_OF_SUPPORT} */ SELECT 1;\n", "does not end the support"),
+            (END_OF_SUPPORT + END_OF_SUPPORT.replace("2)", "290)"), "290"),
+        ):
+            with self.subTest(text=text):
+                self.wait("2_3_drop_old_name.sql", text)
+                (problem,) = next_schema.problems_of(self.root)
+                self.assertIn(expected, problem)
+
+    def test_two_migrations_with_the_same_number_fail(self):
+        self.write("server/migrations/0002_add_other_name.sql", "SELECT 1;\n")
+        (problem,) = next_schema.problems_of(self.root)
+        self.assertIn("0002_add_name.sql", problem)
+        self.assertIn("0002_add_other_name.sql", problem)
+
     def test_a_numbered_migration_that_the_schema_would_lack_fails(self):
         for name in ("0003_drop-old.sql", "0003_drop.old.sql"):
             with self.subTest(name=name):
