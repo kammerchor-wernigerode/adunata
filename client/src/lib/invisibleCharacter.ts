@@ -5,5 +5,5 @@ export function holdsInvisibleCharacter(text: string): boolean {
 }
 
 export function trimmed(text: string): string {
-  return text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+  return text.replace(/^\p{White_Space}+|(?<!\p{White_Space})\p{White_Space}+$/gu, '')
 }
