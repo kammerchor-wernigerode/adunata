@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { createRouter, type RouterHistory } from '@tanstack/react-router'
-import { RouteError } from '@/components/RouteError'
+import { RouteError } from '@/app/RouteError'
 import type { PageWidth } from '@/hooks/usePageWidth'
-import { onExpiredSession } from '@/lib/expiredSession'
+import { onExpiredSession } from '@/app/expiredSession'
 import { routeTree } from './routeTree.gen'
 
 export type RouterContext = { queryClient: QueryClient }

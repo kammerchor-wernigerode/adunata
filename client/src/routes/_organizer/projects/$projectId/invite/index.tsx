@@ -13,11 +13,11 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
-import { CheckStep } from '@/components/invite/CheckStep'
-import { type Choice, ChoiceStep } from '@/components/invite/ChoiceStep'
-import { activeMembers, gatheringOptions } from '@/components/invite/choice'
-import { emptyChoice, useChoice } from '@/components/invite/useChoice'
-import { useInvitationSend } from '@/components/invite/useInvitationSend'
+import { CheckStep } from '@/participation/invite/CheckStep'
+import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
+import { activeMembers, gatheringOptions } from '@/participation/invite/choice'
+import { emptyChoice, useChoice } from '@/participation/invite/useChoice'
+import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { formatSpan } from '@/l10n/dates'
@@ -26,7 +26,7 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
-import { recordSent, subscribeSent, wasSent } from './-sentInvitations'
+import { recordSent, subscribeSent, wasSent } from '@/participation/invite/sentInvitations'
 
 type InviteSearch = { step?: 'check' }
 

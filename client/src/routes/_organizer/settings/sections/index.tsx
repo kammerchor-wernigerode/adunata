@@ -18,7 +18,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { countMembers } from '@/lib/sectionFilter'
+import { countMembers } from '@/roster/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
 
 export const Route = createFileRoute('/_organizer/settings/sections/')({

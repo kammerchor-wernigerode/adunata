@@ -21,8 +21,8 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
-import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
-import { forgetSends } from '@/components/invite/useInvitationSend'
+import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
+import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'

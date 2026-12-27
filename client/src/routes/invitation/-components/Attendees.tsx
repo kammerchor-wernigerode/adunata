@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import type { Attendees as AttendeeList } from '@/api/generated/model'
-import { AttendeeGroups } from '@/components/AttendeeGroups'
+import { AttendeeGroups } from '@/participation/AttendeeGroups'
 import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
 

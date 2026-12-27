@@ -25,7 +25,7 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
-import { matchesName } from '@/lib/matchesName'
+import { matchesName } from '@/roster/matchesName'
 import { GatheringLineUpRow } from './-components/GatheringLineUpRow'
 
 type View = 'all' | 'standing' | 'takenOut'

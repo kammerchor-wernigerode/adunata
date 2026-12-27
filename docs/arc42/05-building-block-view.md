@@ -199,41 +199,56 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 
 The client is a single-page application, see [ADR 0003](../decisions/0003-single-page-client-with-api.md). The folders under [`client/src/`](../../client/src/) are its building blocks. The libraries behind them are in [ADR 0008](../decisions/0008-client-libraries.md).
 
+The building blocks lie on four levels. A block may use the blocks of its own level and of every level below it. It never uses a block of a level above it. The diagram shows the levels from top to bottom. An arrow between two levels means that the blocks of the upper level may use the blocks of the lower one. An arrow between two blocks is a dependency that exists. The diagram leaves out the arrows that skip a level, the arrows between the shared blocks and the folder `testing`.
+
 ```mermaid
 flowchart TB
   subgraph clientBox[Client]
-    routes[routes]
-    components[components]
-    hooks[hooks]
-    l10n[l10n]
-    lib[lib]
+    subgraph pages[Pages]
+      routes[routes]
+      app[app]
+    end
+    subgraph modules[Domain modules]
+      participation[participation]
+      planning[planning]
+      roster[roster]
+      access[access]
+    end
+    subgraph shared[Shared]
+      components[components]
+      hooks[hooks]
+      lib[lib]
+      l10n[l10n]
+    end
     generated[api/generated]
   end
-  routes --> components
-  routes --> hooks
-  routes --> l10n
-  routes --> lib
-  routes --> generated
-  components --> hooks
-  components --> l10n
-  components --> lib
-  components --> generated
-  hooks --> l10n
-  hooks --> lib
-  hooks --> generated
-  lib --> l10n
-  lib --> generated
-  l10n --> components
+  pages --> modules
+  modules --> shared
+  shared --> generated
+  routes --> app
+  participation --> roster
 ```
 
 |Building block|Responsibility|Interface|
 |-|-|-|
-|`routes`|Holds one folder per page with the code that only this page uses. A layout route guards the organizer pages.|The pages that the router shows for a path.|
-|`components`|Holds the components that several pages share. The folder `ui` holds the copied shadcn components.|React components.|
-|`hooks`|Holds the state that several pages share, such as the session of the organizer and the secret from the fragment of the URL.|React hooks.|
+|`routes`|Holds one folder per page with the code that only this page and the pages below it use. A layout route guards the organizer pages.|The pages that the router shows for a path.|
+|`app`|Holds the frame around every page, which is the layout with header, navigation and footer, the page for an error of a route and the reaction to an expired session.|React components and functions.|
+|`participation`, `planning`, `roster`, `access`|Each is a [domain module](12-glossary.md). It holds the components, hooks and helpers that belong to one bounded context of the server and that several pages share.|React components, React hooks and functions.|
+|`components`|Holds the components that belong to no single context, such as the section of a page and the strip of days. The folder `ui` holds the copied shadcn components.|React components.|
+|`hooks`|Holds the state that belongs to no single context, such as the state of a submission and the width of the page.|React hooks.|
 |`l10n`|Loads the catalog of the chosen language from the server and formats messages and dates.|A provider around the application and a function that translates a message.|
-|`lib`|Holds helpers without a user interface, such as the query client and the reaction to an expired session.|Functions.|
+|`lib`|Holds helpers without a user interface that belong to no single context, such as the query client.|Functions.|
 |`api/generated`|Calls the API. Orval generates this code and the mocks for tests from the OpenAPI document of the server.|One function per operation, with a query hook for a read and a mutation hook for a write.|
+|`testing`|Holds helpers that render the application and answer its requests in a test. It stands outside the levels. Only tests use it, and it may use every block.|Functions.|
+
+Code stays with the page that uses it. A file or a folder with the prefix `-` belongs to the route that holds it, and only that route and the routes below it import it. Code that belongs to one context moves into the domain module of that context once pages of two parts of the route tree use it. The other parts of the same flow move with it, such as the state that the flow keeps. A domain module carries the name of the bounded context of the server that owns the term, so nobody has to decide anew where a term belongs. A page may use several domain modules, because a page often shows the data of several contexts. A file is imported by its own path.
+
+These alternatives were rejected.
+
+- Folders by kind alone, with every shared component in `components`, every hook in `hooks` and every helper in `lib`. Parts that change together then lie in three folders. Nothing shows which of them belong to a context.
+- Folders by the size of a component, as atomic design names its levels. They sort by what a component looks like and not by who owns it, and they give no place to hooks and helpers.
+- One level for entities and one for features, as Feature-Sliced Design has them. The border between the two is hard to draw. One level for domain code is enough for the size of the client.
+- An index file per domain module that exports its parts again. It makes the bundler load a whole module for one part and hides no file from an import by path.
 
 Besides the two places named under [important interfaces](#important-interfaces), only `api/generated` sends requests to the API of the server. Some pages name a path of the API again to find the cached answers that a change makes stale. A change to the API reaches the client as a change of generated code. The [contract checks](08-cross-cutting-concepts.md#testing) fail until document and code match the server.
 

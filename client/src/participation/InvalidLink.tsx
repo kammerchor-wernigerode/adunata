@@ -1,4 +1,4 @@
-import { ContactSentence } from '@/components/ContactSentence'
+import { ContactSentence } from '@/participation/ContactSentence'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'

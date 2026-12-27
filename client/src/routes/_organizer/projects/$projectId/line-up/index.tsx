@@ -26,7 +26,7 @@ import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
-import { matchesName } from '@/lib/matchesName'
+import { matchesName } from '@/roster/matchesName'
 import { loadProject } from '../../-components/loadProject'
 import { LineUpRow } from './-components/LineUpRow'
 

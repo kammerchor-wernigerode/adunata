@@ -15,8 +15,8 @@ import {
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
-import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
-import { forgetSends } from '@/components/invite/useInvitationSend'
+import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
+import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
@@ -24,7 +24,7 @@ import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/t
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
 import { setupApiServer } from '@/testing/server'
-import { forgetSentInMemory } from './-sentInvitations'
+import { forgetSentInMemory } from '@/participation/invite/sentInvitations'
 
 const server = setupApiServer()
 afterEach(forgetSends)

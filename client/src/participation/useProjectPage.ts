@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { projectPage } from '@/api/generated/api'
-import { authorization } from '@/lib/personalLink'
+import { authorization } from '@/participation/personalLink'
 
 export function projectQueryKey(secret: string) {
   return ['project', secret] as const

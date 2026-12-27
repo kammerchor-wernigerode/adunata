@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { DateBlock } from '@/components/DateBlock'
-import { GatheringResponses } from '@/components/GatheringResponses'
+import { GatheringResponses } from './GatheringResponses'
 
 type Row = ListedGathering & { otherProjects?: string[] }
 

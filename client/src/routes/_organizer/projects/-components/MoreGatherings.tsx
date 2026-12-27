@@ -3,7 +3,7 @@ import type { ProjectGathering } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { GatheringList } from '@/components/GatheringList'
+import { GatheringList } from '@/participation/GatheringList'
 import { edgeToEdgeClasses, foldTriggerClasses, usePageWidth } from '@/hooks/usePageWidth'
 import { cn } from '@/lib/utils'
 

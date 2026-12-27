@@ -8,8 +8,8 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { type Translate, useTranslate } from '@/l10n/translate'
-import { inSection } from '@/lib/sectionFilter'
-import { matchesName } from '@/lib/matchesName'
+import { inSection } from '@/roster/sectionFilter'
+import { matchesName } from '@/roster/matchesName'
 import { SectionMemberRow } from './SectionMemberRow'
 
 /** The ticks that differ from the stored section of their member, by member id. */
