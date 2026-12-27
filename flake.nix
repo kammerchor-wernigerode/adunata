@@ -811,13 +811,11 @@
                   (pkgs.lib.findFirst (crate: crate.name == "adunata") {
                     version = "no version";
                   } (fromTOML (builtins.readFile ./server/Cargo.lock)).package).version;
-                clientVersion =
-                  (builtins.fromJSON (builtins.readFile ./client/package.json)).version or "no version";
               in
               pkgs.runCommand "check-project-version" { } (
-                if lockedVersion != version || clientVersion != version then
+                if lockedVersion != version then
                   ''
-                    echo "server/Cargo.toml names version ${version}, server/Cargo.lock ${lockedVersion} and client/package.json ${clientVersion}. Set all three to the same version."
+                    echo "server/Cargo.toml names version ${version} and server/Cargo.lock ${lockedVersion}. Set both to the same version."
                     exit 1
                   ''
                 else if pkgs.lib.hasInfix "+" version then

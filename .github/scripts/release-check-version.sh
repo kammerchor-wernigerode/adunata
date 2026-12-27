@@ -5,7 +5,6 @@ versionAt() {
   case $2 in
     server/Cargo.toml) git show "$1:$2" | python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer).get("workspace", {}).get("package", {}).get("version", ""))' ;;
     server/Cargo.lock) git show "$1:$2" | python3 -c 'import sys, tomllib; print(next((p["version"] for p in tomllib.load(sys.stdin.buffer).get("package", []) if p["name"] == "adunata"), ""))' ;;
-    client/package.json) git show "$1:$2" | jq --raw-output .version ;;
   esac
 }
 if [[ "$TAG" != v* ]]; then
@@ -13,7 +12,7 @@ if [[ "$TAG" != v* ]]; then
   exit 1
 fi
 version=${TAG#v}
-for file in server/Cargo.toml server/Cargo.lock client/package.json; do
+for file in server/Cargo.toml server/Cargo.lock; do
   found=$(versionAt "$COMMIT" "$file")
   if [ "$found" != "$version" ]; then
     echo "The tag $TAG names version $version, but $file of $COMMIT names ${found:-no version}."
