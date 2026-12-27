@@ -16,3 +16,7 @@ When an organizer deletes a gathering, Adunata SHALL delete every mail about its
 #### Scenario: Waiting resent cancellation stays
 - **WHEN** the cancellation mail to a notified member failed for good, an organizer resends it and deletes the cancelled gathering while the resent mail still waits
 - **THEN** the resent mail stays in the outbox without a reference, the delivery sends it, the failed mail is gone and the deletion queues no other mail
+
+#### Scenario: Resend requested while the cancellation runs
+- **WHEN** an organizer requests the resend before a cancellation of the gathering ends, Adunata accepts it after the cancellation and an organizer deletes the gathering while the resent mail still waits
+- **THEN** the resent mail stays in the outbox without a reference and the delivery sends it

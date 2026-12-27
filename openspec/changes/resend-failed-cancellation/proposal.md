@@ -27,8 +27,8 @@ None.
 
 ## Impact
 
-- Server: the domain, application and adapters of Participation, the release of messages in the domain and application of Delivery and one new code of the API in the crate `web`.
+- Server: the domain, application and adapters of Participation, the release of messages in the domain and application of Delivery, the time of queueing in its adapter and one new code of the API in the crate `web`.
 - API: one new endpoint and the error code `notCancelled`. `client/openapi.json` and the generated client change with it.
-- Client: `MailNotice.tsx` in the overview and the order of reloads after a cancellation in `InvitationActions.tsx`. No new text, because label and accessible name of the button stay.
+- Client: `MailNotice.tsx` in the overview and `CancelGathering.tsx`, which both write a queued mail into the loaded overview. No new text, because label and accessible name of the button stay.
 - Documentation: `docs/arc42/08-cross-cutting-concepts.md`.
 - No migration, no setting and no dependency. `docs/operating/personal-data.md` stays true, because a failed mail still loses its recipient and its content.

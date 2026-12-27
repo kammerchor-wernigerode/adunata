@@ -62,6 +62,10 @@ Adunata SHALL refuse to resend a cancellation with status 422 and an error at th
 - **WHEN** an organizer sends the request for an invitation to a cancelled gathering that is not notified
 - **THEN** the answer has status 404, the outbox holds no new mail and the invitation stays not notified
 
+#### Scenario: No longer notified while the request waits
+- **WHEN** an invitation stops being notified while the request to resend its cancellation waits for the gathering
+- **THEN** the answer has status 404 and the outbox holds no new mail
+
 #### Scenario: Without a session
 - **WHEN** a request without an organizer session goes to `POST /api/invitations/{id}/cancellation-mail`
 - **THEN** the answer has status 401 and the outbox holds no new mail

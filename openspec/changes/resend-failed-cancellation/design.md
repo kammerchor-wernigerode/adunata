@@ -49,7 +49,7 @@ The domain gets one check next to `check_open` in `server/participation/domain/s
 
 ### An invitation that is not notified answers 404
 
-The member never heard of the gathering through the invitation, so no cancellation carries the reference to it and this endpoint has none to resend. `gatherings` withholds the cancellation only from a member who is neither notified nor named. A member to whom a mail of a project named the gathering gets one without a reference, for example after being taken out and taken back. If that mail fails, the row cannot show it, which the Non-Goals name. The page never sends the request, because such a row shows no notice.
+The member never heard of the gathering through the invitation, so no cancellation carries the reference to it and this endpoint has none to resend. `gatherings` withholds the cancellation only from a member who is neither notified nor named. A member to whom a mail of a project named the gathering gets one without a reference, for example after being taken out and taken back. If that mail fails, the row cannot show it, which the Non-Goals name. The page never sends the request, because such a row shows no notice. The use case checks this again on the locked invitation, because an organizer can take the member back while the request waits for the lock.
 
 ### No check that the newest mail failed
 
@@ -59,15 +59,19 @@ The endpoint does not refuse while the newest mail waits or was sent, as `resend
 
 `Message::release` compares with "queued at or after" instead of "queued at". The parameters named `queued_at` along the call, from the port `Messages` of Participation to Delivery, become `queued_since`. A cancelled gathering refuses every invitation and reminder, so each mail about its invitations that is queued after the cancellation is a resent cancellation. An earlier mail that still waits is withdrawn by the cancellation itself. The time still matters for a gathering that a release without that withdrawal cancelled, because its older mails can wait next to the cancellation.
 
+Delivery stores the time of the insert as the time of queueing and not the start of the transaction. A resend can begin before the cancellation and get the lock of the gathering after it. With the start of its transaction, the mail would count as older than the cancellation, and the deletion of the gathering would remove it. The statement that queues the mail runs after the lock, so its time is always later than the cancellation. No column and no default changes.
+
 Two alternatives were rejected. A resent mail without a reference would survive the deletion but would not show in the row. A resent mail with the time of the cancellation as its queue time would end its wait too early, because the wait counts from that time.
 
 ### Button in the row
 
 `MailNotice.tsx` picks the request by the state of the gathering: `resend` while it is open, the new request while it is cancelled, not ended and the row says "mail failed". A revoked link alone gives no button at a cancelled gathering, because it needs no new mail there. Label, accessible name, focus and the reload of the overview stay as they are.
 
-After an accepted request the component keeps the time of the overview it showed and hides the button until a newer overview has loaded. The row then decides alone, so the button returns whenever the new mail has failed, also for a revoked link. A reload that fails on the network leaves the old row, which would otherwise offer a second send. The error alert goes once the row offers no resend, because "Try again" without a button leads nowhere.
+After an accepted request the page writes the new mail as waiting into the row of the loaded overview and then loads the overview again. The notice and the button go at once and stay away when that load fails or when a filter or another grouping renders the row anew. The row alone decides, so the button returns whenever a loaded overview says that the new mail has failed, also for a revoked link. A resent invitation has a new link, so its row also shows an active link. The error alert goes once the row offers no resend, because "Try again" without a button leads nowhere.
 
-After "Cancel gathering" the page loads the overview before the gathering. In the other order, a row whose invitation mail had failed would offer to resend a cancellation that is already waiting. The question can then close before the page shows the reloaded gathering. The focus still moves to "Cancelled", or to the title when the gathering has ended meanwhile, in either order. The prototype draws no other layout for this row, and the change adds no text.
+"Cancel gathering" does the same for every notified row, because the cancellation withdraws or replaces the mail that the row shows. A row whose invitation mail had failed would otherwise offer to resend a cancellation that is already waiting. This also holds when the server refuses because the gathering was cancelled meanwhile. A gathering that has ended meanwhile sent no mail, so its rows stay. A load of the overview that is still running stops before the page writes the rows, because its answer can be older.
+
+Two alternatives were rejected. A mark in the component of the row is lost once the row is rendered anew. Loading the overview before the gathering after a cancellation does not help when that load fails. The prototype draws no other layout for this row, and the change adds no text.
 
 ### Documentation and records
 
@@ -83,3 +87,5 @@ No decision needs a record. Links, the outbox and locks are subjects of these se
 
 - [The request waits for a delivery to the member that is in progress, up to its limit of two minutes.] → Accepted, as for every action that withdraws a mail.
 - [The mail fails again, for example because the address is wrong.] → The row shows "mail failed" again after the overview loads anew, and an organizer can correct the address first and resend then.
+- [An older release compares the time of queueing for equality with the cancellation. After a return to it, the deletion of a gathering removes a cancellation that this release queued and that still waits.] → Accepted, because Adunata has no stable release yet and the case needs a return and a deletion while the mail waits.
+- [A change of the address that ends between the read of the member and the insert of the mail is missed.] → Not part of this change. It holds for every mail, and issue #477 covers it.
