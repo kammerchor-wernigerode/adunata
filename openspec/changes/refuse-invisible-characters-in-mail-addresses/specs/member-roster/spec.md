@@ -36,6 +36,13 @@ Adunata SHALL refuse a mail address of a member that holds an invisible characte
 - **WHEN** an organizer adds a member with the address `"ada lovelace"@example.org`
 - **THEN** Adunata answers with status 422 and the code `invalid` at the field `mail`
 
+### Requirement: Signs outside ASCII before the at sign
+Adunata SHALL refuse a mail address of a member with status 422 and the code `invalid` at the field `mail` when it holds a character outside ASCII before the at sign that is neither a letter nor a digit.
+
+#### Scenario: Typographic sign from a copied text
+- **WHEN** an organizer adds a member with the address `„ada@example.org` or `…ada@example.org`
+- **THEN** Adunata answers with status 422 and the code `invalid` at the field `mail` and stores no member
+
 ### Requirement: Check of the mail address in the form of a member
 The form of a member SHALL refuse a mail address with an invisible character before it sends anything. The field SHALL then show the message for an incomplete mail address, have `aria-invalid="true"` and have the focus. White space at both ends SHALL not count. A browser may drop an invisible character from the domain before the page reads the field. The form then SHALL check and send the address without it.
 

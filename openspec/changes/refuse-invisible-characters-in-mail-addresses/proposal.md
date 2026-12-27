@@ -8,9 +8,10 @@ A pasted mail address can bring an invisible character along, such as a zero wid
 
 - The server refuses a mail address that holds an invisible character, wherever the character stands, by a rule of its own. The rule covers the address of a member, the sender, the contact mail address, the address of the first organizer, the address that confines mail and the address given to `grant-organizer`.
 - The form of a member, the form of the contact mail address and the request for a sign-in link refuse such an address before a request goes out and show the error at the field.
-- Letters outside ASCII stay allowed where they are allowed today, as in `ädä@exämple.org`.
+- Letters outside ASCII stay allowed where they are allowed today, as in `ädä@exämple.org`. Other characters outside ASCII before the at sign, such as `„` and `…`, stay refused, by a rule of Adunata instead of the crate `email_address`.
+- The sign-in page also refuses the mistyped addresses that the browser refuses today, such as `ada@example,org`.
 - **BREAKING** for an operator whose environment or configuration file holds such an address. Adunata names the setting and exits with status 78. A space inside a quoted part before the at sign, as in `"ada lovelace"@example.org`, counts as invisible too.
-- A migration repairs a stored contact mail address, so that an update does not stop an instance.
+- A migration repairs a stored contact mail address, so that an update does not stop an instance. An older release does not start on the migrated database, because it could store such an address again.
 - `email_address` rises to 0.2.10, the newest version that `lettre` allows. Its entry under `ignore` for Dependabot and the paragraph about it go away.
 
 ## Capabilities

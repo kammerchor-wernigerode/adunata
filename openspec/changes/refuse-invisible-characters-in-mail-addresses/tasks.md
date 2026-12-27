@@ -2,7 +2,7 @@
 
 ## 1. Rule of the server
 
-- [x] 1.1 Add `holds_invisible_character` with the table of design.md to `server/roster/domain/src/text.rs`, call it in `MailAddress::new` and export it through `roster_domain` and `roster_application`. Verify with unit tests that cover a character of each class, visible letters outside ASCII and an invisible character before the address, before the at sign, inside the domain and at the end
+- [x] 1.1 Add `holds_invisible_character` with the table of design.md to `server/roster/domain/src/text.rs`, join it with the rule for the part before the at sign in `holds_character_refused_in_mail_address`, call that in `MailAddress::new` and export it through `roster_domain` and `roster_application`. Verify with unit tests that cover a character of each class, visible letters outside ASCII and an invisible character before the address, before the at sign, inside the domain and at the end, and that `„ada@example.org` and `…ada@example.org` are refused
 - [x] 1.2 Extend the tests of `mail_address` in `server/roster/adapters/src/members.rs` with the characters of the issue at the four positions and with `ädä@exämple.org`. Move `"ada lovelace"@example.org` from the accepted addresses to the refused ones. Verify with `cargo test -p roster-adapters`
 - [x] 1.3 Add a test in `server/src/members.rs` that a changed address with U+200B gets status 422 with the code `invalid` at `mail` and keeps the old address
 - [x] 1.4 Describe the rule under Validation and error handling in `docs/arc42/08-cross-cutting-concepts.md` and verify that `python3 dev/markdown_links.py` prints nothing
@@ -16,8 +16,8 @@
 
 ## 3. Stored contact mail address
 
-- [x] 3.1 Add the migration `server/migrations/0029_remove_invisible_characters_from_contact_mail.sql` as design.md describes, without ending the support of older releases, and change the pair in `each_new_migration_decides_which_releases_still_run` to 29 and 27
-- [x] 3.2 Add a case to the tests in `server/src/database.rs` that migrate a seeded database. It covers the four scenarios of "Stored contact mail address with an invisible character", each with a check that the new release accepts the result
+- [x] 3.1 Add the migration `server/migrations/0029_remove_invisible_characters_from_contact_mail.sql` as design.md describes, end the support of older releases in it and change the pair in `each_new_migration_decides_which_releases_still_run` to 29 and 29
+- [x] 3.2 Add a case to the tests in `server/src/database.rs` that migrate a seeded database. It covers the scenarios of "Stored contact mail address with an invisible character", each with a check that the new release accepts the result
 
 ## 4. Client
 

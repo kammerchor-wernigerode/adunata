@@ -35,9 +35,15 @@ A space inside a quoted part before the at sign is white space inside the addres
 
 Record: none, because the section on validation of `docs/arc42/08-cross-cutting-concepts.md` holds the subject.
 
+### Only letters and digits outside ASCII before the at sign
+
+`email_address` 0.2.9 takes no character outside ASCII before the at sign unless `char::is_alphanumeric` holds for it. Version 0.2.10 takes every one, so a pasted `„ada@example.org` or `…ada@example.org` would be stored. The rule of Roster therefore keeps the answer of 0.2.9 by the same function. It holds for vowel signs of Indic scripts, which Unicode classes as alphabetic. Marks that it does not hold for, such as a virama or a combining diaeresis, were refused before and stay refused. A table of all marks was rejected, because it would accept addresses that no release accepted and nobody asked for them. The domain needs no such rule, because its mapping in `lettre` does not change with the crate.
+
+Record: none, because the section on validation of `docs/arc42/08-cross-cutting-concepts.md` holds the subject.
+
 ### A table of ranges in the domain of Roster
 
-`holds_invisible_character(&str) -> bool` lives in `server/roster/domain/src/text.rs`. It combines `char::is_control`, `char::is_whitespace` and one `matches!` over these ranges, which are Cf, the default ignorable code points and the two blank symbols of Unicode 17:
+`holds_invisible_character(&str) -> bool` is private to `server/roster/domain/src/text.rs`. It combines `char::is_control`, `char::is_whitespace` and one `matches!` over these ranges, which are Cf, the default ignorable code points and the two blank symbols of Unicode 17:
 
 ```text
 00AD 034F 0600-0605 061C 06DD 070F 0890-0891 08E2 115F-1160 17B4-17B5
@@ -45,13 +51,13 @@ Record: none, because the section on validation of `docs/arc42/08-cross-cutting-
 FFF0-FFFB 110BD 110CD 13430-1343F 1BCA0-1BCA3 1D159 1D173-1D17A E0000-E0FFF
 ```
 
-`MailAddress::new` calls it after `line_of_text`, which covers members and the first organizer. The crate `icu_properties`, already in the lock file, was rejected. A library is not allowed in the domain, and the answer would again depend on the version of a crate. The price is that a new format character of a later Unicode version needs an edit.
+`holds_character_refused_in_mail_address(&str) -> bool` in the same file joins it with the rule for the part before the at sign. `MailAddress::new` calls this function after `line_of_text`, which covers members and the first organizer. The crate `icu_properties`, already in the lock file, was rejected. A library is not allowed in the domain, and the answer would again depend on the version of a crate. The price is that a new format character of a later Unicode version needs an edit.
 
 Record: none, because it applies the rule of the arc42 section on validation that each domain checks its own text.
 
 ### The binary uses the rule of Roster
 
-`roster_application` exports the function next to `MailAddress`. A function `mail_address(&str) -> Option<lettre::Address>` in `server/src/configuration.rs` refuses an invisible character in the raw value and then parses. The contact mail address, the address that confines mail and the argument in `main.rs` use it. The sender is parsed as a `Mailbox` first, and the rule then reads only `mailbox.email`, because a display name holds spaces. A copy of the rule in the binary was rejected, because the two could differ.
+`roster_application` exports `holds_character_refused_in_mail_address` next to `MailAddress`. A function `mail_address(&str) -> Option<lettre::Address>` in `server/src/configuration.rs` checks the raw value with it and then parses. The contact mail address, the address that confines mail and the argument in `main.rs` use it. The sender is parsed as a `Mailbox` first, and the rule then reads only `mailbox.email`, because a display name holds spaces. A copy of the rule in the binary was rejected, because the two could differ.
 
 Record: none, because the section Configuration of `docs/arc42/08-cross-cutting-concepts.md` documents that the binary uses rules of Roster.
 
@@ -59,10 +65,10 @@ Record: none, because the section Configuration of `docs/arc42/08-cross-cutting-
 
 A stored setting that fails its check ends the start with status 65. The architecture therefore asks a release that accepts fewer values to repair the stored value in a migration. Migration 0029 does two things for `contact.mail` in `configuration.settings`:
 
-1. It deletes the row when the value holds a character from U+0001 to U+0020, U+007F, U+2800 or U+1D159. The control characters and the space are only possible in a quoted part before the at sign, where they belong to the name of the mailbox. The two blank symbols are only possible in the domain. The mapping of international domains keeps them, so they belong to its name. Removing only the character would send answers to somebody else, and `orga@`, U+2800 and `.org` would become the invalid `orga@.org`, which stops the start.
+1. It deletes the row when the value holds a character from U+0001 to U+0020, U+007F, U+200C, U+200D, U+2800 or U+1D159. The control characters and the space are only possible in a quoted part before the at sign, where they belong to the name of the mailbox. The joiners U+200C and U+200D and the two blank symbols are only possible in the domain. The mapping of international domains keeps the blank symbols, and it keeps the joiners where a script uses them, as in some Persian and Indic domains. It refuses joiners elsewhere, so every stored one belongs to the name of the domain. Removing only the character would send answers to somebody else, and `orga@`, U+2800 and `.org` would become the invalid `orga@.org`, which stops the start.
 2. It removes every other character of the table from the value with `regexp_replace`. The patterns of both steps compare the bytes of the value in UTF-8. A database in the encoding `SQL_ASCII`, which `initdb` chooses for the locale C, compares single bytes, so a pattern with `\u200B` would find nothing there and one with `\u00AD` would damage an `í`. What earlier releases let pass of these characters stands in the domain, where the mapping of international domains drops it, so mail goes to the same address as before.
 
-Older releases still read the result, so the migration does not end their support.
+The migration raises the oldest schema version to 29. An older release could otherwise start on the migrated database and store such an address again. The next update would not repair it, because the migration has run, and the start would end with status 65. The contributing guide allows this in one migration before the first stable release.
 
 Record: none, because the section on configuration already holds the rule.
 
@@ -84,7 +90,7 @@ Record: none, because the section on validation already says that the client che
 
 ### The sign-in page checks the address itself
 
-The form gets `noValidate`. The check of the browser refuses letters outside ASCII before the at sign and shows a bubble instead of an error at the field, and it would run before any check of ours. Without it the form has to refuse the empty field and the incomplete address too. It reuses `error-field-required` and `error-mail-invalid` and the components `Field` and `FieldError`, as the member form does. The description of the field keeps the heading and the introduction and gains the error. `setCustomValidity` was rejected, because it shows the bubble and not the error of the other forms.
+The form gets `noValidate`. The check of the browser refuses letters outside ASCII before the at sign and shows a bubble instead of an error at the field, and it would run before any check of ours. Without it the form has to refuse the empty field and the addresses that the browser refused too, because the server gives the same answer for every address and a person would wait for a link in vain. The pattern follows the one of the HTML standard, with one at sign, no empty label and no signs such as `,` or `<`. It adds letters and digits outside ASCII before the at sign and every character outside ASCII in the domain, which the browser converts today. It reuses `error-field-required` and `error-mail-invalid` and the components `Field` and `FieldError`, as the member form does. The description of the field keeps the heading and the introduction and gains the error. `setCustomValidity` was rejected, because it shows the bubble and not the error of the other forms.
 
 Record: none, because it is a detail of one form.
 
@@ -102,7 +108,7 @@ Record: none, because updates of dependencies are no architecture.
 
 ### Affected sections of arc42
 
-- `docs/arc42/08-cross-cutting-concepts.md`, Validation and error handling: a mail address holds no invisible character, what counts as one, that Roster owns the rule and that the client checks by the same classes
+- `docs/arc42/08-cross-cutting-concepts.md`, Validation and error handling: a mail address holds no invisible character and before the at sign no sign outside ASCII, what counts as invisible, that Roster owns the rule and that the client checks by the same classes
 - The same file, Configuration: the binary checks every mail address of the configuration by this rule, not only that of the first organizer
 
 ## Risks / Trade-offs
@@ -114,4 +120,4 @@ Record: none, because updates of dependencies are no architecture.
 
 ## Migration Plan
 
-The migration runs at the start of the new release. A return to the older release needs no step, because it reads the repaired value.
+The migration runs at the start of the new release. The older release does not start on the migrated database, so a return needs the backup from before the update.

@@ -25,7 +25,7 @@ The form of the contact mail address SHALL refuse an address with an invisible c
 - **THEN** no request to save goes out and the field shows the same message
 
 ### Requirement: Stored contact mail address with an invisible character
-An update SHALL remove invisible characters from a contact mail address that an earlier release stored in the database. An address with white space or a control character before the at sign or with one of the blank symbols U+2800 and U+1D159 SHALL instead be removed as a whole, because the character is part of the name of the mailbox or of its domain.
+An update SHALL remove invisible characters from a contact mail address that an earlier release stored in the database. An address with white space or a control character before the at sign or with one of the joiners U+200C and U+200D or the blank symbols U+2800 and U+1D159 SHALL instead be removed as a whole, because the character is part of the name of the mailbox or of its domain.
 
 #### Scenario: Zero width space in the domain
 - **WHEN** the database holds `orga@exam`, U+200B and `ple.org` for `contact.mail` and Adunata starts after the update
@@ -39,6 +39,17 @@ An update SHALL remove invisible characters from a contact mail address that an 
 - **WHEN** the database holds `orga@`, U+2800 and `.org` for `contact.mail` and Adunata starts after the update
 - **THEN** Adunata starts and the database holds no contact mail address
 
+#### Scenario: Joiner in the domain
+- **WHEN** the database holds `orga@نامه`, U+200C and `ای.example` for `contact.mail` and Adunata starts after the update
+- **THEN** Adunata starts and the database holds no contact mail address
+
 #### Scenario: Address without an invisible character
 - **WHEN** the database holds `orga@bücher.example` for `contact.mail` and Adunata starts after the update
 - **THEN** the contact mail address is unchanged
+
+### Requirement: No older release after the repair of the contact mail address
+After the update a release that accepts a contact mail address with an invisible character SHALL not start on the database, so that it cannot store such an address again.
+
+#### Scenario: Return to an older release
+- **WHEN** an operator starts the release before the update on the updated database
+- **THEN** it refuses to start with status 65 and changes nothing

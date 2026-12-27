@@ -20,3 +20,10 @@ Adunata SHALL refuse to start with status 78 before it touches the database when
 #### Scenario: Letters outside ASCII
 - **WHEN** `ADNT_BOOTSTRAP_ORGANIZER_MAIL` is `ädä@exämple.org` and `ADNT_CONTACT_MAIL` is `orga@bücher.example`
 - **THEN** Adunata accepts both
+
+### Requirement: Signs outside ASCII in the mail addresses of the configuration
+Adunata SHALL refuse a mail address of these settings in the same way when it holds a character outside ASCII before the at sign that is neither a letter nor a digit.
+
+#### Scenario: Typographic quote in the address of the sender
+- **WHEN** `ADNT_MAIL_SENDER` is `Adunata <„adunata@example.org>`
+- **THEN** Adunata reports `ADNT_MAIL_SENDER` as malformed
