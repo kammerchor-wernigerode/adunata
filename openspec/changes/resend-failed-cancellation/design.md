@@ -66,7 +66,7 @@ Two alternatives were rejected. A resent mail without a reference would survive 
 
 After an accepted request the component keeps the time of the overview it showed and hides the button until a newer overview has loaded. The row then decides alone, so the button returns whenever the new mail has failed, also for a revoked link. A reload that fails on the network leaves the old row, which would otherwise offer a second send. The error alert goes once the row offers no resend, because "Try again" without a button leads nowhere.
 
-After "Cancel gathering" the page loads the overview before the gathering. In the other order, a row whose invitation mail had failed would offer to resend a cancellation that is already waiting. The prototype draws no other layout for this row, and the change adds no text.
+After "Cancel gathering" the page loads the overview before the gathering. In the other order, a row whose invitation mail had failed would offer to resend a cancellation that is already waiting. The question can then close before the page shows the reloaded gathering. The focus still moves to "Cancelled", or to the title when the gathering has ended meanwhile, in either order. The prototype draws no other layout for this row, and the change adds no text.
 
 ### Documentation and records
 
