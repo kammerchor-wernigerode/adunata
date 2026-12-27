@@ -47,7 +47,7 @@ const INVALID_CONFIGURATION: i32 = 78;
 #[command(version, about)]
 struct Cli {
     /// Configuration file in TOML. A setting in the environment wins over the same setting in the file.
-    #[arg(long, global = true, env = "ADNT_CONFIG_FILE", value_name = "PATH")]
+    #[arg(long, global = true, env = configuration::CONFIG_FILE, value_name = "PATH")]
     config: Option<String>,
     #[command(subcommand)]
     command: Option<Command>,
@@ -118,11 +118,12 @@ async fn main() {
         std::process::exit(2);
     };
     let log = tracing_subscriber::fmt().json();
-    if matches!(command, Command::Config(_)) {
+    if matches!(command, Command::Config(_) | Command::Openapi) {
         log.with_writer(std::io::stderr).init();
     } else {
         log.init();
     }
+    configuration::warn_about_unknown_variables();
     let file = cli.config.filter(|path| !path.is_empty());
     match command {
         Command::Serve { local, dev } => {

@@ -514,3 +514,19 @@ fn config_checks_its_arguments_before_the_configuration_and_the_database() {
         }
     }
 }
+
+#[test]
+fn unknown_variable_is_named_without_its_value_in_every_command() {
+    let (code, document, log) = run(
+        &["openapi"],
+        &[("ADNT_RETENTION_REMARK_DAYS", "kept-to-myself")],
+    );
+    assert_eq!(code, Some(0));
+    assert!(document.starts_with('{'), "{document}");
+    assert_eq!(
+        log.matches("ADNT_RETENTION_REMARK_DAYS").count(),
+        1,
+        "{log}"
+    );
+    assert!(!log.contains("kept-to-myself"), "{log}");
+}

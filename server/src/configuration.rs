@@ -22,6 +22,8 @@ const MAIL_CONFINE: &str = "ADNT_MAIL_CONFINE";
 const MAIL_CONFINE_TO: &str = "ADNT_MAIL_CONFINE_TO";
 const ENSEMBLE_NAME: &str = "ADNT_ENSEMBLE_NAME";
 const DATABASE_URL: &str = "database.url";
+const PREFIX: &str = "ADNT_";
+pub const CONFIG_FILE: &str = "ADNT_CONFIG_FILE";
 const PASSWORD_SET: &str = "set";
 const PASSWORD_NOT_SET: &str = "not set";
 const MASK: &str = "***";
@@ -719,6 +721,22 @@ const CREDENTIAL_SETTINGS: [(&str, &str); 3] = [
     ("smtp", "username"),
     ("smtp", "password"),
 ];
+
+fn unknown_variables(names: impl Iterator<Item = String>) -> Vec<String> {
+    let known: Vec<String> = setting_keys().iter().map(|key| variable_of(key)).collect();
+    let mut unknown: Vec<String> = names
+        .filter(|name| name.starts_with(PREFIX) && name != CONFIG_FILE && !known.contains(name))
+        .collect();
+    unknown.sort();
+    unknown
+}
+
+pub fn warn_about_unknown_variables() {
+    let names = std::env::vars_os().map(|(name, _)| name.to_string_lossy().into_owned());
+    for variable in unknown_variables(names) {
+        tracing::warn!(variable, "Adunata does not read this variable");
+    }
+}
 
 /// The environment variable of a setting, such as `ADNT_HTTP_PUBLIC_URL` for `public-url` in the table `http`.
 fn variable_name(table: &str, key: &str) -> String {
@@ -3123,5 +3141,40 @@ mod tests {
                 }]
             );
         }
+    }
+
+    fn unknown(names: &[&str]) -> Vec<String> {
+        unknown_variables(names.iter().map(|name| (*name).to_owned()))
+    }
+
+    #[test]
+    fn variable_of_a_removed_setting_is_unknown() {
+        assert_eq!(
+            unknown(&["ADNT_RETENTION_REMARK_DAYS"]),
+            ["ADNT_RETENTION_REMARK_DAYS"]
+        );
+    }
+
+    #[test]
+    fn misspelled_variable_is_unknown() {
+        assert_eq!(
+            unknown(&["ADNT_SMTP_PORTT", "ADNT_SMTP_PORT"]),
+            ["ADNT_SMTP_PORTT"]
+        );
+    }
+
+    #[test]
+    fn configuration_file_and_secret_files_are_known() {
+        let names = [
+            "ADNT_CONFIG_FILE",
+            "ADNT_DATABASE_PASSWORD_FILE",
+            "ADNT_SMTP_PASSWORD_FILE",
+        ];
+        assert_eq!(unknown(&names), Vec::<String>::new());
+    }
+
+    #[test]
+    fn variable_of_another_program_is_left_alone() {
+        assert_eq!(unknown(&["PATH", "SMTP_HOST"]), Vec::<String>::new());
     }
 }
