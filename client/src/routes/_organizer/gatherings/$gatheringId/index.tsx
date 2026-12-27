@@ -34,6 +34,7 @@ function GatheringPage() {
           {joinPlaces(places, locale)}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
         </p>
         <PageTitle
+          id="gathering-title"
           title={title}
           action={
             !ended &&
