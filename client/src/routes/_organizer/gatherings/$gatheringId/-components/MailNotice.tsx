@@ -1,30 +1,35 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { TriangleAlert } from 'lucide-react'
 import { useId, useState } from 'react'
-import { getOverviewQueryKey, resend } from '@/api/generated/api'
+import { getOverviewQueryKey, resend, resendCancellation } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-/** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend while the gathering is open. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice and for a row that is not notified yet. */
+/** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend. An open gathering sends the invitation again, a cancelled one only a failed mail as the cancellation, and an ended one offers no action. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice and for a row that is not notified yet. */
 export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Gathering }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
   const [sent, setSent] = useState(false)
   const { pending, failed, submit } = useSubmission()
   const resendId = useId()
-  if (!row.notified || (row.mail !== 'failed' && row.linkActive)) return null
-  const open = !gathering.cancelled && !gathering.ended
+  const mailFailed = row.mail === 'failed'
+  if (!row.notified || (!mailFailed && row.linkActive)) {
+    if (sent) setSent(false)
+    return null
+  }
+  const resendable = !gathering.ended && (mailFailed || !gathering.cancelled)
+  const send = gathering.cancelled ? resendCancellation : resend
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-foreground">
         <span className="inline-flex items-center gap-2">
           <TriangleAlert data-slot="sign" aria-hidden="true" className="size-5 shrink-0 text-warning" />
-          {row.mail === 'failed' ? translate('invitation-mail-failed') : translate('invitation-link-revoked')}
+          {mailFailed ? translate('invitation-mail-failed') : translate('invitation-link-revoked')}
         </span>
-        {open && !sent && (
+        {resendable && !sent && (
           <Button
             id={resendId}
             size="sm"
@@ -33,7 +38,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
             aria-label={translate('overview-resend-name', { name: `${row.firstName} ${row.lastName}` })}
             onClick={() =>
               submit(async () => {
-                if ((await resend(row.invitationId)).status !== 204) return false
+                if ((await send(row.invitationId)).status !== 204) return false
                 setSent(true)
                 await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
                 return true

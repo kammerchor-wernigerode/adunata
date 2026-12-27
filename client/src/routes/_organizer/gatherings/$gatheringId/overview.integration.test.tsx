@@ -116,6 +116,17 @@ function organizerPage(gathering: Gathering = weekend, shown: Overview = overvie
   return renderApp('/gatherings/5')
 }
 
+function recordInvitationRequests(status: number): string[] {
+  const sent: string[] = []
+  server.use(
+    http.post('*/api/invitations/:id/:action', ({ request }) => {
+      sent.push(new URL(request.url).pathname)
+      return status === 204 ? new HttpResponse(null, { status }) : HttpResponse.json({ errors: [] }, { status })
+    }),
+  )
+  return sent
+}
+
 function names(): string[] {
   return screen
     .getAllByRole('listitem')
@@ -604,12 +615,47 @@ describe('rows of the overview', () => {
 
   it.each([
     ['ended', { ...weekend, begun: true, ended: true }],
-    ['cancelled', { ...weekend, cancelled: true }],
+    ['cancelled and ended', { ...weekend, cancelled: true, begun: true, ended: true }],
   ])('shows the warning without the resend action on a %s gathering', async (_, gathering) => {
     organizerPage(gathering)
     const sophie = await rowOf('Sophie Graf')
     expect(within(sophie).getByText('mail failed')).toBeTruthy()
     expect(within(sophie).queryByRole('button')).toBeNull()
+  })
+
+  describe('of a cancelled gathering', () => {
+    const cancelled: Gathering = { ...weekend, cancelled: true }
+
+    it('sends only the cancellation again and offers it anew once that mail fails too', async () => {
+      const sent = recordInvitationRequests(204)
+      const { queryClient } = organizerPage(cancelled)
+      const sophie = await rowOf('Sophie Graf')
+      server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.invitationId === 5 ? { ...row, mail: 'waiting' } : row)))))
+      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      await waitFor(() => expect(within(sophie).queryByText('mail failed')).toBeNull())
+      expect(sent).toEqual(['/api/invitations/5/cancellation-mail'])
+      server.use(getOverviewMockHandler(overview))
+      await act(() => queryClient.invalidateQueries())
+      expect(await within(sophie).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+    })
+
+    it('keeps the action and shows an error alert when the server refuses it', async () => {
+      const sent = recordInvitationRequests(422)
+      organizerPage(cancelled)
+      const sophie = await rowOf('Sophie Graf')
+      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      expect(await within(sophie).findByText('Something went wrong. Try again.')).toBeTruthy()
+      expect(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+      expect(sent).toEqual(['/api/invitations/5/cancellation-mail'])
+    })
+
+    it('shows a revoked link without the action', async () => {
+      const revoked = { ...base, invitationId: 6, firstName: 'Paul', lastName: 'Roth', linkActive: false }
+      organizerPage(cancelled, overviewOf([revoked]))
+      const paul = await rowOf('Paul Roth')
+      expect(within(paul).getByText('link revoked')).toBeTruthy()
+      expect(within(paul).queryByRole('button')).toBeNull()
+    })
   })
 
   it('shows no initials', async () => {
