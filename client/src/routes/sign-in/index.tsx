@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { useFragmentSecret } from '@/access/useFragmentSecret'
+import { useFragmentSecret } from '@/hooks/useFragmentSecret'
 import { ConfirmSignIn } from './-components/ConfirmSignIn'
 import { RequestSignIn } from './-components/RequestSignIn'
 
