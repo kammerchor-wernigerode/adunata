@@ -156,9 +156,7 @@ function problemOfTests(version, commit) {
   return `The checks of ${commit} have to run the tests of ${tag}, but ${RECORD} ${found}. Set it to ${JSON.stringify({ tag, commit: expected })} before a commit raises the version. If main already holds the raise to ${version}, set the file and raise the version to the next minor release in one pull request.`;
 }
 
-function problemOfRaise(base, commit) {
-  const version = versionAt(commit);
-  if (compare(version, versionAt(base)) <= 0) return undefined;
+function problemOfVersion(version, commit) {
   return (
     problemOfMigrations(version, commit) ??
     problemOfReleasedMigrations(version, commit) ??
@@ -167,10 +165,16 @@ function problemOfRaise(base, commit) {
   );
 }
 
-const problems = { migrations: problemOfMigrations, released: problemOfReleasedMigrations, settings: problemOfSettings, tests: problemOfTests, raise: problemOfRaise };
+function problemOfRaise(base, commit) {
+  const version = versionAt(commit);
+  if (compare(version, versionAt(base)) <= 0) return undefined;
+  return problemOfVersion(version, commit);
+}
+
+const problems = { migrations: problemOfMigrations, released: problemOfReleasedMigrations, settings: problemOfSettings, tests: problemOfTests, all: problemOfVersion, raise: problemOfRaise };
 const [command, reference, commit, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(problems, command ?? "") || commit === undefined || rest.length > 0) {
-  console.error("Usage: release-predecessor.mjs migrations|released|settings|tests <version that the commit becomes> <commit> | release-predecessor.mjs raise <base> <commit>");
+  console.error("Usage: release-predecessor.mjs migrations|released|settings|tests|all <version that the commit becomes> <commit> | release-predecessor.mjs raise <base> <commit>");
   process.exit(2);
 }
 try {
