@@ -264,7 +264,7 @@ pub async fn connect_to_current_schema(options: PgConnectOptions) -> Result<PgPo
 
 async fn open_pool(options: PgConnectOptions) -> Result<PgPool, StartupError> {
     PgPoolOptions::new()
-        .max_connections(5)
+        .max_connections(20)
         .acquire_timeout(ACQUIRE_TIMEOUT)
         .connect_with(options)
         .await

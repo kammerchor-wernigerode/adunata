@@ -955,6 +955,16 @@ impl Messages<Connection> for Ports {
         connection.write(format!("withdraw mails about {}", subjects_text(about)))
     }
 
+    async fn withdraw_for_member(
+        &self,
+        connection: &mut Connection,
+        member: MemberId,
+        about: &[MailSubject],
+    ) -> Result<(), Failure> {
+        let about = subjects_text(about);
+        connection.write(format!("withdraw mails about {about} for {}", member.0))
+    }
+
     async fn release(
         &self,
         connection: &mut Connection,
