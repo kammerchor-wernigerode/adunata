@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
 import { SignInSent } from './SignInSent'
 
-/** The request for a sign-in link, which gives way to the sent state. The mail field has the focus from the start, so Enter sends an address that the browser filled in, and its description names the text a screen reader would skip. `focusTitle` moves the focus to the heading instead when the request replaces another step of the page. */
+/** The request for a sign-in link, which gives way to the sent state. The mail field has the focus from the start, so Enter sends an address that the browser filled in, and its description names the heading and the text a screen reader would skip. `focusTitle` moves the focus to the heading instead when the request replaces another step of the page. */
 export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) {
   const id = useId()
   const translate = useTranslate()
@@ -46,7 +46,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
   return (
     <Section ref={section}>
       <form onSubmit={send}>
-        <PageTitle title={translate('sign-in-title')} />
+        <PageTitle id={`${id}-title`} title={translate('sign-in-title')} />
         <p id={`${id}-intro`} className="mt-2 mb-4">
           {translate('sign-in-intro')}
         </p>
@@ -56,7 +56,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
             <Input
               id={`${id}-mail`}
               data-arrival-focus
-              aria-describedby={`${id}-intro`}
+              aria-describedby={`${id}-title ${id}-intro`}
               type="email"
               name="email"
               autoComplete="email"

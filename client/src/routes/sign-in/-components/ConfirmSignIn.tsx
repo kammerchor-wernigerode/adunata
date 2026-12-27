@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-/** The confirmation of a sign-in link, which gives way to the expired link. The button has the focus from the start, so Enter signs in, and its description names the text a screen reader would skip. */
+/** The confirmation of a sign-in link, which gives way to the expired link. The button has the focus from the start, so Enter signs in, and its description names the heading and the text a screen reader would skip. */
 export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequestNew: () => void }) {
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -60,11 +60,18 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
 
   return (
     <Section ref={section}>
-      <PageTitle title={translate('sign-in-confirm-title')} />
+      <PageTitle id={`${confirmId}-title`} title={translate('sign-in-confirm-title')} />
       <p id={`${confirmId}-text`} className="mt-2">
         {translate('sign-in-confirm-text')}
       </p>
-      <Button id={confirmId} aria-describedby={`${confirmId}-text`} className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={confirm}>
+      <Button
+        id={confirmId}
+        data-arrival-focus
+        aria-describedby={`${confirmId}-title ${confirmId}-text`}
+        className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal"
+        disabled={pending}
+        onClick={confirm}
+      >
         {translate('sign-in-confirm')}
       </Button>
       <div role="alert" className="mt-4 empty:mt-0">

@@ -28,6 +28,11 @@ function signedOut() {
   )
 }
 
+function description(element: HTMLElement) {
+  const ids = element.getAttribute('aria-describedby')!.split(' ')
+  return ids.map((id) => document.getElementById(id)?.textContent).join(' ')
+}
+
 describe('sign-in page', () => {
   it('sends a link and confirms without naming the account', async () => {
     signedOut()
@@ -62,6 +67,7 @@ describe('sign-in page', () => {
     renderApp(path)
     const mail = await screen.findByLabelText('Mail address')
     await waitFor(() => expect(document.activeElement).toBe(mail))
+    expect(description(mail)).toBe('Sign in You get a link by mail. You need no password.')
     fireEvent.change(mail, { target: { value: 'ada@example.org' } })
     await userEvent.keyboard('{Enter}')
     expect(await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })).toBeTruthy()
@@ -261,11 +267,26 @@ describe('sign-in page', () => {
     renderApp('/sign-in')
     const confirm = await screen.findByRole('button', { name: 'Sign in' })
     await waitFor(() => expect(document.activeElement).toBe(confirm))
-    expect(document.getElementById(confirm.getAttribute('aria-describedby')!)?.textContent).toBeTruthy()
+    expect(description(confirm)).toMatch(/^Confirm sign-in ./)
     expect(confirmations).toBe(0)
     await userEvent.keyboard('{Enter}')
     await screen.findByRole('heading', { level: 1, name: 'This link no longer works' })
     expect(confirmations).toBe(1)
+  })
+
+  it('focuses "Sign in" when an organizer returns to an unconfirmed link from another page', async () => {
+    server.use(
+      getLegalLinksMockHandler({}),
+      getCurrentSessionMockHandler(ada),
+      http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects: [] })),
+    )
+    window.location.hash = 'abc123'
+    const { router } = renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await act(() => router.navigate({ to: '/sign-in' }))
+    const confirm = await screen.findByRole('button', { name: 'Sign in' })
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe('/sign-in'))
+    await waitFor(() => expect(document.activeElement).toBe(confirm))
   })
 
   it('follows a sign-in link opened while the page is open', async () => {
