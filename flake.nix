@@ -20,6 +20,13 @@
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
+      previousReleaseFile = ./nix/previous-release.json;
+      previousRelease =
+        if builtins.pathExists previousReleaseFile then
+          builtins.fromJSON (builtins.readFile previousReleaseFile)
+        else
+          null;
+
       serverManifest = fromTOML (builtins.readFile ./server/Cargo.toml);
       inherit (serverManifest.package) version;
 
@@ -282,8 +289,11 @@
             root = ./server;
             fileset = pkgs.lib.fileset.unions [
               cargoSources
-              ./server/migrations
+              (pkgs.lib.fileset.difference ./server/migrations (
+                pkgs.lib.fileset.maybeMissing ./server/migrations/waiting
+              ))
               ./server/locales
+              ./server/src/migration_patterns
             ];
           };
           serverArgs = {
@@ -378,6 +388,46 @@
                 doInstallCargoArtifacts = false;
               }
             );
+
+          integrationTestArgs =
+            serverArgs
+            // testServices
+            // {
+              ADUNATA_OPENAPI_DOCUMENT = ./client/openapi.json;
+            };
+
+          testsOnSchema =
+            {
+              schema,
+              skip ? [ ],
+            }:
+            serverTests
+              (
+                integrationTestArgs
+                // {
+                  preCheck = testServices.preCheck + ''
+                    psql --dbname=template1 --no-psqlrc --quiet --single-transaction --set=ON_ERROR_STOP=1 --file=${schema}
+                  '';
+                }
+              )
+              "-tests-on-schema"
+              "cargoWithProfile test --locked --workspace --lib --bins -- integration:: ${
+                pkgs.lib.escapeShellArgs (
+                  pkgs.lib.concatMap (name: [
+                    "--skip"
+                    name
+                  ]) ([ "own_schema::" ] ++ skip)
+                )
+              }";
+
+          nextSchema =
+            arguments:
+            pkgs.runCommand "adunata-next-schema.sql" { nativeBuildInputs = [ tools.python3 ]; } ''
+              mkdir --parents root/server
+              ln --symbolic ${./server/migrations} root/server/migrations
+              printf '[package]\nversion = "%s"\n' ${version} > root/server/Cargo.toml
+              python3 ${./dev/next_schema.py} --root root --write $out ${arguments}
+            '';
 
           system = pkgs.stdenv.hostPlatform.system;
 
@@ -588,6 +638,8 @@
             imagePackages
             imageSbom
             sbom
+            testsOnSchema
+            nextSchema
             ;
 
           clippy = craneLib.cargoClippy (
@@ -611,20 +663,12 @@
             serverTests serverArgs "-unit-tests"
               "cargoWithProfile test --locked --workspace --lib --bins -- --skip integration::";
 
-          serverIntegrationTests =
-            serverTests
-              (
-                serverArgs
-                // testServices
-                // {
-                  ADUNATA_OPENAPI_DOCUMENT = ./client/openapi.json;
-                }
-              )
-              "-integration-tests"
-              ''
-                cargoWithProfile test --locked --workspace --lib --bins -- integration::
-                ADUNATA_TEST_BINARY=${server}/bin/adunata cargoWithProfile test --locked --test startup
-              '';
+          serverIntegrationTests = serverTests integrationTestArgs "-integration-tests" ''
+            cargoWithProfile test --locked --workspace --lib --bins -- integration::
+            ADUNATA_TEST_BINARY=${server}/bin/adunata cargoWithProfile test --locked --test startup
+          '';
+
+          nextReleaseSchema = testsOnSchema { schema = nextSchema "--end-support"; };
 
           contract = clientPackage {
             pname = "adunata-contract";
@@ -692,6 +736,10 @@
             ;
         }
       );
+
+      lib.testsOnSchema =
+        { system, ... }@args:
+        (build nixpkgs.legacyPackages.${system}).testsOnSchema (removeAttrs args [ "system" ]);
 
       nixosModules.default = import ./nix/module.nix (pkgs: (build pkgs).server);
 
@@ -802,7 +850,13 @@
               '';
 
             workflowScripts =
-              pkgs.runCommand "check-workflow-scripts" { nativeBuildInputs = [ tools.nodejs_26 ]; }
+              pkgs.runCommand "check-workflow-scripts"
+                {
+                  nativeBuildInputs = [
+                    tools.nodejs_26
+                    tools.git
+                  ];
+                }
                 ''
                   node --test ${./.github}/scripts/*.test.mjs
                   touch $out
@@ -906,6 +960,14 @@
               touch $out
             '';
 
+            waitingMigrations =
+              pkgs.runCommand "check-waiting-migrations" { nativeBuildInputs = [ tools.python3 ]; }
+                ''
+                  cd ${self}
+                  python3 dev/next_schema.py
+                  touch $out
+                '';
+
             scriptTests =
               pkgs.runCommand "check-script-tests"
                 {
@@ -938,7 +1000,24 @@
             inherit (built) releaseLinkage imageClosure sbom;
           };
           testChecks = { inherit (built) serverUnitTests clientUnitTests; };
-          integrationChecks = { inherit (built) serverIntegrationTests clientIntegrationTests contract; };
+          integrationChecks = {
+            inherit (built)
+              serverIntegrationTests
+              nextReleaseSchema
+              clientIntegrationTests
+              contract
+              ;
+          }
+          // pkgs.lib.optionalAttrs (previousRelease != null) {
+            previousReleaseTests =
+              (builtins.getFlake "github:kammerchor-wernigerode/adunata/${previousRelease.commit}")
+              .lib.testsOnSchema
+                {
+                  inherit (pkgs.stdenv.hostPlatform) system;
+                  schema = built.nextSchema "--previous ${previousRelease.tag}";
+                  skip = previousRelease.skippedTests or [ ];
+                };
+          };
 
           quick = pkgs.linkFarm "quick" {
             inherit (lintChecks)
@@ -950,6 +1029,7 @@
               nixFormatting
               scriptTests
               structure
+              waitingMigrations
               workflows
               ;
           };

@@ -39,6 +39,11 @@ jobs:
           AFTER: ${{ github.sha }}
           DRAFT: ${{ github.event.pull_request.draft == true }}
         run: node .github/scripts/plan-ci.mjs
+      - name: Check raised version against earlier releases
+        if: github.event_name == 'pull_request'
+        env:
+          MERGED: ${{ github.sha }}
+        run: node .github/scripts/release-predecessor.mjs raise "$(git rev-parse "$MERGED^1")" "$MERGED"
 
   quick-checks:
     name: Check documentation and configuration

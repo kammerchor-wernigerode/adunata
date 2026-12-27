@@ -18,7 +18,7 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 
 |Job|Runs|Does|
 |-|-|-|
-|`plan`|Always|Decides from changed paths which other jobs run|
+|`plan`|Always|Decides from changed paths which other jobs run and checks raised version against earlier releases|
 |`quick-checks`|No build reads changed files|Checks documentation and configuration|
 |`site`|Product site or its license check reads changed file|Builds and tests product site|
 |`build`|Build or test of server or client reads changed file|Builds and tests everything up to `integration`, release archive and image|
@@ -28,6 +28,8 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 ### Plan
 
 [`plan-ci.mjs`](../../.github/scripts/plan-ci.mjs) compares the changed paths with the lists in [`ci-paths.mjs`](../../.github/scripts/ci-paths.mjs). An entry that ends with `/` stands for a folder. A path that no list names starts the full run, so a new folder is never skipped by accident. When the script cannot tell what changed, as on a new branch or a run by hand, `site` and `build` run and, except on drafts, `e2e`.
+
+If a pull request raises the version, the job also runs [`release-predecessor.mjs`](../../.github/scripts/release-predecessor.mjs). It refuses a patch release with a new migration and an outdated `nix/previous-release.json`, as [Releases](releases.md#after-a-stable-minor-release) describes. A version that is already on `main` could not be repaired without another raise.
 
 |List|Holds|
 |-|-|
@@ -50,6 +52,7 @@ The job `quick-checks` builds the target `quick` of the flake. It groups the che
 |`workflows`|Every file in `.github/`|
 |`comments`|Every script, Astro file and Nix file|
 |`nixFormatting`|Every Nix file|
+|`waitingMigrations`|None. It stands here because it needs no build|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|
 
 ### Build and end-to-end tests
@@ -57,6 +60,8 @@ The job `quick-checks` builds the target `quick` of the flake. It groups the che
 The jobs `build` and `e2e` run for `x86_64-linux` and `aarch64-linux`, each on a native runner. A draft builds only `x86_64` without image and VM test and skips `e2e`.
 
 The job `build` builds the target `integration`, the release binary and the image of its architecture in one call and in one Nix store. It uploads the binary in a release archive and the image as artifacts of the run, each with its SBOM. On `x86_64` the same call runs the check `nixosVmTest`, so the VM test checks the bytes that the job uploads. The arm64 runner has no KVM, so the NixOS module and the example unit stay untested on `aarch64`.
+
+The target `integration` also runs the integration tests on [the schema of a newer release](../../CONTRIBUTING.md#tests-on-the-schema-of-a-newer-release). The check `previousReleaseTests` compiles the previous release from its commit on GitHub. The cache keeps the result, so it compiles again only after a change of `nix/previous-release.json`.
 
 The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive. It then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
 

@@ -79,6 +79,14 @@ With `comment-days` set to `never`, a comment stays as long as its response or s
 
 Comments still go after `comment-days` then.
 
+### After a return to an older release
+
+A newer release can store data that the older one does not know. If you [return to the older release](installation.md#return-to-an-older-release), it deletes this data together with the member, the gathering or the project that the data belongs to. Two exceptions apply. If the newer release refuses the deletion because of the data, the older one refuses it too. A waiting mail of a kind that the older release does not know stays and is still sent. It does not delete the data when its period ends. The data then stays until the newer release starts again, which deletes it in its next hourly run.
+
+### Data that a newer release no longer uses
+
+When a release stops using a kind of data, the data stays in the database until the next minor release removes it, so that you can return to the older release. It goes earlier with the member, the gathering or the project that it belongs to. It does not expire meanwhile. To remove it, update to the next minor release. A release can also delete such data during the update, if it must not stay that long. The older release then finds none after a return.
+
 ### Data that never expires by itself
 
 This data stays until somebody deletes it, whatever the settings say:
