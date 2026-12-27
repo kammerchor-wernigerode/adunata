@@ -34,4 +34,5 @@
 |0030|[Sign-in link and sessions follow their aggregates](../decisions/0030-sign-in-link-and-sessions-follow-their-aggregates.md)|Accepted|
 |0031|[Message carries the name of its recipient and one reference](../decisions/0031-message-carries-name-of-recipient-and-one-reference.md)|Accepted|
 |0032|[SBOM and attestations for published artifacts](../decisions/0032-sbom-and-attestations-for-published-artifacts.md)|Accepted|
-|0033|[Mail waits for a configured time](../decisions/0033-mail-waits-for-a-configured-time.md)|Accepted|
+|0033|[Mail waits for a configured time](../decisions/0033-mail-waits-for-a-configured-time.md)|Accepted, partly superseded|
+|0034|[Mail can expire](../decisions/0034-mail-can-expire.md)|Accepted|

@@ -19,7 +19,7 @@ Adunata stores all of this data in its PostgreSQL database, unless this section 
 |Stored decline of an asked member|The gathering, a comment and the time of the last change|
 |Records behind a link to a project|The gatherings that mails of the project named to the member and the hashes of old links to gatherings that joined the project|
 |Waiting mail|Name and address of the recipient, subject, content and the calendar file. The content holds the personal link or the sign-in link.|
-|Delivery record of a mail that was sent or failed for good|The member, the invitation or the project if the mail belongs to one, the number of attempts and the times of queueing, of the last planned attempt and of delivery or failure|
+|Delivery record of a mail that was sent or failed for good|The member, the invitation or the project if the mail belongs to one, the number of attempts and the times of queueing, of the last planned attempt and of delivery or failure. The record of a sign-in mail also holds the time at which its link expires.|
 
 The comment is free text, so a member can write anything into it. Organizers can also name people in the titles, places and descriptions of gatherings, in the names and descriptions of projects and in the names of sections.
 
@@ -61,7 +61,7 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |Comments of responses and of stored declines|The days in `retention.comment-days` after the last day of the gathering|
 |Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|The days in `retention.response-days` after the last day of the gathering|
 |Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
-|Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, until the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) have passed since it queued the mail. If Adunata does not run when they end, all of it stays until the first attempt after the next start.|
+|Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, until the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) have passed since it queued the mail. A sign-in mail fails for good earlier, when its link expires. If Adunata does not run at the end of the wait, all of it stays until Adunata handles the mail after the next start.|
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
 |Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
 |Local storage of the browser|Until the person clears it|

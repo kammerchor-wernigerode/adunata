@@ -59,18 +59,20 @@ If deliveries fail and the log shows `mail delivery failed` with `failure` set t
 
 When a delivery fails, Adunata tries again after 10 seconds and doubles the pause each time up to one hour. A mail waits as many hours as `retry-hours` in the [settings](#settings) says. The hours count from the moment Adunata queued the mail, also while Adunata does not run. The last attempt happens at the end of these hours. If it fails, Adunata marks the mail as failed and deletes its recipient and its content. A mail whose hours passed while Adunata did not run gets one attempt at the next start, and any failure of that attempt is final, also a wrong password, an untrusted certificate or a rate limit. After a long stop, check that the mail server accepts mail from this instance before you start Adunata. A higher `retry-hours`, up to 168, gives mails that waited less than that more attempts.
 
+A sign-in mail waits no longer than its link works, which is one hour from the request. After that Adunata makes no further attempt, marks the mail as failed and deletes its recipient and its content. If the link expired while Adunata did not run, the mail gets no attempt at the next start. A higher `retry-hours` does not change this. The organizer requests a new link.
+
 Once the mail server works again, a waiting mail can take up to one more hour. A restart of Adunata does not bring its next attempt forward.
 
-Until these hours have passed, every reply of the mail server keeps the mail waiting, also a refusal. Only a mail that Adunata itself cannot build fails earlier.
+Until its wait ends, every reply of the mail server keeps the mail waiting, also a refusal. Only a mail that Adunata itself cannot build and a sign-in mail whose link expired fail earlier than `retry-hours` says.
 
-The log names each failed attempt with the outbox entry in `outbox_id`, the number of the attempt in `attempt` and the kind of failure in `failure`.
+The log names each failed attempt with the outbox entry in `outbox_id`, the number of the attempt in `attempt` and the kind of failure in `failure`. It also names a mail that expired. Its `failure` is `expired`, and its `attempt` is the number of attempts that Adunata made, which is 0 if there was none.
 
 |Message|Level|Meaning|
 |-|-|-|
 |`mail delivery failed`|`WARN`|Adunata tries again.|
 |`mail failed for good`|`ERROR`|Adunata marked the mail as failed and does not try again.|
 
-When the mail server refuses a mail, `failure` holds the reply code, such as `permanent rejection 535`. The code 535 usually means a wrong user name or password at the mail server. A code such as 550 or 553 can concern the recipient or the sender. The log of the mail server tells which one.
+When the mail server refuses a mail, `failure` holds the reply code, such as `permanent rejection 535`. The code 535 usually means a wrong user name or password at the mail server. A code such as 550 or 553 can concern the recipient or the sender. The log of the mail server tells which one. The kind `expired` is no refusal. It means that a sign-in mail did not reach the mail server before its link expired. The entries before it with the same `outbox_id` name the cause, if Adunata made an attempt.
 
 ## Configuration file
 
