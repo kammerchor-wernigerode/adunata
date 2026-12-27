@@ -26,3 +26,12 @@
 
 - [x] 5.1 Update "Versions" in `docs/arc42/08-cross-cutting-concepts.md` with the releases that get fixes and the rules for PostgreSQL and browsers with their reasons, and link to the installation guide for the numbers. Verify that no sentence there still says that only the newest release gets fixes.
 - [x] 5.2 Say in the table of "Testing" in the same file that the levels "Adapter" and "Server integration" also run on the oldest supported version of PostgreSQL. Verify that the text names no command and no job.
+
+## 6. Browsers that the guide names
+
+- [x] 6.1 Replace `URL.canParse` in `client/src/routes/_organizer/settings/-components/settingValues.ts` with a check that the oldest browsers in the guide know, with a regression test. Verify that a search of the built bundle finds no other function that is newer than these browsers.
+
+## 7. Limits that the guides name
+
+- [x] 7.1 Say in the installation guide when support for PostgreSQL 15 ends and, under "NixOS", how to get a supported version for the local database. Verify against the scenarios of "Supported versions of PostgreSQL".
+- [x] 7.2 Say under "Migrations that wait" in `CONTRIBUTING.md` when a waiting migration runs on the oldest supported version of PostgreSQL.

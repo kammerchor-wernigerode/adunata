@@ -21,6 +21,12 @@ Adunata SHALL support PostgreSQL 15 and every newer version that the PostgreSQL 
 - **WHEN** an operator reads the requirements in the installation guide
 - **THEN** it names PostgreSQL 15 and newer as supported
 - **AND** it says that Adunata does not support a version that the PostgreSQL project no longer supports
+- **AND** it says that support for PostgreSQL 15 ends on 2027-11-11, also before a release of Adunata raises the oldest version
+
+#### Scenario: Read about the local database on NixOS
+- **WHEN** an operator reads in the installation guide that the NixOS module creates a local database
+- **THEN** it says that NixOS derives the version of PostgreSQL from `system.stateVersion`, which can lead to a version that Adunata does not support
+- **AND** it says how to set a supported version and that existing data has to move first
 
 #### Scenario: Read about an older version
 - **WHEN** an operator with PostgreSQL 14 reads the requirements in the installation guide
@@ -49,6 +55,10 @@ Adunata SHALL support the current versions of Firefox, Chrome, Safari and Edge o
 #### Scenario: Read the oldest versions
 - **WHEN** a dependency of the client needs a newer version of a browser than the target of the build
 - **THEN** the guide names the newer version as the oldest one that the client is built for
+
+#### Scenario: Save an address of a legal page in the oldest versions
+- **WHEN** an organizer saves an address for the privacy policy or the imprint on the settings page in Chrome 111, Edge 111 or Safari 16.4, which lack `URL.canParse`
+- **THEN** the page checks the address and saves it, as in a current browser
 
 #### Scenario: Read what the tests cover
 - **WHEN** an operator reads about browsers in the installation guide

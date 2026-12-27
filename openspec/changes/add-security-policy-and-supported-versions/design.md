@@ -43,7 +43,7 @@ Releases come from `main`, and `docs/maintenance/releases.md` refuses a patch re
 
 ### One section holds the supported versions
 
-`docs/operating/installation.md` gets the section "Requirements" before "NixOS", with PostgreSQL and the browsers. It applies to every way to install, so no way repeats it. A guide of its own was the alternative, but an operator needs these facts before the installation.
+`docs/operating/installation.md` gets the section "Requirements" before "NixOS", with PostgreSQL and the browsers. It applies to every way to install, so no way repeats it. The section "NixOS" only adds that NixOS derives the version of the local PostgreSQL from `system.stateVersion` and links back. A guide of its own was the alternative, but an operator needs these facts before the installation.
 
 ### The guide names the higher limit of Tailwind CSS
 
@@ -54,17 +54,19 @@ Releases come from `main`, and `docs/maintenance/releases.md` refuses a patch re
 
 The versions of Vite come from the installed package. Those of Tailwind CSS come from its [documentation](https://tailwindcss.com/docs/compatibility). Tailwind CSS needs the newer Firefox, so the guide names Chrome and Edge 111, Firefox 128 and Safari 16.4. The guide says that these are the oldest versions the client is built for, that support covers the current ones and that the automated tests run in Chromium only.
 
+Vite and Tailwind CSS cover syntax and styles but add no missing function of the browser. The bundle of the client was searched for functions that are newer than these versions. The settings page called `URL.canParse`, which Chrome and Edge have from 120 and Safari from 17 on, so saving an address of a legal page failed without a message. The page now checks the address with `new URL`. Raising the versions in the guide was the alternative. It would shut out browsers for one call that has an equal replacement.
+
 Vite fixes its versions for each of its major versions. `docs/maintenance/dependency-updates.md` therefore says to compare the numbers in the guide after a new major version of Vite or Tailwind CSS.
 
 ### PostgreSQL 15 runs in a check of the flake
 
 `serverIntegrationTests` gets a sibling, `oldestPostgresqlTests`, with the same commands and `postgresql_15`. It belongs to `integrationChecks`, so CI runs it on both architectures and `factory/checks.sh` runs it locally, without a new job or step. It reuses the compiled tests, so it adds the run of the tests and no compilation. `testServices` takes the package of PostgreSQL as an argument, so both checks share the setup. The derivation keeps a name that starts with `adunata`, which the cache of CI looks for.
 
-A job of CI with a service container was the alternative. It would compile the tests a second time outside Nix and would not run locally. Replacing 17 by 15 was the other one. It would leave the version of the example and of development without these tests. The tests on the schema of a newer release stay on 17, because they check migrations against code and not versions of PostgreSQL.
+A job of CI with a service container was the alternative. It would compile the tests a second time outside Nix and would not run locally. Replacing 17 by 15 was the other one. It would leave the version of the example and of development without these tests. The tests on the schema of a newer release stay on 17, because they check migrations against code and not versions of PostgreSQL. A waiting migration therefore runs on PostgreSQL 15 only once it moves to `server/migrations/`, which `CONTRIBUTING.md` says. No release holds it before that.
 
 ### The oldest version rises with a minor release
 
-Support for a version ends on the day the PostgreSQL project ends it. The first minor release of Adunata after that day raises the oldest version in the guide and in the check. A patch release never raises it, because it needs no action from an operator. For version 15 that day is 2027-11-11. The release notes name the raise under "Before you update". `docs/maintenance/releases.md` holds this rule and the places to change.
+Support for a version ends on the day the PostgreSQL project ends it, and the installation guide names that day for the oldest version. The first minor release of Adunata after that day raises the oldest version in the guide and in the check. A patch release never raises it, because it needs no action from an operator. For version 15 that day is 2027-11-11. The release notes name the raise under "Before you update". `docs/maintenance/releases.md` holds this rule and the places to change.
 
 ### A change to `SECURITY.md` alone starts only the quick checks
 
@@ -72,7 +74,7 @@ No build reads the file, so it joins `pathsWithoutBuild`. The existing tests of 
 
 ### Architecture documentation
 
-Section 8, "Versions", changes its sentence about fixes and gains the rules for the oldest PostgreSQL and for browsers with their reasons. It links to the installation guide for the numbers. Section 8, "Testing", says that the level "Server integration" and the level "Adapter" also run on the oldest supported version of PostgreSQL. No other section changes.
+Section 8, "Versions", changes its sentence about fixes, links to the installation guide for the release that brings a fix and gains the rules for the oldest PostgreSQL and for browsers with their reasons. It links to the installation guide for the numbers. Section 8, "Testing", says that the level "Server integration" and the level "Adapter" also run on the oldest supported version of PostgreSQL. No other section changes.
 
 No decision needs a record. Support of versions has its place in section 8, and ADR 0004 stays as it is, because PostgreSQL remains the only database. The check of the flake is tooling for tests.
 
