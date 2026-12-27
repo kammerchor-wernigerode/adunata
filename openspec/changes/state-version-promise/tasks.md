@@ -4,6 +4,7 @@
 
 - [x] 1.1 Log one warning for each variable that starts with `ADNT_` and that Adunata does not read, in every command, as `design.md` describes. Derive the known names from the list of settings. Add tests for a removed setting, a misspelled variable, `ADNT_CONFIG_FILE`, the variable of a secret file, a variable without the prefix and the value that never appears in the log. Verify that the tests pass and that each scenario of the requirement "Unknown variable with the prefix of Adunata" has one.
 - [x] 1.2 Check the settings of the mail server before `serve` connects to the database. Add an integration test that starts with a pending migration and, in turn, an unknown key in the configuration file, a missing required setting and unusable settings of the mail server, and that expects status 78 and an unchanged table of applied migrations. Verify that the test fails before the move for the mail server and passes after it.
+  No setting can make the mail client of this release fail, so no test fails without the move. The mail case uses a refused value of `ADNT_SMTP_ENCRYPTION`.
 - [x] 1.3 Describe the warning in the section about the configuration file of `docs/operating/configuration.md`, next to the refusal of an unknown key. Verify the text against the requirement and with `python3 dev/markdown_links.py`, which prints nothing.
 
 ## 2. Configuration reference checked against the binary
@@ -49,5 +50,5 @@
 
 ## 8. Integration
 
-- [ ] 8.1 Run `factory/checks.sh` in the root of the checkout and verify that it passes.
-- [ ] 8.2 Run `openspec validate state-version-promise --strict` and verify that it passes.
+- [x] 8.1 Run `factory/checks.sh` in the root of the checkout and verify that it passes.
+- [x] 8.2 Run `openspec validate state-version-promise --strict` and verify that it passes.

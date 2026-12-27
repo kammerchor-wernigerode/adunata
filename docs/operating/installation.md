@@ -378,7 +378,7 @@ The output of the command goes to the log, which `journalctl -u adunata` shows. 
 
 ### Check readiness
 
-`adunata healthcheck` asks the instance on `ADNT_HTTP_LISTEN_ADDRESS` for its [health](#health). It asks the loopback address of the same family when the instance listens on every interface, such as `0.0.0.0` or `::`. It exits with 0 when the instance is ready. It exits with 1 when the instance is not ready, cannot be reached, sends no answer within ten seconds or when the configuration is invalid. On failure it writes one line with the cause and never a setting value. It reads the same settings as the server and is meant as the healthcheck of a [container](#container).
+`adunata healthcheck` asks the instance on `ADNT_HTTP_LISTEN_ADDRESS` for its [health](#health). It asks the loopback address of the same family when the instance listens on every interface, such as `0.0.0.0` or `::`. It exits with 0 when the instance is ready. It exits with 1 when the instance is not ready, cannot be reached, sends no answer within ten seconds or when the configuration is invalid. On failure it writes one line with the cause and never a setting value. A [variable that Adunata does not read](configuration.md#configuration-file) adds its warning, as in every command. It reads the same settings as the server and is meant as the healthcheck of a [container](#container).
 
 ### Local mode
 
@@ -396,15 +396,15 @@ An update keeps the settings and the secrets of the instance and needs no backup
 
 ### What a version promises
 
-A version has the form `YEAR.MINOR.PATCH`, such as `2027.0.0`. The first part is a year. It rises with the first minor release of a year and promises nothing about compatibility. A release with the patch version 0 is a minor release. It may need an action from you, and its release notes name the action under "Before you update". A patch release needs no action.
+A version has the form `YEAR.MINOR.PATCH`, such as `2027.0.0`. The first part is a year. It rises with the first minor release of a year and promises nothing about compatibility. A release with the patch version 0 is a minor release. It may need an action from you. Its release notes name the action under "Before you update". A patch release needs no action.
 
 A patch release keeps the schema of the database, the settings, the options of the NixOS module, the commands with their exit statuses, the links in mails and what the image, the archive and the host need. It may still add an optional setting, a command or a feature, so it can bring a visible change. A tool that updates by itself and treats a higher minor version as compatible can install a release that needs an action.
 
-A setting is retired in two steps. A minor release first deprecates it. The setting keeps working, and the release notes name the release from which it is gone. Only a later minor release removes or renames it. The same holds for an option of the NixOS module, a command and a link in a mail. Adunata refuses to start with a key in the configuration file that it no longer knows and names the key. For a variable that it no longer knows, it logs a warning that names the variable and goes on with the default of the setting.
+A setting is retired in two steps. A minor release first deprecates it. The setting keeps working and the release notes name the release from which it is gone. Only a later minor release removes or renames it. The same holds for an option of the NixOS module, a command and a link in a mail. Adunata refuses to start with a key in the configuration file that it no longer knows and names the key. For a variable that it no longer knows, it logs a warning that names the variable and goes on with the default of the setting.
 
 Only the newest release gets fixes, also for vulnerabilities. A fix can therefore arrive with a minor release.
 
-With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one stops before it changes the database, and the earlier image starts again. A release that needs something else, such as a newer PostgreSQL, has no such check. To read "Before you update" first, run a version tag.
+With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run a version tag.
 
 If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v0.2.0`:
 

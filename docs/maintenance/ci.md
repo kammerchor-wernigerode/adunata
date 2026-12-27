@@ -29,7 +29,7 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 
 [`plan-ci.mjs`](../../.github/scripts/plan-ci.mjs) compares the changed paths with the lists in [`ci-paths.mjs`](../../.github/scripts/ci-paths.mjs). An entry that ends with `/` stands for a folder. A path that no list names starts the full run, so a new folder is never skipped by accident. When the script cannot tell what changed, as on a new branch or a run by hand, `site` and `build` run and, except on drafts, `e2e`.
 
-If a pull request raises the version, the job also runs [`release-predecessor.mjs`](../../.github/scripts/release-predecessor.mjs). It refuses a patch release with a new migration and an outdated `nix/previous-release.json`, as [Releases](releases.md#after-a-stable-minor-release) describes. A version that is already on `main` could not be repaired without another raise.
+If a pull request raises the version, the job also runs [`release-predecessor.mjs`](../../.github/scripts/release-predecessor.mjs). It refuses a patch release with a new migration or a changed setting and every release that changes a released migration, as [Releases](releases.md#choose-the-version) describes. It also refuses an outdated `nix/previous-release.json`, see [after a stable minor release](releases.md#after-a-stable-minor-release). A version that is already on `main` could not be repaired without another raise.
 
 |List|Holds|
 |-|-|

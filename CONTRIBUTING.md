@@ -123,7 +123,7 @@ Name the constraint and do not use `ALL`.
 
 An operator may skip any number of releases, so two rules hold, for the reasons in [persistence and migrations](docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations):
 
-- A release converts stored data only in a migration. Its code neither rewrites stored values at the start nor relies on an earlier release having rewritten them.
+- A release converts stored data only in a migration. Its code neither rewrites stored values at the start nor relies on an earlier release having rewritten them. So a release that accepts fewer values for a [setting in the database](docs/operating/configuration.md#settings-in-the-database) repairs the stored value in a migration.
 - A migration that a stable release holds stays in every later release with the same content. Do not merge or delete old migrations.
 
 A migration that changes rows gets a case in the tests in `server/src/database.rs` that migrate a seeded database from an old version to the newest one.
