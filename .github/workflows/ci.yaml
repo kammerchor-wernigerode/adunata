@@ -29,7 +29,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Compare changed paths with the lists in ci-paths.mjs
+      - name: Compare changed paths with lists in ci-paths.mjs
         id: plan
         env:
           EVENT: ${{ github.event_name }}
@@ -76,9 +76,9 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Check, build and test pages of a stable release
+      - name: Check, build and test pages of stable release
         run: pnpm run verify
-      - name: Build and test pages without a stable release
+      - name: Build and test pages without stable release
         env:
           DOCS_REVISION: main
         run: pnpm run build && pnpm run test
@@ -159,7 +159,7 @@ jobs:
             image-${{ matrix.system }}.cdx.json
           retention-days: 1
           if-no-files-found: error
-      - name: Keep own results in the saved Nix store
+      - name: Keep own results in saved Nix store
         run: .github/scripts/keep-results-in-nix-cache.sh "$SYSTEM"
 
   e2e:
@@ -234,7 +234,7 @@ jobs:
         env:
           ADUNATA_E2E_SERVER: ${{ runner.temp }}/release/adunata
         run: pnpm run e2e
-      - name: Show output of the services
+      - name: Show output of services
         if: failure()
         run: cat test-results/services.log test-results/server.log || true
       - name: Upload results of failed tests
@@ -254,7 +254,7 @@ jobs:
         env:
           SYSTEM: ${{ matrix.system }}
         run: .github/scripts/start-image.sh "$RUNNER_TEMP/image-$SYSTEM.tar.gz"
-      - name: Show output of the image
+      - name: Show output of image
         if: failure()
         working-directory: .
         run: docker logs adunata || true

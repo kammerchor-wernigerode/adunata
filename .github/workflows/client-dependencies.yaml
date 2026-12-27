@@ -13,7 +13,7 @@ permissions: {}
 
 jobs:
   hash:
-    name: Hash of the client dependencies
+    name: Compute hash of client dependencies
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
@@ -26,7 +26,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - name: Hash that the fetch produces
+      - name: Read hash from failed fetch
         id: hash
         run: |
           if nix build --no-link .#checks.x86_64-linux.clientLint.pnpmDeps 2> build.log; then
@@ -42,7 +42,7 @@ jobs:
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
 
   update:
-    name: Commit of the new hash
+    name: Commit new hash
     needs: hash
     if: needs.hash.outputs.hash != ''
     runs-on: ubuntu-latest

@@ -18,7 +18,7 @@ env:
 
 jobs:
   check:
-    name: Check whether the commit needs an image
+    name: Check whether commit needs image
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
@@ -38,18 +38,18 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
-      - name: Sign in to the registry
+      - name: Sign in to registry
         env:
           GH_TOKEN: ${{ github.token }}
         run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
-      - name: Look for artifacts of CI and for a published image
+      - name: Look for artifacts of CI and for published image
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/publish-check.sh
 
   image:
-    name: Publish image of the commit
+    name: Publish image of commit
     needs: check
     if: needs.check.outputs.needs_image == 'true'
     runs-on: ubuntu-24.04
@@ -65,7 +65,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
-      - name: Sign in to the registry
+      - name: Sign in to registry
         env:
           GH_TOKEN: ${{ github.token }}
         run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
@@ -90,23 +90,23 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: ${{ runner.temp }}/subjects.sha256
-      - name: Attest SBOM of the archive for x86_64
+      - name: Attest SBOM of archive for x86_64
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/artifacts/release-x86_64-linux/adunata-x86_64-linux.tar.gz
           sbom-path: ${{ runner.temp }}/artifacts/release-x86_64-linux/adunata-x86_64-linux.cdx.json
-      - name: Attest SBOM of the archive for aarch64
+      - name: Attest SBOM of archive for aarch64
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/artifacts/release-aarch64-linux/adunata-aarch64-linux.tar.gz
           sbom-path: ${{ runner.temp }}/artifacts/release-aarch64-linux/adunata-aarch64-linux.cdx.json
-      - name: Attest SBOM of the image for amd64
+      - name: Attest SBOM of image for amd64
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.images.outputs.image }}
           subject-digest: ${{ steps.images.outputs.amd64 }}
           sbom-path: ${{ runner.temp }}/artifacts/image-x86_64-linux/image-x86_64-linux.cdx.json
-      - name: Attest SBOM of the image for arm64
+      - name: Attest SBOM of image for arm64
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.images.outputs.image }}
@@ -116,7 +116,7 @@ jobs:
         run: .github/scripts/publish-index.sh
 
   nightly:
-    name: Move nightly to the newest published commit
+    name: Move nightly to newest published commit
     needs: [check, image]
     if: ${{ !failure() && !cancelled() && needs.check.outputs.has_artifacts == 'true' }}
     runs-on: ubuntu-24.04
@@ -132,7 +132,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
-      - name: Sign in to the registry
+      - name: Sign in to registry
         env:
           GH_TOKEN: ${{ github.token }}
         run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
