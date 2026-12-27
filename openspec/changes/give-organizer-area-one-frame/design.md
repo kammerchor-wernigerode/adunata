@@ -80,7 +80,7 @@ Rejected: a second hook that measures the window in JavaScript, because CSS answ
 
 ### Tests
 
-An end-to-end file `client/e2e/frame.e2e.ts` measures left edge and heading. It starts Chromium without `--hide-scrollbars`. On Linux, as in CI, the scroll bar then takes room. On macOS it overlays the page, so the two scenarios of the scroll bar prove nothing there. Integration tests cover the frame per session, the empty first load, the unknown address and the error page, because they need held or failing requests.
+An end-to-end file `client/e2e/frame.e2e.ts` measures left edge and heading. It starts Chromium without `--hide-scrollbars` and with `--disable-features=OverlayScrollbar`, so the scroll bar takes room on Linux and on macOS. Integration tests cover the frame per session, the empty first load, the unknown address and the error page, because they need held or failing requests.
 
 ### Documentation
 
@@ -96,7 +96,7 @@ No decision needs a record. Each has a home in arc42, and none changes an existi
 ## Risks / Trade-offs
 
 - [The header may wrap differently at 390 px, because the current entry is heavier, and then move the heading] → The end-to-end test opens pages of all three entries at 390 px. If it fails, the entries reserve the width of the heavier weight without a change to their look.
-- [The effect of the scroll lock with a reserved scroll bar was not measured, because the scroll bar of macOS takes no room] → The end-to-end test measures it in CI on Linux.
+- [An open dialog moves the page when the library of the scroll lock changes its margin] → The end-to-end test opens a dialog with a scroll bar that takes room and fails without the rule.
 - [A form in the narrow column grows from 32rem to 34rem] → Wanted by the issue. The checks with text at 200 % cover it.
 - [`.claude/agents/reviewer-ui.md` names a file below `client/src/routes/project/` in an example] → The path is protected and only an illustration, so it stays.
 - [Screen readers, screen magnifiers, real devices, Firefox, Safari and the contrast themes of Windows stay unchecked] → The pull request names them as open.
