@@ -90,8 +90,8 @@ impl Message {
         }
     }
 
-    pub fn release(&mut self, queued_at: OffsetDateTime) -> bool {
-        let releases = self.is_waiting() && self.queued_at == queued_at;
+    pub fn release(&mut self, queued_since: OffsetDateTime) -> bool {
+        let releases = self.is_waiting() && self.queued_at >= queued_since;
         if releases {
             self.reference = None;
         }
@@ -210,12 +210,15 @@ mod tests {
     }
 
     #[test]
-    fn a_release_needs_a_waiting_message_of_the_same_instant() {
-        let mut later = waiting_after(0);
-        assert!(!later.release(NOW + Duration::microseconds(1)));
-        assert!(later.reference.is_some());
-        assert!(later.release(NOW));
-        assert_eq!(later.reference, None);
+    fn a_release_needs_a_waiting_message_queued_at_the_time_or_later() {
+        let mut earlier = waiting_after(0);
+        assert!(!earlier.release(NOW + Duration::microseconds(1)));
+        assert!(earlier.reference.is_some());
+        for queued_since in [NOW, NOW - Duration::microseconds(1)] {
+            let mut message = waiting_after(0);
+            assert!(message.release(queued_since));
+            assert_eq!(message.reference, None);
+        }
 
         let mut sent = waiting_after(0);
         sent.accepted(NOW);

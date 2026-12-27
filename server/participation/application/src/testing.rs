@@ -959,9 +959,9 @@ impl Messages<Connection> for Ports {
         &self,
         connection: &mut Connection,
         about: &[MailSubject],
-        queued_at: OffsetDateTime,
+        queued_since: OffsetDateTime,
     ) -> Result<(), Failure> {
-        assert_eq!(queued_at, CANCELLED_AT);
+        assert_eq!(queued_since, CANCELLED_AT);
         connection.write(format!("release mails about {}", subjects_text(about)))
     }
 

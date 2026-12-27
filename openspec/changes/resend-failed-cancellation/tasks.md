@@ -2,8 +2,8 @@
 
 ## 1. Keep a resent cancellation when the gathering is deleted
 
-- [ ] 1.1 Let `Message::release` in `server/delivery/domain/src/message.rs` release a waiting message queued at or after the given time and rename the parameter to `queued_since` there, in `release_messages_in` and in the port `Messages` of Participation with its adapter and fake. Verify with `a_release_needs_a_waiting_message_of_the_same_instant` and `a_release_leaves_a_message_queued_at_another_instant`, both renamed and changed so that a message queued earlier keeps its reference and one queued at the time or later loses it.
-- [ ] 1.2 Say in the section "Mail delivery" of `docs/arc42/08-cross-cutting-concepts.md` that a release covers the messages queued since a time the sender names. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 1.1 Let `Message::release` in `server/delivery/domain/src/message.rs` release a waiting message queued at or after the given time and rename the parameter to `queued_since` there, in `release_messages_in` and in the port `Messages` of Participation with its adapter and fake. Verify with `a_release_needs_a_waiting_message_of_the_same_instant` and `a_release_leaves_a_message_queued_at_another_instant`, both renamed and changed so that a message queued earlier keeps its reference and one queued at the time or later loses it.
+- [x] 1.2 Say in the section "Mail delivery" of `docs/arc42/08-cross-cutting-concepts.md` that a release covers the messages queued since a time the sender names. Verify that `python3 dev/markdown_links.py` prints nothing.
 
 ## 2. Resend a cancellation on the server
 
