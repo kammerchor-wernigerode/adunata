@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The only writer of factory/jobs/<job-id>/job.json.
+"""The only writer of factory/jobs/<job-id>/job.json and factory/jobs/overview.json.
 
 Every stage change goes through `advance`, which checks the files that justify
 it and refuses anything else. GitHub side effects that belong to a transition
@@ -33,8 +33,8 @@ Usage:
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time, then each merged job with
                                  comments or threads without a reply
-  job self-check                 assert the comments, the reviews and the moves of a job; run by hand,
-                                 wired into nothing
+  job overview                   write overview.json, which the dashboard polls, by hand. Every change of a job writes it too
+  job self-check                 assert the comments, the reviews and the moves of a job; run by hand, wired into nothing
 
 <job> is a job id (004-dark-mode) or an issue number (12).
 
@@ -85,6 +85,9 @@ WAITING = {"needs-info", "needs-human"}
 CONCURRENCY = CONFIG["concurrency"]
 RUN_START_SECONDS = 120
 SETTLE_RUNS = 2
+HUMAN_PATHS_WHY = "A person merges the pull request once"
+DISPUTED_WHY = "A reviewer still holds a point that the builder answered in replies.json."
+EXHAUSTED_WHY = "Review rounds exhausted."
 
 
 class Refused(Exception):
@@ -149,6 +152,91 @@ def save(job):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(job, indent=2) + "\n")
     tmp.replace(path)
+    try:
+        write_overview()
+    except Exception as e:
+        print(f"{OVERVIEW} was not written, so the dashboard shows an older state: {e!r}", file=sys.stderr)
+
+
+OVERVIEW = "overview.json"
+FINISHED_SHOWN = 5
+
+
+def write_overview():
+    with open(JOBS / ".overview.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        jobs = all_jobs()
+        finished = sorted((j for j in jobs if j["stage"] in TERMINAL), key=lambda j: j["ended"], reverse=True)
+        overview = {"ci_timeout": CONFIG["ci"]["timeout_minutes"],
+                    "open": [open_job(j) for j in jobs if j["stage"] not in TERMINAL],
+                    "finished": finished[:FINISHED_SHOWN]}
+        tmp = JOBS / "overview.tmp"
+        tmp.write_text(json.dumps(overview, indent=2) + "\n")
+        tmp.replace(JOBS / OVERVIEW)
+
+
+def open_job(job):
+    waits = job["stage"] in WAITING
+    try:
+        return {**job, "rounds": [round_verdicts(job, n) for n in range(1, job["round"] + 1)],
+                "checks": remote_result(job), "waits": waiting_reason(job) if waits else None}
+    except Exception as e:
+        print(f"{job['id']}: the dashboard cannot show its rounds: {e!r}", file=sys.stderr)
+        unreadable = {"headline": "The files of this job cannot be read", "text": f"`{e!r}`", "file": "decision.md"}
+        return {**job, "rounds": [], "checks": None, "waits": unreadable if waits else None}
+
+
+def verdict_in(path):
+    m = re.fullmatch(r"(?:VERDICT|GATE):\s*(\w+)", first_line(path) or "")
+    return m.group(1) if m else None
+
+
+def round_verdicts(job, n):
+    rd = round_dir(job, n)
+    reviews = {p.stem.removeprefix("review-"): verdict_in(p) for p in sorted(rd.glob("review-*.md"))}
+    remote = reviews.pop("remote", None)
+    return {"gate": verdict_in(rd / "checks.md"), "reviews": job["reviews"] if n == job["round"] else reviews,
+            "remote": remote}
+
+
+def remote_result(job):
+    path = last_remote(job)
+    if not path:
+        return None
+    text = path.read_text()
+    failed = re.search(r"^- \d+ checks finished, (\d+) failed", text, re.M)
+    uncounted = re.search(r"^- (\d+) failed or cancelled checks outside", text, re.M)
+    coderabbit = re.search(r"^- CodeRabbit: (\w+)", text, re.M)
+    return {"round": int(path.parent.name.split("-")[1]), "failed": int(failed.group(1)) if failed else None,
+            "uncounted": int(uncounted.group(1)) if uncounted else 0,
+            "threads": len(remote_threads(text)), "coderabbit": coderabbit.group(1) if coderabbit else None}
+
+
+def waiting_reason(job):
+    d = job_dir(job["id"])
+    if job["stage"] == "needs-info":
+        return {"headline": "Intake has questions before it can start", "file": "intake.md",
+                "text": section(d / "intake.md", "Questions")}
+    why = section(d / "decision.md", "Why") or "decision.md names no reason."
+    if why.startswith(HUMAN_PATHS_WHY):
+        return {"headline": "Changes files that only you may merge", "file": "decision.md",
+                "paths": re.findall(r"^- `(.+)`$", why, re.M), "text": "\n\n".join(why.split("\n\n")[2:])}
+    against = [r for r, v in job["reviews"].items() if v == "CHANGES"]
+    disputed = why.startswith(DISPUTED_WHY)
+    if against and (disputed or why.startswith(EXHAUSTED_WHY)):
+        earlier = earlier_items(round_dir(job))
+        blocking = [{"subject": c["subject"], "text": c.get("discussion") or "",
+                     "where": f"{c['path']}:{c['line']}" if c.get("line") else c["path"]}
+                    for c in round_comments(job).values() if holds_up(c, earlier)]
+        without_comments = [r for r in against if not (round_dir(job) / f"comments-{r}.json").exists()]
+        rest = [f"`round-{job['round']}/review-{r}.md` asks for changes too." for r in without_comments]
+        rest += [part for part in [why.partition("\n\n")[2]] if part]
+        return {"headline": "A reviewer and the builder disagree" if disputed else
+                f"The reviews still ask for changes in round {job['round']}, the last allowed round",
+                "file": f"round-{job['round']}/review-{against[0]}.md", "blocking": blocking,
+                "text": "\n\n".join(rest) if blocking else why}
+    headline, _, text = why.partition("\n\n")
+    return {"headline": headline.rstrip(":."), "file": "decision.md", "text": text}
 
 
 def all_jobs():
@@ -1102,10 +1190,9 @@ def advance(job, stage, push_unpushed=True, why=None):
                     + (f", {disputed[0]} raises an answered comment again" if disputed else "")
                     + f": go to {'needs-human' if human else 'build'}")
             if disputed:
-                escalate(job, "A reviewer still holds a point that the builder answered in replies.json. "
-                              f"Decide on each: {', '.join(disputed)} in round-{job['round']}/.")
+                escalate(job, f"{DISPUTED_WHY} Decide on each: {', '.join(disputed)} in round-{job['round']}/.")
             elif last:
-                escalate(job, f"Review rounds exhausted. Outstanding CHANGES in round-{job['round']}/ "
+                escalate(job, f"{EXHAUSTED_WHY} Outstanding CHANGES in round-{job['round']}/ "
                               f"from: {', '.join(changes)}.")
         if not code_left_unreviewed(job):
             job["reviewed_head"] = reviewed
@@ -1754,7 +1841,7 @@ def cmd_merge(job, approved=False):
     if job["stage"] == "approve":
         matching = paths_for_a_human(job, verified)
         if matching:
-            why = ("A person merges the pull request once the change to deploy, CI, operation or the instructions of agents is right. "
+            why = (f"{HUMAN_PATHS_WHY} the change to deploy, CI, operation or the instructions of agents is right. "
                    "The branch changes:\n\n" + "\n".join(f"- `{p}`" for p in matching))
             uncounted = re.search(r"^- (\d+ failed or cancelled checks outside ci\.wait_for.*)$", remote.read_text(), re.M)
             if uncounted:
@@ -2057,6 +2144,7 @@ def self_check():
     """Assert the comments, the reviews and the moves of a job. A person runs it by hand: nothing else calls it."""
     check_comments()
     check_sync_of_comments()
+    check_overview()
     check_review_since()
     check_earlier_comments()
     check_text_rounds()
@@ -2556,6 +2644,66 @@ def check_sync_of_comments():
     finally:
         JOBS = previous_jobs
         globals().update(cost_usd=previous_cost)
+
+
+def check_overview():
+    global JOBS
+    previous_jobs = JOBS
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            JOBS = Path(tmp)
+
+            def saved(number, stage, rnd=0, reviews=None, ended=None, **files):
+                job = {"id": f"{number:03d}-demo", "stage": stage, "round": rnd, "reviews": reviews or {}, "ended": ended}
+                (job_dir(job["id"]) / f"round-{rnd or 1}").mkdir(parents=True, exist_ok=True)
+                for name, text in files.items():
+                    folder = round_dir(job, rnd or 1) if name in {"checks", "review_code", "review_remote"} else job_dir(job["id"])
+                    (folder / f"{name.replace('_', '-')}.md").write_text(text)
+                save(job)
+                return job
+
+            def shown(number):
+                overview = json.loads((JOBS / OVERVIEW).read_text())
+                return next(j for j in overview["open"] if j["id"] == f"{number:03d}-demo")
+
+            for n in range(1, 8):
+                saved(n, "rejected" if n == 7 else "merged", ended=f"2026-01-0{8 - n}T00:00:00Z")
+            overview = json.loads((JOBS / OVERVIEW).read_text())
+            assert [j["id"][:3] for j in overview["finished"]] == ["001", "002", "003", "004", "005"] and not overview["open"]
+
+            saved(10, "intake")
+            assert shown(10)["rounds"] == [] and shown(10)["checks"] is None and shown(10)["waits"] is None
+            remote = ("VERDICT: CHANGES\n\n## Summary\n- 9 checks finished, 2 failed: Verdict, Review\n\n## Checks\n"
+                      "- CodeRabbit: skipping https://example.org\n\n## Review threads\n\n### a.rs:3\n\n"
+                      "Thread `PRRT_a`, comment `1`, https://example.org\n\n> issue: It leaks.\n")
+            saved(11, "remote", 1, {"code": "PASS"}, checks="GATE: PASS\n", review_code="VERDICT: PASS\n", review_remote=remote)
+            saved(11, "build", 2)
+            assert shown(11)["rounds"] == [{"gate": "PASS", "reviews": {"code": "PASS"}, "remote": "CHANGES"},
+                                           {"gate": None, "reviews": {}, "remote": None}]
+            assert shown(11)["checks"] == {"round": 1, "failed": 2, "uncounted": 0, "threads": 1, "coderabbit": "skipping"}
+
+            saved(12, "needs-info", intake="DECISION: NEEDS-INFO\n\n## Questions\n1. Which text?\n")
+            assert shown(12)["waits"]["text"] == "1. Which text?" and shown(12)["waits"]["file"] == "intake.md"
+            saved(13, "needs-human", 1, decision=f"ESCALATE\n\n## Why\n{HUMAN_PATHS_WHY} it is right. The branch changes:\n\n"
+                                                 "- `flake.nix`\n- `nix/a.nix`\n\n1 failed check.\n")
+            assert shown(13)["waits"]["paths"] == ["flake.nix", "nix/a.nix"] and shown(13)["waits"]["text"] == "1 failed check."
+            saved(14, "needs-human", 1, decision="ESCALATE\n\n## Why\nThe merge failed:\n\n```\nHTTP 504\n```\n")
+            assert (shown(14)["waits"]["headline"], shown(14)["waits"]["text"]) == ("The merge failed", "```\nHTTP 504\n```")
+
+            comment_of = {"path": "a.rs", "line": 3, "label": "issue", "subject": "It leaks.", "discussion": "Always."}
+            job = saved(15, "needs-human", 1, {"code": "CHANGES"}, decision=f"ESCALATE\n\n## Why\n{DISPUTED_WHY} Decide on each: x.\n")
+            (round_dir(job) / "comments-code.json").write_text(json.dumps({"commit": "abc", "comments": [
+                {**comment_of, "decorations": ["blocking"]}, {**comment_of, "decorations": []}]}))
+            save(job)
+            assert shown(15)["waits"]["blocking"] == [{"subject": "It leaks.", "text": "Always.", "where": "a.rs:3"}]
+            assert shown(15)["waits"]["file"] == "round-1/review-code.md"
+            save({**job, "reviews": {"code": "CHANGES", "openspec": "CHANGES"}})
+            assert shown(15)["waits"]["text"] == "`round-1/review-openspec.md` asks for changes too."
+            (job_dir(job["id"]) / "decision.md").unlink()
+            saved(10, "spec")
+            assert shown(10)["stage"] == "spec" and shown(15)["waits"]["headline"] == "The files of this job cannot be read"
+    finally:
+        JOBS = previous_jobs
 
 
 def check_reviewers(fake_job):
@@ -3318,8 +3466,18 @@ def main(argv):
             reviews = " ".join([f"{k}:{v}" for k, v in job["reviews"].items()]
                                + ([f"remote:{job['remote']}"] if job.get("remote") else []))
             print(f"{job['id']}: {job['stage']} round {job['round']} gate {job['gate'] or '-'} {reviews}".rstrip())
+        elif cmd == "overview" and not args:
+            ignore_jobs()
+            JOBS.mkdir(parents=True, exist_ok=True)
+            write_overview()
         elif cmd == "self-check" and not args:
-            self_check()
+            warnings = io.StringIO()
+            try:
+                with contextlib.redirect_stderr(warnings):
+                    self_check()
+            except BaseException:
+                print(warnings.getvalue(), file=sys.stderr)
+                raise
         elif cmd == "summary":
             cmd_summary(args)
         else:

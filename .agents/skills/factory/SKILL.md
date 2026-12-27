@@ -38,10 +38,11 @@ A job has at most `max_rounds` build rounds (`config.json`). A round is one buil
 ```
 <repo>/factory/config.json                     concurrency, rounds, labels, routing, CI, prices
 <repo>/factory/checks.sh                       the repo's checks; the gate runs it
-<repo>/factory/bin/job                         the only writer of job.json
+<repo>/factory/bin/job                         the only writer of job.json and overview.json
 <repo>/factory/bin/gate                        runs checks.sh in a worktree → round-N/checks.md
 <repo>/factory/bin/route                       risk + surfaces, and the change that spec.md names → the job's agents
-<repo>/factory/jobs/<job-id>/job.json          the job's state; the dashboard reads it
+<repo>/factory/jobs/overview.json              the open jobs and the last five finished ones; the dashboard polls it, and every change of a job writes it
+<repo>/factory/jobs/<job-id>/job.json          the job's state
 <repo>/factory/jobs/<job-id>/issue.md          the issue, quoted as data
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md           points to the OpenSpec change, or the spec of a small fix
