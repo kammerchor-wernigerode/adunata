@@ -2304,11 +2304,18 @@ mod tests {
                 reminded(&pool).await,
                 vec!["Clara@example.org", "Johannes@example.org"]
             );
+            let first_reminders = progress(&pool).await;
             let (_, body) = remind(&pool, &cookie, weekend).await;
+            assert_eq!(body, json!({ "count": 2 }));
+            let kept = progress(&pool)
+                .await
+                .into_iter()
+                .filter(|mail| first_reminders.contains(mail))
+                .count();
             assert_eq!(
-                body,
-                json!({ "count": 2 }),
-                "a second reminder goes out too"
+                kept,
+                first_reminders.len() - 2,
+                "a second reminder replaces the first one of each member"
             );
             assert_eq!(
                 reminded(&pool).await,
