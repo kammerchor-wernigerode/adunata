@@ -64,7 +64,7 @@ export function InvitationRow({ gathering, row, section }: InvitationRowProps) {
       <span className="flex min-w-0 basis-full flex-col gap-1 text-sm text-muted-foreground @max-columns/list:empty:hidden">
         {details && <span>{details}</span>}
         {comes && row.outsideSpan && <span className="font-semibold text-foreground">{translate('overview-outside-span')}</span>}
-        {row.comment && <span className="break-words">{translate('overview-comment', { comment: row.comment })}</span>}
+        {row.comment && <span className="max-w-reading break-words">{translate('overview-comment', { comment: row.comment })}</span>}
         <MailNotice row={row} gathering={gathering} />
       </span>
     </li>

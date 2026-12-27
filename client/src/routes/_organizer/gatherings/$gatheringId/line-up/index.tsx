@@ -145,7 +145,7 @@ function GatheringLineUpPage() {
             </RadioGroup>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p ref={status} tabIndex={-1} className="text-sm text-muted-foreground">
+            <p ref={status} tabIndex={-1} className="max-w-reading text-sm text-muted-foreground">
               {statusLine}
             </p>
             {ticked.length > 0 && (

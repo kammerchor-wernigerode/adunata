@@ -157,7 +157,7 @@ function LineUpPage() {
               <RadioGroupChip value="lineUp">{translate('line-up-view')}</RadioGroupChip>
             </RadioGroup>
           </div>
-          <p className="text-sm text-muted-foreground">{statusLine}</p>
+          <p className="max-w-reading text-sm text-muted-foreground">{statusLine}</p>
           <p role="status" className="sr-only">
             {announced}
           </p>
