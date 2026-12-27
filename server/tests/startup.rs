@@ -631,13 +631,18 @@ mod integration {
             ("ADNT_LOCALIZATION_TIME_ZONE", "Europe/Berlin"),
         ];
         let host = ("ADNT_SMTP_HOST", "mail.example.org");
-        let cases: [Case; 3] = [
+        let cases: [Case; 4] = [
             (&["--config", &file], &[host], "smpt.host"),
             (&[], &[], "ADNT_SMTP_HOST is required"),
             (
                 &[],
                 &[host, ("ADNT_SMTP_ENCRYPTION", "ssl")],
                 "ADNT_SMTP_ENCRYPTION must be",
+            ),
+            (
+                &[],
+                &[host, ("ADNT_SMTP_PASSWORD_FILE", "/nonexistent/password")],
+                "which cannot be read",
             ),
         ];
         for (arguments, mail_server, refusal) in cases {
