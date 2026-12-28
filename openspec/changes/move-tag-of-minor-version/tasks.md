@@ -16,5 +16,5 @@
 
 ## 3. Decision record and architecture documentation
 
-- [ ] 3.1 Write the record drafted in design.md under the next free number in `docs/decisions/` after `_decision_template.md`, and link to it from the status of ADR 0021. Verify that both records link to each other and that ADR 0021 changes only in its status.
-- [ ] 3.2 Add the record to the table in `docs/arc42/09-architecture-decisions.md` and link to it next to ADR 0021 in `docs/arc42/07-deployment-view.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 3.1 Write the record drafted in design.md under the next free number in `docs/decisions/` after `_decision_template.md`, and link to it from the status of ADR 0021. Verify that both records link to each other and that ADR 0021 changes only in its status.
+- [x] 3.2 Add the record to the table in `docs/arc42/09-architecture-decisions.md` and link to it next to ADR 0021 in `docs/arc42/07-deployment-view.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
