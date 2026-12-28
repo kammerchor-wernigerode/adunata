@@ -76,7 +76,8 @@ fn rule_at(zone: &TimeZone, moment: Timestamp) -> ZoneRule {
 }
 
 fn rule_before(zone: &TimeZone, moment: Timestamp) -> Option<ZoneRule> {
-    let change = zone.preceding(moment).next()?;
+    let just_after = moment.checked_add(AN_INSTANT).unwrap_or(moment);
+    let change = zone.preceding(just_after).next()?;
     Some(rule_at(zone, change.timestamp() - AN_INSTANT))
 }
 
@@ -152,31 +153,34 @@ mod tests {
                 datetime!(2027-11-07 02:00),
             ),
         ] {
-            let found = at(zone, skipped);
-            assert_eq!(found.offset, before);
-            assert_eq!(
-                found.rules,
-                [
-                    ZoneRule {
-                        began: winter_began,
-                        offset_before: after,
-                        offset: before,
-                        daylight: false,
-                    },
-                    ZoneRule {
-                        began: skipped.replace_minute(0).unwrap(),
-                        offset_before: before,
-                        offset: after,
-                        daylight: true,
-                    },
-                    ZoneRule {
-                        began: next_winter,
-                        offset_before: after,
-                        offset: before,
-                        daylight: false,
-                    },
-                ]
-            );
+            let gap_begins = skipped.replace_minute(0).unwrap();
+            for time in [gap_begins, skipped] {
+                let found = at(zone, time);
+                assert_eq!(found.offset, before);
+                assert_eq!(
+                    found.rules,
+                    [
+                        ZoneRule {
+                            began: winter_began,
+                            offset_before: after,
+                            offset: before,
+                            daylight: false,
+                        },
+                        ZoneRule {
+                            began: gap_begins,
+                            offset_before: before,
+                            offset: after,
+                            daylight: true,
+                        },
+                        ZoneRule {
+                            began: next_winter,
+                            offset_before: after,
+                            offset: before,
+                            daylight: false,
+                        },
+                    ]
+                );
+            }
         }
     }
 
