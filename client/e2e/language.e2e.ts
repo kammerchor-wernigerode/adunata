@@ -123,6 +123,14 @@ test.describe('native select beside a scroll bar that takes room', () => {
   }
 })
 
+test('product name stays whole at 320 px in letters wider than those of the client', async ({ page }) => {
+  const header = await openWithoutEnsembleName(page, '/sign-in', 'en', 320)
+  const name = header.getByText('Adunata')
+  await name.evaluate((element) => (element.style.letterSpacing = '0.25em'))
+  await expectProductNameOnOneLine(page, name)
+  await expect(header.getByLabel('Language')).toBeInViewport({ ratio: 1 })
+})
+
 test.describe('on a phone with a session', () => {
   test.use({ hasTouch: true, isMobile: true, storageState: session })
 
