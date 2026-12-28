@@ -364,12 +364,13 @@ impl SignInLinkRepository<Connection> for Ports {
             .collect())
     }
 
-    async fn count_unused_links_of(
+    async fn lock_and_count_unused_links_of(
         &self,
-        _: &mut Connection,
+        connection: &mut Connection,
         member: MemberId,
         now: SystemTime,
     ) -> Result<usize, Failure> {
+        connection.write(format!("lock unused links of {}", member.0))?;
         let stored = self.stored.lock().unwrap();
         let unused = stored
             .links

@@ -144,7 +144,7 @@ pub trait SignInLinkRepository<C>: Sync {
         instant: SystemTime,
     ) -> impl Future<Output = Result<Vec<SystemTime>, Failure>> + Send;
 
-    fn count_unused_links_of(
+    fn lock_and_count_unused_links_of(
         &self,
         connection: &mut C,
         member: MemberId,

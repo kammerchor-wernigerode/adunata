@@ -177,6 +177,29 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_revocation_and_a_new_address_never_block_each_other_over_an_expired_link() {
+        let (instance, ada) = instance_with_ada().await;
+        instance.queue_sign_in("ada@example.org").await;
+        sqlx::query("UPDATE access.sign_in_links SET expires_at = now() - interval '1 second'")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let delivery = instance.delivery().await;
+        tokio::join!(
+            instance.assert_changes(ada, json!({ "mail": NEW_ADDRESS })),
+            async {
+                until_requests_wait(&instance.pool, 1).await;
+                instance.assert_revokes_role(ada).await;
+            },
+            async {
+                until_requests_wait(&instance.pool, 2).await;
+                delivery.rollback().await.unwrap();
+            }
+        );
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
     async fn a_deactivation_withdraws_the_waiting_sign_in_mail() {
         let (instance, ada) = instance_with_ada().await;
         instance.queue_sign_in("ada@example.org").await;
