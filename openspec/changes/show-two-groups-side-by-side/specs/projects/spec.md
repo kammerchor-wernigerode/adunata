@@ -33,7 +33,7 @@ From a window of 108rem the page of a project SHALL show the section "Gatherings
 - **THEN** the text about no gatherings stands at the left and the section "Line-up" with its text and its actions at the right
 
 ### Requirement: Gatherings of a project stay in view
-While the page of a project shows two groups, the left group SHALL stay in view 1rem below the top of the window while the page scrolls, as long as it fits the window with 1rem above and below. A higher group SHALL scroll with the page. Below each other, no group SHALL stay in view.
+While the page of a project shows two groups, the left group SHALL stay in view 1rem below the top of the window while the page scrolls, as long as it fits the window with 1rem above and below. A higher group SHALL scroll with the page. When opening a fold makes the group too high, the pressed fold SHALL keep its place in the window. Below each other, no group SHALL stay in view.
 
 #### Scenario: Group that fits
 - **WHEN** an organizer scrolls the page of a project with one gathering and a line-up much higher than the window by 600 px, at 1920 by 1080 px
@@ -46,6 +46,11 @@ While the page of a project shows two groups, the left group SHALL stay in view 
 #### Scenario: Window grows
 - **WHEN** that window then grows to a height of 1080 px while the page is scrolled
 - **THEN** the left group stays in view again without a reload
+
+#### Scenario: Fold makes the group too high
+- **WHEN** an organizer has scrolled the page of a project with 30 past or cancelled gatherings and a line-up much higher than the window by 600 px, at 1920 by 1080 px, and opens "Past and cancelled (30)", in German "Vergangen und abgesagt (30)"
+- **THEN** the pressed fold stands at the same place in the window as before, within 1 px, and the gatherings it opened follow below it
+- **AND** the group scrolls with the page from then on
 
 #### Scenario: Groups below each other
 - **WHEN** an organizer scrolls the same page by 1000 px at 1280 px

@@ -34,6 +34,10 @@ While the form of a gathering shows two groups, its buttons SHALL stand at the l
 - **WHEN** an organizer chooses "Save & add another", in German "Speichern & Weiter", at 1280 px in an instance with a current project
 - **THEN** the notice stands at the right above "Projects", and "Title" keeps its place in the card
 
+#### Scenario: Long word in the title
+- **WHEN** an organizer chooses "Save & add another" for a gathering with the title "Jahreshauptversammlungsprobenwochenende" at 1184 px
+- **THEN** the title breaks inside the notice, and the page does not scroll sideways
+
 #### Scenario: Save and add another in a narrow window
 - **WHEN** an organizer chooses "Save & add another" at 390 px in an instance with a current project
 - **THEN** the notice stands above "Projects", and "Projects" stands above "Title"

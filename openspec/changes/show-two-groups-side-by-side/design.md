@@ -60,6 +60,8 @@ Rejected: a wider block for the page of a project. The sidebar would move when a
 
 The right group holds the status region and `ProjectsField`, the left one everything from "Title" to the alert below the buttons. The document keeps its order of status region, projects and data. Stacked, the notice after saving therefore stands at the top as today. Side by side it stands above "Projects", and "Title" keeps its place when it appears.
 
+The right group breaks inside a long word, because the notice with the title of the gathering has only 20rem there.
+
 The fields at the left are as wide as in the stacked form, which is 34rem less the padding and the edges of the card. The line is a decoration drawn in CSS in the middle of the gap.
 
 ### Band between sections on a narrow screen
@@ -69,6 +71,8 @@ The fields at the left are as wide as in the stacked form, which is 34rem less t
 ### Left group that stays in view
 
 The component measures the height of the left group with a `ResizeObserver` and stores it in a custom property, as `ActionBar` does for the scroll padding. A `top` computed from it in CSS is 1rem while the group fits and far negative otherwise, the way `--bar-room` works. So a change of the window height needs no listener. Only the pair of lists does this.
+
+When the group grows too high while the page is scrolled, it returns to its place in the page. If the pointer or the focus is in the group, the page scrolls by the same distance, so a fold that was just opened stays where it was pressed. Without either, someone may be reading the line-up, and the page does not scroll.
 
 ### Distance inside the right group of a project
 
@@ -89,5 +93,5 @@ No decision needs a record. All of them concern the layout of the client, which 
 
 - [In the form of a gathering the focus starts at the right and then moves to the left] → Only the whole group moves, no field alone, and no `tabindex` above 0 exists. The spec states the limit.
 - [No one has tested that form with a screen magnifier. At fourfold magnification "Projects" is out of view from "Title"] → The pull request names the test as open.
-- [Opening a fold in the left group of a project can make it too high for the window. It then moves back to its place in the page] → Accepted, because its end could not be reached otherwise.
+- [Opening a fold in the left group of a project can make it too high for the window. It then moves back to its place in the page] → Accepted, because its end could not be reached otherwise. The page scrolls along, so the pressed fold keeps its place in the window.
 - [A browser without `:has()` or container queries] → It shows one column. The client relies on both already.
