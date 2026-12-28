@@ -6,7 +6,8 @@ The overview of a gathering remembers whether its CSV download runs and whether 
 
 ## What Changes
 
-- The state of the download belongs to one gathering. Another gathering shows neither the alert nor the running download of the first one. After a return to the first gathering, its download still counts as running, and a failure in the meantime shows there.
+- The state of the download belongs to one gathering. Another gathering shows neither the alert nor the running download of the first one. After a return to the first gathering, its download still counts as running, and a failure in the meantime shows there. An alert that shows when the overview opens is not announced as a change.
+- The state also belongs to the organizer who started the download. Another organizer who signs in afterwards in the same tab does not meet it.
 - A download that has not finished after 30 seconds counts as failed. The overview shows the alert it shows for any other failed download, and the next press starts a new download.
 
 ## Capabilities
@@ -21,5 +22,5 @@ None.
 
 ## Impact
 
-- Client: `DownloadOverview.tsx` of the page of a gathering, a new hook `useOverviewDownload.ts` next to it and the tests of the overview.
+- Client: `DownloadOverview.tsx` and `Overview.tsx` of the page of a gathering, a new hook `useOverviewDownload.ts` next to it and the tests of the overview.
 - Server, API, catalogs, dependencies and architecture documentation do not change.

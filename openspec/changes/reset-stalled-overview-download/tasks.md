@@ -11,3 +11,8 @@ All paths are below `client/src/routes/_organizer/gatherings/$gatheringId/`. The
 
 - [x] 2.1 Add tests that replace `AbortSignal.timeout` with a spy whose signal the test aborts, as design.md describes. Cover the three scenarios of "Time limit of the overview download": no answer, a body that stalls after its first bytes, and a next press after either of them that sends a second request and saves the file. Check that the limit is 30,000 ms, that nothing is saved at the limit and that search and rows stay. Verify that the tests fail on an assertion before task 2.2 and that none of them waits for the real limit
 - [x] 2.2 Pass the signal with the limit to the `fetch` in `-components/useOverviewDownload.ts`, with the limit in a named constant. Verify that the tests of 2.1 and the existing tests of the file pass, including the one that sends one request for two presses
+
+## 3. Announcement and organizer
+
+- [x] 3.1 Add tests for the scenarios of "Announcement of a failure after a return" and "Overview download of another organizer". Verify that they fail on an assertion before task 3.2
+- [x] 3.2 Leave `role="alert"` off in `-components/DownloadOverview.tsx` while the alert shows from the opening of the overview, set the key in `-components/Overview.tsx` and add the id of the organizer to the key of `-components/useOverviewDownload.ts`, as design.md describes. Verify that the tests of 3.1 and the existing tests of the file pass

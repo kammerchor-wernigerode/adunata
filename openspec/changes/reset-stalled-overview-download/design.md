@@ -22,17 +22,23 @@ The change `keep-overview-on-failed-download` describes the alert and the single
 
 ### The state of each download lives outside of the page
 
-The hook `useOverviewDownload` next to `DownloadOverview.tsx` keeps one entry per gathering in a map in memory, which is `running` or `failed`. The component reads the entry of its gathering through `useSyncExternalStore`. Another gathering has an entry of its own, so it shows neither the alert nor the running download of the first one. A finished download removes its entry. `useInvitationSend.ts` keeps the running send of invitations in the same way.
+The hook `useOverviewDownload` next to `DownloadOverview.tsx` keeps one entry per organizer and gathering in a map in memory, which is `running` or `failed`. The component reads the entry of its gathering through `useSyncExternalStore`. Another gathering has an entry of its own, so it shows neither the alert nor the running download of the first one. A successful download removes its entry, and a failed one keeps the mark `failed` until the next press or until the client loads anew. `useInvitationSend.ts` keeps the running send of invitations in the same way.
 
 The user interface section of the [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) asks for this place, because a second download must not start and the page can mount anew while the first one runs. After a return the page still knows the running download, and a failure in the meantime still shows.
+
+The id of the signed-in organizer is part of the key, because signing out does not load the client anew. Without it, the next organizer in the same tab would see an alert that they did not cause, or a press would do nothing. Clearing the map on signing out was the alternative, but a download that fails after that would write its entry again.
 
 The alert of a failure stays on its gathering until the next press or until the client loads anew. The requirement "Alert after a failed download of the overview" already removes it only on the next press.
 
 Three alternatives were considered:
 
-- A key per gathering on `DownloadOverview` gives another gathering a fresh state. It also forgets a running download on a return, so a second one could start and a late failure would show nowhere.
+- State inside `DownloadOverview` with a key per gathering gives another gathering a fresh state. It also forgets a running download on a return, so a second one could start and a late failure would show nowhere.
 - `remountDeps` on the route has the same gap. It would also reset search, filters and sorting of the overview, which the issue does not ask for.
 - Removing the alert when the organizer leaves needs an effect and a rule for a failure that nobody has seen yet.
+
+### An alert that shows on opening has no live role
+
+The capability `user-interface` asks in "Alert" that an alert present when the page loads is not announced. `DownloadOverview` therefore remembers whether it mounted with a failed download and leaves `role="alert"` off until the next press. The press removes the alert and sets the role at once, so the region exists before the next failure, as "Alert after a failed download of the overview" asks. `Overview.tsx` gives `DownloadOverview` the gathering as key, so that going straight to another gathering counts as opening its overview. The key holds only this mark, while the state of the download stays outside of the page.
 
 ### A download goes on after the organizer leaves
 
