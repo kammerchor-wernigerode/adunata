@@ -43,7 +43,7 @@ const sophie: OverviewRow = {
   mail: 'failed',
 }
 
-function invitationPage({ row = sophie, locale }: { row?: OverviewRow; locale?: Locale } = {}) {
+function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow; locale?: Locale; gathering?: Partial<Gathering> } = {}) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
@@ -60,6 +60,7 @@ function invitationPage({ row = sophie, locale }: { row?: OverviewRow; locale?: 
       ended: false,
       projectIds: [],
       projects: [],
+      ...gathering,
     }),
     getOverviewMockHandler({
       rows: [row],
@@ -80,6 +81,25 @@ describe('invitation page for organizers', () => {
     invitationPage({ row: { ...sophie, status: 'declined', changedBy, changedAt: '2026-12-16T18:04' }, locale })
     const change = await screen.findByText(/changed by|geändert/)
     expect(change.textContent).toBe(text)
+  })
+
+  it.each([
+    ['en', 'Invitation of Sophie Graf', 'Fri, March 12 – Sun, March 14, 2027'],
+    ['de', 'Einladung von Sophie Graf', 'Fr., 12. – So., 14. März 2027'],
+  ] as const)('shows the days below the main heading and no second link to the gathering in the language "%s"', async (locale, name, days) => {
+    invitationPage({ locale })
+    const heading = await screen.findByRole('heading', { level: 1, name })
+    expect(heading.nextElementSibling?.textContent.replaceAll(/\s/g, ' ')).toBe(days)
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'Rehearsal weekend' })).toBeNull()
+  })
+
+  it.each([
+    ['a cancelled', { cancelled: true }],
+    ['an ended', { begun: true, ended: true }],
+  ])('shows the days of %s gathering', async (_, gathering) => {
+    invitationPage({ gathering })
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Invitation of Sophie Graf' })
+    expect(heading.nextElementSibling?.textContent.replaceAll(/\s/g, ' ')).toBe('Fri, March 12 – Sun, March 14, 2027')
   })
 
   it('enters a response for the member', async () => {
@@ -172,19 +192,19 @@ describe('invitation page for organizers', () => {
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
 
-  it('leaves the focus on a link the organizer moved to while "Resend" ran', async () => {
+  it('leaves the focus on a control the organizer moved to while "Resend" ran', async () => {
     const answers: ((response: Response) => void)[] = []
     server.use(http.post('*/api/invitations/40/resend', () => new Promise<Response>((resolve) => answers.push(resolve))))
-    invitationPage()
+    invitationPage({ row: { ...sophie, status: 'declined' } })
     const resend = await screen.findByRole<HTMLButtonElement>('button', { name: 'Resend' })
     await pressWithFocusOnBody(resend)
     await waitFor(() => expect(answers).toHaveLength(1))
-    const link = within(screen.getByRole('main')).getByRole('link', { name: 'Rehearsal weekend' })
-    act(() => link.focus())
+    const save = screen.getByRole('button', { name: 'Save response' })
+    act(() => save.focus())
     answers[0]!(new HttpResponse(null, { status: 500 }))
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await waitFor(() => expect(resend.disabled).toBe(false))
-    expect(document.activeElement).toBe(link)
+    expect(document.activeElement).toBe(save)
   })
 })
 

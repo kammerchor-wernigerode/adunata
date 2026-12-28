@@ -208,21 +208,19 @@ test('invitation without a line-up shows the link alone at the right and a close
   }
 })
 
-test('long title of a gathering wraps at the reading width above two groups', async ({ page }) => {
-  const title = 'W'.repeat(100)
-  await answer(page, 'gatherings/5', { ...inProject, title })
+test('long title of a gathering neither parts the two groups nor scrolls the page sideways', async ({ page }) => {
+  await answer(page, 'gatherings/5', { ...inProject, title: 'W'.repeat(100) })
   await show(page, invitation, 1280)
   expect(await sideBySide(page)).toBe(true)
-  const link = await boxOf(page.getByRole('main').getByRole('link', { name: title }))
-  expect(link.width).toBeLessThanOrEqual(34 * 16)
-  expect(link.bottom - link.top).toBeGreaterThan(30)
+  const daysLine = await boxOf(page.getByRole('main').getByText('Thu, March 12 – Sat, March 14, 2099'))
+  expect(daysLine.bottom).toBeLessThanOrEqual(Math.min((await boxOf(groupOf(page, 'left'))).top, (await boxOf(groupOf(page, 'right'))).top))
+  expect(await scrollsOnlyVertically(page)).toBe(true)
 })
 
 test('focus passes the left group before the right one', async ({ page }) => {
   await show(page, invitation, 1280)
   const onInvitation = await tabUntil(page, page.getByRole('button', { name: 'Revoke link' }))
-  expect(onInvitation[0]).toBe('above')
-  expect(onInvitation.join(' ')).toMatch(/^above (left )+(right ?)+$/)
+  expect(onInvitation.join(' ')).toMatch(/^(left )+(right ?)+$/)
   await show(page, projectPage, 1920)
   const onProject = await tabUntil(page, page.getByRole('link', { name: 'Edit line-up' }))
   expect(onProject.join(' ')).toMatch(/^above (left )+(right ?)+$/)
