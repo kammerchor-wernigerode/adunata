@@ -1,6 +1,6 @@
 import { format, isAfter, isBefore, isSameDay, parseISO } from 'date-fns'
 import { CalendarDays } from 'lucide-react'
-import { useState, type ComponentProps, type RefCallback } from 'react'
+import { useLayoutEffect, useState, type ComponentProps, type RefCallback } from 'react'
 import { de, enUS } from 'react-day-picker/locale'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -25,7 +25,7 @@ type DatePickerProps = Pick<ComponentProps<typeof Button>, 'className' | 'disabl
   storedDay?: string | null
 }
 
-/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. Its limits begin at `storedDay` when that lies before `firstDay`, because pickers move an earlier day to the limit. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. */
+/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. Its limits begin at `storedDay` when that lies before `firstDay`, because pickers move an earlier day to the limit. It takes its value outside of React, which would also make it the default that "Reset" on iOS restores. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. */
 export function DatePicker({
   id,
   labelId,
@@ -44,6 +44,10 @@ export function DatePicker({
   const { locale } = useLocale()
   const coarsePointer = useCoarsePointer()
   const [open, setOpen] = useState(false)
+  useLayoutEffect(() => {
+    const input = coarsePointer ? document.getElementById(id) : null
+    if (input instanceof HTMLInputElement && input.value !== value) input.value = value
+  })
   const selected = value ? parseISO(value) : undefined
   const first = firstDay ? parseISO(firstDay) : undefined
   const last = lastDay ? parseISO(lastDay) : undefined
@@ -55,7 +59,6 @@ export function DatePicker({
           id={id}
           type="date"
           aria-labelledby={labelId}
-          value={value}
           min={storedDay && firstDay && storedDay < firstDay ? storedDay : firstDay || undefined}
           max={lastDay || '9999-12-31'}
           onChange={(event) => onChange(event.target.value)}
