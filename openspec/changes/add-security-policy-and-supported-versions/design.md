@@ -35,11 +35,11 @@ The pinned nixpkgs holds `postgresql_15`. The whole check `serverIntegrationTest
 
 ### A fix can still need a minor release
 
-Releases come from `main`, and `docs/maintenance/releases.md` refuses a patch release once `main` holds a new migration or a changed setting. A fix is therefore a patch release of the newest minor version whenever `main` allows one. Otherwise it arrives with the next minor release, which is then the newest minor version. The guides name this exception, as the installation guide does today. Promising a patch release in every case was the alternative. It would need release branches, which section 8 of the architecture documentation rejects.
+Releases come from `main`, and `docs/maintenance/releases.md` refuses a patch release once `main` holds a new migration or a changed setting. A fix is therefore a patch release of the newest minor version whenever `main` allows one. Otherwise it arrives with the next minor release, which is then the newest minor version. The installation guide names this exception, as it does today. Promising a patch release in every case was the alternative. It would need release branches, which section 8 of the architecture documentation rejects.
 
 ### `SECURITY.md` stays short and links
 
-`SECURITY.md` lies in the root, where GitHub shows it under "Security". It links to `https://github.com/kammerchor-wernigerode/adunata/security/advisories/new`, asks not to open a public issue and names the releases that get a fix. What a version means stays in the installation guide, which it links. It promises no time for an answer and names no mail address, because the issue decides neither.
+`SECURITY.md` lies in the root, where GitHub shows it under "Security". It links to `https://github.com/kammerchor-wernigerode/adunata/security/advisories/new`, asks not to open a public issue and says that only the newest minor version gets a fix. With which release the fix arrives, with the exception above, stays in the installation guide, which it links. Repeating that rule was the alternative, but two copies can contradict each other after a change. It promises no time for an answer and names no mail address, because the issue decides neither.
 
 ### One section holds the supported versions
 
@@ -56,7 +56,7 @@ The versions of Vite come from the installed package. Those of Tailwind CSS come
 
 Vite and Tailwind CSS cover syntax and styles but add no missing function of the browser. The bundle of the client was searched for functions that are newer than these versions. The settings page called `URL.canParse`, which Chrome and Edge have from 120 and Safari from 17 on, so saving an address of a legal page failed without a message. The page now checks the address with `new URL`. Raising the versions in the guide was the alternative. It would shut out browsers for one call that has an equal replacement.
 
-Vite fixes its versions for each of its major versions. `docs/maintenance/dependency-updates.md` therefore says to compare the numbers in the guide after a new major version of Vite or Tailwind CSS.
+Vite fixes its versions for each of its major versions. `docs/maintenance/dependency-updates.md` therefore says to compare the numbers in the guide after a new major version of Vite or Tailwind CSS. An update of another library in the bundle can bring a call of a newer function too, so the guide names that case and points to the release notes of the library. A check that searches the bundle was the alternative. It would need a list of functions that someone keeps current, and it would report calls that a library guards.
 
 ### PostgreSQL 15 runs in a check of the flake
 
@@ -66,7 +66,7 @@ A job of CI with a service container was the alternative. It would compile the t
 
 ### The oldest version rises with a minor release
 
-Support for a version ends on the day the PostgreSQL project ends it, and the installation guide names that day for the oldest version. The first minor release of Adunata after that day raises the oldest version in the guide and in the check. A patch release never raises it, because it needs no action from an operator. For version 15 that day is 2027-11-11. The release notes name the raise under "Before you update". `docs/maintenance/releases.md` holds this rule and the places to change.
+Support for a version ends on the day the PostgreSQL project ends it, and the installation guide names that day for the oldest version. The first minor release of Adunata after that day raises the oldest version in the guide and in the check. A patch release never raises it, because it needs no action from an operator. For version 15 that day is 2027-11-11. The release notes name the raise under "Before you update". `docs/maintenance/releases.md` holds this rule and the places to change and links to the installation guide for the version and the date. The pull request that raises the version adds an OpenSpec change with a delta, and the main spec follows when that change is archived.
 
 ### A change to `SECURITY.md` alone starts only the quick checks
 

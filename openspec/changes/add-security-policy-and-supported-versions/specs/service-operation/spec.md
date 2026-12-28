@@ -11,8 +11,8 @@ The repository SHALL hold a security policy in `SECURITY.md`. It SHALL name a pr
 
 #### Scenario: Read which releases get a fix for a vulnerability
 - **WHEN** an operator reads `SECURITY.md`
-- **THEN** it says that only the newest minor version gets a fix, as a patch release, and names the same exception as the installation guide
-- **AND** it links to the part of the installation guide that says what a version promises
+- **THEN** it says that only the newest minor version gets a fix
+- **AND** it links to the part of the installation guide that says with which release a fix arrives
 
 ### Requirement: Supported versions of PostgreSQL
 Adunata SHALL support PostgreSQL 15 and every newer version that the PostgreSQL project supports. The installation guide SHALL name these versions before the first way to install.
@@ -41,7 +41,8 @@ The oldest supported version of PostgreSQL SHALL rise with the first minor relea
 
 #### Scenario: Read when the version rises
 - **WHEN** a maintainer reads how to choose a version in the guide to releases
-- **THEN** it says that the first minor release after the end of support raises the oldest version, that a patch release never does and that PostgreSQL 15 reaches its end on 2027-11-11
+- **THEN** it says that the first minor release after the end of support raises the oldest version and that a patch release never does
+- **AND** it links to the requirements in the installation guide for the oldest version and the date on which its support ends
 - **AND** it names the places to change and says that the release notes name the raise under "Before you update"
 
 ### Requirement: Supported browsers
