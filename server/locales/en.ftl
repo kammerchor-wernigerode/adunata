@@ -62,6 +62,7 @@ time-zone-city-America-Kentucky-Monticello = Monticello, Kentucky
 time-zone-city-America-North_Dakota-Beulah = Beulah, North Dakota
 time-zone-city-America-North_Dakota-Center = Center, North Dakota
 time-zone-city-America-North_Dakota-New_Salem = New Salem, North Dakota
+time-zone-city-Antarctica-DumontDUrville = Dumont d’Urville
 time-zone-city-Asia-Calcutta = Kolkata
 time-zone-city-Asia-Katmandu = Kathmandu
 time-zone-city-Asia-Rangoon = Yangon

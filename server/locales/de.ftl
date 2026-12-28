@@ -80,6 +80,7 @@ time-zone-city-America-North_Dakota-Beulah = Beulah, North Dakota
 time-zone-city-America-North_Dakota-Center = Center, North Dakota
 time-zone-city-America-North_Dakota-New_Salem = New Salem, North Dakota
 time-zone-city-America-Sao_Paulo = São Paulo
+time-zone-city-Antarctica-DumontDUrville = Dumont d’Urville
 time-zone-city-Antarctica-Vostok = Wostok
 time-zone-city-Asia-Ashgabat = Aschgabat
 time-zone-city-Asia-Baghdad = Bagdad
