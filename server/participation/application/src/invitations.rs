@@ -338,7 +338,7 @@ where
     finish(transactions, transaction, resent).await
 }
 
-async fn resend<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+pub async fn resend<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
     instance: &I,

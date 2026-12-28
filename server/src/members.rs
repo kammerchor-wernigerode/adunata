@@ -707,6 +707,7 @@ mod integration {
             MemberId(member["id"].as_i64().unwrap()),
             details(member),
             false,
+            None,
         )
         .await
     }

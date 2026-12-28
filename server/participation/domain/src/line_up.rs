@@ -253,6 +253,12 @@ impl LineUp {
         link.map(|link| link.secret = None).is_some()
     }
 
+    pub fn drop_old_links(&mut self, member: MemberId) {
+        if let Some(link) = self.link_for_change(member) {
+            link.old_links.clear();
+        }
+    }
+
     pub fn stop_asking(&mut self, member: MemberId) -> bool {
         let asked = self.asks(member);
         if asked && let Some(link) = self.link_for_change(member) {

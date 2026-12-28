@@ -11,8 +11,8 @@ use use_case::testing::{Connection, Journal, Recorder, Transaction};
 use use_case::{Failure, Transactions};
 
 use crate::{
-    MemberConflict, MemberEvents, MemberRepository, NameTaken, Refused, SectionRepository,
-    SectionView, SupportedLanguages,
+    LinksToOldAddress, MemberConflict, MemberEvents, MemberRepository, NameTaken, Refused,
+    SectionRepository, SectionView, SupportedLanguages,
 };
 
 #[derive(Default)]
@@ -21,6 +21,7 @@ pub struct Ports {
     sections: Vec<SectionView>,
     members: Vec<Member>,
     refusing: bool,
+    links: usize,
     member_conflict: Option<MemberConflict>,
     name_taken: Option<String>,
     unsupported_language: bool,
@@ -55,6 +56,10 @@ impl Ports {
         self.members
             .push(Member::new(MemberId(id), details("Anna"), active));
         self
+    }
+
+    pub fn with_links(self, links: usize) -> Self {
+        Self { links, ..self }
     }
 
     pub fn refusing_events(self) -> Self {
@@ -295,6 +300,17 @@ impl MemberEvents<Connection> for Ports {
             other => format!("{other:?}"),
         };
         connection.write(format!("announce {announced}")).map(Ok)
+    }
+}
+
+impl LinksToOldAddress<Connection> for Ports {
+    async fn count_of(
+        &self,
+        connection: &mut Connection,
+        member: MemberId,
+    ) -> Result<usize, Failure> {
+        connection.write(format!("count links of {}", member.0))?;
+        Ok(self.links)
     }
 }
 

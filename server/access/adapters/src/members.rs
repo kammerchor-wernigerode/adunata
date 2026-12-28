@@ -42,6 +42,7 @@ fn not_admitted(refusal: &MemberRefusal) -> NotAdmitted {
         MemberRefusal::UnknownSection => "the section is unknown",
         MemberRefusal::UnsupportedLanguage => "the language is not supported",
         MemberRefusal::Refused(refused) => refused.0,
+        MemberRefusal::LinksStop(_) => "links to the old address stop",
     };
     NotAdmitted(reason.to_owned())
 }

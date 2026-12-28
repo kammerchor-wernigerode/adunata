@@ -28,6 +28,8 @@ const server = setupApiServer()
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
+const english: Translate = (id, args) =>
+  formatMessage([createBundle('en', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/en.ftl'), 'utf8'))], id, args)
 
 const ada: Member = {
   id: 1,
@@ -916,6 +918,138 @@ describe('organizer role in the member form', () => {
     renderApp('/members/2')
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
     expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+})
+
+function askingAboutLinks(count: number, decided: (change: MemberChange) => Response | Promise<Response> = (change) => HttpResponse.json(change)) {
+  const changes: MemberChange[] = []
+  server.use(
+    http.put('*/api/members/:id', async ({ request }) => {
+      const change = (await request.json()) as MemberChange
+      changes.push(change)
+      return typeof change.newLinks === 'boolean' ? decided(change) : HttpResponse.json({ count }, { status: 409 })
+    }),
+  )
+  return changes
+}
+
+async function openLinksQuestion() {
+  await rename('Mail address', 'clara@example.net')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  return screen.findByRole('dialog', { name: 'Send new links to clara@example.net?' })
+}
+
+describe('question about new links in the member form', () => {
+  it('names the links that stop and sends new ones on Enter', async () => {
+    signedIn()
+    const changes = askingAboutLinks(3)
+    const { router } = renderApp('/members/2')
+    const dialog = await openLinksQuestion()
+    expect(descriptionOf(dialog)).toBe(
+      '3 links that went to the old address stop working. New links go out for gatherings and projects that Adunata can still send mail about. A sign-in link is not replaced.',
+    )
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Save and send new links' })))
+    expect(await violations(dialog)).toEqual([])
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(changes).toHaveLength(2)
+    expect(changes[0]).not.toHaveProperty('newLinks')
+    expect(changes[1]).toMatchObject({ mail: 'clara@example.net', newLinks: true })
+  })
+
+  it('names one link in both languages', () => {
+    const count = { count: 1 }
+    expect(english('member-links-text', count)).toMatch(/^One link that went to the old address stops working\. New links/)
+    expect(deutsch('member-links-text', count)).toMatch(/^Ein Link, der an die alte Adresse ging, funktioniert dann nicht mehr\. Neue Links/)
+  })
+
+  it('saves without sending and changes the role after it', async () => {
+    signedIn()
+    const changes = askingAboutLinks(1)
+    const roles: string[] = []
+    server.use(
+      http.put('*/api/organizers/2', () => {
+        roles.push(`after ${changes.length} changes`)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router } = renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Organizer' }))
+    const dialog = await openLinksQuestion()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save without sending' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(changes[1]).toMatchObject({ newLinks: false })
+    expect(roles).toEqual(['after 2 changes'])
+  })
+
+  it.each(['Cancel', 'Escape'])('keeps the form and saves nothing on %s', async (way) => {
+    signedIn()
+    const changes = askingAboutLinks(1)
+    renderApp('/members/2')
+    await rename('Last name', 'Wieck')
+    const dialog = await openLinksQuestion()
+    if (way === 'Escape') await userEvent.keyboard('{Escape}')
+    else await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(changes).toHaveLength(1)
+    expect(screen.getByLabelText<HTMLInputElement>('Last name').value).toBe('Wieck')
+    expect(screen.getByLabelText<HTMLInputElement>('Mail address').value).toBe('clara@example.net')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' })))
+  })
+
+  it('stays open and locked while the request runs', async () => {
+    signedIn()
+    const answers: ((answer: Response) => void)[] = []
+    const changes = askingAboutLinks(1, () => new Promise((resolve) => void answers.push(resolve)))
+    const { router } = renderApp('/members/2')
+    const dialog = await openLinksQuestion()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save and send new links' }))
+    await waitFor(() => expect(changes).toHaveLength(2))
+    for (const button of within(dialog).getAllByRole<HTMLButtonElement>('button')) expect(button.disabled).toBe(true)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answers[0]?.(HttpResponse.json(clara))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(changes).toHaveLength(2)
+  })
+
+  it('names a failure in the dialog and returns the focus to the pressed button', async () => {
+    signedIn()
+    askingAboutLinks(1, () => new HttpResponse(null, { status: 500 }))
+    renderApp('/members/2')
+    const dialog = await openLinksQuestion()
+    const without = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Save without sending' })
+    await userEvent.click(without)
+    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(document.activeElement).toBe(without))
+    expect(without.disabled).toBe(false)
+  })
+
+  it('closes on a refused field and names the refusal at the field', async () => {
+    signedIn()
+    const taken = { errors: [{ field: 'mail', code: 'taken', conflict: 'clara@example.net' }] }
+    askingAboutLinks(1, () => HttpResponse.json(taken, { status: 422 }))
+    renderApp('/members/2')
+    const dialog = await openLinksQuestion()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save and send new links' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const mail = screen.getByLabelText('Mail address')
+    expect(descriptionOf(mail)).toBe('The address clara@example.net is already taken.')
+    await waitFor(() => expect(document.activeElement).toBe(mail))
+  })
+
+  it('closes when the role is refused after the save and names the refusal at the checkbox', async () => {
+    signedIn()
+    askingAboutLinks(1)
+    server.use(http.put('*/api/organizers/2', () => refusedRole('invalid')))
+    renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Organizer' }))
+    const dialog = await openLinksQuestion()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save without sending' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const organizer = screen.getByRole('checkbox', { name: 'Organizer' })
+    expect(organizer.getAttribute('aria-invalid')).toBe('true')
+    await waitFor(() => expect(document.activeElement).toBe(organizer))
   })
 })
 

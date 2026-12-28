@@ -364,6 +364,21 @@ impl SignInLinkRepository<Connection> for Ports {
             .collect())
     }
 
+    async fn count_unused_links_of(
+        &self,
+        _: &mut Connection,
+        member: MemberId,
+        now: SystemTime,
+    ) -> Result<usize, Failure> {
+        let stored = self.stored.lock().unwrap();
+        let unused = stored
+            .links
+            .iter()
+            .filter(|link| link.member() == member && link.used_at().is_none())
+            .filter(|link| link.ends_at() > now);
+        Ok(unused.count())
+    }
+
     async fn delete_unused_links_of(
         &self,
         connection: &mut Connection,

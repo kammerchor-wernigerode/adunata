@@ -624,7 +624,8 @@ export const ChangeMemberBody = zod.object({
   "mail": zod.string(),
   "language": zod.string(),
   "active": zod.boolean(),
-  "sectionId": zod.int().nullish()
+  "sectionId": zod.int().nullish(),
+  "newLinks": zod.boolean().nullish()
 })
 
 export const ChangeMemberResponse = zod.object({

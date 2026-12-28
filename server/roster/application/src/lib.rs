@@ -14,8 +14,8 @@ pub use members::{
 };
 pub use organizer::OrganizerProof;
 pub use ports::{
-    MemberConflict, MemberEvents, MemberOrder, MemberQueries, MemberRepository, NameTaken, Refused,
-    SectionRepository, SupportedLanguages,
+    LinksToOldAddress, MemberConflict, MemberEvents, MemberOrder, MemberQueries, MemberRepository,
+    NameTaken, Refused, SectionRepository, SupportedLanguages,
 };
 pub use roster_domain::{
     Direction, Language, MailAddress, MemberDetails, MemberEvent, MemberId, PersonName, Refusal,

@@ -11,4 +11,6 @@ export interface MemberChange {
   active: boolean;
   /** @nullable */
   sectionId?: number | null;
+  /** @nullable */
+  newLinks?: boolean | null;
 }

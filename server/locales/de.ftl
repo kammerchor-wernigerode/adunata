@@ -650,6 +650,13 @@ member-delete = Mitglied löschen
 member-delete-title = { $name } löschen?
 member-delete-consequence = Das entfernt auch alle Einladungen, Rückmeldungen und wartenden Mails von { $name }.
 member-cancel = Abbrechen
+member-links-title = Neue Links an { $mail } senden?
+member-links-text = { $count ->
+        [one] Ein Link, der an die alte Adresse ging, funktioniert dann nicht mehr. Neue Links gibt es für Treffen und Projekte, zu denen Adunata noch Mails senden kann. Ein Anmeldelink wird nicht ersetzt.
+       *[other] { $count } Links, die an die alte Adresse gingen, funktionieren dann nicht mehr. Neue Links gibt es für Treffen und Projekte, zu denen Adunata noch Mails senden kann. Ein Anmeldelink wird nicht ersetzt.
+    }
+member-links-send = Speichern und neue Links senden
+member-links-without = Speichern ohne zu senden
 
 settings-title = Einstellungen
 settings-all = Alle Einstellungen

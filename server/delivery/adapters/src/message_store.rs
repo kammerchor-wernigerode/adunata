@@ -207,21 +207,24 @@ impl MessageQueries<PgConnection> for Tables {
         connection: &mut PgConnection,
         references: &[Reference],
     ) -> Result<Vec<NewestMessage>, Failure> {
-        let rows: Vec<(String, i64, bool, bool)> = sqlx::query_as("SELECT DISTINCT ON (reference, member_id) reference, member_id, sent_at IS NOT NULL, failed_at IS NOT NULL FROM delivery.messages WHERE reference = ANY($1) AND member_id IS NOT NULL ORDER BY reference, member_id, id DESC")
+        let rows: Vec<(String, i64, bool, bool, Option<OffsetDateTime>)> = sqlx::query_as("SELECT DISTINCT ON (reference, member_id) reference, member_id, sent_at IS NOT NULL, failed_at IS NOT NULL, min(created_at) FILTER (WHERE sent_at IS NOT NULL OR failed_at IS NOT NULL) OVER (PARTITION BY reference, member_id) FROM delivery.messages WHERE reference = ANY($1) AND member_id IS NOT NULL ORDER BY reference, member_id, id DESC")
             .bind(names_of(references))
             .fetch_all(connection)
             .await?;
         Ok(rows
             .into_iter()
-            .map(|(reference, member, sent, failed)| NewestMessage {
-                reference: Reference(reference),
-                member: MemberId(member),
-                progress: match (sent, failed) {
-                    (true, _) => Progress::Sent,
-                    (false, true) => Progress::Failed,
-                    (false, false) => Progress::Waiting,
+            .map(
+                |(reference, member, sent, failed, first_finished_queued_at)| NewestMessage {
+                    reference: Reference(reference),
+                    member: MemberId(member),
+                    progress: match (sent, failed) {
+                        (true, _) => Progress::Sent,
+                        (false, true) => Progress::Failed,
+                        (false, false) => Progress::Waiting,
+                    },
+                    first_finished_queued_at,
                 },
-            })
+            )
             .collect())
     }
 }

@@ -3,7 +3,8 @@ use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use roster_application::{
-    MemberEvents, MemberId, MemberOutcome, MemberRefusal, MemberView, Refused, SupportedLanguages,
+    LinksToOldAddress, MemberEvents, MemberId, MemberOutcome, MemberRefusal, MemberView, Refused,
+    SupportedLanguages,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -16,7 +17,7 @@ use crate::sections::failed;
 use crate::{Database, MemberInput, Organizer, OrganizerCheck, Tables, member_details};
 
 pub trait MemberPorts: OrganizerCheck + Clone + 'static {
-    type Events: MemberEvents<PgConnection> + Send;
+    type Events: MemberEvents<PgConnection> + LinksToOldAddress<PgConnection> + Send;
     type Languages: SupportedLanguages + Send;
 
     fn events(&self) -> Self::Events;
@@ -73,6 +74,12 @@ pub struct MemberChange {
     pub language: String,
     pub active: bool,
     pub section_id: Option<i64>,
+    pub new_links: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct LinksThatStop {
+    pub count: usize,
 }
 
 pub fn router<S>() -> OpenApiRouter<S>
@@ -147,6 +154,7 @@ async fn add_member<S: MemberPorts>(
         (status = 200, description = "Member changed", body = Member),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such member"),
+        (status = 409, description = "Links that went to the old mail address stop and the change holds no decision about new ones", body = LinksThatStop),
         (status = 422, description = "Change invalid or it would leave no active organizer", body = web::ValidationErrors),
     )
 )]
@@ -177,6 +185,7 @@ async fn change_member<S: MemberPorts>(
         MemberId(id),
         details,
         change.active,
+        change.new_links,
     )
     .await;
     let response = answered(changed, "active", |member| {
@@ -245,6 +254,9 @@ fn refused(refusal: MemberRefusal, field_of_refused_event: &str) -> Response {
             field_of_refused_event,
             code_of_refused_event(reason),
         )]),
+        MemberRefusal::LinksStop(count) => {
+            (StatusCode::CONFLICT, Json(LinksThatStop { count })).into_response()
+        }
     }
 }
 

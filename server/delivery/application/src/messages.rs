@@ -99,6 +99,16 @@ async fn load_waiting_after_senders<C: Send, R: MessageRepository<C>>(
         .await
 }
 
+pub async fn hold_waiting_messages_of_member_in<C: Send, R: MessageRepository<C>>(
+    messages: &R,
+    connection: &mut C,
+    member: MemberId,
+) -> Result<(), Failure> {
+    load_waiting_after_senders(messages, connection, member)
+        .await
+        .map(|_| ())
+}
+
 pub async fn correct_recipient_in<C: Send, R: MessageRepository<C>>(
     messages: &R,
     connection: &mut C,

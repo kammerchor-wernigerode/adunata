@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { problemOf, type SettingName } from './settingValues'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('check of a setting before the request', () => {
   it.each<[SettingName, string]>([
@@ -38,5 +42,15 @@ describe('check of a setting before the request', () => {
     ['responseDays', '4294967296', 'invalid'],
   ])('refuses %s %s', (name, value, code) => {
     expect(problemOf(name, value)).toBe(code)
+  })
+
+  it('checks an address in a supported browser without URL.canParse', () => {
+    vi.stubGlobal('URL', class extends URL {
+      static override canParse = undefined as never
+    })
+
+    expect(() => problemOf('privacyUrl', 'https://example.org/privacy')).not.toThrow()
+    expect(problemOf('privacyUrl', 'https://example.org/privacy')).toBeUndefined()
+    expect(problemOf('imprintUrl', 'https://[example.org')).toBe('invalid')
   })
 })

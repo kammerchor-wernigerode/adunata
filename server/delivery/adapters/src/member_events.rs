@@ -20,7 +20,9 @@ impl<S: MessageRepository<PgConnection>> MemberEvents<PgConnection> for RosterEv
         event: MemberEvent,
     ) -> Result<Result<(), Refused>, Failure> {
         match event {
-            MemberEvent::AboutToBeDeactivated(_) | MemberEvent::BecameActive(_) => {}
+            MemberEvent::AboutToBeDeactivated(_)
+            | MemberEvent::BecameActive(_)
+            | MemberEvent::AddressChanged { .. } => {}
             MemberEvent::AboutToBeDeleted(member) => {
                 remove_messages_of_member_in(&self.store, connection, member).await?;
             }

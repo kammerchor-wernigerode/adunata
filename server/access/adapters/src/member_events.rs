@@ -1,6 +1,6 @@
 use access_application::{
     LastOrganizer, Members, RoleRepository, SessionRepository, SignInLinkRepository,
-    forget_member_in, take_role_in,
+    forget_member_in, stop_sign_in_links_to_old_address_in, take_role_in,
 };
 use roster_application::{MemberEvent, MemberEvents, Refused};
 use sqlx::PgConnection;
@@ -37,6 +37,10 @@ where
             }
             MemberEvent::AboutToBeDeleted(id) => {
                 forget_member_in(&self.store, &self.members, connection, id).await?
+            }
+            MemberEvent::AddressChanged { member, .. } => {
+                stop_sign_in_links_to_old_address_in(&self.store, connection, member).await?;
+                Ok(())
             }
             MemberEvent::BecameActive(_) | MemberEvent::ContactChanged { .. } => Ok(()),
         };

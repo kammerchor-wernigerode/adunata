@@ -3,6 +3,7 @@ mod events;
 mod invitations;
 mod joins;
 mod lists;
+mod old_address;
 mod organizer;
 mod pages;
 mod placing;
@@ -30,6 +31,7 @@ pub use lists::{
     GatheringList, ListedGathering, ListedProject, Overview, OverviewRow, ProjectGatherings,
     Totals, counts_of_gathering, gathering_list, gatherings_of_project, overview, project_list,
 };
+pub use old_address::{links_to_old_address_in, stop_links_to_old_address_in};
 pub use organizer::OrganizerProof;
 pub use pages::{
     Attendee, Attendees, InvitationPage, ProjectPage, ProjectPageGathering, calendar_in_project,
@@ -38,8 +40,9 @@ pub use pages::{
 pub use participation_domain::{
     Answer, Beds, BedsAnswer, Car, CarAnswer, ChangedBy, Closed, CommentRefusal, Decline,
     Gathering, GatheringId, Invitation, InvitationId, InvitationStatus, LineUp, LinkState,
-    LinkStatus, MemberId, OldLink, Period, Phase, ProjectId, ProjectLink, Response, ResponseCounts,
-    ResponseProposal, ResponseRefusal, ResponseStatus, SecretHash, Standing, TakenOut,
+    LinkStatus, MailState, MemberId, OldLink, Period, Phase, ProjectId, ProjectLink, Response,
+    ResponseCounts, ResponseProposal, ResponseRefusal, ResponseStatus, SecretHash, Standing,
+    TakenOut,
 };
 pub use projects::{
     AskedDecline, AskedMember, LineUpChange, LineUpEntry, LineUpMember, LineUpRefusal, LineUpSaved,
@@ -49,8 +52,8 @@ pub use projects::{
 pub use retention::{RetentionPeriods, delete_expired};
 pub use store::{InvitationQueries, InvitationRepository, LineUpQueries, LineUpRepository, Store};
 pub use suppliers::{
-    Clock, Instance, InvitationMailKind, JoinObstacle, JoinRefusal, Mail, MailState, MailSubject,
-    Mails, Member, MemberOrder, Members, Messages, NamedProject, NewestMail, PlannedGathering,
+    Clock, Instance, InvitationMailKind, JoinObstacle, JoinRefusal, Mail, MailSubject, Mails,
+    Member, MemberOrder, Members, Messages, NamedProject, NewestMail, PlannedGathering,
     PlannedProject, ProjectMailKind, Revision, Schedule, Secret, Secrets, Section, SectionId,
     Suppliers,
 };

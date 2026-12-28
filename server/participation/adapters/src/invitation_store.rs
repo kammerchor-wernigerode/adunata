@@ -385,6 +385,22 @@ impl InvitationQueries<PgConnection> for Tables {
             .collect())
     }
 
+    async fn standings_of(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<Vec<Standing>, Failure> {
+        let query = format!("{SELECT} WHERE invitations.member_id = $1 ORDER BY invitations.id");
+        let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+            .bind(member.0)
+            .fetch_all(connection)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| Invitation::from(row).standing())
+            .collect())
+    }
+
     async fn counts_at(
         &self,
         connection: &mut PgConnection,

@@ -6,6 +6,7 @@ The repository expects these settings, which no file holds:
 |-|-|
 |Dependabot alerts and security updates|Settings, Advanced Security|
 |Secret Protection with push protection|Settings, Advanced Security|
+|Private vulnerability reporting, which the form in the [security policy](../../SECURITY.md) needs|Settings, Advanced Security|
 |Ruleset for `main` that requires the check `Verdict`, with a bypass for admins|Settings, Rules|
 |Ruleset for tags `v*` that restricts creation, update and deletion, with a bypass for admins|Settings, Rules|
 |GitHub App `adunata-client-dependencies` with the repository permission Contents read and write, installed on this repository only|Settings of the organization, Developer settings, GitHub Apps|
