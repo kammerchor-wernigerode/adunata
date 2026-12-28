@@ -91,6 +91,10 @@ test('dialogs, popovers, selects and the account menu keep the Content Security 
   await page.goto(`/gatherings/${gatheringId}`)
   await page.getByRole('combobox', { name: 'Sort by' }).click()
   await expect(page.getByRole('listbox', { name: 'Sort by' })).toBeVisible()
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(page.getByRole('option', { name: 'Name' })).toHaveCSS('outline-style', 'solid')
+  await expect(page.getByRole('option', { name: 'Arrival' })).toHaveCSS('outline-style', 'none')
+  await page.emulateMedia({ forcedColors: 'none' })
   await page.keyboard.press('Escape')
   await expect(page.getByRole('listbox')).toBeHidden()
 
