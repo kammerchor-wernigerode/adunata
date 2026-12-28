@@ -85,7 +85,7 @@ Every field that a form refuses when it is empty SHALL carry `aria-required="tru
 - **THEN** the field of the description has no `aria-required`
 
 ### Requirement: Mark of an optional field
-In a form that refuses at least one empty field, the label of every field that the form accepts empty SHALL end in "(optional)", in German "(freiwillig)". The label of a required field SHALL carry no mark. A checkbox, a group of choices with a preselected value a list with an entry for no choice and a day or time that starts with a value SHALL carry no mark. A form whose fields may all stay empty, such as the settings, SHALL carry no mark.
+In a form that refuses at least one empty field, the label of every field that the form accepts empty SHALL end in "(optional)", in German "(freiwillig)". The label of a required field SHALL carry no mark. A checkbox, a group of choices with a preselected value, a list with an entry for no choice and a day or time that starts with a value SHALL carry no mark. A form whose fields may all stay empty, such as the settings, SHALL carry no mark.
 
 #### Scenario: Optional field of a project
 - **WHEN** an organizer opens the form of a new project
