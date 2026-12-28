@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useGetProject } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { PageTitle } from '@/components/PageTitle'
+import { TwoGroups } from '@/components/TwoGroups'
 import { ProjectDescription } from '@/planning/ProjectDescription'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -94,9 +95,16 @@ function ProjectPage() {
         </Alert>
       )}
       {project.description && <ProjectDescription key={project.description} description={project.description} />}
-      <ProjectGatherings projectId={project.id} />
-      <ProjectLineUp projectId={project.id} onReminded={remind} />
-      <ProjectAsked projectId={project.id} />
+      <TwoGroups
+        pair="lists"
+        left={<ProjectGatherings projectId={project.id} />}
+        right={
+          <>
+            <ProjectLineUp projectId={project.id} onReminded={remind} />
+            <ProjectAsked projectId={project.id} />
+          </>
+        }
+      />
     </>
   )
 }
