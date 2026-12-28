@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   createBundle,
@@ -12,29 +12,35 @@ import {
 import { CatalogUnavailable } from './CatalogUnavailable'
 import { LocalizationContext, type Localization } from './translate'
 
-async function fetchCatalog(locale: Locale): Promise<string> {
+async function fetchCatalog(locale: Locale) {
   const response = await fetch(`/api/catalogs/${locale}`)
   if (!response.ok) throw new Error(`Catalog ${locale} is unavailable`)
-  return response.text()
+  return { locale, text: await response.text() }
 }
 
 function useCatalog(locale: Locale) {
-  return useQuery({ queryKey: ['catalog', locale], queryFn: () => fetchCatalog(locale), staleTime: Infinity })
+  return useQuery({
+    queryKey: ['catalog', locale],
+    queryFn: () => fetchCatalog(locale),
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+  })
 }
 
 export function LocalizationProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale() ?? negotiateLocale(navigator.languages))
-  const catalog = useCatalog(locale)
+  const [chosenLocale, setChosenLocale] = useState<Locale>(() => readStoredLocale() ?? negotiateLocale(navigator.languages))
+  const catalog = useCatalog(chosenLocale)
   const fallback = useCatalog(fallbackLocale)
+  const locale = catalog.data?.locale ?? chosenLocale
   useEffect(() => {
     document.documentElement.lang = locale
   }, [locale])
   const bundles = useMemo(
     () =>
       catalog.data && fallback.data
-        ? [createBundle(locale, catalog.data), createBundle(fallbackLocale, fallback.data)]
+        ? [createBundle(catalog.data.locale, catalog.data.text), createBundle(fallbackLocale, fallback.data.text)]
         : null,
-    [locale, catalog.data, fallback.data],
+    [catalog.data, fallback.data],
   )
 
   if (catalog.isError || fallback.isError) return <CatalogUnavailable />
@@ -44,7 +50,7 @@ export function LocalizationProvider({ children }: { children: ReactNode }) {
     translate: (id, args) => formatMessage(bundles, id, args),
     setLocale: (next) => {
       storeLocale(next)
-      setLocaleState(next)
+      setChosenLocale(next)
     },
   }
   return <LocalizationContext.Provider value={value}>{children}</LocalizationContext.Provider>

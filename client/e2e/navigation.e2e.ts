@@ -2,6 +2,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { boxOf, members, near, open, serve } from './organizer-area.ts'
+import { untilPressOutsideCloses } from './settled.ts'
 
 test.use({ locale: 'en-US', launchOptions: { args: ['--hide-scrollbars'] } })
 
@@ -35,6 +36,21 @@ async function openMenu(page: Page): Promise<Locator> {
 
 async function failSignOut(page: Page): Promise<void> {
   await page.route('**/api/session', (route) => (route.request().method() === 'DELETE' ? route.fulfill({ status: 500 }) : route.fallback()))
+}
+
+async function hold(page: Page, url: string, method = 'GET'): Promise<(status?: number) => void> {
+  let release: (status?: number) => void = () => {}
+  const released = new Promise<number | undefined>((resolve) => (release = resolve))
+  await page.route(url, async (route) => {
+    if (route.request().method() !== method) return route.fallback()
+    const status = await released
+    return status === undefined ? route.fallback() : route.fulfill({ status })
+  })
+  return release
+}
+
+async function outdateSession(page: Page): Promise<void> {
+  await page.clock.setFixedTime(Date.now() + 120_000)
 }
 
 async function animationsOf(page: Page): Promise<(rate: number) => Promise<void>> {
@@ -288,7 +304,7 @@ test('"Close", Escape and a press beside the menu close it and give the focus ba
     '"Close"': () => page.getByRole('button', { name: 'Close' }).click(),
     Escape: () => page.keyboard.press('Escape'),
     'a press beside it': async () => {
-      await page.evaluate(() => new Promise((listening) => setTimeout(listening)))
+      await untilPressOutsideCloses(page)
       await page.mouse.click(370, 400)
     },
   })) {
@@ -389,12 +405,27 @@ test('sign-in page opens without the menu and scrolls again when the session end
   await serve(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, '/gatherings')
-  const dialog = await openMenu(page)
-  for (const path of ['session', 'members']) await page.route(`**/api/${path}`, (route) => route.fulfill({ status: 401 }))
-  await dialog.getByRole('link', { name: 'Members' }).click()
+  await openMenu(page)
+  await page.route('**/api/session', (route) => route.fulfill({ status: 401 }))
+  await outdateSession(page)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
   await expect(headingOf(page, 'Sign in')).toBeVisible()
   await expect(dialogOf(page)).toHaveCount(0)
   await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
+})
+
+test('choice of a language whose texts still load keeps the menu and the focus', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  const release = await hold(page, '**/api/catalogs/de')
+  await accountOf(await openMenu(page)).click()
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await expect(accountOf(dialogOf(page))).toBeFocused()
+  release()
+  const dialog = page.getByRole('dialog', { name: 'Menü' })
+  await expect(dialog.getByRole('button', { name: 'Konto von Ada Lovelace' })).toBeFocused()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
 })
 
 test('focus follows the navigation when the window crosses the width of the change', async ({ page }) => {
