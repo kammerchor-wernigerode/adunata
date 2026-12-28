@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -25,7 +25,7 @@ import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
-import { chooseOption, openSelect } from '@/testing/fields'
+import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 import { DownloadOverview } from './-components/DownloadOverview'
@@ -902,6 +902,67 @@ describe('sections of the overview', () => {
     await rowOf('Anna Becker')
     await userEvent.click(screen.getByRole('radio', { name: 'Accepted 3' }))
     expect(headings()).toEqual(['Alto (2)', 'Bass (1)'])
+  })
+
+  async function addFirstSection(queryClient: QueryClient) {
+    server.use(getOverviewMockHandler(sectionedOverview))
+    await queryClient.invalidateQueries()
+    await screen.findByRole('region', { name: 'Staffing' })
+  }
+
+  it.each([
+    ['the mouse', () => userEvent.click(screen.getByRole('option', { name: 'Status' }))],
+    ['Enter', () => userEvent.keyboard('{Enter}')],
+  ])('keeps the status that was picked with %s while already shown when the first section appears', async (_, pick) => {
+    const { queryClient } = organizerPage()
+    await rowOf('Anna Becker')
+    const groupBy = screen.getByRole('combobox', { name: 'Group by' })
+    await openSelect(groupBy)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Status' })))
+    await pick()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await addFirstSection(queryClient)
+    expect(groupBy.textContent).toBe('Status')
+    expect(headings()).toEqual(['Accepted (3)', 'Declined (1)', 'Pending (2)'])
+    expect((await openSelect(groupBy)).getByRole('option', { name: 'Section' })).toBeTruthy()
+  })
+
+  it('groups by section when the first section appears and nobody touched the select', async () => {
+    const { queryClient } = organizerPage()
+    await rowOf('Anna Becker')
+    const groupBy = screen.getByRole('combobox', { name: 'Group by' })
+    expect(groupBy.textContent).toBe('Status')
+    await addFirstSection(queryClient)
+    expect(groupBy.textContent).toBe('Section')
+    expect(headings()).toEqual(['Alto (3)', 'Bass (2)', 'No section (1)'])
+  })
+
+  it.each([
+    ['Escape', '{Escape}'],
+    ['an arrow key and Escape', '{ArrowDown}{Escape}'],
+  ])('groups by section when the first section appears after the list was left with %s', async (_, keys) => {
+    const { queryClient } = organizerPage()
+    await rowOf('Anna Becker')
+    const groupBy = screen.getByRole('combobox', { name: 'Group by' })
+    await openSelect(groupBy)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Status' })))
+    await userEvent.keyboard(keys)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await addFirstSection(queryClient)
+    expect(groupBy.textContent).toBe('Section')
+    expect(headings()).toEqual(['Alto (3)', 'Bass (2)', 'No section (1)'])
+  })
+
+  it('keeps the status chosen after nothing in a native select when the first section appears', async () => {
+    emulateCoarsePointer()
+    const { queryClient } = organizerPage()
+    await rowOf('Anna Becker')
+    const groupBy = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Group by' })
+    await userEvent.selectOptions(groupBy, 'Nothing')
+    await userEvent.selectOptions(groupBy, 'Status')
+    await addFirstSection(queryClient)
+    expect(groupBy.value).toBe('status')
+    expect(headings()).toEqual(['Accepted (3)', 'Declined (1)', 'Pending (2)'])
   })
 
   it('falls back to status when the last section disappears', async () => {
