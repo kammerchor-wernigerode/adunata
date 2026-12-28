@@ -447,6 +447,17 @@ describe('field of the projects', () => {
     expect(router.state.location.pathname).toBe('/gatherings/new')
   })
 
+  it('does not call a new gathering deleted when the list of projects answers with 404', async () => {
+    signedIn([])
+    server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 404 })))
+    const sent = storing()
+    renderApp('/gatherings/new?project=7')
+    await fillRequired()
+    await userEvent.click(save())
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(sent).toEqual([])
+  })
+
   it('saves nothing and says so while the load of the list of projects waits for the network', async () => {
     signedIn([])
     server.use(http.get('*/api/projects', () => HttpResponse.error()))

@@ -231,16 +231,16 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   async function invitationsBeforeSave() {
     if (!gathering) return 0
-    const current = await usableData(countsQuery)
+    const current = await usableData(countsQuery, { id: 'error-gathering-gone' })
     return current && invitationCount(current)
   }
 
-  async function usableData<R extends { status: number; data: unknown }>(query: UseQueryResult<R, unknown>) {
+  async function usableData<R extends { status: number; data: unknown }>(query: UseQueryResult<R, unknown>, gone = noAnswer) {
     const answer = query.isFetching ? await query.refetch({ cancelRefetch: false }) : query
     if (wasLeft() || statusOf(answer.data) === 401) return undefined
     const data = failedToLoad(answer) ? undefined : dataOf(answer.data)
     if (data === undefined) {
-      refuseWith(statusOf(answer.data) === 404 ? { id: 'error-gathering-gone' } : noAnswer)
+      refuseWith(statusOf(answer.data) === 404 ? gone : noAnswer)
       void query.refetch()
     }
     return data
