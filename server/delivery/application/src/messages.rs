@@ -2,7 +2,7 @@ use delivery_domain::{Frame, MemberId, Message, MessageId, NewMessage, Reference
 use time::OffsetDateTime;
 use use_case::Failure;
 
-use crate::{MessageQueries, MessageRepository, NewestMessage};
+use crate::{MessageQueries, MessageRecord, MessageRepository, NewestMessage};
 
 pub async fn queue_message_in<C: Send, R: MessageRepository<C>>(
     messages: &R,
@@ -122,6 +122,14 @@ pub async fn correct_recipient_in<C: Send, R: MessageRepository<C>>(
         }
     }
     Ok(())
+}
+
+pub async fn records_of_member_in<C: Send, Q: MessageQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    member: MemberId,
+) -> Result<Vec<MessageRecord>, Failure> {
+    queries.records_of_member(connection, member).await
 }
 
 pub async fn newest_messages_in<C: Send, Q: MessageQueries<C>>(

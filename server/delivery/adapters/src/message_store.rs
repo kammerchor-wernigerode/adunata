@@ -1,6 +1,6 @@
 use delivery_application::{
-    Clock, Letter, MemberId, Message, MessageId, MessageQueries, MessageRepository, NewestMessage,
-    Progress, Reference, State,
+    Clock, Letter, MemberId, Message, MessageId, MessageQueries, MessageRecord, MessageRepository,
+    NewestMessage, Progress, Reference, State,
 };
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -24,6 +24,48 @@ struct Row {
     text_body: Option<String>,
     html_body: Option<String>,
     calendar: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct RecordRow {
+    reference: Option<String>,
+    created_at: OffsetDateTime,
+    attempts: i32,
+    next_attempt_at: OffsetDateTime,
+    sent_at: Option<OffsetDateTime>,
+    failed_at: Option<OffsetDateTime>,
+    expires_at: Option<OffsetDateTime>,
+    recipient_name: Option<String>,
+    recipient: Option<String>,
+    subject: Option<String>,
+    calendar: Option<String>,
+}
+
+impl From<RecordRow> for MessageRecord {
+    fn from(row: RecordRow) -> Self {
+        Self {
+            progress: progress(row.sent_at.is_some(), row.failed_at.is_some()),
+            reference: row.reference.map(Reference),
+            queued_at: row.created_at,
+            attempts: row.attempts,
+            planned_attempt_at: row.next_attempt_at,
+            sent_at: row.sent_at,
+            failed_at: row.failed_at,
+            link_expires_at: row.expires_at,
+            recipient_name: row.recipient_name,
+            recipient_address: row.recipient,
+            subject: row.subject,
+            calendar: row.calendar,
+        }
+    }
+}
+
+fn progress(sent: bool, failed: bool) -> Progress {
+    match (sent, failed) {
+        (true, _) => Progress::Sent,
+        (false, true) => Progress::Failed,
+        (false, false) => Progress::Waiting,
+    }
 }
 
 impl TryFrom<Row> for Message {
@@ -217,15 +259,23 @@ impl MessageQueries<PgConnection> for Tables {
                 |(reference, member, sent, failed, first_finished_queued_at)| NewestMessage {
                     reference: Reference(reference),
                     member: MemberId(member),
-                    progress: match (sent, failed) {
-                        (true, _) => Progress::Sent,
-                        (false, true) => Progress::Failed,
-                        (false, false) => Progress::Waiting,
-                    },
+                    progress: progress(sent, failed),
                     first_finished_queued_at,
                 },
             )
             .collect())
+    }
+
+    async fn records_of_member(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<Vec<MessageRecord>, Failure> {
+        let rows: Vec<RecordRow> = sqlx::query_as("SELECT reference, created_at, attempts, next_attempt_at, sent_at, failed_at, expires_at, recipient_name, recipient, subject, calendar FROM delivery.messages WHERE member_id = $1 ORDER BY created_at, id")
+            .bind(member.0)
+            .fetch_all(connection)
+            .await?;
+        Ok(rows.into_iter().map(MessageRecord::from).collect())
     }
 }
 
