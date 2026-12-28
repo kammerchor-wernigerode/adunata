@@ -37,7 +37,8 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
     }
     const unsubscribes = [
       router.subscribe('onBeforeNavigate', (change) => change.hrefChanged && leaveFor(change)),
-      router.subscribe('onResolved', (change) => change.pathChanged && leaveFor(change)),
+      router.subscribe('onResolved', (change) => change.hrefChanged && leaveFor(change)),
+      router.history.subscribe(({ action }) => ['BACK', 'FORWARD', 'GO'].includes(action.type) && setLeaving(true)),
     ]
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
   }, [open, router])
