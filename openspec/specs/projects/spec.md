@@ -1929,11 +1929,14 @@ The plain text part SHALL follow the order of the HTML part without the preheade
 - **THEN** the plain text part holds the German forms of the request, "we are asking whether you take part in Weihnachtsoratorium 2027.", in German "wir fragen dich, ob du bei Weihnachtsoratorium 2027 mitwirkst.", of the first line of a deadline, "Answers until the end of February 25, 2027", in German "Antworten bis einschließlich 25. Februar 2027", and of the calendar sentence, "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet."
 
 ### Requirement: Calendar file of the mail of a project
-Every mail of a project SHALL carry one calendar file with one `VEVENT` per named gathering, in the order of the gatherings in the mail. Each `VEVENT` SHALL equal the event of the calendar file of that single gathering, with the same `UID` and `SEQUENCE`, so a calendar that holds the single file of a gathering updates that entry and adds no second one. Adunata SHALL read every gathering in the transaction that queues the mail. The file SHALL hold one `VTIMEZONE` for each distinct time zone of all its entries, before the first `VEVENT`, with one part for each rule that holds at a time of any entry and for the rule that follows it, ordered by the start of the rule.
+Every mail of a project SHALL carry one calendar file with one `VEVENT` per named gathering, in the order of the gatherings in the mail. Each `VEVENT` SHALL equal the event of the calendar file of that single gathering, with the same `UID` and `SEQUENCE`, so a calendar that holds the single file of a gathering updates that entry and adds no second one. Adunata SHALL read every gathering in the transaction that queues the mail.
 
 #### Scenario: One event per gathering
 - **WHEN** Adunata sends the mail of a project with three named gatherings
 - **THEN** its calendar file holds one `VCALENDAR` with three `VEVENT`, and each has the `UID` and `SEQUENCE` of the calendar file of its gathering
+
+### Requirement: Time zones in the calendar file of the mail of a project
+The calendar file of every mail of a project SHALL hold one `VTIMEZONE` for each distinct time zone of all its entries, before the first `VEVENT`, with one part for each rule that holds at a time of any entry and for the rule that follows it, ordered by the start of the rule.
 
 #### Scenario: Winter and summer gathering in one file
 - **WHEN** the mail of a project names a gathering on 12 March 2027 and one on 5 July 2027, both with times in Europe/Berlin
@@ -2189,7 +2192,7 @@ When the operator set the name of the ensemble and no contact mail address, the 
 - **THEN** the HTML part holds the hidden preheader "We are asking once more whether you take part.", the name of the project in the only `h1`, the request "we are asking once more whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come.", the sentence "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button. A reply to this mail does not arrive.", the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the named gatherings and the sentence about the calendar file, and no description of the project
 
 ### Requirement: Layout of the mail "Invite again"
-Everything else SHALL follow "HTML part of the mail of a project", "Plain text part of the mail of a project" and "Calendar file of the mail of a project", with no description, no place and no day strip in its head, one row per named gathering and one calendar file with one `VEVENT` per named gathering.
+Everything else SHALL follow "HTML part of the mail of a project", "Plain text part of the mail of a project", "Calendar file of the mail of a project" and "Time zones in the calendar file of the mail of a project", with no description, no place and no day strip in its head, one row per named gathering and one calendar file with one `VEVENT` per named gathering.
 
 #### Scenario: Rows and calendar file of the named gatherings
 - **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 with two named gatherings

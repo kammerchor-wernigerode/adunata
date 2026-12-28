@@ -1493,7 +1493,7 @@ In the narrow form the header SHALL show the button "Menu", in German "Menü", w
 - **THEN** the header showed "Menu" and the name of the ensemble before and is out of view afterwards
 
 ### Requirement: Dialog "Menu"
-The button "Menu", in German "Menü", SHALL open a dialog of the same name at the left edge of the window. In a window that is at least as high as wide and narrower than 30rem, and in every window narrower than 19rem, the dialog SHALL be as wide as the window. In every other window it SHALL be 18rem wide plus the safe area on the left, at most as wide as the window. Its content SHALL be as high as the window and SHALL scroll in itself when it is higher. From top to bottom it SHALL hold the button "Close", in German "Schließen", with an icon and its text, the destinations and, at its lower end, the account menu.
+The button "Menu", in German "Menü", SHALL open a dialog of the same name at the left edge of the window. Its content SHALL be as high as the window and SHALL scroll in itself when it is higher. From top to bottom it SHALL hold the button "Close", in German "Schließen", with an icon and its text, the destinations and, at its lower end, the account menu.
 
 #### Scenario: Open on a phone
 - **WHEN** an organizer presses "Menu" at 390 by 844 px
@@ -1503,6 +1503,13 @@ The button "Menu", in German "Menü", SHALL open a dialog of the same name at th
 - **WHEN** an organizer presses "Menu" at 768 by 844 px and at 844 by 390 px
 - **THEN** a dialog with the accessible name "Menu" of 288 px stands at the left edge with the same content, and black at 50 % covers the page beside it
 
+#### Scenario: Content Security Policy
+- **WHEN** an organizer opens the dialog, opens and closes the account menu in it and closes the dialog, on a page served with the policy of Adunata
+- **THEN** the page fires no `securitypolicyviolation` event
+
+### Requirement: Width of the dialog "Menu"
+In a window that is at least as high as wide and narrower than 30rem, and in every window narrower than 19rem, the dialog "Menu", in German "Menü", SHALL be as wide as the window. In every other window it SHALL be 18rem wide plus the safe area on the left, at most as wide as the window.
+
 #### Scenario: Limit of the full width
 - **WHEN** an organizer opens the dialog at 479 by 844 px, at 480 by 844 px, at 470 by 400 px and at 300 by 250 px
 - **THEN** it is as wide as the window at 479 px and at 300 px and 288 px wide in the other two windows
@@ -1510,10 +1517,6 @@ The button "Menu", in German "Menü", SHALL open a dialog of the same name at th
 #### Scenario: Enlarged text on a small phone
 - **WHEN** an organizer opens the dialog at 320 px with the text at 200 %
 - **THEN** the dialog is no wider than the window, scrolls only vertically and every entry can be reached
-
-#### Scenario: Content Security Policy
-- **WHEN** an organizer opens the dialog, opens and closes the account menu in it and closes the dialog, on a page served with the policy of Adunata
-- **THEN** the page fires no `securitypolicyviolation` event
 
 ### Requirement: Look and motion of the dialog "Menu"
 The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdrop of "Backdrop of a dialog" and an edge of 1 px in the colour of the edge of a control on its right side only. Where it is as wide as the window, it SHALL have no edge. It SHALL slide in and out, and appear and go at once while the operating system asks for reduced motion. A navigation to or from an address that no page has MAY remove it without sliding out.

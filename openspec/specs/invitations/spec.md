@@ -130,7 +130,7 @@ The invitation mail SHALL name the gathering, its places joined as "Joined place
 - **THEN** both parts open with the place line "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027"
 
 ### Requirement: HTML part of the invitation mail
-The HTML part of the invitation mail SHALL show, in this order, the head, the greeting, the request to answer with the last day, the button with the personal link, the note that the link is personal, a separator, the description if any and the sentence about the calendar file. Once the gathering has begun, the sentence for a begun gathering of "Last day to answer in mails" SHALL replace the request and the button SHALL offer to view the gathering. For a gathering with times the subject and the line of the date SHALL name the times as "Times in the invitation mail and the reminder mail" says.
+The HTML part of the invitation mail SHALL show, in this order, the head, the greeting, the request to answer with the last day, the button with the personal link, the note that the link is personal, a separator, the description if any and the sentence about the calendar file. Once the gathering has begun, the sentence for a begun gathering of "Last day to answer in mails" SHALL replace the request and the button SHALL offer to view the gathering.
 
 #### Scenario: Head and button of the HTML part
 - **WHEN** Adunata invites a member whose language is German to the gathering "Probenwochenende" at Kloster Drübeck from Friday 12 to Sunday 14 March 2027
@@ -179,7 +179,7 @@ For a gathering in one or more projects the head SHALL end below the full date w
 - **THEN** the HTML part holds no "Part of", in German "Teil von", and the greeting follows the full date
 
 ### Requirement: Plain text part of the invitation mail
-The plain text part of the invitation mail SHALL carry the same content in the same order, opening with the place line, the title and the full date on their own lines and showing the full personal link where the HTML part shows the button. For a gathering in one or more projects the line "Part of {names}", in German "Teil von {names}", SHALL follow the full date on a line of its own, before the empty line and the greeting. For a gathering with times the subject and the line of the date SHALL name the times as "Times in the invitation mail and the reminder mail" says.
+The plain text part of the invitation mail SHALL carry the same content in the same order, opening with the place line, the title and the full date on their own lines and showing the full personal link where the HTML part shows the button. For a gathering in one or more projects the line "Part of {names}", in German "Teil von {names}", SHALL follow the full date on a line of its own, before the empty line and the greeting.
 
 #### Scenario: Plain text part
 - **WHEN** Adunata queues the invitation mail of the scenario "Head and button of the HTML part"
