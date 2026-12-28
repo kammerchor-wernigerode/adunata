@@ -2,6 +2,7 @@ mod gathering;
 mod invitation;
 mod join;
 mod line_up;
+mod old_address;
 mod placement;
 mod response;
 mod standing;
@@ -13,6 +14,7 @@ pub use invitation::{Answer, ChangedBy, Invitation, InvitationId, SecretHash, Ta
 pub use join::{Join, JoinOutcome, JoiningProject};
 pub use kernel::{GatheringId, MemberId, ProjectId};
 pub use line_up::{Asked, Decline, LineUp, LinkStatus, OldLink, OpenedProject, ProjectLink};
+pub use old_address::{MailState, ProjectLinksSent};
 pub use placement::{Placement, Removal, held_by_another};
 pub use response::{
     Beds, BedsAnswer, Car, CarAnswer, CommentRefusal, Period, Response, ResponseProposal,

@@ -181,6 +181,18 @@ impl LinkChange {
         self.link.declines.iter().filter(known)
     }
 
+    fn dropped_old_links(&self) -> impl Iterator<Item = GatheringId> {
+        let still = |gathering: GatheringId| {
+            let mut old_links = self.link.old_links.iter();
+            old_links.any(|old| old.gathering == gathering)
+        };
+        self.before
+            .old_links
+            .iter()
+            .map(|old| old.gathering)
+            .filter(move |gathering| !still(*gathering))
+    }
+
     fn new_old_links(&self) -> impl Iterator<Item = &OldLink> {
         let known = |old: &&OldLink| !self.before.old_links.contains(old);
         self.link.old_links.iter().filter(known)
@@ -260,6 +272,19 @@ async fn store_old_links(
     project: ProjectId,
     changes: &[LinkChange],
 ) -> Result<(), Failure> {
+    let (members, gatherings): (Vec<i64>, Vec<i64>) = changes
+        .iter()
+        .flat_map(|change| {
+            let member = change.member.0;
+            change.dropped_old_links().map(move |id| (member, id.0))
+        })
+        .unzip();
+    sqlx::query("DELETE FROM participation.project_link_old_links WHERE project_id = $1 AND (member_id, gathering_id) IN (SELECT * FROM unnest($2::bigint[], $3::bigint[]))")
+        .bind(project.0)
+        .bind(members)
+        .bind(gatherings)
+        .execute(&mut *connection)
+        .await?;
     for change in changes {
         for old in change.new_old_links() {
             sqlx::query("INSERT INTO participation.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (project_id, member_id, gathering_id) DO UPDATE SET secret_hash = $4, link_hash = $5")
@@ -399,6 +424,18 @@ impl LineUpQueries<PgConnection> for Tables {
         .bind(member.0)
         .fetch_all(connection)
         .await?;
+        Ok(found.into_iter().map(ProjectId).collect())
+    }
+
+    async fn projects_with_link_of(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<Vec<ProjectId>, Failure> {
+        let found: Vec<i64> = sqlx::query_scalar("SELECT project_id FROM participation.project_links WHERE member_id = $1 AND secret_hash IS NOT NULL ORDER BY project_id")
+            .bind(member.0)
+            .fetch_all(connection)
+            .await?;
         Ok(found.into_iter().map(ProjectId).collect())
     }
 

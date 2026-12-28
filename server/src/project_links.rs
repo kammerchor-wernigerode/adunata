@@ -835,6 +835,7 @@ pub mod testing {
                 .unwrap()
                 .clone();
             member[field] = value;
+            member["newLinks"] = json!(false);
             let changed = self
                 .as_organizer("PUT", &format!("/api/members/{member_id}"), &member)
                 .await;

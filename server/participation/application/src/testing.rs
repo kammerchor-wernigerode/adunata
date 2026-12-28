@@ -8,18 +8,18 @@ use std::sync::Mutex;
 
 use participation_domain::{
     Beds, Car, ChangedBy, Decline, Gathering, GatheringId, Invitation, InvitationId, LineUp,
-    MemberId, Period, Phase, ProjectId, Response, ResponseCounts, ResponseStatus, SecretHash,
-    Standing, TakenOut,
+    LinkStatus, MailState, MemberId, Period, Phase, ProjectId, Response, ResponseCounts,
+    ResponseStatus, SecretHash, Standing, TakenOut,
 };
 use time::macros::{date, datetime};
-use time::{Date, OffsetDateTime, PrimitiveDateTime};
+use time::{Date, Duration, OffsetDateTime, PrimitiveDateTime};
 use use_case::testing::{Connection, Journal, Recorder, Transaction};
 use use_case::{Failure, Transactions};
 
 use crate::{
     Clock, InvitationMailKind, InvitationQueries, InvitationRepository, JoinObstacle, JoinRefusal,
-    LineUpQueries, LineUpRepository, Mail, MailState, MailSubject, Mails, Member, MemberOrder,
-    Members, Messages, NamedProject, NewestMail, OrganizerProof, PlannedGathering, PlannedProject,
+    LineUpQueries, LineUpRepository, Mail, MailSubject, Mails, Member, MemberOrder, Members,
+    Messages, NamedProject, NewestMail, OrganizerProof, PlannedGathering, PlannedProject,
     ProjectMailKind, Revision, Schedule, Secret, Secrets, Section, SectionId,
 };
 
@@ -230,6 +230,14 @@ impl Ports {
         self.with_line_up(&line_up)
     }
 
+    pub fn with_asked_through_join(self, project: i64, member: i64, gathering: i64) -> Self {
+        let mut line_up = self.line_up(project);
+        let own_link = hash(&format!("project-{project}-{member}"));
+        let old_link = (GatheringId(gathering), hash("old"));
+        line_up.ask_through_join(MemberId(member), own_link, Some(old_link));
+        self.with_line_up(&line_up)
+    }
+
     pub fn with_decline(self, project: i64, member: i64, gathering: i64) -> Self {
         let mut line_up = self.line_up(project);
         let comment = Some("ill".to_owned());
@@ -274,11 +282,27 @@ impl Ports {
         ports
     }
 
-    pub fn with_mail(mut self, about: MailSubject, member: i64, state: MailState) -> Self {
+    pub fn with_mail(self, about: MailSubject, member: i64, state: MailState) -> Self {
+        let queued_at = CANCELLED_AT - Duration::HOUR;
+        self.with_mail_queued_at(queued_at, about, member, state)
+    }
+
+    pub fn with_cancellation_mail(self, about: MailSubject, member: i64, state: MailState) -> Self {
+        self.with_mail_queued_at(CANCELLED_AT, about, member, state)
+    }
+
+    fn with_mail_queued_at(
+        mut self,
+        queued_at: OffsetDateTime,
+        about: MailSubject,
+        member: i64,
+        state: MailState,
+    ) -> Self {
         self.mails.push(NewestMail {
             about,
             member: MemberId(member),
             state,
+            first_left_queued_at: (state != MailState::Waiting).then_some(queued_at),
         });
         self
     }
@@ -536,6 +560,15 @@ impl InvitationQueries<Connection> for Ports {
         Ok(found.iter().map(Invitation::standing).collect())
     }
 
+    async fn standings_of(
+        &self,
+        _: &mut Connection,
+        member: MemberId,
+    ) -> Result<Vec<Standing>, Failure> {
+        let found = self.selected(|known| known.member() == member);
+        Ok(found.iter().map(Invitation::standing).collect())
+    }
+
     async fn counts_at(
         &self,
         _: &mut Connection,
@@ -640,6 +673,20 @@ impl LineUpQueries<Connection> for Ports {
             let line_ups = stored.line_ups.values();
             line_ups
                 .filter(|line_up| line_up.holds(member))
+                .map(LineUp::project)
+                .collect()
+        }))
+    }
+
+    async fn projects_with_link_of(
+        &self,
+        _: &mut Connection,
+        member: MemberId,
+    ) -> Result<Vec<ProjectId>, Failure> {
+        Ok(self.write(|stored| {
+            let line_ups = stored.line_ups.values();
+            line_ups
+                .filter(|line_up| line_up.link_status(member, false) == Some(LinkStatus::Active))
                 .map(LineUp::project)
                 .collect()
         }))
@@ -937,6 +984,14 @@ impl Schedule<Connection> for Ports {
 }
 
 impl Messages<Connection> for Ports {
+    async fn hold_waiting(
+        &self,
+        connection: &mut Connection,
+        member: MemberId,
+    ) -> Result<(), Failure> {
+        connection.write(format!("hold waiting mails of {}", member.0))
+    }
+
     async fn newest(
         &self,
         _: &mut Connection,

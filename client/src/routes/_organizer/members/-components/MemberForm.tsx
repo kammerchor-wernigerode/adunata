@@ -1,6 +1,6 @@
 import { useQueryClient, type Query } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useId, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
+import { useId, useRef, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member, MemberChange } from '@/api/generated/model'
@@ -18,6 +18,7 @@ import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleChar
 import { finished } from '@/lib/succeeded'
 import { DeleteMember } from './DeleteMember'
 import { memberErrorMessage } from './memberErrorMessage'
+import { NewLinksQuestion } from './NewLinksQuestion'
 
 const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organizer', 'sectionId'] as const
 
@@ -43,6 +44,9 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
   const [shownRole] = useState(organizer)
+  const [question, setQuestion] = useState<{ count: number; values: MemberValues }>()
+  const [asking, setAsking] = useState(false)
+  const focusAfterQuestion = useRef<string>(undefined)
   const sections = dataOf(useListSections().data) ?? []
   const form = useForm<MemberValues>({
     defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
@@ -66,13 +70,43 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     if (serverErrors.some((error) => error.field === 'sectionId'))
       void queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
     const first = fields.find((field) => serverErrors.some((error) => error.field === field))
+    setAsking(false)
+    focusAfterQuestion.current = first && `${id}-${first}`
     if (first) focusAfterSave.focus(`${id}-${first}`)
     else focusAfterSave.focusPressed()
   }
 
   function refuseUnexpectedly() {
+    setAsking(false)
     setRefusal(translate('error-unexpected'))
     focusAfterSave.focusPressed()
+  }
+
+  function ask(asked: { count: number; values: MemberValues }) {
+    focusAfterQuestion.current = undefined
+    setQuestion(asked)
+    setAsking(true)
+  }
+
+  async function saveRole(memberId: number, chosen: boolean) {
+    await queryClient.invalidateQueries({ predicate: changesWithMember, refetchType: 'none' })
+    await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
+    const result = await (chosen ? grantRole(memberId) : revokeRole(memberId))
+    if (result.status === 204) return done()
+    if (result.status === 422) return report(result.data.errors)
+    if (result.status === 401) return navigate({ to: '/sign-in' })
+    return refuseUnexpectedly()
+  }
+
+  async function store(values: MemberValues, newLinks?: boolean) {
+    const { organizer: chosen, ...change } = values
+    const result = member ? await changeMember(member.id, { ...change, newLinks }) : await addMember(change)
+    if (result.status === 409) ask({ count: result.data.count, values })
+    else if (result.status === 422) report(result.data.errors)
+    else if (result.status === 401) await navigate({ to: '/sign-in' })
+    else if (result.status !== 200 && result.status !== 201) return false
+    else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) refuseUnexpectedly()
+    return true
   }
 
   function submit(event: BaseSyntheticEvent) {
@@ -87,24 +121,8 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   async function save(values: MemberValues) {
     setRefusal('')
     const problems = problemsOf(values)
-    if (problems.length > 0) return report(problems)
-    const { organizer: chosen, ...change } = values
-    const result = member ? await changeMember(member.id, change) : await addMember(change)
-    if (result.status === 422) return report(result.data.errors)
-    if (result.status === 401) return navigate({ to: '/sign-in' })
-    if (result.status !== 200 && result.status !== 201) return refuseUnexpectedly()
-    if (member && chosen !== shownRole) return saveRole(member.id, chosen)
-    return done()
-  }
-
-  async function saveRole(memberId: number, chosen: boolean) {
-    await queryClient.invalidateQueries({ predicate: changesWithMember, refetchType: 'none' })
-    await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
-    const result = await (chosen ? grantRole(memberId) : revokeRole(memberId))
-    if (result.status === 204) return done()
-    if (result.status === 422) return report(result.data.errors)
-    if (result.status === 401) return navigate({ to: '/sign-in' })
-    return refuseUnexpectedly()
+    if (problems.length > 0) report(problems)
+    else if (!(await store(values))) refuseUnexpectedly()
   }
 
   function described(field: FieldPath<MemberValues>) {
@@ -225,6 +243,19 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
           </fieldset>
         </form>
       </Section>
+      {question && (
+        <NewLinksQuestion
+          open={asking}
+          count={question.count}
+          mail={question.values.mail}
+          onCancel={() => setAsking(false)}
+          onDecide={(newLinks) => store(question.values, newLinks)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            document.getElementById(focusAfterQuestion.current ?? `${id}-save`)?.focus()
+          }}
+        />
+      )}
       {member && (
         <DeleteMember
           key={member.id}

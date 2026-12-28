@@ -191,7 +191,7 @@ where
     finish(transactions, transaction, asked).await
 }
 
-async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
     instance: &I,
@@ -277,7 +277,7 @@ where
     finish(transactions, transaction, reminded).await
 }
 
-async fn remind<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+pub async fn remind<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
     instance: &I,

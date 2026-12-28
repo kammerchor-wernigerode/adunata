@@ -10,8 +10,8 @@ use use_case::Failure;
 use crate::answers::active_among;
 use crate::joins::{concerned_members, confirmation_of, joining_projects};
 use crate::placing::{
-    Place, about_invitations, distinct, own_links, placement, placement_of, projects_of,
-    store_placement, withdraw_replaced,
+    Place, about_invitations, distinct, hold_gatherings_around, own_links, placement, placement_of,
+    projects_of, store_placement, withdraw_replaced,
 };
 use crate::{Clock, Instance, Mail, MailSubject, MemberOrder, PlannedGathering, Store, Suppliers};
 
@@ -253,8 +253,12 @@ pub async fn member_became_active_in<C: Send, S: Store<C>, P: Suppliers<C>, I: I
     member: MemberId,
 ) -> Result<(), Failure> {
     let today = instance.today();
-    let projects = store.projects_with(connection, member).await?;
-    let held = suppliers.hold_projects(connection, &projects).await?;
+    let with_member = store.projects_with(connection, member).await?;
+    let with_link = store.projects_with_link_of(connection, member).await?;
+    let projects = distinct(with_member.iter().copied().chain(with_link));
+    let mut held = suppliers.hold_projects(connection, &projects).await?;
+    hold_gatherings_around(store, suppliers, connection, member, &held, today).await?;
+    held.retain(|project| with_member.contains(project));
     let gatherings = suppliers
         .hold_unended_gatherings(connection, &held, today)
         .await?;
@@ -520,10 +524,45 @@ mod tests {
             ports.journal(),
             Journal::of(&[
                 "hold projects 7,8",
+                "hold gathering 1",
+                "hold gathering 2",
                 "hold gatherings of 7,8",
                 "hold members 4",
                 "lock invitations of 4 at 1,2",
                 "store invitations 4@1,4@2",
+            ])
+        );
+    }
+
+    #[test]
+    fn a_returned_member_holds_what_a_new_address_locks_before_the_first_invitation() {
+        let ports = Ports::with_members(&[4])
+            .with_gathering(gathering(1, &[7, 8]))
+            .with_gathering(gathering(2, &[8]))
+            .with_gathering(gathering(3, &[]))
+            .with_project(7, &[4])
+            .with_project(8, &[])
+            .with_asked(8, 4, &[1, 2])
+            .with_notified(3, 4);
+        run(member_became_active_in(
+            &ports,
+            &ports,
+            &ports,
+            &mut *ports.connection(),
+            MemberId(4),
+        ))
+        .unwrap();
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "hold projects 7,8",
+                "hold gathering 1",
+                "hold gathering 2",
+                "hold gathering 3",
+                "hold gatherings of 7",
+                "hold members 4",
+                "lock invitations of 4 at 1",
+                "store invitations 4@1",
             ])
         );
     }

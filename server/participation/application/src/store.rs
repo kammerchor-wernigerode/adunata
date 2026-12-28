@@ -74,6 +74,12 @@ pub trait InvitationQueries<C>: Sync {
         gatherings: &[GatheringId],
     ) -> impl Future<Output = Result<Vec<Standing>, Failure>> + Send;
 
+    fn standings_of(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<Vec<Standing>, Failure>> + Send;
+
     fn counts_at(
         &self,
         connection: &mut C,
@@ -127,6 +133,12 @@ pub trait LineUpQueries<C>: Sync {
     ) -> impl Future<Output = Result<Option<ProjectId>, Failure>> + Send;
 
     fn projects_with(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<Vec<ProjectId>, Failure>> + Send;
+
+    fn projects_with_link_of(
         &self,
         connection: &mut C,
         member: MemberId,

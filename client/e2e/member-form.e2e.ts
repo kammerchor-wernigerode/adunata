@@ -1,7 +1,23 @@
-import { expect, test } from './fixtures.ts'
+/// <reference lib="dom" />
+import { created, isoDay } from './data.ts'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
+import { linkInNewMail } from './mailpit.ts'
 import { session } from './session.ts'
 
 test.use({ locale: 'en-US', storageState: session })
+
+async function invitedMember(page: Page, mail: string) {
+  const member = await created<{ id: number }>(page.request.post('/api/members', { data: { firstName: 'Fanny', lastName: 'Hensel', mail, language: 'en' } }))
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Moved mailbox', places: ['Wernigerode'], firstDay: isoDay(30), lastDay: isoDay(30), projectIds: [] } }),
+  )
+  await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
+  return member.id
+}
+
+function fitsItsWidth(element: Locator) {
+  return element.evaluate((box) => box.scrollWidth <= box.clientWidth)
+}
 
 test('organizer changes the name of a member and grants the role in one save', async ({ page }) => {
   const added = await page.request.post('/api/members', {
@@ -18,4 +34,55 @@ test('organizer changes the name of a member and grants the role in one save', a
   await page.getByRole('searchbox', { name: 'Search by name or mail address' }).fill('clara-wieck@example.org')
   const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Clara Schumann' }) })
   await expect(row.getByText('Organizer', { exact: true })).toBeVisible()
+})
+
+test('new links go to the new address and the link in the old mailbox stops', async ({ page }) => {
+  const id = await invitedMember(page, 'fanny-old@example.org')
+  const oldLink = await linkInNewMail('invitation', 'fanny-old@example.org', new Set())
+  await page.goto(oldLink)
+  await expect(page.getByRole('heading', { level: 1, name: 'Moved mailbox' })).toBeVisible()
+
+  await page.goto(`/members/${id}`)
+  await page.getByLabel('Mail address').fill('fanny-new@example.org')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const question = page.getByRole('dialog', { name: 'Send new links to fanny-new@example.org?' })
+  await expect(question).toContainText('One link that went to the old address stops working.')
+  await question.getByRole('button', { name: 'Save and send new links' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible()
+
+  await page.goto(await linkInNewMail('invitation', 'fanny-new@example.org', new Set()))
+  await expect(page.getByRole('heading', { level: 1, name: 'Moved mailbox' })).toBeVisible()
+  await page.goto('/members')
+  await page.goto(oldLink)
+  await expect(page.getByRole('heading', { level: 1, name: 'This link is not valid' })).toBeVisible()
+})
+
+test('question about new links shows a long address and every German label whole on a narrow screen', async ({ page }) => {
+  const id = await invitedMember(page, 'fanny-narrow@example.org')
+  await linkInNewMail('invitation', 'fanny-narrow@example.org', new Set())
+  await page.addInitScript(() => localStorage.setItem('adunata.locale', 'de'))
+  await page.goto(`/members/${id}`)
+  await page.getByLabel('Mailadresse').fill(`${'w'.repeat(60)}@example.org`)
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  const question = page.getByRole('dialog')
+  for (const [width, textSize] of [
+    [320, '100%'],
+    [390, '200%'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size
+    }, textSize)
+    await page.evaluate(() => document.fonts.ready)
+    const at = `${width} px with text at ${textSize}`
+    expect(await fitsItsWidth(question), `question at ${at}`).toBe(true)
+    expect(await fitsItsWidth(page.locator('html')), `page at ${at}`).toBe(true)
+    expect(await fitsItsWidth(question.getByRole('heading')), `title at ${at}`).toBe(true)
+    for (const label of ['Abbrechen', 'Speichern ohne zu senden', 'Speichern und neue Links senden']) {
+      const button = question.getByRole('button', { name: label })
+      await button.scrollIntoViewIfNeeded()
+      await expect(button, `${label} at ${at}`).toBeInViewport({ ratio: 1 })
+      expect(await fitsItsWidth(button), `${label} at ${at}`).toBe(true)
+    }
+  }
 })
