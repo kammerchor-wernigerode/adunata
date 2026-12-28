@@ -27,7 +27,8 @@ import { dataOf } from '@/lib/dataOf'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
-import { messageOfAnswer } from '@/lib/refusal'
+import { formTexts, messageOfAnswer } from '@/lib/refusal'
+import { sessionHasEnded } from '@/lib/session'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
 const invitationTexts = { gone: 'error-invitation-gone' }
@@ -119,7 +120,8 @@ function InvitationPage() {
                     return { status: 'saved', values: result.data }
                   }
                   if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
-                  return { status: 'failed' }
+                  if (result.status === 401) void sessionHasEnded(queryClient)
+                  return { status: 'failed', failure: messageOfAnswer(result, { ...formTexts, ...invitationTexts }) }
                 }}
               />
             </Section>

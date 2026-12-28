@@ -227,7 +227,7 @@ describe('invitation page for organizers', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save response' })
     await pressWithFocusOnBody(save)
-    const alert = await screen.findByText('Something went wrong. Try again.')
+    const alert = await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
@@ -538,6 +538,15 @@ describe('refusals on the page of an invitation', () => {
     expect((await screen.findByText(text)).closest('[role="alert"]')).toBeTruthy()
   })
 
+  it('names a member taken out after a save on their behalf', async () => {
+    server.use(http.put('*/api/invitations/40/response', gone))
+    invitationPage()
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByText('This member no longer stands at this gathering.')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'No' }).getAttribute('aria-checked')).toBe('true')
+  })
+
   it('states a revoked link in the language chosen afterwards', async () => {
     server.use(http.post('*/api/invitations/40/revocation', () => new HttpResponse(null, { status: 204 })))
     const { switchTo } = invitationPage()
@@ -545,5 +554,18 @@ describe('refusals on the page of an invitation', () => {
     await screen.findByText('Link of Sophie revoked.')
     switchTo('de')
     expect(screen.getByText(deutsch('invitation-revoked', { name: 'Sophie' }))).toBeTruthy()
+  })
+})
+
+describe('ended session on the page of an invitation', () => {
+  it('opens the sign-in page after a refused save on behalf of the member', async () => {
+    const { router } = invitationPage()
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    server.use(
+      http.put('*/api/invitations/40/response', () => new HttpResponse(null, { status: 401 })),
+      http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
   })
 })

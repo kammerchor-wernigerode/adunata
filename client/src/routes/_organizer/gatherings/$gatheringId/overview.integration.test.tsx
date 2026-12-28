@@ -746,7 +746,7 @@ describe('rows of the overview', () => {
       server.use(getOverviewMockHandler(overviewOf([{ ...failed, mail: 'waiting' }])))
       await act(() => queryClient.invalidateQueries())
       expect(await within(sophie).findByText('link revoked')).toBeTruthy()
-      expect(within(sophie).queryByText(/went wrong|did not answer/)).toBeNull()
+      expect(within(sophie).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
     })
 
     it('keeps the action and shows an error alert when the server refuses it', async () => {

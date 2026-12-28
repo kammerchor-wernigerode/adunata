@@ -19,6 +19,7 @@ import {
 import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { gone, refusal } from '@/testing/answers'
 import { followDestination, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -495,7 +496,7 @@ describe('saving from the step "Check the change"', () => {
     renderApp('/gatherings/1/edit')
     await join('Weihnachtsoratorium')
     await pressWithFocusOnBody(await screen.findByRole('button', { name: 'Save and add to the project' }))
-    const alert = await within(step()).findByText('Something went wrong. Try again.')
+    const alert = await within(step()).findByText('Adunata did not answer. Try again in a moment.')
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(paragraphs()[1]).toBe('18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.')
@@ -512,7 +513,7 @@ describe('saving from the step "Check the change"', () => {
     const save = await screen.findByRole('button', { name: 'Save and add to the project' })
     vi.spyOn(queryClient, 'invalidateQueries').mockRejectedValueOnce(new Error('invalidation failed'))
     await userEvent.click(save)
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Your change is saved, but the next page did not open. Reload the page.')).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' })))
     expect(sent).toHaveLength(1)
@@ -525,7 +526,7 @@ describe('saving from the step "Check the change"', () => {
     renderApp('/gatherings/1/edit')
     await join('Weihnachtsoratorium')
     await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
-    expect(await within(step()).findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await within(step()).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
   })
 
   it('shows the new outcome when it changed while the step was open', async () => {
@@ -676,7 +677,7 @@ describe('saving from the step "Check the change"', () => {
     await leaveForGatherings()
     await waitFor(() => expect(gatherings.length).toBeGreaterThan(0))
     for (const answer of saves) answer()
-    await within(step()).findByText('Something went wrong. Try again.')
+    await within(step()).findByText('Adunata did not answer. Try again in a moment.')
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
     for (const answer of gatherings) answer()
@@ -743,5 +744,41 @@ describe('saving from the step "Check the change"', () => {
     expect(router.state.location.pathname).toBe('/gatherings/1/edit')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save and add to the project' }).disabled).toBe(false)
     expect(sent).toEqual([])
+  })
+})
+
+describe('refusals after the step "Check the change"', () => {
+  it('names a deleted gathering in the open step', async () => {
+    signedIn()
+    checking(checked(withResponses))
+    answering(gone)
+    renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
+    expect(await within(step()).findByText('This gathering no longer exists.')).toBeTruthy()
+  })
+
+  it('names an ended gathering in the form with the focus on "Save"', async () => {
+    signedIn()
+    checking(checked(withResponses))
+    answering(() => refusal('gathering', 'ended'))
+    renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
+    expect(await screen.findByText('This gathering has ended and can no longer change.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' })))
+  })
+
+  it('names the change in the open step in the language chosen afterwards', async () => {
+    signedIn()
+    checking(checked(withResponses))
+    answering(changed)
+    const { switchTo } = renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
+    await within(step()).findByText('Something changed at Adventssingen in the meantime. Check the change again.')
+    switchTo('de')
+    expect(screen.getByText(deutsch('join-check-changed', { title: 'Adventssingen' }))).toBeTruthy()
   })
 })

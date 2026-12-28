@@ -15,12 +15,14 @@ import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { dayCount, formatDay, formatPeriod, formatTimes, wallClock } from '@/l10n/dates'
-import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
+import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { clockOf } from '@/lib/dayOrTime'
 import { trimmed } from '@/lib/invisibleCharacter'
+import { messageOfAnswer, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { refusalsOf } from '@/lib/schemaCheck'
 import { orFallback } from '@/lib/succeeded'
 import { cn } from '@/lib/utils'
+import { orderText, responseTexts } from '@/participation/responseTexts'
 
 const formFields = ['status', 'arrival', 'departure', 'order', 'beds', 'bedCount', 'car', 'freeSeats', 'comment']
 const focusTarget: Record<string, string> = { order: 'departure-time' }
@@ -32,7 +34,7 @@ const ends = ['arrival', 'departure'] as const
 type Car = (typeof carChoices)[number]
 type End = (typeof ends)[number]
 
-export type SaveResult = { status: 'saved'; values: ResponseValues } | { status: 'invalid'; errors: ServerFieldError[] } | { status: 'failed' }
+export type SaveResult = { status: 'saved'; values: ResponseValues } | { status: 'invalid'; errors: ServerFieldError[] } | { status: 'failed'; failure: Message }
 
 type ServerRefusal = { values: ResponseValues; errors: ServerFieldError[] }
 
@@ -80,51 +82,6 @@ function defaultMoments(firstDay: string, lastDay: string, oneDay: boolean, time
   return {
     arrival: { day: firstDay, time: oneDay ? '10:00' : '18:00' },
     departure: { day: lastDay, time: oneDay ? '18:00' : '15:00' },
-  }
-}
-
-function requiredMessage(field: string): string {
-  switch (field) {
-    case 'bedCount':
-      return 'response-error-bed-count'
-    case 'car':
-      return 'response-error-car'
-    case 'freeSeats':
-      return 'response-error-free-seats'
-    default:
-      return 'response-error-beds'
-  }
-}
-
-function orderMessage(oneDay: boolean): string {
-  return oneDay ? 'response-error-departure-before-arrival-one-day' : 'response-error-departure-before-arrival'
-}
-
-function message(translate: Translate, error: ServerFieldError, oneDay: boolean): string {
-  if (error.field === 'freeSeats' && error.code === 'invalid') return translate('response-error-free-seats')
-  switch (error.code) {
-    case 'required':
-      return translate(requiredMessage(error.field))
-    case 'tooLarge':
-      return translate('response-error-bed-count-too-large')
-    case 'tooLong':
-      return translate('response-error-comment-too-long')
-    case 'beforeArrival':
-      return translate(orderMessage(oneDay))
-    case 'invalid':
-      return translate(error.field === 'comment' ? 'error-invalid' : 'response-error-time')
-    case 'begun':
-      return translate('response-error-begun')
-    case 'deadlinePassed':
-      return translate('response-error-deadline-passed')
-    case 'ended':
-      return translate('invitation-state-ended')
-    case 'cancelled':
-      return translate('invitation-state-cancelled')
-    case 'takenOut':
-      return translate('invitation-closed-taken-out-title')
-    default:
-      return translate('error-unexpected')
   }
 }
 
@@ -181,6 +138,7 @@ export function ResponseForm({
   const { locale } = useLocale()
   const days = dayCount(firstDay, lastDay)
   const oneDay = days === 1
+  const texts = responseTexts(oneDay)
   const fallback = defaultMoments(firstDay, lastDay, oneDay, times)
   const [status, setStatus] = useState<Status | ''>(declineOnly ? '' : (initial?.status ?? ''))
   const [stored] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
@@ -198,7 +156,7 @@ export function ResponseForm({
   }
   const stated: Record<End, Moment | null> = { arrival: current('arrival'), departure: current('departure') }
   const partial = chosenPartial ?? (stated.arrival !== null || stated.departure !== null)
-  const [moved, setMoved] = useState('')
+  const [movedDay, setMovedDay] = useState('')
   const [beds, setBeds] = useState<Beds | ''>(initial?.beds ?? '')
   const [bedCount, setBedCount] = useState(initial?.bedCount ? String(initial.bedCount) : '')
   const [car, setCar] = useState<Car | ''>(carChoice(initial?.car))
@@ -206,7 +164,7 @@ export function ResponseForm({
   const [comment, setComment] = useState(initial?.comment ?? '')
   const [checked, setChecked] = useState<string[]>([])
   const [refusal, setRefusal] = useState<ServerRefusal>()
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<Message>()
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const focusAfterSave = useFocusAfterSave(busy)
@@ -244,48 +202,51 @@ export function ResponseForm({
 
   function choosePartial(value: string) {
     setChosenPartial(value === 'partial')
-    setMoved('')
+    setMovedDay('')
   }
 
-  function outsideMessage() {
+  function outsideMessage(): Message {
     const dayAndMonth = { day: 'numeric', month: 'long' } as const
-    return translate('response-error-day-outside', {
-      span: firstDay.slice(0, 7) === lastDay.slice(0, 7) ? 'sameMonth' : 'other',
-      firstNumber: formatDay(firstDay, locale, { day: 'numeric' }),
-      firstDay: formatDay(firstDay, locale, dayAndMonth),
-      lastDay: formatDay(lastDay, locale, dayAndMonth),
-    })
+    return {
+      id: 'response-error-day-outside',
+      args: {
+        span: firstDay.slice(0, 7) === lastDay.slice(0, 7) ? 'sameMonth' : 'other',
+        firstNumber: formatDay(firstDay, locale, { day: 'numeric' }),
+        firstDay: formatDay(firstDay, locale, dayAndMonth),
+        lastDay: formatDay(lastDay, locale, dayAndMonth),
+      },
+    }
   }
 
   function change(end: End, next: Moment) {
     const leave = shown('departure')
     if (end === 'arrival' && next.day && !outside(next.day) && leave.day && leave.day < next.day) {
       setEntered({ arrival: next, departure: { ...leave, day: next.day } })
-      setMoved(translate('response-departure-moved', { day: formatDay(next.day, locale, { weekday: 'short', day: 'numeric', month: 'long' }) }))
+      setMovedDay(next.day)
       return
     }
     setEntered({ ...entered, [end]: next })
-    setMoved('')
+    setMovedDay('')
   }
 
-  function incomplete(): Record<string, string> {
-    const found: Record<string, string> = {}
+  function incomplete(): Record<string, Message> {
+    const found: Record<string, Message> = {}
     if (!coming) return found
     if (partial) {
       for (const end of ends) {
         const value = stated[end]
-        if (value && Boolean(value.day) !== Boolean(value.time)) found[end] = translate(oneDay ? 'response-error-time-required' : 'response-error-day-and-time')
+        if (value && Boolean(value.day) !== Boolean(value.time)) found[end] = { id: oneDay ? 'response-error-time-required' : 'response-error-day-and-time' }
         else if (value && outside(value.day)) found[end] = outsideMessage()
-        else if (value && !liesOnAStep(value)) found[end] = translate('response-error-time')
+        else if (value && !liesOnAStep(value)) found[end] = { id: 'response-error-time' }
       }
-      if (wrongOrder) found.order = translate(orderMessage(oneDay))
+      if (wrongOrder) found.order = { id: orderText(oneDay) }
     }
-    if (beds === '') found.beds = translate('response-error-beds')
+    if (beds === '') found.beds = { id: 'response-error-beds' }
     if ((beds === 'need' || beds === 'offer') && !/^[1-9]\d*$/.test(bedCount.trim())) {
-      found.bedCount = translate('response-error-bed-count')
+      found.bedCount = { id: 'response-error-bed-count' }
     }
-    if (car === '') found.car = translate('response-error-car')
-    if (car === 'yes' && !/^\d+$/.test(freeSeats.trim())) found.freeSeats = translate('response-error-free-seats')
+    if (car === '') found.car = { id: 'response-error-car' }
+    if (car === 'yes' && !/^\d+$/.test(freeSeats.trim())) found.freeSeats = { id: 'response-error-free-seats' }
     return found
   }
 
@@ -306,14 +267,14 @@ export function ResponseForm({
     }
   }
 
-  function refusedByClient(): Record<string, string> {
+  function refusedByClient(): Record<string, Message> {
     if (status === '') return {}
     const refusals = refusalsOf(AnswerBody, answers(status), { bedCount: 'tooLarge' })
     return { ...textsOf(refusals), ...incomplete() }
   }
 
-  function textsOf(refusals: ServerFieldError[]): Record<string, string> {
-    return Object.fromEntries(refusals.map((refused) => [formFields.includes(refused.field) ? refused.field : 'form', message(translate, refused, oneDay)]))
+  function textsOf(refusals: ServerFieldError[]): Record<string, Message> {
+    return Object.fromEntries(refusals.map((refused) => [formFields.includes(refused.field) ? refused.field : 'form', messageOfRefusal(refused, texts)]))
   }
 
   function askedFields(): string[] {
@@ -322,10 +283,10 @@ export function ResponseForm({
     return ['beds', 'car', 'comment', ...(partial ? ['arrival', 'departure', 'order'] : []), ...counts]
   }
 
-  function currentErrors(): Record<string, string> {
+  function currentErrors(): Record<string, Message> {
     const now = status === '' ? undefined : answers(status)
     const standing = refusal?.errors.filter(({ field }) => !now || !(field in now) || now[field as keyof ResponseValues] === refusal.values[field as keyof ResponseValues])
-    return { ...(failed && { form: translate('error-unexpected') }), ...textsOf(standing ?? []), ...Object.fromEntries(Object.entries(refusedByClient()).filter(([field]) => checked.includes(field))) }
+    return { ...(failure && { form: failure }), ...textsOf(standing ?? []), ...Object.fromEntries(Object.entries(refusedByClient()).filter(([field]) => checked.includes(field))) }
   }
 
   const errors = currentErrors()
@@ -334,7 +295,7 @@ export function ResponseForm({
     event.preventDefault()
     focusAfterSave.press(`${id}-save`)
     setSaved(false)
-    setFailed(false)
+    setFailure(undefined)
     if (status === '') return
     const found = refusedByClient()
     if (Object.keys(found).length > 0) {
@@ -345,23 +306,24 @@ export function ResponseForm({
     setRefusal(undefined)
     setBusy(true)
     const values = answers(status)
-    const result = await orFallback(() => onSave(values), { status: 'failed' })
+    const result = await orFallback<SaveResult>(() => onSave(values), { status: 'failed', failure: noAnswer })
     if (!mounted.current) return
     setBusy(false)
-    setChecked(result.status === 'invalid' ? askedFields() : [])
+    const refused = result.status === 'invalid' && result.errors.length > 0
+    setChecked(refused ? askedFields() : [])
     if (result.status === 'saved') {
       if (onSaved) onSaved(result.values)
       else setSaved(true)
-    } else if (result.status === 'invalid') {
+    } else if (result.status === 'invalid' && refused) {
       setRefusal({ values, errors: result.errors })
       focusFirst(textsOf(result.errors))
     } else {
-      setFailed(true)
+      setFailure(result.status === 'failed' ? result.failure : messageOfAnswer({ status: 422 }, texts))
       focusAfterSave.focusPressed()
     }
   }
 
-  function focusFirst(found: Record<string, string>) {
+  function focusFirst(found: Record<string, Message>) {
     const first = formFields.find((field) => found[field])
     if (!first) {
       focusAfterSave.focusPressed()
@@ -373,8 +335,8 @@ export function ResponseForm({
     focusAfterSave.focus(`${id}-${focusTarget[first] ?? (timeOnly ? `${first}-time` : first)}`)
   }
 
-  function fieldError(field: string, text: string | undefined) {
-    return <FieldError id={`${id}-${field}-error`} errors={text ? [{ message: text }] : []} />
+  function fieldError(field: string, message: Message | undefined) {
+    return <FieldError id={`${id}-${field}-error`} errors={message ? [{ message: translate(message.id, message.args) }] : []} />
   }
 
   function error(field: string) {
@@ -435,7 +397,7 @@ export function ResponseForm({
           </Field>
         </div>
         {error(end)}
-        {end === 'departure' && fieldError('order', wrongOrder ? translate(orderMessage(oneDay)) : undefined)}
+        {end === 'departure' && fieldError('order', wrongOrder ? { id: orderText(oneDay) } : undefined)}
       </FieldSet>
     )
   }
@@ -534,7 +496,7 @@ export function ResponseForm({
               </>
             )}
             <p role="status" className="sr-only">
-              {moved}
+              {movedDay && translate('response-departure-moved', { day: formatDay(movedDay, locale, { weekday: 'short', day: 'numeric', month: 'long' }) })}
             </p>
           </FieldSet>
         )}
@@ -646,7 +608,7 @@ export function ResponseForm({
             </div>
           </>
         )}
-        <div role="alert">{errors.form && <Alert variant="error">{errors.form}</Alert>}</div>
+        <div role="alert">{errors.form && <Alert variant="error">{translate(errors.form.id, errors.form.args)}</Alert>}</div>
       </FieldGroup>
       </fieldset>
     </form>

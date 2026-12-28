@@ -2,10 +2,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { BaseSyntheticEvent, ReactElement } from 'react'
 import { useId, useState } from 'react'
-import { useForm, type FieldErrors } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { changeProject, createProject, getGetProjectQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
 import { CreateProjectBody } from '@/api/generated/api.zod'
-import type { Project, ProjectChange, FieldError as ServerFieldError } from '@/api/generated/model'
+import type { Project, ProjectChange } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -13,10 +13,10 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import type { Translate } from '@/l10n/translate'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { statusOf } from '@/lib/dataOf'
 import { trimmed } from '@/lib/invisibleCharacter'
+import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
 import { DeleteProject } from './DeleteProject'
@@ -30,35 +30,25 @@ function namesProjects({ queryKey }: { queryKey: readonly unknown[] }) {
   return [getListProjectsQueryKey()[0], getListGatheringsQueryKey()[0]].some((prefix) => String(queryKey[0]).startsWith(prefix))
 }
 
-function errorMessage(translate: Translate, error: ServerFieldError, values: Values): string {
-  switch (error.code) {
-    case 'required':
-      return translate('error-field-required')
-    case 'tooLong':
-      return error.field === 'description'
-        ? translate('error-project-description-too-long', { count: String(Array.from(trimmed(values.description)).length) })
-        : translate('error-field-too-long')
-    case 'taken':
-      return translate('error-project-taken', { conflict: error.conflict ?? '' })
-    case 'invalid':
-      return translate('error-invalid')
-    default:
-      return translate('error-unexpected')
-  }
-}
+const saveTexts = { ...formTexts, 'name.taken': 'error-project-taken' }
 
 export function ProjectForm({ project }: { project?: Project }) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [refusal, setRefusal] = useState('')
+  const [refusal, setRefusal] = useState<Message>()
   const form = useForm<Values>({
     defaultValues: { name: project?.name ?? '', description: project?.description ?? '' },
-    resolver: schemaResolver(CreateProjectBody, (error, values) => errorMessage(translate, error, values)),
+    resolver: schemaResolver(CreateProjectBody),
     shouldFocusError: false,
   })
   const { errors, isSubmitting } = form.formState
+  const description = useWatch({ control: form.control, name: 'description' })
+  const texts = {
+    ...saveTexts,
+    'description.tooLong': { id: 'error-project-description-too-long', args: { count: String(Array.from(trimmed(description)).length) } },
+  }
   const focusAfterSave = useFocusAfterSave(isSubmitting)
 
   function submit(event: BaseSyntheticEvent) {
@@ -67,22 +57,22 @@ export function ProjectForm({ project }: { project?: Project }) {
   }
 
   function focusFirstRefused(refused: FieldErrors<Values>) {
-    setRefusal('')
+    setRefusal(undefined)
     const first = fields.find((field) => refused[field])
     if (first) focusAfterSave.focus(`${id}-${first}`)
   }
 
   async function saveOrRefuse(values: Values) {
-    if (!(await finished(() => save(values)))) refuseUnexpectedly()
+    if (!(await finished(() => save(values)))) refuse(noAnswer)
   }
 
-  function refuseUnexpectedly() {
-    setRefusal(translate('error-unexpected'))
+  function refuse(reason: Message) {
+    setRefusal(reason)
     focusAfterSave.focusPressed()
   }
 
   async function save(values: Values) {
-    setRefusal('')
+    setRefusal(undefined)
     const change: ProjectChange = { name: values.name, description: values.description }
     const result = project ? await changeProject(project.id, change) : await createProject(change)
     if (result.status === 200 || result.status === 201) {
@@ -92,15 +82,15 @@ export function ProjectForm({ project }: { project?: Project }) {
     if (result.status === 422) {
       for (const error of result.data.errors) {
         const field = fields.find((candidate) => candidate === error.field)
-        if (field) form.setError(field, { type: 'server', message: errorMessage(translate, error, values) })
+        if (field) form.setError(field, errorOfRefusal(error))
       }
       const first = fields.find((field) => result.data.errors.some((error) => error.field === field))
       if (first) return focusAfterSave.focus(`${id}-${first}`)
-      return refuseUnexpectedly()
+      return refuse(messageOfAnswer(result, saveTexts))
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
     if (project && statusOf(result) === 404) return gone(project)
-    return refuseUnexpectedly()
+    return refuse(messageOfAnswer(result, saveTexts))
   }
 
   /** Drops a deleted project and refetches the lists and gatherings that still name it. */
@@ -120,12 +110,12 @@ export function ProjectForm({ project }: { project?: Project }) {
   }
 
   function labelled(name: (typeof fields)[number], label: string, input: ReactElement) {
-    const error = errors[name]
+    const message = messageOfError(name, errors[name], texts)
     return (
-      <Field data-invalid={error ? true : undefined}>
+      <Field data-invalid={message ? true : undefined}>
         <FieldLabel htmlFor={`${id}-${name}`}>{label}</FieldLabel>
         {input}
-        <FieldError id={`${id}-${name}-error`} errors={error ? [{ message: error.message }] : []} />
+        <FieldError id={`${id}-${name}-error`} errors={message ? [{ message: translate(message.id, message.args) }] : []} />
       </Field>
     )
   }
@@ -147,7 +137,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           <fieldset disabled={isSubmitting} className="contents">
             <FieldGroup>
               <div role="alert" className="empty:hidden">
-                {refusal && <Alert variant="error">{refusal}</Alert>}
+                {refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}
               </div>
               {labelled('name', translate('section-name'), <Input autoComplete="off" aria-required="true" {...inputProps('name')} />)}
               {labelled('description', translate('gathering-description'), <Textarea rows={6} {...inputProps('description')} />)}

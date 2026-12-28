@@ -21,18 +21,18 @@ type Props = {
 
 export function TimeZoneChoice({ id, instanceTimeZone, otherZones, onOtherZones, start, end, onChange }: Props) {
   const translate = useTranslate()
-  const [moved, setMoved] = useState('')
+  const [movedZone, setMovedZone] = useState('')
 
   const usedTimeZones = [start.value, end.value, start.stored, end.stored].filter((timeZone) => timeZone !== undefined)
 
   function chooseStart(timeZone: string) {
     const follows = start.value === end.value
-    setMoved(follows ? translate('gathering-end-time-zone-moved', { zone: cityOf(timeZone, translate) }) : '')
+    setMovedZone(follows ? timeZone : '')
     onChange(follows ? { startZone: timeZone, endZone: timeZone } : { startZone: timeZone })
   }
 
   function chooseEnd(timeZone: string) {
-    setMoved('')
+    setMovedZone('')
     onChange({ endZone: timeZone })
   }
 
@@ -78,7 +78,7 @@ export function TimeZoneChoice({ id, instanceTimeZone, otherZones, onOtherZones,
         </div>
       )}
       <p role="status" className="sr-only">
-        {moved}
+        {movedZone && translate('gathering-end-time-zone-moved', { zone: cityOf(movedZone, translate) })}
       </p>
     </>
   )

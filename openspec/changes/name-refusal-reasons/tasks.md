@@ -2,8 +2,8 @@
 
 ## 1. Answer of the API, together with the forms
 
-- [ ] 1.1 Add a layer around the API that replaces the plain text body of an answer with a status from 400 to 499 by an empty list of errors and keeps the status. Remove the two notes on a plain text answer from the OpenAPI descriptions of a gathering and generate the document and the client again. Verify with integration tests of the server for the scenarios of the delta of `service-operation` and that the check of the generated code passes.
-- [ ] 1.2 Describe this answer in the section "Validation and error handling" of `docs/arc42/08-cross-cutting-concepts.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 1.1 Add a layer around the API that replaces the plain text body of an answer with a status from 400 to 499 by an empty list of errors and keeps the status. Remove the two notes on a plain text answer from the OpenAPI descriptions of a gathering and generate the document and the client again. Verify with integration tests of the server for the scenarios of the delta of `service-operation` and that the check of the generated code passes.
+- [x] 1.2 Describe this answer in the section "Validation and error handling" of `docs/arc42/08-cross-cutting-concepts.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
 
 ## 2. Reason to message
 
@@ -24,21 +24,21 @@
 
 ## 4. Forms
 
-- [ ] 4.1 Let `schemaResolver` return the code as the message without a describing function, and add the shared step that stores a refusal of the server with its conflict and reads it back while rendering. Verify with the changed unit tests of `schemaCheck.ts`.
-- [ ] 4.2 Move the forms of a project and of a section to it and replace their mappers by tables. Watch the description of a project, so that its count follows the value. Verify with tests for a taken name, a deleted section, an empty list of errors, and a count that changes from 2010 to 2009 when the organizer deletes one character.
-- [ ] 4.3 Move the form of a member and `NewLinksQuestion` to it and give the language a place for its error. Verify with tests for the scenario of the delta of `member-roster`, a deleted member, an empty list of errors, and that the message of the server at the role stays when the organizer changes the active member.
-- [ ] 4.4 Move the form of a gathering and `JoinCheckStep` to it, with the names of deleted projects stored at the refusal and a table that also holds the codes of the form for its times, and put the focus on the pressed button when no field explains the refusal. Verify with tests for a time zone that the server refuses, an end that is not after the start in two time zones, an ended gathering, a deleted gathering, two deleted projects in one refusal, an empty list of errors, a failure after the server took the save from the step, and that the other tests of the step "Check the change" pass.
-- [ ] 4.5 Move the settings and their question to it. Verify with tests for a locked value, a changed period and an empty list of errors.
-- [ ] 4.6 Move the response form to it and let a failed save carry a message, on the page of a personal link, on a card of a project and on the page of an invitation. Give an asked member on a card its own text for a passed deadline. Verify with integration tests for the added requirements "Response through a link that no longer opens the gathering" and "Late response of an asked member on a card" of the delta of `responses` and an empty list of errors.
-- [ ] 4.7 Change the text of `error-unexpected`, let `noAnswer` in `lib/refusal.ts` and the page for an error of a route use it and remove `error-page-text`. Change every remaining test in `client/src/` and `client/e2e/` that quotes the old sentence. Verify that a search for "went wrong" and "schiefgegangen" in `client/` and `server/locales/` finds nothing and that the changed tests pass.
+- [x] 4.1 Let `schemaResolver` return the code as the message without a describing function, and add the shared step that stores a refusal of the server with its conflict and reads it back while rendering. Verify with the changed unit tests of `schemaCheck.ts`.
+- [x] 4.2 Move the forms of a project and of a section to it and replace their mappers by tables. Watch the description of a project, so that its count follows the value. Verify with tests for a taken name, a deleted section, an empty list of errors, and a count that changes from 2010 to 2009 when the organizer deletes one character.
+- [x] 4.3 Move the form of a member and `NewLinksQuestion` to it and give the language a place for its error. Verify with tests for the scenario of the delta of `member-roster`, a deleted member, an empty list of errors, and that the message of the server at the role stays when the organizer changes the active member.
+- [x] 4.4 Move the form of a gathering and `JoinCheckStep` to it, with the names of deleted projects stored at the refusal and a table that also holds the codes of the form for its times, and put the focus on the pressed button when no field explains the refusal. Verify with tests for a time zone that the server refuses, an end that is not after the start in two time zones, an ended gathering, a deleted gathering, two deleted projects in one refusal, an empty list of errors, a failure after the server took the save from the step, and that the other tests of the step "Check the change" pass.
+- [x] 4.5 Move the settings and their question to it. Verify with tests for a locked value, a changed period and an empty list of errors.
+- [x] 4.6 Move the response form to it and let a failed save carry a message, on the page of a personal link, on a card of a project and on the page of an invitation. Give an asked member on a card its own text for a passed deadline. Verify with integration tests for the added requirements "Response through a link that no longer opens the gathering" and "Late response of an asked member on a card" of the delta of `responses` and an empty list of errors.
+- [x] 4.7 Change the text of `error-unexpected`, let `noAnswer` in `lib/refusal.ts` and the page for an error of a route use it and remove `error-page-text`. Change every remaining test in `client/src/` and `client/e2e/` that quotes the old sentence. Verify that a search for "went wrong" and "schiefgegangen" in `client/` and `server/locales/` finds nothing and that the changed tests pass.
 
 ## 5. Switch of the language
 
-- [ ] 5.1 Keep a message in place of translated text in every component that `design.md` names under "A message is an id with its arguments". Verify with integration tests for the scenarios of "Shown message after a switch of the language", at least one for each component that #647 names.
+- [x] 5.1 Keep a message in place of translated text in every component that `design.md` names under "A message is an id with its arguments". Verify with integration tests for the scenarios of "Shown message after a switch of the language", at least one for each component that #647 names.
 
 ## 6. Whole change
 
-- [ ] 6.1 Run `openspec validate name-refusal-reasons --strict` and `python3 dev/markdown_links.py`. Verify that the first reports the change as valid and the second prints nothing.
+- [x] 6.1 Run `openspec validate name-refusal-reasons --strict` and `python3 dev/markdown_links.py`. Verify that the first reports the change as valid and the second prints nothing.
 - [ ] 6.2 Let CI run every check on each of the three pull requests. Verify that it passes.
 
 ## Workflow follow-up

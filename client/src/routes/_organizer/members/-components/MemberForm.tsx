@@ -12,19 +12,29 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import { useTranslate } from '@/l10n/translate'
+import type { Outcome } from '@/hooks/useSubmission'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
 import { DeleteMember } from './DeleteMember'
 import { ExportMember } from './ExportMember'
-import { memberErrorMessage } from './memberErrorMessage'
 import { memberSchema, type MemberValues } from './memberSchema'
+import { memberTexts } from './memberTexts'
 import { NewLinksQuestion } from './NewLinksQuestion'
 
 const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organizer', 'sectionId'] as const
 
 type MemberFormProps = { member?: Member; organizer?: boolean; onDeleteQuestionChange?: (open: boolean) => void }
+
+function isField(name: string): name is (typeof fields)[number] {
+  return (fields as readonly string[]).includes(name)
+}
+
+function namesField(errors: ServerFieldError[]) {
+  return errors.some(({ field }) => isField(field))
+}
 
 function changesWithMember({ queryKey }: Query) {
   return /^\/api\/(organizers|projects|gatherings)(\/|$)/.test(String(queryKey[0]))
@@ -35,7 +45,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [refusal, setRefusal] = useState('')
+  const [refusal, setRefusal] = useState<Message>()
   const [shownRole] = useState(organizer)
   const [question, setQuestion] = useState<{ count: number; values: MemberValues }>()
   const [asking, setAsking] = useState(false)
@@ -43,7 +53,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const sections = dataOf(useListSections().data) ?? []
   const form = useForm<MemberValues>({
     defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
-    resolver: schemaResolver(memberSchema, (error) => memberErrorMessage(translate, error)),
+    resolver: schemaResolver(memberSchema),
     shouldFocusError: false,
   })
   const { errors, isSubmitting } = form.formState
@@ -58,9 +68,8 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   function report(serverErrors: ServerFieldError[]) {
     if (serverErrors.some((error) => error.field === 'sectionId')) form.setValue('sectionId', null)
     for (const error of serverErrors) {
-      const field = (fields as readonly string[]).includes(error.field) ? (error.field as FieldPath<MemberValues>) : null
-      if (field) form.setError(field, { type: 'server', message: memberErrorMessage(translate, error) })
-      else setRefusal(memberErrorMessage(translate, error))
+      if (isField(error.field)) form.setError(error.field, errorOfRefusal(error))
+      else setRefusal(messageOfRefusal(error, memberTexts))
     }
     if (serverErrors.some((error) => error.field === 'sectionId'))
       void queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
@@ -71,9 +80,9 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     else focusAfterSave.focusPressed()
   }
 
-  function refuseUnexpectedly() {
+  function refuse(reason: Message) {
     setAsking(false)
-    setRefusal(translate('error-unexpected'))
+    setRefusal(reason)
     focusAfterSave.focusPressed()
   }
 
@@ -88,19 +97,19 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
     const result = await (chosen ? grantRole(memberId) : revokeRole(memberId))
     if (result.status === 204) return done()
-    if (result.status === 422) return report(result.data.errors)
+    if (result.status === 422 && namesField(result.data.errors)) return report(result.data.errors)
     if (result.status === 401) return navigate({ to: '/sign-in' })
-    return refuseUnexpectedly()
+    return refuse(messageOfAnswer(result, memberTexts))
   }
 
-  async function store(values: MemberValues, newLinks?: boolean) {
+  async function store(values: MemberValues, newLinks?: boolean): Promise<Outcome> {
     const { organizer: chosen, ...change } = values
     const result = member ? await changeMember(member.id, { ...change, newLinks }) : await addMember(change)
     if (result.status === 409) ask({ count: result.data.count, values })
-    else if (result.status === 422) report(result.data.errors)
+    else if (result.status === 422 && namesField(result.data.errors)) report(result.data.errors)
     else if (result.status === 401) await navigate({ to: '/sign-in' })
-    else if (result.status !== 200 && result.status !== 201) return false
-    else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) refuseUnexpectedly()
+    else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
+    else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) refuse(noAnswer)
     return true
   }
 
@@ -110,18 +119,19 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   }
 
   function focusFirstRefused(refused: FieldErrors<MemberValues>) {
-    setRefusal('')
+    setRefusal(undefined)
     const first = fields.find((field) => refused[field])
     if (first) focusAfterSave.focus(`${id}-${first}`)
   }
 
   async function saveOrRefuse(values: MemberValues) {
-    if (!(await finished(() => save(values)))) refuseUnexpectedly()
+    if (!(await finished(() => save(values)))) refuse(noAnswer)
   }
 
   async function save(values: MemberValues) {
-    setRefusal('')
-    if (!(await store(values))) refuseUnexpectedly()
+    setRefusal(undefined)
+    const outcome = await store(values)
+    if (outcome !== true) refuse(outcome)
   }
 
   function described(field: FieldPath<MemberValues>) {
@@ -151,8 +161,8 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   }
 
   function errorOf(field: FieldPath<MemberValues>) {
-    const error = errors[field]
-    return <FieldError id={`${id}-${field}-error`} errors={error ? [{ message: error.message }] : []} />
+    const message = messageOfError(field, errors[field], memberTexts)
+    return <FieldError id={`${id}-${field}-error`} errors={message ? [{ message: translate(message.id, message.args) }] : []} />
   }
 
   return (
@@ -178,7 +188,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                 <Input id={`${id}-mail`} type="email" autoComplete="off" aria-required="true" {...described('mail')} {...form.register('mail')} />
                 {errorOf('mail')}
               </Field>
-              <Field>
+              <Field data-invalid={errors.language ? true : undefined}>
                 <FieldLabel htmlFor={`${id}-language`}>{translate('member-language')}</FieldLabel>
                 <Controller
                   control={form.control}
@@ -194,9 +204,11 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                         { value: 'de', label: translate('language-name-de'), lang: 'de' },
                         { value: 'en', label: translate('language-name-en'), lang: 'en' },
                       ]}
+                      {...described('language')}
                     />
                   )}
                 />
+                {errorOf('language')}
               </Field>
               {(sections.length > 0 || errors.sectionId) && (
                 <Field data-invalid={errors.sectionId ? true : undefined}>
@@ -249,7 +261,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                   {translate('member-cancel')}
                 </Button>
               </div>
-              <div role="alert">{refusal && <Alert variant="error">{refusal}</Alert>}</div>
+              <div role="alert">{refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}</div>
             </FieldGroup>
           </fieldset>
         </form>

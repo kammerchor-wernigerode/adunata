@@ -276,7 +276,7 @@ describe('history after deleting a gathering', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/projects/7')
     expect(requested).toEqual([])
-    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 })
 

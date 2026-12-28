@@ -37,17 +37,14 @@ export function refusalsOf(schema: z.ZodType, values: unknown, outOfRange: Codes
   return [...refusals.values()]
 }
 
-export function schemaResolver<Values extends FieldValues>(
-  schema: z.ZodType,
-  describe: (refusal: ServerFieldError, values: Values) => string,
-): Resolver<Values> {
+export function schemaResolver<Values extends FieldValues>(schema: z.ZodType): Resolver<Values> {
   const trimming = z.preprocess(withoutOuterSpace, schema) as unknown as z.ZodType<Values, Values>
   const check = zodResolver(trimming, { error: (issue) => codeOf(issue, {}) })
   return async (values, context, options) => {
     const result = await check(values, context, options)
     const errors = Object.entries(result.errors).map(([field, error]) => {
       const { type, message } = (Array.isArray(error) ? firstRefusalOfEntries(error) : error) as FieldError
-      return [field, { type, message: describe({ field, code: message as ErrorCode }, values) }]
+      return [field, { type, message }]
     })
     return errors.length > 0 ? { values: {}, errors: Object.fromEntries(errors) as FieldErrors<Values> } : result
   }
