@@ -191,7 +191,6 @@ test('dialog dims the room of the scroll bar like the page', async ({ page }) =>
   await open(page, '/members/100')
   await page.getByRole('button', { name: 'Delete member' }).click()
   await expect(page.getByRole('alertdialog')).toBeVisible()
-  await page.locator('[data-slot=alert-dialog-overlay]').evaluate((overlay) => Promise.all(overlay.getAnimations().map((animation) => animation.finished)))
   const [room, beside] = [await colourAt(page, 1278, 200), await colourAt(page, 1200, 200)]
   room.forEach((channel, index) => near(channel, beside[index]!, 'colour of the room'))
 })
