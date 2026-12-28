@@ -39,7 +39,7 @@
 ## 6. Whole change
 
 - [x] 6.1 Run `openspec validate name-refusal-reasons --strict` and `python3 dev/markdown_links.py`. Verify that the first reports the change as valid and the second prints nothing.
-- [ ] 6.2 Let CI run every check on each of the three pull requests. Verify that it passes.
+- [x] 6.2 Let CI run every check on each of the three pull requests. Verify that it passes.
 
 ## Workflow follow-up
 
