@@ -17,7 +17,7 @@ pub enum ExportedMailState {
 #[serde(rename_all = "camelCase")]
 pub struct ExportedMail {
     state: ExportedMailState,
-    /// What the mail is about, `invitation/<id>` or `project/<id>`, `sign-in/<id>` with the id of the member for a sign-in mail, or null for a mail that belongs to none of them, such as some cancellation mails.
+    /// What the mail is about, `invitation/<id>` or `project/<id>`, `sign-in/<id>` with the id of the member for a sign-in mail, or null for a mail that belongs to none of them, such as some cancellation mails and sign-in mails that an earlier release queued.
     about: Option<String>,
     #[serde(with = "rfc3339")]
     queued_at: OffsetDateTime,
