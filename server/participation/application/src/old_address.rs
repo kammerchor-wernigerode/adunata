@@ -1,9 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-use participation_domain::{
-    GatheringId, Invitation, LineUp, MailState, MemberId, ProjectLinksSent,
-};
+use participation_domain::{GatheringId, Invitation, LineUp, MemberId, ProjectLinksSent};
 use time::{Date, OffsetDateTime};
 use use_case::Failure;
 
@@ -25,15 +23,8 @@ impl Error for ProjectOpenedMeanwhile {}
 
 struct ProjectLinks {
     line_up: LineUp,
-    newest_mail: Option<MailState>,
     sent: ProjectLinksSent,
     past: bool,
-}
-
-impl ProjectLinks {
-    fn needs_new_link(&self) -> bool {
-        self.sent.own || (self.sent.old > 0 && self.newest_mail.is_none())
-    }
 }
 
 struct LinksSent {
@@ -103,7 +94,7 @@ async fn send_new_links<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         let _skipped_without_open_gathering =
             resend(store, suppliers, instance, connection, id).await?;
     }
-    for links in sent.projects.iter().filter(|links| links.needs_new_link()) {
+    for links in &sent.projects {
         let project = links.line_up.project();
         let _skipped_without_open_gathering = if links.line_up.asks(member) {
             ask(store, suppliers, instance, connection, project, &[member]).await?
@@ -179,7 +170,6 @@ async fn hold_links_sent<C: Send, S: Store<C>, P: Suppliers<C>>(
                 let newest_mail =
                     newest_about(MailSubject::Project(line_up.project())).map(|mail| mail.state);
                 ProjectLinks {
-                    newest_mail,
                     sent: line_up.links_that_went_out(member, newest_mail),
                     past: projects
                         .iter()
@@ -199,7 +189,9 @@ fn cancelled_at(gatherings: &[PlannedGathering], id: GatheringId) -> Option<Offs
 
 #[cfg(test)]
 mod tests {
-    use participation_domain::{InvitationId, LinkStatus, Phase, ProjectId, SecretHash, TakenOut};
+    use participation_domain::{
+        InvitationId, LinkStatus, MailState, Phase, ProjectId, SecretHash, TakenOut,
+    };
     use use_case::testing::{Journal, run};
 
     use super::*;
@@ -426,7 +418,7 @@ mod tests {
     }
 
     #[test]
-    fn an_old_link_stops_and_brings_a_new_mail_only_when_none_waits() {
+    fn an_old_link_brings_a_new_mail_even_when_an_outdated_one_waits() {
         let joined = || {
             Ports::with_members(&[4])
                 .with_gathering(gathering(1, &[7]))
@@ -434,13 +426,13 @@ mod tests {
                 .with_asked_through_join(7, 4, 1)
         };
         let waiting = joined().with_mail(project(7), 4, MailState::Waiting);
-        for (ports, sends) in [(joined(), true), (waiting, false)] {
+        for ports in [joined(), waiting] {
             assert_eq!(count(&ports), 1);
             stop(&ports, true);
             let old = SecretHash(b"old".to_vec());
             assert_eq!(ports.line_up(7).opened_by(&old, false), None);
             assert!(project_works(&ports, 7));
-            assert_eq!(sends_mail(&ports), sends);
+            assert!(sends_mail(&ports));
         }
     }
 }

@@ -610,6 +610,33 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_new_link_replaces_a_waiting_mail_from_before_the_asking_stopped() {
+        let instance = instance().await;
+        let mia = instance.member("Mia").await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let old = instance.mailed_invitation(advent, mia).await;
+        let invited = instance.invite(project, &[mia]).await;
+        assert_eq!(invited.status, StatusCode::CREATED, "{}", invited.text);
+        let outdated = instance.only_waiting_mail().await.secret("project");
+        let path = format!("/api/projects/{project}/asked/{mia}");
+        let stopped = instance.as_organizer("DELETE", &path, &Value::Null).await;
+        assert_eq!(stopped.status, StatusCode::NO_CONTENT, "{}", stopped.text);
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert!(instance.opens_project(&old).await);
+        assert!(!instance.opens_project(&outdated).await);
+
+        instance.assert_asks(mia, 1).await;
+        instance.change_address(mia, true).await;
+        assert!(!instance.opens_project(&old).await);
+        let mail = instance.only_waiting_mail().await;
+        assert_eq!(mail.recipient, NEW_ADDRESS);
+        assert!(instance.opens_project(&mail.secret("project")).await);
+    }
+
+    #[tokio::test]
     async fn a_join_during_the_change_leaves_no_old_link_behind() {
         let instance = instance().await;
         let clara = instance.member("Clara").await;
