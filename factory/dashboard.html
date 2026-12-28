@@ -82,9 +82,13 @@
   .act.first { background: var(--ink); border-color: var(--ink); color: var(--sheet); font-weight: 600; }
   .act.first:hover { background: color-mix(in srgb, var(--ink) 86%, var(--sheet)); }
 
-  .running .job { grid-template-columns: var(--stub) minmax(0, 1fr) minmax(0, max-content); padding: 10px 0; border-top: 1px solid var(--line); }
-  .running .num { color: var(--run); }
-  .running .now { margin-top: 2px; max-width: 74ch; }
+  .open .job { --state: var(--soft); grid-template-columns: var(--stub) minmax(0, 1fr) minmax(0, max-content); padding: 10px 0; border-top: 1px solid var(--line); }
+  .open .working { --state: var(--run); }
+  .open .github { --state: var(--ink); }
+  .open :is(.num, .now > strong) { color: var(--state); }
+  .open .now { margin-top: 2px; max-width: 74ch; }
+  .open .empty { display: flex; align-items: center; min-height: 72px; padding: 10px 18px 10px calc(var(--stub) + var(--gap)); border: 1px dashed var(--soft); border-radius: 4px; }
+  .empty strong { display: block; }
 
   .grid { display: grid; gap: 3px; align-items: center; }
   .grid .row { font-size: 12px; line-height: 14px; color: var(--soft); padding-right: 8px; white-space: nowrap; }
@@ -99,6 +103,7 @@
   }
   .cell.live { border: 2px solid var(--run); }
   .cell.live::after { content: ""; position: absolute; inset: 2px; background: var(--run); animation: work 1.6s ease-in-out infinite alternate; }
+  .cell.pause { background: linear-gradient(90deg, transparent 15%, var(--ink) 15% 40%, transparent 40% 60%, var(--ink) 60% 85%, transparent 85%); }
   .not-updating .cell.live::after { animation: none; }
   @keyframes work { to { opacity: .15; } }
   .map .count { margin-top: 4px; font-size: 13px; color: var(--soft); }
@@ -122,11 +127,12 @@
     background: var(--sheet); color: var(--ink);
   }
   dialog::backdrop { background: rgb(8 16 18 / .55); }
-  dialog[open] { display: grid; grid-template: auto minmax(0, 1fr) / 232px minmax(0, 1fr); }
+  dialog[open] { display: grid; grid-template: auto minmax(240px, 1fr) / 232px minmax(0, 1fr); overflow-y: auto; }
   .d-head { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 20px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
   .d-head .num { font: 700 40px/1 var(--din); }
   .d-head h2 { font: 600 19px/1.35 var(--body); margin: 0; overflow-wrap: anywhere; }
   .d-head .facts { margin: 0; grid-column: 2; }
+  .d-head .conflict { display: block; }
   .d-head .next { grid-column: 2 / -1; align-items: center; }
   #d-stale { grid-column: 1 / -1; }
   #d-stale .stale { margin: 10px 0 0; }
@@ -163,14 +169,19 @@
     .act { white-space: normal; }
     .card h3 { flex-wrap: wrap; gap: 0 16px; }
     .finished li { align-items: start; }
-    .running .job { grid-template-columns: var(--stub) minmax(0, 1fr); }
-    .running .map { grid-column: 2; margin-top: 8px; justify-self: start; max-width: 100%; }
+    .open .job { grid-template-columns: var(--stub) minmax(0, 1fr); }
+    .open .map { grid-column: 2; margin-top: 8px; justify-self: start; max-width: 100%; }
     .finished li { grid-template-columns: var(--stub) minmax(0, 1fr) auto auto; }
     .finished .dim { display: none; }
     dialog[open] { grid-template: auto minmax(0, 30vh) minmax(0, 1fr) / minmax(0, 1fr); }
     .d-head .facts, .d-head .next { grid-column: 1 / -1; }
     .files { border-right: 0; border-bottom: 1px solid var(--line); }
     .doc { padding: 16px; }
+  }
+  @media (max-width: 760px), (max-height: 600px) {
+    dialog[open] { display: block; overflow-y: auto; }
+    .files, .doc { overflow: visible; }
+    .files { border-right: 0; border-bottom: 1px solid var(--line); }
   }
   @media (prefers-reduced-motion: reduce) { .cell.live::after { animation: none; } }
 
@@ -179,7 +190,8 @@
 <body>
 <div class="page">
   <header class="top">
-    <h1 id="headline" role="status"></h1>
+    <h1 id="headline" tabindex="-1"></h1>
+    <p class="spoken" role="status" id="headline-said"></p>
     <span class="also" id="also"></span>
     <span class="updated" id="updated"></span>
   </header>
@@ -187,7 +199,7 @@
   <main>
     <section id="waiting" aria-labelledby="headline"></section>
     <section id="unknown" aria-label="Jobs in an unknown stage"></section>
-    <section class="running" id="running" aria-label="Running jobs"></section>
+    <section class="open" id="open" aria-label="Open jobs"></section>
     <section class="finished" id="finished" aria-label="Finished jobs"></section>
   </main>
 </div>
@@ -230,6 +242,20 @@ function replace(el, html, afterwards = () => {}) {
   if (focused) [...el.querySelectorAll('a, button, summary')].find((e) => keyOf(e) === focused)?.focus({ preventScroll: true })
 }
 
+const titleOf = (id) => [...document.querySelectorAll('.page [data-job]')].find((b) => b.dataset.job === id)
+const focusJob = (id) => (titleOf(id) || $('headline')).focus({ preventScroll: true })
+
+function keepFocus(redraw) {
+  const focused = document.activeElement
+  const key = keyOf(focused)
+  const id = focused.closest('.job, .finished li')?.querySelector('[data-job]')?.dataset.job
+  redraw()
+  if (focused.isConnected || document.activeElement !== document.body) return
+  const same = [...document.querySelectorAll('.page :is(a, button, summary)')].find((e) => keyOf(e) === key)
+  if (same) same.focus({ preventScroll: true })
+  else focusJob(id)
+}
+
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
 function since(iso) {
@@ -244,14 +270,22 @@ const NAMES = { code: 'Code review', ui: 'UI review', ux: 'UX review', openspec:
 const names = (keys) => new Intl.ListFormat('en').format(keys.map((k) => NAMES[k] || k))
 const withVerdict = (reviews, v) => Object.keys(reviews).filter((r) => reviews[r] === v)
 
+function inFiles(paths) {
+  const [first, second] = paths.map((p) => `<code>${esc(p.split('/').pop())}</code>`)
+  if (!first) return ''
+  if (paths.length > 2) return ` in ${first} and ${paths.length - 1} more files`
+  return ` in ${first}${second ? ` and ${second}` : ''}`
+}
+
 function whyThisRound(job) {
   const last = job.rounds[job.round - 2]
   if (!last) return ''
-  if (job.feedback) return ` after ${job.feedback}`
-  if (last.gate === 'FAIL') return ' because the gate failed'
+  if (job.feedback) return ` after ${esc(job.feedback)}`
+  if (last.conflict) return `, because round ${job.round - 1} conflicts with <code>main</code>${inFiles(last.conflict)}`
+  if (last.gate === 'FAIL') return ', because the gate failed'
   const against = withVerdict(last.reviews, 'CHANGES')
-  if (against.length) return ` because the ${names(against).replace(/ review/g, '')} review asked for changes`
-  if (last.remote === 'CHANGES') return ' because CI or a review bot objected'
+  if (against.length) return `, because the ${esc(names(against).replace(/ review/g, '').replace(/Code|Security/g, (w) => w.toLowerCase()))} review asked for changes`
+  if (last.remote === 'CHANGES') return ', because CI or a review bot objected'
   return ''
 }
 
@@ -269,17 +303,34 @@ function reviewState(job) {
 }
 
 const NOW = {
-  intake: () => 'Intake reads the issue.',
-  spec: () => 'The spec writer works on the change. No build round yet.',
-  build: (j) => `The builder works on round ${j.round}${whyThisRound(j)}.${j.text_round ? ' It changes texts only.' : ''}`,
-  gate: () => 'The local checks run.',
-  review: reviewState,
-  publish: () => 'Waits for pending checks on GitHub, then pushes.',
-  remote: (j) => `Waits for CI and the review bots${j.ci_since ? ` since ${clock(j.ci_since)}` : ''}.`,
+  intake: () => 'The issue is with intake.',
+  spec: () => 'The change is with the spec writer. No build round yet.',
+  build: (j) => `Round ${j.round} is with the builder${whyThisRound(j)}.${j.text_round ? ' It changes texts only.' : ''}`,
+  gate: (j) => `Round ${j.round} is at the local checks.`,
+  review: (j) => esc(reviewState(j)),
+  publish: (j) => `Round ${j.round} goes to GitHub once no earlier check runs.`,
+  remote: (j) => j.ci_since ? ` since ${clock(j.ci_since)}.` : '.',
   approve: () => 'Everything passed. The merge is next.',
   merging: () => 'Everything passed. The PR is being merged.',
 }
-const LIVE_ROW = { build: 'build', gate: 'gate', review: 'review', publish: 'remote', remote: 'remote' }
+const STANDS = {
+  intake: () => 'The issue stands at intake',
+  spec: () => 'The change stands at the spec',
+  build: (j) => `Round ${j.round} stands at the build`,
+  gate: (j) => `Round ${j.round} stands at the local checks`,
+  review: (j) => `Round ${j.round} stands at the review`,
+  publish: (j) => `Round ${j.round} stands before the push`,
+  approve: (j) => `Round ${j.round} stands before the merge`,
+  merging: (j) => `Round ${j.round} stands before the merge`,
+}
+const STATES = ['working', 'github', 'paused']
+const stateOf = (job) => job.stage === 'remote' ? 'github' : job.paused ? 'paused' : 'working'
+const nowText = {
+  working: (j) => `<strong>Working.</strong> ${NOW[j.stage](j)}`,
+  github: (j) => `<strong>Waits for GitHub</strong>${NOW.remote(j)}`,
+  paused: (j) => `<strong>Paused.</strong> Older jobs go first. ${STANDS[j.stage](j)} until a place is free.`,
+}
+const LIVE_ROW = { build: 'build', gate: 'gate', review: 'review', publish: 'remote', remote: 'remote', approve: 'merge', merging: 'merge' }
 
 function cells(job, r, n) {
   const current = n === job.round
@@ -289,13 +340,22 @@ function cells(job, r, n) {
     gate: r.gate === 'PASS' ? 'pass' : r.gate ? 'stop' : 'none',
     review: reviews.includes('CHANGES') || reviews.includes('invalid') ? 'stop' : reviews.length && reviews.every((v) => v === 'PASS') ? 'pass' : 'none',
     remote: r.remote === 'PASS' ? 'pass' : r.remote ? 'stop' : 'none',
+    merge: r.conflict ? 'stop' : 'none',
   }
-  if (current && LIVE_ROW[job.stage] && !(job.stage === 'review' && reviews.includes('invalid'))) state[LIVE_ROW[job.stage]] = 'live'
+  const step = LIVE_ROW[job.stage]
+  if (current && step && !(job.stage === 'review' && reviews.includes('invalid'))) state[step] = stateOf(job) === 'paused' ? 'pause' : 'live'
   return state
 }
 
-const ROWS = { build: 'Build', gate: 'Gate', review: 'Review', remote: 'CI, bots' }
-const WORDS = { pass: 'passed', stop: 'stopped here', live: 'running', none: 'not reached' }
+const ROWS = { build: 'Build', gate: 'Gate', review: 'Review', remote: 'CI, bots', merge: 'Merge' }
+const WORDS = { pass: 'passed', stop: 'stopped here', live: 'running', pause: 'paused here', none: 'not reached' }
+const SPOKEN = ['stop', 'live', 'pause']
+
+function conflictDetail(job, n, key) {
+  const conflict = job.rounds[n - 1]?.conflict
+  if (key !== 'merge' || !conflict) return ''
+  return `, conflict with main${conflict.length ? ` in ${plural(conflict.length, 'file', 'files')}` : ''}`
+}
 
 function roundMap(job) {
   if (!job.round) return ''
@@ -305,15 +365,15 @@ function roundMap(job) {
     Array.from({ length: columns }, (_, i) => {
       const s = states[i]?.[key] || 'none'
       const detail = key === 'review' && job.rounds[i]
-        ? Object.entries(job.rounds[i].reviews).map(([r, v]) => `, ${NAMES[r] || r} ${v}`).join('') : ''
+        ? Object.entries(job.rounds[i].reviews).map(([r, v]) => `, ${NAMES[r] || r} ${v}`).join('') : conflictDetail(job, i + 1, key)
       return `<span class="cell ${s}" title="${esc(`Round ${i + 1}, ${label}: ${WORDS[s]}${detail}`)}"></span>`
     }).join('')).join('')
   const spoken = states.map((s, i) => {
-    const at = Object.keys(ROWS).find((k) => s[k] === 'stop' || s[k] === 'live')
-    return `Round ${i + 1}: ${at ? `${ROWS[at]} ${WORDS[s[at]]}` : s.remote === 'pass' ? 'all passed' : 'not finished'}`
+    const at = Object.keys(ROWS).filter((k) => SPOKEN.includes(s[k])).map((k) => `${ROWS[k]} ${WORDS[s[k]]}${conflictDetail(job, i + 1, k)}`)
+    return `Round ${i + 1}: ${at.length ? at.join('. ') : s.remote === 'pass' ? 'all passed' : 'not finished'}`
   }).join('. ')
   return `<div class="map">
-    <div class="grid" role="img" aria-label="${esc(spoken)}" style="grid-template-columns:auto repeat(${columns}, minmax(5px, 14px))">${grid}</div>
+    <div class="grid" role="img" aria-label="${esc(`Rounds of job ${number(job)}. ${spoken}.`)}" style="grid-template-columns:auto repeat(${columns}, minmax(5px, 14px))">${grid}</div>
     <p class="count">Round ${job.round} of at most ${job.round_limit}</p>
   </div>`
 }
@@ -346,21 +406,23 @@ function blockingComment(id, { subject, text, where, reply }) {
 }
 
 function waitingJob(job) {
-  const { headline, text, paths = [], blocking = [] } = job.waits
+  const { headline, text, paths = [], blocking = [], conflict } = job.waits
   const shownPaths = paths.map((p) => `<code>${esc(p)}</code>`).join(' ')
   const pr = (cls) => link(job.pr_url, `Open PR #${job.pr}`, `act ${cls}`)
   const actions = job.stage === 'needs-info'
     ? link(job.issue_url, `Answer on issue #${job.issue}`, 'act first') + copy('answer', '', job)
     : !job.pr ? copy('feedback', '', job, 'first')
+      : conflict ? copy('feedback', '', job, 'first') + pr('')
       : blocking.length ? copy('feedback', '', job, 'first') + pr('') + copy('merge', 'merge ', job)
         : pr('first') + copy('merge', 'merge ', job) + copy('feedback', '', job)
   const facts = [job.round ? `Round ${job.round} of at most ${job.round_limit}.` : '',
-    job.stage === 'needs-info' ? '' : mergeFacts(job)].filter(Boolean).join(' ')
+    job.stage === 'needs-info' ? '' : mergeFacts(job),
+    placeIsFree() ? '' : `No place is free, so ${job.stage === 'needs-info' ? 'an answer cannot start the job' : 'feedback cannot start'} yet.`].filter(Boolean).join(' ')
   return `<article class="job card">
     <span class="num">${number(job)}</span>
     <div class="main">
       <h3><button class="title" data-job="${esc(job.id)}">${esc(job.title)}</button><span class="wait">Waiting for ${since(job.ended)}</span></h3>
-      <p class="reason">${esc(headline)}${blocking.length ? `, ${plural(blocking.length, 'comment blocks', 'comments block')}` : ''}${shownPaths && `: <span class="paths">${shownPaths}</span>`}</p>
+      <p class="reason">${inline(headline)}${blocking.length ? `, ${plural(blocking.length, 'comment blocks', 'comments block')}` : ''}${shownPaths && `: <span class="paths">${shownPaths}</span>`}</p>
       ${blocking.length ? `<ul class="blocking">${blocking.map((c, i) => blockingComment(`${job.id}/${i}`, c)).join('')}</ul>` : ''}
       ${text ? `<div class="why" data-long="${esc(job.id)}">${markdown(text)}</div>` : ''}
       ${facts && `<p class="facts">${esc(facts)}</p>`}
@@ -396,18 +458,47 @@ const unknownJob = (job) => `<article class="job card unknown">
   </div>
 </article>`
 
-function runningJob(job) {
-  const facts = [`Started ${since(job.started)} ago.`,
+function openJob(job) {
+  const facts = [job.skipped ? 'The queue skips this job, because its issue is closed or lost its label.' : '',
+    `Started ${since(job.started)} ago.`,
     job.feedback_waiting ? `${job.feedback_waiting} waits for the builder.` : ''].filter(Boolean).join(' ')
-  return `<article class="job">
+  const state = stateOf(job)
+  return `<article class="job ${state}">
     <span class="num">${number(job)}</span>
     <div class="main">
       <h3><button class="title" data-job="${esc(job.id)}">${esc(job.title)}</button></h3>
-      <p class="now">${esc(NOW[job.stage](job))}</p>
+      <p class="now">${nowText[state](job)}</p>
       <p class="facts">${esc(facts)}${job.pr ? ` ${link(job.pr_url, `PR #${job.pr}`)}` : ''}</p>
     </div>
     ${roundMap(job)}
   </article>`
+}
+
+const activeJobs = () => snap.open.filter((j) => !j.waits)
+const openLimit = () => snap.concurrency + snap.stash
+const emptyPlaceCount = () => snap.concurrency - activeJobs().filter((j) => j.stage !== 'remote').length
+const placeIsFree = () => activeJobs().length < openLimit() && emptyPlaceCount() > 0
+
+function openCount(known, unknown) {
+  const count = (state) => known.filter((j) => stateOf(j) === state).length
+  const open = known.length + unknown.length
+  const parts = [[count('working'), 'working'], [count('github'), 'waiting for GitHub'], [count('paused'), 'paused'], [unknown.length, 'in an unknown stage']]
+    .filter(([n]) => n).map(([n, words]) => `${n} ${words}`).join(', ')
+  const total = open > openLimit() ? `${open} jobs open, the limit is ${openLimit()}` : `${open} of ${openLimit()} jobs open`
+  return parts ? `${total}: ${parts}` : total
+}
+
+function emptyPlaces() {
+  const empty = emptyPlaceCount()
+  const open = activeJobs().length
+  if (!(empty > 0 && open >= openLimit())) return []
+  return [`<div class="empty"><p><strong>${empty} of ${snap.concurrency} places for work ${empty === 1 ? 'is' : 'are'} empty.</strong>
+    ${open} jobs are open, and ${open > openLimit() ? `the limit is ${openLimit()}` : 'that is the limit'}.</p></div>`]
+}
+
+function openRows(jobs) {
+  const [working, github, paused] = STATES.map((state) => jobs.filter((j) => stateOf(j) === state).sort((a, b) => a.started.localeCompare(b.started)).map(openJob))
+  return [...working, ...emptyPlaces(), ...github, ...paused]
 }
 
 const finishedJob = (job) => `<li>
@@ -422,23 +513,23 @@ const finishedJob = (job) => `<li>
 const section = (title, items) => items.length ? `${title}<div class="jobs">${items.join('')}</div>` : ''
 
 function render() {
-  const open = snap.open
-  const waiting = open.filter((j) => j.waits).sort((a, b) => a.ended.localeCompare(b.ended))
-  const running = open.filter((j) => !j.waits && NOW[j.stage])
-  const unknown = open.filter((j) => !j.waits && !NOW[j.stage])
+  const waiting = snap.open.filter((j) => j.waits).sort((a, b) => a.ended.localeCompare(b.ended))
+  const known = activeJobs().filter((j) => NOW[j.stage])
+  const unknown = activeJobs().filter((j) => !NOW[j.stage])
   const headline = waiting.length ? `${plural(waiting.length, 'job waits', 'jobs wait')} for you`
     : unknown.length ? `${plural(unknown.length, 'job is', 'jobs are')} in an unknown stage`
-      : running.length ? 'Nothing waits for you' : snap.now ? 'No open jobs' : 'Factory'
-  if ($('headline').textContent !== headline) $('headline').textContent = headline
-  const also = [waiting.length && unknown.length ? `${unknown.length} in an unknown stage` : '',
-    running.length ? `${plural(running.length, 'job is', 'jobs are')} running` : open.length ? 'Nothing is running' : ''].filter(Boolean).join(', ')
-  replace($('also'), !snap.now ? '' : also || `Start the queue in chat ${copyText('Copy <code>/factory run</code>', '/factory run')}`)
+      : known.length ? 'Nothing waits for you' : snap.now ? 'No open jobs' : 'Factory'
+  if ($('headline').textContent !== headline) {
+    $('headline').textContent = headline
+    $('headline-said').textContent = headline
+  }
+  replace($('also'), !snap.now ? '' : snap.open.length ? openCount(known, unknown) : `Start the queue in chat ${copyText('Copy <code>/factory run</code>', '/factory run')}`)
   $('updated').textContent = snap.now ? `${snap.failed ? 'Last update' : 'Updated'} ${day(snap.now)}, ${clock(snap.now)}` : ''
   document.body.classList.toggle('not-updating', Boolean(snap.failed))
   replace($('stale'), snap.failed && snap.failed !== 'Loading' ? `<div class="stale"><strong>Not updating.</strong> ${snap.now ? `Everything below is as of ${clock(snap.now)}. ` : ''}${esc(snap.failed)}. The page keeps trying. If the server stopped, run <code>python3 -m http.server --bind 127.0.0.1</code> in <code>factory/</code>. If <code>jobs/overview.json</code> is missing, run <code>factory/bin/job overview</code>.</div>` : '')
   replace($('waiting'), section('', waiting.map(waitingJob)), foldLongReasons)
   replace($('unknown'), section(waiting.length ? '<h2>Unknown stage</h2>' : '', unknown.map(unknownJob)))
-  replace($('running'), section(waiting.length || unknown.length ? '<h2>Running</h2>' : '', running.map(runningJob)))
+  replace($('open'), section(`<h2${waiting.length || unknown.length ? '' : ' class="spoken"'}>Open jobs</h2>`, openRows(known)))
   replace($('finished'), snap.now ? `${snap.finished.length ? `<h2>Last ${snap.finished.length} finished</h2><ol>${snap.finished.map(finishedJob).join('')}</ol>` : ''}
     <a href="jobs/">All jobs</a>` : '')
   const mark = snap.failed || unknown.length && !waiting.length ? '!' : waiting.length || ''
@@ -479,11 +570,14 @@ function fileName(f) {
 
 const findJob = (id) => [...snap.open, ...snap.finished].find((j) => j.id === id)
 
+const conflicts = (job) => (job.rounds || []).map((r, i) => r.conflict
+  ? `<span class="conflict">Conflict with <code>main</code> in round ${i + 1}${r.conflict.length ? ': ' : ''}${r.conflict.map((p) => `<code>${esc(p)}</code>`).join(', ')}</span>` : '').join('')
+
 function describeJob(job) {
   $('d-num').textContent = number(job)
   $('d-title').textContent = job.title
   replace($('d-facts'), [link(job.issue_url, `Issue #${job.issue}`), job.pr ? link(job.pr_url, `PR #${job.pr}`) : 'No PR',
-    job.intake?.risk ? `Risk ${esc(job.intake.risk)}` : '', `Round ${job.round}`, `<code>${esc(job.branch)}</code>`].filter(Boolean).join(', '))
+    job.intake?.risk ? `Risk ${esc(job.intake.risk)}` : '', `Round ${job.round}`, `<code>${esc(job.branch)}</code>`].filter(Boolean).join(', ') + conflicts(job))
   replace($('d-next'), (job.waits ? copy('reject', 'reject ', job) : '')
     + (job.round && !job.stage.match(/merged|rejected/) ? `<span><code>${esc(job.worktree)}</code></span>${copyText('Copy worktree path', job.worktree)}` : ''))
 }
@@ -533,14 +627,20 @@ function showFile(path) {
   if (moved) $('d-scroll').scrollTop = 0
 }
 
-$('details').addEventListener('close', () => { details = null })
+$('details').addEventListener('close', () => {
+  focusJob(details.id)
+  details = null
+})
 let pressed = null
 document.addEventListener('pointerdown', (e) => { pressed = e.target })
 document.addEventListener('click', async (e) => {
   const button = e.target.closest('button')
   if (!button) { if (e.target === $('details') && pressed === e.target) $('details').close(); return }
   if (button.dataset.job) openDetails(button.dataset.job)
-  if (button.dataset.file) showFile(button.dataset.file)
+  if (button.dataset.file) {
+    showFile(button.dataset.file)
+    $('d-scroll').scrollIntoView()
+  }
   if (button.id === 'd-close') $('details').close()
   if (button.dataset.more) {
     const id = button.dataset.more
@@ -703,11 +803,11 @@ async function poll() {
     const changed = text !== lastOverview
     snap = { ...JSON.parse(text), now: new Date().toISOString() }
     lastOverview = text
-    render()
+    keepFocus(render)
     if (details) await refreshDetails(changed)
   } catch (err) {
     snap = { ...snap, failed: err.message }
-    render()
+    keepFocus(render)
     if (details) markDetails(err.message)
   } finally {
     polling = false
