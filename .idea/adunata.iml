@@ -32,6 +32,7 @@
       <excludeFolder url="file://$MODULE_DIR$/server/target" />
       <excludeFolder url="file://$MODULE_DIR$/site/.astro" />
       <excludeFolder url="file://$MODULE_DIR$/site/dist" />
+      <excludeFolder url="file://$MODULE_DIR$/openspec/changes/archive" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
