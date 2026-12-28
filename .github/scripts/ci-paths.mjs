@@ -13,6 +13,7 @@ export const pathsWithoutBuild = [
   "CLAUDE.md",
   "CONTRIBUTING.md",
   "README.md",
+  "SECURITY.md",
   "docs/",
   "factory/",
   "openspec/",
