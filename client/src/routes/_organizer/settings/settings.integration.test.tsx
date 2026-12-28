@@ -304,7 +304,7 @@ describe('form of a table', () => {
     instance()
     const { container } = renderApp('/settings/localization')
     const description = 'Without a value: English. It applies to organizers that the operator newly creates. All other members keep their language.'
-    expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Default language', description })).selectedIndex).toBe(0)
+    expect((await screen.findByRole('combobox', { name: 'Default language', description })).textContent).toBe('Default')
     expect(await lock('Time zone')).toBeTruthy()
     expect(screen.getByText('Europe/Berlin').tagName).toBe('DD')
     expect(await violations(container)).toEqual([])
@@ -331,8 +331,8 @@ describe('form of a table', () => {
   it('disables select and checkbox of locked settings and the days next to "never"', async () => {
     instance({ locked: { 'localization.default-language': 'de', 'retention.comment-days': 'never' } })
     const { router } = renderApp('/settings/localization')
-    const language = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Default language', description: /^The operator set this value\./ })
-    expect(language.value).toBe('de')
+    const language = await screen.findByRole<HTMLButtonElement>('combobox', { name: 'Default language', description: /^The operator set this value\./ })
+    expect(language.textContent).toBe('Deutsch')
     expect(language.disabled).toBe(true)
     await act(() => router.navigate({ to: '/settings/retention' }))
     const never = await screen.findByRole<HTMLButtonElement>('checkbox', { name: 'Never delete comments', description: /^The operator set this value\./ })

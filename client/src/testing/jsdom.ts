@@ -15,7 +15,9 @@ if (typeof window !== 'undefined') {
     }
   }
   window.scrollTo = () => {}
+  window.matchMedia = (media) => Object.assign(new EventTarget(), { matches: false, media, onchange: null, addListener: () => {}, removeListener: () => {} })
   Element.prototype.scrollIntoView = () => {}
   Element.prototype.getAnimations = () => []
+  Element.prototype.hasPointerCapture = () => false
   HTMLCanvasElement.prototype.getContext = () => null
 }

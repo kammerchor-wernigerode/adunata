@@ -220,6 +220,8 @@ error-last-day-before-first-day = The last day cannot lie before the first day.
 error-last-day-invalid = The last day cannot lie this far in the future.
 error-first-day-in-past = The first day cannot lie in the past.
 error-gathering-ended = This gathering has ended and can no longer change.
+error-deadline-no-day-left = No day to answer is left before the first day. Clear the field.
+error-deadline-too-late = Choose a day up to { $day }.
 error-deadline-invalid = Enter a whole number of at least 1.
 error-deadline-in-past = The last day to answer cannot lie in the past.
 
@@ -582,6 +584,7 @@ response-error-comment-too-long = The comment can have at most 2000 characters.
 response-error-departure-before-arrival = Departure lies before arrival. Choose a later time or a later day.
 response-error-time = Choose a time within the days of the gathering in steps of 30 minutes.
 response-error-day-and-time = Choose both a day and a time.
+response-error-day-outside = Choose a day from { $firstDay } to { $lastDay }.
 response-error-time-required = State a time.
 attendees-heading = Who is coming
 attendees-accepted = Coming ({ $count })

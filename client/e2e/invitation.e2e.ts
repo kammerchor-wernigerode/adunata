@@ -26,7 +26,6 @@ async function pickDay(page: Page, label: string, day: string): Promise<void> {
     await nextMonth.click()
   }
   await button.click()
-  await page.keyboard.press('Escape')
   await expect(grid).toBeHidden()
 }
 
@@ -309,7 +308,7 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
         await control.scrollIntoViewIfNeeded()
         await expect(control, `${label} at ${width} px and 200 %`).toBeInViewport({ ratio: 1 })
         expect(
-          await control.evaluate((select) => select.scrollWidth <= select.clientWidth),
+          await control.locator('[data-slot="select-value"]').evaluate((value) => value.scrollWidth <= value.clientWidth),
           `${label} complete at ${width} px and 200 %`,
         ).toBe(true)
       }
