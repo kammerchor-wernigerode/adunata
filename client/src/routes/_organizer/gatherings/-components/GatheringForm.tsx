@@ -542,8 +542,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
               onChange={(chosen) => chooseLastDayToAnswer(chosen, chosenFirstDay)}
               aria-invalid={tooLate ? true : undefined}
               aria-describedby={tooLate ? `${id}-${name}-error` : undefined}
-              firstDay={today}
-              lastDay={lastDay}
+              firstDay={noDayLeft ? undefined : today}
+              lastDay={noDayLeft ? undefined : lastDay}
               storedDay={gathering?.lastDayToAnswer}
               disabled={noDayLeft && !tooLate}
               className="h-auto min-h-11 w-full justify-between border-input py-2 text-left font-normal whitespace-normal"

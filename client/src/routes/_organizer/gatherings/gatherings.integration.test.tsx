@@ -727,6 +727,15 @@ describe('gathering form', () => {
     expect(screen.getByLabelText('Last day to answer').hasAttribute('disabled')).toBe(false)
   })
 
+  it('begins the limits of a native last day to answer at a stored day in the past', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-20', lastDay: '2027-03-21', responseDeadlineDays: 14, lastDayToAnswer: '2027-03-05' }))
+    renderApp('/gatherings/1/edit')
+    const day = await screen.findByLabelText<HTMLInputElement>('Last day to answer')
+    expect([day.value, day.min, day.max]).toEqual(['2027-03-05', '2027-03-05', '2027-03-18'])
+  })
+
   it('keeps a refused last day to answer until it is cleared when an earlier first day leaves none', async () => {
     emulateCoarsePointer()
     signedIn()
@@ -736,7 +745,7 @@ describe('gathering form', () => {
     const day = screen.getByLabelText<HTMLInputElement>('Last day to answer')
     fireEvent.change(day, { target: { value: '2027-03-13' } })
     fireEvent.change(firstDay, { target: { value: '2027-03-11' } })
-    expect(day.value).toBe('2027-03-13')
+    expect([day.value, day.min]).toEqual(['2027-03-13', ''])
     expect(screen.getByText('No day to answer is left before the first day. Clear the field.')).toBeTruthy()
     fireEvent.change(day, { target: { value: '' } })
     expect(screen.queryByText(/^No day to answer is left/)).toBeNull()

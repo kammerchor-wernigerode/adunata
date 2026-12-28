@@ -26,7 +26,7 @@ A calendar of the form SHALL enable only days that can be valid, and a native da
 - **THEN** the last day stays as it was
 
 ### Requirement: Selectable days of the deadline calendar
-The calendar of the deadline SHALL enable only the days from today by the date of the browser up to two days before the first day. A native day field SHALL carry the same days as its limits. Both SHALL be disabled without a first day and when no such day is left, unless the native field still holds a refused day.
+The calendar of the deadline SHALL enable only the days from today by the date of the browser up to two days before the first day. A native day field SHALL carry the same days as its limits, which begin at the stored day when that lies earlier. Both SHALL be disabled without a first day. They SHALL also be disabled when no such day is left, except a native field that still holds a refused day, which then has no limits.
 
 #### Scenario: Enabled days
 - **WHEN** an organizer opens the calendar of the deadline
