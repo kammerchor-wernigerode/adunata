@@ -11,7 +11,7 @@ export function PageHeader({ width }: { width: string }) {
   return (
     <header>
       <div className={cn('mx-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3', width)}>
-        <span className={cn('min-w-0 font-heading text-lg font-(--font-weight-title) wrap-anywhere', organizer === null && 'basis-20 grow', name?.ofProduct && 'lowercase')}>{name?.text}</span>
+        <span className={cn('min-w-0 font-heading text-lg font-(--font-weight-title) wrap-anywhere', organizer === null && 'basis-14 grow', name?.ofProduct && 'lowercase')}>{name?.text}</span>
         <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
           {organizer && <OrganizerNavigation />}
           {organizer && <AccountMenu organizer={organizer} />}
