@@ -1,16 +1,17 @@
 import { useReadSettings } from '@/api/generated/api'
+import type { InstanceSettings } from '@/api/generated/model'
+import { hasFailed } from '@/lib/dataOf'
 
-export function useInstanceTimeZone(): string | undefined {
-  const { data: answer } = useReadSettings({ query: { refetchOnWindowFocus: false, refetchOnReconnect: false } })
-  if (answer?.status !== 200) return undefined
-  const timeZone = answer.data.settings.find(({ key }) => key === 'localization.time-zone')?.value
-  return timeZone && isKnown(timeZone) ? timeZone : undefined
+export const settingsUntilFailure = {
+  staleTime: ({ state }: { state: { status: string; data: unknown } }) => (hasFailed(state) ? 0 : Infinity),
 }
 
-function isKnown(timeZone: string): boolean {
-  try {
-    return Boolean(new Intl.DateTimeFormat(undefined, { timeZone }))
-  } catch {
-    return false
-  }
+export function instanceTimeZoneIn(settings: InstanceSettings | undefined): string | undefined {
+  return settings?.settings.find(({ key }) => key === 'localization.time-zone')?.value ?? undefined
+}
+
+export function useInstanceTimeZone(needed = true) {
+  const query = useReadSettings({ query: { ...settingsUntilFailure, enabled: needed } })
+  const settings = query.data?.status === 200 ? query.data.data : undefined
+  return { timeZone: instanceTimeZoneIn(settings), pending: needed && query.isPending, query }
 }

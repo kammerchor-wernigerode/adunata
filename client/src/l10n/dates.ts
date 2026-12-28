@@ -27,6 +27,14 @@ export function formatWallClock(value: string, locale: string) {
   return formatInUtc(value, locale, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
 
+export function isKnownTimeZone(timeZone: string): boolean {
+  try {
+    return Boolean(new Intl.DateTimeFormat(undefined, { timeZone }))
+  } catch {
+    return false
+  }
+}
+
 export function formatDateTime(instant: string, locale: string, timeZone: string) {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone }).format(parseISO(instant))
 }

@@ -11,6 +11,7 @@ import {
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
+  getListMembersMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
   getReadSettingsMockHandler,
@@ -74,6 +75,9 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
       cancellationMails: 0,
       totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
     }),
+    getListInvitationsMockHandler([]),
+    getListSectionsMockHandler([]),
+    getListMembersMockHandler([]),
     getReadSettingsMockHandler(settingsWith('Asia/Kathmandu')),
   )
   return renderApp('/gatherings/5/invitations/40', locale)
@@ -123,6 +127,32 @@ describe('invitation page for organizers', () => {
     await act(() => queryClient.refetchQueries({ queryKey: getReadSettingsQueryKey() }))
     expect(queryClient.getQueryState(getReadSettingsQueryKey())?.status).toBe('error')
     expect(screen.getByText(/changed by the member/)).toBeTruthy()
+  })
+
+  it('keeps the last change of a page opened again while the settings answer with an error', async () => {
+    const { queryClient, router } = invitationPage({ row: declinedByMember })
+    await screen.findByText(/changed by the member/)
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    queryClient.setQueryData(getReadSettingsQueryKey(), queryClient.getQueryData(getReadSettingsQueryKey()), { updatedAt: 0 })
+    server.use(http.get('*/api/settings', () => new HttpResponse(null, { status: 500 })))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invitations/$invitationId', params: { gatheringId: '5', invitationId: '40' } }))
+    await screen.findByRole('radio', { name: 'No' })
+    await act(resultRendered)
+    expect(screen.getByText(/changed by the member/)).toBeTruthy()
+  })
+
+  it('asks for the settings again on a page opened again after an error', async () => {
+    const { queryClient, router } = invitationPage({ row: declinedByMember })
+    server.use(http.get('*/api/settings', () => new HttpResponse(null, { status: 500 })))
+    await screen.findByRole('radio', { name: 'No' })
+    await waitFor(() => expect(queryClient.getQueryData(getReadSettingsQueryKey())).toBeDefined())
+    expect(screen.queryByText(/changed by/)).toBeNull()
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    server.use(getReadSettingsMockHandler(settingsWith('Asia/Kathmandu')))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invitations/$invitationId', params: { gatheringId: '5', invitationId: '40' } }))
+    expect(await screen.findByText(/changed by the member/)).toBeTruthy()
   })
 
   it.each([

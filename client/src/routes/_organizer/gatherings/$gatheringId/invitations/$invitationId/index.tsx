@@ -20,9 +20,9 @@ import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { formatDateTime, formatSpan } from '@/l10n/dates'
+import { formatDateTime, formatSpan, isKnownTimeZone } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
+import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { useSubmission } from '@/hooks/useSubmission'
 import { dataOf } from '@/lib/dataOf'
 import { TakeOffGathering } from './-components/TakeOffGathering'
@@ -40,7 +40,7 @@ const invitationStep: Step = {
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
   loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
-    void queryClient.prefetchQuery(getReadSettingsQueryOptions())
+    void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
     const overview = await queryClient.query(getOverviewQueryOptions(Number(gatheringId)))
     const rows = dataOf(overview)?.rows
     if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
@@ -56,7 +56,7 @@ function InvitationPage() {
   const { gatheringId, invitationId } = Route.useParams()
   const gathering = useGetGathering(Number(gatheringId))
   const overview = useOverview(Number(gatheringId))
-  const timeZone = useInstanceTimeZone()
+  const { timeZone } = useInstanceTimeZone()
   const [notice, setNotice] = useState('')
   const { pending, failed, submit } = useSubmission()
   const resendId = useId()
@@ -86,7 +86,7 @@ function InvitationPage() {
       <NarrowColumn>
         <p className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
           <StatusBadge status={row.status} />
-          {row.changedBy && row.changedAt && timeZone && (
+          {row.changedBy && row.changedAt && timeZone && isKnownTimeZone(timeZone) && (
             <span className="text-sm text-muted-foreground">
               {translate(`invitation-changed-by-${row.changedBy}`, { at: formatDateTime(row.changedAt, locale, timeZone) })}
             </span>
