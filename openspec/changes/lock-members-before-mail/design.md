@@ -31,7 +31,7 @@ One function that locks and reads leaves no gap between lock and read. The name,
 
 The issue rejects a shared lock at the moment in which a mail is queued. The sender holds a gathering by then and could block a change of the member that waits for that gathering.
 
-No record is needed, because section 8 of `docs/arc42/`, "Concurrency", holds the order of locks.
+Section 8 of `docs/arc42/`, "Concurrency", holds the lock, its place in the order and the rejected alternatives. This decision also needs a record, because it makes one consequence of ADR 0031 false, that a mail queued while the address of its member changes keeps the old address. The draft is below.
 
 ### 2. The lock comes first, on the members known at that time
 
@@ -70,6 +70,8 @@ Participation reacts in `server/participation/adapters/src/planning_events.rs` i
 
 PostgreSQL releases the row locks of a savepoint that is rolled back, so a new attempt starts without a lock and keeps the order. Another attempt happens only when a further recipient was committed during the wait, so the loop ends. Steps 2 and 3 are one use case of the application ring that answers whether every recipient is locked. The savepoint and the loop stay in the adapter, because the port for transactions knows no savepoint. A recipient that was deleted meanwhile counts as locked, because the second read no longer names it.
 
+The deletion therefore reads the recipients before it holds the gathering, which the requirement "Deletion waits for the lock of the gathering" of `gatherings` rules out today. The delta changes it. That early read only chooses the locks. The deletion still decides what it deletes and whom it mails from what it reads under the lock of the gathering.
+
 Once the gathering is held, no other action adds a recipient. The later events compute the recipients again and read them with the same function, which waits for nothing, because the transaction already holds these locks.
 
 Alternatives that were rejected:
@@ -84,12 +86,21 @@ Sections 5 and 8 of `docs/arc42/` document the event and the lock. No record is 
 
 The issue leaves this open. A second sender that arrives while a change waits for the first one shares the lock at once, and the change then waits for both. A second sender that arrives once the change holds the member waits and reads the new address. The correction runs as a statement of its own after the lock, so it sees the mails of both senders. A test proves the case. If it fails, the change closes the case within the order of locks.
 
+### Draft of the record
+
+ADR 0038, "Share lock on members before mail is queued". It supersedes the consequence of ADR 0031 that a mail queued while the address of its member changes keeps the old address.
+
+- Context: The correction of waiting messages misses a message that is not committed yet.
+- Decision: We will lock the members that a mail about a gathering or a project addresses with a share lock, before any other lock of the action, and read their address in the same step. The record links to section 8 for the order of locks and the rejected alternatives.
+- Consequences: The waiting mail carries the current address. A save of a member waits for each running action that mails the member. A delivery that has already started and the sign-in mail stay as they are.
+
 ### Affected sections of arc42
 
 |Section|Change|
 |-|-|
 |5, building block view|The table of notifications names the new event between Planning and Participation. The interface of Roster names the shared lock on members, and the interface of Planning names the event.|
-|8, "Concurrency"|The shared lock on the addressed members stands first in the order. The text says who takes it, why it comes before project and gathering, what happens to a member who arrives during the wait, how the cancellation begins again and why a lock at the moment of queueing was rejected. Sentences that no longer hold go, such as the claim that every other context takes only a key-share lock and the read of the recipients after the withdrawal.|
+|8, "Concurrency"|The shared lock on the addressed members stands first in the order. The text says who takes it, why it comes before project and gathering, what happens to a member who arrives during the wait, how the cancellation begins again and which alternatives the decisions 1, 3 and 4 rejected. Sentences that no longer hold go, such as the claim that every other context takes only a key-share lock and the read of the recipients after the withdrawal.|
+|9, architecture decisions|The table lists ADR 0038 and marks ADR 0031 as partly superseded.|
 |10, "Order of locks"|The row names the new test for a cancellation and a change of the address.|
 |11, risks|The row about a mail that is queued while the address changes goes.|
 

@@ -22,11 +22,12 @@ None.
 ### Modified Capabilities
 
 - `mail-delivery`: "Waiting mail follows the member" also covers a mail that an action queues during the change. "Change of a recipient during a withdrawal" loses its exception for a second action.
+- `gatherings`: "Deletion waits for the lock of the gathering" no longer says that the deletion reads nothing before that lock. It decides from what it reads under the lock.
 
 ## Impact
 
 - Roster gets a query that reads members under a shared lock, in `server/roster/application` and `server/roster/adapters`.
 - Participation takes that lock first in every use case that queues a mail, in `server/participation/application` and `server/participation/adapters`.
 - Planning announces a cancellation or deletion before it locks the gathering, in `server/planning/domain` and `server/planning/application`.
-- The sections 5, 8, 10 and 11 of `docs/arc42/` change.
+- The sections 5, 8, 9, 10 and 11 of `docs/arc42/` change. A new record supersedes one consequence of ADR 0031.
 - The API, the database schema, the client and the dependencies stay as they are.

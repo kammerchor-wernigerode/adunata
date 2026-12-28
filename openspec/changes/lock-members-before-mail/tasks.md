@@ -24,3 +24,4 @@
 
 - [x] 4.1 Update "Concurrency" in `docs/arc42/08-cross-cutting-concepts.md` as the design lists, following the skill `arc42`. Verify that no sentence there contradicts the code, also in the paragraphs about newer mails and about the member who stands first.
 - [x] 4.2 Add the test of task 3.3 to the row "Order of locks" in `docs/arc42/10-quality-requirements.md` and delete the row about a mail that is queued while the address changes from `docs/arc42/11-risks-and-technical-debt.md`. Verify that `grep -rn "issues/477" docs` and `python3 dev/markdown_links.py` print nothing.
+- [x] 4.3 Write ADR 0038 as `design.md` drafts it, name it in the status of ADR 0031 and update the table in `docs/arc42/09-architecture-decisions.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
