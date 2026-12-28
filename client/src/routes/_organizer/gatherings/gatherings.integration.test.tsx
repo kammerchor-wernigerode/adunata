@@ -703,6 +703,33 @@ describe('gathering form', () => {
     expect(firstDay.textContent).toBe('Mon, April 19, 2027')
   })
 
+  it('offers no last day to answer when none is left before the first day', async () => {
+    signedIn()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('First day')
+    await pickDay('First day', '11')
+    expect(screen.getByLabelText('Last day to answer').hasAttribute('disabled')).toBe(true)
+    await pickDay('First day', '12')
+    expect(screen.getByLabelText('Last day to answer').hasAttribute('disabled')).toBe(false)
+  })
+
+  it('keeps a refused last day to answer until it is cleared when an earlier first day leaves none', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    renderApp('/gatherings/new')
+    const firstDay = await screen.findByLabelText('First day')
+    fireEvent.change(firstDay, { target: { value: '2027-03-14' } })
+    const day = screen.getByLabelText<HTMLInputElement>('Last day to answer')
+    fireEvent.change(day, { target: { value: '2027-03-13' } })
+    fireEvent.change(firstDay, { target: { value: '2027-03-11' } })
+    expect(day.value).toBe('2027-03-13')
+    expect(screen.getByText('No day to answer is left before the first day. Clear the field.')).toBeTruthy()
+    fireEvent.change(day, { target: { value: '' } })
+    expect(screen.queryByText(/^No day to answer is left/)).toBeNull()
+    expect(day.disabled).toBe(true)
+    expect(deutsch('error-deadline-no-day-left')).toBe('Vor dem ersten Tag ist kein Tag für Antworten mehr frei. Leere das Feld.')
+  })
+
   it('refuses empty days before sending and focuses the first one', async () => {
     signedIn()
     const stored = storing()

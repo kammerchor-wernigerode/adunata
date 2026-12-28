@@ -492,11 +492,16 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     )
   }
 
+  function lateMessage(latest: string, noDayLeft: boolean) {
+    if (noDayLeft) return translate('error-deadline-no-day-left')
+    return translate('error-deadline-too-late', { day: formatDay(latest, locale, { day: 'numeric', month: 'long', year: 'numeric' }) })
+  }
+
   function deadline() {
     const name = 'responseDeadlineDays'
     const lastDay = chosenFirstDay ? lastDayToAnswer(chosenFirstDay, 1) : undefined
-    const tooLate =
-      lateDay && lastDay ? translate('error-deadline-too-late', { day: formatDay(lastDay, locale, { day: 'numeric', month: 'long', year: 'numeric' }) }) : undefined
+    const noDayLeft = !lastDay || lastDay < today
+    const tooLate = lateDay && lastDay ? lateMessage(lastDay, noDayLeft) : undefined
     const refused = errors[name]?.message ?? tooLate
     return (
       <FieldSet data-invalid={refused ? true : undefined} className="min-w-0">
@@ -540,7 +545,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
               firstDay={today}
               lastDay={lastDay}
               storedDay={gathering?.lastDayToAnswer}
-              disabled={!chosenFirstDay}
+              disabled={noDayLeft && !tooLate}
               className="h-auto min-h-11 w-full justify-between border-input py-2 text-left font-normal whitespace-normal"
               gridLabel={translate('gathering-deadline-last-day')}
               navigationLabel={translate('gathering-deadline-last-day-months')}

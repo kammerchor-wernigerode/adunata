@@ -217,6 +217,7 @@ error-last-day-before-first-day = The last day cannot lie before the first day.
 error-last-day-invalid = The last day cannot lie this far in the future.
 error-first-day-in-past = The first day cannot lie in the past.
 error-gathering-ended = This gathering has ended and can no longer change.
+error-deadline-no-day-left = No day to answer is left before the first day. Clear the field.
 error-deadline-too-late = Choose a day up to { $day }.
 error-deadline-invalid = Enter a whole number of at least 1.
 error-deadline-in-past = The last day to answer cannot lie in the past.
