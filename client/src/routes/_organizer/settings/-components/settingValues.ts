@@ -1,5 +1,6 @@
 import type { ErrorCode, FieldError, Setting } from '@/api/generated/model'
 import { holdsInvisibleCharacter } from '@/lib/invisibleCharacter'
+import { parsedUrl } from '@/lib/parsedUrl'
 
 export const settingKeys = {
   ensembleName: 'ensemble.name',
@@ -91,20 +92,12 @@ function isAccepted(name: SettingName, value: string): boolean {
       return /^[!-?A-~]+@[^@]+$/.test(value) && !holdsInvisibleCharacter(value)
     case 'privacyUrl':
     case 'imprintUrl':
-      return /^https?:\/\/[^\s/?#]/i.test(value) && !controlCharacter.test(value) && isAddress(value)
+      return /^https?:\/\/[^\s/?#]/i.test(value) && !controlCharacter.test(value) && parsedUrl(value) !== undefined
     case 'commentDays':
     case 'responseDays':
       return value === never || (/^\d{1,10}$/.test(value) && Number(value) <= longestPeriod)
     default:
       return true
-  }
-}
-
-function isAddress(value: string): boolean {
-  try {
-    return new URL(value).href !== ''
-  } catch {
-    return false
   }
 }
 

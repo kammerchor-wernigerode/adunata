@@ -9,6 +9,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
 import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
+import { parsedUrl } from '@/lib/parsedUrl'
 import { SignInSent } from './SignInSent'
 
 const mailboxName = /^[a-z\d.!#$%&'*+/=?^_`{|}~\u{80}-\u{10FFFF}-]+$/iu
@@ -19,8 +20,7 @@ type Problem = 'error-field-required' | 'error-mail-invalid'
 
 function isDomain(domain: string): boolean {
   if (hostName.test(domain)) return true
-  const url = `http://${domain}`
-  return internationalName.test(domain) && URL.canParse(url) && hostName.test(new URL(url).hostname)
+  return internationalName.test(domain) && hostName.test(parsedUrl(`http://${domain}`)?.hostname ?? '')
 }
 
 function isCompleteAddress(address: string): boolean {

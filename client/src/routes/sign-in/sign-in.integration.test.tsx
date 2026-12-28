@@ -2,7 +2,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -19,7 +19,10 @@ const ada: Member = {
   active: true,
 }
 
-afterEach(() => window.history.replaceState(null, '', '/'))
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
+})
 
 function signedOut() {
   server.use(
@@ -134,6 +137,20 @@ describe('sign-in page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
     await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })
     expect(requested).toBe('ädä@bücher.example')
+  })
+
+  it('sends an address with an international domain in a supported browser without URL.canParse', async () => {
+    signedOut()
+    server.use(http.post('*/api/sign-in-requests', () => new HttpResponse(null, { status: 202 })))
+    renderApp('/sign-in')
+    const mail = await screen.findByLabelText('Mail address')
+    vi.stubGlobal('URL', class extends URL {
+      static override canParse = () => false
+    })
+    fireEvent.change(mail, { target: { value: 'ada@bücher.example' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
+    expect(mail.hasAttribute('aria-invalid')).toBe(false)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })).toBeTruthy()
   })
 
   it('names the mail field the same on every way to the page, so the browser offers an address entered before', async () => {
