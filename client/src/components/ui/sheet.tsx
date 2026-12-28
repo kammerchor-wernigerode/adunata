@@ -51,7 +51,7 @@ function SheetContent({
         <div
           ref={keepInWindow}
           data-slot="sheet-scroller"
-          className="h-dvh overflow-y-auto overscroll-contain pb-(--safe-bottom)"
+          className="h-dvh overflow-y-auto overscroll-contain scroll-pb-(--safe-bottom) pb-(--safe-bottom)"
         >
           <div className="flex min-h-full flex-col pt-3 pb-4">{children}</div>
         </div>
