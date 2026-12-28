@@ -47,7 +47,9 @@ where
         event: MemberEvent,
     ) -> Result<Result<(), Refused>, Failure> {
         match event {
-            MemberEvent::AboutToBeDeactivated(_) | MemberEvent::ContactChanged { .. } => {}
+            MemberEvent::AboutToBeDeactivated(_)
+            | MemberEvent::BecameInactive(_)
+            | MemberEvent::ContactChanged { .. } => {}
             MemberEvent::AboutToBeDeleted(member) => {
                 member_about_to_be_deleted_in(&Tables, connection, member).await?;
             }

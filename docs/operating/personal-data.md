@@ -62,14 +62,14 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |Comments of responses and of stored declines|The days in `retention.comment-days` after the last day of the gathering|
 |Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|The days in `retention.response-days` after the last day of the gathering|
 |Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
-|Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, until the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) have passed since it queued the mail. A sign-in mail fails for good earlier, when its link expires, unless an earlier release queued it [without an expiry](configuration.md#failed-deliveries). If older mail is due first or Adunata does not run at the end of the wait, all of it stays until Adunata reaches the mail.|
+|Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, until the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) have passed since it queued the mail. A sign-in mail fails for good earlier, when its link expires, unless an earlier release queued it [without an expiry](configuration.md#failed-deliveries). Adunata deletes a waiting sign-in mail as soon as the organizer loses the role, becomes inactive or gets a new mail address. If older mail is due first or Adunata does not run at the end of the wait, all of it stays until Adunata reaches the mail.|
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
 |Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
 |Local storage of the browser|Until the person clears it|
 |Session storage of the browser and state of the entries in its history|Until the tab closes. A browser that restores closed tabs or its last session can bring both back.|
 |History of visited pages in the browser|Until the person clears it or the browser removes it|
 
-A change of the mail address of a member ends the links to gatherings and projects that went to the old address and every unused sign-in link. A link to a gathering or a project whose own mail still waits stays, because that mail goes to the new address. There is one exception for a project. If an old link to one of its gatherings ends and the organizer chooses to send new links, a new mail of the project replaces the waiting one and its link, as long as Adunata can still send such a mail. An unused sign-in link ends even if its mail still waits. The sessions of an organizer stay.
+A change of the mail address of a member ends the links to gatherings and projects that went to the old address and every unused sign-in link. A link to a gathering or a project whose own mail still waits stays, because that mail goes to the new address. There is one exception for a project. If an old link to one of its gatherings ends and the organizer chooses to send new links, a new mail of the project replaces the waiting one and its link, as long as Adunata can still send such a mail. An unused sign-in link ends even if its mail still waits, and Adunata deletes that mail with it. The sessions of an organizer stay.
 
 "Stop asking" and "Remove from the line-up" end the link of a member to a project. A record that ties the member to the project stays without a working link until the period of the project ends or somebody deletes the project or the member.
 
@@ -170,7 +170,7 @@ Adunata then deletes the member record with the role, the sessions and the sign-
 
 Adunata refuses to delete the only active organizer. Give another active member the role first.
 
-Deactivating is no deletion. For an organizer, untick "Organizer" together with "Active". Adunata then keeps all data of the member and ends only the role of an organizer with its sessions and sign-in links.
+Deactivating is no deletion. For an organizer, untick "Organizer" together with "Active". Adunata then keeps all data of the member and ends only the role of an organizer with its sessions, its sign-in links and the sign-in mail that still waits.
 
 This data stays after a deletion, so check each place yourself:
 

@@ -107,7 +107,7 @@ A list that shows data of Planning together with data of Participation, such as 
 |-|-|-|
 |Participation|Planning|A cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a project about to be deleted|
 |Participation|Roster|A member about to be deleted, a member who became active again, a member with a new address|
-|Access|Roster|A member about to be deactivated, a member about to be deleted, a member with a new address|
+|Access|Roster|A member about to be deactivated, a member about to be deleted, a member with a new address, a member who became inactive|
 |Delivery|Roster|A member about to be deleted, a member whose name or address changed|
 
 #### Place in the source code

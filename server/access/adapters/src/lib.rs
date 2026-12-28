@@ -17,7 +17,7 @@ mod wiring;
 pub use check::{SignedIn, check, failed};
 pub use export::ExportedOrganizer;
 pub use limiter::SignInLimiter;
-pub use member_events::{LAST_ORGANIZER, RosterEvents};
+pub use member_events::{LAST_ORGANIZER, RosterEvents, SignInMailWithdrawal};
 pub use members::RosterMembers;
 pub use origin::with_origin_check;
 pub use sign_in::{SignInRequest, SignedInOrganizer};

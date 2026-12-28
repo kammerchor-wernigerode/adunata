@@ -5,7 +5,7 @@ mod integration {
     use serde_json::{Value, json};
 
     use crate::access::testing::make_organizer;
-    use crate::address_changes::integration::DELIVERED;
+    use crate::address_changes::integration::{DELIVERED, NEW_ADDRESS};
     use crate::database::testing::until_requests_wait;
     use crate::invitations::testing::fail_waiting_mails;
     use crate::project_links::testing::{Answer, Instance, instance};
@@ -49,6 +49,11 @@ mod integration {
         async fn assert_revokes_role(&self, member: i64) {
             let revoked = self.revoke_role(member).await;
             assert_eq!(revoked.status, StatusCode::NO_CONTENT, "{}", revoked.text);
+        }
+
+        async fn assert_changes(&self, member: i64, changes: Value) {
+            let saved = self.change(member, changes).await;
+            assert_eq!(saved.status, StatusCode::OK, "{}", saved.text);
         }
     }
 
@@ -169,5 +174,117 @@ mod integration {
         assert_eq!(instance.sign_in_mails(ada).await, [""; 0]);
         delivery.rollback().await.unwrap();
         assert_eq!(instance.waiting().await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_deactivation_withdraws_the_waiting_sign_in_mail() {
+        let (instance, ada) = instance_with_ada().await;
+        instance.queue_sign_in("ada@example.org").await;
+        instance
+            .assert_changes(ada, json!({ "active": false }))
+            .await;
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn a_new_address_withdraws_the_waiting_sign_in_mail() {
+        let (instance, ada) = instance_with_ada().await;
+        instance.queue_sign_in("ada@example.org").await;
+        let changes = json!({ "mail": NEW_ADDRESS, "newLinks": false });
+        instance.assert_changes(ada, changes).await;
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn a_deactivation_with_a_new_address_keeps_only_the_invitation_mail() {
+        let (instance, ada) = instance_with_ada().await;
+        let weekend = instance.weekend().await;
+        let link = instance.queue_invitation(weekend, ada).await;
+        instance.queue_sign_in("ada@example.org").await;
+        let changes = json!({ "active": false, "mail": NEW_ADDRESS, "newLinks": false });
+        instance.assert_changes(ada, changes).await;
+        let mail = instance.only_waiting_mail().await;
+        assert_eq!(mail.recipient, NEW_ADDRESS);
+        assert_eq!(mail.secret("invitation"), link);
+    }
+
+    #[tokio::test]
+    async fn a_new_name_or_case_keeps_the_sign_in_mail_and_its_link() {
+        let (instance, ada) = instance_with_ada().await;
+        let link = instance.queue_sign_in("ada@example.org").await;
+        for changes in [
+            json!({ "lastName": "Bergmann" }),
+            json!({ "mail": "Ada@example.org" }),
+        ] {
+            instance.assert_changes(ada, changes).await;
+            assert_eq!(instance.sign_in_mails(ada).await, ["waiting"]);
+        }
+        assert!(instance.signs_in(&link).await);
+    }
+
+    #[tokio::test]
+    async fn the_last_organizer_keeps_the_sign_in_mail_and_its_link() {
+        let instance = instance().await;
+        let root: i64 = sqlx::query_scalar("SELECT id FROM roster.members")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        let link = instance.queue_sign_in("root@example.org").await;
+        for refused in [
+            instance.revoke_role(root).await,
+            instance.change(root, json!({ "active": false })).await,
+        ] {
+            assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        assert_eq!(instance.sign_in_mails(root).await, ["waiting"]);
+        assert!(instance.signs_in(&link).await);
+    }
+
+    #[tokio::test]
+    async fn a_change_that_fails_at_its_end_keeps_the_sign_in_mail_and_its_link() {
+        let (instance, ada) = instance_with_ada().await;
+        let link = instance.queue_sign_in("ada@example.org").await;
+        for statement in [
+            "CREATE FUNCTION fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'withdrawn'; END $$",
+            "CREATE CONSTRAINT TRIGGER fail AFTER DELETE ON delivery.messages DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail()",
+        ] {
+            sqlx::query(statement)
+                .execute(&instance.pool)
+                .await
+                .unwrap();
+        }
+        let new_address = json!({ "mail": NEW_ADDRESS, "newLinks": false });
+        for failed in [
+            instance.revoke_role(ada).await,
+            instance.change(ada, json!({ "active": false })).await,
+            instance.change(ada, new_address).await,
+        ] {
+            assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+        }
+        assert_eq!(instance.sign_in_mails(ada).await, ["waiting"]);
+        assert!(instance.signs_in(&link).await);
+    }
+
+    #[tokio::test]
+    async fn a_deactivation_holds_no_sign_in_mail_while_it_waits_for_an_invitation() {
+        let (instance, ada) = instance_with_ada().await;
+        let weekend = instance.weekend().await;
+        instance.mailed_invitation(weekend, ada).await;
+        instance.queue_sign_in("ada@example.org").await;
+        let mut holder = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM participation.invitations FOR UPDATE")
+            .execute(&mut *holder)
+            .await
+            .unwrap();
+        let changes = json!({ "active": false, "mail": NEW_ADDRESS, "newLinks": false });
+        tokio::join!(instance.assert_changes(ada, changes), async {
+            until_requests_wait(&instance.pool, 1).await;
+            sqlx::query("SELECT 1 FROM delivery.messages FOR UPDATE NOWAIT")
+                .execute(&mut *holder)
+                .await
+                .expect("the sign-in mail must be free");
+            holder.rollback().await.unwrap();
+        });
+        assert_eq!(instance.sign_in_mails(ada).await, [""; 0]);
     }
 }

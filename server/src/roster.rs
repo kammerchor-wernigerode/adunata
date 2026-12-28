@@ -1,4 +1,4 @@
-use access_adapters::RosterEvents;
+use access_adapters::{RosterEvents, SignInMailWithdrawal};
 use access_application::sign_in_links_to_old_address_in;
 use roster_adapters::MemberPorts;
 use roster_application::{
@@ -56,6 +56,10 @@ impl MemberEvents<PgConnection> for Receivers {
         }
         let participation = self.settings.roster_events_on(self.settings.today());
         if let Err(refused) = participation.announce(connection, event.clone()).await? {
+            return Ok(Err(refused));
+        }
+        let sign_in_mail = SignInMailWithdrawal::new(delivery_adapters::Tables);
+        if let Err(refused) = sign_in_mail.announce(connection, event.clone()).await? {
             return Ok(Err(refused));
         }
         delivery::roster_events().announce(connection, event).await

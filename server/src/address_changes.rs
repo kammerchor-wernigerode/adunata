@@ -40,7 +40,7 @@ pub mod integration {
             sqlx::query(DELIVERED).execute(&self.pool).await.unwrap();
         }
 
-        async fn only_waiting_mail(&self) -> Waiting {
+        pub async fn only_waiting_mail(&self) -> Waiting {
             let mut waiting = self.waiting().await;
             assert_eq!(waiting.len(), 1, "{waiting:?}");
             waiting.remove(0)
