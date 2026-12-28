@@ -39,7 +39,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "absolute top-(--scrolled) left-0 z-50 h-dvh w-[min(var(--container-menu)+var(--safe-left),100%)] border-r border-input bg-card pl-(--safe-left) text-card-foreground outline-none before:absolute before:-inset-y-32 before:-right-px before:left-0 before:-z-10 before:border-r before:border-input before:bg-card menu-fills-window:w-full menu-fills-window:border-r-0 menu-fills-window:before:right-0 menu-fills-window:before:border-r-0",
+          "absolute top-(--scrolled) left-0 z-50 h-dvh w-[min(var(--container-menu)+var(--safe-left),100%)] border-r border-input bg-card pl-(--safe-left) text-card-foreground outline-none before:absolute before:-inset-y-32 before:-right-px before:left-0 before:-z-10 before:border-r before:border-input before:bg-card menu-fills-window:w-full data-fills-window:border-r-0 data-fills-window:before:right-0 data-fills-window:before:border-r-0",
           leaving
             ? "pointer-events-none! animate-[sheet-out_180ms_var(--ease-in)_forwards] **:pointer-events-none!"
             : "animate-[sheet-in_240ms_var(--ease-out)]",
@@ -49,7 +49,7 @@ function SheetContent({
         {...props}
       >
         <div
-          ref={keepInWindow}
+          ref={fitToWindow}
           data-slot="sheet-scroller"
           className="h-dvh overflow-y-auto overscroll-contain scroll-pb-(--safe-bottom) pb-(--safe-bottom)"
         >
@@ -60,15 +60,23 @@ function SheetContent({
   )
 }
 
-function keepInWindow(scroller: HTMLDivElement) {
+function fitToWindow(scroller: HTMLDivElement) {
   const surface = scroller.parentElement
-  const place = () => surface?.style.setProperty("--scrolled", `${window.scrollY}px`)
-  place()
+  if (!surface) return undefined
+  const place = () => surface.style.setProperty("--scrolled", `${window.scrollY}px`)
+  const fit = () => {
+    place()
+    surface.toggleAttribute("data-fills-window", surface.offsetWidth >= document.body.offsetWidth)
+  }
+  const observer = new ResizeObserver(fit)
+  fit()
+  observer.observe(surface, { box: "border-box" })
   window.addEventListener("scroll", place)
-  window.addEventListener("resize", place)
+  window.addEventListener("resize", fit)
   return () => {
+    observer.disconnect()
     window.removeEventListener("scroll", place)
-    window.removeEventListener("resize", place)
+    window.removeEventListener("resize", fit)
   }
 }
 

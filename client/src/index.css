@@ -208,10 +208,8 @@
   html:has([data-slot='sheet-overlay'][data-leaving]) {
     --around-page-transition: background-color 180ms var(--ease-in);
   }
-  @variant menu-fills-window {
-    html:has([data-slot='sheet-overlay']:not([data-leaving])) {
-      --around-page: var(--card);
-    }
+  html:has([data-slot='sheet-overlay']:not([data-leaving])):has([data-slot='sheet-content'][data-fills-window]) {
+    --around-page: var(--card);
   }
   h1, h2, h3 {
     @apply font-heading leading-tight;

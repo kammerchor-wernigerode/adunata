@@ -102,6 +102,15 @@ async function surfaceOf(dialog: Locator) {
   })
 }
 
+async function edgeOf(dialog: Locator) {
+  return dialog.evaluate((element) =>
+    [undefined, '::before'].map((pseudo) => {
+      const { borderRightWidth, borderRightColor } = getComputedStyle(element, pseudo)
+      return { width: borderRightWidth, colour: borderRightColor }
+    }),
+  )
+}
+
 async function finishAnimations(page: Page): Promise<void> {
   await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
 }
@@ -557,13 +566,20 @@ test('menu stands at the left edge above a dimmed page in both colour schemes', 
         probe.remove()
         return colours
       })
-      if (width === 768) expect(edge).toBe(input)
+      if (width === 768) {
+        expect(edge).toBe(input)
+        expect(await edgeOf(dialog), `edge in ${colorScheme}`).toEqual([
+          { width: '1px', colour: input },
+          { width: '1px', colour: input },
+        ])
+      }
       if (width === 390) {
         const surface = await tokenColour(page, '--card')
         for (const name of ['html', 'body']) await expect(page.locator(name), `${name} in ${colorScheme}`).toHaveCSS('background-color', surface)
       }
     }
     await expect(dialog).toHaveCSS('border-width', width === 390 ? '0px' : '0px 1px 0px 0px')
+    expect((await edgeOf(dialog)).map((edge) => edge.width)).toEqual(width === 390 ? ['0px', '0px'] : ['1px', '1px'])
     expect(await page.evaluate(() => document.getAnimations().length), 'animations with reduced motion').toBe(0)
     await page.keyboard.press('Escape')
     await expect(dialogOf(page)).toHaveCount(0)
@@ -587,6 +603,26 @@ test('menu is as wide as the window only in an upright window narrower than 30re
     expect((await boxOf(dialog)).width, `${width} by ${height} px`).toBe(full ? (await boxOf(page.locator('body'))).width : 288)
   }
 })
+
+for (const [name, enlarge] of [
+  ['enlarged text', (page: Page) => enlargeText(page)],
+  ['the safe area', (page: Page) => reportSafeArea(page, { side: 59 })],
+] as const) {
+  test(`menu that fills a low window because of ${name} has no edge and its colour around the page`, async ({ page }) => {
+    await serve(page)
+    await page.setViewportSize({ width: 320, height: 256 })
+    await open(page, '/members')
+    const dialog = await openMenu(page)
+    const widths = async () => (await edgeOf(dialog)).map((edge) => edge.width)
+    expect(await widths(), 'edge beside the page').toEqual(['1px', '1px'])
+    await enlarge(page)
+    await expect.poll(widths, 'edge at full width').toEqual(['0px', '0px'])
+    expect((await boxOf(dialog)).width).toBe((await boxOf(page.locator('body'))).width)
+    for (const element of ['html', 'body']) await expect(page.locator(element)).toHaveCSS('background-color', await tokenColour(page, '--card'))
+    await page.setViewportSize({ width: 768, height: 844 })
+    await expect.poll(widths, 'edge in a wider window').toEqual(['1px', '1px'])
+  })
+}
 
 test('menu of a phone held sideways fills the screen and keeps its entries clear of the safe area', async ({ page }) => {
   await serve(page)
