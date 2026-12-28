@@ -10,7 +10,7 @@ import type { ExportedMailState } from './exportedMailState';
 export interface ExportedMail {
   state: ExportedMailState;
   /**
-     * What the mail is about, `invitation/<id>` or `project/<id>`, or null for a sign-in mail.
+     * What the mail is about, `invitation/<id>` or `project/<id>`, or null for a mail that belongs to neither, such as a sign-in mail and some cancellation mails.
      * @nullable
      */
   about?: string | null;
