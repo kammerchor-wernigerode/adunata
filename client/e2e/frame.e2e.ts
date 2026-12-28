@@ -59,16 +59,18 @@ test('row of the breadcrumbs keeps its place and height while the next page load
   await open(page, '/projects/7')
   let release = () => {}
   const released = new Promise<void>((resolve) => (release = resolve))
-  await page.route('**/api/projects/7/line-up', async (route) => {
+  await page.route('**/api/members', async (route) => {
     await released
     await route.fallback()
   })
   const trail = page.getByRole('navigation', { name: 'Parent pages' })
   const row = page.locator('[data-slot=breadcrumbs-row]')
   const before = await boxOf(row)
+  const held = page.waitForRequest('**/api/members')
   await page.evaluate(() => {
     history.pushState({}, '', '/projects/7/line-up')
   })
+  await held
   await expect(trail.getByRole('listitem')).toHaveText(['Gatherings', 'Weihnachtsoratorium'])
   await expect(trail.getByRole('link')).toHaveCount(2)
   expect(await boxOf(row)).toEqual(before)
