@@ -385,6 +385,30 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_mail_queued_while_the_cancellation_waited_counts_once_it_left() {
+        let instance = instance().await;
+        let anna = instance.member("Anna").await;
+        let weekend = instance.weekend().await;
+        let link = instance.mailed_invitation(weekend, anna).await;
+        let mut sender = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT id FROM planning.gatherings FOR UPDATE")
+            .execute(&mut *sender)
+            .await
+            .unwrap();
+        tokio::join!(instance.cancel(weekend), async {
+            until_requests_wait(&instance.pool, 1).await;
+            sqlx::query("UPDATE delivery.messages SET created_at = clock_timestamp()")
+                .execute(&mut *sender)
+                .await
+                .unwrap();
+            sender.commit().await.unwrap();
+        });
+        instance.assert_asks(anna, 1).await;
+        instance.change_address(anna, false).await;
+        assert!(!instance.opens(&link).await);
+    }
+
+    #[tokio::test]
     async fn a_waiting_invitation_mail_keeps_its_link_and_asks_nothing() {
         let instance = instance().await;
         let anna = instance.member("Anna").await;
