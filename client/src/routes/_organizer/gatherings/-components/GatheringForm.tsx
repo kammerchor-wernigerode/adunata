@@ -40,8 +40,8 @@ import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
 import { ProjectsPreview } from './ProjectsPreview'
-import { dayProblems } from './dayProblems'
 import { message } from './fieldMessage'
+import { gatheringProblems } from './gatheringProblems'
 import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
 const fields = ['projectIds', 'title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
@@ -132,8 +132,9 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   function saveOrRefuse(addAnother: boolean) {
     return async (values: GatheringInput) => {
+      setSaved(undefined)
       const responseDeadlineDays = deadlineDays(deadlineAmount, deadlineUnit)
-      const problems = dayProblems(values, today, gathering?.firstDay)
+      const problems = gatheringProblems(values, today, gathering?.firstDay)
       const deadlineCode = responseDeadlineDays === undefined ? 'invalid' : deadlineProblem(responseDeadlineDays, values.firstDay, today, gathering?.lastDayToAnswer)
       if (deadlineCode) problems.push({ field: 'responseDeadlineDays', code: deadlineCode })
       if (responseDeadlineDays === undefined || lateDay || problems.length > 0) {
@@ -199,7 +200,6 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   async function save(values: GatheringInput, addAnother: boolean, membersInvited: boolean) {
-    setSaved(undefined)
     if (membersInvited && joins(values)) return openStep(values)
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
     if (result.status === 422 && refusedAsChanged(result.data)) {

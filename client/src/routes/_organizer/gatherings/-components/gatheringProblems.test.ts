@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { dayProblems } from './dayProblems'
+import { gatheringProblems } from './gatheringProblems'
 
 const today = '2027-03-10'
 
-describe('days of a gathering that cannot be saved', () => {
+describe('values of a gathering that cannot be saved', () => {
   it.each([
     ['both empty', '', '', undefined, ['firstDay required', 'lastDay required']],
     ['first day empty', '', '2027-03-12', undefined, ['firstDay required']],
@@ -13,6 +13,11 @@ describe('days of a gathering that cannot be saved', () => {
     ['another past day than the stored one', '2027-03-09', '2027-03-12', '2027-03-08', ['firstDay firstDayInPast']],
     ['last day before the first', '2027-03-12', '2027-03-11', undefined, ['lastDay beforeFirstDay']],
   ])('%s', (_, firstDay, lastDay, stored, problems) => {
-    expect(dayProblems({ firstDay, lastDay }, today, stored).map(({ field, code }) => `${field} ${code}`)).toEqual(problems)
+    expect(gatheringProblems({ title: 'Probe', places: ['Halle'], firstDay, lastDay }, today, stored).map(({ field, code }) => `${field} ${code}`)).toEqual(problems)
+  })
+
+  it('misses a blank title and places', () => {
+    const values = { title: ' ', places: [], firstDay: today, lastDay: today }
+    expect(gatheringProblems(values, today, undefined).map(({ field, code }) => `${field} ${code}`)).toEqual(['title required', 'places required'])
   })
 })

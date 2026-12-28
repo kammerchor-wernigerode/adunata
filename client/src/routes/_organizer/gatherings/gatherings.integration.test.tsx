@@ -703,6 +703,20 @@ describe('gathering form', () => {
     expect(firstDay.textContent).toBe('Mon, April 19, 2027')
   })
 
+  it('drops the line of the stored gathering and focuses the first day when the next save lacks its days', async () => {
+    signedIn()
+    const stored = storing()
+    renderApp('/gatherings/new')
+    await fillNew()
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await screen.findAllByText('Fill in this field.')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First day')))
+    expect(savedLine().textContent).toBe('')
+    expect(stored).toHaveLength(1)
+  })
+
   it('offers no last day to answer when none is left before the first day', async () => {
     signedIn()
     renderApp('/gatherings/new')
