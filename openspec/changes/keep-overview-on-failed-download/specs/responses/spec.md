@@ -32,7 +32,7 @@ Adunata SHALL let an organizer download the overview of a gathering as a CSV fil
 ## ADDED Requirements
 
 ### Requirement: Alert after a failed download of the overview
-When the download of the CSV file fails, the overview SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", as an `Alert` of the kind error directly below the link and its notice. The alert SHALL stand in a region with `role="alert"` that exists before the failure. Any answer other than the file and a missing answer SHALL count as a failure. The next press SHALL remove the alert.
+When the download of the CSV file fails, the overview SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", as an `Alert` of the kind error directly below the link and its notice. The alert SHALL stand in a region with `role="alert"` that exists before the failure. Any answer other than the file and a missing answer SHALL count as a failure. The next press that downloads the file SHALL remove the alert.
 
 #### Scenario: Refused download
 - **WHEN** an organizer presses "Download CSV" and the server answers with 401, 404 or 500
@@ -62,8 +62,12 @@ A press on "Download CSV" while its download runs SHALL start no second download
 - **THEN** exactly one request for the file goes out and the browser saves one file
 
 ### Requirement: Press on the download link with a modifier key
-A press on "Download CSV" with Ctrl, Cmd or Shift SHALL do what the browser does with any other link. The overview SHALL then fetch no file itself and show no alert.
+A press on "Download CSV" with Ctrl, Cmd or Shift SHALL do what the browser does with any other link. The overview SHALL then fetch no file itself and show no new alert. An alert of an earlier failure SHALL stay as it is.
 
 #### Scenario: New tab
 - **WHEN** an organizer presses "Download CSV" with the key that opens a link in a new tab
 - **THEN** the browser opens the address of the file in a new tab and the overview stays as it is
+
+#### Scenario: Modifier key after a failure
+- **WHEN** the overview shows the alert of a failed download and the organizer presses "Download CSV" with Ctrl, Cmd or Shift
+- **THEN** the alert still shows and the overview requests no file

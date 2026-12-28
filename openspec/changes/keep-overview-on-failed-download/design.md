@@ -35,7 +35,7 @@ The client decodes `filename*` of `Content-Disposition`. Building the name in th
 
 It keeps its address, its label, the notice that describes it and its place in the order of the keyboard. "Download link on the overview" therefore holds unchanged. A button would fit a script as well, but it would change that requirement for no gain to the organizer.
 
-A press with Ctrl, Cmd or Shift stays with the browser, as in `SkipLink.tsx`. It opens the address in a new tab or window, so the overview stays without the script and a failure shows its answer there.
+A press with Ctrl, Cmd or Shift stays with the browser, as in `SkipLink.tsx`. It opens the address in a new tab or window, so the overview stays without the script and a failure shows its answer there. An alert of an earlier failure stays too, because the page does not learn whether the file arrived in the other tab.
 
 ### No check of the session after a failure
 
