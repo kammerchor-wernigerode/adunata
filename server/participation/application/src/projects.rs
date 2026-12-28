@@ -7,8 +7,8 @@ use use_case::{Failure, Transactions, finish};
 
 use crate::answers::{active_among, own_standing};
 use crate::placing::{
-    about_invitations, distinct, line_up_of, members_as_held, own_links, placement, projects_of,
-    store_placement, withdraw_replaced, without,
+    about_invitations, distinct, line_up_of, own_links, placement, projects_of, store_placement,
+    withdraw_replaced, without,
 };
 use crate::{
     Clock, Instance, Mail, MailState, MailSubject, Member, MemberOrder, OrganizerProof,
@@ -152,12 +152,8 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         .map(|member| (*member, MailSubject::Project(project.id)))
         .collect();
     withdraw_replaced(suppliers, connection, replaced).await?;
-    let members = members_as_held(suppliers, connection, &members).await?;
     let count = letters.len();
     for letter in letters {
-        let Some(member) = members.iter().find(|known| known.id == letter.member.id) else {
-            continue;
-        };
         let mail = Mail::Project {
             kind: letter.kind,
             project: project.id,
@@ -165,7 +161,7 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             gatherings: letter.gatherings,
             secret: letter.secret,
         };
-        suppliers.queue(connection, member, mail).await?;
+        suppliers.queue(connection, &letter.member, mail).await?;
     }
     Ok(count)
 }
@@ -199,6 +195,7 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     project: ProjectId,
     chosen: &[MemberId],
 ) -> Outcome<usize> {
+    let mut candidates = suppliers.address_members(connection, chosen).await?;
     let Some((planned, mut open)) =
         held_project(suppliers, connection, project, instance.today()).await?
     else {
@@ -209,12 +206,7 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         return Ok(Err(LineUpRefusal::NoOpenGathering));
     }
     let mut line_up = line_up_of(store, connection, project).await?;
-    let mut candidates = suppliers.active_members(connection).await?;
-    candidates.retain(|member| !line_up.holds(member.id) && chosen.contains(&member.id));
-    let ids: Vec<MemberId> = candidates.iter().map(|member| member.id).collect();
-    let held = suppliers.hold_members(connection, &ids).await?;
-    let mut candidates = members_as_held(suppliers, connection, &held).await?;
-    candidates.retain(|member| member.active);
+    candidates.retain(|member| member.active && !line_up.holds(member.id));
     let open_ids: Vec<GatheringId> = open.iter().map(PlannedGathering::id).collect();
     let standings = store.standings_at(connection, &open_ids).await?;
     let mut letters = Vec::new();
@@ -285,22 +277,19 @@ pub async fn remind<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     project: ProjectId,
     chosen: Option<&[MemberId]>,
 ) -> Outcome<usize> {
+    let named: Vec<MemberId> = if let Some(chosen) = chosen {
+        chosen.to_vec()
+    } else {
+        let line_up = line_up_of(store, connection, project).await?;
+        line_up.members().iter().copied().collect()
+    };
+    let members = suppliers.address_members(connection, &named).await?;
     let Some((planned, gatherings)) =
         held_project(suppliers, connection, project, instance.today()).await?
     else {
         return Ok(Err(LineUpRefusal::NotFound));
     };
     let mut line_up = line_up_of(store, connection, project).await?;
-    let ids: Vec<MemberId> = line_up
-        .members()
-        .iter()
-        .copied()
-        .filter(|member| chosen.is_none_or(|ids| ids.contains(member)))
-        .collect();
-    let held = suppliers.hold_members(connection, &ids).await?;
-    let members = suppliers
-        .members(connection, &held, MemberOrder::LastNameFirst)
-        .await?;
     let gathering_ids: Vec<GatheringId> = gatherings.iter().map(PlannedGathering::id).collect();
     let standings = store.standings_at(connection, &gathering_ids).await?;
     let mut letters = Vec::new();
@@ -778,7 +767,7 @@ mod tests {
     }
 
     #[test]
-    fn asking_holds_project_gatherings_and_members_before_it_writes_and_mails_last() {
+    fn asking_holds_members_project_and_gatherings_before_it_writes_and_mails_last() {
         let ports = Ports::with_members(&[4, 5, 6])
             .with_member(8, false)
             .with_gathering(gathering(1, &[7]))
@@ -790,9 +779,9 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "address members 4,5,8",
                 "hold project 7",
                 "hold gatherings of 7",
-                "hold members 4",
                 "store line-up 7 with 4",
                 "lock invitations of 4 at 1",
                 "store invitations 4@1",
@@ -853,7 +842,10 @@ mod tests {
             asks(&unknown, &members(&[4])).unwrap(),
             Err(LineUpRefusal::NotFound)
         );
-        assert_eq!(unknown.journal(), Journal::of(&["hold project 7"]));
+        assert_eq!(
+            unknown.journal(),
+            Journal::of(&["address members 4", "hold project 7"])
+        );
     }
 
     #[test]
@@ -871,9 +863,9 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "address members 4,5,8",
                 "hold project 7",
                 "hold gatherings of 7",
-                "hold members 4,5,8",
                 "store line-up 7 with 4",
                 "lock invitations of 4 at 2",
                 "store invitations 4@2",

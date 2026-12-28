@@ -8,8 +8,7 @@ use time::Date;
 use use_case::{Failure, Transactions, finish};
 
 use crate::placing::{
-    about_invitations, distinct, invitations_for_change, members_as_held, withdraw_replaced,
-    without,
+    about_invitations, distinct, invitations_for_change, withdraw_replaced, without,
 };
 use crate::{
     Instance, InvitationMailKind, Mail, MailState, MailSubject, Member, MemberOrder,
@@ -110,7 +109,7 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         let secret = instance.create()?;
         invitation.mailed(secret.hash);
         invitations.push(invitation);
-        letters.push((member.id, secret.text));
+        letters.push((member, secret.text));
     }
     if letters.is_empty() {
         return Ok(0);
@@ -125,16 +124,11 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         })
         .collect();
     withdraw_replaced(suppliers, connection, replaced).await?;
-    let ids: Vec<MemberId> = letters.iter().map(|(member, _)| *member).collect();
-    let members = members_as_held(suppliers, connection, &ids).await?;
     let count = letters.len();
-    for (id, secret) in letters {
-        let Some(member) = members.iter().find(|member| member.id == id) else {
-            continue;
-        };
+    for (member, secret) in letters {
         let invitation = stored
             .iter()
-            .find(|invitation| invitation.member() == id)
+            .find(|invitation| invitation.member() == member.id)
             .and_then(Invitation::id)
             .ok_or_else(|| Failure::new(StoredInvitationIsGone))?;
         let mail = Mail::Invitation {
@@ -143,7 +137,7 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             gathering: planned.clone(),
             secret,
         };
-        suppliers.queue(connection, member, mail).await?;
+        suppliers.queue(connection, &member, mail).await?;
     }
     Ok(count)
 }
@@ -176,6 +170,7 @@ async fn invite<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     id: GatheringId,
     chosen: &[MemberId],
 ) -> Outcome<usize> {
+    let mut members = suppliers.address_members(connection, chosen).await?;
     let planned = match open_gathering(suppliers, connection, id, instance.today()).await? {
         Ok(planned) => planned,
         Err(refusal) => return Ok(Err(refusal)),
@@ -183,15 +178,11 @@ async fn invite<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     if let Err(closed) = planned.gathering.check_plain_invitation() {
         return Ok(Err(closed.into()));
     }
-    let mut candidates = suppliers.active_members(connection).await?;
-    candidates.retain(|member| chosen.contains(&member.id));
-    let ids: Vec<MemberId> = candidates.iter().map(|member| member.id).collect();
-    let (held, invitations) =
-        invitations_for_change(store, suppliers, connection, &[id], &ids).await?;
-    let recipients = members_as_held(suppliers, connection, &held)
-        .await?
+    members.retain(|member| member.active);
+    let ids: Vec<MemberId> = members.iter().map(|member| member.id).collect();
+    let invitations = store.load_for_change_at(connection, &[id], &ids).await?;
+    let recipients = members
         .into_iter()
-        .filter(|member| member.active)
         .filter_map(|member| {
             let known = invitations
                 .iter()
@@ -269,6 +260,9 @@ async fn mail_all<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     id: GatheringId,
     kind: InvitationMailKind,
 ) -> Outcome<usize> {
+    let standings = store.standings_at(connection, &[id]).await?;
+    let invited = distinct(standings.iter().map(|standing| standing.member));
+    let mut members = suppliers.address_members(connection, &invited).await?;
     let planned = match open_gathering(suppliers, connection, id, instance.today()).await? {
         Ok(planned) => planned,
         Err(refusal) => return Ok(Err(refusal)),
@@ -277,19 +271,10 @@ async fn mail_all<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     if reminds && let Err(closed) = planned.gathering.check_reminder() {
         return Ok(Err(closed.into()));
     }
-    let standings = store.standings_at(connection, &[id]).await?;
-    let candidates = distinct(standings.iter().map(|standing| standing.member));
     let reaches_inactive = reminds && planned.gathering.projects.is_empty();
-    let mut members = suppliers
-        .members(connection, &candidates, MemberOrder::LastNameFirst)
-        .await?;
-    let reached = |member: &Member| member.active || reaches_inactive;
-    members.retain(reached);
-    let ids = distinct(members.iter().map(|member| member.id));
-    let (held, invitations) =
-        invitations_for_change(store, suppliers, connection, &[id], &ids).await?;
-    let mut members = members_as_held(suppliers, connection, &held).await?;
-    members.retain(reached);
+    members.retain(|member| member.active || reaches_inactive);
+    let ids: Vec<MemberId> = members.iter().map(|member| member.id).collect();
+    let invitations = store.load_for_change_at(connection, &[id], &ids).await?;
     let awaits = |invitation: &Invitation| {
         if reminds {
             invitation.awaits_reminder()
@@ -352,12 +337,16 @@ pub async fn resend<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     else {
         return Ok(Err(InvitationRefusal::NotFound));
     };
+    let addressed = suppliers
+        .address_members(connection, &[standing.member])
+        .await?;
     let gathering = standing.gathering;
     let planned = match open_gathering(suppliers, connection, gathering, instance.today()).await? {
         Ok(planned) => planned,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    let Some(recipient) = recipient_as_held(store, suppliers, connection, &standing).await? else {
+    let invitation = standing_as_held(store, connection, &standing).await?;
+    let Some(recipient) = addressed.into_iter().next().zip(invitation) else {
         return Ok(Err(InvitationRefusal::NotFound));
     };
     let kind = InvitationMailKind::Invitation;
@@ -373,21 +362,17 @@ pub async fn resend<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     Ok(Ok(()))
 }
 
-async fn recipient_as_held<C: Send, S: Store<C>, P: Suppliers<C>>(
+async fn standing_as_held<C: Send, S: Store<C>>(
     store: &S,
-    suppliers: &P,
     connection: &mut C,
     standing: &Standing,
-) -> Result<Option<(Member, Invitation)>, Failure> {
-    let gatherings = [standing.gathering];
-    let named = [standing.member];
-    let (held, invitations) =
-        invitations_for_change(store, suppliers, connection, &gatherings, &named).await?;
-    let members = members_as_held(suppliers, connection, &held).await?;
-    let invitation = invitations
+) -> Result<Option<Invitation>, Failure> {
+    let invitations = store
+        .load_for_change_at(connection, &[standing.gathering], &[standing.member])
+        .await?;
+    Ok(invitations
         .into_iter()
-        .find(|invitation| invitation.stands() && invitation.id() == standing.id);
-    Ok(members.into_iter().next().zip(invitation))
+        .find(|invitation| invitation.stands() && invitation.id() == standing.id))
 }
 
 pub async fn resend_cancellation<T, S, P, I>(
@@ -423,27 +408,28 @@ async fn cancel_again<C: Send, S: Store<C>, P: Suppliers<C>>(
     else {
         return Ok(Err(InvitationRefusal::NotFound));
     };
+    let addressed = suppliers
+        .address_members(connection, &[standing.member])
+        .await?;
     let check = Gathering::check_cancellation_mail;
     let gathering = standing.gathering;
     let planned = match checked_gathering(suppliers, connection, gathering, today, check).await? {
         Ok(planned) => planned,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    let Some((member, _)) = recipient_as_held(store, suppliers, connection, &standing)
+    let invitation = standing_as_held(store, connection, &standing)
         .await?
-        .filter(|(_, invitation)| invitation.is_notified())
-    else {
+        .filter(Invitation::is_notified);
+    let Some((member, _)) = addressed.into_iter().next().zip(invitation) else {
         return Ok(Err(InvitationRefusal::NotFound));
     };
     let replaced = vec![(member.id, MailSubject::Invitation(id))];
     withdraw_replaced(suppliers, connection, replaced).await?;
-    for member in members_as_held(suppliers, connection, &[member.id]).await? {
-        let mail = Mail::Cancellation {
-            invitation: Some(id),
-            gathering: planned.clone(),
-        };
-        suppliers.queue(connection, &member, mail).await?;
-    }
+    let mail = Mail::Cancellation {
+        invitation: Some(id),
+        gathering: planned,
+    };
+    suppliers.queue(connection, &member, mail).await?;
     Ok(Ok(()))
 }
 
@@ -740,7 +726,7 @@ mod tests {
     }
 
     #[test]
-    fn inviting_holds_gathering_and_members_before_invitations_and_mails_last() {
+    fn inviting_holds_members_then_gathering_before_invitations_and_mails_last() {
         let ports = Ports::with_members(&[4, 5, 6])
             .with_member(7, false)
             .with_gathering(gathering(1, &[]))
@@ -750,8 +736,8 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "address members 4,5,6,7",
                 "hold gathering 1",
-                "hold members 4,5,6",
                 "lock invitations of 4,5,6 at 1",
                 "store invitations 4@1,6@1",
                 "queue invitation 104 with secret-1 for 4",
@@ -789,10 +775,11 @@ mod tests {
             assert_eq!(reminded(&ports).unwrap(), Err(refusal));
             assert_eq!(resent(&ports, 104).unwrap(), Err(refusal));
             assert_eq!(changed(&ports, &[104], &[]).unwrap(), Err(refusal));
-            let hold = "hold gathering 1";
+            let (address, hold) = ("address members 4", "hold gathering 1");
+            let refused = [address, hold].repeat(4);
             assert_eq!(
                 ports.journal(),
-                Journal::of(&[hold, hold, hold, hold, "hold projects of 1", hold])
+                Journal::of(&[refused, vec!["hold projects of 1", hold]].concat())
             );
         }
     }
@@ -838,6 +825,18 @@ mod tests {
     }
 
     #[test]
+    fn a_notification_leaves_out_a_member_who_arrives_while_it_waits_for_the_members() {
+        let ports = Ports::with_members(&[4, 5])
+            .with_gathering(gathering(1, &[7]))
+            .with_project(7, &[4, 5])
+            .with_placed(1, 4)
+            .with_placed(1, 5)
+            .with_last_invitation_arriving_while_members_are_addressed();
+        assert_eq!(notified(&ports).unwrap(), Ok(1));
+        assert!(!ports.invitation(1, 5).unwrap().is_notified());
+    }
+
+    #[test]
     fn a_reminder_reaches_an_inactive_member_only_outside_of_projects() {
         let ports = |projects: &[i64]| {
             Ports::with_members(&[4, 5])
@@ -860,7 +859,7 @@ mod tests {
     }
 
     #[test]
-    fn a_resend_locks_the_gathering_before_the_invitation() {
+    fn a_resend_locks_the_member_then_the_gathering_and_then_the_invitation() {
         let ports = Ports::with_members(&[4])
             .with_gathering(gathering(1, &[]))
             .with_notified(1, 4);
@@ -868,8 +867,8 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "address members 4",
                 "hold gathering 1",
-                "hold members 4",
                 "lock invitations of 4 at 1",
                 "store invitations 4@1",
                 "withdraw mails about invitation 104 for 4",
@@ -906,8 +905,8 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "address members 4",
                 "hold gathering 1",
-                "hold members 4",
                 "lock invitations of 4 at 1",
                 "withdraw mails about invitation 104 for 4",
                 "queue cancellation of 1 about 104 for 4",
@@ -933,7 +932,10 @@ mod tests {
                 cancelled_again(&ports, 104).unwrap(),
                 Err(InvitationRefusal::Closed(closed))
             );
-            assert_eq!(ports.journal(), Journal::of(&["hold gathering 1"]));
+            assert_eq!(
+                ports.journal(),
+                Journal::of(&["address members 4", "hold gathering 1"])
+            );
         }
     }
 

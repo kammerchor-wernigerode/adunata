@@ -54,6 +54,12 @@ pub trait Members<C>: Sync {
         connection: &mut C,
         ids: &[MemberId],
     ) -> impl Future<Output = Result<Vec<MemberId>, Failure>> + Send;
+
+    fn address_members(
+        &self,
+        connection: &mut C,
+        ids: &[MemberId],
+    ) -> impl Future<Output = Result<Vec<Member>, Failure>> + Send;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
