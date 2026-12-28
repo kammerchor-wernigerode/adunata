@@ -7,6 +7,8 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { saveFile } from '@/lib/saveFile'
 import { succeeded } from '@/lib/succeeded'
 
+const timeLimitInMilliseconds = 30_000
+
 /** The link that downloads the overview as CSV file, with the notice that the file holds personal data. */
 export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
   const translate = useTranslate()
@@ -47,7 +49,7 @@ export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
 }
 
 async function saveFrom(address: string): Promise<boolean> {
-  const response = await fetch(address)
+  const response = await fetch(address, { signal: AbortSignal.timeout(timeLimitInMilliseconds) })
   const name = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1]
   if (response.status !== 200 || !name) return false
   saveFile(await response.blob(), decodeURIComponent(name))

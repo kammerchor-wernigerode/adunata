@@ -1434,6 +1434,17 @@ function recordDownloadAnswers() {
   }
 }
 
+function controlTimeLimit() {
+  const limits: AbortController[] = []
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+    const limit = new AbortController()
+    limits.push(limit)
+    return limit.signal
+  })
+  onTestFinished(() => timeout.mockRestore())
+  return { timeout, reach: () => limits.at(-1)!.abort(new DOMException('The limit is over', 'TimeoutError')) }
+}
+
 async function pageWithOtherGatheringInHistory() {
   organizerHandlers()
   server.use(http.get('*/api/gatherings/:id', ({ params }) => HttpResponse.json(params.id === '6' ? { ...weekend, id: 6, title: 'Concert' } : weekend)))
@@ -1633,6 +1644,47 @@ describe('download the overview', () => {
     first.answer(csvFile())
     await waitFor(() => expect(saved.names).toEqual([csvFileName]))
     expect(screen.queryByText(downloadFailure)).toBeNull()
+  })
+
+  it('ends a download without an answer at the limit and downloads again on the next press', async () => {
+    const saved = recordSavedFiles()
+    const limit = controlTimeLimit()
+    organizerPage()
+    const stalled = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(stalled.handler)
+    await rowOf('Anna Becker')
+    await userEvent.type(screen.getByRole('searchbox'), 'Anna')
+    const link = screen.getByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await stalled.asked()
+    expect(limit.timeout.mock.calls).toEqual([[30_000]])
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+    limit.reach()
+    await screen.findByText(downloadFailure)
+    expect(saved.names).toEqual([])
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('Anna')
+    expect(names()).toEqual(['Anna Becker'])
+    const requests = answerDownload(csvFile)
+    await userEvent.click(link)
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+    expect(requests).toHaveLength(1)
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+  })
+
+  it('ends a download at the limit when the file stalls after its first bytes', async () => {
+    const saved = recordSavedFiles()
+    const limit = controlTimeLimit()
+    organizerPage()
+    const { headers } = csvFile()
+    answerDownload(() => new HttpResponse(new ReadableStream({ start: (body) => body.enqueue(new TextEncoder().encode('Name')) }), { headers }))
+    const answered = recordDownloadAnswers()
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await answered()
+    expect(limit.timeout.mock.calls).toEqual([[30_000]])
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+    limit.reach()
+    await screen.findByText(downloadFailure)
+    expect(saved.names).toEqual([])
   })
 })
 
