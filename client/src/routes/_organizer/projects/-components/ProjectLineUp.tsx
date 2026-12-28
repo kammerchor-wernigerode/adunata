@@ -118,7 +118,7 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
           </Button>
         </div>
         {closed && (
-          <p id="invite-members-reason" className="text-sm text-muted-foreground">
+          <p id="invite-members-reason" className="max-w-reading text-sm text-muted-foreground">
             {translate('project-invite-disabled')}
           </p>
         )}
@@ -130,7 +130,7 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
           alsoReloads={['asked-heading']}
         />
       )}
-      {members && members.length === 0 && <p className="text-muted-foreground">{translate('line-up-empty')}</p>}
+      {members && members.length === 0 && <p className="max-w-reading text-muted-foreground">{translate('line-up-empty')}</p>}
       {members && members.length > 0 && sectionList?.length === 0 && <LineUpNames projectId={projectId} members={members} className="columns-[var(--container-name-column-narrow)_2] gap-x-6 @columns/page:columns-name-column" />}
       {members && members.length > 0 && sectionList && sectionList.length > 0 && (
         <div ref={measure} className="grid grid-cols-[repeat(auto-fill,minmax(min(var(--container-name-column),100%),1fr))] gap-x-6 gap-y-5">

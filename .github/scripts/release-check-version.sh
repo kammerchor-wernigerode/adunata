@@ -29,4 +29,8 @@ elif [ "$status" != 0 ]; then
   echo "The version $version of $COMMIT or ${previous:-the missing version} of its first parent is no valid version."
   exit 1
 fi
-echo "version=$version" >> "$GITHUB_OUTPUT"
+core=${version%%-*}
+{
+  echo "version=$version"
+  echo "minor=${core%.*}"
+} >> "$GITHUB_OUTPUT"

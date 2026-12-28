@@ -10,7 +10,6 @@ export const Route = createFileRoute('/_organizer/gatherings/new/')({
     return Number.isSafeInteger(project) && project > 0 ? { project } : {}
   },
   loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListProjectsQueryOptions()),
-  staticData: { width: 'reading' },
   component: NewGatheringPage,
 })
 

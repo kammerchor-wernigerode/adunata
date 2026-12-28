@@ -1,5 +1,6 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { sessionQueryOptions } from '@/access/useOrganizer'
+import { PageFrame } from '@/app/PageFrame'
 import { dataOf } from '@/lib/dataOf'
 
 /** Shows organizer pages only with a valid session and sends everyone else to the sign-in page. */
@@ -8,4 +9,13 @@ export const Route = createFileRoute('/_organizer')({
     const session = await queryClient.query(sessionQueryOptions())
     if (!dataOf(session)) throw redirect({ to: '/sign-in' })
   },
+  component: OrganizerArea,
 })
+
+function OrganizerArea() {
+  return (
+    <PageFrame kind="organizer">
+      <Outlet />
+    </PageFrame>
+  )
+}

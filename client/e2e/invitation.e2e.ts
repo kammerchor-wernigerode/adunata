@@ -72,7 +72,7 @@ async function sectionShape(page: Page, width: number): Promise<'edge to edge' |
     const style = getComputedStyle(section)
     const box = section.getBoundingClientRect()
     const sides = [style.borderLeftWidth, style.borderRightWidth, style.borderTopWidth, style.borderBottomWidth]
-    if (box.left === 0 && box.right === document.documentElement.clientWidth && sides[0] === '0px' && sides[1] === '0px') return 'edge to edge'
+    if (box.left === 0 && box.right === document.body.getBoundingClientRect().right && sides[0] === '0px' && sides[1] === '0px') return 'edge to edge'
     if (box.left > 0 && sides.every((side) => side === '1px') && style.borderTopLeftRadius === '12px') return 'card'
     return 'neither'
   })

@@ -8,6 +8,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.ADUNATA_E2E_URL,
     contextOptions: { reducedMotion: 'reduce' },
+    launchOptions: { args: ['--disable-features=OverlayScrollbar'] },
   },
   projects: [
     { name: 'session', use: { ...devices['Desktop Chrome'] }, testMatch: '**/session.setup.ts' },

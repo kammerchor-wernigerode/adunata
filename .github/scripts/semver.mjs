@@ -1,6 +1,4 @@
 // Compares versions by the precedence of Semantic Versioning 2.0.0 for the release workflow.
-// node semver.mjs greater <a> <b>       exits 0 if a has a higher precedence than b, 1 otherwise
-// node semver.mjs highest-stable <v>... prints the highest version without a pre-release part and skips other tags
 
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -50,6 +48,15 @@ export function highestStable(versions) {
     .reduce((highest, version) => (highest === undefined || compare(version, highest) > 0 ? version : highest), undefined);
 }
 
+export function highestPatch(minor, versions) {
+  return highestStable(versions.filter((version) => version.startsWith(`${minor}.`)));
+}
+
+const usage = `Usage:
+  semver.mjs greater <a> <b>                          exits 0 if a has a higher precedence than b, 1 otherwise
+  semver.mjs highest-stable <version>...              prints the highest version without a pre-release part and skips other tags
+  semver.mjs highest-patch <year.minor> <version>...  does the same among the versions of one minor version`;
+
 function main([command, ...versions]) {
   if (command === "greater" && versions.length === 2) {
     return compare(versions[0], versions[1]) > 0 ? 0 : 1;
@@ -59,7 +66,13 @@ function main([command, ...versions]) {
     if (highest !== undefined) console.log(highest);
     return 0;
   }
-  console.error("Usage: semver.mjs greater <a> <b> | semver.mjs highest-stable <version>...");
+  if (command === "highest-patch" && versions.length > 0) {
+    const [minor, ...candidates] = versions;
+    const highest = highestPatch(minor, candidates);
+    if (highest !== undefined) console.log(highest);
+    return 0;
+  }
+  console.error(usage);
   return 2;
 }
 

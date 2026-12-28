@@ -248,11 +248,11 @@ describe('page "Edit line-up"', () => {
     expect(screen.getByText('Ben Grün').className).toContain('font-medium')
   })
 
-  it('shares the listing width with the header', async () => {
+  it('shares the wide frame with the header', async () => {
     lineUpPage('/projects/7/line-up?gathering=5')
     await screen.findByRole('checkbox', { name: /Ben Grün/ })
-    expect(screen.getByRole('main').className).toContain('max-w-listing')
-    expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-listing')
+    expect(screen.getByRole('main').className).toContain('max-w-frame')
+    expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-frame')
     expect(screen.getByText(/^Whoever you add takes part/).className).toContain('max-w-reading')
   })
 

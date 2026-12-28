@@ -10,6 +10,7 @@ import {
   useGetGathering,
   useOverview,
 } from '@/api/generated/api'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
@@ -27,7 +28,6 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invita
     const rows = dataOf(overview)?.rows
     if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
   },
-  staticData: { width: 'reading' },
   component: InvitationPage,
 })
 
@@ -64,81 +64,83 @@ function InvitationPage() {
   return (
     <>
       <PageTitle title={translate('invitation-page-title', { name })} />
-      <div className="-mt-3">
-        <p className="mb-2">
-          <Link to="/gatherings/$gatheringId" params={{ gatheringId }} className="wrap-anywhere">
-            {gatheringData.title}
-          </Link>
-        </p>
-        <p className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={row.status} />
-          {row.changedBy && row.changedAt && (
-            <span className="text-sm text-muted-foreground">
-              {translate(`invitation-changed-by-${row.changedBy}`, { at: row.changedAt.replace('T', ' ') })}
-            </span>
-          )}
-        </p>
-      </div>
-      <Section>
-        <ResponseForm
-          question={translate('response-question-for', { name })}
-          firstDay={firstDay}
-          lastDay={lastDay}
-          initial={row.status === 'pending' ? null : { ...row, status: row.status }}
-          saveNotice={translate('response-saved-for', { name })}
-          onSave={async (values): Promise<SaveResult> => {
-            const result = await answerForMember(row.invitationId, values)
-            if (result.status === 200) {
-              await refresh()
-              return { status: 'saved', values: result.data }
-            }
-            if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
-            return { status: 'failed' }
-          }}
-        />
-      </Section>
-      {!cancelled && !ended && (
-        <Section aria-labelledby="link-heading">
-          <h2 id="link-heading" className="mb-2">
-            {translate('invitation-link-title')}
-          </h2>
-          <p className="mb-3 text-sm text-muted-foreground">
-            {row.notified ? translate(row.linkActive ? 'invitation-link-active' : 'invitation-link-revoked') : translate('notify-not-notified')}
-            {row.notified && row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
+      <NarrowColumn>
+        <div className="-mt-3">
+          <p className="mb-2">
+            <Link to="/gatherings/$gatheringId" params={{ gatheringId }} className="wrap-anywhere">
+              {gatheringData.title}
+            </Link>
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Button
-              id={resendId}
-              variant="outline"
-              disabled={pending}
-              onClick={() =>
-                act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }), resendId)
+          <p className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={row.status} />
+            {row.changedBy && row.changedAt && (
+              <span className="text-sm text-muted-foreground">
+                {translate(`invitation-changed-by-${row.changedBy}`, { at: row.changedAt.replace('T', ' ') })}
+              </span>
+            )}
+          </p>
+        </div>
+        <Section>
+          <ResponseForm
+            question={translate('response-question-for', { name })}
+            firstDay={firstDay}
+            lastDay={lastDay}
+            initial={row.status === 'pending' ? null : { ...row, status: row.status }}
+            saveNotice={translate('response-saved-for', { name })}
+            onSave={async (values): Promise<SaveResult> => {
+              const result = await answerForMember(row.invitationId, values)
+              if (result.status === 200) {
+                await refresh()
+                return { status: 'saved', values: result.data }
               }
-            >
-              {translate('invitation-resend')}
-            </Button>
-            {row.notified && row.linkActive && (
+              if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
+              return { status: 'failed' }
+            }}
+          />
+        </Section>
+        {!cancelled && !ended && (
+          <Section aria-labelledby="link-heading">
+            <h2 id="link-heading" className="mb-2">
+              {translate('invitation-link-title')}
+            </h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              {row.notified ? translate(row.linkActive ? 'invitation-link-active' : 'invitation-link-revoked') : translate('notify-not-notified')}
+              {row.notified && row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
+            </p>
+            <div className="flex flex-wrap gap-3">
               <Button
-                id={revokeId}
+                id={resendId}
                 variant="outline"
                 disabled={pending}
                 onClick={() =>
-                  act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }), revokeId)
+                  act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }), resendId)
                 }
               >
-                {translate('invitation-revoke')}
+                {translate('invitation-resend')}
               </Button>
-            )}
-          </div>
-          <div role="status" className="mt-3 empty:mt-0">
-            {notice && <Alert variant="success">{notice}</Alert>}
-          </div>
-          <div role="alert" className="mt-3 empty:mt-0">
-            {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
-          </div>
-        </Section>
-      )}
-      <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} />
+              {row.notified && row.linkActive && (
+                <Button
+                  id={revokeId}
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() =>
+                    act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }), revokeId)
+                  }
+                >
+                  {translate('invitation-revoke')}
+                </Button>
+              )}
+            </div>
+            <div role="status" className="mt-3 empty:mt-0">
+              {notice && <Alert variant="success">{notice}</Alert>}
+            </div>
+            <div role="alert" className="mt-3 empty:mt-0">
+              {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+            </div>
+          </Section>
+        )}
+        <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} />
+      </NarrowColumn>
     </>
   )
 }

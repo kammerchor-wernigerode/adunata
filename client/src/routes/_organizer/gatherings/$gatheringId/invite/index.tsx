@@ -19,6 +19,7 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
@@ -31,7 +32,6 @@ import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 type InviteSearch = { step?: 'check' }
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite/')({
-  staticData: { width: 'reading' },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
     const gathering = await queryClient.query(getGetGatheringQueryOptions(Number(gatheringId)))
@@ -153,40 +153,42 @@ function InvitePage() {
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && (
-          <p className="text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
+          <p className="max-w-reading wrap-anywhere text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
         )}
       </div>
-      {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
-      {ready && !leaving && shown === 'choice' && (
-        <ChoiceStep
-          cancel={
-            <Link to="/gatherings/$gatheringId" params={{ gatheringId }}>
-              {translate('member-cancel')}
-            </Link>
-          }
-          active={active}
-          labels={new Map([...invited].map((memberId) => [memberId, translate('invite-invited')]))}
-          sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
-          projects={projectList.filter((project) => project.activeLineUpCount > 0)}
-          options={gatheringOptions(gatheringList, id)}
-          historyPosition={position}
-          choice={choice}
-          onChange={change}
-          onContinue={toCheck}
-        />
-      )}
-      {ready && shown === 'check' && (
-        <CheckStep
-          count={translate('invite-check-count', { count: chosen.length, title: data.title })}
-          chosen={chosen}
-          everyone={notInvited.every((member) => chosen.includes(member))}
-          sections={sectionList}
-          pending={pending || leaving}
-          failed={failedWith(choice.ticked)}
-          onSend={(pressedId) => void send(pressedId)}
-          onBack={back}
-        />
-      )}
+      <NarrowColumn>
+        {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
+        {ready && !leaving && shown === 'choice' && (
+          <ChoiceStep
+            cancel={
+              <Link to="/gatherings/$gatheringId" params={{ gatheringId }}>
+                {translate('member-cancel')}
+              </Link>
+            }
+            active={active}
+            labels={new Map([...invited].map((memberId) => [memberId, translate('invite-invited')]))}
+            sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
+            projects={projectList.filter((project) => project.activeLineUpCount > 0)}
+            options={gatheringOptions(gatheringList, id)}
+            historyPosition={position}
+            choice={choice}
+            onChange={change}
+            onContinue={toCheck}
+          />
+        )}
+        {ready && shown === 'check' && (
+          <CheckStep
+            count={translate('invite-check-count', { count: chosen.length, title: data.title })}
+            chosen={chosen}
+            everyone={notInvited.every((member) => chosen.includes(member))}
+            sections={sectionList}
+            pending={pending || leaving}
+            failed={failedWith(choice.ticked)}
+            onSend={(pressedId) => void send(pressedId)}
+            onBack={back}
+          />
+        )}
+      </NarrowColumn>
     </>
   )
 }
