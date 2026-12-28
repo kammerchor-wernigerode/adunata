@@ -101,6 +101,7 @@
           nodejs_26
           openssl
           patchelf
+          postgresql_15
           postgresql_17
           python3
           rust-analyzer
@@ -312,11 +313,11 @@
               ln -sfn ${clientWithNotices} ../client/dist
             '';
           };
-          testServices = {
+          testServicesWith = postgresql: {
             # The tests bind PostgreSQL and Mailpit to the loopback address, which the macOS sandbox forbids otherwise.
             __darwinAllowLocalNetworking = true;
             nativeCheckInputs = [
-              tools.postgresql_17
+              postgresql
               tools.mailpit
             ];
             preCheck = ''
@@ -396,24 +397,35 @@
               }
             );
 
-          integrationTestArgs =
+          integrationTestArgsWith =
+            postgresql:
             serverArgs
-            // testServices
+            // testServicesWith postgresql
             // {
               ADUNATA_OPENAPI_DOCUMENT = ./client/openapi.json;
               ADUNATA_CONFIGURATION_REFERENCE = ./docs/operating/configuration.md;
             };
+
+          integrationTestsWith =
+            postgresql: suffix:
+            serverTests (integrationTestArgsWith postgresql) suffix ''
+              cargoWithProfile test --locked --workspace --lib --bins -- integration::
+              ADUNATA_TEST_BINARY=${server}/bin/adunata cargoWithProfile test --locked --test startup
+            '';
 
           testsOnSchema =
             {
               schema,
               skip ? [ ],
             }:
+            let
+              integrationTestArgs = integrationTestArgsWith tools.postgresql_17;
+            in
             serverTests
               (
                 integrationTestArgs
                 // {
-                  preCheck = testServices.preCheck + ''
+                  preCheck = integrationTestArgs.preCheck + ''
                     psql --dbname=template1 --no-psqlrc --quiet --single-transaction --set=ON_ERROR_STOP=1 --file=${schema}
                   '';
                 }
@@ -671,10 +683,9 @@
             serverTests serverArgs "-unit-tests"
               "cargoWithProfile test --locked --workspace --lib --bins -- --skip integration::";
 
-          serverIntegrationTests = serverTests integrationTestArgs "-integration-tests" ''
-            cargoWithProfile test --locked --workspace --lib --bins -- integration::
-            ADUNATA_TEST_BINARY=${server}/bin/adunata cargoWithProfile test --locked --test startup
-          '';
+          serverIntegrationTests = integrationTestsWith tools.postgresql_17 "-integration-tests";
+
+          oldestPostgresqlTests = integrationTestsWith tools.postgresql_15 "-oldest-postgresql-tests";
 
           nextReleaseSchema = testsOnSchema { schema = nextSchema "--end-support"; };
 
@@ -1012,6 +1023,7 @@
           integrationChecks = {
             inherit (built)
               serverIntegrationTests
+              oldestPostgresqlTests
               nextReleaseSchema
               clientIntegrationTests
               contract

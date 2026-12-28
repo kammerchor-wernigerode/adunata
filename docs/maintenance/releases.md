@@ -35,6 +35,12 @@ The first part is a year and promises nothing about compatibility:
 
 A minor release removes or renames a setting, an option of the NixOS module, a command, a flag or a kind of link in mails only if an earlier minor release deprecated it. What is deprecated works as before until the release that removes it. The release notes name that release. The earliest removal is the minor release after the one that deprecates. You may wait longer. No check holds this rule, so check before each minor release that an earlier one deprecated everything that this one removes or renames.
 
+The oldest supported version of PostgreSQL rises with the first minor release after the PostgreSQL project [ended its support](https://www.postgresql.org/support/versioning/) for that version. A patch release never raises it. The [requirements](../operating/installation.md#requirements) in the installation guide name the oldest version and the date on which its support ends. The release notes name the raise under "Before you update". Change these places in the pull request that raises the version of Adunata:
+
+- the version and the date in these requirements
+- the package of the oldest version in `flake.nix`, in the list of tools and in the check `oldestPostgresqlTests`
+- the requirements on PostgreSQL in the capability [`service-operation`](../../openspec/specs/service-operation/spec.md), as a delta in an OpenSpec change under `openspec/changes/`. The spec itself follows when the change is archived.
+
 No check answers the following questions. Answer them before each patch release. If one answer is yes, raise the minor version.
 
 1. Is an option of the NixOS module removed or renamed, or does it have another default?
@@ -80,7 +86,7 @@ The first release of the project is the pre-release `2027.0.0-rc.1`. A trial run
 
     The script shows the new version. Before it edits anything, it checks `HEAD` for the migrations of a patch release, its settings, the released migrations and `nix/previous-release.json`. It then raises `version` under `[workspace.package]` in `server/Cargo.toml`, updates `server/Cargo.lock` and `client/openapi.json` and regenerates the client code. It commits nothing, pushes nothing and creates no tag. If it fails while it edits, it prints the command that takes its edits back.
 
-    Two things stay for you. If the script ends by naming a migration that waits for this release, move or rename it as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes. The edits of the script stay. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
+    Three things stay for you. If the script ends by naming a migration that waits for this release, move or rename it as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes. The edits of the script stay. For a minor release, check whether support for the oldest version of PostgreSQL has ended and raise that version then, as [Choose the version](#choose-the-version) says. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
 2. Merge the change through a pull request. Wait until CI and `publish` passed for its commit on `main`.
 3. Try the release without publishing anything. Under Actions, `Release`, Run workflow, enter the tag and that merge commit. The run checks the conditions, the archives and the attestations and stops before it writes anything.
 4. Tag the commit on `main` that CI ran for, which is the merge commit of the pull request, not the commit inside it. For a minor release, also a pre-release, write the body of the section "Before you update" into a file and make it the message of an annotated tag:
