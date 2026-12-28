@@ -7,7 +7,7 @@
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
-@custom-variant upright-phone (@media (orientation: portrait) and (width < 30rem));
+@custom-variant menu-fills-window (@media ((orientation: portrait) and (width < 30rem)) or (width < 19rem));
 
 @custom-variant edge-to-edge {
   @container page (width < theme(--container-reading)) {
@@ -208,7 +208,7 @@
   html:has([data-slot='sheet-overlay'][data-leaving]) {
     --around-page-transition: background-color 180ms var(--ease-in);
   }
-  @variant upright-phone {
+  @variant menu-fills-window {
     html:has([data-slot='sheet-overlay']:not([data-leaving])) {
       --around-page: var(--card);
     }

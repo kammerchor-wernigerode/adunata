@@ -572,12 +572,13 @@ test('menu stands at the left edge above a dimmed page in both colour schemes', 
   }
 })
 
-test('menu is as wide as the window only in an upright window narrower than 30rem', async ({ page }) => {
+test('menu is as wide as the window only in an upright window narrower than 30rem or in one narrower than 19rem', async ({ page }) => {
   await serve(page)
   for (const [width, height, full] of [
     [479, 844, true],
     [480, 844, false],
     [470, 400, false],
+    [300, 250, true],
     [844, 390, false],
   ] as const) {
     await page.setViewportSize({ width, height })
