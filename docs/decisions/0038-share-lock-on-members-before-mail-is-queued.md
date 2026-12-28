@@ -20,7 +20,13 @@ Accepted. It supersedes the consequence of [ADR 0031](0031-message-carries-name-
 
 A mail about a gathering or a project that waits in the outbox carries the current address and name of its recipient, also when both were saved while the mail was queued.
 
-A save of a member waits for every running action that mails this member. Such an action can itself wait for a delivery in flight.
+A save of a member waits for every running action that mails this member. Such an action can itself wait for a delivery in flight. The same holds for a save of a section that adds or removes this member and for the deletion of the section of this member.
+
+A member who is added while a notification or a reminder waits gets no mail from it. The organizer can send again.
+
+A deletion of a gathering locks the members a cancellation would reach, also when it sends no mail. A save of one of them then waits for the deletion.
+
+A cancellation or a deletion of a gathering locks its recipients again when a further one arrives while it waits.
 
 A mail whose delivery has started before the change is saved can still go to the old address.
 
