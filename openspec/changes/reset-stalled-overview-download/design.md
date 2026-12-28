@@ -20,21 +20,27 @@ The change `keep-overview-on-failed-download` describes the alert and the single
 
 ## Decisions
 
-### A key per gathering on the download
+### The state of each download lives outside of the page
 
-`Overview.tsx` renders `<DownloadOverview key={gathering.id} … />`. React then mounts the component anew for another gathering, with a fresh ref and fresh state. The end of an earlier download reaches only the component that has left the page, so it shows nothing. `index.tsx` of the same route already gives `DeleteGathering` and `InvitationActions` a key for the same reason.
+The hook `useOverviewDownload` next to `DownloadOverview.tsx` keeps one entry per gathering in a map in memory, which is `running` or `failed`. The component reads the entry of its gathering through `useSyncExternalStore`. Another gathering has an entry of its own, so it shows neither the alert nor the running download of the first one. A finished download removes its entry. `useInvitationSend.ts` keeps the running send of invitations in the same way.
 
-`remountDeps` on the route, as the neighbouring routes for edit, invite and line-up set it, was the alternative. It would also reset search, filters and sorting of the overview, which the issue does not ask for.
+The user interface section of the [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) asks for this place, because a second download must not start and the page can mount anew while the first one runs. After a return the page still knows the running download, and a failure in the meantime still shows.
+
+The alert of a failure stays on its gathering until the next press or until the client loads anew. The requirement "Alert after a failed download of the overview" already removes it only on the next press.
+
+Three alternatives were considered:
+
+- A key per gathering on `DownloadOverview` gives another gathering a fresh state. It also forgets a running download on a return, so a second one could start and a late failure would show nowhere.
+- `remountDeps` on the route has the same gap. It would also reset search, filters and sorting of the overview, which the issue does not ask for.
+- Removing the alert when the organizer leaves needs an effect and a rule for a failure that nobody has seen yet.
 
 ### A download goes on after the organizer leaves
 
 The organizer asked for the file, so it is still saved when it arrives later. Ending the request on leaving was the alternative, but it would lose a file without a word.
 
-An organizer who returns to the first gathering while its download still runs can start a second one. That costs at most a second copy of the file, because the request only reads. The rule for "a request that must not run twice" in the user interface section of the [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) therefore does not apply, and the state needs no place outside of the page.
-
 ### Time limit through `AbortSignal.timeout`
 
-`saveFrom` passes `signal: AbortSignal.timeout(…)` to `fetch`, with the 30 seconds in a named constant in `DownloadOverview.tsx`. The signal ends the wait for the answer and also the reading of the body with `blob()`. Both then reject, and `succeeded` already turns a rejection into a failure. So the alert, the end of `running` and the next press need no further code. A timer with an `AbortController` was the alternative, but it repeats what the browser offers.
+`saveFrom` passes `signal: AbortSignal.timeout(…)` to `fetch`, with the 30 seconds in a named constant in `useOverviewDownload.ts`. The signal ends the wait for the answer and also the reading of the body with `blob()`. Both then reject, and `succeeded` already turns a rejection into a failure. So the alert, the end of the running download and the next press need no further code. A timer with an `AbortController` was the alternative, but it repeats what the browser offers.
 
 ### 30 seconds
 
@@ -42,7 +48,7 @@ The file has one short row per invitation. A file of 200 kB, far more than an ov
 
 ### Tests trigger the limit themselves
 
-The tests replace `AbortSignal.timeout` with a spy that returns the signal of an `AbortController` and abort it at the moment they choose. They check that the spy was called with 30,000 ms. So no test waits for the limit. A spy fits better than fake timers of Vitest, because those do not control `AbortSignal.timeout`.
+The tests replace `AbortSignal.timeout` with a spy that returns the signal of an `AbortController` and abort it at the moment they choose. They check that the spy was called with 30,000 ms. So no test waits for the limit. The entries in memory outlive a page, so the tests of the download clear them after each test. A spy fits better than fake timers of Vitest, because those do not control `AbortSignal.timeout`.
 
 ## Architecture documentation
 

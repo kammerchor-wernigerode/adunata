@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: State of the overview download per gathering
-The alert of a failed download and a running download of the CSV file SHALL belong to the visit to the overview of one gathering. The overview of another gathering SHALL start without both, also when the organizer reaches it through the browser history. A download that ends after the organizer has left its overview SHALL show no alert on another overview. If it succeeds, the browser SHALL still save its file.
+The alert of a failed download and a running download of the CSV file SHALL belong to one gathering. The overview of another gathering SHALL show no alert of that download and SHALL start its own download on a press, also when the organizer reaches it through the browser history.
 
 #### Scenario: Alert stays with its gathering
 - **WHEN** the download of one gathering has failed and the organizer goes through the browser history straight to the overview of another gathering whose data is already loaded
@@ -17,12 +17,23 @@ The alert of a failed download and a running download of the CSV file SHALL belo
 - **WHEN** the download of one gathering still runs, the organizer goes straight to the overview of another gathering and the download then fails
 - **THEN** the overview of the other gathering shows no alert
 
+### Requirement: Overview download after leaving the overview
+A download of the CSV file SHALL go on after the organizer has left its overview, and the browser SHALL save its file. After a return while it runs, a press SHALL start no second download. After a failure, the overview of its gathering SHALL show the alert, also after a return, until the next press that downloads the file or until the client loads anew.
+
 #### Scenario: Late success of the gathering left behind
 - **WHEN** the download of one gathering still runs, the organizer goes straight to the overview of another gathering and the server then answers with the file
 - **THEN** the browser saves the file of the first gathering under its name and the overview of the other gathering shows no alert
 
+#### Scenario: Return while the download runs
+- **WHEN** the download of one gathering still runs, the organizer goes to the overview of another gathering, returns through the browser history and presses "Download CSV" again
+- **THEN** no second request goes out and the browser saves one file once the server answers
+
+#### Scenario: Return after a late failure
+- **WHEN** the download of one gathering has failed while the organizer was on the overview of another gathering and the organizer returns to the first one
+- **THEN** the overview of the first gathering shows "Something went wrong. Try again."
+
 ### Requirement: Time limit of the overview download
-A download of the CSV file from the overview that has not finished 30 seconds after the press SHALL end and count as failed. The limit SHALL cover the wait for the answer and the transfer of the whole file. The overview SHALL then show the alert of a failed download and keep its search, filters and rows. The next press on "Download CSV" SHALL start a new download.
+A download of the CSV file that the overview fetches itself and that has not finished 30 seconds after the press SHALL end and count as failed. The limit SHALL NOT apply to a press with Ctrl, Cmd or Shift, which the browser handles. The limit SHALL cover the wait for the answer and the transfer of the whole file. The overview SHALL then show the alert of a failed download and keep its search, filters and rows. The next press on "Download CSV" SHALL start a new download.
 
 #### Scenario: No answer within the limit
 - **WHEN** an organizer searches the overview for "Anna", presses "Download CSV" and the server sends no answer within 30 seconds
