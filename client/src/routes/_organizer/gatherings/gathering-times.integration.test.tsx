@@ -286,6 +286,30 @@ describe('times that cannot be saved', () => {
     expect([start().ariaRequired, end().ariaRequired]).toEqual(['true', 'true'])
   })
 
+  it('the message about the order comes back when a corrected time is still too late', async () => {
+    await openNew()
+    enter(start(), '18:00')
+    enter(end(), '15:00')
+    await save()
+    const text = 'The end must lie after the start. Choose a later time or a later day.'
+    await screen.findByText(text)
+    enter(start(), '')
+    await waitFor(() => expect(screen.queryByText(text)).toBeNull())
+    enter(start(), '17:00')
+    expect(await screen.findByText(text)).toBeTruthy()
+  })
+
+  it('a start entered after a refused title leaves the empty end without a message', async () => {
+    await openNew()
+    await userEvent.clear(screen.getByLabelText('Title'))
+    await save()
+    await waitFor(() => expect(screen.getByLabelText('Title').ariaInvalid).toBe('true'))
+    enter(start(), '18:00')
+    await act(resultRendered)
+    expect(end().getAttribute('aria-invalid')).toBeNull()
+    expect(end().ariaRequired).toBe('true')
+  })
+
   it('the order in two time zones is compared as moments and another zone removes the message', async () => {
     const requests = storing()
     await openStored({ ...weekend, start: { dateTime: '2027-03-12T18:00:00+00:00', timeZone: 'Europe/Lisbon' }, end: { dateTime: '2027-03-12T18:30:00+01:00', timeZone: berlin } })

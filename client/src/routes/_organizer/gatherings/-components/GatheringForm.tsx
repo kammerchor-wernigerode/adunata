@@ -125,6 +125,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   if (tickChanged && invited === undefined) setTickChanged(false)
   const { amount: deadlineAmount, unit: deadlineUnit, refusedDay } = deadlineBefore(chosenFirstDay)
   const recheck = useRef<GatheringField[]>([])
+  const [refusedOnSave, setRefusedOnSave] = useState<string[]>([])
   const storedFirstDay = gathering && dayOf(gathering.start)
   const clearedFirstDay = useRef('')
   const chosenDeadline = deadlineDays(deadlineAmount, deadlineUnit)
@@ -201,6 +202,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   function focusFirstRefused(refused: FieldErrors<FormValues>) {
     setSaved(undefined)
+    setRefusedOnSave(Object.keys(refused))
     const first = fields.find((name) => refused[name])
     if (first) focusAfterSave.focus(`${id}-${first}`)
   }
@@ -257,6 +259,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       if (wasLeft()) return event?.preventDefault()
       focusAfterSave.press(addAnother ? `${id}-save-next` : `${id}-save`)
       setRefusal('')
+      setRefusedOnSave([])
       places.current?.commit()
       return form.handleSubmit(saveOrRefuse(addAnother), focusFirstRefused)(event)
     }
@@ -398,6 +401,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   /** Names each refused value at its field, or above the buttons when no field holds it, and moves the focus to the first refused field. */
   function refuseFields(ticked: number[], refused: GatheringProblem[]) {
+    setRefusedOnSave(refused.map((error) => error.field))
     const projectErrors = refused.filter((error) => error.field === 'projectIds')
     if (projectErrors.length > 0) refuseProjects(ticked, projectErrors)
     if (refused.some((error) => zoneNames.some((name) => name === error.field))) setChosenOtherZones(true)
@@ -483,12 +487,12 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   function recheckRefused(...names: GatheringField[]) {
-    const refused = names.filter((name) => errors[name])
+    const refused = names.filter((name) => refusedOnSave.includes(name))
     if (refused.length > 0) void form.trigger(refused)
   }
 
   function recheckEmptied(name: 'startTime' | 'endTime') {
-    if (errors[name] && !form.getValues(name)) void form.trigger(name)
+    if (errors[name] && !form.getValues(name) && !isHalfTyped(name)) void form.trigger(name)
   }
 
   function changeZones(zones: Partial<Record<ZoneName, string>>) {
@@ -540,7 +544,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
         instanceTimeZone={instance.timeZone}
         otherZones={usesOtherZones(instance.timeZone)}
         onOtherZones={(otherZones) => {
-          if (errors.endTime) recheck.current.push('endTime')
+          if (refusedOnSave.includes('endTime')) recheck.current.push('endTime')
           setChosenOtherZones(otherZones)
         }}
         start={{ value: startZone || instance.timeZone, stored: storedZones?.start, wallClock: `${chosenFirstDay || today}T${startTime || '12:00'}`, error: errors.startZone?.message }}
