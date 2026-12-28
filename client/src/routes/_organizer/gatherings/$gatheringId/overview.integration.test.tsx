@@ -1642,6 +1642,25 @@ describe('download the overview', () => {
     await screen.findByText(downloadFailure)
   })
 
+  it('announces no failure that shows from the opening of the overview, but the failure of the next press', async () => {
+    const { goToOther, returnToFirst } = await pageWithOtherGatheringInHistory()
+    answerDownload(() => new HttpResponse(null, { status: 500 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    expect((await screen.findByText(downloadFailure)).closest('[role="alert"]')).not.toBeNull()
+    await goToOther()
+    await returnToFirst()
+    expect((await screen.findByText(downloadFailure)).closest('[role="alert"]')).toBeNull()
+    const next = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(next.handler)
+    const link = screen.getByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await next.asked()
+    const region = link.parentElement!.parentElement!.querySelector('[role="alert"]')!
+    expect(region.textContent).toBe('')
+    next.answer(new HttpResponse(null, { status: 500 }))
+    expect((await screen.findByText(downloadFailure)).closest('[role="alert"]')).toBe(region)
+  })
+
   it('shows no alert of an earlier failure to another organizer who signs in afterwards', async () => {
     organizerPage()
     answerDownload(() => new HttpResponse(null, { status: 500 }))

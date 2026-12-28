@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react'
-import type { MouseEvent } from 'react'
+import { type MouseEvent, useState } from 'react'
 import { getOverviewCsvUrl } from '@/api/generated/api'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -11,11 +11,13 @@ export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const { failed, start } = useOverviewDownload(gatheringId)
+  const [openedWithFailure, setOpenedWithFailure] = useState(failed)
   const address = getOverviewCsvUrl(gatheringId, { language: locale })
 
   function download(event: MouseEvent) {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return
     event.preventDefault()
+    setOpenedWithFailure(false)
     void start(address)
   }
 
@@ -32,7 +34,7 @@ export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
           {translate('overview-download-notice')}
         </p>
       </div>
-      <div role="alert" className="mt-3 max-w-reading empty:hidden">
+      <div role={openedWithFailure ? undefined : 'alert'} className="mt-3 max-w-reading empty:hidden">
         {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>
     </div>
