@@ -15,7 +15,7 @@ See [proposal.md](proposal.md) for the motivation. `Overview.tsx` in `client/src
 **Non-Goals:**
 
 - A replacement for the native select, or a guess from its focus and blur events. They look the same for a pick and for a dismissed list.
-- The other selects of the client.
+- The behaviour of the other selects of the client. They share the open state that `SelectField` holds, but pass no callback, so nothing changes for the people who use them.
 
 ## Decisions
 
