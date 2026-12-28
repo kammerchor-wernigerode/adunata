@@ -32,7 +32,7 @@ Adunata SHALL let an organizer download the overview of a gathering as a CSV fil
 ## ADDED Requirements
 
 ### Requirement: Alert after a failed download of the overview
-When the download of the CSV file fails, the overview SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", as an `Alert` of the kind error directly below the link and its notice. The alert SHALL stand in a region with `role="alert"` that exists before the failure. Any answer other than the file and a missing answer SHALL count as a failure. The next press that downloads the file SHALL remove the alert.
+When the download of the CSV file fails, the overview SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", as an `Alert` of the kind error directly below the link and its notice. An alert that appears while the overview is open SHALL stand in a region with `role="alert"` that exists before the failure. For an alert that shows from the moment the overview opens, the requirement "Announcement of a failure after a return" applies instead. Any answer other than the file and a missing answer SHALL count as a failure. The next press that downloads the file SHALL remove the alert.
 
 #### Scenario: Refused download
 - **WHEN** an organizer presses "Download CSV" and the server answers with 401, 404 or 500
