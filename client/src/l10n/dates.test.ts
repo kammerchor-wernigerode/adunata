@@ -39,6 +39,10 @@ describe('day and time', () => {
 })
 
 describe('period in words', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('names weekday and time in a gathering of 3 days', () => {
     const period = { arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00' }
     expect(formatPeriod(period, 3, 'de', translator('de'))).toBe('Fr., 18:00 bis So., 15:00')
@@ -49,6 +53,16 @@ describe('period in words', () => {
     const period = { arrival: '2027-07-11T10:00', departure: '2027-07-16T18:00' }
     expect(formatPeriod(period, 14, 'de', translator('de'))).toBe('So., 11. Juli, 10:00 bis Fr., 16. Juli, 18:00')
     expect(formatPeriod(period, 14, 'en', translator('en'))).toBe('Sun, July 11, 10:00 to Fri, July 16, 18:00')
+  })
+
+  it.each([
+    { days: 3, expected: 'Sun 02:30 to Sun 15:00' },
+    { days: 14, expected: 'Sun, March 28, 02:30 to Sun, March 28, 15:00' },
+  ])('keeps a time that the time zone of the browser skips for daylight saving in a gathering of $days days', ({ days, expected }) => {
+    vi.stubEnv('TZ', 'Europe/Berlin')
+    expect(new Date(2027, 2, 28, 2, 30).getHours()).toBe(3)
+    const period = { arrival: '2027-03-28T02:30', departure: '2027-03-28T15:00' }
+    expect(formatPeriod(period, days, 'en', translator('en'))).toBe(expected)
   })
 
   it('reads as the whole gathering without arrival and departure', () => {
