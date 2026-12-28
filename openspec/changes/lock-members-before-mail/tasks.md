@@ -4,6 +4,7 @@
 
 - [x] 1.1 Add a query to `MemberQueries` in `server/roster/application/src/ports.rs` with its entry in `members.rs` and its SQL in `server/roster/adapters/src/member_store.rs`. It returns the full rows of the named members in ascending order of the identifier under `FOR SHARE` and skips unknown identifiers. Verify with an integration test in `server/src/roster.rs` that a change of a held member waits and a second holder does not.
 - [x] 1.2 Add the function of decision 1 to the port `Members` in `server/participation/application/src/suppliers.rs`, to its adapter in `server/participation/adapters/src/members.rs` and to the fake in `testing.rs`, which records it as a step of its own. Name the lock in the interface of Roster in `docs/arc42/05-building-block-view.md`. Verify that the workspace compiles.
+- [x] 1.3 Rename the function of the port `Members` that takes the key-share lock to `hold_members_against_deletion`. Verify that the workspace compiles.
 
 ## 2. Mails about a gathering and a project
 
@@ -12,6 +13,7 @@
 - [x] 2.3 Add integration tests in `server/src/address_changes.rs` for a first invitation to a gathering and for a first mail of a project. A sender keeps its transaction open after it queued the mail, as `invite_within` in `server/src/participation.rs` allows, and the address changes meanwhile. The test goes on once the change waits or has ended, commits the sender and compares the address of the waiting mail. Verify that each test fails without the fix on the assertion of the address and not by a timeout.
 - [x] 2.4 Add an integration test for a sender that arrives while a change of the address holds the member. Verify that the sender waits and the mail carries the new address.
 - [x] 2.5 Add an integration test for two senders that follow each other while one change of the address waits. Verify that both mails carry the new address. If they do not, close the case within the order of locks and record how in `design.md`.
+- [x] 2.6 Read the waiting messages once in `correct_recipient_in` and `hold_waiting_messages_of_member_in` in `server/delivery/application/src/messages.rs`, because every sender holds the member. Verify that the integration tests about a change of the address during an action still pass.
 
 ## 3. Cancellation and deletion of a gathering
 

@@ -28,6 +28,7 @@ None.
 
 - Roster gets a query that reads members under a shared lock, in `server/roster/application` and `server/roster/adapters`.
 - Participation takes that lock first in every use case that queues a mail, in `server/participation/application` and `server/participation/adapters`.
+- Delivery reads the waiting messages of a member once when it corrects them, in `server/delivery/application`.
 - Planning announces a cancellation or deletion before it locks the gathering, in `server/planning/domain` and `server/planning/application`.
-- The sections 5, 8, 9, 10 and 11 of `docs/arc42/` change. A new record supersedes one consequence of ADR 0031.
+- The sections 4, 5, 8, 9, 10 and 11 of `docs/arc42/` change. A new record supersedes one consequence of ADR 0031.
 - The API, the database schema, the client and the dependencies stay as they are.

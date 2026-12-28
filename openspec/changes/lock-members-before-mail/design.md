@@ -29,6 +29,8 @@ The port `Members` gets a function, for example `address_members`, that takes id
 
 One function that locks and reads leaves no gap between lock and read. The name, the address and the active state then stay fixed until the action commits, so the second read after the withdrawal of earlier mails goes away, together with each further read of the recipients in a use case that queues mail.
 
+The function of the port that takes the key-share lock is renamed to `hold_members_against_deletion`, as Roster calls its query. The two names then tell the two strengths apart.
+
 The issue rejects a shared lock at the moment in which a mail is queued. The sender holds a gathering by then and could block a change of the member that waits for that gathering.
 
 Section 8 of `docs/arc42/`, "Concurrency", holds the lock, its place in the order and the rejected alternatives. This decision also needs a record, because it makes one consequence of ADR 0031 false, that a mail queued while the address of its member changes keeps the old address. The draft is below.
@@ -59,7 +61,7 @@ Section 8, "Concurrency", documents this. No record is needed.
 
 A cancellation must reach every invited member, also one whose invitation was in progress when it began. The test `cancellation_waits_for_an_invitation_in_progress` holds this. So decision 3 does not fit here.
 
-Planning gets a further domain event, for example `GatheringAboutToBeCancelled`. `cancel` and `delete` announce it before `load_for_change`. Planning still knows no receiver. The deletion announces it for every gathering, because only the locked gathering says whether the deletion cancels it. A shared lock without a mail costs little.
+Planning gets a further domain event, for example `GatheringAboutToBeCancelled`. `cancel` and `delete` announce it before `load_for_change`. Planning still knows no receiver. The event announces only the attempt, which section 5 states, because the cancellation can still be refused. The deletion announces it for every gathering, because only the locked gathering says whether the deletion cancels it. A shared lock without a mail costs little.
 
 Participation reacts in `server/participation/adapters/src/planning_events.rs` in these steps.
 
@@ -84,7 +86,7 @@ Sections 5 and 8 of `docs/arc42/` document the event and the lock. No record is 
 
 ### 5. Two senders in a row need nothing further
 
-The issue leaves this open. A second sender that arrives while a change waits for the first one shares the lock at once, and the change then waits for both. A second sender that arrives once the change holds the member waits and reads the new address. The correction runs as a statement of its own after the lock, so it sees the mails of both senders. A test proves the case. If it fails, the change closes the case within the order of locks.
+The issue leaves this open. A second sender that arrives while a change waits for the first one shares the lock at once, and the change then waits for both. A second sender that arrives once the change holds the member waits and reads the new address. The correction runs as a statement of its own after the lock, so it sees the mails of both senders. Every sender holds the member, also the request for a sign-in link. No mail can therefore appear while the correction waits for a delivery, and Delivery reads the waiting messages once instead of twice. A test proves the case. If it fails, the change closes the case within the order of locks.
 
 ### Draft of the record
 
@@ -92,13 +94,14 @@ ADR 0038, "Share lock on members before mail is queued". It supersedes the conse
 
 - Context: The correction of waiting messages misses a message that is not committed yet.
 - Decision: We will lock the members that a mail about a gathering or a project addresses with a share lock, before any other lock of the action, and read their address in the same step. The record links to section 8 for the order of locks and the rejected alternatives.
-- Consequences: The waiting mail carries the current address. A save of a member waits for each running action that mails the member. A delivery that has already started and the sign-in mail stay as they are.
+- Consequences: The waiting mail carries the current address. A save of a member waits for each running action that mails the member, and so do a save that changes who stands in a section and the deletion of a section. A notification or reminder leaves out a member who arrives while it waits. A deletion of a gathering locks recipients also when it sends no mail. A cancellation or deletion may lock its recipients again. A delivery that has already started and the sign-in mail stay as they are.
 
 ### Affected sections of arc42
 
 |Section|Change|
 |-|-|
-|5, building block view|The table of notifications names the new event between Planning and Participation. The interface of Roster names the shared lock on members, and the interface of Planning names the event.|
+|4, solution strategy|The row about mail names the lock and links ADR 0038.|
+|5, building block view|The table of notifications names the new event between Planning and Participation. The interface of Roster names the shared lock on members, and the interface of Planning names the event. The text says that the event announces only the attempt.|
 |8, "Concurrency"|The shared lock on the addressed members stands first in the order. The text says who takes it, why it comes before project and gathering, what happens to a member who arrives during the wait, how the cancellation begins again and which alternatives the decisions 1, 3 and 4 rejected. Sentences that no longer hold go, such as the claim that every other context takes only a key-share lock and the read of the recipients after the withdrawal.|
 |9, architecture decisions|The table lists ADR 0038 and marks ADR 0031 as partly superseded.|
 |10, "Order of locks"|The row names the new test for a cancellation and a change of the address.|
@@ -106,6 +109,6 @@ ADR 0038, "Share lock on members before mail is queued". It supersedes the conse
 
 ## Risks / Trade-offs
 
-- [A save of a member waits longer, because it now waits for every action that mails the member. Such an action can itself wait for a delivery in flight, which ends after two minutes at the latest.] → Accepted. The save already waits in this way for a delivery to the member itself, and it ends with the correct address.
+- [A save of a member waits longer, because it now waits for every action that mails the member. A save that changes who stands in a section and the deletion of a section wait in the same way. Such an action can itself wait for a delivery in flight, which ends after two minutes at the latest.] → Accepted. The save already waits in this way for a delivery to the member itself, and it ends with the correct address.
 - [A new use case could queue a mail without the early lock.] → The text in section 8 states the rule, and the unit tests of the use cases compare the order of the steps.
 - [Existing tests count waiting requests or list the steps of a use case, and the new lock changes both.] → Adapt the steps and the counts. The outcome that each test asserts stays.
