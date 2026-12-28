@@ -19,6 +19,7 @@ export function SkipLink() {
 }
 
 function focusMain(event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return
   event.preventDefault()
   const main = document.getElementById(mainId)
   if (!main) return

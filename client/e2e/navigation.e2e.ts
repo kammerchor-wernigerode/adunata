@@ -238,6 +238,24 @@ test('main area keeps the focus from the skip link when the window loses it', as
   await expect(main).not.toHaveAttribute('tabindex')
 })
 
+test('press on the skip link with a modifier key stays with the browser', async ({ page }) => {
+  await serve(page)
+  await open(page, '/members')
+  for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey']) {
+    const takenOver = await skipLinkOf(page).evaluate((link, key) => {
+      let prevented = false
+      const record = (event: Event) => {
+        prevented = event.defaultPrevented
+        event.preventDefault()
+      }
+      window.addEventListener('click', record, { once: true })
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, [key]: true }))
+      return prevented
+    }, modifier)
+    expect(takenOver, modifier).toBe(false)
+  }
+})
+
 test('notice about a deleted member still stands after a press on the skip link', async ({ page }) => {
   await serve(page)
   await open(page, '/members/100')
