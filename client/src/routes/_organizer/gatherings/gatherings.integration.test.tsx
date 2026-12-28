@@ -25,6 +25,7 @@ import {
 import type { Gathering, GatheringInput, ListedGathering, ListedProject, ResponseCounts } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
 import { focusedHeading, followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -464,7 +465,7 @@ describe('gathering form', () => {
     const region = save.closest('form')!.querySelector('[role="alert"]:not([data-slot])') as HTMLElement
     expect(region.textContent).toBe('')
     await userEvent.click(save)
-    const alert = await within(region).findByText('Something went wrong. Try again.')
+    const alert = await within(region).findByText('Adunata did not answer. Try again in a moment.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
   })
 
@@ -475,7 +476,7 @@ describe('gathering form', () => {
     await fillNew()
     const pressed = screen.getByRole<HTMLButtonElement>('button', { name })
     await pressWithFocusOnBody(pressed)
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(pressed.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(pressed))
   })
@@ -487,11 +488,11 @@ describe('gathering form', () => {
     await fillNew()
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await userEvent.click(save)
-    const first = (await screen.findByText('Something went wrong. Try again.')).closest('[data-slot="alert"]')
+    const first = (await screen.findByText('Adunata did not answer. Try again in a moment.')).closest('[data-slot="alert"]')
     await waitFor(() => expect(save.disabled).toBe(false))
     await userEvent.click(save)
     await waitFor(() => expect(save.disabled).toBe(false))
-    const second = screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')
+    const second = screen.getByText('Adunata did not answer. Try again in a moment.').closest('[data-slot="alert"]')
     expect(second).not.toBeNull()
     expect(second).not.toBe(first)
   })
@@ -1325,8 +1326,8 @@ describe('rows of the gathering list', () => {
     signedIn()
     server.use(http.get('*/api/gatherings', answer))
     renderApp('/gatherings')
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
-    expect(screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(screen.getByText('Adunata did not answer. Try again in a moment.').closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
     expect(screen.queryByRole('heading', { level: 2, name: 'Upcoming' })).toBeNull()
     expect(screen.queryByRole('radiogroup')).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
@@ -1733,5 +1734,25 @@ describe('current projects in the list by date', () => {
     await screen.findByRole('radiogroup', { name: 'Order' })
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Upcoming', 'Past'])
     expect(screen.queryByRole('link', { name: 'Sommer' })).toBeNull()
+  })
+})
+
+describe('refused save of a gathering', () => {
+  it.each([
+    ['an ended gathering', () => refusal('gathering', 'ended'), 'This gathering has ended and can no longer change.', 'Dieses Treffen ist vorbei und lässt sich nicht mehr ändern.'],
+    ['a deleted gathering', gone, 'This gathering no longer exists.', 'Dieses Treffen gibt es nicht mehr.'],
+    ['a refusal without a reason', withoutReason, notAcceptedInForm, 'Adunata hat das nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.'],
+  ])('names %s, returns the focus to "Save" and follows a switch of the language', async (_, answer, text, translated) => {
+    signedIn()
+    server.use(getGetGatheringMockHandler(march), http.put('*/api/gatherings/1', answer))
+    const { switchTo } = renderApp('/gatherings/1/edit')
+    const save = await screen.findByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    const alert = await screen.findByText(text)
+    expect(alert.closest('[role="alert"]')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(save))
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Rehearsal weekend in March')
+    switchTo('de')
+    expect(screen.getByText(translated)).toBeTruthy()
   })
 })

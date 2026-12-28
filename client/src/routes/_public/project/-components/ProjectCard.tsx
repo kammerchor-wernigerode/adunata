@@ -20,6 +20,8 @@ import { authorization } from '@/participation/personalLink'
 import { sameResponse } from '@/participation/sameResponse'
 import { cn } from '@/lib/utils'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
+import { messageOfAnswer } from '@/lib/refusal'
+import { linkTexts } from '@/participation/responseTexts'
 
 /** What the card shows: the form, or the response saved through it, which notes whether that save joined the line-up. `form` comes from changing a stored response and moves the focus to the chosen option, `answering` keeps the form while the member answers, so a refetch never replaces a draft. Without a choice the card shows the stored response or, without one, the form. */
 type View = 'form' | 'answering' | { saved: ResponseValues; joined: boolean }
@@ -53,8 +55,9 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: {
       await queryClient.invalidateQueries({ queryKey: projectQueryKey(secret) })
       return { status: 'saved', values: result.data }
     }
+    if (result.status === 422 && !inLineUp && result.data.errors.some(({ code }) => code === 'deadlinePassed')) return { status: 'failed', failure: { id: 'error-deadline-passed' } }
     if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
-    return { status: 'failed' }
+    return { status: 'failed', failure: messageOfAnswer(result, linkTexts) }
   }
 
   const saved = (values: ResponseValues) => setView({ saved: values, joined: joining.current })

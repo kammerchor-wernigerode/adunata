@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { commit, endsPlace, open, remove, type PlaceEntries } from './placeEntries'
 
 /** Lets the form turn typed text into an entry before it saves and read the places with the typed text among them. */
@@ -23,8 +23,8 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
   const translate = useTranslate()
   const [typed, setTyped] = useState('')
   const [openedAt, setOpenedAt] = useState<number | null>(null)
-  const [note, setNote] = useState('')
-  const [status, setStatus] = useState('')
+  const [note, setNote] = useState<Message>()
+  const [status, setStatus] = useState<Message>()
   const box = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const latest = useRef<PlaceEntries>({ places: value, typed, openedAt })
@@ -38,9 +38,9 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
     setOpenedAt(entries.openedAt)
   }
 
-  function say(text: string) {
-    setStatus('')
-    setTimeout(() => setStatus(text), 100)
+  function say(message: Message) {
+    setStatus(undefined)
+    setTimeout(() => setStatus(message), 100)
   }
 
   function commitTyped(): PlaceEntries {
@@ -48,11 +48,11 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
     const { entries, added, doubled } = commit(latest.current)
     apply(entries)
     if (doubled.length) {
-      const line = translate('gathering-place-duplicate', { place: doubled.join(', ') })
+      const line = { id: 'gathering-place-duplicate', args: { place: doubled.join(', ') } }
       setNote(line)
       say(line)
     } else if (added.length) {
-      say(translate('gathering-places-added', { places: added.join(', ') }))
+      say({ id: 'gathering-places-added', args: { places: added.join(', ') } })
     }
     return entries
   }
@@ -102,7 +102,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
     const opened = open(committed, committed.places.indexOf(place))
     if (opened) {
       apply(opened.entries)
-      say(translate('gathering-place-opened', { place: opened.place }))
+      say({ id: 'gathering-place-opened', args: { place: opened.place } })
     }
     focus.current = 'input'
   }
@@ -110,7 +110,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
   function removePlace(place: string, event: MouseEvent) {
     const { entries, index } = remove(commitTyped(), place)
     apply(entries)
-    say(translate('gathering-place-removed', { place }))
+    say({ id: 'gathering-place-removed', args: { place } })
     focus.current = entries.places.length ? { remove: Math.min(index, entries.places.length - 1) } : event.detail === 0 ? 'input' : 'box'
   }
 
@@ -166,7 +166,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
           aria-describedby={described}
           value={typed}
           onChange={(event) => {
-            setNote('')
+            setNote(undefined)
             const entries = { ...latest.current, typed: event.target.value }
             latest.current = entries
             setTyped(entries.typed)
@@ -195,7 +195,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
       <FieldDescription id={`${id}-hint`}>{translate('gathering-places-hint')}</FieldDescription>
       {note && (
         <p aria-hidden="true" className="text-sm text-muted-foreground">
-          {note}
+          {translate(note.id, note.args)}
         </p>
       )}
       <div className="contents">
@@ -203,7 +203,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
           {translate('gathering-places-keys')}
         </p>
         <p role="status" className="sr-only">
-          {status}
+          {status && translate(status.id, status.args)}
         </p>
       </div>
       <FieldError id={`${id}-error`} errors={error ? [{ message: error }] : []} />

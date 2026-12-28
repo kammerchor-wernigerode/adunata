@@ -335,6 +335,14 @@ pub async fn hold_member_in<C: Send, Q: MemberQueries<C>>(
     queries.hold_member(connection, id).await
 }
 
+pub async fn hold_members_in<C: Send, Q: MemberQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    ids: &[MemberId],
+) -> Result<Vec<MemberView>, Failure> {
+    queries.hold_members(connection, ids).await
+}
+
 pub async fn members_in<C: Send, Q: MemberQueries<C>>(
     queries: &Q,
     connection: &mut C,

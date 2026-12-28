@@ -269,7 +269,7 @@ describe('page "Line-up at this gathering"', () => {
     expect(screen.getByRole('checkbox', { name: /Ben/ }).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByRole('checkbox', { name: /Clara/ }).getAttribute('aria-checked')).toBe('true')
     await userEvent.click(screen.getByRole('checkbox', { name: /Dora/ }))
-    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('names a gathering cancelled meanwhile in the bar and keeps every tick', async () => {

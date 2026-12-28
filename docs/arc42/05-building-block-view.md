@@ -99,13 +99,13 @@ Two decisions shape the cut.
 |Access|Roster|Conformist|
 |Participation and Access|Delivery|Open host service|
 
-Roster and Planning know no other context and announce what happened as a domain event. Planning sends no mail. The mail about a cancelled or deleted gathering goes to members that only Participation knows, so Participation sends it when the event arrives. Access is a conformist. It takes what it reads of a member, such as the identifier and the active state, as Roster defines it and has no wish that Roster follows. Its adapter still keeps the types of Roster out of the domain of Access. The table shows who uses whom. A pair that only a domain event connects, such as Delivery and Roster, stands in the table of notifications below. Every other pair of contexts has no relation.
+Roster and Planning know no other context and announce what happened as a domain event. Planning sends no mail. The mail about a cancelled or deleted gathering goes to members that only Participation knows, so Participation sends it when the event arrives. Access is a conformist. It takes what it reads of a member, such as the identifier and the active state, as Roster defines it and has no wish that Roster follows. Its adapter still keeps the types of Roster out of the domain of Access. The table shows who uses whom. The event about a gathering about to be cancelled announces only the attempt. Planning raises it before it locks the gathering for a cancellation and for every deletion, so a receiver cannot conclude that a cancellation follows. A pair that only a domain event connects, such as Delivery and Roster, stands in the table of notifications below. Every other pair of contexts has no relation.
 
 A list that shows data of Planning together with data of Participation, such as the gatherings with their count of answers or a project with the size of its line-up, is a query of Participation. Participation may use Planning, and it reads the gatherings and projects through its port. A dependency from Planning to Participation was rejected, because it closes a cycle. [How contexts connect](08-cross-cutting-concepts.md#how-contexts-connect) holds the rule.
 
 |Notified context|Raising context|Events|
 |-|-|-|
-|Participation|Planning|A cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a project about to be deleted|
+|Participation|Planning|A gathering about to be cancelled, a cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a project about to be deleted|
 |Participation|Roster|A member about to be deleted, a member who became active again, a member with a new address|
 |Access|Roster|A member about to be deactivated, a member about to be deleted, a member with a new address|
 |Delivery|Roster|A member about to be deleted, a member whose name or address changed|
@@ -119,7 +119,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
-|Interface|Use cases to keep members and sections, to read them in an order that the caller names, to read the stored data of one member and to hold members against their deletion, and the domain events about a member who leaves, returns or gets another name or address. A port asks how many links of a member a new address stops, and the binary answers it with the numbers of Access and Participation.|
+|Interface|Use cases to keep members and sections, to read them in an order that the caller names, to read the stored data of one member, to hold members against their deletion and to read members under a lock that a change of their data waits for, and the domain events about a member who leaves, returns or gets another name or address. A port asks how many links of a member a new address stops, and the binary answers it with the numbers of Access and Participation.|
 |Place in the source code|`server/roster/`|
 |Open points|None.|
 
@@ -128,7 +128,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
-|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that changes its state or its projects and about a project about to be deleted.|
+|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that is about to be cancelled, that changes its state or that changes its projects and about a project about to be deleted.|
 |Place in the source code|`server/planning/`|
 |Open points|None.|
 

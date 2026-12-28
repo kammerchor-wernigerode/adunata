@@ -69,7 +69,9 @@ pub async fn invitations_for_change<C: Send, S: Store<C>, P: Suppliers<C>>(
     gatherings: &[GatheringId],
     members: &[MemberId],
 ) -> Result<(Vec<MemberId>, Vec<Invitation>), Failure> {
-    let held = suppliers.hold_members(connection, members).await?;
+    let held = suppliers
+        .hold_members_against_deletion(connection, members)
+        .await?;
     let invitations = store
         .load_for_change_at(connection, gatherings, &held)
         .await?;

@@ -110,7 +110,7 @@
   "client/src/routes/_organizer/gatherings/-components/ByDate.tsx": 1,
   "client/src/routes/_organizer/gatherings/-components/ByProject.tsx": 1,
   "client/src/routes/_organizer/gatherings/-components/GatheringForm.tsx": 13,
-  "client/src/routes/_organizer/gatherings/-components/JoinCheckStep.tsx": 3,
+  "client/src/routes/_organizer/gatherings/-components/JoinCheckStep.tsx": 2,
   "client/src/routes/_organizer/gatherings/-components/PastYears.tsx": 2,
   "client/src/routes/_organizer/gatherings/-components/PlacesField.tsx": 2,
   "client/src/routes/_organizer/gatherings/-components/ProjectGroup.tsx": 1,
