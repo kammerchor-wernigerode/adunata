@@ -177,6 +177,27 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_revocation_does_not_wait_for_a_save_that_will_ask_about_a_working_link() {
+        let (instance, ada) = instance_with_ada().await;
+        instance.queue_sign_in("ada@example.org").await;
+        instance.deliver().await;
+        let weekend = instance.weekend().await;
+        instance.queue_invitation(weekend, ada).await;
+        let delivery = instance.delivery().await;
+        let (asked, ()) = tokio::join!(
+            instance.change(ada, json!({ "mail": NEW_ADDRESS })),
+            async {
+                until_requests_wait(&instance.pool, 1).await;
+                tokio::time::timeout(Duration::from_secs(5), instance.assert_revokes_role(ada))
+                    .await
+                    .expect("a revocation must not wait for a save that will ask");
+                delivery.rollback().await.unwrap();
+            }
+        );
+        assert_eq!(asked.status, StatusCode::CONFLICT, "{}", asked.text);
+    }
+
+    #[tokio::test]
     async fn a_revocation_and_a_new_address_never_block_each_other_over_an_expired_link() {
         let (instance, ada) = instance_with_ada().await;
         instance.queue_sign_in("ada@example.org").await;
