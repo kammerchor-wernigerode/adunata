@@ -19,15 +19,15 @@ function commitOf(tag) {
   }
 }
 
-function versionIn(manifest, table) {
-  const header = new RegExp(`^${table.replaceAll(".", "\\.")}\\][ \\t]*(#[^\\n]*)?\\r?\\n`);
+function versionIn(manifest) {
+  const header = /^workspace\.package\][ \t]*(#[^\n]*)?\r?\n/;
   const section = manifest.split(/^\[/m).find((part) => header.test(part)) ?? "";
   return /^version = "([^"]+)"[ \t]*(?:#.*)?\r?$/m.exec(section)?.[1];
 }
 
 function versionAt(commit) {
   const manifest = git("show", `${commit}:server/Cargo.toml`);
-  const version = versionIn(manifest, "workspace.package") ?? versionIn(manifest, "package");
+  const version = versionIn(manifest);
   if (version === undefined) throw new Error(`server/Cargo.toml of ${commit} names no version`);
   return version;
 }

@@ -142,13 +142,6 @@ test("a pull request that raises the version is refused before the release would
   assert.equal(git("status", "--short"), "");
 });
 
-test("a base that names the version in the table of the package is compared too", (t) => {
-  const { commit, run } = withFirstRelease(t);
-  const base = commit({ "server/Cargo.toml": `[package]\nname = "adunata"\nversion = "2.1.0"\n`, ...reference([host]) });
-  commit(manifest("2.2.0"));
-  assert.match(run("raise", base, "HEAD").message, /v2\.1\.0.*is missing/);
-});
-
 test("all runs every check for a version that the commit does not name yet", (t) => {
   const { git, commit, run } = repository(t);
   commit({ ...reference([host]), "server/migrations/0001_first.sql": "SELECT 1;" });
