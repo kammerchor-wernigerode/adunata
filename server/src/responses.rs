@@ -439,6 +439,45 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn leave_at_the_time_of_arrival() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let day = first_day(&pool).await;
+        let errors = rejected(&pool, &secret, json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "departure": format!("{day}T18:00"), "beds": "none", "car": "none" })).await;
+        assert_eq!(
+            errors,
+            json!({ "errors": [{ "field": "departure", "code": "beforeArrival" }] })
+        );
+    }
+
+    #[tokio::test]
+    async fn stored_equal_times_still_show_but_cannot_be_saved_again() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let day = first_day(&pool).await;
+        let (arrival, later) = (format!("{day}T18:00"), format!("{day}T19:00"));
+        let (status, _) = answer(&pool, &secret, &json!({ "status": "accepted", "arrival": arrival, "departure": later, "beds": "none", "car": "none" })).await;
+        assert_eq!(status, StatusCode::OK);
+        sqlx::query("UPDATE participation.responses SET departure = arrival")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (_, page) = open(&pool, Some(&secret)).await;
+        assert_eq!(page["response"]["arrival"], json!(arrival));
+        assert_eq!(page["response"]["departure"], json!(arrival));
+        let (status, errors) = answer(&pool, &secret, &json!({ "status": "accepted", "arrival": arrival, "departure": arrival, "beds": "none", "car": "none" })).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            errors,
+            json!({ "errors": [{ "field": "departure", "code": "beforeArrival" }] })
+        );
+        let (_, page) = open(&pool, Some(&secret)).await;
+        assert_eq!(page["response"]["departure"], json!(arrival));
+    }
+
+    #[tokio::test]
     async fn time_between_the_steps() {
         let database = fresh_database().await;
         let pool = database.pool();

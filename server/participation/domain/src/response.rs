@@ -80,7 +80,7 @@ impl Period {
             refusals.push(ResponseRefusal::DepartureInvalid);
         } else if arrival
             .zip(departure)
-            .is_some_and(|(arrival, departure)| departure < arrival)
+            .is_some_and(|(arrival, departure)| departure <= arrival)
         {
             refusals.push(ResponseRefusal::DepartureBeforeArrival);
         }
@@ -347,13 +347,15 @@ mod tests {
     }
 
     #[test]
-    fn a_departure_before_the_arrival_is_refused_once() {
+    fn a_departure_at_or_before_the_arrival_is_refused_once() {
         let noon = datetime!(2027-03-15 12:00);
-        assert!(period(noon, noon).is_ok());
-        assert_eq!(
-            period(noon, datetime!(2027-03-15 11:30)),
-            Err(vec![ResponseRefusal::DepartureBeforeArrival])
-        );
+        assert!(period(noon, datetime!(2027-03-15 12:30)).is_ok());
+        for departure in [noon, datetime!(2027-03-15 11:30)] {
+            assert_eq!(
+                period(noon, departure),
+                Err(vec![ResponseRefusal::DepartureBeforeArrival])
+            );
+        }
         assert_eq!(
             period(noon, datetime!(2027-03-15 11:45)),
             Err(vec![ResponseRefusal::DepartureInvalid])
