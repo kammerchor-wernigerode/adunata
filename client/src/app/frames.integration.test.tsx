@@ -7,7 +7,9 @@ import { sessionQueryOptions } from '@/access/useOrganizer'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -49,15 +51,6 @@ function expectNoNavigation() {
 
 function frameParts() {
   return ['banner', 'main', 'contentinfo'].map((role) => screen.getByRole(role))
-}
-
-function heldRequest(path: string) {
-  let release: ((response: Response) => void) | undefined
-  return {
-    handler: http.get(path, () => new Promise<Response>((resolve) => (release = resolve))),
-    asked: () => waitFor(() => expect(release).toBeDefined()),
-    answer: (response: Response) => release!(response),
-  }
 }
 
 function headingInSection() {
@@ -105,7 +98,11 @@ describe('frame of an area', () => {
     expect(within(screen.getByRole('banner')).queryAllByRole('link')).toEqual([])
   })
 
-  it('keeps its elements while the next page of the organizer area loads', async () => {
+  it.each([
+    ['narrow', () => undefined],
+    ['wide', () => void wideContainers()],
+  ])('keeps its elements while the next page of the organizer area loads in the %s form', async (_, measure) => {
+    measure()
     const members = heldRequest('*/api/members')
     serve(signedIn, members.handler)
     const { router } = renderApp('/gatherings')
