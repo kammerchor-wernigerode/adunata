@@ -39,7 +39,7 @@ A withdrawal of sign-in mail SHALL wait for a delivery of that mail in progress,
 ## MODIFIED Requirements
 
 ### Requirement: Waiting mail follows the member
-While a mail to a member waits in the outbox, Adunata SHALL send it to the address and with the name that the member has at the time of the delivery. A sign-in mail that Adunata withdraws, as "Withdrawal of sign-in mail" says, SHALL go to no address. A mail that the mail server accepted or that Adunata marked as failed SHALL stay as it is. A mail that an action queues in the same moment in which the address or the name changes MAY keep the old one, except where "Change of a recipient during a withdrawal" says otherwise.
+While a mail to a member waits in the outbox, Adunata SHALL send it to the address and with the name that the member has at the time of the delivery. This SHALL also hold for a mail about a gathering or a project that an action queues while the address or the name changes. A sign-in mail that Adunata withdraws, as "Withdrawal of sign-in mail" says, SHALL go to no address. A mail that the mail server accepted or that Adunata marked as failed SHALL stay as it is. When a delivery has started before the change is saved, that attempt MAY still use the old address and name.
 
 #### Scenario: Address changed while the mail server is down
 - **WHEN** an invitation mail to a member waits because the mail server is unreachable, an organizer changes the mail address of the member and the mail server comes back
@@ -58,8 +58,24 @@ While a mail to a member waits in the outbox, Adunata SHALL send it to the addre
 - **THEN** the mail still goes to the old address
 
 #### Scenario: Mail queued while the address changes
-- **WHEN** an action that withdraws no waiting mail queues a mail to a member and has not finished when an organizer changes the mail address of the member
-- **THEN** the mail may go to the old address, so a personal link in it may reach the mailbox that the organizer replaced
+- **WHEN** an organizer invites Clara, who has no earlier mail, to a gathering, and another organizer saves a new address for Clara before the invitation is stored
+- **THEN** both actions succeed, and the outbox holds the invitation mail to Clara with the new address
+
+#### Scenario: Address changes while a first mail of a project is queued
+- **WHEN** an organizer asks Mia, who has no earlier mail, to join a project, and another organizer saves a new address for Mia before the mail is stored
+- **THEN** both actions succeed, and the outbox holds the mail of the project to Mia with the new address
+
+#### Scenario: Mail queued while a change of the address is being saved
+- **WHEN** a new address of Clara is being saved and an organizer invites her to a gathering before the save ends
+- **THEN** the invitation waits for the save, and the outbox holds the invitation mail with the new address
+
+#### Scenario: Two actions during one change
+- **WHEN** a new address for Clara waits for an action that queues a mail to her, and a second action queues another mail to her before the save ends
+- **THEN** the outbox holds both mails with the new address once all three have ended
+
+#### Scenario: Address changes during a cancellation
+- **WHEN** an organizer cancels a gathering to which Clara was invited by mail, and another organizer saves a new address for Clara before the cancellation is stored
+- **THEN** both actions succeed, and the outbox holds the cancellation mail to Clara with the new address
 
 #### Scenario: Sign-in mail and a new address
 - **WHEN** a sign-in mail and an invitation mail to an organizer wait and another organizer saves a new mail address for the first

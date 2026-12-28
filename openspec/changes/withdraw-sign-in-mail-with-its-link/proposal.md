@@ -25,7 +25,7 @@ None.
 
 ## Impact
 
-- Server: the revocation of the role and the reaction to the events of Roster in Access, one new event of Roster, the order of the receivers in the binary and the description of `about` in the OpenAPI document.
+- Server: the revocation of the role and the reaction to the events of Roster in Access, one new event of Roster, the order of the receivers in the binary, the hourly deletion of sessions and links, which skips rows that another action holds, and the description of `about` in the OpenAPI document.
 - Client: only the code generated from the OpenAPI document. No page and no text changes.
 - Database: no migration. The column for the reference and its index exist.
 - Documentation: sections 5, 6, 8, 10 and 11 of arc42 and the guide on personal data.
