@@ -18,7 +18,7 @@ A change of the mail address of a member SHALL stop every personal link to a gat
 - **THEN** the link of Ben still works
 
 ### Requirement: Personal link that did not go to the old address
-A change of the mail address SHALL keep a personal link whose mail still waits, because that mail goes to the new address, and a personal link that no mail carried. Neither SHALL count as a link that stops and neither SHALL cause a new mail. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide. A waiting cancellation mail SHALL keep no link.
+A change of the mail address SHALL keep a personal link whose mail still waits, because that mail goes to the new address, and a personal link that no mail carried. Neither SHALL count as a link that stops and neither SHALL cause a new mail. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide. A cancellation mail SHALL not count as a mail that carried a link. While it waits, it SHALL keep no link.
 
 #### Scenario: Invitation mail waits
 - **WHEN** the mail server is unreachable, the invitation mail to a member waits and an organizer changes the address of the member
@@ -31,6 +31,10 @@ A change of the mail address SHALL keep a personal link whose mail still waits, 
 #### Scenario: Link without a mail
 - **WHEN** the mail of a project notified a member at three gatherings, no mail about a single gathering went to the member and the address changes
 - **THEN** of these links only the link to the project counts and stops
+
+#### Scenario: Cancellation of a gathering without a mail about its link
+- **WHEN** only the mail of a project notified a member at a gathering, the gathering is cancelled, the cancellation mail was sent and the address changes
+- **THEN** the link of the member to the gathering does not count
 
 #### Scenario: Cancellation waits
 - **WHEN** an invitation mail reached the old address, the gathering was cancelled, the cancellation mail waits and the address changes

@@ -17,6 +17,13 @@ A change of the mail address of a member SHALL stop every link of the member to 
 - **WHEN** the project of a mailed link ended yesterday, the address of its member changes and a gathering of next month then joins the project
 - **THEN** the link opens the page of an invalid link
 
+### Requirement: Gathering that joins a project during a change of the mail address
+When a gathering joins a project while the mail address of a member changes and the change can therefore not stop the old link of the member to that gathering, the change SHALL fail and store nothing.
+
+#### Scenario: Gathering that joins a project during the change
+- **WHEN** Clara has a mailed link to "Adventssingen", an organizer changes her address while "Adventssingen" joins a project and the join ends first
+- **THEN** the change fails as an unexpected error and her address stays, and a second save stops her old link to "Adventssingen"
+
 ### Requirement: Link to a project that did not go to the old address
 A change of the mail address SHALL keep a link to a project whose mail still waits, because that mail goes to the new address. It SHALL not count as a link that stops and SHALL cause no new mail. Old links to gatherings SHALL stop also then. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide.
 

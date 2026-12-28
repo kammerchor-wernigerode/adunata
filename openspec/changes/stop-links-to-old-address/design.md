@@ -32,12 +32,12 @@ Resending exists as `resend_invitation`, `ask_members` and `remind_line_up` in `
 The newest mail about an invitation or a project tells where its link is. The records of mail live as long as the invitation or the project, so the state is always known.
 
 - After a sent or failed mail the link stops and counts. A failed mail counts, because an attempt may have reached the mailbox.
-- While the mail waits, the link stays. "Waiting mail follows the member" of `mail-delivery` already sends that mail to the new address, and stopping its link would deliver a dead one. A cancellation mail carries no link, so at a cancelled gathering the link stops whatever waits.
+- While the mail waits, the link stays. "Waiting mail follows the member" of `mail-delivery` already sends that mail to the new address, and stopping its link would deliver a dead one. A cancellation mail carries no link, so it neither keeps a link nor proves that one went out. At a cancelled gathering the link stops and counts when a mail left that was queued before the cancellation, whatever waits.
 - Without any mail the link stays. A mail of a project gives each invitation a link of its own that nobody receives. Counting these would name nine links for one mail and send nine mails in reply.
 
 Stopping every active link was the alternative. It is simpler, but it breaks waiting mail and inflates the number. An unused sign-in link always stops, because its mail carries no reference that would show its state and the organizer requests a new one at no cost.
 
-An old link to a gathering that opens a project always went out, so it always stops. When the mail of the project itself still waits, only the old links stop, which needs one new method on `LineUp`.
+An old link to a gathering that opens a project always stops and counts. A gathering that joins a project turns the link of each invitation into an old link and withdraws a waiting invitation mail, so nothing tells later whether the link went out. When the mail of the project itself still waits, only the old links stop, which needs one new method on `LineUp`.
 
 ### The route asks, not a separate read
 
@@ -56,6 +56,10 @@ A request that carries the decision never gets the 409, so links that came up me
 
 The use case of Participation follows the order of the concept [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency). It locks the projects with a link of the member, then the gatherings in one ascending order, then all invitations of the member and last the waiting messages of the member. The lock on the messages waits for a delivery in flight, so only the state read after it decides. It takes all of these before it sends the first mail, because sending locks messages and must take no other lock after that.
 
+A gathering can join a project between the read of the projects and the lock on the gatherings. The link of its invitation is then an old link to a project that the use case does not hold. So the use case reads the projects again once it holds the gatherings. A project that is new fails the save as an unexpected error. Nothing is stored, the form offers to try again and the second save sees the project. Locking the project at that point was rejected, because a lock on a project after one on a gathering breaks the order. A restart inside the request was rejected, because the transaction belongs to Roster and has changed the member already.
+
+A save can activate a member and change the address at once. The receiver of `BecameActive` therefore holds every project with the member in the line-up or with a link of the member and every gathering that the new address locks, before it locks its first invitation. Its own work stays limited to the projects of the line-up.
+
 `AddressChanged` is announced after `BecameActive` and before `ContactChanged`. The receiver of `ContactChanged` locks messages, which come last. The new mails read the member from the transaction and carry the new address already.
 
 ### New mails reuse the existing senders
@@ -64,7 +68,7 @@ The parts of `resend`, `ask` and `remind` that work inside a transaction send th
 
 ### A dialog of its own next to the form
 
-`QuestionDialog` has exactly two buttons, puts the focus on "Back" and confirms a loss in the error colour. This dialog has three choices and preselects the one that repairs the loss. It is a new component beside `MemberForm.tsx`, built from `client/src/components/ui/dialog.tsx` like `RemindPending.tsx`, and it is no question before a destructive action in the sense of `user-interface`. "Cancel" reuses `member-cancel`.
+`QuestionDialog` has exactly two buttons, puts the focus on "Back" and confirms a loss in the error colour. This dialog has three choices and preselects the one that repairs the loss. It is a new component beside `MemberForm.tsx`, built from `client/src/components/ui/dialog.tsx` like `RemindPending.tsx`, and it is no question before a destructive action in the sense of `user-interface`. "Cancel" reuses `member-cancel`. Three labels do not fit into one row of the dialog, so its buttons stand below each other at every width, with the primary one on top.
 
 ### Architecture documentation
 
@@ -78,5 +82,9 @@ No decision needs a record. The event, the port and the locks have their place i
 - [A save waits for a delivery in flight to the member] → This holds today for the correction of waiting mail and has the same limit.
 - [A sign-in mail that waits reaches the new address with a dead link] → The same happens after a loss of the role. The page of the link offers "Request a new link".
 - [A mail queued in the same moment can carry a working link to the old address] → Known risk in `docs/arc42/11-risks-and-technical-debt.md`, which issue #477 closes.
+- [An attempt that the mail server accepted without a confirmation leaves its mail waiting, so the link in the old mailbox keeps working] → Accepted. A waiting mail keeps its link, also while the mail server is unreachable and attempts fail. Counting an attempt as sent would open the dialog for mails that never left Adunata. The organizer can send the invitation again, which replaces the link.
+- [An old link whose mail never left Adunata counts and stops] → The error is on the safe side. The dialog names one link too many, and the member gets at most one more mail of the project. Dropping such a link when its gathering joins the project was rejected, because an attempt without a confirmation may have delivered it.
+- [A gathering that was cancelled and takes place again counts a link that no mail carried, once its cancellation mail was sent] → The error is on the safe side. The member gets one more invitation mail.
+- [A project that asks the member between the two receivers of a save that also activates the member is locked after invitations] → The two events follow each other in one transaction, so the time span is short. PostgreSQL ends one of the two if they block each other, and the person repeats the action.
 - [An invitation that got a link without a mail after an earlier mail was sent counts one link too many] → The error is on the safe side. The member gets one more invitation mail.
 - [Another client of the API that changes an address now gets a 409] → The answer holds the number and the field `newLinks` settles it.
