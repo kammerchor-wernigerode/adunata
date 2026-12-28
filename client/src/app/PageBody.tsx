@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 export function PageBody({ kind, besideSidebar = false, children }: { kind: FrameKind; besideSidebar?: boolean; children: ReactNode }) {
   const width = frameWidths[kind]
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-w-0 flex-1 flex-col two-lists:w-frame-of-lists two-lists:[--container-frame:var(--container-frame-of-lists)]">
       <div className="@container/page flex-1">
         <main
           data-column={kind === 'narrow' ? 'narrow' : undefined}

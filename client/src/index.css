@@ -18,7 +18,35 @@
   }
 }
 
+@custom-variant two-cards {
+  @container window (width >= theme(--container-two-cards)) {
+    &:has([data-group='right'] > :is(section, fieldset)) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant two-lists {
+  @container window (width >= theme(--container-two-lists)) {
+    &:has([data-group='right'][data-pair='lists'] > :is(section, fieldset)) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant after-section {
+  &:is(:is([data-slot='section'], [data-slot='sections']) + *, [data-group]:has(> :is([data-slot='section'], [data-slot='sections']):last-child) + [data-group] > :first-child) {
+    @slot;
+  }
+}
+
 @theme {
+    --container-two-cards: 74rem;
+    --container-second-card-min: 20rem;
+    --container-second-card: 26rem;
+    --container-two-lists: 108rem;
+    --container-second-list: 30rem;
+    --container-frame-of-lists: 78rem;
     --container-reading: 34rem;
     --container-frame: 64rem;
     --container-sidebar: 16rem;

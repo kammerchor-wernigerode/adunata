@@ -3,6 +3,7 @@ import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject, useListProjectGatherings } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
+import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
@@ -62,9 +63,16 @@ function MemberInProjectPage() {
           {notice}
         </Alert>
       )}
-      {entry.asked ? <AskedDeclines declines={entry.declines} /> : <MemberGatherings gatherings={entry.gatherings} />}
-      <ProjectLinkSection projectId={project.id} entry={entry} open={open} onDone={done} />
-      <MemberLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
+      <TwoGroups
+        pair="cards"
+        left={entry.asked ? <AskedDeclines declines={entry.declines} /> : <MemberGatherings gatherings={entry.gatherings} />}
+        right={
+          <>
+            <ProjectLinkSection projectId={project.id} entry={entry} open={open} onDone={done} />
+            <MemberLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
+          </>
+        }
+      />
     </>
   )
 }

@@ -12,7 +12,7 @@ export function OrganizerFrame({ children }: { children: (wide: boolean) => Reac
   const signOut = useSignOut()
   const wide = width >= wideFormFrom
   return (
-    <div ref={measure}>
+    <div ref={measure} className="@container/window">
       <div className={cn('mx-auto min-h-dvh max-w-block', wide ? 'grid grid-cols-[var(--container-sidebar)_minmax(0,1fr)]' : 'flex flex-col')}>
         {wide ? (
           <OrganizerSidebar signOut={signOut} awayFromEdge={width > blockWidth} />

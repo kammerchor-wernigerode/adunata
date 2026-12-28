@@ -13,6 +13,7 @@ import {
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
+import { TwoGroups } from '@/components/TwoGroups'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
@@ -67,7 +68,7 @@ function InvitationPage() {
     <>
       <PageTitle title={translate('invitation-page-title', { name })} />
       <NarrowColumn>
-        <div className="-mt-3">
+        <div className="-mt-3 max-w-reading">
           <p className="mb-2">
             <Link to="/gatherings/$gatheringId" params={{ gatheringId }} className="wrap-anywhere">
               {gatheringData.title}
@@ -82,66 +83,75 @@ function InvitationPage() {
             )}
           </p>
         </div>
-        <Section>
-          <ResponseForm
-            question={translate('response-question-for', { name })}
-            firstDay={firstDay}
-            lastDay={lastDay}
-            initial={row.status === 'pending' ? null : { ...row, status: row.status }}
-            saveNotice={translate('response-saved-for', { name })}
-            onSave={async (values): Promise<SaveResult> => {
-              const result = await answerForMember(row.invitationId, values)
-              if (result.status === 200) {
-                await refresh()
-                return { status: 'saved', values: result.data }
-              }
-              if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
-              return { status: 'failed' }
-            }}
-          />
-        </Section>
-        {!cancelled && !ended && (
-          <Section aria-labelledby="link-heading">
-            <h2 id="link-heading" className="mb-2">
-              {translate('invitation-link-title')}
-            </h2>
-            <p className="mb-3 text-sm text-muted-foreground">
-              {row.notified ? translate(row.linkActive ? 'invitation-link-active' : 'invitation-link-revoked') : translate('notify-not-notified')}
-              {row.notified && row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button
-                id={resendId}
-                variant="outline"
-                disabled={pending}
-                onClick={() =>
-                  act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }), resendId)
-                }
-              >
-                {translate('invitation-resend')}
-              </Button>
-              {row.notified && row.linkActive && (
-                <Button
-                  id={revokeId}
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() =>
-                    act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }), revokeId)
+        <TwoGroups
+          pair="cards"
+          left={
+            <Section>
+              <ResponseForm
+                question={translate('response-question-for', { name })}
+                firstDay={firstDay}
+                lastDay={lastDay}
+                initial={row.status === 'pending' ? null : { ...row, status: row.status }}
+                saveNotice={translate('response-saved-for', { name })}
+                onSave={async (values): Promise<SaveResult> => {
+                  const result = await answerForMember(row.invitationId, values)
+                  if (result.status === 200) {
+                    await refresh()
+                    return { status: 'saved', values: result.data }
                   }
-                >
-                  {translate('invitation-revoke')}
-                </Button>
+                  if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
+                  return { status: 'failed' }
+                }}
+              />
+            </Section>
+          }
+          right={
+            <>
+              {!cancelled && !ended && (
+                <Section aria-labelledby="link-heading">
+                  <h2 id="link-heading" className="mb-2">
+                    {translate('invitation-link-title')}
+                  </h2>
+                  <p className="mb-3 text-sm text-muted-foreground">
+                    {row.notified ? translate(row.linkActive ? 'invitation-link-active' : 'invitation-link-revoked') : translate('notify-not-notified')}
+                    {row.notified && row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      id={resendId}
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() =>
+                        act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }), resendId)
+                      }
+                    >
+                      {translate('invitation-resend')}
+                    </Button>
+                    {row.notified && row.linkActive && (
+                      <Button
+                        id={revokeId}
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() =>
+                          act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }), revokeId)
+                        }
+                      >
+                        {translate('invitation-revoke')}
+                      </Button>
+                    )}
+                  </div>
+                  <div role="status" className="mt-3 empty:mt-0">
+                    {notice && <Alert variant="success">{notice}</Alert>}
+                  </div>
+                  <div role="alert" className="mt-3 empty:mt-0">
+                    {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+                  </div>
+                </Section>
               )}
-            </div>
-            <div role="status" className="mt-3 empty:mt-0">
-              {notice && <Alert variant="success">{notice}</Alert>}
-            </div>
-            <div role="alert" className="mt-3 empty:mt-0">
-              {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
-            </div>
-          </Section>
-        )}
-        <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} />
+              <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} />
+            </>
+          }
+        />
       </NarrowColumn>
     </>
   )
