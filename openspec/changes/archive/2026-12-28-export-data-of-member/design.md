@@ -34,7 +34,7 @@ The issue settles these points: one member, started by an organizer on the page 
 
 Roster, Participation, Access and Delivery each get a query use case that reads the stored data of one member and takes the connection of the caller. The adapter crate of each context turns the answer into a type that serializes to its part of the file. A new module `server/src/member_export.rs` holds the route, calls the four use cases and places the parts under their keys. It reads no field of a part and decides only on the 404, from the missing member of Roster.
 
-[How contexts connect](../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) rejects a layer in the binary that joins the read models of two contexts, because it puts knowledge of two models outside every context. The export joins nothing. It is a rule of data protection that each context carries out for its own data, as the retention and the deletion are.
+[How contexts connect](../../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) rejects a layer in the binary that joins the read models of two contexts, because it puts knowledge of two models outside every context. The export joins nothing. It is a rule of data protection that each context carries out for its own data, as the retention and the deletion are.
 
 Alternatives:
 

@@ -153,7 +153,7 @@ Only organizers SHALL be able to use organizer functions. An organizer SHALL be 
 - **THEN** Adunata answers as for a first grant and the member holds the role once
 
 ### Requirement: Account menu
-With a session, the client SHALL show one account menu at the end of the header, after the navigation links. Its trigger SHALL show the organizer's first and last name and stay on one line, cutting a long name off with an ellipsis. The menu SHALL hold, in this order, a link to the organizer's own member entry, the language choice, a separator and sign-out. It SHALL work with the keyboard alone. Without a session, the header SHALL show no account menu.
+In the organizer area the client SHALL show one account menu after the destinations, at the lower end of the sidebar or of the dialog "Menu", in German "Menü". A line of 1 px in the separator colour SHALL set it apart. The menu SHALL hold, in this order, a link to the organizer's own member entry, the language choice, a separator and sign-out. It SHALL work with the keyboard alone. A page in the narrow frame SHALL show no account menu, with or without a session.
 
 #### Scenario: Open the menu
 - **WHEN** a signed-in organizer named Ada Lovelace opens the account menu
@@ -167,28 +167,46 @@ With a session, the client SHALL show one account menu at the end of the header,
 - **WHEN** an organizer focuses the trigger, opens the menu with Enter, moves to sign-out with the arrow keys and presses Enter
 - **THEN** the client signs the organizer out
 
-#### Scenario: Header on a phone
-- **WHEN** a signed-in organizer views a page 390 px wide with the text at 200 %
-- **THEN** the trigger stays on one line and the page does not scroll sideways
-
 #### Scenario: No session
 - **WHEN** a person without a session views the sign-in page
-- **THEN** the header shows no account menu and no sign-out
+- **THEN** the page shows no account menu and no sign-out
+
+#### Scenario: Personal link with a session
+- **WHEN** a signed-in organizer opens a personal link
+- **THEN** the page shows no account menu and no sign-out
+
+### Requirement: Trigger of the account menu
+The trigger of the account menu SHALL fill the width of the sidebar or of the dialog "Menu", in German "Menü", and show the organizer's first and last name. A long name SHALL wrap and SHALL never be cut.
+
+#### Scenario: Long name
+- **WHEN** an organizer named Anna-Katharina Schulze-Bergmann views the sidebar at 1280 px, and the dialog "Menu" at 390 px with the text at 200 %
+- **THEN** the trigger shows the whole name on as many lines as it needs, and neither sidebar, dialog nor page scrolls sideways
 
 ### Requirement: Sign-out in the account menu
-The client SHALL offer sign-out only as the last entry of the account menu, after a separator, and SHALL not ask for confirmation. A sign-out SHALL end the session, show the sign-in page and clear the data the client cached. When sign-out fails, the client SHALL name the failure in the header next to the trigger, so the message stays visible after the menu closes.
+The client SHALL offer sign-out only as the last entry of the account menu, after a separator, and SHALL not ask for confirmation. A sign-out SHALL end the session, show the sign-in page and clear the data the client cached.
 
 #### Scenario: Sign out from the menu
-- **WHEN** a signed-in organizer opens the account menu and chooses sign-out
-- **THEN** Adunata ends the session, the client shows the sign-in page and the header shows neither navigation nor account menu
+- **WHEN** a signed-in organizer opens the account menu and chooses sign-out, once in the sidebar and once in the dialog "Menu"
+- **THEN** Adunata ends the session, the client shows the sign-in page, and that page shows no navigation, no account menu, no dialog and no link to the gatherings
 
 #### Scenario: Sign-out not in the navigation row
 - **WHEN** a signed-in organizer views any page with the account menu closed
-- **THEN** no sign-out control is visible in the header
+- **THEN** no sign-out control is visible
+
+### Requirement: Failed sign-out
+When sign-out fails, the client SHALL name the failure directly above the trigger of the account menu, so the message stays visible after the menu closes. A dialog "Menu", in German "Menü", that holds the account menu SHALL stay open then. While that dialog is closed, the header of the narrow form SHALL show the message. The message SHALL stay when the window crosses the width at which the organizer area changes its form.
 
 #### Scenario: Sign-out fails
 - **WHEN** an organizer chooses sign-out and the server answers with an error
-- **THEN** the menu closes, the organizer stays on the page and the header shows "Something went wrong. Try again." next to the trigger
+- **THEN** the menu closes, the organizer stays on the page, "Something went wrong. Try again." stands directly above the trigger and the trigger has the focus
+
+#### Scenario: Sign-out fails in the dialog
+- **WHEN** an organizer chooses sign-out in the dialog "Menu", the server answers with an error and the window then widens from 390 px to 1280 px
+- **THEN** the dialog stays open with the message until the window widens, and the sidebar then shows the message above its trigger
+
+#### Scenario: Sign-out fails after the dialog was closed
+- **WHEN** an organizer chooses sign-out in the dialog "Menu" at 390 px, closes the dialog and the server then answers with an error
+- **THEN** the header shows "Something went wrong. Try again." and the button "Menu" keeps the focus
 
 ### Requirement: Role saved after the member
 The form of a member SHALL save the fields of the member first and the organizer role after them, and the role only when its checkbox changed. When Adunata refuses the role, the saved fields SHALL stay and the form SHALL stay open, SHALL show the reason at the checkbox of the role as its description and SHALL move the keyboard focus to it. The form SHALL send nothing when the checkbox of the role is on while the checkbox "Active", in German "Aktiv", is off.
@@ -246,3 +264,107 @@ Adunata SHALL set the expiry of the sign-in mail to the moment in which its sign
 #### Scenario: Other mails
 - **WHEN** Adunata queues an invitation, a reminder or a cancellation
 - **THEN** the mail has no expiry
+
+### Requirement: Invisible character in the address for the recovery
+The subcommand that makes a member an organizer SHALL refuse a mail address that holds an invisible character, as the capability member-roster defines it, the way it refuses an invalid address.
+
+#### Scenario: Zero width space in the argument
+- **WHEN** an operator runs `adunata grant-organizer` with `ada@example.org` that holds U+200B before the address, before the at sign, inside the domain or at the end, and with both names
+- **THEN** the command exits with status 2, says that it expected a mail address such as `organizer@example.org` and does not connect to the database
+
+### Requirement: Check of the address in the request for a sign-in link
+The request for a sign-in link SHALL check the address before it sends anything. It SHALL refuse an empty field, an incomplete address and an address with an invisible character, as the capability member-roster defines it. White space at both ends SHALL not count. The error SHALL stand at the field, which SHALL have `aria-invalid="true"` and the focus. The next change of the field SHALL remove the error.
+
+#### Scenario: Invisible character
+- **WHEN** someone enters `ada`, U+200B and `@example.org` on the sign-in page and presses "Send sign-in link", in German "Anmeldelink senden"
+- **THEN** no request goes out and the field has the focus and shows "This mail address is incomplete. Enter an address such as name@example.org.", in German "Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein."
+
+#### Scenario: Browser drops the character
+- **WHEN** someone enters `ada@example.org` followed by U+200B and the browser drops U+200B from the domain before the page reads the field
+- **THEN** the request goes out with `ada@example.org`
+
+#### Scenario: Incomplete address
+- **WHEN** someone enters `ada` and presses "Send sign-in link"
+- **THEN** no request goes out and the field shows the same message
+
+#### Scenario: Empty field
+- **WHEN** someone presses "Send sign-in link" with an empty field
+- **THEN** no request goes out and the field shows "Fill in this field.", in German "Fülle dieses Feld aus."
+
+#### Scenario: Error goes away
+- **WHEN** the field shows an error and someone changes the address
+- **THEN** the field shows no error and has no `aria-invalid`
+
+#### Scenario: Letters outside ASCII
+- **WHEN** someone enters `ädä@example.org` and presses "Send sign-in link"
+- **THEN** the request goes out
+
+### Requirement: Incomplete address in the request for a sign-in link
+The request for a sign-in link SHALL count an address as incomplete when it does not have text on both sides of exactly one at sign, when a part of its domain between dots is empty or when it holds a sign such as `,`, `;`, `<`, `>`, `(` or `)`. Before the at sign, a character outside ASCII that is neither a letter nor a digit SHALL count as such a sign too.
+
+#### Scenario: Mistyped address
+- **WHEN** someone enters `ada@example,org`, `ada@@example.org`, `ada@example..org`, `ada@example.org.` or `„ada@example.org` and presses "Send sign-in link"
+- **THEN** no request goes out and the field shows "This mail address is incomplete. Enter an address such as name@example.org."
+
+### Requirement: Domain outside ASCII in the request for a sign-in link
+The request for a sign-in link SHALL also count an address as incomplete when the conversion of international domains does not turn its domain into a host name of letters, digits, hyphens and dots without an empty part.
+
+#### Scenario: Full-width sign in the domain
+- **WHEN** someone enters `ada@example，org`, `ada@example.org）` or `ada@example.org…` and presses "Send sign-in link"
+- **THEN** no request goes out and the field shows "This mail address is incomplete. Enter an address such as name@example.org."
+
+#### Scenario: Letters outside ASCII in the domain
+- **WHEN** someone enters `ada@bücher.example` and presses "Send sign-in link"
+- **THEN** the request goes out
+
+### Requirement: Sign-in link after a change of the mail address
+A change of the mail address of an organizer SHALL stop every unused sign-in link of the organizer, also one whose mail still waits. Adunata SHALL send no new sign-in link, because the organizer requests one on the sign-in page.
+
+#### Scenario: Unused link
+- **WHEN** an organizer requested a sign-in link, another organizer changes the address of the first and somebody opens the link and presses the button to sign in
+- **THEN** Adunata starts no session and shows "This link no longer works", in German "Dieser Link gilt nicht mehr"
+
+#### Scenario: New link requested
+- **WHEN** the address of an organizer changed with the choice "Save and send new links"
+- **THEN** the outbox holds no new sign-in mail, and a sign-in link that the organizer then requests for the new address works
+
+### Requirement: Sessions after a change of the mail address
+A change of the mail address of an organizer SHALL keep the sessions of the organizer, because a session belongs to the person and not to the address.
+
+#### Scenario: Running session
+- **WHEN** an organizer with a session gets a new mail address
+- **THEN** the next request in that session is accepted
+
+### Requirement: Account menu inside the window
+The open account menu SHALL open upwards, SHALL lie inside the window and SHALL scroll in itself when it is higher than its room. The menu SHALL stay inside the window when the sidebar or the dialog scrolls under it. Opening and closing the menu SHALL not scroll the page behind the sidebar.
+
+#### Scenario: Room above the trigger
+- **WHEN** an organizer opens the account menu at 1280 by 800 px
+- **THEN** the lower edge of the menu lies above the trigger and the whole menu lies inside the window
+
+#### Scenario: Long page with a bar at its lower edge
+- **WHEN** an organizer opens and closes the account menu at 1280 by 800 px on the line-up of a project that is higher than the window
+- **THEN** the page keeps its scroll position
+
+#### Scenario: Dialog scrolls under the open menu
+- **WHEN** the account menu is open in the dialog with the text at 200 % at 320 by 256 px and the dialog scrolls
+- **THEN** each edge of the menu lies inside the window
+
+#### Scenario: Low window and enlarged text
+- **WHEN** an organizer opens the account menu with the text at 200 % at 1280 by 500 px, at 844 by 390 px, at 320 by 568 px and at 320 by 256 px
+- **THEN** each edge of the menu lies inside the window, the first entry is visible as a whole, and the arrow keys bring every entry into view
+
+### Requirement: Account menu over its trigger
+With less than 8rem of room above the trigger, the menu SHALL cover the trigger and use the height of the window except for 0.5rem at the top and at the bottom. The click or the tap that opens the menu SHALL choose no entry, also where the menu covers the trigger.
+
+#### Scenario: Little room above the trigger
+- **WHEN** an organizer opens the account menu at 320 by 256 px with the text at 200 %
+- **THEN** the menu covers the trigger and stands 0.5rem from the top and from the bottom of the window
+
+#### Scenario: Click on a trigger that the menu covers
+- **WHEN** an organizer clicks the trigger at 320 by 256 px with the text at 200 % and the menu opens under the pointer before the button of the mouse is released
+- **THEN** the menu stays open and no entry is chosen
+
+#### Scenario: Tap on a trigger that the menu covers
+- **WHEN** an organizer taps the trigger on a touch screen at 320 by 256 px with the text at 200 % and the menu opens under the finger before it is lifted
+- **THEN** the menu stays open and no entry is chosen

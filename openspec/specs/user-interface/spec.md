@@ -252,23 +252,42 @@ Content SHALL keep 1rem from the edge of the screen. A card SHALL have a padding
 - **WHEN** an organizer opens the form of a member
 - **THEN** the main heading stands 1rem above the first section
 
-### Requirement: Two page widths
-Every page SHALL have one of two widths. The reading width SHALL serve pages that people read or fill in and SHALL keep a line of body text at 75 characters or fewer. The listing width SHALL serve pages with a list and SHALL give a row with a name, a status, a presence bar of 14 days and details room for each. The header SHALL have the width of the page below it.
+### Requirement: Width of an area
+The area SHALL decide the width of its pages, never the page. The organizer area SHALL have the wide frame of at most 64rem, and every other page the narrow frame of at most 34rem in the middle of the window. Both widths include a margin of 1rem on each side. A frame SHALL take its width from the room it stands in and not from the window.
 
 #### Scenario: Response page on a wide screen
 - **WHEN** a member opens the response page on a screen 1280 px wide
-- **THEN** the content and the header share the reading width and stand in the middle
+- **THEN** header, content and footer share the narrow frame of 34rem and stand in the middle
 
 #### Scenario: List of members on a wide screen
-- **WHEN** an organizer opens the list of members on a screen 1280 px wide
-- **THEN** the content and the header share the listing width
+- **WHEN** an organizer opens the list of members on a screen 1920 px wide
+- **THEN** content and footer share the wide frame of 64rem beside the sidebar
+
+#### Scenario: Frame in a narrower room
+- **WHEN** the element around the organizer area is 800 px wide in a window 1280 px wide
+- **THEN** the organizer area shows its narrow form, the frame is 800 px wide and the page does not scroll sideways
+
+### Requirement: Shared edges of a frame
+Heading row, content and footer SHALL share the left edge of the frame, and so SHALL the header of a page without the sidebar. Where the two groups of the page of a project reach beyond the wide frame, heading row, content and footer SHALL reach as far as the groups.
+
+#### Scenario: Form on a wide screen
+- **WHEN** an organizer opens the form of a member at 1280 px and at 1920 px
+- **THEN** the sidebar has the place and the width it has on the list of members, and heading, form and footer start at the same left edge as there
 
 ### Requirement: Widths inside a page
-A block of running text on a page of the listing width SHALL keep to the reading width. A field for a short value, such as a search, SHALL be at most as wide as a named field width. A width SHALL be stated as a number only in the one place that defines the named widths. Pages and blocks SHALL refer to a width by its name. A region with `role="alert"` SHALL be no wider than the reading width.
+Running text and a message, such as an alert or a notice after an action, SHALL be no wider than the reading width of 34rem, also on a page of the whole frame. The same SHALL hold for a region with `role="alert"`. A field for a short value, such as a search, SHALL be at most as wide as a named field width. A width SHALL be stated as a number only in the one place that defines the named widths. Pages and blocks SHALL refer to a width by its name.
 
 #### Scenario: Description on a listing page
 - **WHEN** an organizer reads the description of a gathering above its overview on a screen 1280 px wide
 - **THEN** no line of the description is longer than the reading width
+
+#### Scenario: Line below the heading of the choice of members
+- **WHEN** an organizer opens the choice of members to invite for a gathering, and once more for a project, whose title or name has 100 characters without a space, on a screen 1280 px wide
+- **THEN** the line below the main heading wraps and is no wider than the reading width
+
+#### Scenario: Message on a page of the whole frame
+- **WHEN** the list of members names a member just deleted in an alert, and once more when the list fails to load, on a screen 1280 px wide
+- **THEN** each alert is at most 34rem wide and starts at the left edge of the frame
 
 #### Scenario: Search field
 - **WHEN** an organizer opens the list of members on a screen 1280 px wide
@@ -283,15 +302,19 @@ A block of running text on a page of the listing width SHALL keep to the reading
 - **THEN** in both sections the region with `role="alert"` is no wider than the reading width
 
 ### Requirement: Sections reach the edge on a narrow screen
-A section SHALL run from edge to edge of the screen, without side edges and without rounded corners, while its page is narrower than the reading width on a page of that width, or narrower than a list needs for columns on a page of the listing width. A band in the page colour SHALL separate two such sections. On a wider page a section SHALL be a card.
+A section SHALL run from edge to edge of the page, without side edges and without rounded corners, while its page is narrower than 34rem. In the whole frame of the organizer area it SHALL do so while the page is narrower than a list needs for columns. A band in the page colour SHALL separate two such sections. On a wider page a section SHALL be a card.
 
 #### Scenario: Phone
 - **WHEN** a member opens the response page on a phone 390 px wide
 - **THEN** each section spans the whole width, has no rounded corners and keeps its content 1rem from the edge
 
 #### Scenario: Reading page between phone and desktop
-- **WHEN** someone opens a page of the reading width on a screen 600 px wide
+- **WHEN** someone opens the response page or an organizer opens the form of a member on a screen 600 px wide
 - **THEN** each section is a card with four edges
+
+#### Scenario: Whole frame between phone and desktop
+- **WHEN** an organizer opens the gathering list on a screen 600 px wide
+- **THEN** each section runs from edge to edge
 
 ### Requirement: Columns follow the width of the list
 A list SHALL show its rows in columns when the list itself is wide enough for the narrowest form of every column, and stacked otherwise. The width of the screen SHALL not decide it.
@@ -454,7 +477,7 @@ A button that shows only an icon SHALL have an accessible name that says what it
 - **THEN** it reads what the button copies and the name of the member
 
 ### Requirement: Header
-The header SHALL stand on the page colour and show, in the serif typeface, the name of the ensemble when the operator set one and otherwise the name of the product, "Adunata". While the client does not yet know whether a name is set, the header SHALL show neither name. When the request for the name fails, the header SHALL show "Adunata" from the first failure on. A long name SHALL wrap and SHALL not push the language select of a page without navigation off the row or out of the screen.
+The header SHALL stand on the page colour. In the wide form of the organizer area the sidebar SHALL be the header. The header SHALL show, in the serif typeface, the name of the ensemble when the operator set one and otherwise the name of the product, "Adunata". While the client does not yet know whether a name is set, the header SHALL show neither name. When the request for the name fails, the header SHALL show "Adunata" from the first failure on. The name SHALL be no link.
 
 #### Scenario: Name of the ensemble set
 - **WHEN** the operator set the name `Vocal Ensemble Lindenhall` and anyone opens any page
@@ -464,9 +487,16 @@ The header SHALL stand on the page colour and show, in the serif typeface, the n
 - **WHEN** the operator set no name and anyone opens any page
 - **THEN** the header shows "Adunata"
 
+### Requirement: Long name in the header
+A long name SHALL wrap and SHALL not push the language select of a page without navigation off the row or out of the screen. Beside the button "Menu", in German "Menü", the name SHALL wrap while it has at least 8rem there and SHALL move below the button otherwise.
+
 #### Scenario: Long name without navigation
 - **WHEN** the operator set the name `Project Ensemble for Early Music Elbaue` and a person without a session opens the sign-in page at 320 px
 - **THEN** the name wraps, the language select stays in the header and the page scrolls only vertically
+
+#### Scenario: Long name in the organizer area
+- **WHEN** the operator set the name `Project Ensemble for Early and New Music in Lindenhall` and an organizer opens the list of members at 1280 px, at 390 px and at 390 px with the text at 200 %
+- **THEN** the header shows the whole name, no letter is cut and the page scrolls only vertically
 
 ### Requirement: Letters of the name in the header
 The header SHALL set the name of the product in small letters through its style, so that the text stays "Adunata". The name of an ensemble SHALL keep its letters as the operator wrote them.
@@ -483,16 +513,27 @@ The header SHALL set the name of the product in small letters through its style,
 - **WHEN** the operator set the name `Adunata` and anyone opens any page
 - **THEN** the header shows "Adunata" with its capital
 
-### Requirement: Navigation in the header
-The navigation of organizers SHALL show the entries "Gatherings", "Members" and "Settings", in German "Treffen", "Mitglieder" and "Einstellungen", in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
+### Requirement: Navigation of the organizer area
+The navigation of organizers SHALL show the destinations "Gatherings", "Members" and "Settings", in German "Treffen", "Mitglieder" and "Einstellungen", in this order as links with text and without icons. The sidebar and the dialog "Menu", in German "Menü", SHALL show the same destinations with the same look. Where a requirement names an entry of the header, it SHALL mean the destination in the sidebar or in that dialog.
+
+#### Scenario: Same destinations in both forms
+- **WHEN** an organizer opens the page of a project at 1280 px, and once more at 390 px with the dialog "Menu" open
+- **THEN** both show "Gatherings", "Members" and "Settings" in this order with "Gatherings" as the current destination
+
+### Requirement: Current destination
+The destination that a page belongs to SHALL be the current one. On an address that no page has, no destination SHALL be the current one, also when the address starts like that of a destination.
 
 #### Scenario: Current entry
 - **WHEN** an organizer is on the list of members
-- **THEN** the entry for members is heavier than the others and underlined in the primary colour
+- **THEN** the destination "Members" has `aria-current="page"` and no other destination has it
 
 #### Scenario: Settings entry
 - **WHEN** an organizer is on the page "Settings", on the form of a table of settings, on the list of sections or on the form of a section
-- **THEN** the entry "Settings", in German "Einstellungen", follows the entry for members and is the current entry
+- **THEN** the destination "Settings", in German "Einstellungen", follows the destination for members and is the current one
+
+#### Scenario: Unknown address
+- **WHEN** a signed-in organizer opens `/no/such/page`, `/gatherings/5/no-such-page`, `/members/100/no-such-page` or `/projects`
+- **THEN** no destination has `aria-current`
 
 ### Requirement: Navigation entry on pages of a project
 On every page under `/projects` the entry "Gatherings" SHALL be the current entry, with the same look and the same `aria-current` as on a page under `/gatherings`.
@@ -581,7 +622,7 @@ A name SHALL wrap and never be cut. The overview SHALL show each name as a link 
 - **THEN** each name is visible in full and no page scrolls sideways
 
 ### Requirement: Place of the main heading
-A page without navigation SHALL carry its main heading inside its first section. A page with navigation SHALL carry its main heading on the page colour above its first section.
+The main heading SHALL follow the frame and not the session. A page in the narrow frame SHALL carry its main heading inside its first section. A page in the frame of the organizer area SHALL carry its main heading on the page colour above its first section.
 
 #### Scenario: Response page
 - **WHEN** a member opens the response page
@@ -600,12 +641,16 @@ A page without navigation SHALL carry its main heading inside its first section.
 - **THEN** the main heading stands inside the only section of the page
 
 #### Scenario: Error page without navigation
-- **WHEN** a page without navigation fails to load
+- **WHEN** a personal link fails to load without a session, or a page of the organizer area fails to load because the first request for the session fails
 - **THEN** the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", stands inside the only section of the error page
+
+#### Scenario: Error page of a personal link with a session
+- **WHEN** a personal link fails to load for a signed-in organizer
+- **THEN** the heading stands inside the only section of the error page, as it does without a session
 
 #### Scenario: Error page with navigation
 - **WHEN** a page of a signed-in organizer fails to load
-- **THEN** the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", stands on the page colour above the section with the text and the button
+- **THEN** the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", stands on the page colour above the section with the text and the button, and that section stands in the narrow column
 
 ### Requirement: Tally bar
 A tally bar SHALL show the shares of accepted, tentative and declined invitations of a total as segments in this order, with a gap of 2 px between segments. Accepted SHALL be filled, tentative hatched diagonally and declined dashed vertically, so that the shape tells them apart without colour. The bar SHALL be hidden from screen readers, because text next to it carries the numbers.
@@ -750,7 +795,7 @@ Opening and closing a dialog, popover or menu SHALL make the browser report no v
 - **THEN** the page fires no `securitypolicyviolation` event
 
 #### Scenario: Popovers and menu
-- **WHEN** an organizer opens and closes the calendar of a day field, the preselection "Apply a preselection" with its list of choices and the menu of the account, on pages served with the policy of Adunata
+- **WHEN** an organizer opens and closes the calendar of a day field, the list of a select, the preselection "Apply a preselection" with its list of choices and the menu of the account, on pages served with the policy of Adunata
 - **THEN** the pages fire no `securitypolicyviolation` event
 
 #### Scenario: Page behind an open dialog
@@ -774,15 +819,15 @@ While its page is at least as wide as a list needs for columns, the summary of t
 - **THEN** it states neither the share nor a width as a number, and the share is a variable defined in the `@theme` block of `client/src/index.css`
 
 ### Requirement: Action bar follows its section
-A bar at the bottom of a section, or right after the card it ends, SHALL run from edge to edge of the screen exactly when its section or that card does. The width below which a section runs from edge to edge SHALL be stated once per page width, and the section and the bar, `Section` and `ActionBar`, SHALL take it from there.
+A bar at the bottom of a section, or right after the card it ends, SHALL run from edge to edge of the page exactly when its section or that card does. The widths below which a section runs from edge to edge SHALL be stated once, and `Section`, `ActionBar` and the triggers that form the head of a card SHALL take them from there.
 
 #### Scenario: Bar on a phone and on a desktop
-- **WHEN** someone opens a page with a bar at the bottom of its section, such as the line-up of a project on the listing width, or a page with a bar after the card it ends, such as the form of a section on the reading width, at 390 px, at 600 px and at 1280 px
+- **WHEN** someone opens a page with a bar at the bottom of its section, such as the line-up of a project in the whole frame, or a page with a bar after the card it ends, such as the form of a section in the narrow column, at 390 px, at 600 px and at 1280 px
 - **THEN** the left and the right edge of the bar each stand within 1 px of those of its section, or of the card it ends, and the page scrolls only vertically
 
 #### Scenario: One breakpoint per page width
-- **WHEN** someone reads `client/src/components/Section.tsx` and `client/src/components/ActionBar.tsx`
-- **THEN** neither names the container variant `@max-reading/page` or `@max-columns/page`, each takes its classes per page width from `client/src/hooks/usePageWidth.ts`, and a unit test fails when a class of the reading width in that file uses a variant of the form `@max-<name>/page:` other than `@max-reading/page:` or a class of the listing width one other than `@max-columns/page:`
+- **WHEN** someone searches `client/src` for `@max-reading/page`, for `usePageWidth` and for `staticData`
+- **THEN** no file holds one of them, and `Section.tsx` and `ActionBar.tsx` name only the variant that `client/src/index.css` defines for running from edge to edge
 
 ### Requirement: Layout of a container settles on the first paint
 A layout that follows the width of its container SHALL paint the form of its real width on the first paint and SHALL not switch to another form afterwards unless the container or the text size changes. A wide container SHALL never show its narrow form, not even for one frame. A container that has no width, such as a hidden one, SHALL show its narrow form, except that a day strip of up to 7 days shows one cell per day.
@@ -1037,7 +1082,7 @@ Controls that act on a list, such as search, filters and sorting, SHALL stand on
 - **THEN** the search field, the chips and the trigger "More filters" still show their edge of 1 px, and a chosen chip its edge of 3 px in the colour of the system for a selection
 
 ### Requirement: Look of a disabled field
-A field that is disabled or read-only SHALL have a fill and a solid edge of 1 px in the separator colour and its text in the text colour at full opacity. That holds for text fields, selects, search fields in a form, the button of the date picker and checkboxes. The chevron of a select SHALL have the soft text colour, and the check mark of a checkbox the text colour.
+A field that is disabled or read-only SHALL have a fill and a solid edge of 1 px in the separator colour and its text in the text colour at full opacity. That holds for text fields, selects, search fields in a form, day fields and checkboxes. The chevron of a select SHALL have the soft text colour, and the check mark of a checkbox the text colour.
 
 #### Scenario: Empty disabled field
 - **WHEN** an organizer sees an empty disabled field next to an empty open one, in light and in dark colours
@@ -1188,3 +1233,662 @@ While a "Try again", in German "Erneut versuchen", that was pressed later still 
 #### Scenario: Part retried twice
 - **WHEN** the gatherings and the line-up of a project fail to load, an organizer presses "Try again" in the section "Gatherings" and then in the section "Line-up", the alert of the line-up appears anew while the sections still load, the organizer presses its "Try again" too, the first retry of the line-up ends and the gatherings fail again
 - **THEN** the focus stays off "Try again" in the section "Gatherings" and moves to the heading "Line-up ({count})" once the line-up has loaded
+
+### Requirement: Columns of the organizer area
+The pages `/gatherings`, `/gatherings/<id>`, `/gatherings/<id>/line-up`, `/projects/<id>`, `/projects/<id>/line-up`, `/projects/<id>/members/<memberId>`, `/members`, `/settings` and `/settings/sections` SHALL use the whole frame. Every other page of the organizer area SHALL put its content below the heading row into a narrow column of at most 34rem at the left edge of the frame. The room beside the column SHALL stay empty, except for the second group that "Pages with two groups" allows.
+
+#### Scenario: Form in the narrow column
+- **WHEN** an organizer opens the form of a project, of a member, of a section or of a table of settings, or the choice of members to invite at 1280 px
+- **THEN** each section starts at the left edge of the frame, is 34rem wide and has nothing beside it
+
+#### Scenario: List in the whole frame
+- **WHEN** an organizer opens the list of members at 1920 px
+- **THEN** the card of the list is 62rem wide
+
+### Requirement: Frame by session
+A page of the organizer area SHALL get the frame of the organizer area only with a valid session. Without one, every page SHALL stand in the narrow frame. A page outside the organizer area SHALL stand in the narrow frame with a session too. An unknown address SHALL stand in the frame of the organizer area with a valid session.
+
+#### Scenario: Personal link with a session
+- **WHEN** a signed-in organizer opens a personal link at 1280 px
+- **THEN** the page stands in the narrow frame in the middle, and its header shows the link "To the gatherings", in German "Zu den Treffen", and neither navigation nor account menu
+
+#### Scenario: Session does not load
+- **WHEN** someone opens `/members` for the first time while the server does not answer
+- **THEN** the error page stands in the narrow frame in the middle
+- **AND** it keeps that frame when a later request for the session succeeds while the error page still shows
+
+#### Scenario: Later check of the session fails
+- **WHEN** a signed-in organizer changes to another page of the organizer area and the request that checks the session again gets no answer or an answer that reports an error of the server
+- **THEN** the error page stands in the frame of the organizer area, and navigation and account menu stay
+- **AND** when "Try again" fails too, header or sidebar, main area and footer stay the same elements
+
+#### Scenario: Session ended while a personal link failed to load
+- **WHEN** a personal link fails to load for a signed-in organizer, the session ends meanwhile and the organizer chooses "Try again"
+- **THEN** the client notices the end of the session and leads to the sign-in page
+
+#### Scenario: Unknown address without an answer
+- **WHEN** someone opens an address that no page has and every request for the session fails
+- **THEN** the page shows the heading "This page does not exist" and the link "To the sign-in" in the narrow frame, and the frame stays
+
+#### Scenario: Unknown address
+- **WHEN** someone opens `/no/such/page`, `/gatherings/5/no-such-page` or `/sign-in/no-such-page`, once with and once without a valid session
+- **THEN** the page shows the heading "This page does not exist" in the frame of the organizer area with a session and in the narrow frame without one, and the address stays
+
+### Requirement: No frame before the session is known
+Until the session is known on the first load, a page of the organizer area and an unknown address SHALL show no frame, neither header nor main area nor footer.
+
+#### Scenario: Session still loads
+- **WHEN** someone opens `/members` and the request for the session has not answered yet
+- **THEN** the page shows no header, no main area and no footer
+- **AND** once the session is there, the frame of the organizer area shows without the narrow frame before it
+
+### Requirement: Steady frame between pages
+The left edge of the content and the top of the main heading SHALL stand at the same place on every page of the organizer area whose breadcrumbs fit on one line. The overview of a gathering SHALL keep its place line where other pages have their main heading, with its main heading right below that line. While the next page loads, the frame SHALL stay.
+
+#### Scenario: Change between pages
+- **WHEN** an organizer opens the list of members, the form of a member, the page "Settings", the form of a table of settings, the form of a section and the form of a gathering one after another, at 1280 px and at 390 px
+- **THEN** the left edge and the top of the main heading are the same on all six pages within 1 px, and so is the left edge of the name of the ensemble
+
+#### Scenario: Overview of a gathering
+- **WHEN** an organizer opens the overview of a gathering at 1280 px and at 390 px
+- **THEN** the place line has the left edge and the top that the main heading has on the list of members, within 1 px, and the main heading follows below it at the same left edge
+
+#### Scenario: Next page loads
+- **WHEN** an organizer chooses "Members" on the gathering list and the request for the members has not answered yet
+- **THEN** sidebar, main area and footer of the frame stay the same elements
+
+### Requirement: Row for the breadcrumbs
+Above the main heading every page of the organizer area SHALL reserve a row of at least 2.75rem for the breadcrumbs, which SHALL stay empty on a page without them. In the wide form the row SHALL start 1rem below the edge of the window, at the height of the name of the ensemble in the sidebar. In the narrow form it SHALL stand directly below the header.
+
+#### Scenario: Row on the first level
+- **WHEN** an organizer opens the list of members at 1280 px and at 390 px
+- **THEN** the row above the main heading is empty and 44 px high
+- **AND** it starts 16 px below the edge of the window at 1280 px and at the lower edge of the header at 390 px, each within 1 px, and the main heading starts at its lower edge
+
+### Requirement: Room of the scroll bar
+The page SHALL always keep the room of the scroll bar free, on a short page and while a dialog is open too. An open dialog SHALL dim that room like the page.
+
+#### Scenario: Short and long page
+- **WHEN** an organizer moves from a page shorter than the window to a page taller than it, in a browser whose scroll bar takes room
+- **THEN** the left edge of the name of the ensemble stays at the same place
+
+#### Scenario: Open dialog
+- **WHEN** an organizer opens and closes a dialog on a page taller than the window, in the same browser
+- **THEN** the left edge of the name of the ensemble stays at the same place the whole time
+- **AND** while the dialog is open, the room of the scroll bar has the colour of the dimmed page beside it
+
+#### Scenario: Open menu of a narrow window
+- **WHEN** an organizer opens and closes the dialog "Menu", in German "Menü", at 768 px on a page taller than the window, in the same browser
+- **THEN** the main heading stays at the same place the whole time
+- **AND** while the dialog is open, the room of the scroll bar has the colour of the dimmed page beside it
+
+### Requirement: Action bar and focus
+A bar that sticks to the bottom of the window SHALL never cover the field that has the focus. In a window lower than 30rem, measured with the text size of the page, the bar SHALL not stick and SHALL stand at the end of its form.
+
+#### Scenario: Focus near the bar
+- **WHEN** an organizer moves with Tab through the form of a section with 22 members and through the form "Edit Contact" at 1280 by 800 px and at 390 by 844 px
+- **THEN** each focused field stands fully above the bar
+
+#### Scenario: Low window
+- **WHEN** an organizer opens the form of a section with 22 members at 1280 by 470 px, and at 390 by 844 px with text at 200 %
+- **THEN** the bar stands right below the last row and nowhere else while the page scrolls, and the page keeps no scroll padding for it
+
+### Requirement: Fields follow the primary pointer
+On a device whose primary pointer is coarse, a day field and a select SHALL be the native controls of the device. On every other device a day field SHALL open the calendar of Adunata and a select SHALL open a list in the look of its menus. The highlighted option of that list SHALL have an outline in the highlight colour while the operating system forces its own colours. The width of the window SHALL not matter. A field SHALL keep its kind while its form is open.
+
+#### Scenario: Phone
+- **WHEN** a member opens the response form on a phone and chooses "Only part of the time", in German "Nur zeitweise"
+- **THEN** the days of arrival and departure are native day fields that carry the days of the gathering as their limits
+
+#### Scenario: Narrow window on a computer
+- **WHEN** an organizer with a mouse opens the form of a member in a window 390 px wide and opens the select "Section"
+- **THEN** the list of Adunata opens
+
+#### Scenario: Large tablet
+- **WHEN** an organizer opens the form of a gathering on a tablet 1280 px wide that is used by touch
+- **THEN** the first day is a native day field
+
+#### Scenario: Option that stands for no value
+- **WHEN** an organizer chooses "No section", in German "Kein Register", in either kind of select and saves the member
+- **THEN** the member has no section
+
+### Requirement: Native day field inside its form
+A native day field SHALL have the look of the other fields and SHALL stay inside its form.
+
+#### Scenario: Narrow screen
+- **WHEN** a native day field stands in a form at 390 px, with the text at 100 % and at 200 %
+- **THEN** no part of the field lies outside the form and the page does not scroll sideways
+
+### Requirement: Calendar closes after a choice
+Choosing a day in the calendar SHALL close it and move the focus to its field. Turning the month SHALL leave the calendar open.
+
+#### Scenario: Choose a day
+- **WHEN** an organizer opens the calendar of the first day and chooses a day
+- **THEN** the calendar closes and the button of the first day has the focus
+
+#### Scenario: Turn the month
+- **WHEN** an organizer turns the calendar to the next month
+- **THEN** the calendar stays open and the chosen day stays the same
+
+### Requirement: Two forms of the organizer area
+The organizer area SHALL have a wide form with a sidebar and a narrow form with a header. From 62rem the area SHALL show the wide form, below it the narrow one. The page SHALL paint the form of its real width on the first paint. The page SHALL hold the navigation of only one form at a time.
+
+#### Scenario: Width of the change
+- **WHEN** an organizer opens the list of members at 992 px and at 991 px, in a browser whose scroll bar takes no room
+- **THEN** the page shows the sidebar and no button "Menu", in German "Menü", at 992 px, and the button and no sidebar at 991 px
+
+### Requirement: Width that decides the form
+The width of the room that the organizer area stands in SHALL decide its form, never the width of the window. It SHALL be measured in rem, without the scroll bar and with the text size of the page. The area fills the window, so where a requirement of the organizer area names a width of the window, it SHALL mean the width of that room.
+
+#### Scenario: Enlarged text
+- **WHEN** an organizer views the list of members at 1280 px and the text grows to 200 %
+- **THEN** the page changes to the narrow form without a reload and scrolls only vertically
+
+#### Scenario: Large window with enlarged text
+- **WHEN** an organizer opens the list of members at 2560 px with the text at 200 %
+- **THEN** the page shows the sidebar
+
+### Requirement: Place of sidebar and frame
+Sidebar and frame SHALL stand side by side and form one block of at most 80rem in the middle of the window. The place of the block SHALL depend on the width of the window alone, never on the page.
+
+#### Scenario: Place at different widths
+- **WHEN** an organizer opens the list of members, the form of a member and the page of a project at 1280 px, 1440 px, 1920 px and 2560 px, in a browser whose scroll bar takes no room
+- **THEN** the sidebar starts at 0 px, 80 px, 320 px and 640 px and the main heading at 272 px, 352 px, 592 px and 912 px, each within 1 px on all three pages
+
+### Requirement: Sidebar
+The sidebar SHALL be 16rem wide and as high as the window and SHALL stand on the page colour. From top to bottom it SHALL hold the name of the ensemble, the destinations and, at its lower end, the account menu. It SHALL stay in view while the page scrolls. In a window too low for its content it SHALL scroll as a whole, with the account menu right after the last destination. It SHALL offer no way to fold it, neither a control nor a keyboard shortcut.
+
+#### Scenario: Long page
+- **WHEN** an organizer scrolls to the end of a list of members taller than the window at 1280 px
+- **THEN** the sidebar keeps its place in the window and shows name, destinations and account menu
+
+#### Scenario: Low window
+- **WHEN** an organizer moves with Tab through the sidebar at 1280 by 250 px
+- **THEN** each destination and the trigger of the account menu come into view as a whole
+
+#### Scenario: Shortcut of the browser
+- **WHEN** an organizer presses Ctrl+B or Cmd+B on a page with the sidebar
+- **THEN** the sidebar stays as it is
+
+### Requirement: Edges of the sidebar
+A line of 1 px in the separator colour SHALL close the sidebar on the right, and on the left too while the window is wider than 80rem. The sidebar SHALL have no shadow.
+
+#### Scenario: Edges
+- **WHEN** an organizer views the sidebar at 1280 px and at 1920 px
+- **THEN** it has an edge of 1 px on the right at both widths and one on the left only at 1920 px
+
+### Requirement: Look of a destination
+A destination SHALL be a link over the whole width of the sidebar or of the dialog, at least 2.75rem high, with its text at the left. A line of 1 px in the separator colour SHALL separate two destinations. A destination that is not the current one SHALL have the weight 500, the text colour and an underline of 1 px in the colour of the edge of a control.
+
+#### Scenario: Other destinations
+- **WHEN** an organizer is on the list of members
+- **THEN** the destinations "Gatherings" and "Settings" show the weight 500, the text colour and an underline of 1 px in the colour of the edge of a control
+
+### Requirement: Look of the current destination
+The current destination SHALL have a bar of 3 px in the primary colour over its whole height at its left edge, the selected surface, the weight 600 and an underline of 2 px in the primary colour.
+
+#### Scenario: Current destination
+- **WHEN** an organizer is on the list of members, in the light and in the dark colour scheme
+- **THEN** the destination "Members" shows bar, selected surface, weight 600 and underline of 2 px, and the other destinations show none of them
+
+#### Scenario: Forced colours
+- **WHEN** the operating system forces its own colours
+- **THEN** the current destination still shows its bar, its weight and its thicker underline
+
+### Requirement: Destination under the pointer and with the focus
+Under the pointer the underline of a destination that is not the current one SHALL take the text colour, and its surface SHALL stay as it is. A destination runs from edge to edge of the sidebar or of the dialog, so its outline of the focus SHALL lie inside it, in place of the gap outside the control that "Focus indicator" asks for. Between the outline and the bar of the current destination SHALL be 2 px.
+
+#### Scenario: Pointer over another destination
+- **WHEN** the pointer rests on "Settings", in German "Einstellungen", on the list of members
+- **THEN** its underline has the text colour and its background is the one it had before
+
+#### Scenario: Focus
+- **WHEN** an organizer moves the focus with Tab to the current destination and to another one
+- **THEN** the whole outline of 2 px lies inside each destination, and at the current one 2 px lie between outline and bar
+
+### Requirement: Header of the narrow form
+In the narrow form the header SHALL show the button "Menu", in German "Menü", with an icon and its text, followed by the name of the ensemble. It SHALL show no destination and no account menu. It SHALL scroll away with the page.
+
+#### Scenario: Header on a phone
+- **WHEN** an organizer opens the list of members at 390 px and scrolls down by the height of the window
+- **THEN** the header showed "Menu" and the name of the ensemble before and is out of view afterwards
+
+### Requirement: Dialog "Menu"
+The button "Menu", in German "Menü", SHALL open a dialog of the same name at the left edge of the window. The dialog SHALL be 18rem wide, at most as wide as the window, and as high as the window, and SHALL scroll in itself when its content is higher. From top to bottom it SHALL hold the button "Close", in German "Schließen", with an icon and its text, the destinations and, at its lower end, the account menu.
+
+#### Scenario: Open on a phone
+- **WHEN** an organizer presses "Menu" at 390 px and at 768 px
+- **THEN** a dialog with the accessible name "Menu" of 288 px stands at the left edge with "Close", the three destinations and the account menu, and black at 50 % covers the page beside it
+
+#### Scenario: Enlarged text on a small phone
+- **WHEN** an organizer opens the dialog at 320 px with the text at 200 %
+- **THEN** the dialog is no wider than the window, scrolls only vertically and every entry can be reached
+
+#### Scenario: Content Security Policy
+- **WHEN** an organizer opens the dialog, opens and closes the account menu in it and closes the dialog, on a page served with the policy of Adunata
+- **THEN** the page fires no `securitypolicyviolation` event
+
+### Requirement: Look and motion of the dialog "Menu"
+The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdrop of "Backdrop of a dialog" and an edge of 1 px in the colour of the edge of a control on its right side only, because its other sides lie at the edge of the window. It SHALL slide in and out, and appear and go at once while the operating system asks for reduced motion. A navigation to or from an address that no page has MAY remove it without sliding out.
+
+#### Scenario: Edge and backdrop
+- **WHEN** an organizer opens the dialog at 390 px in the light and in the dark colour scheme
+- **THEN** black at 50 % covers the page behind it, its right edge is 1 px wide in the colour of the edge of a field and its other sides have none
+
+#### Scenario: Reduced motion
+- **WHEN** the operating system asks for reduced motion and an organizer opens and closes the dialog
+- **THEN** no animation runs
+
+#### Scenario: Choice on an unknown address
+- **WHEN** motion is on and an organizer chooses "Members", in German "Mitglieder", in the dialog on `/no/such/page` at 390 px
+- **THEN** the dialog goes, with or without sliding out
+- **AND** the main heading "Members" has the focus and the page scrolls
+
+#### Scenario: Step back to an unknown address
+- **WHEN** motion is on, an organizer went from `/no/such/page` to the list of members, opens the dialog there at 390 px and steps back in the browser
+- **THEN** the dialog goes, with or without sliding out
+- **AND** the main heading "This page does not exist" has the focus and the page scrolls
+
+### Requirement: Closing the dialog "Menu"
+"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A window that reaches 62rem SHALL close it too. The dialog SHALL also close when a page that was still loading as it opened arrives.
+
+#### Scenario: Escape with the account menu open
+- **WHEN** an organizer opens the account menu in the dialog and presses Escape twice
+- **THEN** the first press closes the account menu alone and the second one the dialog
+
+#### Scenario: Dialog opened again while the chosen page loads
+- **WHEN** an organizer chooses "Members" in the dialog on the gathering list, opens the dialog again before the list of members has loaded and the list then loads
+- **THEN** the dialog closes and the main heading of the list of members has the focus
+
+### Requirement: Navigation that closes the dialog "Menu"
+As a navigation that closes the dialog "Menu", in German "Menü", SHALL count the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser, also to the page still shown while another one loads, and the change to the sign-in page.
+
+#### Scenario: Choose a destination
+- **WHEN** an organizer chooses "Members", in German "Mitglieder", in the dialog on the gathering list
+- **THEN** the dialog closes and the list of members opens
+
+#### Scenario: Step back while the chosen page loads
+- **WHEN** an organizer chooses "Members" in the dialog on the gathering list, opens the dialog again before the list of members has loaded and steps back in the browser
+- **THEN** the dialog closes, the gathering list stays and "Menu" has the focus
+
+#### Scenario: Same page without its filter
+- **WHEN** an organizer chooses "Members" in the dialog on the list of members with a chosen section, opens the dialog again before the page has loaded and the page then loads
+- **THEN** the dialog closes and "Menu" has the focus
+
+#### Scenario: Session ends
+- **WHEN** the dialog is open and a request shows that the session has ended
+- **THEN** the sign-in page opens without the dialog and scrolls again
+
+### Requirement: Dialog "Menu" that stays open
+A page that loads its data again without a navigation SHALL leave the dialog "Menu", in German "Menü", open, and so SHALL the choice of a language.
+
+#### Scenario: Page loads again behind the dialog
+- **WHEN** an organizer chooses "Try again" on a page that failed to load and opens the dialog before the answer arrives
+- **THEN** the page shows its content and the dialog stays open
+
+#### Scenario: Language whose texts still load
+- **WHEN** an organizer chooses "Deutsch" in the dialog and the German texts take a while to load
+- **THEN** the dialog stays open, the trigger of the account menu keeps the focus, and the texts turn German once they have loaded
+
+### Requirement: Dialog "Menu" while it slides out
+A press or a key on the dialog "Menu", in German "Menü", or on the account menu in it SHALL choose nothing while the dialog slides out. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
+
+#### Scenario: Press on the closing dialog
+- **WHEN** motion is on, an organizer closes the dialog and presses a destination in it while it slides out
+- **THEN** the page stays the same
+
+#### Scenario: Enter in the closing dialog
+- **WHEN** motion is on, a destination has the focus and an organizer presses Escape and then Enter while the dialog slides out
+- **THEN** the page stays the same and "Menu" has the focus once the dialog is gone
+
+#### Scenario: Press on the account menu in the closing dialog
+- **WHEN** motion is on, the account menu is open in the dialog, an organizer steps back in the browser and presses "Sign out", in German "Abmelden", while the dialog slides out
+- **THEN** the session stays
+
+#### Scenario: Page behind the closing dialog
+- **WHEN** motion is on, an organizer presses "Close" and then presses Tab while the dialog slides out
+- **THEN** the focus stays in the dialog, and the computed `overflow` of `body` is `hidden` until the dialog is gone
+
+### Requirement: Focus around the dialog "Menu"
+When the dialog opens, the focus SHALL go to "Close", in German "Schließen", and Tab SHALL stay in the dialog. When the dialog is gone, the focus SHALL return to "Menu", in German "Menü". After a navigation to another page it SHALL go instead to the element that every change of the page focuses, once the page has loaded and the dialog is gone.
+
+#### Scenario: Close without a navigation
+- **WHEN** an organizer opens the dialog and closes it with "Close", with Escape or with a press beside it
+- **THEN** "Menu" has the focus
+
+#### Scenario: Another page
+- **WHEN** an organizer chooses "Members" in the dialog on the gathering list, once with an answer of the server before the dialog is gone and once with an answer after it
+- **THEN** both times the main heading of the list of members has the focus in the end, and "Menu" never gets it
+
+#### Scenario: Page already shown
+- **WHEN** an organizer chooses "Members" in the dialog on the list of members
+- **THEN** the dialog closes and "Menu" has the focus
+
+### Requirement: Focus when the form changes
+When the window reaches 62rem while the dialog "Menu", in German "Menü", is open, the focus SHALL go to the current destination of the sidebar, or to the first destination when none is current. The same SHALL hold when the button "Menu" has the focus. When the window gets narrower than 62rem while the focus is in the sidebar, it SHALL go to the button "Menu". A focus elsewhere on the page SHALL stay where it is, and the page SHALL keep what a person entered.
+
+#### Scenario: Window widens
+- **WHEN** the dialog is open on the list of members at 768 px and the window widens to 1280 px
+- **THEN** the dialog is gone and the destination "Members" of the sidebar has the focus
+
+#### Scenario: Window widens with the focus on "Menu"
+- **WHEN** the button "Menu" has the focus on the list of members at 768 px and the window widens to 1280 px
+- **THEN** the destination "Members" of the sidebar has the focus
+
+#### Scenario: Window narrows
+- **WHEN** a destination of the sidebar or the trigger of the account menu has the focus at 1280 px and the window narrows to 768 px
+- **THEN** the button "Menu" has the focus
+
+#### Scenario: Form in use
+- **WHEN** an organizer types a first name into the form of a new member at 1280 px and the window narrows to 768 px
+- **THEN** the field keeps the focus and its text
+
+### Requirement: Landmarks of the organizer area
+A page of the organizer area SHALL have one banner, one main area and, with a legal link, one footer. In the wide form the banner SHALL be the whole sidebar with the navigation "Main navigation", in German "Hauptnavigation", in it. In the narrow form that navigation SHALL be in the dialog. The destinations SHALL be links in a list.
+
+#### Scenario: Automatic check
+- **WHEN** axe checks the list of members and the form of a gathering, each at 1280 px, at 390 px and at 390 px with the dialog open
+- **THEN** it reports no violation
+
+### Requirement: Landmark of the breadcrumbs
+Breadcrumbs SHALL be a navigation of their own with the name "Parent pages", in German "Übergeordnete Seiten", that holds an ordered list and stands before the main area. A page without breadcrumbs SHALL have no such navigation.
+
+#### Scenario: Page with and page without breadcrumbs
+- **WHEN** an organizer opens the form of a gathering and then the list of members
+- **THEN** the form has the navigation "Parent pages", in German "Übergeordnete Seiten", with an ordered list before the main area, and the list of members has no navigation of that name
+
+### Requirement: Order of the focus in the organizer area
+Tab SHALL reach the skip link, the destinations, the account menu, the breadcrumbs and then the content in the wide form, and the skip link, "Menu", in German "Menü", the breadcrumbs and then the content in the narrow form.
+
+#### Scenario: Wide form
+- **WHEN** an organizer presses Tab repeatedly from the start of the list of members at 1280 px
+- **THEN** the focus goes to "Skip to main content", "Gatherings", "Members", "Settings", the trigger of the account menu and then to the first control of the main area
+
+#### Scenario: Narrow form
+- **WHEN** an organizer presses Tab repeatedly from the start of the list of members at 390 px
+- **THEN** the focus goes to "Skip to main content", "Menu" and then to the first control of the main area
+
+#### Scenario: Page with breadcrumbs
+- **WHEN** an organizer presses Tab repeatedly from the start of the form of the gathering "Rehearsal weekend" at 1280 px and at 390 px
+- **THEN** after the trigger of the account menu the focus goes to "Gatherings" and "Rehearsal weekend" of the breadcrumbs at 1280 px, and after "Menu" it goes to "Rehearsal weekend" at 390 px, and then to the first control of the main area
+
+### Requirement: Link to the gatherings outside the organizer area
+A page in the narrow frame SHALL show neither sidebar nor navigation nor account menu. With a valid session its header SHALL show the link "To the gatherings", in German "Zu den Treffen", before the language select. Without a valid session, and while the session is unknown, it SHALL not show the link.
+
+#### Scenario: Response page with a session
+- **WHEN** a signed-in organizer opens a personal link at 1280 px and at 390 px
+- **THEN** the header shows the name of the ensemble, "To the gatherings" and the language select, and the link opens the gathering list
+
+#### Scenario: Response page without a session
+- **WHEN** a member without a session opens a personal link
+- **THEN** the header shows the name of the ensemble and the language select and no link
+
+### Requirement: Breadcrumbs
+A page of the second or third level of the organizer area SHALL show breadcrumbs above its main heading. They SHALL start with the destination of the navigation and SHALL follow the fixed order of the pages, never the path a person clicked. Every step before the last SHALL be a link to the page it names. The last step SHALL be the page itself, as text and no link. A page of the first level, an unknown address and a page outside the organizer area SHALL show none.
+
+#### Scenario: Third level
+- **WHEN** an organizer opens the form of the gathering "Rehearsal weekend" at 1280 px
+- **THEN** the breadcrumbs read "Gatherings", "Rehearsal weekend" and "Edit", in German "Treffen", "Rehearsal weekend" and "Bearbeiten"
+- **AND** "Gatherings" leads to `/gatherings`, "Rehearsal weekend" to the overview of that gathering, and "Edit" is no link
+
+#### Scenario: Page without breadcrumbs
+- **WHEN** a signed-in organizer opens `/gatherings`, `/members`, `/settings`, `/no/such/page`, `/gatherings/5/no-such-page`, `/members/100/no-such-page` or a personal link
+- **THEN** the page shows no breadcrumbs
+
+#### Scenario: Name changes
+- **WHEN** an organizer changes the title of a gathering on its form, saves and lands on its overview
+- **THEN** the last step of the breadcrumbs shows the new title without a reload
+
+### Requirement: Steps of each page
+Each page below the first level SHALL show the steps that the scenarios of this requirement name, separated here by "›". Names in braces are titles and names from the data. No step SHALL lead to a page that does not exist, so there SHALL be no step for a list of projects. A gathering SHALL never show a project among its steps.
+
+#### Scenario: Pages of gatherings
+- **WHEN** an organizer opens the pages of gatherings below the first level at 1280 px
+- **THEN** `/gatherings/new` shows "Gatherings › Create gathering"
+- **AND** `/gatherings/<id>` shows "Gatherings › {gathering}"
+- **AND** `/gatherings/<id>/edit` shows "Gatherings › {gathering} › Edit"
+- **AND** `/gatherings/<id>/invite` shows "Gatherings › {gathering} › Invite members"
+- **AND** `/gatherings/<id>/line-up` shows "Gatherings › {gathering} › Line-up", in German "Treffen › {gathering} › Mitwirkende"
+- **AND** `/gatherings/<id>/invitations/<invitationId>` shows "Gatherings › {gathering} › Invitation of {first and last name}"
+
+#### Scenario: Pages of projects
+- **WHEN** an organizer opens the pages of projects at 1280 px
+- **THEN** `/projects/new` shows "Gatherings › Create project"
+- **AND** `/projects/<id>` shows "Gatherings › {project}"
+- **AND** `/projects/<id>/edit` shows "Gatherings › {project} › Edit"
+- **AND** `/projects/<id>/invite` shows "Gatherings › {project} › Invite members"
+- **AND** `/projects/<id>/line-up` shows "Gatherings › {project} › Line-up"
+- **AND** `/projects/<id>/members/<memberId>` shows "Gatherings › {project} › {first and last name}"
+
+#### Scenario: Pages of members
+- **WHEN** an organizer opens the pages of members below the first level at 1280 px
+- **THEN** `/members/new` shows "Members › Add member"
+- **AND** `/members/<memberId>` shows "Members › {first and last name}"
+
+#### Scenario: Pages of settings
+- **WHEN** an organizer opens the pages of settings below the first level at 1280 px
+- **THEN** `/settings/ensemble` shows "Settings › Ensemble"
+- **AND** `/settings/contact` shows "Settings › Contact"
+- **AND** `/settings/legal` shows "Settings › Legal"
+- **AND** `/settings/localization` shows "Settings › Language and time"
+- **AND** `/settings/retention` shows "Settings › Retention periods"
+- **AND** `/settings/sections` shows "Settings › Sections"
+- **AND** `/settings/sections/new` shows "Settings › Sections › Add section"
+- **AND** `/settings/sections/<sectionId>` shows "Settings › Sections › {section}"
+
+#### Scenario: Gathering in a project
+- **WHEN** an organizer opens a gathering of the project "Passion 2028" from the page of that project
+- **THEN** the breadcrumbs show "Gatherings › {gathering}" and the line "Part of Passion 2028" stays below the day strip
+
+### Requirement: Steps stay with the page
+A step of a flow inside a page and the page a person came from SHALL not change the breadcrumbs. Links of a page, such as "Cancel", in German "Abbrechen", and the link to the gathering on the page of one invitation, SHALL keep their targets.
+
+#### Scenario: Check of an invitation
+- **WHEN** an organizer continues from the choice of members to the step "Check" on `/gatherings/<id>/invite` and on `/projects/<id>/invite`
+- **THEN** the breadcrumbs are the same as in the step before
+
+#### Scenario: Check of a changed gathering
+- **WHEN** an organizer saves a gathering and the page shows the step "Check the change"
+- **THEN** the breadcrumbs still show "Gatherings › {gathering} › Edit"
+
+#### Scenario: Page opened from elsewhere
+- **WHEN** an organizer opens "Create gathering" from the page of a project, and the line-up of a project from the overview of a gathering
+- **THEN** the breadcrumbs show "Gatherings › Create gathering" and "Gatherings › {project} › Line-up"
+- **AND** "Cancel" still leads to the project and to the gathering
+
+### Requirement: Breadcrumbs on a narrow page
+On a page narrower than 34rem the breadcrumbs SHALL show only the last link, which leads to the level above, with an arrow to the left before it. That link SHALL be at least 2.75rem high. From 34rem on they SHALL show all steps without the arrow. The width of the room beside the sidebar SHALL decide, measured with the text size of the page.
+
+#### Scenario: Phone
+- **WHEN** an organizer opens the form of the gathering "Rehearsal weekend" at 390 px
+- **THEN** the breadcrumbs show an arrow to the left and the link "Rehearsal weekend", at least 44 px high, and neither "Gatherings" nor "Edit" is visible or read by a screen reader
+
+#### Scenario: Width of the change
+- **WHEN** an organizer opens that form at 544 px and at 543 px, in a browser whose scroll bar takes no room
+- **THEN** the breadcrumbs show all three steps at 544 px and only the link "Rehearsal weekend" at 543 px
+
+### Requirement: Look of the breadcrumbs
+The breadcrumbs SHALL have a size of 0.875rem and the sans-serif typeface. Their links SHALL follow "Links". The step of the page itself SHALL have the muted text colour. A small chevron SHALL separate two steps. A screen reader SHALL read neither chevron nor arrow, and the last step SHALL carry no `aria-current`. A long name SHALL wrap, also inside a word, and SHALL never be cut.
+
+#### Scenario: Both colour schemes
+- **WHEN** an organizer opens the form of a gathering at 1280 px in the light and in the dark colour scheme
+- **THEN** the links have the text colour, the weight 500 and an underline, "Edit" has the muted text colour without an underline, and all steps are 14 px
+
+#### Scenario: Screen reader
+- **WHEN** a screen reader reads the breadcrumbs of the form of a gathering at 1280 px
+- **THEN** it reads a list with the three steps and no sign between them
+
+#### Scenario: Long title
+- **WHEN** a gathering has a title of 100 characters without spaces and an organizer opens its form at 1280 px, at 390 px and at 390 px with the text at 200 %
+- **THEN** the breadcrumbs show the whole title, the main heading starts below them and the page scrolls only vertically
+
+### Requirement: Breadcrumbs while a page loads or fails
+From the moment an organizer leaves for another page until that page shows, and while a page shows the notice of "Page that does not load", the breadcrumbs SHALL show only the pages above the opened one whose names are known, all as links. Nothing SHALL stand for a missing name. A narrow page SHALL show the last of these links. Once the page shows, the breadcrumbs SHALL be complete in the same row. A page that loads its data again without a navigation SHALL keep all its steps.
+
+#### Scenario: Name still unknown
+- **WHEN** an organizer opens the form of a gathering from the list of members at 1280 px and the request for that gathering has not answered yet
+- **THEN** the breadcrumbs show only the link "Gatherings"
+- **AND** once the page shows, they read "Gatherings › {gathering} › Edit" and the row keeps its place and its height
+
+#### Scenario: Name known already
+- **WHEN** an organizer opens the page of a member in a project from the page of that project and the request for the member has not answered yet
+- **THEN** the breadcrumbs show the links "Gatherings" and "{project}" and nothing after them, and only "{project}" at 390 px
+
+#### Scenario: Gathering does not load
+- **WHEN** an organizer opens the form of a gathering and the server answers the request for it with status 500
+- **THEN** the page shows "The page is not loading right now" with the link "Gatherings" above it as the only step, at 1280 px and at 390 px
+
+#### Scenario: Part of the data does not load
+- **WHEN** an organizer opens the page of one invitation, the gathering loads and the server answers the request for the overview with status 500
+- **THEN** the breadcrumbs show the links "Gatherings" and "{gathering}" and nothing after them
+- **AND** after a successful "Try again" they end with "Invitation of {first and last name}"
+
+#### Scenario: Shown page fails later
+- **WHEN** the form of a gathering shows, its data loads again and the server answers with status 500
+- **THEN** the page shows "The page is not loading right now", and every step of the breadcrumbs is a link
+
+#### Scenario: Session does not load
+- **WHEN** a signed-in organizer opens the form of a member from the gathering list and the request that checks the session again fails
+- **THEN** the error page in the frame of the organizer area shows the link "Members" as the only step
+
+### Requirement: Skip link
+A page in the frame of the organizer area SHALL have exactly one skip link, "Skip to main content", in German "Zum Hauptinhalt springen". It SHALL be a link whose `href` names the `id` of the main area. It SHALL stand before the banner and the navigation and inside neither. A page in the narrow frame SHALL have no skip link, with or without a session. While the dialog "Menu", in German "Menü", is open, the skip link SHALL be out of reach.
+
+#### Scenario: Link in both forms
+- **WHEN** an organizer opens the list of members at 1280 px and at 390 px
+- **THEN** the page holds one link "Skip to main content" outside banner and navigation, and its `href` is `#` followed by the `id` of the main area
+
+#### Scenario: Page in the narrow frame
+- **WHEN** someone opens the sign-in page without a session or a personal link with a session
+- **THEN** the page holds no link "Skip to main content"
+
+#### Scenario: Open dialog
+- **WHEN** an organizer opens the dialog "Menu" at 390 px and presses Tab and Shift+Tab repeatedly
+- **THEN** the focus stays in the dialog and never reaches the skip link
+
+### Requirement: Press on the skip link
+A press on the skip link SHALL move the focus to the main area and SHALL leave the address, the history and the state of the history entry unchanged. A main area that starts above the top of the window SHALL scroll to its start. A press with Ctrl, Cmd or Shift SHALL do what the browser does with every link.
+
+#### Scenario: Scrolled page
+- **WHEN** an organizer scrolls the list of members down until the main area starts above the window and presses Enter on the skip link
+- **THEN** the main area has the focus and starts at the top of the window
+
+#### Scenario: Press with a modifier key
+- **WHEN** an organizer presses Enter on the skip link with Ctrl, Cmd or Shift held
+- **THEN** the page leaves the press to the browser and the focus does not move to the main area
+
+#### Scenario: Address and history
+- **WHEN** an organizer presses Enter on the skip link
+- **THEN** `location.href`, `history.length` and `history.state` are the same as before
+
+#### Scenario: Notice after an action
+- **WHEN** an organizer deletes a member, moves the focus from the notice on the list of members back to the skip link and presses Enter
+- **THEN** the main area has the focus and the notice still stands
+
+### Requirement: Main area after a press on the skip link
+After a press on the skip link the main area SHALL show no outline. It SHALL be focusable only from the press until the focus moves to another element. When the window loses the focus, the main area SHALL keep it for the return.
+
+#### Scenario: Jump over the navigation
+- **WHEN** an organizer loads the list of members and the form of a gathering, each at 1280 px and at 390 px, and presses Tab, Enter and Tab
+- **THEN** the first Tab focuses the skip link, Enter focuses the main area, whose computed `outline-style` is `none`, and the second Tab focuses an element inside the main area, which has no `tabindex` any more
+- **AND** on the form of the gathering the focus skips the breadcrumbs too
+
+#### Scenario: Change of the window
+- **WHEN** an organizer presses Enter on the skip link, goes to another window and comes back
+- **THEN** the main area still has the focus, and the next Tab focuses an element inside it
+
+### Requirement: Place and look of the skip link
+Without the focus the skip link SHALL be invisible and still reachable by Tab. With the focus it SHALL look like a secondary button and stand 1rem below the top of the window and 1rem right of the start of the block of sidebar and frame, also on a scrolled page. It SHALL lie above everything on the page and shift nothing. A text too long for the window SHALL wrap, so that the link and its whole outline lie inside the window at every width.
+
+#### Scenario: Place at different widths
+- **WHEN** the skip link has the focus on the list of members at 390 px, 1280 px, 1440 px, 1920 px and 2560 px, in a browser whose scroll bar takes no room
+- **THEN** its left edge is at 16 px, 16 px, 96 px, 336 px and 656 px and its top edge at 16 px, each within 1 px
+
+#### Scenario: Above the page without a shift
+- **WHEN** the skip link gets the focus at 1280 px and at 390 px
+- **THEN** it is the topmost element at its centre, it is at least 2.75rem high, and banner and main area keep their place and size
+
+#### Scenario: Enlarged text on a small phone
+- **WHEN** the skip link has the focus at 320 px with text at 200 %, in English and in German, with and without forced colours
+- **THEN** the link and its outline of 2 px with a gap of 2 px lie inside the window and its text is not cut
+
+### Requirement: Page for an unknown address
+An address that no page has SHALL show the main heading "This page does not exist", in German "Diese Seite gibt es nicht", and one section with the text "Check the address.", in German "Prüfe die Adresse.", followed by one link. With a valid session the link SHALL be "To the gatherings", in German "Zu den Treffen", and lead to the gathering list. Without one it SHALL be "To the sign-in", in German "Zur Anmeldung", and lead to the sign-in page.
+
+#### Scenario: With a session
+- **WHEN** a signed-in organizer opens `/no/such/page` at 1280 px and at 390 px
+- **THEN** the main heading stands on the page colour above the section, and the section stands in the narrow column at the left edge of the frame
+- **AND** the link "To the gatherings" in the section leads to `/gatherings`
+
+#### Scenario: Without a session
+- **WHEN** a person without a session opens `/no/such/page` at 1280 px and at 390 px
+- **THEN** the main heading stands inside the only section of the page
+- **AND** the link "To the sign-in" in the section leads to `/sign-in`
+
+#### Scenario: German
+- **WHEN** a person who reads the client in German opens `/no/such/page`, once with and once without a valid session
+- **THEN** the page shows the German form of each text
+- **AND** the main heading is "This page does not exist", in German "Diese Seite gibt es nicht", and the text is "Check the address.", in German "Prüfe die Adresse."
+- **AND** the link is "To the gatherings", in German "Zu den Treffen", with a session and "To the sign-in", in German "Zur Anmeldung", without one
+
+#### Scenario: Title of the tab
+- **WHEN** the operator set no name and someone opens `/no/such/page`
+- **THEN** the browser tab reads "This page does not exist · Adunata"
+
+#### Scenario: Automatic check
+- **WHEN** axe checks `/no/such/page` with and without a session, at 1280 px and at 390 px, in light and dark
+- **THEN** it reports no violation, and the page scrolls only vertically
+
+### Requirement: Focus on the page for an unknown address
+Once the page for an unknown address has opened, the focus SHALL stand on its main heading, also when it is the first page that the browser loads.
+
+#### Scenario: First load
+- **WHEN** someone opens `/no/such/page` in the address bar, once with and once without a valid session
+- **THEN** the main heading has the focus once the page shows
+
+#### Scenario: Change of the page
+- **WHEN** an organizer goes from the list of members to `/no/such/page` through the history of the browser
+- **THEN** the main heading "This page does not exist" has the focus
+
+### Requirement: Pages with two groups
+Four pages SHALL show two groups side by side in a wide window: the form of a gathering, the page of one invitation, the page of one member in a project and the page of a project. The second group SHALL stand beside the first as soon as both fit with a margin of 1rem into the room right of the sidebar. That is from 74rem, and on the page of a project from 108rem. In a narrower window, or without content for the right group, the groups SHALL stand below each other in the order of the document.
+
+#### Scenario: Left edge across pages
+- **WHEN** an organizer opens the list of members and then each of the four pages at 1280 px, 1728 px, 1920 px and 2560 px
+- **THEN** sidebar and main heading have the same left edge on all of them within 1 px, and the left group starts at that edge
+
+#### Scenario: Enlarged text
+- **WHEN** an organizer opens the four pages at 1280 px and at 2560 px with the text at 200 %
+- **THEN** at 1280 px each page shows its groups below each other
+- **AND** at 2560 px the page of a project does so too, and the other three show two groups
+- **AND** no page scrolls sideways
+
+#### Scenario: Page of a gathering
+- **WHEN** an organizer opens the overview of a gathering at 2560 px
+- **THEN** its sections stand below each other in one column
+
+#### Scenario: Sections on a phone
+- **WHEN** an organizer opens the page of one invitation or the page of one member in a project at 390 px
+- **THEN** each section runs from edge to edge, and the band between two sections is 0.5rem high, also between the last section of the first group and the first one of the second
+
+### Requirement: Widths of two groups
+Two groups side by side SHALL stand 2rem apart and start at the same height. On the page of a project the left group SHALL be 44rem and the right one 30rem wide. On the other pages the left group SHALL be 34rem wide and the right one SHALL take the rest of the frame, from 20rem to 26rem. Inside one card the widths SHALL count from the outer edges of the card.
+
+#### Scenario: Narrowest window with two groups
+- **WHEN** an organizer opens the page of one member in a project at 1184 px, in a browser whose scroll bar takes no room
+- **THEN** the left group reaches from 272 px to 816 px and the right one from 848 px to 1168 px, each within 1 px
+
+#### Scenario: Whole frame
+- **WHEN** an organizer opens the page of one member in a project at 1280 px and at 1920 px, in the same browser
+- **THEN** the left group is 544 px and the right one 416 px wide at both widths, within 1 px
+
+### Requirement: Order of the focus in two groups
+The focus SHALL run through the whole left group first and then through the right one. The form of a gathering SHALL be the only exception, as "Order of the focus in the form of a gathering" of `gatherings` describes.
+
+#### Scenario: Tab through the page of an invitation
+- **WHEN** an organizer presses Tab repeatedly from the main heading of the page of one invitation at 1280 px
+- **THEN** the focus passes the link to the gathering, every control of the response and only then the buttons of "Personal link"
+
+#### Scenario: Tab through the page of a project
+- **WHEN** an organizer presses Tab repeatedly from the main heading of the page of a project at 1920 px
+- **THEN** the focus passes every control of the section "Gatherings" before the first one of the section "Line-up"

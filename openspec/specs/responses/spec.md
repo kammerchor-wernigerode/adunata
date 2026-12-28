@@ -85,7 +85,7 @@ A member SHALL be able to change a response through the same link until the dead
 - **THEN** Adunata shows the stored response and offers no form
 
 #### Scenario: Change on the last day to answer
-- **WHEN** today is 6 March 2027, the gathering has the first day 14 March 2027 and a deadline of 7 days and a member changes the response to accepted
+- **WHEN** today is 7 March 2027, the gathering has the first day 14 March 2027 and a deadline of 7 days and a member changes the response to accepted
 - **THEN** Adunata stores the new status
 
 ### Requirement: Responses by organizers
@@ -455,7 +455,7 @@ The overview SHALL offer a link that downloads the file in the language of the i
 Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "I decline", in German "Ich sage ab", with no choice made. The button SHALL reveal the optional comment and "Save decline", in German "Absage speichern".
 
 #### Scenario: Open the link after the deadline
-- **WHEN** today is 7 March 2027 and a member who accepted opens the link of a gathering with the first day 14 March 2027 and a deadline of 7 days
+- **WHEN** today is 8 March 2027 and a member who accepted opens the link of a gathering with the first day 14 March 2027 and a deadline of 7 days
 - **THEN** the page shows the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the acceptance in a paragraph of its own, the attendees and the button "I decline", in German "Ich sage ab", and no choice group
 
 #### Scenario: Late decline
@@ -494,8 +494,8 @@ Once the deadline for responses has passed and the first day has not begun, the 
 While the link is open and the gathering has a deadline, the response page SHALL name the last day to answer in the member's language. The page SHALL take the date from the field `lastDayToAnswer` of the gathering on the page, which is null without a deadline.
 
 #### Scenario: Page names the last day
-- **WHEN** a member opens the link of a gathering with the first day 14 March 2027 and a deadline of 7 days before 7 March 2027
-- **THEN** the page names 6 March 2027 as the last day to answer
+- **WHEN** a member opens the link of a gathering with the first day 14 March 2027 and a deadline of 7 days before 8 March 2027
+- **THEN** the page names 7 March 2027 as the last day to answer
 
 #### Scenario: No deadline
 - **WHEN** a member opens the link of a gathering without a deadline
@@ -597,7 +597,7 @@ A response form without a stored status SHALL open with no status chosen and SHA
 - **THEN** the form shows only the comment and "Save response", in German "Antwort speichern"
 
 ### Requirement: Whole gathering or a period
-The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise". "Only part of the time", in German "Nur zeitweise", SHALL show the labelled pairs "Arrival", in German "Anreise", and "Departure", in German "Abreise", each a date picker for the day and a field for the time, and a presence bar as preview. The date picker SHALL offer only the days of the gathering.
+The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise".
 
 #### Scenario: Whole gathering
 - **WHEN** a member of a gathering from Friday to Sunday keeps "The whole time", in German "Die ganze Zeit", and saves
@@ -606,6 +606,9 @@ The form SHALL ask "When are you there?", in German "Wann bist du da?", with the
 #### Scenario: Long gathering
 - **WHEN** a gathering lasts from 5 to 18 July
 - **THEN** the second line of "The whole time", in German "Die ganze Zeit", names "5 to July 18", in German "5. bis 18. Juli"
+
+### Requirement: Fields of a period
+"Only part of the time", in German "Nur zeitweise", SHALL show the labelled pairs "Arrival", in German "Anreise", and "Departure", in German "Abreise", each a date picker for the day and a field for the time, and a presence bar as preview. A calendar SHALL enable only the days of the gathering, and a native day field SHALL carry them as its limits.
 
 #### Scenario: Defaults of a period
 - **WHEN** a member of a gathering of 3 days chooses "Only part of the time", in German "Nur zeitweise", for the first time
@@ -627,7 +630,7 @@ A gathering of one day SHALL show only the two time fields, labelled "Arrival", 
 - **THEN** the form shows no date picker, and the fields "Arrival", in German "Ankunft", and "Departure", in German "Abfahrt", hold 10:00 and 18:00 as defaults
 
 ### Requirement: Stored values the form keeps
-Opening and saving a form SHALL not change a stored arrival or departure that the person did not touch. A response with only one stored end SHALL open with "Only part of the time", in German "Nur zeitweise", and the missing end SHALL stay unstated until the person changes it.
+Opening and saving a form SHALL not change a stored arrival or departure that the person did not touch, except one on another day than the only day of a gathering of one day. A response with only one stored end SHALL open with "Only part of the time", in German "Nur zeitweise", and the missing end SHALL stay unstated until the person changes it.
 
 #### Scenario: Only an arrival
 - **WHEN** a response holds an arrival and no departure and the member saves it without touching the departure
@@ -638,7 +641,7 @@ Opening and saving a form SHALL not change a stored arrival or departure that th
 - **THEN** the form reports no wrong order, because an unstated departure means the end of the gathering, and Adunata stores the response
 
 ### Requirement: Order of arrival and departure in the form
-The form SHALL mark a departure at or before the arrival as invalid with an edge in the error colour and the message "Departure lies before arrival. Choose a later time or a later day.", in German "Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag.", below it, and hide the preview. The date picker for the departure SHALL disable the days before the day of arrival. A change that moves the day of departure SHALL be announced.
+The form SHALL mark a departure at or before the arrival as invalid with an edge in the error colour and the message "Departure lies before arrival. Choose a later time or a later day.", in German "Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag.", below it, and hide the preview.
 
 #### Scenario: Departure before arrival
 - **WHEN** a member of a gathering of one day chooses arrival 18:00 and departure 15:00
@@ -647,6 +650,9 @@ The form SHALL mark a departure at or before the arrival as invalid with an edge
 #### Scenario: Save with the wrong order
 - **WHEN** the member presses "Save response", in German "Antwort speichern", while the departure is invalid
 - **THEN** nothing is sent and the focus moves to the departure
+
+### Requirement: Day of departure follows the arrival
+A calendar for the departure SHALL disable the days before the day of arrival, and a native day field SHALL start its limits there. A change that moves the day of departure SHALL be announced.
 
 #### Scenario: Day of arrival moves past the departure
 - **WHEN** a member of a gathering from Friday to Sunday sets the arrival to Sunday while the departure is Saturday
@@ -968,15 +974,19 @@ Chips within one group SHALL add rows, and groups and the search SHALL narrow th
 - **THEN** the list shows only members who need beds and have no car
 
 ### Requirement: Further filters of the overview
-In a narrow container the groups "Sections", in German "Register", "Beds", in German "Betten", and "Car", in German "Auto", SHALL sit in a disclosure "More filters", in German "Weitere Filter", whose trigger is a button with the edge of a control and a chevron and names the active filters, such as "(1 active)", in German "(1 aktiv)". In a wide container they SHALL stand open without a head that collapses them.
+In a container narrower than 44rem the groups "Sections", in German "Register", "Beds", in German "Betten", and "Car", in German "Auto", SHALL sit in a disclosure "More filters", in German "Weitere Filter", whose trigger is a button with the edge of a control and a chevron and names the active filters, such as "(1 active)", in German "(1 aktiv)". In a container of at least 44rem they SHALL stand open without a head that collapses them.
 
 #### Scenario: Narrow page
-- **WHEN** an organizer turns on "Needs beds", in German "Braucht Betten", in a container narrower than 48rem
+- **WHEN** an organizer turns on "Needs beds", in German "Braucht Betten", in a container narrower than 44rem
 - **THEN** the disclosure reads "More filters (1 active)", in German "Weitere Filter (1 aktiv)"
 
 #### Scenario: Section chip in a narrow page
-- **WHEN** an organizer turns on "Alto" and "Needs beds", in German "Braucht Betten", in a container narrower than 48rem
+- **WHEN** an organizer turns on "Alto" and "Needs beds", in German "Braucht Betten", in a container narrower than 44rem
 - **THEN** the disclosure reads "More filters (2 active)", in German "Weitere Filter (2 aktiv)"
+
+#### Scenario: Beside the sidebar
+- **WHEN** an organizer opens the overview at 992 px
+- **THEN** the groups stand open and the page shows no disclosure "More filters", in German "Weitere Filter"
 
 ### Requirement: View of the overview
 The overview SHALL sort its rows by name or by arrival, with a select "Sort by", in German "Sortieren nach", whose options are "Name" and "Arrival", in German "Anreise". Sorting by arrival SHALL put members without an arrival last and break ties by name. When the page opens, sorting by name is chosen. Inside a group the rows SHALL follow "Sort by".
@@ -986,15 +996,27 @@ The overview SHALL sort its rows by name or by arrival, with a select "Sort by",
 - **THEN** the rows follow the arrival, members with the same arrival follow by name and the member without an arrival comes last
 
 ### Requirement: Grouping of the overview
-The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Section", in German "Register", and "Nothing", in German "Nichts", and offer "Section" only while a section exists. When the page opens, "Status" is chosen.
+The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Section", in German "Register", and "Nothing", in German "Nichts", and offer "Section" only while a section exists. Until the organizer chooses a grouping, "Section" SHALL be chosen while a section exists and "Status" otherwise. A choice SHALL hold while the page is open, also when the overview is fetched again. Adunata SHALL not remember it.
+
+#### Scenario: Opened with sections
+- **WHEN** an organizer opens the overview of a gathering that invited 3 members of "Alto" while the ensemble has the section "Alto"
+- **THEN** "Group by" shows "Section", in German "Register", a heading of level 2 reads "Alto (3)" above their rows and no heading names a status
 
 #### Scenario: Groups
-- **WHEN** an organizer opens the overview of a gathering with 5 accepted members
+- **WHEN** an organizer opens the overview of a gathering with 5 accepted members while the ensemble has no section
 - **THEN** "Group by" shows "Status" and a heading of level 2 reads "Accepted (5)", in German "Zugesagt (5)", above their rows
 
 #### Scenario: Without groups
 - **WHEN** the organizer chooses "Nothing", in German "Nichts", in "Group by"
 - **THEN** the list shows every row in one list without headings
+
+#### Scenario: Choice outlasts a fetch
+- **WHEN** a section exists, the organizer chooses "Status" and the overview is fetched again, for example after a reminder
+- **THEN** "Group by" still shows "Status" and the rows are grouped by status
+
+#### Scenario: Choice ends with the visit
+- **WHEN** a section exists, the organizer chooses "Status" and then reloads the page, or leaves it and opens the overview again
+- **THEN** "Group by" shows "Section", in German "Register", and the rows are grouped by section
 
 #### Scenario: No section exists
 - **WHEN** an organizer opens the overview while the ensemble has no section
@@ -1153,15 +1175,15 @@ While at least one section exists, the further filters of the overview SHALL off
 A row of the overview SHALL show the section of its member. In a wide container the section SHALL stand in a column between name and status. In a narrow container it SHALL stand on a line of its own below name and status. A member without a section SHALL show nothing there. While no section exists or while the rows are grouped by section, the rows SHALL have no such column or line.
 
 #### Scenario: Wide container
-- **WHEN** an organizer opens the overview at 1280 px and Clara belongs to "Alto"
+- **WHEN** an organizer opens the overview at 1280 px, chooses "Status" in "Group by" and Clara belongs to "Alto"
 - **THEN** her row shows "Alto" between her name and her status
 
 #### Scenario: Narrow container with 13 sections
-- **WHEN** an organizer opens the overview at 390 px and at 1280 px with the text enlarged to 200 % while the ensemble has 13 sections, and again with 4 sections
+- **WHEN** an organizer opens the overview at 390 px and at 1280 px with the text enlarged to 200 % and chooses "Status" in "Group by" while the ensemble has 13 sections, and again with 4 sections
 - **THEN** every row shows the section of its member, and the page scrolls only vertically
 
 #### Scenario: Grouped by section
-- **WHEN** the organizer chooses "Section" in "Group by" and Clara belongs to "Alto"
+- **WHEN** "Section" is chosen in "Group by" and Clara belongs to "Alto"
 - **THEN** her row under the heading "Alto (3)" shows no section
 
 #### Scenario: Controls at enlarged text
@@ -1206,7 +1228,7 @@ A row of the staffing block SHALL show one box for each invited member of its se
 - **THEN** the row shows 30 boxes in 6 groups and the page scrolls only vertically
 
 ### Requirement: Size and contrast of staffing boxes
-A box of the staffing block SHALL be 0.625rem wide in a container narrower than 48rem and 0.75rem wide in a wider one. Screen readers SHALL skip the boxes. Each box SHALL reach a contrast of at least 3:1 against the surface behind it in both colour schemes, and in forced colours the boxes SHALL use `CanvasText` and keep their shapes.
+A box of the staffing block SHALL be 0.625rem wide in a container narrower than 44rem and 0.75rem wide in a wider one. Screen readers SHALL skip the boxes. Each box SHALL reach a contrast of at least 3:1 against the surface behind it in both colour schemes, and in forced colours the boxes SHALL use `CanvasText` and keep their shapes.
 
 #### Scenario: Contrast
 - **WHEN** the end-to-end test of contrast measures the boxes of each status in light and dark
@@ -1264,7 +1286,7 @@ After either button of the staffing block the focus SHALL move to the count abov
 - **THEN** the focus stands on the count above the list and the count is in view
 
 ### Requirement: Layout of the staffing block
-In a container narrower than 48rem, name and sentence of a row SHALL share a line when both fit, otherwise the sentence SHALL move below the name, and the boxes SHALL stand below them over the whole width. In a container of at least 48rem, name, sentence and boxes SHALL stand in three columns. The name of a section SHALL break inside a word only where the word is wider than the room for the name.
+In a container narrower than 44rem, name and sentence of a row SHALL share a line when both fit, otherwise the sentence SHALL move below the name, and the boxes SHALL stand below them over the whole width. In a container of at least 44rem, name, sentence and boxes SHALL stand in three columns. The name of a section SHALL break inside a word only where the word is wider than the room for the name.
 
 #### Scenario: Wide container
 - **WHEN** an organizer opens the overview at 1280 px
@@ -1275,7 +1297,7 @@ In a container narrower than 48rem, name and sentence of a row SHALL share a lin
 - **THEN** no section name breaks inside a word and the page scrolls only vertically
 
 ### Requirement: Folding the staffing block
-In a container narrower than 48rem the staffing block SHALL fold. Its heading SHALL then be a disclosure whose trigger is a button with the edge of a control and a chevron and, while folded, name the number of sections next to the heading, such as "13 sections", in German "13 Register", where the row "No section" does not count. Without a remembered choice it SHALL open unfolded with up to 6 sections and folded with more.
+In a container narrower than 44rem the staffing block SHALL fold. Its heading SHALL then be a disclosure whose trigger is a button with the edge of a control and a chevron and, while folded, name the number of sections next to the heading, such as "13 sections", in German "13 Register", where the row "No section" does not count. Without a remembered choice it SHALL open unfolded with up to 6 sections and folded with more.
 
 #### Scenario: Many sections on a phone
 - **WHEN** an organizer without a remembered choice opens the overview at 390 px while the ensemble has 13 sections
@@ -1286,7 +1308,7 @@ In a container narrower than 48rem the staffing block SHALL fold. Its heading SH
 - **THEN** the block is unfolded
 
 ### Requirement: Staffing block in a wide container
-In a container of at least 48rem the staffing block SHALL always stand open without a control that folds it. The fold SHALL follow the width of the container while the page is open.
+In a container of at least 44rem the staffing block SHALL always stand open without a control that folds it. The width of the container SHALL count with padding and edges of its card. The fold SHALL follow the width of the container while the page is open.
 
 #### Scenario: Wide container
 - **WHEN** an organizer opens the overview at 1280 px while the ensemble has 13 sections
@@ -1295,6 +1317,10 @@ In a container of at least 48rem the staffing block SHALL always stand open with
 #### Scenario: Width changes
 - **WHEN** the block is folded at 390 px and the window widens to 1280 px
 - **THEN** the block stands open without a control that folds it
+
+#### Scenario: Beside the sidebar
+- **WHEN** an organizer opens the overview at 992 px while the ensemble has 13 sections
+- **THEN** the block is open in three columns and has no control that folds it
 
 ### Requirement: Remembered fold of the staffing block
 The device SHALL remember whether an organizer folded or unfolded the staffing block. The remembered choice SHALL hold for every gathering and SHALL win over the rule of 6 sections. Only a press on the heading SHALL store a choice, and opening the page SHALL store nothing.
@@ -1705,7 +1731,7 @@ When every member at an open gathering in a project is taken out, the overview S
 - **THEN** the overview shows "Nobody at this gathering yet" without a summary, with "Edit the line-up at this gathering" and "Taken out" listing every member
 
 ### Requirement: Page "Line-up at this gathering"
-The page SHALL live at `/gatherings/<id>/line-up` in listing width. Its heading `h1` and its browser tab SHALL read "Line-up at {title}", in German "Mitwirkende an {title}", with the days of the gathering muted below. A gathering in no project, a cancelled one and an ended one SHALL redirect to its overview. A failed load SHALL show the error of the route.
+The page SHALL live at `/gatherings/<id>/line-up` in the whole frame. Its heading `h1` and its browser tab SHALL read "Line-up at {title}", in German "Mitwirkende an {title}", with the days of the gathering muted below. A gathering in no project, a cancelled one and an ended one SHALL redirect to its overview. A failed load SHALL show the error of the route.
 
 #### Scenario: Open the page
 - **WHEN** an organizer chooses "Edit the line-up at this gathering" on the overview of "Stimmprobe"
@@ -1966,11 +1992,11 @@ The overview SHALL show a section name of 100 characters without a space whole w
 - **THEN** the button and the chip with their check marks and the count above the list show the whole name, and the page scrolls only vertically
 
 #### Scenario: Grouped by section
-- **WHEN** the organizer chooses "Section", in German "Register", in "Group by", in German "Gruppieren nach", and views the overview at each of the three sizes
+- **WHEN** the organizer leaves "Group by", in German "Gruppieren nach", on "Section", in German "Register", and views the overview at each of the three sizes
 - **THEN** the heading of the group shows the whole name followed by "(1)", and the page scrolls only vertically
 
 #### Scenario: Row of a member
-- **WHEN** an organizer opens the same overview at each of the three sizes and leaves "Group by", in German "Gruppieren nach", on "Status"
+- **WHEN** an organizer opens the same overview at each of the three sizes and chooses "Status" in "Group by", in German "Gruppieren nach"
 - **THEN** the row of the member shows all 100 letters of the section name inside the screen, and the page scrolls only vertically
 
 ### Requirement: Resend button in a row of the overview
@@ -1995,3 +2021,52 @@ While the gathering is neither cancelled nor ended, the button "Resend", in Germ
 #### Scenario: Open gathering
 - **WHEN** the invitation mail to a member failed, the gathering is open and an organizer presses "Resend"
 - **THEN** the page sends `POST /api/invitations/{id}/resend` and no `POST /api/invitations/{id}/cancellation-mail`
+
+### Requirement: Days of a period checked on saving
+On saving, the form SHALL refuse an arrival or a departure on a day outside the gathering, also a stored one, with "Choose a day from March 12 to March 14.", in German "Wähle einen Tag vom 12. bis 14. März.", at the field and with the days of the gathering. It SHALL then send nothing and move the focus to the first such field.
+
+#### Scenario: Day after the gathering
+- **WHEN** a member of a gathering from 12 to 14 March 2027 chooses 20 March 2027 as the arrival in a native day field whose picker offers that day, and presses "Save response", in German "Antwort speichern"
+- **THEN** the arrival shows the message and has the focus, the departure is unchanged and nothing is sent
+
+#### Scenario: Stored day outside a shortened gathering
+- **WHEN** a member opens a stored response whose arrival lies before the new first day of the gathering and presses "Save response"
+- **THEN** the form shows the message only after the press and sends nothing
+
+#### Scenario: Cleared day
+- **WHEN** a member clears the day of arrival on a phone and presses "Save response"
+- **THEN** the arrival shows "Choose both a day and a time.", in German "Wähle Tag und Uhrzeit.", and nothing is sent
+
+### Requirement: Period with a day outside the gathering
+An arrival outside the gathering SHALL not move the departure. While a day lies outside the gathering, the form SHALL hide the preview and not compare arrival and departure.
+
+#### Scenario: Arrival after the gathering
+- **WHEN** a member of a gathering from 12 to 14 March with departure on 13 March chooses 20 March as the arrival in a native day field
+- **THEN** the departure stays 13 March without a message and the preview disappears
+
+### Requirement: Stored time on a gathering of one day
+The form of a gathering of one day has no field for the day. It SHALL drop a stored arrival or departure on another day, because nobody could see or change that day there. The form then shows the period that it saves. A time that the member enters in the open form SHALL move to the only day. The form SHALL follow the days of the gathering while it is open, so a dropped day returns when the gathering gets its days back.
+
+#### Scenario: Stored period of a gathering shortened to one day
+- **WHEN** a member opens a stored response from 12 March at 18:00 to 13 March at 15:00 after the gathering was shortened to 13 March, and presses "Save response"
+- **THEN** the form sends no arrival and 13 March at 15:00 as the departure
+
+### Requirement: Page of one invitation in two groups
+From a window of 74rem the page of one invitation SHALL show the response at the left and the sections "Personal link", in German "Persönlicher Link", and "This gathering", in German "Dieses Treffen", below each other at the right, as "Pages with two groups" of `user-interface` describes. It SHALL do so only while at least one of these two sections shows. The link to the gathering and the status SHALL stay above both groups.
+
+#### Scenario: Both sides of the threshold
+- **WHEN** an organizer opens the page of the invitation of a member of the line-up at an upcoming gathering of a project at 1184 px and at 1183 px, in a browser whose scroll bar takes no room
+- **THEN** at 1184 px "Personal link" stands right of the response with its top edge at the same height, and "This gathering" stands 1rem below "Personal link"
+- **AND** at 1183 px the three sections stand below each other, each 34rem wide
+
+#### Scenario: Gathering without a project
+- **WHEN** an organizer opens the page of an invitation at an upcoming gathering in no project at 1280 px
+- **THEN** "Personal link" stands alone at the right of the response
+
+#### Scenario: Nothing for the right group
+- **WHEN** an organizer opens the page of an invitation at a cancelled gathering and at an ended one at 1920 px
+- **THEN** the response stands in the narrow column with nothing beside it
+
+#### Scenario: Long title of the gathering
+- **WHEN** the title of the gathering has 100 characters without a space and an organizer opens the page of an invitation at 1280 px
+- **THEN** the link to the gathering wraps and is no wider than the reading width
