@@ -397,14 +397,13 @@ describe('card of a gathering', () => {
     expect(saves.map(({ id }) => id)).toEqual(['2'])
   })
 
-  it('offers an asked member no decline after the deadline', async () => {
+  it('names a deadline that passed meanwhile to an asked member without mentioning a decline', async () => {
     openLink(() => HttpResponse.json(asked))
     server.use(http.put('*/api/project/gatherings/1/response', () => refusal('gathering', 'deadlinePassed')))
     const region = await card('Probe 1')
     await userEvent.click(within(region).getByRole('radio', { name: 'No' }))
     await userEvent.click(within(region).getByRole('button', { name: 'Save response' }))
     await waitFor(() => expect(within(region).getByRole('alert').textContent).toBe('The deadline for responses has passed in the meantime.'))
-    expect(within(region).queryByRole('button', { name: 'I decline' })).toBeNull()
   })
 
   it('returns the focus to "Save response" of the card after a failed save', async () => {

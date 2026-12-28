@@ -454,7 +454,7 @@ describe('field of the projects', () => {
     renderApp('/gatherings/new?project=7')
     await fillRequired()
     await userEvent.click(save())
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect((await screen.findByText(/did not answer|no longer exists/)).textContent).toBe('Adunata did not answer. Try again in a moment.')
     expect(sent).toEqual([])
   })
 
