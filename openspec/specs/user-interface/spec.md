@@ -905,23 +905,15 @@ Each scenario below presses the button so that the focus lies on the body while 
 - **THEN** the alert and the page still stand and the pressed "Try again" is enabled and has the focus
 
 ### Requirement: Limits of the focus after a failed request
-The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control, or to the main area with the skip link, during the request. A main area that already had the focus when the person pressed the button SHALL not count as moved. The requirements "Focus after a retry whose page was left" and "Focus after retries of several parts" are exceptions to the rule. A control that moves the focus to a notice, a title or a refused field after a failure SHALL keep that rule, but a refused field SHALL not take the focus from a main area to which the person moved it during the request. After a request that succeeds, each control SHALL keep its own focus rule.
+The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control, or to the main area with the skip link, during the request. A main area that already had the focus when the person pressed the button SHALL not count as moved. The requirements "Focus after a retry whose page was left" and "Focus after retries of several parts" are exceptions to the rule. After a request that succeeds, each control SHALL keep its own focus rule.
 
 #### Scenario: Focus moved during the request
 - **WHEN** an organizer presses "Resend" on the page of an invitation, moves the focus to another link of the page while the request runs and the request fails
 - **THEN** the focus stays on that link
 
-#### Scenario: Refusal keeps its own target
-- **WHEN** the server refuses a save of the form of a member with 422 for the field "Mail address"
-- **THEN** the focus is on the field "Mail address", not on "Save"
-
 #### Scenario: Skip link during a save that fails
 - **WHEN** an organizer presses "Save", in German "Speichern", in the form of a member, presses the skip link while the save runs and the save fails with status 500
 - **THEN** the form shows "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", "Save" is enabled and the main area has the focus
-
-#### Scenario: Skip link during a save that is refused
-- **WHEN** an organizer presses "Save" in the form of a member, presses the skip link while the save runs and the server refuses the save with 422 for the field "Mail address"
-- **THEN** the field "Mail address" shows its error and the main area has the focus
 
 #### Scenario: Skip link during a retry that fails
 - **WHEN** the list of members fails to load, an organizer presses "Try again", in German "Erneut versuchen", presses the skip link while the list loads and the load fails again
@@ -934,6 +926,17 @@ The rule "Focus after a failed request" SHALL hold unless the person has moved t
 #### Scenario: Main area had the focus before a save that fails
 - **WHEN** an organizer presses the skip link on the form of a member, "Save" is then pressed without taking the focus, as a click in Safari does, and the save fails with status 500
 - **THEN** "Save" is enabled and has the focus
+
+### Requirement: Own target of the focus after a failure
+A control that moves the focus to a notice, a title or a refused field after a failure SHALL keep that rule instead of the rule "Focus after a failed request". A refused field SHALL not take the focus from a main area to which the person moved it during the request.
+
+#### Scenario: Refusal keeps its own target
+- **WHEN** the server refuses a save of the form of a member with 422 for the field "Mail address"
+- **THEN** the focus is on the field "Mail address", not on "Save"
+
+#### Scenario: Skip link during a save that is refused
+- **WHEN** an organizer presses "Save" in the form of a member, presses the skip link while the save runs and the server refuses the save with 422 for the field "Mail address"
+- **THEN** the field "Mail address" shows its error and the main area has the focus
 
 ### Requirement: Focus in menus and dialogs after a failed request
 For an item of a menu, which closes with the press, the rule "Focus after a failed request" SHALL put the focus on the trigger of the menu. In an open dialog the focus SHALL never leave the dialog. The question before a destructive action follows "Failure in the question".
