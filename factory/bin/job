@@ -7,14 +7,14 @@ it and refuses anything else. GitHub side effects that belong to a transition
 orchestrator never improvises them.
 
 Usage:
-  job queue                      what /factory run should do with each labeled issue
+  job queue                      what /factory run should do with each labeled issue, the oldest job first
   job create <issue>             new job for an open `factory` issue; prints the job id
   job advance <job> <stage>      move a job to <stage>, or refuse
   job review <job>               review → round-N/comments-code.json from the skill code-review of Claude Code,
                                  on the changes since the last reviewed commit
   job publish <job>              review (all PASS) → sync with the base branch, push once, open or ready
-                                 the PR, post the replies of the builder from replies.json, then wait for
-                                 CI and the reviews and write review-remote.md
+                                 the PR and post the replies of the builder. A second run waits in remote for
+                                 CI and the reviews and writes review-remote.md.
   job merge <job>                approve → merge the PR that publish verified, or needs-human when the branch
                                  changes a path of config.json `human_paths` or conflicts with the base.
                                  Refuses with `settle first` while a comment or thread has no reply, also an earlier
@@ -83,6 +83,7 @@ TERMINAL = {"merged", "rejected"}
 # whether the factory merged it or a person did mid-round.
 WAITING = {"needs-info", "needs-human"}
 CONCURRENCY = CONFIG["concurrency"]
+STASH = CONFIG["stash"]
 RUN_START_SECONDS = 120
 SETTLE_RUNS = 2
 HUMAN_PATHS_WHY = "A person merges the pull request once"
@@ -167,7 +168,9 @@ def write_overview():
         fcntl.flock(lock, fcntl.LOCK_EX)
         jobs = all_jobs()
         finished = sorted((j for j in jobs if j["stage"] in TERMINAL), key=lambda j: j["ended"], reverse=True)
-        overview = {"open": [open_job(j) for j in jobs if j["stage"] not in TERMINAL],
+        paused = paused_ids(jobs)
+        overview = {"concurrency": CONCURRENCY, "stash": STASH,
+                    "open": [{**open_job(j), "paused": j["id"] in paused} for j in jobs if j["stage"] not in TERMINAL],
                     "finished": finished[:FINISHED_SHOWN]}
         tmp = JOBS / "overview.tmp"
         tmp.write_text(json.dumps(overview, indent=2) + "\n")
@@ -254,15 +257,33 @@ def unlock(job_id):
         lock.close()
 
 
-def running(jobs):
-    """Jobs holding a concurrency slot: every job not finished or waiting."""
+def active_jobs(jobs):
+    """Jobs that count against `concurrency` plus `stash`: every job not finished or waiting for a person."""
     return [j for j in jobs if j["stage"] not in TERMINAL | WAITING]
 
 
-def require_slot(job_id):
-    busy = [j["id"] for j in running(all_jobs()) if j["id"] != job_id]
-    require(len(busy) < CONCURRENCY,
-            f"concurrency {CONCURRENCY} reached; running: {', '.join(busy)}")
+def ready_jobs(jobs):
+    """Active jobs but those in remote, the oldest first. A job that `job queue` skips comes last, so it pauses no other."""
+    return sorted((j for j in active_jobs(jobs) if j["stage"] != "remote"),
+                  key=lambda j: (j.get("skipped", False), j["started"], j["id"]))
+
+
+def paused_ids(jobs):
+    return {j["id"] for j in ready_jobs(jobs)[CONCURRENCY:]}
+
+
+def place_refusal(ready, active):
+    if ready >= CONCURRENCY:
+        return f"{ready} jobs can go on already, and {CONCURRENCY} work at once"
+    if active >= CONCURRENCY + STASH:
+        return f"{active} jobs are open already, and at most {CONCURRENCY + STASH} are open at once"
+    return None
+
+
+def require_place(job_id):
+    others = [j for j in all_jobs() if j["id"] != job_id]
+    refusal = place_refusal(len(ready_jobs(others)), len(active_jobs(others)))
+    require(not refusal, f"{refusal}: {', '.join(j['id'] for j in active_jobs(others))}")
 
 
 def resolve(arg):
@@ -1075,11 +1096,11 @@ def push_before_escalation(job):
     return True
 
 
-def advance(job, stage, push_unpushed=True, why=None):
+def advance(job, stage, push_unpushed=True, why=None, holds_place=False):
     """Move a job to `stage`, or refuse.
 
     A move to needs-human with a PR pushes commits that GitHub lacks first, unless
-    `push_unpushed` is false. `why` becomes the decision of a move to needs-human.
+    `push_unpushed` is false. `why` becomes the decision of a move to needs-human. `holds_place` skips the check for a place.
     """
     old = job["stage"]
     require(stage in TRANSITIONS.get(old, set()) or (stage == "merged" and old not in TERMINAL),
@@ -1124,7 +1145,7 @@ def advance(job, stage, push_unpushed=True, why=None):
             run(["git", "worktree", "add", "-b", job["branch"], job["worktree"], f"origin/{BASE}"])
 
     elif old == "needs-info":
-        require_slot(job["id"])
+        require_place(job["id"])
         write_issue_md(job)
         label("issue", job["issue"], remove=LABELS["needs_info"])
         if (d / "intake.md").exists():
@@ -1235,7 +1256,8 @@ def advance(job, stage, push_unpushed=True, why=None):
         newest = newest_feedback(d)
         require(newest and (job.get("feedback_waiting") or newest.stat().st_mtime > (d / "decision.md").stat().st_mtime),
                 "use `job feedback` to send a job back to the builder")
-        require_slot(job["id"])
+        if not holds_place:
+            require_place(job["id"])
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job, feedback=newest.name)
         label("issue", job["issue"], remove=LABELS["needs_human"])
@@ -1277,7 +1299,7 @@ def cmd_create(number):
     if existing:
         die(f"issue #{number} already has job {existing[0]['id']} ({existing[0]['stage']})")
     try:
-        require_slot(None)
+        require_place(None)
     except Refused as e:
         die(str(e))
     issue = fetch_issue(number)
@@ -1338,8 +1360,8 @@ def newest_feedback(job_folder):
 
 
 def cmd_queue():
-    """Rows in the order to start them. `resume` and `new` rows fit in the
-    concurrency slots; the rest show as `hold` until a running job finishes."""
+    """Rows in the order to start them: jobs that can go on, the oldest first, then answered and new issues.
+    `pause` waits for one of the older jobs above it, `hold` for a place and `remote` for GitHub."""
     jobs = {j["issue"]: j for j in all_jobs()}
     # A job is done once its PR is merged on GitHub, which also closes the issue.
     for j in jobs.values():
@@ -1348,7 +1370,14 @@ def cmd_queue():
     issues = gh_json("issue", "list", "--label", LABELS["queue"], "--state", "open",
                      "--limit", "200", "--json", "number,title")
     open_numbers = {i["number"] for i in issues}
-    running_rows, replied_rows, new_rows, other_rows = [], [], [], []
+    for n, j in jobs.items():
+        if j["stage"] not in TERMINAL and j.get("skipped", False) != (n not in open_numbers):
+            jobs[n] = {**load(j["id"]), "skipped": n not in open_numbers}
+            save(jobs[n])
+            unlock(j["id"])
+    ready, active = ready_jobs(jobs.values()), len(active_jobs(jobs.values()))
+    paused = paused_ids(jobs.values())
+    replied_rows, new_rows, remote_rows, other_rows = [], [], [], []
     for issue in sorted(issues, key=lambda i: i["number"]):
         n = issue["number"]
         j = jobs.get(n)
@@ -1365,21 +1394,20 @@ def cmd_queue():
             other_rows.append(("skip", n, j["id"], j["stage"], f"rejected; delete factory/jobs/{j['id']} to retry"))
         elif j["stage"] == "merged":
             other_rows.append(("skip", n, j["id"], j["stage"], "merged"))
-        else:
-            running_rows.append(("resume", n, j["id"], j["stage"], f"round {j['round']}"))
+        elif j["stage"] == "remote":
+            remote_rows.append(("remote", n, j["id"], j["stage"], f"round {j['round']}, waits for CI and the review bots"))
     for n, j in sorted(jobs.items()):
         if n not in open_numbers and j["stage"] not in TERMINAL | WAITING:
             other_rows.append(("skip", n, j["id"], j["stage"], f"issue is closed or no longer labeled {LABELS['queue']}"))
-    # Jobs already in a running stage hold a slot whether or not an agent is on them.
-    slots = CONCURRENCY - len(running(jobs.values()))
-    rows = list(running_rows)
+    rows = [("pause" if j["id"] in paused else "resume", j["issue"], j["id"], j["stage"], f"round {j['round']}")
+            for j in ready if j["issue"] in open_numbers]
+    can_go_on = len(ready)
     for row in replied_rows + new_rows:
-        if slots > 0:
-            rows.append(row)
-            slots -= 1
-        else:
-            rows.append(("hold",) + row[1:4] + (f"concurrency {CONCURRENCY} reached",))
-    for row in rows + other_rows:
+        refusal = place_refusal(can_go_on, active)
+        rows.append(("hold",) + row[1:4] + (refusal,) if refusal else row)
+        if not refusal:
+            can_go_on, active = can_go_on + 1, active + 1
+    for row in rows + remote_rows + other_rows:
         print("\t".join(str(c) for c in row))
 
 
@@ -1647,10 +1675,9 @@ def after_remote(verdict, feedback, last_round):
 
 
 def cmd_publish(job):
-    """Publish a reviewed job, then wait for CI and the reviews.
+    """Publish a reviewed job, or wait for CI and the reviews of a job in remote.
 
-    From review with every review PASS: sync with the base branch, push once, open the
-    PR or mark it ready and write round-N/review-remote.md. Run it again to resume.
+    The push ends the run, so that the orchestrator learns of the free place. The next run writes review-remote.md.
     """
     sync(job)
     if job["stage"] == "review":
@@ -1659,9 +1686,9 @@ def cmd_publish(job):
         check_reviews_done(job)
         changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
         require(not changes, f"reviews want CHANGES: {', '.join(changes)}")
-        if not publish_branch(job):
-            return
-    job = sync(load(job["id"]))
+        if publish_branch(job):
+            print(f"{job['id']}: pushed, round {job['round']}")
+        return
     if job["stage"] != "remote":
         die(f"{job['id']} is in {job['stage']}, not review, publish or remote")
     await_remote(job)
@@ -2054,10 +2081,11 @@ def cmd_feedback(job, text):
     origin = job["stage"]
     if not text.strip():
         die("no feedback on stdin")
-    try:
-        require_slot(job["id"])
-    except Refused as e:
-        die(f"{e}; the job keeps waiting")
+    if origin == "needs-human":
+        try:
+            require_place(job["id"])
+        except Refused as e:
+            die(f"{e}; the job keeps waiting")
     if origin == "remote":
         return feedback_during_remote(job, text)
     if approved:
@@ -2068,7 +2096,7 @@ def cmd_feedback(job, text):
     if origin == "spec":
         print(f"{job['id']}: feedback-{k}.md, still in spec")
         return
-    save(advance(sync(job), "build"))
+    save(advance(sync(job), "build", holds_place=approved))
     print(f"{job['id']}: feedback-{k}.md, round {job['round']}")
 
 
@@ -2147,6 +2175,7 @@ def self_check():
     check_comments()
     check_sync_of_comments()
     check_overview()
+    check_queue()
     check_review_since()
     check_earlier_comments()
     check_text_rounds()
@@ -2457,7 +2486,7 @@ def check_review_levels():
         with tempfile.TemporaryDirectory(dir="/tmp") as tmp, contextlib.redirect_stdout(io.StringIO()):
             JOBS, worktree = Path(tmp) / "jobs", Path(tmp) / "worktree"
             worktree.mkdir()
-            job = {"id": "001-demo", "stage": "review", "round": 3, "worktree": str(worktree)}
+            job = {"id": "001-demo", "stage": "review", "round": 3, "started": now(), "worktree": str(worktree)}
             git(job, "init", "-q", "-b", BASE)
             base = commit_file(job, "README.md")
             git(job, "update-ref", f"refs/remotes/origin/{BASE}", base)
@@ -2525,7 +2554,7 @@ def check_review_of_text_round():
         with tempfile.TemporaryDirectory(dir="/tmp") as tmp, contextlib.redirect_stdout(io.StringIO()):
             JOBS, worktree = Path(tmp) / "jobs", Path(tmp) / "worktree"
             worktree.mkdir()
-            job = {"id": "001-demo", "stage": "review", "round": 2, "worktree": str(worktree)}
+            job = {"id": "001-demo", "stage": "review", "round": 2, "started": now(), "worktree": str(worktree)}
 
             def commit(name, lines=1):
                 return commit_file(job, name, lines)
@@ -2656,7 +2685,8 @@ def check_overview():
             JOBS = Path(tmp)
 
             def saved(number, stage, rnd=0, reviews=None, ended=None, **files):
-                job = {"id": f"{number:03d}-demo", "stage": stage, "round": rnd, "reviews": reviews or {}, "ended": ended}
+                job = {"id": f"{number:03d}-demo", "stage": stage, "round": rnd, "reviews": reviews or {},
+                       "started": f"2026-01-01T00:00:{number:02d}Z", "ended": ended}
                 (job_dir(job["id"]) / f"round-{rnd or 1}").mkdir(parents=True, exist_ok=True)
                 for name, text in files.items():
                     folder = round_dir(job, rnd or 1) if name in {"checks", "review_code", "review_remote"} else job_dir(job["id"])
@@ -2709,6 +2739,80 @@ def check_overview():
             assert shown(10)["stage"] == "spec" and shown(15)["waits"]["headline"] == "The files of this job cannot be read"
     finally:
         JOBS = previous_jobs
+
+
+def check_queue():
+    global JOBS
+    previous_jobs, previous, issues = JOBS, {n: globals()[n] for n in ("CONCURRENCY", "STASH", "gh_json", "fetch_issue", "cost_usd", "label", "write_issue_md")}, []
+    author = {"login": "singer"}
+    answered = [{"body": f"{MARKER}\nWhich text?", "createdAt": "1", "author": author},
+                {"body": "The first.", "createdAt": "2", "author": author}]
+    globals().update(CONCURRENCY=3, STASH=2, gh_json=lambda *args: [{"number": n, "title": "Demo"} for n in issues], cost_usd=lambda job: 0.0,
+                     fetch_issue=lambda n: {"author": author, "comments": answered}, label=lambda *args, **kwargs: None,
+                     write_issue_md=lambda job: None)
+
+    def queue_of(*stages, new=0):
+        global JOBS
+        JOBS = Path(tempfile.mkdtemp(dir=tmp))
+        issues[:] = range(1, len(stages) + new + 1)
+        for n, stage in enumerate(stages, 1):
+            job = {"id": f"{n:03d}-demo", "issue": n, "pr": None, "stage": stage, "round": 1, "round_limit": 5, "reviews": {},
+                   "agents": None, "started": f"2026-01-01T00:00:{n:02d}Z", "ended": None}
+            round_dir(job).mkdir(parents=True)
+            save(job)
+        return printed_queue()
+
+    def printed_queue():
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            cmd_queue()
+        return [(row.split("\t")[0], int(row.split("\t")[1])) for row in out.getvalue().splitlines()]
+
+    def paused_on_page():
+        return [j["issue"] for j in json.loads((JOBS / OVERVIEW).read_text())["open"] if j["paused"]]
+
+    def refused(call, *args):
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                call(*args)
+        except (Refused, SystemExit):
+            return True
+        return False
+
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            assert queue_of("remote", "remote", "remote", new=3) == [
+                ("new", 4), ("new", 5), ("hold", 6), ("remote", 1), ("remote", 2), ("remote", 3)]
+            assert not refused(require_place, None)
+            assert queue_of(new=4) == [("new", 1), ("new", 2), ("new", 3), ("hold", 4)]
+            assert queue_of("build", "gate", "remote", "review", "needs-human", "needs-info", new=1) == [
+                ("resume", 1), ("resume", 2), ("resume", 4), ("hold", 6), ("hold", 7), ("remote", 3), ("wait", 5)]
+            assert queue_of("build", "needs-info", "remote", new=2) == [
+                ("resume", 1), ("resume", 2), ("new", 4), ("hold", 5), ("remote", 3)]
+
+            assert queue_of("remote", "build", "build", "build", "merged")[:3] == [("resume", 2), ("resume", 3), ("resume", 4)]
+            assert paused_on_page() == []
+            save({**load("001-demo"), "stage": "build"})
+            assert printed_queue()[:4] == [("resume", 1), ("resume", 2), ("resume", 3), ("pause", 4)]
+            assert paused_on_page() == [4]
+            issues.remove(1)
+            assert printed_queue() == [("resume", 2), ("resume", 3), ("resume", 4), ("skip", 5), ("skip", 1)]
+            assert paused_on_page() == [1]
+            issues.append(1)
+            assert printed_queue()[0] == ("resume", 1) and paused_on_page() == [4]
+            overview = json.loads((JOBS / OVERVIEW).read_text())
+            assert (overview["concurrency"], overview["stash"]) == (CONCURRENCY, STASH)
+
+            queue_of("remote", "remote", "remote", "build", "build", "needs-human", "needs-info")
+            for call in (lambda: require_place(None), lambda: cmd_feedback(load("006-demo"), "Rename it."),
+                         lambda: advance(load("007-demo"), "intake")):
+                assert refused(call)
+            assert load("006-demo")["stage"] == "needs-human" and not (job_dir("006-demo") / "feedback-1.md").exists()
+            save({**load("001-demo"), "stage": "merged", "ended": now()})
+            require_place(None)
+            advance(load("007-demo"), "intake")
+    finally:
+        JOBS = previous_jobs
+        globals().update(previous)
 
 
 def check_reviewers(fake_job):
@@ -2793,7 +2897,7 @@ def check_feedback_during_remote():
         global JOBS
         count += 1
         JOBS = Path(tmp) / str(count)
-        job = {"id": "001-demo", "issue": 1, "stage": stage, "round": rnd, "round_limit": rnd + 1, "reviews": {},
+        job = {"id": "001-demo", "issue": 1, "stage": stage, "round": rnd, "round_limit": rnd + 1, "reviews": {}, "started": now(),
                "agents": {"reviewers": ["code", "ui", "openspec"]}, "worktree": str(Path(tmp) / "worktree"), **extra}
         for n in range(1, rnd + 1):
             round_dir(job, n).mkdir(parents=True)
@@ -2999,7 +3103,7 @@ def check_merge_by_paths():
                 merged.clear()
                 JOBS = Path(tmp) / "jobs" / str(len(list(Path(tmp).glob("jobs/*"))))
                 git_in("checkout", "-q", "-B", "factory/001-demo", base)
-                job = {"id": "001-demo", "issue": 1, "stage": stage, "round": 1, "round_limit": 5, "reviews": {},
+                job = {"id": "001-demo", "issue": 1, "stage": stage, "round": 1, "round_limit": 5, "reviews": {}, "started": now(),
                        "agents": {"reviewers": ["code"]}, "worktree": str(worktree), "pr": 7, "branch": "factory/001-demo"}
                 round_dir(job).mkdir(parents=True)
                 (round_dir(job) / "comments-code.json").write_text(json.dumps({"commit": base, "comments": list(comments)}))
