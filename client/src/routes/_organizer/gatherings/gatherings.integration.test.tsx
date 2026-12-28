@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryHistory } from '@tanstack/react-router'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -26,6 +26,7 @@ import type { Gathering, GatheringInput, ListedGathering, ListedProject, Respons
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { focusedHeading, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
@@ -243,7 +244,6 @@ async function pickDay(label: string, dayOfMonth: string) {
   await userEvent.click(screen.getByLabelText(label))
   const grid = await screen.findByRole('grid', { name: label })
   await userEvent.click(within(grid).getByText(dayOfMonth))
-  await userEvent.keyboard('{Escape}')
 }
 
 /** The days of the month a calendar shows that the organizer can choose, by their accessible names. */
@@ -650,11 +650,7 @@ describe('gathering form', () => {
 
   it('marks a last day before the first day', async () => {
     signedIn()
-    server.use(
-      http.post('*/api/gatherings', () =>
-        HttpResponse.json({ errors: [{ field: 'lastDay', code: 'beforeFirstDay' }] }, { status: 422 }),
-      ),
-    )
+    const stored = storing()
     const { container } = renderApp('/gatherings/new')
     await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
     await userEvent.type(placesInput(), 'Drübeck Abbey')
@@ -668,6 +664,7 @@ describe('gathering form', () => {
       'The last day cannot lie before the first day.',
     )
     expect(await violations(container)).toEqual([])
+    expect(stored).toEqual([])
   })
 
   it('marks a first day in the past', async () => {
@@ -690,6 +687,200 @@ describe('gathering form', () => {
       'The first day cannot lie in the past.',
     )
     expect(await violations(container)).toEqual([])
+  })
+
+  it('closes the calendar after a choice, returns the focus and stays open while the month turns', async () => {
+    signedIn()
+    renderApp('/gatherings/new')
+    const firstDay = await screen.findByLabelText('First day')
+    await userEvent.click(firstDay)
+    await userEvent.click(await screen.findByRole('button', { name: 'Go to the Next Month' }))
+    const grid = screen.getByRole('grid', { name: 'First day' })
+    expect(firstDay.textContent).toBe('Choose a day')
+    await userEvent.click(within(grid).getByRole('button', { name: /April 19th, 2027/ }))
+    await waitFor(() => expect(screen.queryByRole('grid')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(firstDay))
+    expect(firstDay.textContent).toBe('Mon, April 19, 2027')
+  })
+
+  it('drops the line of the stored gathering and focuses the first day when the next save lacks its days', async () => {
+    signedIn()
+    const stored = storing()
+    renderApp('/gatherings/new')
+    await fillNew()
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await screen.findAllByText('Fill in this field.')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First day')))
+    expect(savedLine().textContent).toBe('')
+    expect(stored).toHaveLength(1)
+  })
+
+  it('offers no last day to answer when none is left before the first day', async () => {
+    signedIn()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('First day')
+    await pickDay('First day', '10')
+    expect(screen.getByLabelText('Last day to answer').hasAttribute('disabled')).toBe(true)
+    await pickDay('First day', '11')
+    expect(screen.getByLabelText('Last day to answer').hasAttribute('disabled')).toBe(false)
+  })
+
+  it('begins the limits of a native last day to answer at a stored day in the past', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-20', lastDay: '2027-03-21', responseDeadlineDays: 14, lastDayToAnswer: '2027-03-06' }))
+    renderApp('/gatherings/1/edit')
+    const day = await screen.findByLabelText<HTMLInputElement>('Last day to answer')
+    expect([day.value, day.min, day.max]).toEqual(['2027-03-06', '2027-03-06', '2027-03-19'])
+  })
+
+  it('keeps a refused last day to answer until it is cleared when an earlier first day leaves none', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    renderApp('/gatherings/new')
+    const firstDay = await screen.findByLabelText('First day')
+    fireEvent.change(firstDay, { target: { value: '2027-03-14' } })
+    const day = screen.getByLabelText<HTMLInputElement>('Last day to answer')
+    fireEvent.change(day, { target: { value: '2027-03-14' } })
+    fireEvent.change(firstDay, { target: { value: '2027-03-10' } })
+    expect([day.value, day.min]).toEqual(['2027-03-14', ''])
+    expect(screen.getByText('No day to answer is left before the first day. Clear the field.')).toBeTruthy()
+    fireEvent.change(day, { target: { value: '' } })
+    expect(screen.queryByText(/^No day to answer is left/)).toBeNull()
+    expect(day.disabled).toBe(true)
+    expect(deutsch('error-deadline-no-day-left')).toBe('Vor dem ersten Tag ist kein Tag für Antworten mehr frei. Leere das Feld.')
+  })
+
+  it('refuses empty days before sending and focuses the first one', async () => {
+    signedIn()
+    const stored = storing()
+    const { container } = renderApp('/gatherings/new')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
+    await userEvent.type(placesInput(), 'Wernigerode')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findAllByText('Fill in this field.')).toHaveLength(2)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First day')))
+    expect(await violations(container)).toEqual([])
+    expect(stored).toEqual([])
+  })
+
+  it('refuses a changed first day in the past but saves the stored one of a running gathering', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    const running = { ...march, firstDay: '2027-03-08', lastDay: '2027-03-12' }
+    const sent: GatheringInput[] = []
+    server.use(
+      http.put('*/api/gatherings/1', async ({ request }) => {
+        sent.push((await request.json()) as GatheringInput)
+        return HttpResponse.json(running)
+      }),
+      getGetGatheringMockHandler(running),
+      getListInvitationsMockHandler([]),
+      getListMembersMockHandler([]),
+      getOverviewMockHandler(emptyOverview),
+    )
+    renderApp('/gatherings/1/edit')
+    const firstDay = await screen.findByLabelText<HTMLInputElement>('First day')
+    expect(firstDay.min).toBe('2027-03-08')
+    fireEvent.change(firstDay, { target: { value: '2027-03-09' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('The first day cannot lie in the past.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(firstDay))
+    expect(sent).toEqual([])
+    fireEvent.change(firstDay, { target: { value: '2027-03-08' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ firstDay: '2027-03-08', lastDay: '2027-03-12' })
+  })
+
+  it('keeps the last day when a native first day is cleared', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    server.use(getGetGatheringMockHandler(march))
+    renderApp('/gatherings/1/edit')
+    const day = await screen.findByLabelText<HTMLInputElement>('First day')
+    expect([day.value, day.defaultValue]).toEqual(['2027-03-12', ''])
+    fireEvent.change(day, { target: { value: '2027-03-13' } })
+    expect(day.defaultValue).toBe('')
+    fireEvent.change(day, { target: { value: '2027-03-12' } })
+    fireEvent.change(day, { target: { value: '' } })
+    expect(screen.getByLabelText<HTMLInputElement>('First day').value).toBe('')
+    expect(screen.getByLabelText<HTMLInputElement>('Last day').value).toBe('2027-03-14')
+  })
+
+  it('keeps the length of the gathering while digits of a native first day are typed', async () => {
+    vi.setSystemTime(new Date(2027, 1, 1, 12))
+    emulateCoarsePointer()
+    signedIn()
+    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-14', lastDay: '2027-03-16' }))
+    renderApp('/gatherings/1/edit')
+    const firstDay = await screen.findByLabelText('First day')
+    for (const value of ['', '2027-02-14', '2027-02-01', '2027-02-10']) fireEvent.change(firstDay, { target: { value } })
+    expect(screen.getByLabelText<HTMLInputElement>('Last day').value).toBe('2027-02-12')
+  })
+
+  it('moves no last day that was chosen while the first day was cleared', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    server.use(getGetGatheringMockHandler(march))
+    renderApp('/gatherings/1/edit')
+    const firstDay = await screen.findByLabelText('First day')
+    fireEvent.change(firstDay, { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Last day'), { target: { value: '2027-03-20' } })
+    fireEvent.change(firstDay, { target: { value: '2027-03-18' } })
+    expect(screen.getByLabelText<HTMLInputElement>('Last day').value).toBe('2027-03-20')
+  })
+
+  it('takes a last day to answer that was too late once the first day moves behind it', async () => {
+    vi.setSystemTime(new Date(2027, 2, 1, 12))
+    emulateCoarsePointer()
+    signedIn()
+    renderApp('/gatherings/new')
+    const firstDay = await screen.findByLabelText('First day')
+    fireEvent.change(firstDay, { target: { value: '2027-03-14' } })
+    const day = screen.getByLabelText<HTMLInputElement>('Last day to answer')
+    fireEvent.change(day, { target: { value: '2027-03-14' } })
+    fireEvent.change(firstDay, { target: { value: '2027-03-20' } })
+    expect([screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value, day.value]).toEqual(['6', '2027-03-14'])
+    expect(screen.queryByText(/^Choose a day up to/)).toBeNull()
+    for (const value of ['2027-04-14', '2027-03-10']) fireEvent.change(firstDay, { target: { value } })
+    expect([screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value, day.value]).toEqual(['', '2027-03-14'])
+    expect(screen.getByText('Choose a day up to March 9, 2027.')).toBeTruthy()
+  })
+
+  it('refuses a native last day to answer that is too late and takes a cleared one as no deadline', async () => {
+    vi.setSystemTime(new Date(2027, 2, 1, 12))
+    emulateCoarsePointer()
+    signedIn()
+    const stored = storing()
+    const { container } = renderApp('/gatherings/new')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
+    await userEvent.type(placesInput(), 'Wernigerode')
+    fireEvent.change(screen.getByLabelText('First day'), { target: { value: '2027-03-14' } })
+    fireEvent.change(screen.getByLabelText('Last day'), { target: { value: '2027-03-14' } })
+    const amount = screen.getByLabelText<HTMLInputElement>('Number of days or weeks')
+    await userEvent.type(amount, '7')
+    const day = screen.getByLabelText<HTMLInputElement>('Last day to answer')
+    expect([day.min, day.max]).toEqual(['2027-03-01', '2027-03-13'])
+    fireEvent.change(day, { target: { value: '2027-03-14' } })
+    expect(document.getElementById(day.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Choose a day up to March 13, 2027.')
+    await userEvent.click(screen.getByRole('radio', { name: 'weeks' }))
+    expect([amount.value, day.value]).toEqual(['', '2027-03-14'])
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(document.activeElement).toBe(day))
+    expect(screen.getByText('Choose a day up to March 13, 2027.')).toBeTruthy()
+    expect(stored).toEqual([])
+    expect(amount.getAttribute('aria-invalid')).toBeNull()
+    expect(await violations(container)).toEqual([])
+    fireEvent.change(day, { target: { value: '' } })
+    expect(amount.value).toBe('')
+    expect(screen.queryByText(/^Choose a day up to/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await waitFor(() => expect(stored).toHaveLength(1))
+    expect(stored[0]!.responseDeadlineDays).toBeNull()
+    expect(deutsch('error-deadline-too-late', { day: '13. März 2027' })).toBe('Wähle einen Tag bis 13. März 2027.')
   })
 
   it('offers no first day before today', async () => {

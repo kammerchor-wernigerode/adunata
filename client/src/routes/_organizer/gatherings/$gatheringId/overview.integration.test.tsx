@@ -25,6 +25,7 @@ import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { chooseOption, openSelect } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 import { DownloadOverview } from './-components/DownloadOverview'
@@ -482,10 +483,11 @@ describe('search, filters and view', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Accepted (3)' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'Pending (1)' })).toBeTruthy()
     expect(screen.getAllByRole('list').filter((list) => list.closest('main'))).toHaveLength(3)
-    const groupBy = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Group by' })
-    expect(groupBy.value).toBe('status')
-    expect([...groupBy.options].map((option) => option.text)).toEqual(['Status', 'Nothing'])
-    await userEvent.selectOptions(groupBy, 'none')
+    const groupBy = screen.getByRole('combobox', { name: 'Group by' })
+    expect(groupBy.textContent).toBe('Status')
+    const choices = await openSelect(groupBy)
+    expect(choices.getAllByRole('option').map((option) => option.textContent)).toEqual(['Status', 'Nothing'])
+    await userEvent.click(choices.getByRole('option', { name: 'Nothing' }))
     expect(screen.queryByRole('heading', { level: 2, name: /\(\d\)/ })).toBeNull()
     expect(screen.getAllByRole('list').filter((list) => list.closest('main'))).toHaveLength(1)
     expect(deutsch('overview-group-heading', { name: deutsch('status-accepted'), count: 5 })).toBe('Zugesagt (5)')
@@ -500,9 +502,9 @@ describe('search, filters and view', () => {
   it('sorts by name and by arrival, with members without an arrival last', async () => {
     organizerPage()
     await rowOf('Anna Becker')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'none')
+    await chooseOption(screen.getByRole('combobox', { name: 'Group by' }), 'Nothing')
     expect(names()).toEqual(['Anna Becker', 'Sophie Graf', 'Ben Kraus', 'Moritz Lange', 'Lena Wolf'])
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'arrival')
+    await chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Arrival')
     expect(names()).toEqual(['Lena Wolf', 'Anna Becker', 'Ben Kraus', 'Sophie Graf', 'Moritz Lange'])
   })
 
@@ -861,7 +863,7 @@ describe('sections of the overview', () => {
     const { container } = organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
     await openFilters()
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'section')
+    await chooseOption(screen.getByRole('combobox', { name: 'Group by' }), 'Section')
     expect(headings()).toEqual(['Alto (3)', 'Bass (2)', 'No section (1)'])
     expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
     const anna = await rowOf('Anna Becker')
@@ -873,7 +875,7 @@ describe('sections of the overview', () => {
   it('counts the shown rows of a section while filtered', async () => {
     organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'section')
+    await chooseOption(screen.getByRole('combobox', { name: 'Group by' }), 'Section')
     await userEvent.click(screen.getByRole('radio', { name: 'Accepted 3' }))
     expect(headings()).toEqual(['Alto (2)', 'Bass (1)'])
   })
@@ -881,15 +883,16 @@ describe('sections of the overview', () => {
   it('falls back to status when the last section disappears', async () => {
     const { queryClient } = organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
-    const groupBy = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Group by' })
-    expect([...groupBy.options].map((option) => option.text)).toEqual(['Status', 'Section', 'Nothing'])
-    await userEvent.selectOptions(groupBy, 'section')
+    const groupBy = screen.getByRole('combobox', { name: 'Group by' })
+    const choices = await openSelect(groupBy)
+    expect(choices.getAllByRole('option').map((option) => option.textContent)).toEqual(['Status', 'Section', 'Nothing'])
+    await userEvent.click(choices.getByRole('option', { name: 'Section' }))
     await openFilters()
     expect(screen.getByText('Sections')).toBeTruthy()
     server.use(getOverviewMockHandler(overview))
     await queryClient.invalidateQueries()
     await waitFor(() => expect(screen.queryByText('Sections')).toBeNull())
-    expect(groupBy.value).toBe('status')
+    expect(groupBy.textContent).toBe('Status')
     expect(headings()).toEqual(['Accepted (3)', 'Declined (1)', 'Pending (1)'])
   })
 
