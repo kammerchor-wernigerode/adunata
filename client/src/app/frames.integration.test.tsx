@@ -44,6 +44,7 @@ async function expectFrame(width: 'max-w-frame' | 'max-w-reading') {
 }
 
 function expectNoNavigation() {
+  expect(screen.queryByRole('link', { name: 'Skip to main content' })).toBeNull()
   expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull()
   expect(screen.queryByRole('button', { name: /^Account of/ })).toBeNull()
@@ -74,6 +75,7 @@ describe('frame of an area', () => {
     renderApp('/sign-in')
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
     await expectFrame('max-w-reading')
+    expectNoNavigation()
   })
 
   it.each(['/invitation', '/project'])('is the narrow one on the personal link %s with a session and offers only the way to the gatherings', async (path) => {

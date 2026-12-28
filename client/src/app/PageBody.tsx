@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Breadcrumbs } from '@/app/Breadcrumbs'
-import { type FrameKind, frameWidths } from '@/app/frame'
+import { type FrameKind, frameWidths, mainId } from '@/app/frame'
 import { LegalFooter } from '@/app/LegalFooter'
 import { cn } from '@/lib/utils'
 
@@ -15,8 +15,9 @@ export function PageBody({ kind, besideSidebar = false, children }: { kind: Fram
           </div>
         )}
         <main
+          id={mainId}
           data-column={kind === 'narrow' ? 'narrow' : undefined}
-          className={cn('mx-auto flex flex-col gap-4 px-4 pb-12', kind === 'narrow' && 'pt-2', width)}
+          className={cn('mx-auto flex flex-col gap-4 px-4 pb-12 outline-none', kind === 'narrow' && 'pt-2', width)}
         >
           {children}
         </main>
