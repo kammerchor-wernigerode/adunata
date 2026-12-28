@@ -27,9 +27,9 @@ Calling `onChange` for such a pick was the alternative. It would reach the forms
 
 ### A pick is an event on the shown option that closes the list
 
-The item of the shown option notes a release of the pointer, a click, Enter or Space on it, and `onOpenChange` reports the pick when the list closes and that note is set. Opening the list clears the note. Any other key on the item clears it too.
+The item of the shown option notes a release of the pointer, a click or a key on it, and `onOpenChange` reports the pick when the list closes and that note is set. The list clears the note when the same event bubbles up to it, so the note never outlasts its event. `SelectField` holds the open state itself, because Radix then calls `onOpenChange` within the event of the pick. When Radix holds the state, it calls `onOpenChange` only after the next render.
 
-Reporting from the events of the item alone was the alternative. It would repeat rules that Radix keeps: it ignores the release of the press that opened the list and a Space typed while searching, and it picks by touch on the click and not on the release. The closing list proves that Radix accepted the pick, and it reports each pick once. Reporting every close was the other alternative, but then Escape and a press outside the list would count as a choice.
+Reporting from the events of the item alone was the alternative. It would repeat rules that Radix keeps: it ignores the release of the press that opened the list and a Space typed while searching, and it picks by touch on the click and not on the release. The closing list proves that Radix accepted the pick, and it reports each pick once. A note that stays until the list opens again was the second alternative. A Space typed while searching or a touch that picks nothing would then turn a later press outside the list into a choice. Reporting every close was the third alternative, but then Escape and a press outside the list would count as a choice.
 
 ### The native select stays an exception
 
