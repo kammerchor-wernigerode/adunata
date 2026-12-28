@@ -31,4 +31,4 @@ None.
 - Server: the crates of Roster, Participation and Access, the read of waiting mail in Delivery and the wiring in `server/src/roster.rs`. No migration and no new dependency.
 - API: `PUT /api/members/{id}` and the generated client in `client/src/api/generated/`.
 - Client: `MemberForm.tsx` and a new dialog next to it, with new entries in `server/locales/en.ftl` and `server/locales/de.ftl`.
-- Documentation: `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/operating/personal-data.md`.
+- Documentation: `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md`, `docs/arc42/10-quality-requirements.md`, `docs/arc42/11-risks-and-technical-debt.md` and `docs/operating/personal-data.md`.

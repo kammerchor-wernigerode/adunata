@@ -29,5 +29,5 @@ Every scenario of the delta specs is an acceptance criterion. Tests go where the
 
 ## 5. Documentation
 
-- [x] 5.1 Update `docs/arc42/05-building-block-view.md` and `docs/arc42/08-cross-cutting-concepts.md` as design.md says.
+- [x] 5.1 Update `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md`, `docs/arc42/10-quality-requirements.md` and `docs/arc42/11-risks-and-technical-debt.md` as design.md says.
 - [x] 5.2 Say in `docs/operating/personal-data.md`, next to how long links stay, that a change of the mail address ends the links that went to the old address and keeps the sessions. Run `python3 dev/markdown_links.py`.

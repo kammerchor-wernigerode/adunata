@@ -74,8 +74,10 @@ The parts of `resend`, `ask` and `remind` that work inside a transaction send th
 
 - `docs/arc42/05-building-block-view.md`: the table of notifications and the black boxes of Roster, Participation and Access name the event about a new address and the port for the number.
 - `docs/arc42/08-cross-cutting-concepts.md`, concurrency: the order of the three events and the locks of the new use case.
+- `docs/arc42/10-quality-requirements.md`: the scenario on the order of locks names the test for a new address and a gathering that joins a project at the same time.
+- `docs/arc42/11-risks-and-technical-debt.md`: the risk of a mail queued in the same moment gets narrower, because a change of the address also waits for a sender that holds a project or a gathering with a link of the member. A new risk names the attempt that the mail server accepted without a confirmation.
 
-No decision needs a record. The event, the port and the locks have their place in these two sections, and no existing record changes.
+No decision needs a record. The event, the port, the locks and the risks have their place in these four sections, and no existing record changes.
 
 ## Risks / Trade-offs
 
