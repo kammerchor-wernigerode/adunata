@@ -63,3 +63,27 @@ for (const path of ['/no/such/page', '/gatherings/5/no-such-page']) {
     })
   }
 }
+
+test('menu goes and leaves focus and scrolling right on the way from and to an unknown address', async ({ page }) => {
+  await serve(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/no/such/page')
+  const dialog = page.getByRole('dialog', { name: 'Menu' })
+  const openMenu = async () => {
+    await page.getByRole('button', { name: 'Menu' }).click()
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
+    await expect(page.locator('body')).toHaveCSS('overflow', 'hidden')
+  }
+  const expectArrival = async (name: string) => {
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name })).toBeFocused()
+    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
+  }
+  await openMenu()
+  await dialog.getByRole('link', { name: 'Members' }).click()
+  await expectArrival('Members')
+  await openMenu()
+  await page.goBack()
+  await expectArrival('This page does not exist')
+})
