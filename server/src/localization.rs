@@ -121,7 +121,7 @@ impl Localizer {
         self.weekday(locale, date, "weekday-short")
     }
 
-    fn weekday(&self, locale: &str, date: Date, prefix: &str) -> String {
+    pub fn weekday(&self, locale: &str, date: Date, prefix: &str) -> String {
         self.message(
             locale,
             &format!("{prefix}-{}", date.weekday().number_from_monday()),
@@ -129,7 +129,7 @@ impl Localizer {
         )
     }
 
-    fn month(&self, locale: &str, date: Date) -> String {
+    pub fn month(&self, locale: &str, date: Date) -> String {
         self.message(
             locale,
             &format!("month-{}", u8::from(date.month())),

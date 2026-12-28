@@ -1,7 +1,7 @@
-import type { FieldError as ServerFieldError } from '@/api/generated/model'
+import type { GatheringProblem } from './gatheringProblems'
 import type { Translate } from '@/l10n/translate'
 
-const placeMessages: Partial<Record<ServerFieldError['code'], string>> = {
+const placeMessages: Partial<Record<GatheringProblem['code'], string>> = {
   required: 'error-places-required',
   tooLong: 'error-places-too-long',
   comma: 'error-places-comma',
@@ -14,7 +14,7 @@ const invalidMessages: Partial<Record<string, string>> = {
   responseDeadlineDays: 'error-deadline-invalid',
 }
 
-export function message(translate: Translate, error: ServerFieldError): string {
+export function message(translate: Translate, error: GatheringProblem): string {
   const placeMessage = error.field === 'places' ? placeMessages[error.code] : undefined
   if (placeMessage) return translate(placeMessage)
   switch (error.code) {
@@ -32,6 +32,16 @@ export function message(translate: Translate, error: ServerFieldError): string {
       return translate(invalidMessages[error.field] ?? 'error-invalid')
     case 'deadlineInPast':
       return translate('error-deadline-in-past')
+    case 'timeRequired':
+      return translate(error.field === 'startTime' ? 'error-start-time-missing' : 'error-end-time-missing')
+    case 'incomplete':
+      return translate('error-time-incomplete')
+    case 'notAfterStart':
+      return translate('error-end-not-after-start')
+    case 'notAfterStartInZones':
+      return translate('error-end-not-after-start-zones')
+    case 'unknownTimeZone':
+      return translate('error-time-zone-unknown')
     default:
       return translate('error-unexpected')
   }

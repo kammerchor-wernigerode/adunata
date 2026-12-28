@@ -1,15 +1,15 @@
 use planning_application::{
     Days, Gathering, GatheringDescription, GatheringDetails, GatheringId, GatheringQueries,
     GatheringRecord, GatheringRepository, NamedProject, NewGathering, Places, ProjectId,
-    ResponseDeadline, Revision, Title,
+    ResponseDeadline, Revision, Times, Title, ZonedTime,
 };
 use sqlx::PgConnection;
-use time::{Date, OffsetDateTime};
+use time::{Date, OffsetDateTime, Time};
 use use_case::Failure;
 
 use crate::Tables;
 
-const SELECT: &str = "SELECT id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at, created_at, changed_at, version, ARRAY(SELECT projects.id FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_ids, ARRAY(SELECT projects.name FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names FROM planning.gatherings";
+const SELECT: &str = "SELECT id, title, places, description, first_day, last_day, start_time, start_zone, end_time, end_zone, response_deadline_days, cancelled_at, created_at, changed_at, version, ARRAY(SELECT projects.id FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_ids, ARRAY(SELECT projects.name FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names FROM planning.gatherings";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -19,6 +19,10 @@ struct Row {
     description: Option<String>,
     first_day: Date,
     last_day: Date,
+    start_time: Option<Time>,
+    start_zone: Option<String>,
+    end_time: Option<Time>,
+    end_zone: Option<String>,
     response_deadline_days: Option<i32>,
     cancelled_at: Option<OffsetDateTime>,
     created_at: OffsetDateTime,
@@ -28,8 +32,16 @@ struct Row {
     project_names: Vec<String>,
 }
 
+fn zoned(time: Option<Time>, zone: Option<String>) -> Option<ZonedTime> {
+    let (time, zone) = time.zip(zone)?;
+    Some(ZonedTime { time, zone })
+}
+
 impl From<Row> for GatheringRecord {
     fn from(row: Row) -> Self {
+        let times = zoned(row.start_time, row.start_zone)
+            .zip(zoned(row.end_time, row.end_zone))
+            .map(|(start, end)| Times { start, end });
         Self {
             id: GatheringId(row.id),
             details: GatheringDetails {
@@ -39,7 +51,7 @@ impl From<Row> for GatheringRecord {
                     .description
                     .as_deref()
                     .map(GatheringDescription::restored),
-                days: Days::restored(row.first_day, row.last_day),
+                days: Days::restored(row.first_day, row.last_day, times),
                 deadline: row.response_deadline_days.map(ResponseDeadline::restored),
             },
             cancelled_at: row.cancelled_at,
@@ -93,6 +105,7 @@ fn bind<'q, O>(
     query: sqlx::query::QueryScalar<'q, sqlx::Postgres, O, sqlx::postgres::PgArguments>,
     details: &'q GatheringDetails,
 ) -> sqlx::query::QueryScalar<'q, sqlx::Postgres, O, sqlx::postgres::PgArguments> {
+    let times = details.days.times();
     query
         .bind(details.title.as_str())
         .bind(details.places.as_slice())
@@ -104,6 +117,10 @@ fn bind<'q, O>(
         )
         .bind(details.days.first())
         .bind(details.days.last())
+        .bind(times.map(|times| times.start.time))
+        .bind(times.map(|times| times.start.zone.as_str()))
+        .bind(times.map(|times| times.end.time))
+        .bind(times.map(|times| times.end.zone.as_str()))
         .bind(details.deadline.map(|deadline| deadline.days()))
 }
 
@@ -114,7 +131,7 @@ impl GatheringRepository<PgConnection> for Tables {
         gathering: &NewGathering,
     ) -> Result<GatheringId, Failure> {
         let query = sqlx::query_scalar(
-            "INSERT INTO planning.gatherings (title, places, description, first_day, last_day, response_deadline_days) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+            "INSERT INTO planning.gatherings (title, places, description, first_day, last_day, start_time, start_zone, end_time, end_zone, response_deadline_days) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
         );
         let id = GatheringId(
             bind(query, gathering.details())
@@ -179,7 +196,7 @@ impl GatheringRepository<PgConnection> for Tables {
             .await?;
         join(connection, gathering.id(), gathering.projects()).await?;
         let query = sqlx::query_scalar(
-            "UPDATE planning.gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, response_deadline_days = $6, version = version + 1, changed_at = statement_timestamp() WHERE id = $7 RETURNING id",
+            "UPDATE planning.gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, start_time = $6, start_zone = $7, end_time = $8, end_zone = $9, response_deadline_days = $10, version = version + 1, changed_at = statement_timestamp() WHERE id = $11 RETURNING id",
         );
         let _: i64 = bind(query, gathering.details())
             .bind(gathering.id().0)
@@ -227,7 +244,7 @@ impl GatheringQueries<PgConnection> for Tables {
         &self,
         connection: &mut PgConnection,
     ) -> Result<Vec<GatheringRecord>, Failure> {
-        let query = format!("{SELECT} ORDER BY first_day, id");
+        let query = format!("{SELECT} ORDER BY first_day, start_time NULLS FIRST, id");
         let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .fetch_all(connection)
             .await?;
@@ -240,7 +257,7 @@ impl GatheringQueries<PgConnection> for Tables {
         project: ProjectId,
     ) -> Result<Vec<GatheringRecord>, Failure> {
         let query = format!(
-            "{SELECT} WHERE id IN (SELECT gathering_id FROM planning.gathering_projects WHERE project_id = $1) ORDER BY first_day, id"
+            "{SELECT} WHERE id IN (SELECT gathering_id FROM planning.gathering_projects WHERE project_id = $1) ORDER BY first_day, start_time NULLS FIRST, id"
         );
         let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(project.0)
@@ -255,7 +272,8 @@ impl GatheringQueries<PgConnection> for Tables {
         ids: &[GatheringId],
     ) -> Result<Vec<GatheringRecord>, Failure> {
         let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
-        let query = format!("{SELECT} WHERE id = ANY($1) ORDER BY first_day, id");
+        let query =
+            format!("{SELECT} WHERE id = ANY($1) ORDER BY first_day, start_time NULLS FIRST, id");
         let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(ids)
             .fetch_all(connection)

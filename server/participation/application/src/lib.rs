@@ -61,6 +61,6 @@ pub use store::{
 pub use suppliers::{
     Clock, Instance, InvitationMailKind, JoinObstacle, JoinRefusal, Mail, MailSubject, Mails,
     Member, MemberOrder, Members, Messages, NamedProject, NewestMail, PlannedGathering,
-    PlannedProject, ProjectMailKind, Revision, Schedule, Secret, Secrets, Section, SectionId,
-    Suppliers,
+    PlannedProject, PlannedTime, PlannedTimes, ProjectMailKind, Revision, Schedule, Secret,
+    Secrets, Section, SectionId, Suppliers, ZoneRule,
 };

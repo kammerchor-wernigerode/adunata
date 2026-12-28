@@ -6,6 +6,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { ListedProject } from '@/api/generated/model'
 import { useLocale, useTranslate } from '@/l10n/translate'
+import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
+import { hasTimes } from '@/lib/dayOrTime'
 import { type GatheringOption, shortSpan } from './choice'
 
 type PreselectionProps = {
@@ -28,6 +30,7 @@ function filterByText(value: string, search: string, keywords?: string[]) {
 export function Preselection({ projects, options, activeCount, onProject, onGathering, onAll }: PreselectionProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
+  const { timeZone, pending } = useInstanceTimeZone(options.some(({ gathering }) => hasTimes(gathering)))
   const [open, setOpen] = useState(false)
   const [term, setTerm] = useState('')
 
@@ -75,10 +78,10 @@ export function Preselection({ projects, options, activeCount, onProject, onGath
                 </CommandGroup>
               )}
               {projects.length > 0 && <CommandSeparator />}
-              {options.length > 0 && (
+              {options.length > 0 && !pending && (
                 <CommandGroup heading={translate('invite-preselection-gatherings')}>
                   {options.map(({ gathering, count }) => {
-                    const label = translate('invite-preselection-gathering', { title: gathering.title, span: shortSpan(gathering, locale), count })
+                    const label = translate('invite-preselection-gathering', { title: gathering.title, span: shortSpan(gathering, timeZone, locale, translate), count })
                     return (
                       <CommandItem key={gathering.id} value={String(gathering.id)} keywords={[label]} className={optionClassName} onSelect={() => choose(() => onGathering(gathering.id))}>
                         {label}

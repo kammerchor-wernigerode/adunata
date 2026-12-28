@@ -87,9 +87,7 @@ impl<T: Texts> Letters<T> {
         for planned in gatherings {
             let days = &planned.gathering;
             let place = self.texts.place(language, &planned.places, days.first_day);
-            let full_date = self
-                .texts
-                .full_date(language, days.first_day, days.last_day);
+            let full_date = self.full_span(language, planned);
             let deadline = self.deadline_line(language, planned);
             let mut lines = vec![place.clone(), planned.title.clone(), full_date.clone()];
             lines.extend(deadline.clone());

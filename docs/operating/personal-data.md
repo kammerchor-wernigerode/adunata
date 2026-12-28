@@ -131,7 +131,7 @@ An organizer downloads the data that Adunata stores about a member as one JSON f
 4. Search the free text that the file does not hold, as [below](#search-the-free-text), and add what you find about the person.
 5. Check the places that the export does not reach.
 
-Times of arrival and departure in the file are in the time zone of the instance. All other times are in UTC.
+Times of arrival and departure in the file are the times on the wall at the place of the gathering, without a time zone. All other times are in UTC.
 
 The file leaves out this data:
 

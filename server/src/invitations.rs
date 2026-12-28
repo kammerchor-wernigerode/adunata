@@ -114,9 +114,11 @@ mod tests {
     use participation_adapters::calendar_with;
     use participation_application::{
         Gathering, GatheringId, InvitationId, InvitationMailKind as MailKind, Mail, Member,
-        MemberId, NamedProject, Phase, PlannedGathering, ProjectId, Revision,
+        MemberId, NamedProject, Phase, PlannedGathering, PlannedTime, PlannedTimes, ProjectId,
+        Revision,
     };
-    use time::Date;
+    use time::macros::time;
+    use time::{Date, Time, UtcOffset};
 
     use super::testing;
     use crate::api;
@@ -566,6 +568,7 @@ mod tests {
             section: None,
         };
         let gathering = PlannedGathering {
+            times: None,
             gathering: Gathering {
                 id: GatheringId(3),
                 first_day: time::macros::date!(2027 - 03 - 12),
@@ -628,6 +631,134 @@ mod tests {
         ), "{}", mail.text);
         assert_eq!(mail.recipient.member.0, 7);
         assert_eq!(mail.reference, Some(Reference("invitation/11".to_owned())));
+    }
+
+    fn times_in(start_zone: &str, end_zone: &str, start: Time, end: Time) -> PlannedTimes {
+        let planned = |time: Time, zone: &str| PlannedTime {
+            time,
+            zone: zone.to_owned(),
+            offset: UtcOffset::UTC,
+            rules: vec![],
+        };
+        PlannedTimes {
+            start: planned(start, start_zone),
+            end: planned(end, end_zone),
+        }
+    }
+
+    fn with_plain_spaces(text: &str) -> String {
+        text.replace('\u{a0}', " ")
+    }
+
+    fn assert_times(mail: &NewMessage, subject: &str, line: &str) {
+        assert_eq!(with_plain_spaces(&mail.subject), subject);
+        let (text, html) = (with_plain_spaces(&mail.text), with_plain_spaces(&mail.html));
+        assert!(text.contains(&format!("\n{line}\n")), "{text}");
+        assert!(html.contains(&format!(">{line}</p>")), "{html}");
+    }
+
+    #[test]
+    fn mails_name_the_times_in_subject_and_head() {
+        let (mut member, mut gathering) = sample();
+        gathering.times = Some(times_in(
+            "Europe/Berlin",
+            "Europe/Berlin",
+            time!(18:00),
+            time!(15:00),
+        ));
+        for (language, prefixes, short, full) in [
+            (
+                "de",
+                ["Einladung", "Erinnerung", "Abgesagt"],
+                "Fr., 12. März, 18:00 – So., 14. März 2027, 15:00",
+                "Freitag, 12. März, 18:00 bis Sonntag, 14. März 2027, 15:00",
+            ),
+            (
+                "en",
+                ["Invitation", "Reminder", "Cancelled"],
+                "Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00",
+                "Friday, March 12, 18:00 to Sunday, March 14, 2027, 15:00",
+            ),
+        ] {
+            member.language = language.to_owned();
+            for ((mail, _), prefix) in mails_about(&member, &gathering).iter().zip(prefixes) {
+                let subject = format!("{prefix}: Rehearsal weekend, {short}");
+                assert_times(mail, &subject, full);
+                assert!(strip_of(&mail.html).contains(">12"), "{}", mail.html);
+                assert!(!strip_of(&mail.html).contains("18:00"), "{}", mail.html);
+            }
+        }
+    }
+
+    #[test]
+    fn mails_name_one_other_time_zone_once_and_two_zones_each() {
+        let (mut member, mut gathering) = sample();
+        member.language = "en".to_owned();
+        gathering.title = "Concert tour".to_owned();
+        gathering.gathering.first_day = time::macros::date!(2027 - 07 - 05);
+        gathering.gathering.last_day = time::macros::date!(2027 - 07 - 18);
+        gathering.times = Some(times_in(
+            "Europe/Helsinki",
+            "Europe/Helsinki",
+            time!(18:00),
+            time!(14:00),
+        ));
+        let [_, _, (cancellation, _)] = mails_about(&member, &gathering);
+        assert_times(
+            &cancellation,
+            "Cancelled: Concert tour, Mon, July 5, 18:00 – Sun, July 18, 2027, 14:00 (both Helsinki time)",
+            "Monday, July 5, 18:00 to Sunday, July 18, 2027, 14:00 (both Helsinki time)",
+        );
+        gathering.times = Some(times_in(
+            "Europe/Berlin",
+            "Europe/Helsinki",
+            time!(18:00),
+            time!(14:00),
+        ));
+        let [(invitation, _), _, _] = mails_about(&member, &gathering);
+        assert_times(
+            &invitation,
+            "Invitation: Concert tour, Mon, July 5, 18:00 (Berlin time) – Sun, July 18, 2027, 14:00 (Helsinki time)",
+            "Monday, July 5, 18:00 (Berlin time) to Sunday, July 18, 2027, 14:00 (Helsinki time)",
+        );
+    }
+
+    #[test]
+    fn sentence_of_the_cancellation_names_the_times() {
+        let (mut member, mut gathering) = sample();
+        gathering.title = "Sectional rehearsal".to_owned();
+        gathering.places = vec!["Springfield".to_owned()];
+        gathering.gathering.first_day = time::macros::date!(2027 - 06 - 19);
+        gathering.gathering.last_day = time::macros::date!(2027 - 06 - 19);
+        gathering.times = Some(times_in(
+            "Europe/Berlin",
+            "Europe/Berlin",
+            time!(10:00),
+            time!(17:00),
+        ));
+        for (language, sentence) in [
+            (
+                "en",
+                "Sectional rehearsal in Springfield, Sat, June 19, 2027, 10:00–\u{2060}17:00, does not take place. There is nothing more for you to do.",
+            ),
+            (
+                "de",
+                "Sectional rehearsal in Springfield, Sa., 19. Juni 2027, 10:00–\u{2060}17:00, findet nicht statt. Du musst nichts weiter tun.",
+            ),
+        ] {
+            member.language = language.to_owned();
+            let mail = cancellation_mail(&member, &gathering, &api::testing::settings());
+            assert!(
+                with_plain_spaces(&mail.text).contains(sentence),
+                "{}",
+                mail.text
+            );
+            assert!(
+                with_plain_spaces(&mail.html).contains(sentence),
+                "{}",
+                mail.html
+            );
+        }
     }
 
     #[test]
@@ -3381,7 +3512,7 @@ mod tests {
                 cookie,
                 "PUT",
                 &format!("/api/gatherings/{gathering_id}"),
-                &json!({ "title": "Stimmprobe", "places": ["Wernigerode"], "firstDay": api::testing::day(10).to_string(), "lastDay": api::testing::day(12).to_string(), "projectIds": [project] }),
+                &json!({ "title": "Stimmprobe", "places": ["Wernigerode"], "start": { "date": api::testing::day(10).to_string() }, "end": { "date": api::testing::day(12).to_string() }, "projectIds": [project] }),
             )
             .await;
             assert_eq!(status, StatusCode::OK, "{body}");

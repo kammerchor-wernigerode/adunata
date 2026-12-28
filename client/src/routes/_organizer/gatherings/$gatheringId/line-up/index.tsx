@@ -23,10 +23,10 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
-import { formatSpan } from '@/l10n/dates'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { matchesName } from '@/roster/matchesName'
+import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { GatheringLineUpRow } from './-components/GatheringLineUpRow'
 
 type View = 'all' | 'standing' | 'takenOut'
@@ -55,12 +55,12 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/line-u
 /** The page "Line-up at this gathering", which takes members of the line-up off one gathering and takes members back in one step, and returns to the overview. */
 function GatheringLineUpPage() {
   const translate = useTranslate()
-  const { locale } = useLocale()
   const queryClient = useQueryClient()
   const navigate = Route.useNavigate()
   const { gatheringId } = Route.useParams()
   const id = Number(gatheringId)
   const gathering = dataOf(useGetGathering(id).data)
+  const span = useGatheringSpan(gathering)
   const lineUp = dataOf(useListLineUpAt(id).data)
   const sections = dataOf(useListSections().data)
   const [chosen, setChosen] = useState<Record<number, boolean>>({})
@@ -131,7 +131,7 @@ function GatheringLineUpPage() {
 
   return (
     <>
-      <PageTitle title={translate('taken-out-page-title', { title: gathering.title })} subtitle={formatSpan(gathering.firstDay, gathering.lastDay, locale)} />
+      <PageTitle title={translate('taken-out-page-title', { title: gathering.title })} subtitle={span} />
       <Section className="flex flex-col gap-5">
         <FieldSet ref={fields} className="min-w-0 gap-3">
           <FieldLegend className="wrap-anywhere">{translate('taken-out-legend')}</FieldLegend>

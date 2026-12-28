@@ -1,5 +1,8 @@
 use planning_domain::{GatheringDetails, GatheringId, ProjectDetails, ProjectId, ProjectStanding};
 use time::{Date, OffsetDateTime};
+use use_case::Failure;
+
+use crate::time_zones::{PlannedTimes, TimeZones, planned_times};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NamedProject {
@@ -33,6 +36,7 @@ impl GatheringRecord {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GatheringView {
     pub record: GatheringRecord,
+    pub times: Option<PlannedTimes>,
     pub last_day_to_answer: Option<Date>,
     pub deadline_passed: bool,
     pub begun: bool,
@@ -40,10 +44,14 @@ pub struct GatheringView {
 }
 
 impl GatheringView {
-    #[must_use]
-    pub fn on(today: Date, record: GatheringRecord) -> Self {
+    pub fn on<Z: TimeZones>(
+        today: Date,
+        zones: &Z,
+        record: GatheringRecord,
+    ) -> Result<Self, Failure> {
         let details = &record.details;
-        Self {
+        Ok(Self {
+            times: planned_times(zones, &details.days)?,
             last_day_to_answer: details.last_day_to_answer(),
             deadline_passed: details
                 .deadline
@@ -51,7 +59,7 @@ impl GatheringView {
             begun: details.days.have_begun(today),
             ended: details.days.have_ended(today),
             record,
-        }
+        })
     }
 }
 

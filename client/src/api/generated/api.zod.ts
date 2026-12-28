@@ -18,8 +18,18 @@ export const ListGatheringsResponse = zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -46,8 +56,18 @@ export const ListGatheringsResponse = zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -107,8 +127,16 @@ export const CreateGatheringBody = zod.object({
   "title": zod.string().min(createGatheringBodyTitleMin).max(createGatheringBodyTitleMax).regex(createGatheringBodyTitleRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "places": zod.array(zod.string().min(createGatheringBodyPlacesItemMin).max(createGatheringBodyPlacesItemMax).regex(createGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).min(createGatheringBodyPlacesMin).max(createGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
   "description": zod.string().max(createGatheringBodyDescriptionMax).regex(createGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.object({
+  "date": zod.iso.date().optional(),
+  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
+  "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
+}).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.object({
+  "date": zod.iso.date().optional(),
+  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
+  "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
+}).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
   "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.')
@@ -119,8 +147,18 @@ export const CreateGatheringResponse = zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -144,8 +182,18 @@ export const GetGatheringResponse = zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -189,8 +237,16 @@ export const ChangeGatheringBody = zod.object({
   "title": zod.string().min(changeGatheringBodyTitleMin).max(changeGatheringBodyTitleMax).regex(changeGatheringBodyTitleRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "places": zod.array(zod.string().min(changeGatheringBodyPlacesItemMin).max(changeGatheringBodyPlacesItemMax).regex(changeGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).min(changeGatheringBodyPlacesMin).max(changeGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
   "description": zod.string().max(changeGatheringBodyDescriptionMax).regex(changeGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.object({
+  "date": zod.iso.date().optional(),
+  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
+  "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
+}).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.object({
+  "date": zod.iso.date().optional(),
+  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
+  "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
+}).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
   "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.')
@@ -201,8 +257,18 @@ export const ChangeGatheringResponse = zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -463,8 +529,18 @@ export const InvitationPageResponse = zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The last day on which the member can answer, or null without a deadline.'),
   "projectNames": zod.array(zod.string()).describe('The names of the projects the gathering lies in, by name ignoring case.')
 }),
@@ -478,7 +554,7 @@ export const InvitationPageResponse = zod.object({
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(invitationPageResponseResponseOneFreeSeatsMin).max(invitationPageResponseResponseOneFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(invitationPageResponseResponseOneCommentMax).regex(invitationPageResponseResponseOneCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
-}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.'),zod.null()]).optional(),
+}).describe('The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.'),zod.null()]).optional(),
   "attendees": zod.union([zod.object({
   "coming": zod.array(zod.object({
   "name": zod.string(),
@@ -487,7 +563,8 @@ export const InvitationPageResponse = zod.object({
   "declined": zod.int(),
   "pending": zod.int()
 }).describe('Who comes. Absent once the gathering has ended or when it is cancelled.'),zod.null()]).optional(),
-  "calendar": zod.boolean().describe('Whether the page offers the calendar file of the gathering.')
+  "calendar": zod.boolean().describe('Whether the page offers the calendar file of the gathering.'),
+  "instanceTimeZone": zod.string().describe('The name of the time zone of the instance in the IANA time zone database.')
 })
 
 
@@ -521,7 +598,7 @@ export const AnswerBody = zod.object({
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerBodyFreeSeatsMin).max(answerBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerBodyCommentMax).regex(answerBodyCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
-}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
+}).describe('The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.')
 
 export const answerResponseBedCountMin = 1;
 export const answerResponseBedCountMax = 20;
@@ -544,7 +621,7 @@ export const AnswerResponse = zod.object({
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerResponseFreeSeatsMin).max(answerResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerResponseCommentMax).regex(answerResponseCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
-}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
+}).describe('The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.')
 
 
 export const ResendCancellationParams = zod.object({
@@ -586,7 +663,7 @@ export const AnswerForMemberBody = zod.object({
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerForMemberBodyFreeSeatsMin).max(answerForMemberBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerForMemberBodyCommentMax).regex(answerForMemberBodyCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
-}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
+}).describe('The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.')
 
 export const answerForMemberResponseBedCountMin = 1;
 export const answerForMemberResponseBedCountMax = 20;
@@ -609,7 +686,7 @@ export const AnswerForMemberResponse = zod.object({
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerForMemberResponseFreeSeatsMin).max(answerForMemberResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerForMemberResponseCommentMax).regex(answerForMemberResponseCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
-}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
+}).describe('The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.')
 
 
 export const RevokeParams = zod.object({
@@ -762,7 +839,7 @@ export const ExportMemberResponse = zod.object({
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMin).max(exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(exportMemberResponseOneInvitationsItemResponseOneOneCommentMax).regex(exportMemberResponseOneInvitationsItemResponseOneOneCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
-}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.').and(zod.object({
+}).describe('The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.').and(zod.object({
   "changedAt": zod.iso.datetime({"offset":true}),
   "changedBy": zod.enum(['member', 'organizer'])
 })),zod.null()]).optional()
@@ -885,8 +962,18 @@ export const ProjectPageResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The last day on which the member can answer, or null without a deadline.'),
   "state": zod.enum(['open', 'begun', 'deadlinePassed', 'ended', 'cancelled', 'takenOut']).describe('Whether a member can still answer through the personal link.'),
   "otherProjects": zod.array(zod.string()).describe('The names of the other projects the gathering lies in, by name ignoring case.'),
@@ -910,7 +997,8 @@ export const ProjectPageResponse = zod.object({
 }).describe('Who comes. Only a member of the line-up sees it, and not once the gathering has ended or when it is cancelled.'),zod.null()]).optional(),
   "calendar": zod.boolean().describe('Whether the page offers the calendar file of the gathering.')
 })).describe('The gatherings the link opens, by first day.'),
-  "movedGathering": zod.string().nullish().describe('The title of the gathering whose old link opened the page, while that gathering lies in the project.')
+  "movedGathering": zod.string().nullish().describe('The title of the gathering whose old link opened the page, while that gathering lies in the project.'),
+  "instanceTimeZone": zod.string().describe('The name of the time zone of the instance in the IANA time zone database.')
 })
 
 
@@ -952,7 +1040,7 @@ export const AnswerInProjectBody = zod.object({
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerInProjectBodyFreeSeatsMin).max(answerInProjectBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerInProjectBodyCommentMax).regex(answerInProjectBodyCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
-}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
+}).describe('The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.')
 
 export const answerInProjectResponseBedCountMin = 1;
 export const answerInProjectResponseBedCountMax = 20;
@@ -975,7 +1063,7 @@ export const AnswerInProjectResponse = zod.object({
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerInProjectResponseFreeSeatsMin).max(answerInProjectResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerInProjectResponseCommentMax).regex(answerInProjectResponseCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
-}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
+}).describe('The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.')
 
 
 export const ListProjectsResponseItem = zod.object({
@@ -1106,8 +1194,18 @@ export const ListProjectGatheringsResponse = zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -1135,8 +1233,18 @@ export const ListProjectGatheringsResponse = zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -1245,8 +1353,18 @@ export const GetLineUpEntryResponse = zod.object({
   "gatherings": zod.array(zod.object({
   "id": zod.int(),
   "title": zod.string(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "cancelled": zod.boolean(),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "invitationId": zod.int(),
@@ -1258,8 +1376,18 @@ export const GetLineUpEntryResponse = zod.object({
   "declines": zod.array(zod.object({
   "gatheringId": zod.int(),
   "title": zod.string(),
-  "firstDay": zod.iso.date(),
-  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The first day, with the start time for a gathering that has times.'),
+  "end": zod.union([zod.object({
+  "date": zod.iso.date()
+}),zod.object({
+  "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
+  "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
+})]).describe('The last day itself, with the end time for a gathering that has times.'),
   "comment": zod.string().nullish()
 })),
   "remindable": zod.boolean().describe('Whether the member receives the reminder of the project, as in the line-up.')

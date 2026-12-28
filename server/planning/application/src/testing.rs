@@ -6,16 +6,17 @@
 use planning_domain::{
     Days, Gathering, GatheringDetails, GatheringId, GatheringProposal, NewGathering, Places,
     PlanningEvent, Project, ProjectDetails, ProjectId, ProjectName, ProjectStanding,
-    ResponseDeadline, Title,
+    ResponseDeadline, Times, Title, ZonedTime,
 };
-use time::macros::{date, datetime};
-use time::{Date, Duration};
+use time::macros::{date, datetime, offset, time};
+use time::{Date, Duration, PrimitiveDateTime, Time};
 use use_case::testing::{Connection, Journal, Recorder, Transaction};
 use use_case::{Failure, Transactions};
 
 use crate::{
     Clock, GatheringQueries, GatheringRecord, GatheringRepository, NameTaken, NamedProject,
-    PlanningEvents, ProjectQueries, ProjectRecord, ProjectRepository, Refused, Revision,
+    PlanningEvents, ProjectQueries, ProjectRecord, ProjectRepository, Refused, Revision, TimeZones,
+    ZoneAtTime, ZoneRule,
 };
 
 pub const TODAY: Date = date!(2027 - 03 - 14);
@@ -49,6 +50,8 @@ pub fn proposal(projects: &[i64]) -> GatheringProposal {
         description: None,
         first_day: TODAY,
         last_day: TODAY,
+        start: None,
+        end: None,
         response_deadline_days: None,
         projects: projects.iter().copied().map(ProjectId).collect(),
         join_confirmation: Some("abc".to_owned()),
@@ -115,13 +118,29 @@ impl Ports {
         }
     }
 
-    pub fn with_gathering(mut self, id: i64, days_ahead: i64, projects: &[i64]) -> Self {
+    pub fn with_gathering(self, id: i64, days_ahead: i64, projects: &[i64]) -> Self {
         let day = TODAY + Duration::days(days_ahead);
+        self.with(id, Days::restored(day, day, None), projects)
+    }
+
+    pub fn with_times(self, id: i64, start_zone: &str, end_zone: &str) -> Self {
+        let at = |time: Time, zone: &str| ZonedTime {
+            time,
+            zone: zone.to_owned(),
+        };
+        let times = Times {
+            start: at(time!(18:00), start_zone),
+            end: at(time!(21:00), end_zone),
+        };
+        self.with(id, Days::restored(TODAY, TODAY, Some(times)), &[])
+    }
+
+    fn with(mut self, id: i64, days: Days, projects: &[i64]) -> Self {
         let details = GatheringDetails {
             title: Title::restored("Probe"),
             places: Places::restored(vec!["Köln".to_owned()]),
             description: None,
-            days: Days::restored(day, day),
+            days,
             deadline: Some(ResponseDeadline::restored(7)),
         };
         self.gatherings.push(Gathering::restored(
@@ -191,6 +210,26 @@ impl Ports {
 impl Clock for Ports {
     fn today(&self) -> Date {
         self.today
+    }
+}
+
+impl TimeZones for Ports {
+    fn at(&self, zone: &str, time: PrimitiveDateTime) -> Option<ZoneAtTime> {
+        let offset = match zone {
+            "Berlin" => offset!(+1),
+            "Lisbon" => offset!(+0),
+            _ => return None,
+        };
+        Some(ZoneAtTime {
+            name: zone.to_owned(),
+            offset,
+            rules: vec![ZoneRule {
+                began: time,
+                offset_before: offset,
+                offset,
+                daylight: false,
+            }],
+        })
     }
 }
 

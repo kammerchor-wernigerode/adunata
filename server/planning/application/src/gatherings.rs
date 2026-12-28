@@ -8,9 +8,10 @@ use planning_domain::{
 use time::Date;
 use use_case::{Failure, Transactions, finish};
 
+use crate::time_zones::known_zones;
 use crate::{
     Clock, GatheringQueries, GatheringRepository, GatheringView, OrganizerProof, PlanningEvents,
-    ProjectQueries, ProjectRepository, Refused,
+    ProjectQueries, ProjectRepository, Refused, TimeZones,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,28 +66,30 @@ where
         + GatheringQueries<T::Connection>
         + ProjectRepository<T::Connection>,
     E: PlanningEvents<T::Connection>,
-    K: Clock,
+    K: Clock + TimeZones,
 {
-    let today = clock.today();
     let mut transaction = transactions.begin().await?;
-    let created = create(store, events, &mut *transaction, proposal, today).await?;
+    let created = create(store, events, clock, &mut *transaction, proposal).await?;
     finish(transactions, transaction, created).await
 }
 
-async fn create<C, S, E>(
+async fn create<C, S, E, K>(
     store: &S,
     events: &E,
+    clock: &K,
     connection: &mut C,
     proposal: GatheringProposal,
-    today: Date,
 ) -> Outcome<GatheringView>
 where
     C: Send,
     S: GatheringRepository<C> + GatheringQueries<C> + ProjectRepository<C>,
     E: PlanningEvents<C>,
+    K: Clock + TimeZones,
 {
+    let today = clock.today();
+    let zones = known_zones(clock, &proposal);
     let known = store.lock_known(connection, &proposal.projects).await?;
-    let gathering = match NewGathering::planned(proposal, &known, today) {
+    let gathering = match NewGathering::planned(proposal, &zones, &known, today) {
         Ok(gathering) => gathering,
         Err(refusals) => return Ok(Err(refusals.into())),
     };
@@ -97,7 +100,7 @@ where
     {
         return Ok(Err(refused.into()));
     }
-    saved(store, connection, id, today).await.map(Ok)
+    saved(store, clock, connection, id, today).await.map(Ok)
 }
 
 pub async fn change_gathering<T, S, E, K>(
@@ -115,27 +118,29 @@ where
         + GatheringQueries<T::Connection>
         + ProjectRepository<T::Connection>,
     E: PlanningEvents<T::Connection>,
-    K: Clock,
+    K: Clock + TimeZones,
 {
-    let today = clock.today();
     let mut transaction = transactions.begin().await?;
-    let changed = change(store, events, &mut *transaction, id, proposal, today).await?;
+    let changed = change(store, events, clock, &mut *transaction, id, proposal).await?;
     finish(transactions, transaction, changed).await
 }
 
-async fn change<C, S, E>(
+async fn change<C, S, E, K>(
     store: &S,
     events: &E,
+    clock: &K,
     connection: &mut C,
     id: GatheringId,
     proposal: GatheringProposal,
-    today: Date,
 ) -> Outcome<GatheringView>
 where
     C: Send,
     S: GatheringRepository<C> + GatheringQueries<C> + ProjectRepository<C>,
     E: PlanningEvents<C>,
+    K: Clock + TimeZones,
 {
+    let today = clock.today();
+    let zones = known_zones(clock, &proposal);
     let known = store.lock_known(connection, &proposal.projects).await?;
     let Some(mut gathering) = store
         .load_for_change_with_unended_of(connection, id, &proposal.projects, today)
@@ -143,7 +148,7 @@ where
     else {
         return Ok(Err(SaveRefusal::NotFound));
     };
-    let event = match gathering.revise(proposal, &known, today) {
+    let event = match gathering.revise(proposal, &zones, &known, today) {
         Ok(event) => event,
         Err(refusals) => return Ok(Err(refusals.into())),
     };
@@ -151,16 +156,17 @@ where
     if let Err(refused) = events.announce(connection, event).await? {
         return Ok(Err(refused.into()));
     }
-    saved(store, connection, id, today).await.map(Ok)
+    saved(store, clock, connection, id, today).await.map(Ok)
 }
 
-async fn saved<C: Send, S: GatheringQueries<C>>(
+async fn saved<C: Send, S: GatheringQueries<C>, Z: TimeZones>(
     store: &S,
+    zones: &Z,
     connection: &mut C,
     id: GatheringId,
     today: Date,
 ) -> Result<GatheringView, Failure> {
-    gathering_in(store, connection, id, today)
+    gathering_in(store, zones, connection, id, today)
         .await?
         .ok_or_else(|| Failure::new(SavedGatheringIsGone))
 }
@@ -258,60 +264,66 @@ pub async fn gathering<T, S, K>(
 where
     T: Transactions,
     S: GatheringQueries<T::Connection>,
-    K: Clock,
+    K: Clock + TimeZones,
 {
     let mut transaction = transactions.begin().await?;
-    let found = gathering_in(store, &mut *transaction, id, clock.today()).await?;
+    let found = gathering_in(store, clock, &mut *transaction, id, clock.today()).await?;
     transactions.commit(transaction).await?;
     Ok(found)
 }
 
-pub async fn gathering_in<C: Send, Q: GatheringQueries<C>>(
+pub async fn gathering_in<C: Send, Q: GatheringQueries<C>, Z: TimeZones>(
     queries: &Q,
+    zones: &Z,
     connection: &mut C,
     id: GatheringId,
     today: Date,
 ) -> Result<Option<GatheringView>, Failure> {
     let found = queries.gathering(connection, id).await?;
-    Ok(found.map(|record| GatheringView::on(today, record)))
+    found
+        .map(|record| GatheringView::on(today, zones, record))
+        .transpose()
 }
 
-pub async fn all_gatherings_in<C: Send, Q: GatheringQueries<C>>(
+pub async fn all_gatherings_in<C: Send, Q: GatheringQueries<C>, Z: TimeZones>(
     queries: &Q,
+    zones: &Z,
     connection: &mut C,
     today: Date,
 ) -> Result<Vec<GatheringView>, Failure> {
     let found = queries.all_gatherings(connection).await?;
-    Ok(found
+    found
         .into_iter()
-        .map(|record| GatheringView::on(today, record))
-        .collect())
+        .map(|record| GatheringView::on(today, zones, record))
+        .collect()
 }
 
-pub async fn gatherings_of_project_in<C: Send, Q: GatheringQueries<C>>(
+pub async fn gatherings_of_project_in<C: Send, Q: GatheringQueries<C>, Z: TimeZones>(
     queries: &Q,
+    zones: &Z,
     connection: &mut C,
     project: ProjectId,
     today: Date,
 ) -> Result<Vec<GatheringView>, Failure> {
     let found = queries.gatherings_of_project(connection, project).await?;
-    Ok(found
+    found
         .into_iter()
-        .map(|record| GatheringView::on(today, record))
-        .collect())
+        .map(|record| GatheringView::on(today, zones, record))
+        .collect()
 }
 
-pub async fn gatherings_in<C: Send, Q: GatheringQueries<C>>(
+pub async fn gatherings_in<C: Send, Q: GatheringQueries<C>, Z: TimeZones>(
     queries: &Q,
+    zones: &Z,
     connection: &mut C,
     ids: &[GatheringId],
     today: Date,
 ) -> Result<Vec<GatheringView>, Failure> {
     let found = queries.gatherings_by_id(connection, ids).await?;
-    Ok(found
+    found
         .into_iter()
-        .map(|record| GatheringView::on(today, record))
-        .collect())
+        .map(|record| GatheringView::on(today, zones, record))
+        .collect()
 }
 
 pub async fn gatherings_ended_before_in<C: Send, Q: GatheringQueries<C>>(
@@ -334,19 +346,18 @@ where
     Q: GatheringQueries<C> + ProjectQueries<C>,
 {
     let known = queries.known_projects(connection, named).await?;
-    let Some(gathering) = gathering_in(queries, connection, id, today).await? else {
+    let Some(gathering) = queries.gathering(connection, id).await? else {
         return Ok(Err(SaveRefusal::NotFound));
     };
-    if gathering.ended {
+    if gathering.details.days.have_ended(today) {
         return Ok(Err(GatheringRefusal::Ended.into()));
     }
     let current: Vec<ProjectId> = gathering
-        .record
         .projects
         .iter()
         .map(|project| project.id)
         .collect();
-    let refusals = join_refusals(named, &current, gathering.record.is_cancelled(), &known);
+    let refusals = join_refusals(named, &current, gathering.is_cancelled(), &known);
     if refusals.is_empty() {
         Ok(Ok(joining(named, &current)))
     } else {
@@ -356,7 +367,9 @@ where
 
 #[cfg(test)]
 mod tests {
-    use time::Duration;
+    use planning_domain::{Edge, ProposedTime};
+    use time::macros::{offset, time};
+    use time::{Duration, Time};
     use use_case::testing::{Journal, run};
 
     use super::*;
@@ -575,8 +588,9 @@ mod tests {
         let ports = Ports::default().with_gathering(4, 10, &[2]);
         let day = TODAY + Duration::days(11);
         let mut connection = ports.connection();
-        let all = run(all_gatherings_in(&ports, &mut *connection, day)).unwrap();
+        let all = run(all_gatherings_in(&ports, &ports, &mut *connection, day)).unwrap();
         let of_project = run(gatherings_of_project_in(
+            &ports,
             &ports,
             &mut *connection,
             ProjectId(2),
@@ -616,5 +630,59 @@ mod tests {
         let ended = Ports::default().with_gathering(4, -1, &[1]);
         assert_eq!(joins(&ended, &[8]), Err(GatheringRefusal::Ended.into()));
         assert_eq!(joins(&Ports::default(), &[]), Err(SaveRefusal::NotFound));
+    }
+
+    fn at(time: Time, zone: &str) -> ProposedTime {
+        ProposedTime {
+            time,
+            zone: zone.to_owned(),
+            offset: None,
+        }
+    }
+
+    #[test]
+    fn a_saved_gathering_with_times_is_checked_against_the_zones() {
+        let ports = Ports::default().with_gathering(99, 0, &[]);
+        let created = |start: ProposedTime, end: ProposedTime| {
+            let proposal = GatheringProposal {
+                start: Some(start),
+                end: Some(end),
+                ..proposal(&[])
+            };
+            run(create_gathering(
+                &ports,
+                &ports,
+                &ports,
+                &ports,
+                &proof(),
+                proposal,
+            ))
+            .unwrap()
+            .map(|_| ())
+        };
+        assert_eq!(
+            created(at(time!(18:00), "Berlin"), at(time!(17:30), "Lisbon")),
+            Ok(())
+        );
+        assert_eq!(
+            created(at(time!(18:00), "Lisbon"), at(time!(18:30), "Berlin")),
+            Err(GatheringRefusal::NotAfterStart.into())
+        );
+        assert_eq!(
+            created(at(time!(18:00), "Berlin"), at(time!(18:30), "Atlantis")),
+            Err(GatheringRefusal::UnknownTimeZone(Edge::End).into())
+        );
+    }
+
+    #[test]
+    fn a_read_gathering_carries_offset_and_rules_of_each_time() {
+        let ports = Ports::default().with_times(4, "Berlin", "Lisbon");
+        let view = run(gathering(&ports, &ports, &ports, ID)).unwrap().unwrap();
+        let times = view.times.unwrap();
+        assert_eq!(times.start.offset, offset!(+1));
+        assert_eq!(times.start.rules.len(), 1);
+        assert_eq!(times.end.offset, offset!(+0));
+        let unknown = Ports::default().with_times(4, "Berlin", "Atlantis");
+        assert!(run(gathering(&unknown, &unknown, &unknown, ID)).is_err());
     }
 }

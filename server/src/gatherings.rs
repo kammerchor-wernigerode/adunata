@@ -47,7 +47,7 @@ mod integration {
     }
 
     fn weekend(first: i64, last: i64) -> Value {
-        json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "firstDay": day(first), "lastDay": day(last) })
+        json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "start": { "date": day(first) }, "end": { "date": day(last) } })
     }
 
     #[tokio::test]
@@ -227,7 +227,7 @@ mod integration {
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             body,
-            json!({ "errors": [{ "field": "lastDay", "code": "beforeFirstDay" }] })
+            json!({ "errors": [{ "field": "end", "code": "beforeFirstDay" }] })
         );
     }
 
@@ -240,7 +240,7 @@ mod integration {
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             body,
-            json!({ "errors": [{ "field": "firstDay", "code": "firstDayInPast" }] })
+            json!({ "errors": [{ "field": "start", "code": "firstDayInPast" }] })
         );
         let (status, _) = send(&pool, &cookie, "POST", "/api/gatherings", &weekend(0, 0)).await;
         assert_eq!(status, StatusCode::CREATED);
@@ -260,7 +260,12 @@ mod integration {
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|listed| listed["gathering"]["firstDay"].as_str().unwrap().to_owned())
+                .map(|listed| {
+                    listed["gathering"]["start"]["date"]
+                        .as_str()
+                        .unwrap()
+                        .to_owned()
+                })
                 .collect()
         };
         assert_eq!(firsts("upcoming"), vec![day(0), day(2), day(5)]);
@@ -367,7 +372,7 @@ mod integration {
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(changed["firstDay"], day(1));
+        assert_eq!(changed["start"]["date"], day(1));
         assert_eq!(
             changed["description"],
             "We rehearse the programme for April."
@@ -415,16 +420,16 @@ mod integration {
         let path = format!("/api/gatherings/{id}");
         let (status, changed) = send(&pool, &cookie, "PUT", &path, &weekend(-2, 3)).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(changed["lastDay"], day(3));
+        assert_eq!(changed["end"]["date"], day(3));
         let (status, body) = send(&pool, &cookie, "PUT", &path, &weekend(-1, 3)).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             body,
-            json!({ "errors": [{ "field": "firstDay", "code": "firstDayInPast" }] })
+            json!({ "errors": [{ "field": "start", "code": "firstDayInPast" }] })
         );
         let (_, stored) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
-        assert_eq!(stored["firstDay"], day(-2));
-        assert_eq!(stored["lastDay"], day(3));
+        assert_eq!(stored["start"]["date"], day(-2));
+        assert_eq!(stored["end"]["date"], day(3));
     }
 
     async fn version(pool: &sqlx::PgPool) -> (i32, bool) {
@@ -1192,5 +1197,200 @@ mod integration {
         let (_, stored) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
         assert_eq!(stored["cancelled"], false);
         assert_eq!(outbox(&pool).await, vec![]);
+    }
+
+    const BERLIN: &str = "Europe/Berlin";
+    const LISBON: &str = "Europe/Lisbon";
+
+    fn at(date_time: &str, time_zone: &str) -> Value {
+        json!({ "dateTime": date_time, "timeZone": time_zone })
+    }
+
+    fn from_to(start: &Value, end: &Value) -> Value {
+        json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "start": start, "end": end })
+    }
+
+    async fn refusals(pool: &sqlx::PgPool, cookie: &str, start: &Value, end: &Value) -> Value {
+        let form = from_to(start, end);
+        let (status, body) = send(pool, cookie, "POST", "/api/gatherings", &form).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{start} {end}");
+        body["errors"].clone()
+    }
+
+    #[tokio::test]
+    async fn times_come_back_with_zone_and_offset() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        for (start, end, shown_start, shown_end) in [
+            (
+                at("2099-03-12T18:00:00", BERLIN),
+                at("2099-03-14T15:00:00+01:00", "europe/berlin"),
+                at("2099-03-12T18:00:00+01:00", BERLIN),
+                at("2099-03-14T15:00:00+01:00", BERLIN),
+            ),
+            (
+                at("2099-07-05T18:00:00", BERLIN),
+                at("2099-07-05T17:30:00", LISBON),
+                at("2099-07-05T18:00:00+02:00", BERLIN),
+                at("2099-07-05T17:30:00+01:00", LISBON),
+            ),
+            (
+                at("2099-03-29T02:30:00", BERLIN),
+                at("2099-03-29T15:00:00", BERLIN),
+                at("2099-03-29T02:30:00+01:00", BERLIN),
+                at("2099-03-29T15:00:00+02:00", BERLIN),
+            ),
+            (
+                at("2099-10-25T02:30:00", BERLIN),
+                at("2099-10-25T15:00:00", BERLIN),
+                at("2099-10-25T02:30:00+02:00", BERLIN),
+                at("2099-10-25T15:00:00+01:00", BERLIN),
+            ),
+        ] {
+            let form = from_to(&start, &end);
+            let (status, created) = send(&pool, &cookie, "POST", "/api/gatherings", &form).await;
+            assert_eq!(status, StatusCode::CREATED, "{created}");
+            assert_eq!(created["start"], shown_start);
+            assert_eq!(created["end"], shown_end);
+            let path = format!("/api/gatherings/{}", created["id"]);
+            let (_, read) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
+            assert_eq!(read, created);
+            let (status, saved) = send(
+                &pool,
+                &cookie,
+                "PUT",
+                &path,
+                &from_to(&shown_start, &shown_end),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{saved}");
+            assert_eq!(saved["start"], shown_start);
+        }
+    }
+
+    #[tokio::test]
+    async fn times_are_removed_by_a_change_to_days() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let form = from_to(
+            &at("2099-03-12T18:00:00", BERLIN),
+            &at("2099-03-14T15:00:00", BERLIN),
+        );
+        let (_, created) = send(&pool, &cookie, "POST", "/api/gatherings", &form).await;
+        let path = format!("/api/gatherings/{}", created["id"]);
+        let (start, end) = (
+            json!({ "date": "2099-03-12" }),
+            json!({ "date": "2099-03-14" }),
+        );
+        let (status, _) = send(&pool, &cookie, "PUT", &path, &from_to(&start, &end)).await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, read) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
+        assert_eq!(read["start"], start);
+        assert_eq!(read["end"], end);
+    }
+
+    #[tokio::test]
+    async fn refused_start_and_end() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let start = at("2099-03-12T18:00:00", BERLIN);
+        let end = at("2099-03-14T15:00:00", BERLIN);
+        let day = json!({ "date": "2099-03-14" });
+        for (refused, code) in [
+            (at("2099-03-12T18:00:00+02:00", BERLIN), "offsetMismatch"),
+            (
+                at("2099-03-12T18:00:00", "Europe/Wernigerode"),
+                "unknownTimeZone",
+            ),
+            (
+                json!({ "dateTime": "2099-03-12T18:00:00+01:00" }),
+                "required",
+            ),
+            (json!({ "timeZone": BERLIN }), "required"),
+            (json!({}), "required"),
+            (
+                json!({ "date": "2099-03-12", "timeZone": BERLIN }),
+                "invalid",
+            ),
+            (
+                json!({ "date": "2099-03-12", "dateTime": "2099-03-12T18:00:00", "timeZone": BERLIN }),
+                "invalid",
+            ),
+            (at("2099-03-12T18:00:30+01:00", BERLIN), "invalid"),
+            (at("2099-03-12T18:00:00.5", BERLIN), "invalid"),
+            (at("2099-03-12T18:00", BERLIN), "invalid"),
+            (at("2099-03-12", BERLIN), "invalid"),
+        ] {
+            assert_eq!(
+                refusals(&pool, &cookie, &refused, &end).await,
+                json!([{ "field": "start", "code": code }]),
+                "{refused}"
+            );
+        }
+        assert_eq!(
+            refusals(&pool, &cookie, &start, &day).await,
+            json!([{ "field": "end", "code": "timeRequired" }])
+        );
+        assert_eq!(
+            refusals(&pool, &cookie, &day, &end).await,
+            json!([{ "field": "start", "code": "timeRequired" }])
+        );
+        assert_eq!(
+            refusals(&pool, &cookie, &start, &at("2099-03-12T17:00:00", LISBON)).await,
+            json!([{ "field": "end", "code": "notAfterStart" }])
+        );
+        assert_eq!(
+            refusals(
+                &pool,
+                &cookie,
+                &at("2099-01-02T10:00:00", "Asia/Tokyo"),
+                &at("2099-01-01T20:00:00", "Pacific/Honolulu")
+            )
+            .await,
+            json!([{ "field": "end", "code": "beforeFirstDay" }])
+        );
+        assert_eq!(
+            refusals(&pool, &cookie, &json!({}), &json!({})).await,
+            json!([{ "field": "start", "code": "required" }, { "field": "end", "code": "required" }])
+        );
+        let (_, list) = send(&pool, &cookie, "GET", "/api/gatherings", &Value::Null).await;
+        assert_eq!(list["upcoming"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn gatherings_of_one_day_come_by_their_start_time_and_without_a_time_first() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let day = json!({ "date": "2099-06-19" });
+        for (title, start, end) in [
+            (
+                "Concert",
+                at("2099-06-19T19:00:00", BERLIN),
+                at("2099-06-19T21:00:00", BERLIN),
+            ),
+            (
+                "Rehearsal",
+                at("2099-06-19T10:00:00", BERLIN),
+                at("2099-06-19T13:00:00", BERLIN),
+            ),
+            ("Picnic", day.clone(), day),
+        ] {
+            let mut form = from_to(&start, &end);
+            form["title"] = json!(title);
+            let (status, _) = send(&pool, &cookie, "POST", "/api/gatherings", &form).await;
+            assert_eq!(status, StatusCode::CREATED);
+        }
+        let (_, list) = send(&pool, &cookie, "GET", "/api/gatherings", &Value::Null).await;
+        let titles: Vec<&str> = list["upcoming"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|listed| listed["gathering"]["title"].as_str().unwrap())
+            .collect();
+        assert_eq!(titles, ["Picnic", "Rehearsal", "Concert"]);
     }
 }

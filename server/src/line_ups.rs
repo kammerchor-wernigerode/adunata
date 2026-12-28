@@ -237,7 +237,7 @@ pub mod testing {
     }
 
     pub fn gathering_with(first: i32, last: i32, projects: &[i64]) -> Value {
-        json!({ "title": "Probe", "places": ["Wernigerode"], "firstDay": day(first), "lastDay": day(last), "projectIds": projects })
+        json!({ "title": "Probe", "places": ["Wernigerode"], "start": { "date": day(first) }, "end": { "date": day(last) }, "projectIds": projects })
     }
 
     pub async fn join(pool: &PgPool, gathering: i64, project: i64) {
@@ -975,7 +975,7 @@ mod integration {
         assert_eq!(gatherings[2]["status"], "pending");
         assert_eq!(gatherings[2]["notified"], false);
         assert_eq!(gatherings[2]["keptBy"], json!(["Passion"]));
-        assert_eq!(gatherings[2]["firstDay"], day(7));
+        assert_eq!(gatherings[2]["start"]["date"], day(7));
         assert_eq!(gatherings[2]["ended"], false);
         for path in [
             format!("/api/projects/{oratorio}/line-up/{ben}"),

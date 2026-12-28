@@ -10,6 +10,7 @@ import { ProjectDescription } from '@/planning/ProjectDescription'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
+import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
@@ -32,6 +33,7 @@ function ProjectPage() {
   const { projectId } = Route.useParams()
   const saved = useArrivalNotice('saved')
   const savedGathering = useArrivalNotice('savedGathering')
+  const savedSpan = useGatheringSpan(savedGathering)
   const lineUpSaved = useArrivalNotice('lineUpSaved')
   const lineUpRemoved = useArrivalNotice('lineUpRemoved')
   const askedStopped = useArrivalNotice('askedStopped')
@@ -54,8 +56,8 @@ function ProjectPage() {
     return `${formatSpan(firstDay, lastDay, locale)}, ${translate('gatherings-count', { count: gatheringCount })}`
   }
 
-  function gatheringNotice({ title, firstDay, lastDay, invitationCount }: NonNullable<typeof savedGathering>) {
-    const first = translate('gathering-saved', { title, span: formatSpan(firstDay, lastDay, locale) })
+  function gatheringNotice({ title, invitationCount }: NonNullable<typeof savedGathering>) {
+    const first = translate('gathering-saved', { title, span: savedSpan })
     return invitationCount ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 

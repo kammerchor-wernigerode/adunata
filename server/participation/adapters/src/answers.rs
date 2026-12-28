@@ -12,10 +12,10 @@ use use_case::Failure;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use web::{ErrorCode, FieldError, Wired, action, field_error, invalid};
+use web::{DayOrTime, ErrorCode, FieldError, Wired, action, field_error, invalid};
 
 use crate::personal_link::LinkSecret;
-use crate::representation::{ResponseStatus, ResponseValues};
+use crate::representation::{ResponseStatus, ResponseValues, edges};
 use crate::wiring::{answered, found};
 use crate::{Organizer, Tables, Wiring, calendar_with};
 
@@ -59,12 +59,10 @@ pub struct InvitedGathering {
     /// The places in the order the organizer entered them.
     pub places: Vec<String>,
     pub description: Option<String>,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
+    /// The first day, with the start time for a gathering that has times.
+    pub start: DayOrTime,
+    /// The last day itself, with the end time for a gathering that has times.
+    pub end: DayOrTime,
     /// The last day on which the member can answer, or null without a deadline.
     #[serde(with = "iso_date::option")]
     #[schema(value_type = Option<String>, format = Date)]
@@ -75,12 +73,13 @@ pub struct InvitedGathering {
 
 impl From<PlannedGathering> for InvitedGathering {
     fn from(planned: PlannedGathering) -> Self {
+        let (start, end) = edges(&planned);
         Self {
             title: planned.title,
             places: planned.places,
             description: planned.description,
-            first_day: planned.gathering.first_day,
-            last_day: planned.gathering.last_day,
+            start,
+            end,
             last_day_to_answer: planned.last_day_to_answer,
             project_names: planned
                 .projects_by_name
@@ -102,10 +101,12 @@ pub struct InvitationPage {
     pub attendees: Option<Attendees>,
     /// Whether the page offers the calendar file of the gathering.
     pub calendar: bool,
+    /// The name of the time zone of the instance in the IANA time zone database.
+    pub instance_time_zone: String,
 }
 
-impl From<application::InvitationPage> for InvitationPage {
-    fn from(page: application::InvitationPage) -> Self {
+impl InvitationPage {
+    fn shown(page: application::InvitationPage, instance_time_zone: String) -> Self {
         Self {
             first_name: page.first_name,
             gathering: page.gathering.into(),
@@ -113,6 +114,7 @@ impl From<application::InvitationPage> for InvitationPage {
             response: page.response.as_ref().map(ResponseValues::from),
             attendees: page.attendees.map(Attendees::from),
             calendar: page.calendar,
+            instance_time_zone,
         }
     }
 }
@@ -158,12 +160,10 @@ pub struct ProjectPageGathering {
     pub title: String,
     /// The places in the order the organizer entered them.
     pub places: Vec<String>,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
+    /// The first day, with the start time for a gathering that has times.
+    pub start: DayOrTime,
+    /// The last day itself, with the end time for a gathering that has times.
+    pub end: DayOrTime,
     /// The last day on which the member can answer, or null without a deadline.
     #[serde(with = "iso_date::option")]
     #[schema(value_type = Option<String>, format = Date)]
@@ -182,12 +182,13 @@ pub struct ProjectPageGathering {
 impl From<application::ProjectPageGathering> for ProjectPageGathering {
     fn from(shown: application::ProjectPageGathering) -> Self {
         let planned = shown.gathering;
+        let (start, end) = edges(&planned);
         Self {
             id: planned.gathering.id.0,
             title: planned.title,
             places: planned.places,
-            first_day: planned.gathering.first_day,
-            last_day: planned.gathering.last_day,
+            start,
+            end,
             last_day_to_answer: planned.last_day_to_answer,
             state: shown.state.into(),
             other_projects: shown.other_projects,
@@ -210,10 +211,12 @@ pub struct ProjectPage {
     pub gatherings: Vec<ProjectPageGathering>,
     /// The title of the gathering whose old link opened the page, while that gathering lies in the project.
     pub moved_gathering: Option<String>,
+    /// The name of the time zone of the instance in the IANA time zone database.
+    pub instance_time_zone: String,
 }
 
-impl From<application::ProjectPage> for ProjectPage {
-    fn from(page: application::ProjectPage) -> Self {
+impl ProjectPage {
+    fn shown(page: application::ProjectPage, instance_time_zone: String) -> Self {
         Self {
             name: page.project.name,
             description: page.project.description,
@@ -225,6 +228,7 @@ impl From<application::ProjectPage> for ProjectPage {
                 .map(ProjectPageGathering::from)
                 .collect(),
             moved_gathering: page.moved_gathering,
+            instance_time_zone,
         }
     }
 }
@@ -377,7 +381,7 @@ async fn invitation_page<S: Wiring>(
     )
     .await;
     let response = found(page, |page| {
-        Json(InvitationPage::from(page)).into_response()
+        Json(InvitationPage::shown(page, state.time_zone())).into_response()
     });
     action("read the page of an invitation", response)
 }
@@ -430,7 +434,9 @@ async fn project_page<S: Wiring>(
         &secret,
     )
     .await;
-    let response = found(page, |page| Json(ProjectPage::from(page)).into_response());
+    let response = found(page, |page| {
+        Json(ProjectPage::shown(page, state.time_zone())).into_response()
+    });
     action("read the page of a project", response)
 }
 

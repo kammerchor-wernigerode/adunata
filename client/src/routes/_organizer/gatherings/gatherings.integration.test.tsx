@@ -53,8 +53,8 @@ const march: Gathering = {
   title: 'Rehearsal weekend in March',
   places: ['Drübeck Abbey'],
   description: null,
-  firstDay: '2027-03-12',
-  lastDay: '2027-03-14',
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-14' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -62,12 +62,12 @@ const march: Gathering = {
   projectIds: [],
   projects: [],
 }
-const april: Gathering = { ...march, id: 2, title: 'Concert in April', firstDay: '2027-04-30', lastDay: '2027-05-02' }
-const autumn: Gathering = { ...march, id: 3, title: 'Autumn camp', firstDay: '2026-10-01', lastDay: '2026-10-04', begun: true, ended: true }
-const spring2026: Gathering = { ...march, id: 11, title: 'Spring concert', firstDay: '2026-04-18', lastDay: '2026-04-19', begun: true, ended: true }
-const newYear: Gathering = { ...march, id: 12, title: 'New Year retreat', firstDay: '2025-12-30', lastDay: '2026-01-02', begun: true, ended: true }
-const summer2025: Gathering = { ...march, id: 13, title: 'Summer tour', firstDay: '2025-07-04', lastDay: '2025-07-06', cancelled: true, begun: true, ended: true }
-const autumn2024: Gathering = { ...march, id: 14, title: 'Autumn camp 2024', firstDay: '2024-10-03', lastDay: '2024-10-06', begun: true, ended: true }
+const april: Gathering = { ...march, id: 2, title: 'Concert in April', start: { date: '2027-04-30' }, end: { date: '2027-05-02' } }
+const autumn: Gathering = { ...march, id: 3, title: 'Autumn camp', start: { date: '2026-10-01' }, end: { date: '2026-10-04' }, begun: true, ended: true }
+const spring2026: Gathering = { ...march, id: 11, title: 'Spring concert', start: { date: '2026-04-18' }, end: { date: '2026-04-19' }, begun: true, ended: true }
+const newYear: Gathering = { ...march, id: 12, title: 'New Year retreat', start: { date: '2025-12-30' }, end: { date: '2026-01-02' }, begun: true, ended: true }
+const summer2025: Gathering = { ...march, id: 13, title: 'Summer tour', start: { date: '2025-07-04' }, end: { date: '2025-07-06' }, cancelled: true, begun: true, ended: true }
+const autumn2024: Gathering = { ...march, id: 14, title: 'Autumn camp 2024', start: { date: '2024-10-03' }, end: { date: '2024-10-06' }, begun: true, ended: true }
 const pastYears = [spring2026, newYear, summer2025, autumn2024]
 const pastWithoutCurrentYear = [newYear, summer2025, autumn2024]
 const emptyOverview = { rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }
@@ -377,7 +377,7 @@ describe('gathering form', () => {
     await screen.findByRole('link', { name: 'Rehearsal weekend' })
     server.use(
       http.post('*/api/gatherings', () =>
-        HttpResponse.json({ errors: [{ field: 'firstDay', code: 'firstDayInPast' }] }, { status: 422 }),
+        HttpResponse.json({ errors: [{ field: 'start', code: 'firstDayInPast' }] }, { status: 422 }),
       ),
     )
     await pickDay('First day', '18')
@@ -614,7 +614,7 @@ describe('gathering form', () => {
 
   it('shows the first day, the length and the last day of 14 days', async () => {
     signedIn()
-    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-12', lastDay: '2027-03-25' }))
+    server.use(getGetGatheringMockHandler({ ...march, start: { date: '2027-03-12' }, end: { date: '2027-03-25' } }))
     renderApp('/gatherings/1/edit')
     const strip = await screen.findByRole('img')
     expect(strip.querySelector('[data-slot="length"]')?.textContent).toBe('14 days')
@@ -796,7 +796,7 @@ describe('gathering form', () => {
     signedIn()
     server.use(
       http.post('*/api/gatherings', () =>
-        HttpResponse.json({ errors: [{ field: 'firstDay', code: 'firstDayInPast' }] }, { status: 422 }),
+        HttpResponse.json({ errors: [{ field: 'start', code: 'firstDayInPast' }] }, { status: 422 }),
       ),
     )
     const { container } = renderApp('/gatherings/new')
@@ -855,7 +855,7 @@ describe('gathering form', () => {
   it('begins the limits of a native last day to answer at a stored day in the past', async () => {
     emulateCoarsePointer()
     signedIn()
-    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-20', lastDay: '2027-03-21', responseDeadlineDays: 14, lastDayToAnswer: '2027-03-06' }))
+    server.use(getGetGatheringMockHandler({ ...march, start: { date: '2027-03-20' }, end: { date: '2027-03-21' }, responseDeadlineDays: 14, lastDayToAnswer: '2027-03-06' }))
     renderApp('/gatherings/1/edit')
     const day = await screen.findByLabelText<HTMLInputElement>('Last day to answer')
     expect([day.value, day.min, day.max]).toEqual(['2027-03-06', '2027-03-06', '2027-03-19'])
@@ -894,7 +894,7 @@ describe('gathering form', () => {
   it('refuses a changed first day in the past but saves the stored one of a running gathering', async () => {
     emulateCoarsePointer()
     signedIn()
-    const running = { ...march, firstDay: '2027-03-08', lastDay: '2027-03-12' }
+    const running = { ...march, start: { date: '2027-03-08' }, end: { date: '2027-03-12' } }
     const sent: GatheringInput[] = []
     server.use(
       http.put('*/api/gatherings/1', async ({ request }) => {
@@ -917,7 +917,7 @@ describe('gathering form', () => {
     fireEvent.change(firstDay, { target: { value: '2027-03-08' } })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0]).toMatchObject({ firstDay: '2027-03-08', lastDay: '2027-03-12' })
+    expect(sent[0]).toMatchObject({ start: { date: '2027-03-08' }, end: { date: '2027-03-12' } })
   })
 
   it('keeps the last day when a native first day is cleared', async () => {
@@ -939,7 +939,7 @@ describe('gathering form', () => {
     vi.setSystemTime(new Date(2027, 1, 1, 12))
     emulateCoarsePointer()
     signedIn()
-    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-14', lastDay: '2027-03-16' }))
+    server.use(getGetGatheringMockHandler({ ...march, start: { date: '2027-03-14' }, end: { date: '2027-03-16' } }))
     renderApp('/gatherings/1/edit')
     const firstDay = await screen.findByLabelText('First day')
     for (const value of ['', '2027-02-14', '2027-02-01', '2027-02-10']) fireEvent.change(firstDay, { target: { value } })
@@ -1019,7 +1019,7 @@ describe('gathering form', () => {
 
   it('keeps the stored past first day of a running gathering', async () => {
     signedIn()
-    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-08', lastDay: '2027-03-12' }))
+    server.use(getGetGatheringMockHandler({ ...march, start: { date: '2027-03-08' }, end: { date: '2027-03-12' } }))
     const { container } = renderApp('/gatherings/1/edit')
     const firstDay = await screen.findByLabelText('First day')
     expect(await violations(container)).toEqual([])
@@ -1062,7 +1062,7 @@ describe('gathering form', () => {
     vi.setSystemTime(new Date(2027, 1, 20, 12))
     signedIn()
     let sent: { responseDeadlineDays?: number | null } = {}
-    const fourteenth = { ...march, firstDay: '2027-03-14', lastDay: '2027-03-14' }
+    const fourteenth = { ...march, start: { date: '2027-03-14' }, end: { date: '2027-03-14' } }
     server.use(
       http.put('*/api/gatherings/1', async ({ request }) => {
         sent = (await request.json()) as typeof sent
@@ -1312,8 +1312,8 @@ describe('rows of the gathering list', () => {
   })
 
   it('names a span in words and shows one day as it reads', async () => {
-    const day = { ...march, id: 5, title: 'Summer party', firstDay: '2027-06-19', lastDay: '2027-06-19' }
-    const across = { ...march, id: 6, title: 'Advent trip', firstDay: '2027-11-29', lastDay: '2027-12-01' }
+    const day = { ...march, id: 5, title: 'Summer party', start: { date: '2027-06-19' }, end: { date: '2027-06-19' } }
+    const across = { ...march, id: 6, title: 'Advent trip', start: { date: '2027-11-29' }, end: { date: '2027-12-01' } }
     const { row: found } = await rowOf([listed(day), listed(across)], [], day.title)
     expect(within(found).queryByRole('img')).toBeNull()
     expect(within(found).getByText('Jun').textContent).toBe('Jun19')
@@ -1466,9 +1466,9 @@ describe('gathering list by project', () => {
   })
 
   it('shows the gatherings of a group by first day, past, cancelled and upcoming together', async () => {
-    const ended: Gathering = { ...autumn, id: 21, title: 'Ended', firstDay: '2027-03-01', lastDay: '2027-03-02', projectIds: [7] }
-    const cancelled: Gathering = { ...march, id: 22, title: 'Cancelled one', firstDay: '2027-03-20', lastDay: '2027-03-20', cancelled: true, projectIds: [7] }
-    const later: Gathering = { ...march, id: 23, title: 'Later', firstDay: '2027-04-10', lastDay: '2027-04-10', projectIds: [7] }
+    const ended: Gathering = { ...autumn, id: 21, title: 'Ended', start: { date: '2027-03-01' }, end: { date: '2027-03-02' }, projectIds: [7] }
+    const cancelled: Gathering = { ...march, id: 22, title: 'Cancelled one', start: { date: '2027-03-20' }, end: { date: '2027-03-20' }, cancelled: true, projectIds: [7] }
+    const later: Gathering = { ...march, id: 23, title: 'Later', start: { date: '2027-04-10' }, end: { date: '2027-04-10' }, projectIds: [7] }
     byProject([later, cancelled], [ended], [oratorio])
     renderApp('/gatherings')
     const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
@@ -1528,7 +1528,7 @@ describe('gathering list by project', () => {
   })
 
   it('shows the span next to the name in the head of a group', async () => {
-    byProject([{ ...march, firstDay: '2026-12-04', lastDay: '2026-12-20', projectIds: [7] }], [], [{ ...oratorio, firstDay: '2026-12-04', lastDay: '2026-12-20' }])
+    byProject([{ ...march, start: { date: '2026-12-04' }, end: { date: '2026-12-20' }, projectIds: [7] }], [], [{ ...oratorio, firstDay: '2026-12-04', lastDay: '2026-12-20' }])
     renderApp('/gatherings')
     const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
     const head = within(current).getByRole('heading', { level: 3 })
@@ -1600,7 +1600,7 @@ describe('gathering list by project', () => {
       const year = 2026 - (index % 8)
       return pastProject(index + 1, `Project ${index + 1}`, `${year}-06-01`, `${year}-06-02`)
     }).toSorted((a, b) => b.lastDay!.localeCompare(a.lastDay!))
-    const loose = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019].map((year) => changed(autumn, { id: year, title: `Loose ${year}`, firstDay: `${year}-03-01`, lastDay: `${year}-03-01` }))
+    const loose = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019].map((year) => changed(autumn, { id: year, title: `Loose ${year}`, start: { date: `${year}-03-01` }, end: { date: `${year}-03-01` } }))
     byProject([], loose, projects)
     renderApp('/gatherings')
     await screen.findByRole('heading', { level: 2, name: 'Past projects' })

@@ -9,7 +9,9 @@ use roster_application::{
     MailAddress, PersonName, Refusal, holds_character_refused_in_mail_address,
 };
 use sqlx::postgres::PgConnectOptions;
-use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
+use time::{Date, OffsetDateTime, PrimitiveDateTime};
+
+use crate::time_zones::{time_zone_named, wall_clock_of};
 
 const DEFAULT_LISTEN_ADDRESS: &str = "127.0.0.1:8080";
 const DEFAULT_SMTP_PORT: &str = "587";
@@ -24,6 +26,7 @@ const MAIL_CONFINE: &str = "ADNT_MAIL_CONFINE";
 const MAIL_CONFINE_TO: &str = "ADNT_MAIL_CONFINE_TO";
 const ENSEMBLE_NAME: &str = "ADNT_ENSEMBLE_NAME";
 const DATABASE_URL: &str = "database.url";
+const TIME_ZONE: &str = "localization.time-zone";
 const PREFIX: &str = "ADNT_";
 pub const CONFIG_FILE: &str = "ADNT_CONFIG_FILE";
 const PASSWORD_SET: &str = "set";
@@ -146,10 +149,10 @@ impl GivenSettings {
                 .zip(ORIGINS_OF_THE_OPERATOR)
                 .find_map(|(source, origin)| Some((value_in(source, &variable)?, origin)));
             if let Some((value, origin)) = first {
-                let value = if key == DATABASE_URL {
-                    without_password(&value)
-                } else {
-                    value
+                let value = match key.as_str() {
+                    DATABASE_URL => without_password(&value),
+                    TIME_ZONE => name_in_the_database(value),
+                    _ => value,
                 };
                 let value = Some(value);
                 given.insert(key, Applying { value, origin });
@@ -486,7 +489,7 @@ impl PublicUrl {
     }
 }
 
-/// The time zone in which the instance shows wall-clock times and compares them with the present.
+/// The time zone of the instance, which decides the present day and is the default of a gathering with times.
 #[derive(Clone, Debug)]
 pub struct InstanceTimeZone {
     zone: jiff::tz::TimeZone,
@@ -494,7 +497,13 @@ pub struct InstanceTimeZone {
 
 impl InstanceTimeZone {
     pub fn parse(name: &str) -> Option<Self> {
-        jiff::tz::TimeZone::get(name).ok().map(|zone| Self { zone })
+        time_zone_named(name).map(|zone| Self { zone })
+    }
+
+    pub fn name(&self) -> &str {
+        self.zone
+            .iana_name()
+            .expect("a zone found by its name has one")
     }
 
     pub fn today(&self) -> Date {
@@ -507,23 +516,7 @@ impl InstanceTimeZone {
             i32::try_from(instant.nanosecond()).expect("nanoseconds fit into i32"),
         )
         .expect("every instant of time lies within the range of jiff");
-        let civil = self.zone.to_datetime(timestamp);
-        let month = Month::try_from(u8::try_from(civil.month()).expect("month is positive"))
-            .expect("jiff yields valid months");
-        let date = Date::from_calendar_date(
-            i32::from(civil.year()),
-            month,
-            u8::try_from(civil.day()).expect("day is positive"),
-        )
-        .expect("jiff yields valid dates");
-        let time = Time::from_hms_nano(
-            u8::try_from(civil.hour()).expect("hour is positive"),
-            u8::try_from(civil.minute()).expect("minute is positive"),
-            u8::try_from(civil.second()).expect("second is positive"),
-            u32::try_from(civil.subsec_nanosecond()).expect("nanoseconds are positive"),
-        )
-        .expect("jiff yields valid times");
-        PrimitiveDateTime::new(date, time)
+        wall_clock_of(self.zone.to_datetime(timestamp))
     }
 }
 
@@ -1198,11 +1191,15 @@ fn load_mail_confinement(problems: &mut Vec<Problem>, variable: Source) -> MailC
     }
 }
 
+fn name_in_the_database(time_zone: String) -> String {
+    InstanceTimeZone::parse(&time_zone).map_or(time_zone, |zone| zone.name().to_owned())
+}
+
 fn load_time_zone(problems: &mut Vec<Problem>, variable: Source) -> Option<InstanceTimeZone> {
     parse(
         problems,
         "ADNT_LOCALIZATION_TIME_ZONE",
-        "an IANA time zone such as Europe/Berlin",
+        "an IANA time zone in the form Area/City, such as Europe/Berlin, or UTC",
         variable("ADNT_LOCALIZATION_TIME_ZONE").as_deref(),
         InstanceTimeZone::parse,
     )
@@ -2126,10 +2123,31 @@ mod tests {
                 },
                 Problem::Malformed {
                     setting: "ADNT_LOCALIZATION_TIME_ZONE",
-                    expected: "an IANA time zone such as Europe/Berlin"
+                    expected: "an IANA time zone in the form Area/City, such as Europe/Berlin, or UTC"
                 },
             ]
         );
+    }
+
+    #[test]
+    fn a_time_zone_that_no_gathering_can_have_is_refused() {
+        for name in ["Etc/Unknown", "Etc/GMT-1", "CET"] {
+            assert!(InstanceTimeZone::parse(name).is_none(), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_time_zone_is_shown_as_the_database_spells_it() {
+        for (given, shown) in [
+            ("europe/berlin", "Europe/Berlin"),
+            ("Europe/Wernigerode", "Europe/Wernigerode"),
+        ] {
+            let settings = GivenSettings::from_sources(&[&|name| {
+                (name == "ADNT_LOCALIZATION_TIME_ZONE").then(|| given.to_owned())
+            }]);
+            let applying = settings.applying(TIME_ZONE, &StoredSettings::new(vec![]));
+            assert_eq!(applying.value.as_deref(), Some(shown));
+        }
     }
 
     #[test]

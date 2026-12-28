@@ -3,8 +3,9 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use planning_application::{
-    GatheringDescription, GatheringId, GatheringProposal, GatheringRefusal, GatheringView, Places,
-    PlacesRefusal, ProjectId, Refusal, SaveRefusal, Title,
+    Days, Edge, GatheringDescription, GatheringId, GatheringProposal, GatheringRefusal,
+    GatheringView, Places, PlacesRefusal, PlannedTime, PlannedTimes, ProjectId, Refusal,
+    SaveRefusal, Title,
 };
 use serde::{Deserialize, Serialize};
 use time::Date;
@@ -12,8 +13,9 @@ use use_case::Failure;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use web::{ErrorCode, FieldError, Wired, action, field_error, invalid};
+use web::{DayOrTime, ErrorCode, FieldError, Wired, action, field_error, invalid};
 
+use crate::day_or_time::DayOrTimeInput;
 use crate::wiring::failed;
 use crate::{Organizer, Tables, Wiring};
 
@@ -38,12 +40,10 @@ pub struct Gathering {
     /// The places in the order the organizer entered them.
     pub places: Vec<String>,
     pub description: Option<String>,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
+    /// The first day, with the start time for a gathering that has times.
+    pub start: DayOrTime,
+    /// The last day itself, with the end time for a gathering that has times.
+    pub end: DayOrTime,
     /// Days from the last day to answer to the first day, or null without a deadline.
     pub response_deadline_days: Option<i32>,
     /// The first day minus the deadline, or null without a deadline.
@@ -63,10 +63,24 @@ pub struct Gathering {
     pub projects: Vec<GatheringProject>,
 }
 
+fn edges(days: &Days, times: Option<PlannedTimes>) -> (DayOrTime, DayOrTime) {
+    let Some(times) = times else {
+        return (DayOrTime::day(days.first()), DayOrTime::day(days.last()));
+    };
+    let edge = |day: Date, planned: PlannedTime| {
+        DayOrTime::time(day, planned.time.time, planned.offset, planned.time.zone)
+    };
+    (
+        edge(days.first(), times.start),
+        edge(days.last(), times.end),
+    )
+}
+
 impl From<GatheringView> for Gathering {
     fn from(view: GatheringView) -> Self {
         let cancelled = view.record.is_cancelled();
         let details = view.record.details;
+        let (start, end) = edges(&details.days, view.times);
         let mut project_ids: Vec<i64> = view
             .record
             .projects
@@ -81,8 +95,8 @@ impl From<GatheringView> for Gathering {
             description: details
                 .description
                 .map(|description| description.as_str().to_owned()),
-            first_day: details.days.first(),
-            last_day: details.days.last(),
+            start,
+            end,
             response_deadline_days: details.deadline.map(|deadline| deadline.days()),
             last_day_to_answer: view.last_day_to_answer,
             deadline_passed: view.deadline_passed,
@@ -113,12 +127,10 @@ pub struct GatheringInput {
     #[serde(default)]
     #[schema(schema_with = web::optional_lines::<{ GatheringDescription::MAX_LENGTH }>)]
     pub description: Option<String>,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
+    /// The first day, with the start time for a gathering that has times.
+    pub start: DayOrTimeInput,
+    /// The last day itself, with the end time for a gathering that has times.
+    pub end: DayOrTimeInput,
     /// Days from the last day to answer to the first day. Null or absent means no deadline.
     #[serde(default)]
     #[schema(minimum = 1)]
@@ -131,18 +143,31 @@ pub struct GatheringInput {
     pub join_confirmation: Option<String>,
 }
 
-impl From<GatheringInput> for GatheringProposal {
-    fn from(input: GatheringInput) -> Self {
-        Self {
-            title: input.title,
-            places: input.places,
-            description: input.description,
-            first_day: input.first_day,
-            last_day: input.last_day,
-            response_deadline_days: input.response_deadline_days,
-            projects: input.project_ids.into_iter().map(ProjectId).collect(),
-            join_confirmation: input.join_confirmation,
-        }
+impl GatheringInput {
+    fn proposal(self) -> Result<GatheringProposal, Vec<FieldError>> {
+        let (start, end) = match (self.start.read(), self.end.read()) {
+            (Ok(start), Ok(end)) => (start, end),
+            (start, end) => {
+                let refused =
+                    |field, code: Option<ErrorCode>| code.map(|code| field_error(field, code));
+                return Err(refused("start", start.err())
+                    .into_iter()
+                    .chain(refused("end", end.err()))
+                    .collect());
+            }
+        };
+        Ok(GatheringProposal {
+            title: self.title,
+            places: self.places,
+            description: self.description,
+            first_day: start.day,
+            last_day: end.day,
+            start: start.time,
+            end: end.time,
+            response_deadline_days: self.response_deadline_days,
+            projects: self.project_ids.into_iter().map(ProjectId).collect(),
+            join_confirmation: self.join_confirmation,
+        })
     }
 }
 
@@ -172,16 +197,31 @@ fn code_of_places(refusal: PlacesRefusal) -> ErrorCode {
     }
 }
 
+fn field_of(edge: Edge) -> &'static str {
+    match edge {
+        Edge::Start => "start",
+        Edge::End => "end",
+    }
+}
+
 fn error_of(refusal: GatheringRefusal) -> FieldError {
     match refusal {
         GatheringRefusal::Title(refusal) => field_error("title", code_of(refusal)),
         GatheringRefusal::Places(refusal) => field_error("places", code_of_places(refusal)),
         GatheringRefusal::Description(refusal) => field_error("description", code_of(refusal)),
-        GatheringRefusal::FirstDayInPast => field_error("firstDay", ErrorCode::FirstDayInPast),
-        GatheringRefusal::LastDayBeforeFirstDay => {
-            field_error("lastDay", ErrorCode::BeforeFirstDay)
+        GatheringRefusal::FirstDayInPast => field_error("start", ErrorCode::FirstDayInPast),
+        GatheringRefusal::LastDayBeforeFirstDay => field_error("end", ErrorCode::BeforeFirstDay),
+        GatheringRefusal::LastDayWithoutFollowingDay => field_error("end", ErrorCode::Invalid),
+        GatheringRefusal::TimeRequired(edge) => {
+            field_error(field_of(edge), ErrorCode::TimeRequired)
         }
-        GatheringRefusal::LastDayWithoutFollowingDay => field_error("lastDay", ErrorCode::Invalid),
+        GatheringRefusal::UnknownTimeZone(edge) => {
+            field_error(field_of(edge), ErrorCode::UnknownTimeZone)
+        }
+        GatheringRefusal::OffsetMismatch(edge) => {
+            field_error(field_of(edge), ErrorCode::OffsetMismatch)
+        }
+        GatheringRefusal::NotAfterStart => field_error("end", ErrorCode::NotAfterStart),
         GatheringRefusal::DeadlineShorterThanOneDay => {
             field_error("responseDeadlineDays", ErrorCode::Invalid)
         }
@@ -233,6 +273,10 @@ async fn create_gathering<S: Wiring>(
     Wired(state): Wired<S>,
     Json(input): Json<GatheringInput>,
 ) -> Response {
+    let proposal = match input.proposal() {
+        Ok(proposal) => proposal,
+        Err(errors) => return action("create a gathering", invalid(errors)),
+    };
     let clock = state.clock();
     let created = planning_application::create_gathering(
         &state.transactions(),
@@ -240,7 +284,7 @@ async fn create_gathering<S: Wiring>(
         &state.events(&clock),
         &clock,
         &organizer,
-        input.into(),
+        proposal,
     )
     .await;
     action(
@@ -299,6 +343,10 @@ async fn change_gathering<S: Wiring>(
     Path(id): Path<i64>,
     Json(input): Json<GatheringInput>,
 ) -> Response {
+    let proposal = match input.proposal() {
+        Ok(proposal) => proposal,
+        Err(errors) => return action("change a gathering", invalid(errors)),
+    };
     let clock = state.clock();
     let changed = planning_application::change_gathering(
         &state.transactions(),
@@ -307,7 +355,7 @@ async fn change_gathering<S: Wiring>(
         &clock,
         &organizer,
         GatheringId(id),
-        input.into(),
+        proposal,
     )
     .await;
     action(

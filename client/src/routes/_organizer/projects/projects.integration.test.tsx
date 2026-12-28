@@ -98,8 +98,8 @@ const rehearsal: Gathering = {
   title: 'Probe',
   places: ['Wernigerode'],
   description: null,
-  firstDay: '2026-12-05',
-  lastDay: '2026-12-05',
+  start: { date: '2026-12-05' },
+  end: { date: '2026-12-05' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -112,7 +112,7 @@ const rehearsal: Gathering = {
 function entry(day: number, changes: Partial<Gathering> = {}, otherProjects: string[] = []): ProjectGathering {
   const date = `2026-12-${String(day).padStart(2, '0')}`
   return {
-    gathering: { ...rehearsal, id: 100 + day, title: `Probe ${day}`, firstDay: date, lastDay: date, ...changes },
+    gathering: { ...rehearsal, id: 100 + day, title: `Probe ${day}`, start: { date: date }, end: { date: date }, ...changes },
     counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
     otherProjects,
   }

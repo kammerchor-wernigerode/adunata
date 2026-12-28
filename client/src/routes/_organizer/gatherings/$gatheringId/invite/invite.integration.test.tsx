@@ -47,8 +47,8 @@ const weekend: Gathering = {
   title: 'Rehearsal weekend',
   places: ['Drübeck Abbey'],
   description: null,
-  firstDay: '2027-03-12',
-  lastDay: '2027-03-14',
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-14' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -58,16 +58,16 @@ const weekend: Gathering = {
 }
 const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending, notified: pending })
 const monthsAgo = (months: number) => format(subMonths(new Date(), months), 'yyyy-MM-dd')
-const summer: Gathering = { ...weekend, id: 6, title: 'Summer concert', firstDay: '2027-07-03', lastDay: '2027-07-03' }
+const summer: Gathering = { ...weekend, id: 6, title: 'Summer concert', start: { date: '2027-07-03' }, end: { date: '2027-07-03' } }
 const gatherings: GatheringList = {
   upcoming: [
     { gathering: weekend, counts: counts(1) },
     { gathering: summer, counts: counts(2) },
-    { gathering: { ...weekend, id: 7, title: 'Empty rehearsal', firstDay: '2027-08-01', lastDay: '2027-08-01' }, counts: counts(0) },
+    { gathering: { ...weekend, id: 7, title: 'Empty rehearsal', start: { date: '2027-08-01' }, end: { date: '2027-08-01' } }, counts: counts(0) },
   ],
   past: [
-    { gathering: { ...weekend, id: 8, title: 'Spring concert', firstDay: monthsAgo(2), lastDay: monthsAgo(2), ended: true }, counts: counts(3) },
-    { gathering: { ...weekend, id: 9, title: 'Old concert', firstDay: monthsAgo(14), lastDay: monthsAgo(14), ended: true }, counts: counts(3) },
+    { gathering: { ...weekend, id: 8, title: 'Spring concert', start: { date: monthsAgo(2) }, end: { date: monthsAgo(2) }, ended: true }, counts: counts(3) },
+    { gathering: { ...weekend, id: 9, title: 'Old concert', start: { date: monthsAgo(14) }, end: { date: monthsAgo(14) }, ended: true }, counts: counts(3) },
   ],
   projects: [],
 }

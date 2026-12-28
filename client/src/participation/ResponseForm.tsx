@@ -1,7 +1,7 @@
 import { addDays } from 'date-fns'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AnswerBody, answerBodyBedCountMax, answerBodyBedCountMin, answerBodyCommentMax, answerBodyFreeSeatsMax, answerBodyFreeSeatsMin } from '@/api/generated/api.zod'
-import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues } from '@/api/generated/model'
+import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues, ZonedTime } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayLabels } from '@/components/DayLabels'
 import { PresenceBar } from '@/participation/PresenceBar'
@@ -14,8 +14,9 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import { dayCount, formatDay, formatPeriod, wallClock } from '@/l10n/dates'
+import { dayCount, formatDay, formatPeriod, formatTimes, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
+import { clockOf } from '@/lib/dayOrTime'
 import { trimmed } from '@/lib/invisibleCharacter'
 import { refusalsOf } from '@/lib/schemaCheck'
 import { orFallback } from '@/lib/succeeded'
@@ -60,8 +61,22 @@ function carChoice(car: ResponseValues['car']): Car | '' {
   return carChoices.find((choice) => carAnswers[choice] === car) ?? ''
 }
 
-/** The moments a period starts from before the person states one: the evening of the first day to the afternoon of the last, or the day itself for a gathering of one day. */
-function defaultMoments(firstDay: string, lastDay: string, oneDay: boolean): Record<End, Moment> {
+type Times = { start: ZonedTime; end: ZonedTime; instanceTimeZone?: string; timeZonePending?: boolean }
+
+function proposedClocks(start: string, end: string): Record<End, string> {
+  const [startHour = '', startMinute = ''] = start.split(':')
+  const [endHour = '', endMinute = ''] = end.split(':')
+  const arrival = `${startHour}:${startMinute < '30' ? '00' : '30'}`
+  if (endMinute === '00') return { arrival, departure: end }
+  if (endMinute <= '30' || endHour === '23') return { arrival, departure: `${endHour}:30` }
+  return { arrival, departure: `${String(Number(endHour) + 1).padStart(2, '0')}:00` }
+}
+
+function defaultMoments(firstDay: string, lastDay: string, oneDay: boolean, times?: Times): Record<End, Moment> {
+  const proposed = times && proposedClocks(clockOf(times.start), clockOf(times.end))
+  if (proposed && `${firstDay}T${proposed.arrival}` < `${lastDay}T${proposed.departure}`) {
+    return { arrival: { day: firstDay, time: proposed.arrival }, departure: { day: lastDay, time: proposed.departure } }
+  }
   return {
     arrival: { day: firstDay, time: oneDay ? '10:00' : '18:00' },
     departure: { day: lastDay, time: oneDay ? '18:00' : '15:00' },
@@ -133,6 +148,7 @@ export function ResponseForm({
   changeable,
   firstDay,
   lastDay,
+  times,
   initial,
   saveNotice,
   declineOnly = false,
@@ -149,6 +165,7 @@ export function ResponseForm({
   changeable?: string
   firstDay: string
   lastDay: string
+  times?: Times
   initial: ResponseValues | null | undefined
   saveNotice?: string
   declineOnly?: boolean
@@ -164,11 +181,15 @@ export function ResponseForm({
   const { locale } = useLocale()
   const days = dayCount(firstDay, lastDay)
   const oneDay = days === 1
-  const fallback = defaultMoments(firstDay, lastDay, oneDay)
+  const fallback = defaultMoments(firstDay, lastDay, oneDay, times)
   const [status, setStatus] = useState<Status | ''>(declineOnly ? '' : (initial?.status ?? ''))
   const [stored] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
   const [entered, setEntered] = useState(stored)
   const [chosenPartial, setChosenPartial] = useState<boolean>()
+  const wholeDetail = () => {
+    if (!times) return wholeSpan(firstDay, lastDay, days, locale, translate)
+    return times.timeZonePending ? undefined : formatTimes(times, 'compact', times.instanceTimeZone, translate)
+  }
   const current = (end: End): Moment | null => {
     const value = entered[end]
     const leftOut = oneDay && value === stored[end] && value?.day !== firstDay
@@ -498,7 +519,7 @@ export function ResponseForm({
               onValueChange={choosePartial}
               className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
             >
-              <RadioGroupChoice value="whole" detail={wholeSpan(firstDay, lastDay, days, locale, translate)}>
+              <RadioGroupChoice value="whole" detail={wholeDetail()}>
                 {translate('response-when-whole')}
               </RadioGroupChoice>
               <RadioGroupChoice value="partial" detail={translate(oneDay ? 'response-when-partial-one-day-hint' : 'response-when-partial-hint')}>

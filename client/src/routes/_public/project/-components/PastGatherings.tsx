@@ -1,18 +1,17 @@
 import { ChevronDownIcon } from 'lucide-react'
 import type { ProjectPageGathering } from '@/api/generated/model'
+import { GatheringSpan } from '@/components/GatheringSpan'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { foldTriggerClasses } from '@/components/foldTrigger'
-import { formatSpan } from '@/l10n/dates'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { useTranslate } from '@/l10n/translate'
 import { ownAnswer } from '@/participation/ownAnswer'
 import { cn } from '@/lib/utils'
 
 /** The past gatherings of a project behind a trigger that starts closed, each with its days and the own answer and without a form. */
-export function PastGatherings({ gatherings }: { gatherings: ProjectPageGathering[] }) {
+export function PastGatherings({ gatherings, instanceTimeZone }: { gatherings: ProjectPageGathering[]; instanceTimeZone: string }) {
   const translate = useTranslate()
-  const { locale } = useLocale()
   return (
     <Collapsible asChild>
       <Section padded={false} className="overflow-hidden">
@@ -30,7 +29,7 @@ export function PastGatherings({ gatherings }: { gatherings: ProjectPageGatherin
               <li key={gathering.id} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-b border-border px-4 py-2.5 last:border-b-0">
                 <span className="min-w-0 flex-[1_1_12rem]">
                   <span className="block font-medium wrap-anywhere">{gathering.title}</span>
-                  <span className="block text-sm text-muted-foreground">{formatSpan(gathering.firstDay, gathering.lastDay, locale)}</span>
+                  <GatheringSpan gathering={gathering} instanceTimeZone={instanceTimeZone} className="block text-sm text-muted-foreground" />
                 </span>
                 <span className="text-sm">
                   {gathering.response ? translate('response-yours', { answer: ownAnswer(translate, gathering.response) }) : translate('project-link-no-response')}

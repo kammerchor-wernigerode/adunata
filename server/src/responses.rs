@@ -1556,7 +1556,7 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
-        let shorter = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "firstDay": api::testing::day(11).to_string(), "lastDay": api::testing::day(12).to_string() });
+        let shorter = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "start": { "date": api::testing::day(11).to_string() }, "end": { "date": api::testing::day(12).to_string() } });
         let (status, _) = send(
             api::testing::state(pool.clone()),
             &cookie,
@@ -2163,16 +2163,17 @@ mod integration {
             .await
             .unwrap();
         let (_, page) = open(&pool, Some(&secret)).await;
+        assert_eq!(page["instanceTimeZone"], "Europe/Berlin");
         let gathering = page["gathering"].as_object().unwrap();
         assert_eq!(
             gathering.keys().collect::<Vec<_>>(),
             [
                 "description",
-                "firstDay",
-                "lastDay",
+                "end",
                 "lastDayToAnswer",
                 "places",
                 "projectNames",
+                "start",
                 "title"
             ]
         );
@@ -2301,7 +2302,7 @@ mod integration {
             .unwrap()
             .to_owned();
         let (cookie, id) = organizer_and_gathering(&pool).await;
-        let change = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "firstDay": api::testing::day(10).to_string(), "lastDay": api::testing::day(13).to_string() });
+        let change = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "start": { "date": api::testing::day(10).to_string() }, "end": { "date": api::testing::day(13).to_string() } });
         for _ in 0..2 {
             let (status, _) = send(
                 api::testing::state(pool.clone()),

@@ -13,8 +13,8 @@ const gathering = {
   id: 5,
   title: 'Rehearsal weekend',
   places: ['Drübeck Abbey'],
-  firstDay: '2027-03-12',
-  lastDay: '2027-03-14',
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-14' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -198,7 +198,7 @@ test.describe('download of the overview from the server', () => {
       page.request.post('/api/members', { data: { firstName, lastName: 'Download', mail: `${firstName.toLowerCase()}-download@example.org`, language: 'en' } }),
     )
     const { id } = await created<{ id: number }>(
-      page.request.post('/api/gatherings', { data: { title, places: ['Wernigerode'], firstDay: day, lastDay: day, projectIds: [] } }),
+      page.request.post('/api/gatherings', { data: { title, places: ['Wernigerode'], start: { date: day }, end: { date: day }, projectIds: [] } }),
     )
     expect((await page.request.post(`/api/gatherings/${id}/invitations`, { data: { memberIds: [member.id] } })).ok()).toBe(true)
     await page.goto(`/gatherings/${id}`)

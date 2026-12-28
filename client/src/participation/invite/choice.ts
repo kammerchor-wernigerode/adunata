@@ -1,12 +1,15 @@
 import { subMonths } from 'date-fns'
 import type { Gathering, GatheringList, Member, Section } from '@/api/generated/model'
 import { invitationCount } from '@/participation/invitationCount'
+import { formatTimes } from '@/l10n/dates'
+import type { Translate } from '@/l10n/translate'
+import { dayOf, hasTimes } from '@/lib/dayOrTime'
 
-/** The span of a gathering without weekdays, such as "July 3 – 5, 2027". */
-export function shortSpan(gathering: Gathering, locale: string): string {
+export function shortSpan(gathering: Gathering, instanceTimeZone: string | undefined, locale: string, translate: Translate): string {
+  if (hasTimes(gathering)) return formatTimes(gathering, 'short', instanceTimeZone, translate)
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(
-    new Date(`${gathering.firstDay}T00:00`),
-    new Date(`${gathering.lastDay}T00:00`),
+    new Date(`${dayOf(gathering.start)}T00:00`),
+    new Date(`${dayOf(gathering.end)}T00:00`),
   )
 }
 
@@ -15,7 +18,7 @@ export type GatheringOption = { gathering: Gathering; count: number }
 /** The gatherings whose invitees can be applied: upcoming ones by first day, then those of the last twelve months newest first, each with at least one invitation and never the own one, if any. */
 export function gatheringOptions(list: GatheringList, own?: number, today = new Date()): GatheringOption[] {
   const yearAgo = subMonths(today, 12)
-  const recent = list.past.filter((listed) => new Date(`${listed.gathering.lastDay}T00:00`) >= yearAgo)
+  const recent = list.past.filter((listed) => new Date(`${dayOf(listed.gathering.end)}T00:00`) >= yearAgo)
   return [...list.upcoming, ...recent]
     .map((listed) => ({ gathering: listed.gathering, count: invitationCount(listed.counts) }))
     .filter((option) => option.count > 0 && option.gathering.id !== own)

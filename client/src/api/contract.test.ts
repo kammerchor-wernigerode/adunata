@@ -46,7 +46,7 @@ describe('generated contract', () => {
     expect(AnswerBody.safeParse({ ...valid, freeSeats: -1 }).success).toBe(false)
   })
 
-  const gathering = { title: 'Rehearsal', places: ['Wernigerode'], firstDay: '2027-03-12', lastDay: '2027-03-14' }
+  const gathering = { title: 'Rehearsal', places: ['Wernigerode'], start: { date: '2027-03-12' }, end: { date: '2027-03-14' } }
   const member = { firstName: 'Clara', lastName: 'Schumann', mail: 'clara@example.org', language: 'de' }
 
   it.each([

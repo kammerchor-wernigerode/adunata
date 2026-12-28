@@ -1,3 +1,4 @@
+use participation_application::PlannedTimes;
 use time::Date;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,12 +13,28 @@ impl From<&str> for TextValue {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimesForm {
+    Compact,
+    Short,
+    Full,
+}
+
 pub trait Texts: Clone + Sync {
     fn text(&self, language: &str, id: &str, values: &[(&str, TextValue)]) -> String;
 
     fn date_span(&self, language: &str, first_day: Date, last_day: Date) -> String;
 
     fn full_date(&self, language: &str, first_day: Date, last_day: Date) -> String;
+
+    fn times(
+        &self,
+        language: &str,
+        form: TimesForm,
+        days: (Date, Date),
+        times: &PlannedTimes,
+        instance_time_zone: &str,
+    ) -> String;
 
     fn short_weekday(&self, language: &str, day: Date) -> String;
 

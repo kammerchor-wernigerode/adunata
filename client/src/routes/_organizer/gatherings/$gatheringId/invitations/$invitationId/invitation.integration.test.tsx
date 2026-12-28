@@ -11,6 +11,7 @@ import {
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
+  getListMembersMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
   getReadSettingsMockHandler,
@@ -58,8 +59,8 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
       title: 'Rehearsal weekend',
       places: ['Drübeck Abbey'],
       description: null,
-      firstDay: '2027-03-12',
-      lastDay: '2027-03-14',
+      start: { date: '2027-03-12' },
+      end: { date: '2027-03-14' },
       cancelled: false,
       deadlinePassed: false,
       begun: false,
@@ -74,6 +75,9 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
       cancellationMails: 0,
       totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
     }),
+    getListInvitationsMockHandler([]),
+    getListSectionsMockHandler([]),
+    getListMembersMockHandler([]),
     getReadSettingsMockHandler(settingsWith('Asia/Kathmandu')),
   )
   return renderApp('/gatherings/5/invitations/40', locale)
@@ -116,6 +120,21 @@ describe('invitation page for organizers', () => {
     expect(await screen.findByText(/changed by the member/)).toBeTruthy()
   })
 
+  it('holds back the times until the time zone of the instance is known', async () => {
+    const settings = heldRequest('*/api/settings')
+    const kathmandu = 'Asia/Kathmandu'
+    invitationPage({ gathering: { start: { dateTime: '2027-03-12T18:00:00+05:45', timeZone: kathmandu }, end: { dateTime: '2027-03-14T15:00:00+05:45', timeZone: kathmandu } } })
+    server.use(settings.handler)
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Invitation of Sophie Graf' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Yes' }))
+    expect(screen.queryByText(/March 12/)).toBeNull()
+    expect(screen.queryByText(/Kathmandu time/)).toBeNull()
+    await settings.asked()
+    settings.answer(HttpResponse.json(settingsWith(kathmandu)))
+    await waitFor(() => expect(heading.nextElementSibling?.textContent.replaceAll(/\s/g, ' ')).toBe('Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00'))
+    expect(screen.queryByText(/Kathmandu time/)).toBeNull()
+  })
+
   it('keeps the last change when a later request for the settings fails', async () => {
     const { queryClient } = invitationPage({ row: declinedByMember })
     await screen.findByText(/changed by the member/)
@@ -123,6 +142,32 @@ describe('invitation page for organizers', () => {
     await act(() => queryClient.refetchQueries({ queryKey: getReadSettingsQueryKey() }))
     expect(queryClient.getQueryState(getReadSettingsQueryKey())?.status).toBe('error')
     expect(screen.getByText(/changed by the member/)).toBeTruthy()
+  })
+
+  it('keeps the last change of a page opened again while the settings answer with an error', async () => {
+    const { queryClient, router } = invitationPage({ row: declinedByMember })
+    await screen.findByText(/changed by the member/)
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    queryClient.setQueryData(getReadSettingsQueryKey(), queryClient.getQueryData(getReadSettingsQueryKey()), { updatedAt: 0 })
+    server.use(http.get('*/api/settings', () => new HttpResponse(null, { status: 500 })))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invitations/$invitationId', params: { gatheringId: '5', invitationId: '40' } }))
+    await screen.findByRole('radio', { name: 'No' })
+    await act(resultRendered)
+    expect(screen.getByText(/changed by the member/)).toBeTruthy()
+  })
+
+  it('asks for the settings again on a page opened again after an error', async () => {
+    const { queryClient, router } = invitationPage({ row: declinedByMember })
+    server.use(http.get('*/api/settings', () => new HttpResponse(null, { status: 500 })))
+    await screen.findByRole('radio', { name: 'No' })
+    await waitFor(() => expect(queryClient.getQueryData(getReadSettingsQueryKey())).toBeDefined())
+    expect(screen.queryByText(/changed by/)).toBeNull()
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    server.use(getReadSettingsMockHandler(settingsWith('Asia/Kathmandu')))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invitations/$invitationId', params: { gatheringId: '5', invitationId: '40' } }))
+    expect(await screen.findByText(/changed by the member/)).toBeTruthy()
   })
 
   it.each([
@@ -139,7 +184,7 @@ describe('invitation page for organizers', () => {
     ['en', 'Invitation of Sophie Graf', 'Fri, March 12, 2027'],
     ['de', 'Einladung von Sophie Graf', 'Fr., 12. März 2027'],
   ] as const)('shows the day of a one-day gathering once in the language "%s"', async (locale, name, day) => {
-    invitationPage({ locale, gathering: { firstDay: '2027-03-12', lastDay: '2027-03-12' } })
+    invitationPage({ locale, gathering: { start: { date: '2027-03-12' }, end: { date: '2027-03-12' } } })
     const heading = await screen.findByRole('heading', { level: 1, name })
     expect(heading.nextElementSibling?.textContent.replaceAll(/\s/g, ' ')).toBe(day)
   })
@@ -339,8 +384,8 @@ describe('section "This gathering"', () => {
     title: 'Probe',
     places: ['Drübeck Abbey'],
     description: null,
-    firstDay: '2027-03-12',
-    lastDay: '2027-03-14',
+    start: { date: '2027-03-12' },
+    end: { date: '2027-03-14' },
     cancelled: false,
     deadlinePassed: false,
     begun: false,

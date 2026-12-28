@@ -11,7 +11,7 @@ test.use({ locale: 'en-US', storageState: session })
 async function invitedMember(page: Page, mail: string) {
   const member = await created<{ id: number }>(page.request.post('/api/members', { data: { firstName: 'Fanny', lastName: 'Hensel', mail, language: 'en' } }))
   const gathering = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Moved mailbox', places: ['Wernigerode'], firstDay: isoDay(30), lastDay: isoDay(30), projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Moved mailbox', places: ['Wernigerode'], start: { date: isoDay(30) }, end: { date: isoDay(30) }, projectIds: [] } }),
   )
   await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
   return member.id

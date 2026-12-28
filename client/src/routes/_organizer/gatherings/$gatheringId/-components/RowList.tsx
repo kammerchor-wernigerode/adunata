@@ -1,6 +1,7 @@
 import type { Gathering, OverviewRow, Section as EnsembleSection } from '@/api/generated/model'
 import { DayLabels } from '@/components/DayLabels'
 import { ListSection } from '@/components/ListSection'
+import { dayOf } from '@/lib/dayOrTime'
 import { InvitationRow, rowColumns, sectionedRowColumns } from './InvitationRow'
 
 function comes(row: OverviewRow): boolean {
@@ -18,7 +19,7 @@ export function RowList({ gathering, rows, sections }: { gathering: Gathering; r
             <span className="hidden @columns/list:block" />
             {sectioned && <span className="hidden @columns/list:block" />}
             <span className="hidden @columns/list:block" />
-            <DayLabels firstDay={gathering.firstDay} lastDay={gathering.lastDay} />
+            <DayLabels firstDay={dayOf(gathering.start)} lastDay={dayOf(gathering.end)} />
           </li>
         )}
         {rows.map((row) => (

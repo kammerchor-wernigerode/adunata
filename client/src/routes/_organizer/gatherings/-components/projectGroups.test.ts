@@ -8,8 +8,8 @@ const base: Gathering = {
   title: '',
   places: ['Wernigerode'],
   description: null,
-  firstDay: '2027-03-12',
-  lastDay: '2027-03-12',
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-12' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -19,16 +19,26 @@ const base: Gathering = {
 }
 
 function listed(id: number, firstDay: string, lastDay: string, projectIds: number[], ended = false): ListedGathering {
-  return { gathering: { ...base, id, title: `Gathering ${id}`, firstDay, lastDay, projectIds, ended }, counts }
+  return { gathering: { ...base, id, title: `Gathering ${id}`, start: { date: firstDay }, end: { date: lastDay }, projectIds, ended }, counts }
 }
 
 function project(id: number, name: string, past = false, lastDay: string | null = null): ListedProject {
   return { id, name, description: null, firstDay: lastDay, lastDay, gatheringCount: 0, past, activeLineUpCount: 0 }
 }
 
+const edge = (clock: string) => ({ dateTime: `2027-06-19T${clock}:00+02:00`, timeZone: 'Europe/Berlin' })
 const ids = (rows: ListedGathering[]) => rows.map((row) => row.gathering.id)
 
 describe('sections of the gathering list by project', () => {
+  it('orders gatherings of one day by their start time, those without a time first', () => {
+    const at = (id: number, time: string) => {
+      const entry = listed(id, '', '', [1])
+      return { ...entry, gathering: { ...entry.gathering, start: edge(time), end: edge('23:00') } }
+    }
+    const sections = projectSections({ upcoming: [at(1, '19:00'), at(2, '10:00'), listed(3, '2027-06-19', '2027-06-19', [1])], past: [], projects: [project(1, 'Passion')] }, 'en')
+    expect(sections.current.map((group) => ids(group.gatherings))).toEqual([[3, 2, 1]])
+  })
+
   it('lists every gathering of a current project by first day, past and upcoming together', () => {
     const sections = projectSections({
       upcoming: [listed(2, '2027-03-20', '2027-03-20', [1]), listed(3, '2027-04-10', '2027-04-10', [1])],

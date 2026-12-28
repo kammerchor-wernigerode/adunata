@@ -4,11 +4,11 @@ mod tests {
     use fluent_bundle::FluentArgs;
     use participation_adapters::calendar_with;
     use participation_application::{
-        Gathering, GatheringId, Mail, Member, MemberId, Phase, PlannedGathering, ProjectId,
-        ProjectMailKind as MailKind, Revision,
+        Gathering, GatheringId, Mail, Member, MemberId, Phase, PlannedGathering, PlannedTime,
+        PlannedTimes, ProjectId, ProjectMailKind as MailKind, Revision,
     };
-    use time::Date;
-    use time::macros::{date, datetime};
+    use time::macros::{date, datetime, time};
+    use time::{Date, UtcOffset};
 
     use crate::api;
     use crate::localization;
@@ -16,6 +16,7 @@ mod tests {
 
     fn gathering(id: i64, title: &str, place: &str, days: (Date, Date)) -> PlannedGathering {
         PlannedGathering {
+            times: None,
             gathering: Gathering {
                 id: GatheringId(id),
                 first_day: days.0,
@@ -104,6 +105,43 @@ mod tests {
             &api::testing::settings(),
             MailKind::First,
         )
+    }
+
+    #[test]
+    fn entry_names_the_times_and_the_span_of_the_project_stays_days() {
+        let mut gatherings = oratorio();
+        let planned = |time| PlannedTime {
+            time,
+            zone: "Europe/Berlin".to_owned(),
+            offset: UtcOffset::UTC,
+            rules: vec![],
+        };
+        gatherings[0].times = Some(PlannedTimes {
+            start: planned(time!(18:00)),
+            end: planned(time!(15:00)),
+        });
+        for (language, entry, whole_day, span) in [
+            (
+                "de",
+                "Freitag, 12. März, 18:00 bis Sonntag, 14. März 2027, 15:00",
+                "Freitag, 17. Dezember 2027",
+                "12. März – 17. Dezember 2027, 2 Treffen",
+            ),
+            (
+                "en",
+                "Friday, March 12, 18:00 to Sunday, March 14, 2027, 15:00",
+                "Friday, December 17, 2027",
+                "March 12 – December 17, 2027, 2 gatherings",
+            ),
+        ] {
+            let mail = mail_of(language, &gatherings);
+            let text = mail.text.replace('\u{a0}', " ");
+            let html = mail.html.replace('\u{a0}', " ");
+            for line in [entry, whole_day, span] {
+                assert!(text.contains(&format!("\n{line}\n")), "{text}");
+                assert!(html.contains(&format!(">{line}</p>")), "{html}");
+            }
+        }
     }
 
     #[test]
@@ -963,8 +1001,8 @@ pub mod testing {
                 "title": stored["title"],
                 "places": stored["places"],
                 "description": stored["description"],
-                "firstDay": stored["firstDay"],
-                "lastDay": stored["lastDay"],
+                "start": stored["start"],
+                "end": stored["end"],
                 "responseDeadlineDays": stored["responseDeadlineDays"],
                 "projectIds": projects,
             })
@@ -1230,6 +1268,7 @@ mod integration {
         assert_eq!(page.json["name"], "Weihnachtsoratorium");
         assert_eq!(page.json["firstName"], "Clara");
         assert_eq!(page.json["inLineUp"], false);
+        assert_eq!(page.json["instanceTimeZone"], "Europe/Berlin");
         assert_eq!(
             page.json["gatherings"][1]["otherProjects"],
             json!(["Passion"])
@@ -2780,7 +2819,7 @@ mod integration {
         assert_eq!(declines[0]["gatheringId"], json!(probe));
         assert_eq!(declines[0]["title"], json!("Stimmprobe"));
         assert_eq!(declines[0]["comment"], json!("Urlaub"));
-        assert!(declines[0]["firstDay"].is_string() && declines[0]["lastDay"].is_string());
+        assert!(declines[0]["start"]["date"].is_string() && declines[0]["end"]["date"].is_string());
     }
 
     #[tokio::test]

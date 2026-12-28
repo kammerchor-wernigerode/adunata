@@ -26,6 +26,8 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
+import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
+import { hasTimes } from '@/lib/dayOrTime'
 import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invite/choice'
 import { useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
@@ -70,6 +72,7 @@ function InvitePage() {
   const lists = [members, sections, invitations, gatherings]
   const loadFailed = lists.some(failedToLoad)
   const data = dataOf(gathering.data)
+  const { timeZone, pending: timeZonePending } = useInstanceTimeZone(data !== undefined && hasTimes(data))
   const memberList = loadFailed ? undefined : dataOf(members.data)
   const sectionList = loadFailed ? undefined : dataOf(sections.data)
   const currentInvitationList = loadFailed ? undefined : dataOf(invitations.data)
@@ -155,7 +158,7 @@ function InvitePage() {
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && (
-          <p className="max-w-reading wrap-anywhere text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
+          <p className="max-w-reading wrap-anywhere text-muted-foreground">{!timeZonePending && translate('invite-gathering', { title: data.title, span: shortSpan(data, timeZone, locale, translate) })}</p>
         )}
       </div>
       <NarrowColumn>

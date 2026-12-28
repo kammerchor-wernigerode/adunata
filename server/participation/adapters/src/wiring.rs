@@ -22,6 +22,8 @@ pub trait Wiring: OrganizerCheck + Clone + 'static {
     fn instance(&self) -> Self::Instance;
 
     fn texts(&self) -> Self::Texts;
+
+    fn time_zone(&self) -> String;
 }
 
 pub fn failed(failure: Failure) -> Response {

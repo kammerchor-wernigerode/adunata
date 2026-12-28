@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Gathering, Member } from '@/api/generated/model'
 import { applyPreselection, gatheringOptions, namesPerSection } from './choice'
 
-const gathering: Gathering = { id: 1, title: 'A', places: [], description: null, firstDay: '2027-03-01', lastDay: '2027-03-01', cancelled: false, deadlinePassed: false, begun: false, ended: false, projectIds: [], projects: [] }
+const gathering: Gathering = { id: 1, title: 'A', places: [], description: null, start: { date: '2027-03-01' }, end: { date: '2027-03-01' }, cancelled: false, deadlinePassed: false, begun: false, ended: false, projectIds: [], projects: [] }
 const counts = { accepted: 0, tentative: 0, declined: 0, pending: 2, notified: 2 }
 const none = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
 const member: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'a@example.org', language: 'en', active: true }
@@ -17,8 +17,8 @@ describe('choice of members', () => {
           { gathering: { ...gathering, id: 9 }, counts },
         ],
         past: [
-          { gathering: { ...gathering, id: 4, lastDay: '2026-10-01', ended: true, cancelled: true }, counts },
-          { gathering: { ...gathering, id: 5, lastDay: '2025-10-01', ended: true }, counts },
+          { gathering: { ...gathering, id: 4, end: { date: '2026-10-01' }, ended: true, cancelled: true }, counts },
+          { gathering: { ...gathering, id: 5, end: { date: '2025-10-01' }, ended: true }, counts },
         ],
         projects: [],
       },

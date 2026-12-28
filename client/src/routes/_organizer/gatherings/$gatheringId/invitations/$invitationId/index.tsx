@@ -20,11 +20,13 @@ import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { formatDateTime, formatSpan } from '@/l10n/dates'
+import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { useSubmission } from '@/hooks/useSubmission'
 import { dataOf } from '@/lib/dataOf'
+import { useGatheringSpan } from '@/hooks/useGatheringTimes'
+import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
+import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
 const invitationStep: Step = {
@@ -40,7 +42,7 @@ const invitationStep: Step = {
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
   loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
-    void queryClient.prefetchQuery(getReadSettingsQueryOptions())
+    void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
     const overview = await queryClient.query(getOverviewQueryOptions(Number(gatheringId)))
     const rows = dataOf(overview)?.rows
     if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
@@ -56,17 +58,19 @@ function InvitationPage() {
   const { gatheringId, invitationId } = Route.useParams()
   const gathering = useGetGathering(Number(gatheringId))
   const overview = useOverview(Number(gatheringId))
-  const timeZone = useInstanceTimeZone()
   const [notice, setNotice] = useState('')
   const { pending, failed, submit } = useSubmission()
   const resendId = useId()
   const revokeId = useId()
   const gatheringData = dataOf(gathering.data)
   const overviewData = dataOf(overview.data)
+  const span = useGatheringSpan(gatheringData)
+  const { timeZone, pending: timeZonePending } = useInstanceTimeZone()
   if (!gatheringData || !overviewData) return null
   const row = overviewData.rows.find((candidate) => String(candidate.invitationId) === invitationId)
   if (!row) return <Navigate to="/gatherings/$gatheringId" params={{ gatheringId }} />
-  const { firstDay, lastDay, cancelled, ended } = gatheringData
+  const { start, end, cancelled, ended } = gatheringData
+  const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
   const name = `${row.firstName} ${row.lastName}`
   const refresh = () => queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(Number(gatheringId)) })
 
@@ -82,11 +86,11 @@ function InvitationPage() {
 
   return (
     <>
-      <PageTitle title={translate('invitation-page-title', { name })} subtitle={formatSpan(firstDay, lastDay, locale)} />
+      <PageTitle title={translate('invitation-page-title', { name })} subtitle={span} />
       <NarrowColumn>
         <p className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
           <StatusBadge status={row.status} />
-          {row.changedBy && row.changedAt && timeZone && (
+          {row.changedBy && row.changedAt && timeZone && isKnownTimeZone(timeZone) && (
             <span className="text-sm text-muted-foreground">
               {translate(`invitation-changed-by-${row.changedBy}`, { at: formatDateTime(row.changedAt, locale, timeZone) })}
             </span>
@@ -100,6 +104,7 @@ function InvitationPage() {
                 question={translate('response-question-for', { name })}
                 firstDay={firstDay}
                 lastDay={lastDay}
+                times={hasTimes(gatheringData) ? { start: gatheringData.start, end: gatheringData.end, instanceTimeZone: timeZone, timeZonePending } : undefined}
                 initial={row.status === 'pending' ? null : { ...row, status: row.status }}
                 saveNotice={translate('response-saved-for', { name })}
                 onSave={async (values): Promise<SaveResult> => {

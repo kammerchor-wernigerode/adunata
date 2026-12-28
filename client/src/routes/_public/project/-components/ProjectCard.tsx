@@ -6,6 +6,7 @@ import type { ProjectPageGathering, ResponseValues } from '@/api/generated/model
 import { AttendeeGroups } from '@/participation/AttendeeGroups'
 import { CalendarDownload } from '@/participation/CalendarDownload'
 import { DayStrip } from '@/components/DayStrip'
+import { GatheringTimes } from '@/components/GatheringTimes'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
@@ -18,12 +19,13 @@ import { ownAnswer } from '@/participation/ownAnswer'
 import { authorization } from '@/participation/personalLink'
 import { sameResponse } from '@/participation/sameResponse'
 import { cn } from '@/lib/utils'
+import { dayOf, hasTimes } from '@/lib/dayOrTime'
 
 /** What the card shows: the form, or the response saved through it, which notes whether that save joined the line-up. `form` comes from changing a stored response and moves the focus to the chosen option, `answering` keeps the form while the member answers, so a refetch never replaces a draft. Without a choice the card shows the stored response or, without one, the form. */
 type View = 'form' | 'answering' | { saved: ResponseValues; joined: boolean }
 
 /** One gathering on the page of a project with its own form, its own save and its own state. */
-export function ProjectCard({ gathering, inLineUp, secret }: { gathering: ProjectPageGathering; inLineUp: boolean; secret: string }) {
+export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: { gathering: ProjectPageGathering; inLineUp: boolean; instanceTimeZone: string; secret: string }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
@@ -31,7 +33,9 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
   const summary = useRef<HTMLParagraphElement>(null)
   const joining = useRef(false)
   const [view, setView] = useState<View | null>(null)
-  const { id, title, places, firstDay, lastDay, state, response, attendees } = gathering
+  const { id, title, places, start, end, state, response, attendees } = gathering
+  const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
+  const times = hasTimes(gathering) ? { start: gathering.start, end: gathering.end, instanceTimeZone } : undefined
   const editing = view === 'form' || view === 'answering'
   const receipt = typeof view === 'object' && view !== null && response && sameResponse(view.saved, response) ? view : null
   const summaryShown = state === 'open' && Boolean(response) && !editing
@@ -77,6 +81,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
         visibility={translate('response-visibility')}
         firstDay={firstDay}
         lastDay={lastDay}
+        times={times}
         initial={response}
         focusChosen={view === 'form'}
         onSave={save}
@@ -150,6 +155,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
         }
         firstDay={firstDay}
         lastDay={lastDay}
+        times={times}
         initial={response}
         declineOnly
         onSave={save}
@@ -180,6 +186,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
       <div className="mt-3">
         <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={state === 'cancelled'} />
       </div>
+      <GatheringTimes gathering={gathering} instanceTimeZone={instanceTimeZone} className={cn('mt-2', state === 'cancelled' && 'text-muted-foreground')} />
       {gathering.otherProjects.length > 0 && (
         <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(gathering.otherProjects, locale) })}</p>
       )}

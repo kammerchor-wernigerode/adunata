@@ -142,8 +142,9 @@ fn invitation_records(
         })
         .collect();
     records.sort_by_key(|record| {
-        let first_day = record.gathering.gathering.first_day;
-        (first_day, record.invitation.id)
+        let planned = &record.gathering;
+        let start = planned.times.as_ref().map(|times| times.start.time);
+        (planned.gathering.first_day, start, record.invitation.id)
     });
     records
 }

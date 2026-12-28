@@ -37,7 +37,7 @@ pub use overview_file::csv;
 pub use planning_events::PlanningEvents;
 pub use roster_events::RosterEvents;
 pub use snapshot::Snapshots;
-pub use texts::{TextValue, Texts};
+pub use texts::{TextValue, Texts, TimesForm};
 pub use wiring::Wiring;
 
 use utoipa_axum::router::OpenApiRouter;

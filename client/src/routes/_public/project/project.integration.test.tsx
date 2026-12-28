@@ -10,6 +10,7 @@ import type { ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/ge
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -28,8 +29,8 @@ function gathering(id: number, overrides: Partial<ProjectPageGathering> = {}): P
     id,
     title: `Probe ${id}`,
     places: ['Drübeck'],
-    firstDay: `2027-${month}-12`,
-    lastDay: `2027-${month}-14`,
+    start: { date: `2027-${month}-12` },
+    end: { date: `2027-${month}-14` },
     lastDayToAnswer: null,
     state: 'open',
     otherProjects: [],
@@ -45,6 +46,7 @@ const asked: ProjectPage = {
   description: null,
   firstName: 'Clara',
   inLineUp: false,
+  instanceTimeZone: 'Europe/Berlin',
   gatherings: [gathering(1), gathering(2), gathering(3), gathering(4)],
 }
 
@@ -487,5 +489,22 @@ describe('card of a gathering', () => {
     await waitFor(() => expect(click).toHaveBeenCalled())
     click.mockRestore()
     expect(downloads[0]!.headers.get('authorization')).toBe(`Bearer ${secret}`)
+  })
+})
+
+describe('times of a gathering on the page of a project', () => {
+  const times = { start: { dateTime: '2027-03-12T18:00:00+01:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2027-03-14T15:00:00+01:00', timeZone: 'Europe/Berlin' } }
+
+  it('stand below the day strip of its card, and the span of the project stays days', async () => {
+    openLink(() => HttpResponse.json({ ...asked, gatherings: [gathering(1, times)] }))
+    const strip = within(await card('Probe 1')).getByRole('img', { name: /March 12/ })
+    expect(plain(strip.parentElement!.nextElementSibling?.textContent)).toBe('Fri 18:00 to Sun 15:00')
+    expect(plain(screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent)).toBe('Fri, March 12 – Sun, March 14, 2027, 1 gathering')
+  })
+
+  it('stand in the short form in the line of a past gathering', async () => {
+    openLink(() => HttpResponse.json(lineUp([gathering(1, { ...times, state: 'ended' }), gathering(2, { state: 'ended' })])))
+    await userEvent.click(await screen.findByRole('button', { name: 'Past (2)' }))
+    expect(screen.getAllByText(/2027$|15:00$/).map((line) => plain(line.textContent))).toEqual(expect.arrayContaining(['Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00', 'Mon, April 12 – Wed, April 14, 2027']))
   })
 })
