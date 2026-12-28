@@ -10,8 +10,8 @@ import { useOverviewDownload } from './useOverviewDownload'
 export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
   const translate = useTranslate()
   const { locale } = useLocale()
-  const { failed, start } = useOverviewDownload(gatheringId)
-  const [openedWithFailure, setOpenedWithFailure] = useState(failed)
+  const { failure, start } = useOverviewDownload(gatheringId)
+  const [openedWithFailure, setOpenedWithFailure] = useState(failure !== undefined)
   const address = getOverviewCsvUrl(gatheringId, { language: locale })
 
   function download(event: MouseEvent) {
@@ -35,7 +35,7 @@ export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
         </p>
       </div>
       <div role={openedWithFailure ? undefined : 'alert'} className="mt-3 max-w-reading empty:hidden">
-        {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
     </div>
   )

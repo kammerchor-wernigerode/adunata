@@ -18,6 +18,7 @@ import {
 import type { Gathering, GatheringLineUpMember, InvitationStatus } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { refusal } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
@@ -263,12 +264,29 @@ describe('page "Line-up at this gathering"', () => {
     server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    const error = await screen.findByText('Something went wrong. Try again.')
+    const error = await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(error.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: /Ben/ }).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByRole('checkbox', { name: /Clara/ }).getAttribute('aria-checked')).toBe('true')
     await userEvent.click(screen.getByRole('checkbox', { name: /Dora/ }))
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+  })
+
+  it('names a gathering cancelled meanwhile in the bar and keeps every tick', async () => {
+    lineUpPage()
+    server.use(http.post('*/api/gatherings/5/line-up', () => refusal('gathering', 'cancelled')))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByText('This gathering was cancelled in the meantime.')).closest('[role="alert"]')).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: /Ben/ }).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('warns about the ticks before it asks for a reload', async () => {
+    lineUpPage()
+    server.use(http.post('*/api/gatherings/5/line-up', () => HttpResponse.json({ errors: [] }, { status: 422 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/^Adunata did not accept this\. Note your entries/)).toBeTruthy()
   })
 
   it('returns the focus to "Save" after a failed save', async () => {
@@ -277,7 +295,7 @@ describe('page "Line-up at this gathering"', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben/ }))
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })

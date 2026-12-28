@@ -27,6 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
+import { gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
@@ -599,7 +600,7 @@ describe('deletion of a project', () => {
     expect(router.state.location.pathname).toBe('/gatherings')
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(requested).toEqual([])
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
   })
 
   it('opens the gathering list when "Back" reaches the page of the deleted project', async () => {
@@ -620,7 +621,7 @@ describe('deletion of a project', () => {
     expect(router.state.location.pathname).toBe('/gatherings')
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
   })
 })
 
@@ -1027,7 +1028,7 @@ describe('line-up of a project', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     await userEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
     cleanup()
     renderApp('/projects/8')
     const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
@@ -1610,7 +1611,7 @@ describe('action "Remind line-up" of a project', () => {
     const dialog = await openReminder('Remind line-up (2)')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
     const alert = await within(dialog).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
@@ -1621,10 +1622,31 @@ describe('action "Remind line-up" of a project', () => {
     const dialog = await openReminder('Remind line-up (2)')
     const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' })
     await pressWithFocusOnBody(send)
-    expect(await within(dialog).findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
     await waitFor(() => expect(send.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
+  })
+
+  it('says that the project no longer exists', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(2))
+    server.use(http.post('*/api/projects/7/reminders', gone))
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    expect(await within(dialog).findByText('This project no longer exists.')).toBeTruthy()
+  })
+
+  it('states the sent reminders in the language chosen afterwards', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(11))
+    const { switchTo } = renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (11)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    await screen.findByText('11 reminders sent.')
+    switchTo('de')
+    expect(screen.getByText(deutsch('reminders-sent', { count: 11 }))).toBeTruthy()
   })
 
   it('puts the focus on the notice once the server accepts and keeps the button for members still without a response', async () => {
@@ -1689,7 +1711,7 @@ describe('action "Remind line-up" of a project', () => {
     await userEvent.keyboard('{Escape}')
     answer[0]!(new HttpResponse(null, { status: 500 }))
     const alert = await within(dialog).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
     expect(screen.getByRole('dialog')).toBe(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

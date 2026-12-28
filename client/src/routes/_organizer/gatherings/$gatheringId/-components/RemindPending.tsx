@@ -14,7 +14,8 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { useDialogSubmission } from '@/hooks/useDialogSubmission'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
 
 /** Asks for confirmation and then reminds every pending member with an active link. */
 export function RemindPending({
@@ -24,18 +25,18 @@ export function RemindPending({
 }: {
   gathering: Gathering
   count: number
-  onReminded: (message: string) => Promise<void>
+  onReminded: (notice: Message) => Promise<void>
 }) {
   const translate = useTranslate()
-  const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
+  const { open, setOpen, onOpenChange, pending, failure, submit } = useDialogSubmission()
   const sendId = useId()
 
   function send() {
     return submit(async () => {
       const result = await remind(gathering.id)
-      if (result.status !== 201) return false
+      if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-gathering-gone' })
       setOpen(false)
-      await onReminded(translate('reminders-sent', { count: result.data.count }))
+      await onReminded({ id: 'reminders-sent', args: { count: result.data.count } })
       return true
     }, sendId)
   }
@@ -63,7 +64,7 @@ export function RemindPending({
           <DialogDescription>{translate('overview-remind-text', { count })}</DialogDescription>
         </DialogHeader>
         <div role="alert" className="empty:hidden">
-          {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
         </div>
         <DialogFooter>
           <DialogClose asChild>

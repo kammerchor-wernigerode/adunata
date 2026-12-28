@@ -164,7 +164,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await untilSettled(page)
   await page.route('**/api/projects/*/line-up', (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 500 }) : route.fallback()))
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('alert').filter({ hasText: 'Something went wrong. Try again.' }).first()).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Adunata did not answer. Try again in a moment.' }).first()).toBeVisible()
   await page.unroute('**/api/projects/*/line-up')
   await page.getByRole('checkbox').last().focus()
   const bar = await page.getByRole('button', { name: 'Save' }).evaluate((button) => button.parentElement!.parentElement!.getBoundingClientRect().top)

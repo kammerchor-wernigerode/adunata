@@ -20,6 +20,7 @@ import type { Gathering, GatheringLineUpMember, InstanceSettings, OverviewRow } 
 import { createBundle, formatMessage, type Locale } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
+import { gone, refusal } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
@@ -291,7 +292,7 @@ describe('invitation page for organizers', () => {
     invitationPage()
     const button = await screen.findByRole<HTMLButtonElement>('button', { name })
     await pressWithFocusOnBody(button)
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(button.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
@@ -306,7 +307,7 @@ describe('invitation page for organizers', () => {
     const save = screen.getByRole('button', { name: 'Save response' })
     act(() => save.focus())
     answers[0]!(new HttpResponse(null, { status: 500 }))
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(resend.disabled).toBe(false))
     expect(document.activeElement).toBe(save)
   })
@@ -506,10 +507,43 @@ describe('section "This gathering"', () => {
     expect(screen.queryByText(/was taken off this gathering/)).toBeNull()
   })
 
+  it.each([
+    ['ended', () => refusal('gathering', 'ended'), 'This gathering has ended and can no longer change.'],
+    ['cancelled', () => refusal('gathering', 'cancelled'), 'This gathering was cancelled in the meantime.'],
+    ['deleted', gone, 'This gathering no longer exists.'],
+  ])('names that the gathering is %s in the question with the focus on "Back"', async (_, answer, text) => {
+    serve()
+    server.use(http.post('*/api/gatherings/5/line-up', answer))
+    const question = await confirmQuestion(takeOff, 'Take off this gathering')
+    expect(await within(question).findByText(text)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Back' })))
+  })
+
   it('names a failed take off in the question and keeps the member', async () => {
     const { router } = serve()
     server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
     await expectFailureInQuestion(takeOff, 'Take off this gathering')
     expect(router.state.location.pathname).toBe('/gatherings/5/invitations/41')
+  })
+})
+
+describe('refusals on the page of an invitation', () => {
+  it.each([
+    ['a cancelled gathering', () => refusal('gathering', 'cancelled'), 'This gathering was cancelled in the meantime.'],
+    ['a member taken out', gone, 'This member no longer stands at this gathering.'],
+  ])('names %s after "Resend"', async (_, answer, text) => {
+    server.use(http.post('*/api/invitations/40/resend', answer))
+    invitationPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend' }))
+    expect((await screen.findByText(text)).closest('[role="alert"]')).toBeTruthy()
+  })
+
+  it('states a revoked link in the language chosen afterwards', async () => {
+    server.use(http.post('*/api/invitations/40/revocation', () => new HttpResponse(null, { status: 204 })))
+    const { switchTo } = invitationPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Revoke link' }))
+    await screen.findByText('Link of Sophie revoked.')
+    switchTo('de')
+    expect(screen.getByText(deutsch('invitation-revoked', { name: 'Sophie' }))).toBeTruthy()
   })
 })

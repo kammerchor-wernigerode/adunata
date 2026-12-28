@@ -4,6 +4,7 @@ import { cancel, getListGatheringsQueryKey } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
 import { showQueuedMail } from './queuedMail'
 
 type CancelGatheringProps = {
@@ -27,7 +28,7 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQues
       return true
     }
     const cancelledOrEndedMeanwhile = status === 422
-    if (status !== 204 && !cancelledOrEndedMeanwhile) return false
+    if (status !== 204 && !cancelledOrEndedMeanwhile) return messageOfAnswer(response)
     const endedMeanwhile = response.status === 422 && response.data.errors.some(({ code }) => code === 'ended')
     if (!endedMeanwhile) await showQueuedMail(queryClient, gathering.id, (row) => (row.notified ? { ...row, mail: 'waiting' } : row))
     await onCancelled()

@@ -8,6 +8,7 @@ import { Section } from '@/components/Section'
 import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { messageOfAnswer } from '@/lib/refusal'
 
 export function TakeOffGathering({ gathering, invitationId, name }: { gathering: Gathering; invitationId: number; name: string }) {
   const translate = useTranslate()
@@ -24,7 +25,7 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
 
   async function takeOff() {
     const result = await changeLineUpAt(gathering.id, { takeOff: [invitationId] })
-    if (result.status !== 200) return false
+    if (result.status !== 200) return messageOfAnswer(result, { gone: 'error-gathering-gone' })
     await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
     await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(gathering.id) }, state: result.data.takenOff > 0 ? { takenOff: name } : {} })
     return true

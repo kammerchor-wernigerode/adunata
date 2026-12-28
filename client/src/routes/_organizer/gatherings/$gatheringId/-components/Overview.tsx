@@ -7,7 +7,7 @@ import { SearchField } from '@/components/SearchField'
 import { SelectField } from '@/components/SelectField'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
+import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { dayOf } from '@/lib/dayOrTime'
 import { DownloadOverview } from './DownloadOverview'
@@ -50,7 +50,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const [expanded, setExpanded] = useState(false)
   const [sort, setSort] = useState<Sort>('name')
   const [chosenGrouping, setGrouping] = useState<Grouping>('section')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<Message>()
   const [focusNotice, setFocusNotice] = useState(false)
   const needChip = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
@@ -68,14 +68,14 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   )
   const names = filterNames(translate, sections, criteria)
 
-  async function reminded(message: string) {
+  async function reminded(message: Message) {
     await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
     await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
     setFocusNotice(false)
     setNotice(message)
   }
 
-  async function notified(message: string) {
+  async function notified(message: Message) {
     await reminded(message)
     setFocusNotice(true)
   }
