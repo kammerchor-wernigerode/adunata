@@ -1,6 +1,6 @@
 ## 1. Components and texts
 
-- [x] 1.1 Read the brief of the navigation that the local instructions name, with the sections "Sidebar", "Schmale Fenster und Telefon", "Ausrichtung", "Blöcke, die auf- und zuklappen", "Seiten ohne Anmeldung" and "Barrierefreiheit" of its concept and the states 1, 8, 9, 11, 12 and 16 of its prototype
+- [x] 1.1 Read the issue, the specs of this change and the design
 - [x] 1.2 Add `sheet` and `sidebar` with the command line tool of shadcn and reduce them as the design says, without comments, `use-mobile`, `skeleton` and `--sidebar-*` tokens
 - [x] 1.3 Extend the rule in `client/src/index.css` that dims the room of the scroll bar to the overlay of the sheet, and name the widths of sidebar, dialog and block there
 - [x] 1.4 Add the three texts of the design to `server/locales/en.ftl` and `server/locales/de.ftl`
@@ -36,7 +36,7 @@
 
 ## 6. Pages and documentation
 
-- [x] 6.1 Check list, form, overview of a gathering, project and settings at 390, 768, 992, 1280, 1920 and 2560 px, with text at 200 %, with a long name of the ensemble, in light and dark, and compare them with the prototype without its breadcrumbs, skip link and second groups
+- [x] 6.1 Check list, form, overview of a gathering, project and settings at 390, 768, 992, 1280, 1920 and 2560 px, with text at 200 %, with a long name of the ensemble, in light and dark, and compare them with the specs of this change
 - [x] 6.2 Update sections 5, 8 and 12 of `docs/arc42/` as the design lists them, and run `python3 dev/markdown_links.py`
 - [x] 6.3 Run `python3 dev/comments.py` and remove comments that no longer hold in the changed files
 - [x] 6.4 Name in the build report, for the pull request, that nobody tested with a screen reader, a real device, Firefox or Safari

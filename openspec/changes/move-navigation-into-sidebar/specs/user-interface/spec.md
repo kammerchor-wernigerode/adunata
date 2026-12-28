@@ -192,7 +192,7 @@ A destination SHALL be a link over the whole width of the sidebar or of the dial
 - **THEN** the current destination still shows its bar, its weight and its thicker underline
 
 ### Requirement: Destination under the pointer and with the focus
-Under the pointer the underline of a destination that is not the current one SHALL take the text colour, and its surface SHALL stay as it is. The outline of the focus SHALL lie inside the destination, with 2 px between it and the bar of the current one.
+Under the pointer the underline of a destination that is not the current one SHALL take the text colour, and its surface SHALL stay as it is. A destination runs from edge to edge of the sidebar or of the dialog, so its outline of the focus SHALL lie inside it, in place of the gap outside the control that "Focus indicator" asks for. Between the outline and the bar of the current destination SHALL be 2 px.
 
 #### Scenario: Pointer over another destination
 - **WHEN** the pointer rests on "Settings", in German "Einstellungen", on the list of members
@@ -236,7 +236,7 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 - **THEN** no animation runs
 
 ### Requirement: Closing the dialog "Menu"
-"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A navigation is the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser and the change to the sign-in page. A window that reaches 62rem SHALL close it too. A page that loads its data again without a navigation SHALL leave it open, and so SHALL the choice of a language. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
+"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A navigation is the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser and the change to the sign-in page. A window that reaches 62rem SHALL close it too. The dialog SHALL also close when a page that was still loading as it opened arrives. A press on the dialog while it slides out SHALL choose nothing. A page that loads its data again without a navigation SHALL leave it open, and so SHALL the choice of a language. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
 
 #### Scenario: Choose a destination
 - **WHEN** an organizer chooses "Members", in German "Mitglieder", in the dialog on the gathering list
@@ -249,6 +249,14 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 #### Scenario: Page loads again behind the dialog
 - **WHEN** an organizer chooses "Try again" on a page that failed to load and opens the dialog before the answer arrives
 - **THEN** the page shows its content and the dialog stays open
+
+#### Scenario: Dialog opened again while the chosen page loads
+- **WHEN** an organizer chooses "Members" in the dialog on the gathering list, opens the dialog again before the list of members has loaded and the list then loads
+- **THEN** the dialog closes and the main heading of the list of members has the focus
+
+#### Scenario: Press on the closing dialog
+- **WHEN** motion is on, an organizer closes the dialog and presses a destination in it while it slides out
+- **THEN** the page stays the same
 
 #### Scenario: Language whose texts still load
 - **WHEN** an organizer chooses "Deutsch" in the dialog and the German texts take a while to load

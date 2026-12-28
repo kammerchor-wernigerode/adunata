@@ -4,7 +4,7 @@
 
 The change `give-organizer-area-one-frame` built these frames and is not archived. Its deltas for `user-interface` and `projects` are newer than `openspec/specs/`, and this change modifies some of them. It has to be archived first. Until then `openspec validate` notes that archiving would not find "Width of an area".
 
-The local instructions of the repository name the concept and the prototype. They decide layout, texts and states.
+Layout, texts and states of the frame are as the specs of this change state them.
 
 ## Goals / Non-Goals
 
@@ -47,6 +47,12 @@ The sidebar has a fixed position in its column of the grid. With a sticky one th
 
 The name of the ensemble starts 1rem below the edge of the window in the wide form, and so does the main heading. #598 puts its row above the heading.
 
+### Outline of a destination
+
+A destination runs from edge to edge of the sidebar or of the dialog, as its surface and its bar show. An outline around it would leave the sidebar. The outline therefore lies inside, as at a control that spans its card.
+
+Rejected: a padding of the list that makes room for an outline outside. The bar and the selected surface would no longer reach the edge.
+
 ### Components of shadcn
 
 The command line tool adds `sheet` and `sidebar`. `sidebar` as generated brings a provider with a cookie, the shortcut Ctrl+B, its own limit for phones, a rail, a skeleton and tooltips. All of them serve a sidebar that folds. The file therefore keeps only the parts of a sidebar that is always open: `Sidebar`, `SidebarHeader`, `SidebarContent`, `SidebarFooter`, `SidebarMenu`, `SidebarMenuItem` and `SidebarMenuButton`. `use-mobile` and `skeleton` do not come along. The components use the existing colour roles instead of the `--sidebar-*` tokens. The generated comments go, because code holds none.
@@ -59,11 +65,11 @@ Rejected: the generated `sidebar` with its provider and `collapsible="none"`. Th
 
 Radix releases focus trap and lock as soon as `open` turns false, while the exit animation still runs. The dialog therefore stays open while it slides out. A state `leaving` sets the animation of content and overlay. Once the promises of `getAnimations()` settle, `open` turns false and the dialog goes without a second animation. With reduced motion there is no animation, so it goes at once.
 
-The frame subscribes to `onBeforeNavigate` of the router while the dialog is open. An event without a changed address does not close the dialog, because the router also sends it when "Try again" loads the page again. A choice of the page already shown sends the same event, so the content of the dialog closes it on a click on a link that the router handled. The event covers destinations, own entry, back and forward. Its `pathChanged` decides about the focus. Without a changed path the focus returns to "Menu". With one, `onCloseAutoFocus` prevents that.
+The frame subscribes to `onBeforeNavigate` of the router while the dialog is open. It also subscribes to `onResolved`, because a dialog that was opened again while the chosen page loads has missed the first event. An event without a changed address does not close the dialog, because the router also sends it when "Try again" loads the page again. A choice of the page already shown sends the same event, so the content of the dialog closes it on a click on a link that the router handled. The event covers destinations, own entry, back and forward. Its `pathChanged` decides about the focus. Without a changed path the focus returns to "Menu". With one, `onCloseAutoFocus` prevents that.
 
 `RootLayout` must not move the focus while the dialog is there, because the trap would take it back. The step "focus the arrival" becomes one function. `RootLayout` calls it when no dialog "Menu" is in the page. Otherwise the dialog calls it when it is gone and the new path has already resolved. Whichever comes last moves the focus.
 
-`LocalizationProvider` keeps the previous catalog while the next one loads. Without that the whole client leaves the page for a moment, and with it the open dialog and the focus.
+`LocalizationProvider` keeps the previous catalog while the next one loads. Without that the whole client leaves the page for a moment, and with it the open dialog and the focus. Both controls for the language show the chosen one at once, so a person can take the choice back before its texts have loaded.
 
 Rejected: closing in the click handler of each link. It misses the browser's back button and would teach each entry about the dialog.
 
@@ -73,7 +79,7 @@ When the width reaches 62rem, the header of the narrow form and its dialog leave
 
 ### Account menu in a low window
 
-The menu keeps its portal inside its own container, opens with `side="top"` and takes its height from the available height that Radix computes. When the trigger has less than 8rem of room above it, a negative `sideOffset` moves the lower edge of the menu to 0.5rem above the edge of the window, with `avoidCollisions={false}` and `collisionPadding` of 0.5rem. Radix then computes the full height. The trigger scrolls into view before the menu opens. A scroll of the sidebar or the dialog under the open menu computes the offset again, and the offset never lets the menu cross the lower edge of the window. If the end-to-end test shows that Radix clips the menu, a fixed position through the style of the content is the fallback.
+The menu keeps its portal inside its own container, opens with `side="top"` and takes its height from the available height that Radix computes. When the trigger has less than 8rem of room above it, a negative `sideOffset` moves the lower edge of the menu to 0.5rem above the edge of the window, with `avoidCollisions={false}` and `collisionPadding` of 0.5rem. Radix then computes the full height. The trigger scrolls into view before the menu opens. Radix chooses the entry under the pointer when a press is released that began outside the menu. A menu over its trigger would so choose an entry with the click that opens it, so the menu ignores a release whose press did not begin in it. A scroll of the sidebar or the dialog under the open menu computes the offset again, and the offset never lets the menu cross the lower edge of the window. If the end-to-end test shows that Radix clips the menu, a fixed position through the style of the content is the fallback.
 
 ### Blocks at 44rem
 

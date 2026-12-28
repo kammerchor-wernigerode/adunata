@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Language of the browser client
-Adunata SHALL show the browser client in the language that the browser prefers among the supported languages. A person SHALL be able to switch the language. In the organizer area the switch SHALL be in the account menu, as a radio group that the label "Language", in German "Sprache", names. On every page in the narrow frame it SHALL be a select in the header, with and without a session. While the texts of the chosen language load, the page SHALL stay as it is in the language it had. The client SHALL remember that choice on the device. Switching SHALL not change the language stored for the member's mail.
+Adunata SHALL show the browser client in the language that the browser prefers among the supported languages. A person SHALL be able to switch the language. In the organizer area the switch SHALL be in the account menu, as a radio group that the label "Language", in German "Sprache", names. On every page in the narrow frame it SHALL be a select in the header, with and without a session. While the texts of the chosen language load, the page SHALL stay as it is in the language it had, except that the control for the language SHALL show the chosen one. Choosing the earlier language again SHALL take the choice back. The client SHALL remember that choice on the device. Switching SHALL not change the language stored for the member's mail.
 
 #### Scenario: German browser
 - **WHEN** a browser that prefers German opens the client for the first time
@@ -18,6 +18,10 @@ Adunata SHALL show the browser client in the language that the browser prefers a
 #### Scenario: Texts of the chosen language still load
 - **WHEN** a person chooses a language and its texts have not loaded yet
 - **THEN** the page keeps its texts, its state and its focus until they have loaded
+
+#### Scenario: Choice taken back
+- **WHEN** a person in the English client chooses Deutsch and chooses English again before the German texts have loaded
+- **THEN** the client stays in English, also after a reload
 
 #### Scenario: Switch language without a session
 - **WHEN** a person without a session views the sign-in page
