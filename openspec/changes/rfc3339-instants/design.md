@@ -64,7 +64,7 @@ Draft of the record, with the next free number at the time of writing:
 >
 > ## Context
 >
-> ADR 0012 lets the server turn every instant into the wall-clock time of the instance before it reaches the API. The API then carries a time without an offset. A reader of the API cannot find the moment without the time zone of the instance. The export of member data writes instants as RFC 3339 in UTC, so two forms exist for one kind of value. Browsers format an instant in any time zone with `Intl.DateTimeFormat`. Organizers can read the time zone of the instance from the settings.
+> ADR 0012 lets the server turn every instant into the wall-clock time of the instance before it reaches the API. The API then carries a time without an offset. A reader of the API cannot find the moment without the time zone of the instance. The export of member data writes instants as RFC 3339 in UTC, so two forms exist for one kind of value. Browsers format an instant in any time zone with `Intl.DateTimeFormat`. Organizers can read the time zone of the instance from the settings. In the time zone of the browser, an organizer on a journey would read another time than the member meant and two organizers would read different times for the same change.
 >
 > ## Decision
 >
