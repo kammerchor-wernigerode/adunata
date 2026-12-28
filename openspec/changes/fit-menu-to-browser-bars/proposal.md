@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-- `user-interface`: The dialog "Menu" changes its width, its edge and its extent. The room of the scroll bar follows the surface of a dialog as wide as the window. The width that decides the form leaves out the safe area. New requirements cover the safe area, the colour around the page and the place of page and dialog.
+- `user-interface`: The dialog "Menu" changes its width, its edge and its extent. The room of the scroll bar follows the surface of a dialog as wide as the window. The width that decides the form leaves out the safe area, and so does the width of a destination. New requirements cover the safe area, the colour around the page and the place of page and dialog.
 
 ## Impact
 

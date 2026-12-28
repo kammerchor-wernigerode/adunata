@@ -150,6 +150,10 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 - **WHEN** an organizer opens the dialog at 390 by 844 px in the light and in the dark colour scheme
 - **THEN** none of its sides has an edge
 
+#### Scenario: Full width in a low window
+- **WHEN** the dialog is open at 320 by 256 px and fills the window because the text grows to 200 %, or because the browser reports a safe area of 59 px on the left
+- **THEN** none of its sides has an edge and the background of `html` and of `body` has the surface colour of the dialog
+
 #### Scenario: Slide
 - **WHEN** motion is on and an organizer opens and closes the dialog
 - **THEN** it slides in from the left edge in 240 ms and out to it in 180 ms through the CSS property `translate`, and its animation sets no `transform`
@@ -167,3 +171,21 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 - **WHEN** motion is on, an organizer went from `/no/such/page` to the list of members, opens the dialog there at 390 px and steps back in the browser
 - **THEN** the dialog goes, with or without sliding out
 - **AND** the main heading "This page does not exist" has the focus and the page scrolls
+
+### Requirement: Look of a destination
+A destination SHALL be a link over the whole width of the sidebar or of the dialog without the safe area on the left, at least 2.75rem high, with its text at the left. A line of 1 px in the separator colour SHALL separate two destinations. A destination that is not the current one SHALL have the weight 500, the text colour and an underline of 1 px in the colour of the edge of a control.
+
+#### Scenario: Other destinations
+- **WHEN** an organizer is on the list of members
+- **THEN** the destinations "Gatherings" and "Settings" show the weight 500, the text colour and an underline of 1 px in the colour of the edge of a control
+
+### Requirement: Destination under the pointer and with the focus
+Under the pointer the underline of a destination that is not the current one SHALL take the text colour, and its surface SHALL stay as it is. A destination runs from edge to edge of the sidebar or of the dialog without the safe area on the left, so its outline of the focus SHALL lie inside it, in place of the gap outside the control that "Focus indicator" asks for. Between the outline and the bar of the current destination SHALL be 2 px.
+
+#### Scenario: Pointer over another destination
+- **WHEN** the pointer rests on "Settings", in German "Einstellungen", on the list of members
+- **THEN** its underline has the text colour and its background is the one it had before
+
+#### Scenario: Focus
+- **WHEN** an organizer moves the focus with Tab to the current destination and to another one
+- **THEN** the whole outline of 2 px lies inside each destination, and at the current one 2 px lie between outline and bar
