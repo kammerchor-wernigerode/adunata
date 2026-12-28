@@ -52,6 +52,8 @@ describe('sign-in page', () => {
     const request = await screen.findByRole('heading', { level: 1, name: 'Sign in' })
     expect(request.closest('section')?.contains(screen.getByLabelText('Mail address'))).toBe(true)
     expect(screen.getByText('You get a link by mail. You need no password.')).toBeTruthy()
+    const address = screen.getByLabelText<HTMLInputElement>('Mail address')
+    expect([address.ariaRequired, address.required, address.ariaInvalid]).toEqual(['true', false, null])
     await userEvent.type(screen.getByLabelText('Mail address'), 'ada@example.org')
     await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
     const sent = await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })

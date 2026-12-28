@@ -27,7 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -280,7 +280,7 @@ describe('form of a project', () => {
     const form = container.querySelector('form')!
     expect(within(form).getByRole('alert')).toBeTruthy()
     expect(screen.getByLabelText('Name')).toBeTruthy()
-    expect(screen.getByLabelText('Description').getAttribute('rows')).toBe('6')
+    expect(screen.getByLabelText('Description (optional)').getAttribute('rows')).toBe('6')
     expect(screen.queryByRole('button', { name: 'Delete project' })).toBeNull()
     expect(await violations(container)).toEqual([])
     expect(deutsch('project-create-title')).toBe('Projekt anlegen')
@@ -347,7 +347,7 @@ describe('form of a project', () => {
     server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'description', code: 'tooLong' }] }, { status: 422 })))
     renderApp('/projects/new')
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
-    const description = screen.getByLabelText('Description')
+    const description = screen.getByLabelText('Description (optional)')
     await userEvent.click(description)
     await userEvent.paste('x'.repeat(2010))
     await save()
@@ -383,12 +383,12 @@ describe('form of a project', () => {
     server.use(http.post('*/api/projects', () => new HttpResponse(null, { status: 500 })))
     renderApp('/projects/new')
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
-    await userEvent.type(screen.getByLabelText('Description'), 'Johannes')
+    await userEvent.type(screen.getByLabelText('Description (optional)'), 'Johannes')
     await save()
     const alert = await screen.findByText('Something went wrong. Try again.')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Passion')
-    expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toBe('Johannes')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Description (optional)').value).toBe('Johannes')
   })
 
   it('names an unexpected failure when a refusal names no field of the form', async () => {
@@ -456,7 +456,7 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
     await save()
     await waitFor(() => expect(pending).toHaveLength(1))
-    for (const control of [screen.getByLabelText('Name'), screen.getByLabelText('Description'), screen.getByRole('button', { name: 'Save' }), screen.getByRole('button', { name: 'Cancel' })]) {
+    for (const control of [screen.getByLabelText('Name'), screen.getByLabelText('Description (optional)'), screen.getByRole('button', { name: 'Save' }), screen.getByRole('button', { name: 'Cancel' })]) {
       expect(control.matches(':disabled')).toBe(true)
     }
     for (const answer of pending) answer()
@@ -500,7 +500,7 @@ describe('form of a project', () => {
     server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'description', code: 'tooLong' }] }, { status: 422 })))
     renderApp('/projects/new')
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
-    await userEvent.click(screen.getByLabelText('Description'))
+    await userEvent.click(screen.getByLabelText('Description (optional)'))
     await userEvent.paste(`\uFEFF${'x'.repeat(2009)}\u00A0`)
     await save()
     expect(await screen.findByText('The description has 2010 characters. At most 2,000 are allowed.')).toBeTruthy()
@@ -1238,6 +1238,23 @@ describe('two failed parts of a project', () => {
     await waitFor(() => expect(answers).toHaveLength(1))
     answers[0]!(new HttpResponse(null, { status: 500 }))
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
+  })
+
+  it('leaves the focus on the main area when only the asked members fail again after a press on the skip link', async () => {
+    signedIn()
+    server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })), http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    const { queryClient } = renderApp('/projects/7')
+    await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/projects/7/line-up'])
+    const answers: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/7/asked', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    await userEvent.click(retryInLineUp())
+    await pressSkipLink()
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]!(new HttpResponse(null, { status: 500 }))
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
+    await within(section).findByRole('button', { name: 'Try again' })
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
   })
 
   it('moves the focus to "Try again" in the section "Asked" and not to the one of the gatherings that failed again after it appeared', async () => {
@@ -1998,5 +2015,116 @@ describe('section "Asked" of a project', () => {
     expect(item.textContent).toContain('L'.repeat(100))
     expect(item.className).toContain('min-w-0')
     expect(item.className).toContain('wrap-anywhere')
+  })
+})
+
+async function openNew() {
+  signedIn()
+  const sent: unknown[] = []
+  server.use(
+    http.post('*/api/projects', async ({ request }) => {
+      sent.push(await request.json())
+      return HttpResponse.json({ errors: [{ field: 'name', code: 'taken', conflict: 'Passion' }] }, { status: 422 })
+    }),
+  )
+  renderApp('/projects/new')
+  const name = await screen.findByLabelText<HTMLInputElement>('Name')
+  return { sent, name, description: screen.getByLabelText<HTMLTextAreaElement>('Description (optional)') }
+}
+
+function enter(field: HTMLElement, value: string) {
+  fireEvent.change(field, { target: { value } })
+}
+
+function errorAt(field: HTMLElement) {
+  return document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent
+}
+
+describe('check of the form of a project before the request', () => {
+  it.each([
+    ['name', '   ', 'Fill in this field.'],
+    ['name', 'x'.repeat(101), 'This is too long.'],
+    ['name', '\u{1d11e}'.repeat(101), 'This is too long.'],
+    ['name', 'Johannes\tpassion', 'This value is not valid.'],
+    ['description', 'x'.repeat(2010), 'The description has 2010 characters. At most 2,000 are allowed.'],
+    ['description', 'Two\u0007parts', 'This value is not valid.'],
+  ] as const)('refuses a %s of "%s" and keeps it', async (refused, value, text) => {
+    const form = await openNew()
+    enter(form.name, 'Passion')
+    const field = form[refused]
+    enter(field, value)
+    await save()
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(errorAt(field)).toBe(text)
+    expect(field.value).toBe(value)
+    expect(form.sent).toEqual([])
+  })
+
+  it.each([
+    ['x'.repeat(100), 'x'.repeat(100)],
+    [` ${'x'.repeat(100)} `, 'x'.repeat(100)],
+    ['\u{1d11e}'.repeat(100), '\u{1d11e}'.repeat(100)],
+  ])('sends the name "%s"', async (entered, sent) => {
+    const form = await openNew()
+    enter(form.name, entered)
+    enter(form.description, 'Two\n\tlines')
+    await save()
+    await waitFor(() => expect(form.sent).toEqual([{ name: sent, description: 'Two\n\tlines' }]))
+  })
+
+  it('shows no error before the first submit', async () => {
+    const { name } = await openNew()
+    await userEvent.click(name)
+    await userEvent.tab()
+    expect(name.getAttribute('aria-invalid')).toBeNull()
+    await userEvent.click(name)
+    await userEvent.paste('x'.repeat(101))
+    await userEvent.tab()
+    expect(name.getAttribute('aria-invalid')).toBeNull()
+    expect(screen.queryByText('This is too long.')).toBeNull()
+  })
+
+  it('shows an error until the value is one the client accepts', async () => {
+    const { name } = await openNew()
+    enter(name, 'x'.repeat(102))
+    await save()
+    await waitFor(() => expect(errorAt(name)).toBe('This is too long.'))
+    await userEvent.type(name, '{Backspace}')
+    expect(errorAt(name)).toBe('This is too long.')
+    await userEvent.type(name, '{Backspace}')
+    await waitFor(() => expect(name.getAttribute('aria-invalid')).toBeNull())
+    expect(screen.queryByText('This is too long.')).toBeNull()
+    await userEvent.type(name, 'x')
+    await waitFor(() => expect(errorAt(name)).toBe('This is too long.'))
+  })
+
+  it('counts the description again after each change', async () => {
+    const { name, description } = await openNew()
+    enter(name, 'Passion')
+    enter(description, 'x'.repeat(2010))
+    await save()
+    await waitFor(() => expect(errorAt(description)).toContain('2010 characters'))
+    enter(description, 'x'.repeat(2005))
+    await waitFor(() => expect(errorAt(description)).toBe('The description has 2005 characters. At most 2,000 are allowed.'))
+  })
+
+  it('drops the refusal of the server once the value changes', async () => {
+    const { name, sent } = await openNew()
+    enter(name, 'passion')
+    await save()
+    await waitFor(() => expect(errorAt(name)).toBe('A project named Passion already exists. Choose another name.'))
+    await waitFor(() => expect(document.activeElement).toBe(name))
+    expect(sent).toHaveLength(1)
+    await userEvent.type(name, 's')
+    await waitFor(() => expect(name.getAttribute('aria-invalid')).toBeNull())
+    expect(screen.queryByText(/already exists/)).toBeNull()
+  })
+
+  it('tells which field is required and marks the optional one', async () => {
+    const { name, description } = await openNew()
+    expect([name.ariaRequired, name.required, name.ariaInvalid]).toEqual(['true', false, null])
+    expect(description.ariaRequired).toBeNull()
+    expect(deutsch('gathering-description')).toBe('Beschreibung (freiwillig)')
   })
 })

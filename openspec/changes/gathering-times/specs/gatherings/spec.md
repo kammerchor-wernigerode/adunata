@@ -165,7 +165,11 @@ The answers of `GET /api/invitation` and `GET /api/project` SHALL carry the time
 - **THEN** the answer of `GET /api/project` holds `instanceTimeZone` `Europe/Berlin`
 
 ### Requirement: Time fields in the form of a gathering
-The form of a gathering SHALL show a time field "Start", in German "Beginn", beside the first day and a time field "End", in German "Ende", beside the last day. Both SHALL start empty and take every minute. Below them the hint "Without start and end, only the days count.", in German "Ohne Beginn und Ende gelten nur die Tage.", SHALL be the accessible description of both. The day strip SHALL stay below this block and show days only.
+The form of a gathering SHALL show a time field "Start (optional)", in German "Beginn (freiwillig)", beside the first day and a time field "End (optional)", in German "Ende (freiwillig)", beside the last day. Both SHALL start empty and take every minute. Below them the hint "Without start and end, only the days count.", in German "Ohne Beginn und Ende gelten nur die Tage.", SHALL be the accessible description of both. The day strip SHALL stay below this block and show days only.
+
+#### Scenario: Time that the other one requires
+- **WHEN** an organizer enters 18:00 as the start and leaves the end empty
+- **THEN** "End" carries `aria-required="true"`
 
 #### Scenario: New gathering
 - **WHEN** an organizer opens the form for a new gathering
@@ -270,7 +274,7 @@ With two different time zones the form SHALL refuse an end that is not a later m
 - **THEN** the form saves the gathering
 
 ### Requirement: Messages of the time fields
-A message about a time SHALL stand below the row of its day and its time in the full width of the row. Only the refused field SHALL carry the edge in the error colour and refer to the message. When day and time of one row are both refused, the message of the day SHALL stand first. A change to a field that a message is about SHALL remove that message. A message about the order of start and end is about both days, both times, the tick and both time zones.
+A message about a time SHALL stand below the row of its day and its time in the full width of the row. Only the refused field SHALL carry the edge in the error colour and refer to the message. When day and time of one row are both refused, the message of the day SHALL stand first. A message SHALL go away as soon as the form accepts the times, also when another field than its own changed. For the order of start and end that is a change of a day, a time, the tick or a time zone.
 
 #### Scenario: Message below the row
 - **WHEN** "End" is refused at 390 px
@@ -281,8 +285,12 @@ A message about a time SHALL stand below the row of its day and its time in the 
 - **THEN** the message disappears
 
 #### Scenario: Time zone changed after a wrong order
-- **WHEN** "End" shows the message about the order in two time zones and the organizer chooses another time zone of the start
+- **WHEN** "End" shows the message about the order in two time zones and the organizer chooses a time zone of the start with which the end lies after it
 - **THEN** the message disappears
+
+#### Scenario: Time that is still wrong
+- **WHEN** "End" shows the message about the order and the organizer enters another end that still lies before the start
+- **THEN** the message stays
 
 ### Requirement: Time zone refused by the server
 A time zone that the server refuses SHALL show "Adunata does not know this time zone. Choose another one.", in German "Adunata kennt diese Zeitzone nicht. Wähle eine andere.", below its own field and not below the other one, and the tick SHALL be set so that the field shows. Choosing another zone SHALL remove the message.

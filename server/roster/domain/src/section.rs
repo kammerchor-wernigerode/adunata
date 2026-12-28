@@ -4,8 +4,6 @@ use kernel::MemberId;
 
 use crate::text::{Refusal, line_of_text};
 
-const MAX_NAME_LENGTH: usize = 100;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SectionId(pub i64);
 
@@ -13,8 +11,10 @@ pub struct SectionId(pub i64);
 pub struct SectionName(String);
 
 impl SectionName {
+    pub const MAX_LENGTH: usize = 100;
+
     pub fn new(value: &str) -> Result<Self, Refusal> {
-        line_of_text(value, MAX_NAME_LENGTH).map(Self)
+        line_of_text(value, Self::MAX_LENGTH).map(Self)
     }
 
     #[must_use]

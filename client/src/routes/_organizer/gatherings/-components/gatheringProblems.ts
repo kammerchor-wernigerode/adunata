@@ -1,14 +1,15 @@
 import type { FieldError as ServerFieldError } from '@/api/generated/model'
-import type { GatheringValues } from './gatheringValues'
+import { trimmed } from '@/lib/invisibleCharacter'
+import type { GatheringValues, TimesOnDays } from './gatheringValues'
 import { momentOf } from './timeZoneOffset'
 
 export type GatheringField = keyof GatheringValues | 'responseDeadlineDays'
 
 export type GatheringProblem = { field: string; code: ServerFieldError['code'] | 'incomplete' | 'notAfterStartInZones'; conflict?: string | null }
 
-export function gatheringProblems({ title, places, firstDay, lastDay }: GatheringValues, today: string, storedFirstDay: string | undefined): GatheringProblem[] {
+export function gatheringProblems({ title, places, firstDay, lastDay }: Pick<GatheringValues, 'title' | 'places' | 'firstDay' | 'lastDay'>, today: string, storedFirstDay: string | undefined): GatheringProblem[] {
   const problems: GatheringProblem[] = []
-  if (!title.trim()) problems.push({ field: 'title', code: 'required' })
+  if (!trimmed(title)) problems.push({ field: 'title', code: 'required' })
   if (places.length === 0) problems.push({ field: 'places', code: 'required' })
   if (!firstDay) problems.push({ field: 'firstDay', code: 'required' })
   else if (firstDay < today && firstDay !== storedFirstDay) problems.push({ field: 'firstDay', code: 'firstDayInPast' })
@@ -17,7 +18,7 @@ export function gatheringProblems({ title, places, firstDay, lastDay }: Gatherin
   return problems
 }
 
-export function timeProblems({ firstDay, startTime, lastDay, endTime }: GatheringValues, zones: { start: string; end: string }, halfTyped: { start: boolean; end: boolean }): GatheringProblem[] {
+export function timeProblems({ firstDay, startTime, lastDay, endTime }: TimesOnDays, zones: { start: string; end: string }, halfTyped: { start: boolean; end: boolean }): GatheringProblem[] {
   if (halfTyped.start || halfTyped.end) {
     const incomplete: GatheringProblem[] = []
     if (halfTyped.start) incomplete.push({ field: 'startTime', code: 'incomplete' })

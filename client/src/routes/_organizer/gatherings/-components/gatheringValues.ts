@@ -16,6 +16,8 @@ export type GatheringValues = {
 
 export type TimeValues = Pick<GatheringValues, 'startTime' | 'endTime' | 'startZone' | 'endZone'>
 
+export type TimesOnDays = TimeValues & Pick<GatheringValues, 'firstDay' | 'lastDay'>
+
 const noTimes: TimeValues = { startTime: '', endTime: '', startZone: '', endZone: '' }
 
 export function valuesOf(gathering: Gathering): GatheringValues {

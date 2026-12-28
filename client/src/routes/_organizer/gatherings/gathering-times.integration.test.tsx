@@ -17,6 +17,7 @@ import {
 } from '@/api/generated/api.msw'
 import type { DayOrTime, Gathering, GatheringInput } from '@/api/generated/model'
 import type { Locale } from '@/l10n/bundle'
+import { resultRendered } from '@/lib/resultRendered'
 import { renderApp, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -43,8 +44,8 @@ const weekend: Gathering = {
   projects: [],
 }
 
-const start = () => screen.getByLabelText<HTMLInputElement>('Start')
-const end = () => screen.getByLabelText<HTMLInputElement>('End')
+const start = () => screen.getByLabelText<HTMLInputElement>('Start (optional)')
+const end = () => screen.getByLabelText<HTMLInputElement>('End (optional)')
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }))
 const tick = () => screen.getByRole('checkbox', { name: 'Start or end in another time zone' })
 const zone = (name: 'start' | 'end') => screen.getByRole('button', { name: new RegExp(`^Time zone of the ${name}`) })
@@ -106,7 +107,7 @@ async function openStored(gathering: Gathering = weekend, timeZone?: string) {
   signedIn(timeZone)
   server.use(getGetGatheringMockHandler(gathering))
   const rendered = renderApp('/gatherings/1/edit')
-  await screen.findByLabelText('Start')
+  await screen.findByLabelText('Start (optional)')
   return rendered
 }
 
@@ -128,7 +129,7 @@ describe('time fields in the form of a gathering', () => {
   it('follow their day in the order of the focus', async () => {
     await openNew()
     screen.getByLabelText('First day').focus()
-    for (const label of ['Start', 'Last day', 'End']) {
+    for (const label of ['Start (optional)', 'Last day', 'End (optional)']) {
       await userEvent.tab()
       expect(document.activeElement).toBe(screen.getByLabelText(label))
     }
@@ -230,9 +231,9 @@ describe('other time zones', () => {
 
 describe('times that cannot be saved', () => {
   it.each([
-    ['18:00', '', 'End', 'Enter the end too, or clear the start.'],
-    ['', '18:00', 'Start', 'Enter the start too, or clear the end.'],
-    ['18:00', '15:00', 'End', 'The end must lie after the start. Choose a later time or a later day.'],
+    ['18:00', '', 'End (optional)', 'Enter the end too, or clear the start.'],
+    ['', '18:00', 'Start (optional)', 'Enter the start too, or clear the end.'],
+    ['18:00', '15:00', 'End (optional)', 'The end must lie after the start. Choose a later time or a later day.'],
   ])('%s to %s is refused at "%s"', async (from, to, label, text) => {
     const requests = storing()
     const { container } = await openNew()
@@ -243,7 +244,7 @@ describe('times that cannot be saved', () => {
     const refused = screen.getByLabelText(label)
     await waitFor(() => expect(document.activeElement).toBe(refused))
     expect(errorOf(refused)).toBe(text)
-    expect(screen.getByLabelText(label === 'End' ? 'Start' : 'End').getAttribute('aria-invalid')).toBeNull()
+    expect(screen.getByLabelText(label === 'End (optional)' ? 'Start (optional)' : 'End (optional)').getAttribute('aria-invalid')).toBeNull()
     expect(requests).toEqual([])
     expect(await violations(container)).toEqual([])
   })
@@ -267,7 +268,22 @@ describe('times that cannot be saved', () => {
     await save()
     await screen.findByText('Enter the end too, or clear the start.')
     enter(start(), '')
-    expect(screen.queryByText('Enter the end too, or clear the start.')).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Enter the end too, or clear the start.')).toBeNull())
+  })
+
+  it('the message about the order stays until the end lies after the start', async () => {
+    await openNew()
+    enter(start(), '18:00')
+    enter(end(), '15:00')
+    await save()
+    const text = 'The end must lie after the start. Choose a later time or a later day.'
+    await screen.findByText(text)
+    enter(end(), '16:00')
+    await act(resultRendered)
+    expect(screen.getByText(text)).toBeTruthy()
+    enter(start(), '12:00')
+    await waitFor(() => expect(screen.queryByText(text)).toBeNull())
+    expect([start().ariaRequired, end().ariaRequired]).toEqual(['true', 'true'])
   })
 
   it('the order in two time zones is compared as moments and another zone removes the message', async () => {
@@ -279,7 +295,7 @@ describe('times that cannot be saved', () => {
       await save()
       await screen.findByText(text)
       await change()
-      expect(screen.queryByText(text)).toBeNull()
+      await waitFor(() => expect(screen.queryByText(text)).toBeNull())
       if (zoneShown()) await choose('start', 'lisbon', /^Lisbon/)
       else await userEvent.click(tick())
     }
@@ -326,7 +342,7 @@ describe('times that cannot be saved', () => {
     signedIn()
     server.use(http.get('*/api/settings', () => new HttpResponse(null, { status: 500 })))
     renderApp('/gatherings/new')
-    enter(await screen.findByLabelText('Start'), '18:00')
+    enter(await screen.findByLabelText('Start (optional)'), '18:00')
     await save()
     await waitFor(() => expect(errorOf(end())).toBe('Enter the end too, or clear the start.'))
     expect(screen.getByLabelText('Title').getAttribute('aria-invalid')).toBe('true')

@@ -19,7 +19,8 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/access/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { resultRendered } from '@/lib/resultRendered'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
@@ -64,6 +65,15 @@ function signedIn(members: Member[] = [johannes, ada, clara], sections: Section[
     getListOrganizersMockHandler(organizerIds),
     getListSectionsMockHandler(sections),
   )
+}
+
+function holdAnswer(method: 'get' | 'put', route: string) {
+  const answers: ((response: Response) => void)[] = []
+  server.use(http[method](route, () => new Promise<Response>((resolve) => answers.push(resolve))))
+  return async (response: Response) => {
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]!(response)
+  }
 }
 
 function countStatus(): HTMLElement {
@@ -311,6 +321,35 @@ describe('member list', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false)
   })
 
+  it('leaves the focus on the main area when the list fails to load again after a press on the skip link', async () => {
+    const answer = await retryHeldList()
+    await pressSkipLink()
+    await answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('leaves the focus on the main area when the list loads after a press on the skip link', async () => {
+    const answer = await retryHeldList()
+    await pressSkipLink()
+    await answer(HttpResponse.json([clara]))
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('moves the focus to the main heading once the list loads when the main area had it before "Try again"', async () => {
+    signedIn()
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/members')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    await pressSkipLink()
+    fireEvent.click(retry)
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Members'))
+  })
+
   it('names the organizer pages in the navigation and marks the current one', async () => {
     wideContainers()
     signedIn()
@@ -323,6 +362,16 @@ describe('member list', () => {
     expect(screen.getByRole('button', { name: 'Account of Ada Lovelace' }).textContent).toBe('Ada Lovelace')
   })
 })
+
+async function retryHeldList() {
+  signedIn()
+  server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+  renderApp('/members')
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  const answer = holdAnswer('get', '*/api/members')
+  await userEvent.click(retry)
+  return answer
+}
 
 /** Records every request to delete Clara Schumann and answers it with the status. */
 function deleting(status = 204) {
@@ -553,6 +602,46 @@ describe('member form', () => {
     await userEvent.type(firstName, 'Clementine')
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
+  it('leaves the focus on the main area when a save fails after a press on the skip link', async () => {
+    signedIn()
+    const answer = holdAnswer('put', '*/api/members/2')
+    renderApp('/members/2')
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await userEvent.click(save)
+    await pressSkipLink()
+    await answer(new HttpResponse(null, { status: 500 }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('leaves the focus on the main area when a save is refused after a press on the skip link', async () => {
+    signedIn()
+    const answer = holdAnswer('put', '*/api/members/2')
+    renderApp('/members/2')
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await userEvent.click(save)
+    await pressSkipLink()
+    await answer(HttpResponse.json({ errors: [{ field: 'mail', code: 'taken', conflict: 'ada@example.org' }] }, { status: 422 }))
+    await waitFor(() => expect(screen.getByLabelText('Mail address').getAttribute('aria-invalid')).toBe('true'))
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('returns the focus to "Save" after a failed save when the main area had it before', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members/2')
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressSkipLink()
+    fireEvent.click(save)
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
@@ -881,6 +970,8 @@ describe('organizer role in the member form', () => {
     )
     renderApp(address)
     const mail = await screen.findByLabelText('Mail address')
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Ada' } })
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Lovelace' } })
     fireEvent.change(mail, { target: { value: refused } })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(document.activeElement).toBe(mail))
@@ -2054,5 +2145,93 @@ describe('section filter of the member list', () => {
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await settled(app)
     expect(requests.members).toBe(2)
+  })
+})
+
+async function saveNew(values: Record<'First name' | 'Last name' | 'Mail address', string>, answer: () => Response = () => HttpResponse.json(clara, { status: 201 })) {
+  signedIn()
+  const requests: string[] = []
+  server.use(
+    http.post('*/api/members', () => {
+      requests.push('add')
+      return answer()
+    }),
+  )
+  renderApp('/members/new')
+  await screen.findByLabelText('First name')
+  for (const [label, value] of Object.entries(values)) fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  return requests
+}
+
+describe('check of the form of a member before the request', () => {
+  const valid = { 'First name': 'Clara', 'Last name': 'Schumann', 'Mail address': 'clara@example.org' }
+  const incomplete = 'This mail address is incomplete. Enter an address such as name@example.org.'
+
+  it.each([
+    ['Last name', '', 'Fill in this field.'],
+    ['First name', 'x'.repeat(101), 'This is too long.'],
+    ['First name', 'Cla\u0007ra', 'This value is not valid.'],
+    ['Mail address', '', 'Fill in this field.'],
+    ['Mail address', `${'x'.repeat(243)}@example.org`, 'This is too long.'],
+    ['Mail address', 'clara.example.org', incomplete],
+    ['Mail address', '@example.org', incomplete],
+  ])('refuses the field "%s" with the value "%s"', async (label, value, text) => {
+    const requests = await saveNew({ ...valid, [label]: value })
+    const field = screen.getByLabelText(label)
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(descriptionOf(field)).toBe(text)
+    expect(requests).toEqual([])
+  })
+
+  it('names every refused field and moves the focus to the first', async () => {
+    await saveNew({ ...valid, 'First name': '', 'Last name': '' })
+    const first = screen.getByLabelText('First name')
+    await waitFor(() => expect(document.activeElement).toBe(first))
+    expect(descriptionOf(first)).toBe('Fill in this field.')
+    expect(descriptionOf(screen.getByLabelText('Last name'))).toBe('Fill in this field.')
+  })
+
+  it('leaves the rest of an address to the server', async () => {
+    const requests = await saveNew({ ...valid, 'Mail address': 'clara@@example.org' }, () => HttpResponse.json({ errors: [{ field: 'mail', code: 'invalid' }] }, { status: 422 }))
+    expect(await screen.findByText(incomplete)).toBeTruthy()
+    expect(requests).toEqual(['add'])
+  })
+
+  it('drops the refusal of the role once the member is active', async () => {
+    signedIn()
+    renderApp('/members/1')
+    const active = await screen.findByRole('checkbox', { name: 'Active' })
+    await userEvent.click(active)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const role = screen.getByRole('checkbox', { name: 'Organizer' })
+    await waitFor(() => expect(role.getAttribute('aria-invalid')).toBe('true'))
+    await userEvent.click(active)
+    await waitFor(() => expect(role.getAttribute('aria-invalid')).toBeNull())
+  })
+
+  it('keeps the refusal of the last organizer while only "Active" changes', async () => {
+    signedIn()
+    recordingSaves(() => refusedRole('lastOrganizer'))
+    renderApp('/members/1')
+    const role = await screen.findByRole('checkbox', { name: 'Organizer' })
+    await userEvent.click(role)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('The instance needs at least one active organizer.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
+    await act(async () => undefined)
+    expect(screen.getByText('The instance needs at least one active organizer.')).toBeTruthy()
+    expect(role.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('tells which fields are required and marks no choice as optional', async () => {
+    signedIn([johannes, ada, clara], [{ id: 1, name: 'Alto' }])
+    renderApp('/members/2')
+    await screen.findByLabelText('First name')
+    const required = screen.getAllByRole<HTMLInputElement>('textbox').map((field) => [field.labels?.[0]?.textContent, field.ariaRequired, field.required, field.ariaInvalid])
+    expect(required).toEqual(['First name', 'Last name', 'Mail address'].map((label) => [label, 'true', false, null]))
+    expect(await screen.findByLabelText('Section')).toBeTruthy()
+    expect(screen.queryByText(/\(optional\)/)).toBeNull()
   })
 })

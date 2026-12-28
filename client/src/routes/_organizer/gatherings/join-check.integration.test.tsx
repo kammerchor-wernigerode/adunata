@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -19,7 +19,7 @@ import {
 import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { followDestination, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { followDestination, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
@@ -400,6 +400,17 @@ describe('step "Check the change"', () => {
     expect(screen.getByRole('checkbox', { name: 'Weihnachtsoratorium' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('heading', { level: 1, name: 'Edit Adventssingen' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
+  })
+
+  it('returns to the form with the focus on "Save" when the main area had it before', async () => {
+    signedIn()
+    checking(checked(withResponses))
+    renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    const back = await screen.findByRole('button', { name: 'Back to the form' })
+    await pressSkipLink()
+    fireEvent.click(back)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' })))
   })
 
   it('treats a refused check as a refused "Save"', async () => {

@@ -4,7 +4,18 @@
  */
 
 export interface ProjectChange {
+  /**
+     * One line without control characters. The server drops white space at both ends before it counts the length.
+     * @minLength 1
+     * @maxLength 100
+     * @pattern ^[^\x00-\x1F\x7F-\x9F]*$
+     */
   name: string;
-  /** @nullable */
+  /**
+     * Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.
+     * @maxLength 2000
+     * @nullable
+     * @pattern ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+     */
   description?: string | null;
 }

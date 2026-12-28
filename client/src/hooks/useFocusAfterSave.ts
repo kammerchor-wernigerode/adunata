@@ -4,6 +4,12 @@ export function useFocusAfterSave(busy: boolean) {
   const pressed = useRef<string>(undefined)
   const target = useRef<string>(undefined)
   const formIsFree = useRef(true)
+  const wasBusy = useRef(busy)
+
+  useEffect(() => {
+    if (busy && !wasBusy.current) leaveMainArea()
+    wasBusy.current = busy
+  }, [busy])
 
   useEffect(() => {
     if (busy || target.current === undefined) return
@@ -15,6 +21,7 @@ export function useFocusAfterSave(busy: boolean) {
 
   return {
     press(id: string) {
+      leaveMainArea()
       pressed.current = id
     },
     focus(id: string) {
@@ -37,7 +44,16 @@ function byId(id: string | undefined) {
 
 export function focusRestsOn(element: HTMLElement) {
   const active = document.activeElement
-  return !active || active.contains(element)
+  return !active || (!isMainArea(active) && active.contains(element))
+}
+
+function leaveMainArea() {
+  const active = document.activeElement
+  if (active && isMainArea(active)) active.blur()
+}
+
+function isMainArea(element: Element): element is HTMLElement {
+  return element.matches('main')
 }
 
 function focusIsInFormOf(element: HTMLElement) {

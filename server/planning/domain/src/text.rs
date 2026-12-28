@@ -76,6 +76,20 @@ mod tests {
     }
 
     #[test]
+    fn a_character_outside_the_basic_multilingual_plane_counts_as_one() {
+        assert!(line_of_text(&"\u{1d11e}".repeat(4), 4).is_ok());
+        assert_eq!(
+            line_of_text(&"\u{1d11e}".repeat(5), 4),
+            Err(Refusal::TooLong)
+        );
+        assert!(optional_lines_of_text(&"\u{1d11e}".repeat(4), 4).is_ok());
+        assert_eq!(
+            optional_lines_of_text(&"\u{1d11e}".repeat(5), 4),
+            Err(Refusal::TooLong)
+        );
+    }
+
+    #[test]
     fn blank_lines_are_no_text() {
         assert_eq!(optional_lines_of_text(" \n ", 1), Ok(None));
         assert_eq!(optional_lines_of_text("ab", 1), Err(Refusal::TooLong));

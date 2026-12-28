@@ -1,5 +1,6 @@
 import { addDays } from 'date-fns'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { AnswerBody, answerBodyBedCountMax, answerBodyBedCountMin, answerBodyCommentMax, answerBodyFreeSeatsMax, answerBodyFreeSeatsMin } from '@/api/generated/api.zod'
 import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues, ZonedTime } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayLabels } from '@/components/DayLabels'
@@ -16,6 +17,8 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { dayCount, formatDay, formatPeriod, formatTimes, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { clockOf } from '@/lib/dayOrTime'
+import { trimmed } from '@/lib/invisibleCharacter'
+import { refusalsOf } from '@/lib/schemaCheck'
 import { orFallback } from '@/lib/succeeded'
 import { cn } from '@/lib/utils'
 
@@ -31,6 +34,8 @@ type End = (typeof ends)[number]
 
 export type SaveResult = { status: 'saved'; values: ResponseValues } | { status: 'invalid'; errors: ServerFieldError[] } | { status: 'failed' }
 
+type ServerRefusal = { values: ResponseValues; errors: ServerFieldError[] }
+
 type Moment = {
   day: string
   time: string
@@ -40,6 +45,10 @@ function moment(value: string | null | undefined): Moment | null {
   if (!value) return null
   const [day = '', time = ''] = value.split('T')
   return { day, time }
+}
+
+function liesOnAStep({ time }: Moment): boolean {
+  return time === '' || /:(?:00|30)$/.test(time)
 }
 
 function combined({ day, time }: Moment): string | null {
@@ -195,7 +204,9 @@ export function ResponseForm({
   const [car, setCar] = useState<Car | ''>(carChoice(initial?.car))
   const [freeSeats, setFreeSeats] = useState(typeof initial?.freeSeats === 'number' ? String(initial.freeSeats) : '')
   const [comment, setComment] = useState(initial?.comment ?? '')
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [checked, setChecked] = useState<string[]>([])
+  const [refusal, setRefusal] = useState<ServerRefusal>()
+  const [failed, setFailed] = useState(false)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const focusAfterSave = useFocusAfterSave(busy)
@@ -213,7 +224,9 @@ export function ResponseForm({
   const anyOutside = ends.some((end) => outside(stated[end]?.day))
   const arrival = stated.arrival ? combined(stated.arrival) : null
   const departure = stated.departure ? combined(stated.departure) : null
-  const wrongOrder = coming && partial && !anyOutside && arrival !== null && departure !== null && departure <= arrival
+  const endsTooEarly = coming && partial && !anyOutside && arrival !== null && departure !== null && departure <= arrival
+  const showsWrongStep = checked.includes('departure') && !liesOnAStep(shown('departure'))
+  const wrongOrder = endsTooEarly && !showsWrongStep
 
   useEffect(() => {
     if (focusQuestion) document.getElementById(`${id}-question`)?.focus()
@@ -263,62 +276,101 @@ export function ResponseForm({
         const value = stated[end]
         if (value && Boolean(value.day) !== Boolean(value.time)) found[end] = translate(oneDay ? 'response-error-time-required' : 'response-error-day-and-time')
         else if (value && outside(value.day)) found[end] = outsideMessage()
+        else if (value && !liesOnAStep(value)) found[end] = translate('response-error-time')
       }
       if (wrongOrder) found.order = translate(orderMessage(oneDay))
     }
     if (beds === '') found.beds = translate('response-error-beds')
-    if ((beds === 'need' || beds === 'offer') && !/^(?:[1-9]|1\d|20)$/.test(bedCount.trim())) {
+    if ((beds === 'need' || beds === 'offer') && !/^[1-9]\d*$/.test(bedCount.trim())) {
       found.bedCount = translate('response-error-bed-count')
     }
     if (car === '') found.car = translate('response-error-car')
-    if (car === 'yes' && !/^[0-8]$/.test(freeSeats.trim())) found.freeSeats = translate('response-error-free-seats')
+    if (car === 'yes' && !/^\d+$/.test(freeSeats.trim())) found.freeSeats = translate('response-error-free-seats')
     return found
   }
+
+  function answers(given: Status): ResponseValues {
+    const statedEnd = (end: End) => {
+      const value = stated[end]
+      return coming && partial && value ? combined(value) : null
+    }
+    return {
+      status: given,
+      arrival: statedEnd('arrival'),
+      departure: statedEnd('departure'),
+      beds: coming && beds !== '' ? beds : null,
+      bedCount: coming && (beds === 'need' || beds === 'offer') ? Number(bedCount) : null,
+      car: coming && car !== '' ? carAnswers[car] : null,
+      freeSeats: coming && car === 'yes' ? Number(freeSeats) : null,
+      comment: trimmed(comment) || null,
+    }
+  }
+
+  function refusedByClient(): Record<string, string> {
+    if (status === '') return {}
+    const refusals = refusalsOf(AnswerBody, answers(status), { bedCount: 'tooLarge' })
+    return { ...textsOf(refusals), ...incomplete() }
+  }
+
+  function textsOf(refusals: ServerFieldError[]): Record<string, string> {
+    return Object.fromEntries(refusals.map((refused) => [formFields.includes(refused.field) ? refused.field : 'form', message(translate, refused, oneDay)]))
+  }
+
+  function askedFields(): string[] {
+    if (!coming) return ['comment']
+    const counts = [beds === 'need' || beds === 'offer' ? 'bedCount' : '', car === 'yes' ? 'freeSeats' : '']
+    return ['beds', 'car', 'comment', ...(partial ? ['arrival', 'departure', 'order'] : []), ...counts]
+  }
+
+  function currentErrors(): Record<string, string> {
+    const now = status === '' ? undefined : answers(status)
+    const standing = refusal?.errors.filter(({ field }) => !now || !(field in now) || now[field as keyof ResponseValues] === refusal.values[field as keyof ResponseValues])
+    return { ...(failed && { form: translate('error-unexpected') }), ...textsOf(standing ?? []), ...Object.fromEntries(Object.entries(refusedByClient()).filter(([field]) => checked.includes(field))) }
+  }
+
+  const errors = currentErrors()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     focusAfterSave.press(`${id}-save`)
     setSaved(false)
-    const found = incomplete()
-    if (Object.keys(found).length === 0 && status !== '') {
-      setBusy(true)
-      const statedEnd = (end: End) => {
-        const value = stated[end]
-        return coming && partial && value ? combined(value) : null
-      }
-      const values: ResponseValues = {
-        status,
-        arrival: statedEnd('arrival'),
-        departure: statedEnd('departure'),
-        beds: coming && beds !== '' ? beds : null,
-        bedCount: coming && (beds === 'need' || beds === 'offer') ? Number(bedCount) : null,
-        car: coming && car !== '' ? carAnswers[car] : null,
-        freeSeats: coming && car === 'yes' ? Number(freeSeats) : null,
-        comment: comment.trim() === '' ? null : comment,
-      }
-      const result = await orFallback(() => onSave(values), { status: 'failed' })
-      if (!mounted.current) return
-      if (result.status === 'saved') {
-        setBusy(false)
-        setErrors({})
-        if (onSaved) onSaved(result.values)
-        else setSaved(true)
-        return
-      }
-      if (result.status === 'invalid') {
-        for (const serverError of result.errors) {
-          found[formFields.includes(serverError.field) ? serverError.field : 'form'] = message(translate, serverError, oneDay)
-        }
-      } else {
-        found.form = translate('error-unexpected')
-      }
+    setFailed(false)
+    if (status === '') return
+    const found = refusedByClient()
+    if (Object.keys(found).length > 0) {
+      setChecked(askedFields())
+      focusFirst({ ...errors, ...found })
+      return
     }
-    const first = formFields.find((field) => found[field])
-    const timeOnly = oneDay && (first === 'arrival' || first === 'departure')
-    if (first) focusAfterSave.focus(`${id}-${focusTarget[first] ?? (timeOnly ? `${first}-time` : first)}`)
-    else if (found.form) focusAfterSave.focusPressed()
+    setRefusal(undefined)
+    setBusy(true)
+    const values = answers(status)
+    const result = await orFallback(() => onSave(values), { status: 'failed' })
+    if (!mounted.current) return
     setBusy(false)
-    setErrors(found)
+    setChecked(result.status === 'invalid' ? askedFields() : [])
+    if (result.status === 'saved') {
+      if (onSaved) onSaved(result.values)
+      else setSaved(true)
+    } else if (result.status === 'invalid') {
+      setRefusal({ values, errors: result.errors })
+      focusFirst(textsOf(result.errors))
+    } else {
+      setFailed(true)
+      focusAfterSave.focusPressed()
+    }
+  }
+
+  function focusFirst(found: Record<string, string>) {
+    const first = formFields.find((field) => found[field])
+    if (!first) {
+      focusAfterSave.focusPressed()
+      return
+    }
+    const end = ends.find((candidate) => candidate === first)
+    const value = end && stated[end]
+    const timeOnly = end && (oneDay || (value?.day && !outside(value.day) && (value.time === '' || !liesOnAStep(value))))
+    focusAfterSave.focus(`${id}-${focusTarget[first] ?? (timeOnly ? `${first}-time` : first)}`)
   }
 
   function fieldError(field: string, text: string | undefined) {
@@ -361,6 +413,7 @@ export function ResponseForm({
                 displayFormat={{ weekday: 'short', day: 'numeric', month: 'long' }}
                 firstDay={end === 'departure' && arrivalDay && !outside(arrivalDay) ? arrivalDay : firstDay}
                 lastDay={lastDay}
+                aria-required={value.time ? true : undefined}
                 {...described(end)}
               />
             </Field>
@@ -373,6 +426,7 @@ export function ResponseForm({
               id={`${id}-${end}-time`}
               type="time"
               step={1800}
+              aria-required={oneDay || value.day ? true : undefined}
               value={value.time}
               onChange={(event) => change(end, { ...value, time: event.target.value.slice(0, 5) })}
               className="appearance-none [&::-webkit-calendar-picker-indicator]:hidden"
@@ -387,7 +441,7 @@ export function ResponseForm({
   }
 
   function preview() {
-    if (wrongOrder || anyOutside) return null
+    if (endsTooEarly || anyOutside) return null
     const start = wallClock(`${firstDay}T00:00`).getTime()
     const span = addDays(start, days).getTime() - start
     const share = (value: string) => Math.min(1, Math.max(0, (wallClock(value).getTime() - start) / span))
@@ -495,6 +549,7 @@ export function ResponseForm({
               value={beds}
               onValueChange={(value) => setBeds(value as Beds)}
               className="grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]"
+              aria-required="true"
               {...described('beds')}
             >
               {bedChoices.map((option) => (
@@ -511,9 +566,9 @@ export function ResponseForm({
                   id={`${id}-bedCount`}
                   type="number"
                   inputMode="numeric"
-                  min={1}
-                  max={20}
-                  required
+                  min={answerBodyBedCountMin}
+                  max={answerBodyBedCountMax}
+                  aria-required="true"
                   className="w-20"
                   value={bedCount}
                   onChange={(event) => setBedCount(event.target.value)}
@@ -535,6 +590,7 @@ export function ResponseForm({
               value={car}
               onValueChange={(value) => setCar(value as Car)}
               className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
+              aria-required="true"
               {...described('car')}
             >
               {carChoices.map((option) => (
@@ -551,9 +607,9 @@ export function ResponseForm({
                   id={`${id}-freeSeats`}
                   type="number"
                   inputMode="numeric"
-                  min={0}
-                  max={8}
-                  required
+                  min={answerBodyFreeSeatsMin}
+                  max={answerBodyFreeSeatsMax}
+                  aria-required="true"
                   className="w-20"
                   value={freeSeats}
                   onChange={(event) => setFreeSeats(event.target.value)}
@@ -572,7 +628,7 @@ export function ResponseForm({
               <Textarea
                 id={`${id}-comment`}
                 rows={3}
-                maxLength={2000}
+                maxLength={answerBodyCommentMax}
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
                 {...described('comment')}

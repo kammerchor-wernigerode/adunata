@@ -3,8 +3,9 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use planning_application::{
-    Days, Edge, GatheringId, GatheringProposal, GatheringRefusal, GatheringView, PlacesRefusal,
-    PlannedTime, PlannedTimes, ProjectId, Refusal, SaveRefusal,
+    Days, Edge, GatheringDescription, GatheringId, GatheringProposal, GatheringRefusal,
+    GatheringView, Places, PlacesRefusal, PlannedTime, PlannedTimes, ProjectId, Refusal,
+    SaveRefusal, Title,
 };
 use serde::{Deserialize, Serialize};
 use time::Date;
@@ -119,10 +120,12 @@ impl From<GatheringView> for Gathering {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GatheringInput {
+    #[schema(schema_with = web::required_line::<{ Title::MAX_LENGTH }>)]
     pub title: String,
-    /// The places in order. Each is trimmed and holds no comma.
+    #[schema(schema_with = web::required_lines::<{ Places::MAX_COUNT }, { Places::MAX_PLACE_LENGTH }>)]
     pub places: Vec<String>,
     #[serde(default)]
+    #[schema(schema_with = web::optional_lines::<{ GatheringDescription::MAX_LENGTH }>)]
     pub description: Option<String>,
     /// The first day, with the start time for a gathering that has times.
     pub start: DayOrTimeInput,

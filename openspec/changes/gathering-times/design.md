@@ -129,6 +129,12 @@ Alternative: ask the server. The form could then not check the order before it s
 
 Alternative: `Temporal.ZonedDateTime`, which gives the offset directly. Firefox and Chrome have it, and Safari has had it only since the end of 2026, so many phones of members and organizers lack it. A polyfill would be a new dependency for the work of one helper. The helper is the only place that needs replacing once `Temporal` is common.
 
+### The times are checked with the form schema
+
+The form checks its values with a schema that takes title, places, description and deadline from the generated schema of the request. The fields for days, times and zones differ from the request, which has one object for each end, so the schema of the form names them itself and adds the checks of the times. The check runs with the time zone of the instance that is known at that moment. If the settings arrive only during the save and change the zone, the order is checked once more before the request.
+
+Alternative: check the times after the schema in the submit handler. A save would then name a missing title first and a missing end only on the next press.
+
 ### Field for a time zone
 
 The field is a button that opens a `Popover` with a `Command` list, as the client already has it for the choice of members. It lists the zones of `Intl.supportedValuesOf('timeZone')` in the form `Area/City` and adds the zone of the instance and the zones of both fields, because browsers leave out names such as `UTC` and keep old names such as `Europe/Kiev`. It is the same control for every pointer. The capability `user-interface` states that as a requirement of its own, beside the rule that a select is native on a coarse pointer, because a native select has no search and about 400 entries.

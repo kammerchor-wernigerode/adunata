@@ -6,20 +6,19 @@ use time::{Date, OffsetDateTime};
 use crate::PlanningEvent;
 use crate::text::{Refusal, line_of_text, optional_lines_of_text};
 
-const MAX_NAME_LENGTH: usize = 100;
-const MAX_DESCRIPTION_LENGTH: usize = 2000;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectName(String);
 
 impl ProjectName {
+    pub const MAX_LENGTH: usize = 100;
+
     #[must_use]
     pub fn restored(stored: &str) -> Self {
         Self(stored.to_owned())
     }
 
     pub fn new(value: &str) -> Result<Self, Refusal> {
-        line_of_text(value, MAX_NAME_LENGTH).map(Self)
+        line_of_text(value, Self::MAX_LENGTH).map(Self)
     }
 
     #[must_use]
@@ -32,13 +31,15 @@ impl ProjectName {
 pub struct ProjectDescription(String);
 
 impl ProjectDescription {
+    pub const MAX_LENGTH: usize = 2000;
+
     #[must_use]
     pub fn restored(stored: &str) -> Self {
         Self(stored.to_owned())
     }
 
     pub fn new(value: &str) -> Result<Option<Self>, Refusal> {
-        optional_lines_of_text(value, MAX_DESCRIPTION_LENGTH).map(|text| text.map(Self))
+        optional_lines_of_text(value, Self::MAX_LENGTH).map(|text| text.map(Self))
     }
 
     #[must_use]

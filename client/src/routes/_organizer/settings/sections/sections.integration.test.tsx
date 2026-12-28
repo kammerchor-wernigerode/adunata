@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { QueryKey } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -1111,5 +1111,24 @@ describe('saving the members of a section', () => {
     await userEvent.click(checkbox('Emil Frei'))
     const question = await openQuestion('Delete section')
     expect(within(question).getByText(/^Alto has/).textContent).not.toContain('Your changes to the members are lost then.')
+  })
+})
+
+describe('check of the name of a section before the request', () => {
+  it.each([
+    ['', 'Fill in this field.'],
+    ['x'.repeat(101), 'This is too long.'],
+    ['Alt\to', 'This value is not valid.'],
+  ])('refuses "%s"', async (value, text) => {
+    const requests = signedIn()
+    renderApp('/settings/sections/new')
+    const name = await screen.findByLabelText<HTMLInputElement>('Name')
+    expect([name.ariaRequired, name.required, name.ariaInvalid]).toEqual(['true', false, null])
+    fireEvent.change(name, { target: { value } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(document.activeElement).toBe(name))
+    expect(name.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(name.getAttribute('aria-describedby')!)?.textContent).toBe(text)
+    expect(requests).toEqual([])
   })
 })

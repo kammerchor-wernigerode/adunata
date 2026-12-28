@@ -1,9 +1,9 @@
 import { useQueryClient, type Query } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
-import { Controller, useForm, type FieldPath } from 'react-hook-form'
+import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hook-form'
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
-import type { FieldError as ServerFieldError, Member, MemberChange } from '@/api/generated/model'
+import type { FieldError as ServerFieldError, Member } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { SelectField } from '@/components/SelectField'
 import { Alert } from '@/components/ui/alert'
@@ -14,28 +14,20 @@ import { Input } from '@/components/ui/input'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
-import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
+import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
 import { DeleteMember } from './DeleteMember'
 import { ExportMember } from './ExportMember'
 import { memberErrorMessage } from './memberErrorMessage'
+import { memberSchema, type MemberValues } from './memberSchema'
 import { NewLinksQuestion } from './NewLinksQuestion'
 
 const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organizer', 'sectionId'] as const
-
-type MemberValues = MemberChange & { organizer: boolean }
 
 type MemberFormProps = { member?: Member; organizer?: boolean; onDeleteQuestionChange?: (open: boolean) => void }
 
 function changesWithMember({ queryKey }: Query) {
   return /^\/api\/(organizers|projects|gatherings)(\/|$)/.test(String(queryKey[0]))
-}
-
-function problemsOf(values: MemberValues): ServerFieldError[] {
-  const problems: ServerFieldError[] = []
-  if (holdsCharacterRefusedInMailAddress(trimmed(values.mail))) problems.push({ field: 'mail', code: 'invalid' })
-  if (values.organizer && !values.active) problems.push({ field: 'organizer', code: 'invalid' })
-  return problems
 }
 
 export function MemberForm({ member, organizer = false, onDeleteQuestionChange }: MemberFormProps) {
@@ -51,6 +43,8 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const sections = dataOf(useListSections().data) ?? []
   const form = useForm<MemberValues>({
     defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
+    resolver: schemaResolver(memberSchema, (error) => memberErrorMessage(translate, error)),
+    shouldFocusError: false,
   })
   const { errors, isSubmitting } = form.formState
   const focusAfterSave = useFocusAfterSave(isSubmitting)
@@ -112,7 +106,13 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
 
   function submit(event: BaseSyntheticEvent) {
     focusAfterSave.press(`${id}-save`)
-    return form.handleSubmit(saveOrRefuse)(event)
+    return form.handleSubmit(saveOrRefuse, focusFirstRefused)(event)
+  }
+
+  function focusFirstRefused(refused: FieldErrors<MemberValues>) {
+    setRefusal('')
+    const first = fields.find((field) => refused[field])
+    if (first) focusAfterSave.focus(`${id}-${first}`)
   }
 
   async function saveOrRefuse(values: MemberValues) {
@@ -121,9 +121,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
 
   async function save(values: MemberValues) {
     setRefusal('')
-    const problems = problemsOf(values)
-    if (problems.length > 0) report(problems)
-    else if (!(await store(values))) refuseUnexpectedly()
+    if (!(await store(values))) refuseUnexpectedly()
   }
 
   function described(field: FieldPath<MemberValues>) {
@@ -138,6 +136,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
       <Controller
         control={form.control}
         name={name}
+        rules={name === 'active' ? { deps: errors.organizer?.type === 'server' ? [] : 'organizer' } : undefined}
         render={({ field: { ref, value, onChange } }) => (
           <Checkbox
             ref={ref}
@@ -165,18 +164,18 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
               <div className="grid gap-4 @field/field-group:grid-cols-2">
                 <Field data-invalid={errors.firstName ? true : undefined}>
                   <FieldLabel htmlFor={`${id}-firstName`}>{translate('member-first-name')}</FieldLabel>
-                  <Input id={`${id}-firstName`} autoComplete="off" {...described('firstName')} {...form.register('firstName')} />
+                  <Input id={`${id}-firstName`} autoComplete="off" aria-required="true" {...described('firstName')} {...form.register('firstName')} />
                   {errorOf('firstName')}
                 </Field>
                 <Field data-invalid={errors.lastName ? true : undefined}>
                   <FieldLabel htmlFor={`${id}-lastName`}>{translate('member-last-name')}</FieldLabel>
-                  <Input id={`${id}-lastName`} autoComplete="off" {...described('lastName')} {...form.register('lastName')} />
+                  <Input id={`${id}-lastName`} autoComplete="off" aria-required="true" {...described('lastName')} {...form.register('lastName')} />
                   {errorOf('lastName')}
                 </Field>
               </div>
               <Field data-invalid={errors.mail ? true : undefined}>
                 <FieldLabel htmlFor={`${id}-mail`}>{translate('member-mail')}</FieldLabel>
-                <Input id={`${id}-mail`} type="email" autoComplete="off" {...described('mail')} {...form.register('mail')} />
+                <Input id={`${id}-mail`} type="email" autoComplete="off" aria-required="true" {...described('mail')} {...form.register('mail')} />
                 {errorOf('mail')}
               </Field>
               <Field>

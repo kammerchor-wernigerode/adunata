@@ -32,7 +32,7 @@ test.describe('on a desktop', () => {
     await page.goto('/gatherings/new')
     await page.getByLabel('Title').fill('Journey north')
     await page.getByRole('textbox', { name: 'Places' }).fill('Helsinki')
-    await page.getByLabel('Start', { exact: true }).fill('18:00')
+    await page.getByLabel('Start (optional)', { exact: true }).fill('18:00')
     const [tick, start, end] = [page.getByRole('checkbox', { name: 'Start or end in another time zone' }), page.getByRole('button', { name: /^Time zone of the start/ }), page.getByRole('button', { name: /^Time zone of the end/ })]
     await tick.check()
     await end.click()
@@ -44,7 +44,7 @@ test.describe('on a desktop', () => {
     await search.press('Enter')
     await expect(end).toBeFocused()
     await expect(end).toHaveText(/^Helsinki \(UTC\+[23]\)$/)
-    await page.getByLabel('End', { exact: true }).fill('21:30')
+    await page.getByLabel('End (optional)', { exact: true }).fill('21:30')
     for (const label of ['First day', 'Last day']) {
       await page.getByLabel(label, { exact: true }).click()
       await page.getByRole('grid', { name: label }).getByRole('button', { name: /^Today/ }).click()
@@ -52,8 +52,8 @@ test.describe('on a desktop', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText(/^18:00 \(Berlin time\) to\s21:30 \(Helsinki time\)$/)).toBeVisible()
     await page.getByRole('link', { name: 'Edit gathering' }).click()
-    await expect(page.getByLabel('Start', { exact: true })).toHaveValue('18:00')
-    await expect(page.getByLabel('End', { exact: true })).toHaveValue('21:30')
+    await expect(page.getByLabel('Start (optional)', { exact: true })).toHaveValue('18:00')
+    await expect(page.getByLabel('End (optional)', { exact: true })).toHaveValue('21:30')
     await expect(tick).toBeChecked()
     await expect(start).toHaveText(/^Berlin/)
     await expect(end).toHaveText(/^Helsinki/)
@@ -61,8 +61,8 @@ test.describe('on a desktop', () => {
 
   test('refuses a time of which only the hours are typed', async ({ page }) => {
     await page.goto('/gatherings/new')
-    await page.getByLabel('Start', { exact: true }).fill('18:00')
-    const end = page.getByLabel('End', { exact: true })
+    await page.getByLabel('Start (optional)', { exact: true }).fill('18:00')
+    const end = page.getByLabel('End (optional)', { exact: true })
     await end.click({ position: { x: 16, y: 20 } })
     await page.keyboard.type('09')
     expect(await end.evaluate((field: HTMLInputElement) => [field.value, field.validity.badInput])).toEqual(['', true])
@@ -81,10 +81,10 @@ test.describe('on a phone', () => {
     await page.goto('/gatherings/new')
     await page.getByLabel('Title').fill('Rehearsal')
     await page.getByRole('textbox', { name: 'Places' }).fill('Wernigerode')
-    const [lastDay, end] = [page.getByLabel('Last day', { exact: true }), page.getByLabel('End', { exact: true })]
+    const [lastDay, end] = [page.getByLabel('Last day', { exact: true }), page.getByLabel('End (optional)', { exact: true })]
     await page.getByLabel('First day', { exact: true }).fill(isoDay(40))
     await lastDay.fill(isoDay(41))
-    await page.getByLabel('Start', { exact: true }).fill('18:00')
+    await page.getByLabel('Start (optional)', { exact: true }).fill('18:00')
     await page.getByRole('button', { name: 'Save', exact: true }).tap()
     await expect(end).toBeFocused()
     const [day, time, text] = [await boxOf(lastDay), await boxOf(end), await boxOf(page.getByText('Enter the end too, or clear the start.'))]
@@ -98,7 +98,7 @@ test.describe('on a phone', () => {
 
   test('fits form and list of time zones into a narrow window with enlarged text', async ({ page }) => {
     await page.goto('/gatherings/new')
-    const [firstDay, start, lastDay] = [page.getByLabel('First day', { exact: true }), page.getByLabel('Start', { exact: true }), page.getByLabel('Last day', { exact: true })]
+    const [firstDay, start, lastDay] = [page.getByLabel('First day', { exact: true }), page.getByLabel('Start (optional)', { exact: true }), page.getByLabel('Last day', { exact: true })]
     await start.fill('18:00')
     await page.getByRole('checkbox', { name: 'Start or end in another time zone' }).check()
     await enlarge(page)
