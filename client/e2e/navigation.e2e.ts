@@ -338,6 +338,9 @@ test('page stays locked and out of reach until the menu has slid out', async ({ 
     await page.keyboard.press('Tab')
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
   }
+  const destination = await boxOf(dialog.getByRole('link', { name: 'Gatherings' }))
+  await page.mouse.click(destination.left + 20, destination.top + 20)
+  await expect(page).toHaveURL(/\/members$/)
   await expect(page.locator('body')).toHaveCSS('overflow', 'hidden')
   await setPlaybackRate(1)
   await expect(dialogOf(page)).toHaveCount(0)

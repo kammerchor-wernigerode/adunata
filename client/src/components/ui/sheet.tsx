@@ -40,10 +40,11 @@ function SheetContent({
         className={cn(
           "fixed top-0 left-0 z-50 h-dvh w-menu max-w-full overflow-y-auto overscroll-contain border-r border-input bg-card text-card-foreground outline-none",
           leaving
-            ? "pointer-events-none animate-out slide-out-to-left fill-mode-forwards duration-180 ease-in"
+            ? "animate-out slide-out-to-left fill-mode-forwards duration-180 ease-in"
             : "animate-in slide-in-from-left duration-240 ease-out",
           className
         )}
+        style={leaving ? { pointerEvents: "none" } : undefined}
         {...props}
       >
         <div className="flex min-h-full flex-col pt-3 pb-4">{children}</div>
