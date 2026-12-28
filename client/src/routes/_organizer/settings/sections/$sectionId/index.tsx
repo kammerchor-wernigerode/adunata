@@ -2,13 +2,20 @@ import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { getListMembersQueryOptions, getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
 import type { Section } from '@/api/generated/model'
+import { destinationSteps, nameFrom, sectionsStep, type Step } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { SectionForm } from '../-components/SectionForm'
 
+const sectionStep: Step = {
+  to: '/settings/sections/$sectionId',
+  name: ({ sectionId }) => nameFrom(getListSectionsQueryOptions(), (sections) => sections.find(({ id }) => String(id) === sectionId)?.name),
+}
+
 export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/')({
+  staticData: { steps: [destinationSteps.settings, sectionsStep, sectionStep] },
   loader: async ({ context: { queryClient }, params: { sectionId } }) => {
     const [sections] = await Promise.all([queryClient.query(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())])
     const list = dataOf(sections)

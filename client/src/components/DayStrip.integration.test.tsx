@@ -2,18 +2,18 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { EnglishLocalization } from '@/l10n/testing'
+import { TestLocalization } from '@/l10n/testing'
 import { DayStrip } from './DayStrip'
 
 afterEach(cleanup)
 
 function strip(lastDay: string, cancelled = false) {
   const { container } = render(
-    <EnglishLocalization>
+    <TestLocalization>
       <main>
         <DayStrip firstDay="2027-07-05" lastDay={lastDay} cancelled={cancelled} />
       </main>
-    </EnglishLocalization>,
+    </TestLocalization>,
   )
   const image = screen.getByRole('img')
   image.setAttribute('aria-label', image.getAttribute('aria-label')!.replace(/\s/g, ' '))

@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { FrameContext, type FrameKind } from '@/app/frame'
 import { OrganizerFrame } from '@/app/OrganizerFrame'
 import { PageBody } from '@/app/PageBody'
 import { PageHeader } from '@/app/PageHeader'
 
 export function PageFrame({ kind, children }: { kind: FrameKind; children: ReactNode }) {
+  const [failed, setFailed] = useState(false)
+  const frame = useMemo(() => ({ kind, failed, setFailed }), [kind, failed])
   return (
-    <FrameContext value={kind}>
+    <FrameContext value={frame}>
       {kind === 'organizer' ? (
         <OrganizerFrame>
           {(wide) => (

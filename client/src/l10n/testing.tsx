@@ -1,21 +1,17 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ReactNode } from 'react'
-import { createBundle, formatMessage } from './bundle'
-import { LocalizationContext } from './translate'
+import { createBundle, formatMessage, type Locale } from './bundle'
+import { LocalizationContext, type Localization } from './translate'
 
-const english = createBundle(
-  'en',
-  readFileSync(path.join(import.meta.dirname, '../../../server/locales/en.ftl'), 'utf8'),
-)
+function localizationIn(locale: Locale): Localization {
+  const catalog = createBundle(locale, readFileSync(path.join(import.meta.dirname, `../../../server/locales/${locale}.ftl`), 'utf8'))
+  return { locale, chosenLocale: locale, translate: (id, args) => formatMessage([catalog], id, args), setLocale: () => {} }
+}
 
-/** Provides the English catalog to components under test without fetching it. */
-export function EnglishLocalization({ children }: { children: ReactNode }) {
-  return (
-    <LocalizationContext.Provider
-      value={{ locale: 'en', chosenLocale: 'en', translate: (id, args) => formatMessage([english], id, args), setLocale: () => {} }}
-    >
-      {children}
-    </LocalizationContext.Provider>
-  )
+const localizations = { en: localizationIn('en'), de: localizationIn('de') }
+
+/** Provides the catalog of a language, English by default, to components under test without fetching it. */
+export function TestLocalization({ locale = 'en', children }: { locale?: Locale; children: ReactNode }) {
+  return <LocalizationContext.Provider value={localizations[locale]}>{children}</LocalizationContext.Provider>
 }

@@ -62,6 +62,7 @@ async function edgesInForcedColours(page: Page, selector: string): Promise<boole
 
 async function wholeInside(page: Page, text: string): Promise<boolean> {
   return page
+    .getByRole('main')
     .getByText(text, { exact: false })
     .first()
     .evaluate((element) => {

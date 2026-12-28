@@ -18,7 +18,21 @@ export function failOnUnhandledRequests() {
   }
 }
 
-/** Starts an API mock for the tests of a file. A test fails if its page made a request that no handler matched. */
+function shownText(): string {
+  if (typeof document === 'undefined') return ''
+  const page = document.documentElement.cloneNode(true) as HTMLElement
+  page.querySelectorAll('textarea').forEach((field) => field.remove())
+  return page.textContent
+}
+
+export function failOnIsoDates() {
+  const dates = shownText().match(/.{0,40}\d{4}-\d{2}-\d{2}.{0,40}/gs)
+  if (dates) {
+    throw new Error(`Dates shown in ISO form:\n${dates.join('\n')}`)
+  }
+}
+
+/** Starts an API mock for the tests of a file. A test fails if the text of its page holds a date in ISO form when the test ends or if its page made a request that no handler matched. */
 export function setupApiServer(...handlers: RequestHandler[]) {
   const server = setupServer(...handlers)
   beforeAll(() =>
@@ -30,12 +44,16 @@ export function setupApiServer(...handlers: RequestHandler[]) {
     }),
   )
   afterEach(async () => {
-    cleanup()
-    await cancelRenderedQueries()
     try {
-      failOnUnhandledRequests()
+      failOnIsoDates()
     } finally {
-      server.resetHandlers()
+      cleanup()
+      await cancelRenderedQueries()
+      try {
+        failOnUnhandledRequests()
+      } finally {
+        server.resetHandlers()
+      }
     }
   })
   afterAll(() => {

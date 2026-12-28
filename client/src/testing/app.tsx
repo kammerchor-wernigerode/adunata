@@ -5,24 +5,25 @@ import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { expect, onTestFinished, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { EnglishLocalization } from '@/l10n/testing'
+import type { Locale } from '@/l10n/bundle'
+import { TestLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 
 const renderedClients: QueryClient[] = []
 
-/** Renders the whole client at a path or on a history, in English and against the API mocks of the test. Rendering again on the same history acts as a reload. */
-export function renderApp(at: string | RouterHistory) {
+/** Renders the whole client at a path or on a history, in English unless the test names a language, and against the API mocks of the test. Rendering again on the same history acts as a reload. */
+export function renderApp(at: string | RouterHistory, locale: Locale = 'en') {
   const queryClient = createQueryClient({ retry: false })
   renderedClients.push(queryClient)
   const router = createAppRouter(queryClient, typeof at === 'string' ? createMemoryHistory({ initialEntries: [at] }) : at)
   const rendered = render(
     <QueryClientProvider client={queryClient}>
-      <EnglishLocalization>
+      <TestLocalization locale={locale}>
         <TooltipProvider>
           <RouterProvider router={router} />
         </TooltipProvider>
-      </EnglishLocalization>
+      </TestLocalization>
     </QueryClientProvider>,
   )
   return { ...rendered, router, queryClient }

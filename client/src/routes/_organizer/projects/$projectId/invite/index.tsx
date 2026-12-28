@@ -13,6 +13,7 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
+import { destinationSteps, projectStep } from '@/app/steps'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { activeMembers, gatheringOptions } from '@/participation/invite/choice'
@@ -32,6 +33,7 @@ import { recordSent, subscribeSent, wasSent } from '@/participation/invite/sentI
 type InviteSearch = { step?: 'check' }
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')({
+  staticData: { steps: [destinationSteps.gatherings, projectStep, { to: '/projects/$projectId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { projectId } }) => {
     await loadProject(queryClient, projectId)

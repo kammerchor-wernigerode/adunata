@@ -10,6 +10,7 @@ import {
   useGetGathering,
   useOverview,
 } from '@/api/generated/api'
+import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -17,12 +18,24 @@ import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/l10n/translate'
+import { formatDateTime } from '@/l10n/dates'
+import { useLocale, useTranslate } from '@/l10n/translate'
 import { useSubmission } from '@/hooks/useSubmission'
 import { dataOf } from '@/lib/dataOf'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
+const invitationStep: Step = {
+  to: '/gatherings/$gatheringId/invitations/$invitationId',
+  text: 'invitation-page-title',
+  name: ({ gatheringId, invitationId }) =>
+    nameFrom(getOverviewQueryOptions(Number(gatheringId)), ({ rows }) => {
+      const row = rows.find((candidate) => String(candidate.invitationId) === invitationId)
+      return row && `${row.firstName} ${row.lastName}`
+    }),
+}
+
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
+  staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
   loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
     const overview = await queryClient.query(getOverviewQueryOptions(Number(gatheringId)))
     const rows = dataOf(overview)?.rows
@@ -34,6 +47,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invita
 /** One invitation as organizers manage it: the response on the member's behalf, the personal link and, for a member of a line-up, taking the member off this gathering. */
 function InvitationPage() {
   const translate = useTranslate()
+  const { locale } = useLocale()
   const queryClient = useQueryClient()
   const { gatheringId, invitationId } = Route.useParams()
   const gathering = useGetGathering(Number(gatheringId))
@@ -75,7 +89,7 @@ function InvitationPage() {
             <StatusBadge status={row.status} />
             {row.changedBy && row.changedAt && (
               <span className="text-sm text-muted-foreground">
-                {translate(`invitation-changed-by-${row.changedBy}`, { at: row.changedAt.replace('T', ' ') })}
+                {translate(`invitation-changed-by-${row.changedBy}`, { at: formatDateTime(row.changedAt, locale) })}
               </span>
             )}
           </p>

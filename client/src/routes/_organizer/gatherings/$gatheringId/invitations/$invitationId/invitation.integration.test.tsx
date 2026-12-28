@@ -14,7 +14,7 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringLineUpMember, OverviewRow } from '@/api/generated/model'
-import { createBundle, formatMessage } from '@/l10n/bundle'
+import { createBundle, formatMessage, type Locale } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
@@ -43,7 +43,7 @@ const sophie: OverviewRow = {
   mail: 'failed',
 }
 
-function invitationPage() {
+function invitationPage({ row = sophie, locale }: { row?: OverviewRow; locale?: Locale } = {}) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
@@ -62,16 +62,26 @@ function invitationPage() {
       projects: [],
     }),
     getOverviewMockHandler({
-      rows: [sophie],
+      rows: [row],
       sections: [],
       cancellationMails: 0,
       totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
     }),
   )
-  return renderApp('/gatherings/5/invitations/40')
+  return renderApp('/gatherings/5/invitations/40', locale)
 }
 
 describe('invitation page for organizers', () => {
+  it.each([
+    ['member', 'en', 'changed by the member on Dec 16, 2026, 18:04'],
+    ['organizer', 'en', 'changed by an organizer on Dec 16, 2026, 18:04'],
+    ['member', 'de', 'vom Mitglied geändert am 16.12.2026, 18:04'],
+  ] as const)('formats the moment of a change by the %s in the language "%s"', async (changedBy, locale, text) => {
+    invitationPage({ row: { ...sophie, status: 'declined', changedBy, changedAt: '2026-12-16T18:04' }, locale })
+    const change = await screen.findByText(/changed by|geändert/)
+    expect(change.textContent).toBe(text)
+  })
+
   it('enters a response for the member', async () => {
     let sent: unknown = null
     server.use(
@@ -169,7 +179,7 @@ describe('invitation page for organizers', () => {
     const resend = await screen.findByRole<HTMLButtonElement>('button', { name: 'Resend' })
     await pressWithFocusOnBody(resend)
     await waitFor(() => expect(answers).toHaveLength(1))
-    const link = screen.getByRole('link', { name: 'Rehearsal weekend' })
+    const link = within(screen.getByRole('main')).getByRole('link', { name: 'Rehearsal weekend' })
     act(() => link.focus())
     answers[0]!(new HttpResponse(null, { status: 500 }))
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
