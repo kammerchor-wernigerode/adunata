@@ -134,7 +134,8 @@ test('long name of a section wraps inside its chip in the filters', async ({ pag
 test('long name of a section wraps in button, chip, count and heading while its filter is on and the rows are grouped by section', async ({ page }) => {
   await openOverview(page)
   await buttonOf(page).click()
-  await page.getByRole('combobox', { name: 'Group by' }).selectOption('Section')
+  await page.getByRole('combobox', { name: 'Group by' }).click()
+  await page.getByRole('option', { name: 'Section' }).click()
   const places = {
     button: buttonOf(page),
     chip: chipOf(page),

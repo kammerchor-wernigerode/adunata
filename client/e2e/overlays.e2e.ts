@@ -53,7 +53,7 @@ test('every dialog darkens the page behind it and stands out by its edge in both
   await expectLayer(page, page.getByRole('alertdialog'), page.locator('[data-slot="alert-dialog-overlay"]'))
 })
 
-test('dialogs, popovers and the account menu keep the Content Security Policy and a dialog locks the page behind it', async ({ page }) => {
+test('dialogs, popovers, selects and the account menu keep the Content Security Policy and a dialog locks the page behind it', async ({ page }) => {
   const gatheringId = await gatheringWithBothDialogs(page)
 
   await page.setViewportSize({ width: 1280, height: 300 })
@@ -87,6 +87,12 @@ test('dialogs, popovers and the account menu keep the Content Security Policy an
   await expect(page.locator('[role="grid"][aria-label="First day"]')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('[role="grid"][aria-label="First day"]')).toBeHidden()
+
+  await page.goto(`/gatherings/${gatheringId}`)
+  await page.getByRole('combobox', { name: 'Sort by' }).click()
+  await expect(page.getByRole('listbox', { name: 'Sort by' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toBeHidden()
 
   const withoutProject = await created<{ id: number }>(
     page.request.post('/api/gatherings', { data: { title: 'Overlays without project', places: ['Wernigerode'], firstDay: isoDay(20), lastDay: isoDay(21), projectIds: [] } }),

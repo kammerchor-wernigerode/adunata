@@ -1,5 +1,5 @@
-import type { UseFormReturn } from 'react-hook-form'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Controller, type UseFormReturn } from 'react-hook-form'
+import { SelectField } from '@/components/SelectField'
 import { useTranslate } from '@/l10n/translate'
 import { SettingField, type FieldState } from '../../-components/SettingField'
 import type { SettingsValues } from '../../-components/settingValues'
@@ -22,15 +22,25 @@ export function LanguageSetting({ defaultLanguage, form, ...field }: FieldState 
       }
     >
       {(control) => (
-        <NativeSelect {...control} disabled={field.locked} {...form.register('defaultLanguage')}>
-          <NativeSelectOption value="">{translate('settings-default-value')}</NativeSelectOption>
-          <NativeSelectOption value="de" lang="de">
-            {translate('language-name-de')}
-          </NativeSelectOption>
-          <NativeSelectOption value="en" lang="en">
-            {translate('language-name-en')}
-          </NativeSelectOption>
-        </NativeSelect>
+        <Controller
+          control={form.control}
+          name="defaultLanguage"
+          render={({ field: { ref, value, onChange } }) => (
+            <SelectField
+              {...control}
+              ref={ref}
+              label={translate('settings-default-language')}
+              disabled={field.locked}
+              value={value}
+              onChange={onChange}
+              options={[
+                { value: '', label: translate('settings-default-value') },
+                { value: 'de', label: translate('language-name-de'), lang: 'de' },
+                { value: 'en', label: translate('language-name-en'), lang: 'en' },
+              ]}
+            />
+          )}
+        />
       )}
     </SettingField>
   )

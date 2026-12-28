@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { openSelect } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -189,7 +190,8 @@ describe('sign-in page', () => {
   it('marks the entry English of the language switcher with its language', async () => {
     signedOut()
     renderApp('/sign-in')
-    expect((await screen.findByRole('option', { name: 'English' })).getAttribute('lang')).toBe('en')
+    const switcher = await screen.findByLabelText('Language')
+    expect((await openSelect(switcher)).getByRole('option', { name: 'English' }).getAttribute('lang')).toBe('en')
   })
 
   it('offers a new link when the link was used or has expired', async () => {

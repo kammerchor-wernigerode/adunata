@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { chooseOption } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { LocalizationProvider } from './LocalizationProvider'
@@ -64,7 +64,7 @@ describe('language of the client', () => {
   it('keeps a switched language after a reload', async () => {
     preferLanguages(['de-DE'])
     const first = openClient()
-    await userEvent.selectOptions(await screen.findByLabelText('Sprache'), 'en')
+    await chooseOption(await screen.findByLabelText('Sprache'), 'English')
     expect(await screen.findByLabelText('Language')).toBeTruthy()
     first.unmount()
 
