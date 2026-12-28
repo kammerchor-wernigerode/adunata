@@ -6,7 +6,7 @@ The router runs in its default mode `fuzzy`. An address whose start matches a la
 
 `OrganizerNavigation` finds the current destination by the start of the path alone, so "Gatherings" is current on `/gatherings/5/no-such-page` and on `/projects`, which no page has. `useBreadcrumbs` already asks `getMatchedRoutes` of the router whether a page has the address. `RootLayout` moves the focus to the main heading after a change of the page and leaves it alone on the first load.
 
-The changes `give-organizer-area-one-frame`, `move-navigation-into-sidebar` and `show-breadcrumbs-below-first-level` are merged and not archived. This change modifies "Frame by session" and "Navigation of the organizer area" as `move-navigation-into-sidebar` leaves them, so it has to be archived after these changes. Until then `openspec validate` notes that archiving would not find them.
+The changes `give-organizer-area-one-frame`, `move-navigation-into-sidebar` and `show-breadcrumbs-below-first-level` are merged and not archived. This change modifies "Frame by session", "Navigation of the organizer area" and "Look and motion of the dialog 'Menu'" as `move-navigation-into-sidebar` leaves them, so it has to be archived after these changes. Until then `openspec validate` notes that archiving would not find them.
 
 ## Goals / Non-Goals
 
@@ -70,5 +70,5 @@ Section 5 already names the page as part of `app`.
 
 - [The browser may draw the focus outline around the heading on the first load] → It looks the same as after a change of the page with the keyboard. "Focus indicator" stays as it is.
 - [The frame of the organizer area mounts anew when an organizer goes from a page to an unknown address] → No link of the client leads there, and the frame has the same place and size.
-- [The frame mounts anew on the way out too, so the dialog "Menu" goes without sliding out when the chosen page shows before the animation ends] → Accepted. The focus still goes to the main heading of the chosen page, and the page scrolls again. One frame for both would have to stand above the routes, which is more than a short animation is worth. The spec names the exception.
+- [The frame mounts anew on the way to and from an unknown address, so the dialog "Menu" goes without sliding out when the next page shows before the animation ends] → Accepted. The focus still goes to the main heading of the next page, and the page scrolls again. One frame for both would have to stand above the routes, which is more than a short animation is worth. "Look and motion of the dialog 'Menu'" names the exception.
 - [Screen readers, real devices, Firefox and Safari stay unchecked] → The pull request names them as open.

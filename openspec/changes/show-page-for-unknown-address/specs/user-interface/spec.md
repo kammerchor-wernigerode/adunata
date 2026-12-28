@@ -48,6 +48,27 @@ The navigation of organizers SHALL show the destinations "Gatherings", "Members"
 - **WHEN** a signed-in organizer opens `/no/such/page`, `/gatherings/5/no-such-page`, `/members/100/no-such-page` or `/projects`
 - **THEN** no destination has `aria-current`
 
+### Requirement: Look and motion of the dialog "Menu"
+The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdrop of "Backdrop of a dialog" and an edge of 1 px in the colour of the edge of a control on its right side only, because its other sides lie at the edge of the window. It SHALL slide in and out, and appear and go at once while the operating system asks for reduced motion. A navigation to or from an address that no page has MAY remove it without sliding out.
+
+#### Scenario: Edge and backdrop
+- **WHEN** an organizer opens the dialog at 390 px in the light and in the dark colour scheme
+- **THEN** black at 50 % covers the page behind it, its right edge is 1 px wide in the colour of the edge of a field and its other sides have none
+
+#### Scenario: Reduced motion
+- **WHEN** the operating system asks for reduced motion and an organizer opens and closes the dialog
+- **THEN** no animation runs
+
+#### Scenario: Choice on an unknown address
+- **WHEN** motion is on and an organizer chooses "Members", in German "Mitglieder", in the dialog on `/no/such/page` at 390 px
+- **THEN** the dialog goes, with or without sliding out
+- **AND** the main heading "Members" has the focus and the page scrolls
+
+#### Scenario: Step back to an unknown address
+- **WHEN** motion is on, an organizer went from `/no/such/page` to the list of members, opens the dialog there at 390 px and steps back in the browser
+- **THEN** the dialog goes, with or without sliding out
+- **AND** the main heading "This page does not exist" has the focus and the page scrolls
+
 ## ADDED Requirements
 
 ### Requirement: Page for an unknown address
@@ -87,10 +108,3 @@ Once the page for an unknown address has opened, the focus SHALL stand on its ma
 #### Scenario: Change of the page
 - **WHEN** an organizer goes from the list of members to `/no/such/page` through the history of the browser
 - **THEN** the main heading "This page does not exist" has the focus
-
-### Requirement: Menu on the page for an unknown address
-A destination chosen in the dialog "Menu", in German "Menü", on the page for an unknown address SHALL close the dialog and move the focus to the main heading of the chosen page. The dialog MAY go without sliding out there.
-
-#### Scenario: Choice with motion
-- **WHEN** motion is on and an organizer chooses "Members", in German "Mitglieder", in the dialog "Menu" on `/no/such/page` at 390 px
-- **THEN** the dialog is gone once the list of members shows, or after it has slid out, and the main heading "Members" has the focus
