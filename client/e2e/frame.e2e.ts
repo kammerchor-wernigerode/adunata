@@ -253,6 +253,21 @@ test('content of a phone held sideways keeps clear of the safe area and the page
   }
 })
 
+test('legal links at the end of a page stand above the safe area', async ({ page }) => {
+  await serve(page)
+  await page.route('**/api/legal-links', (route) => route.fulfill({ json: { privacyUrl: 'https://example.org/privacy', imprintUrl: 'https://example.org/imprint' } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const path of ['/members', '/gatherings']) {
+    await open(page, path)
+    await reportSafeArea(page, { bottom: 34 })
+    const imprint = page.getByRole('link', { name: 'Imprint' })
+    await expect(imprint).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    expect((await boxOf(imprint)).bottom, path).toBeLessThanOrEqual(844 - 34)
+    await expect(imprint).toBeInViewport({ ratio: 1 })
+  }
+})
+
 test('main heading keeps its place beside a safe area while a dialog opens and closes', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 844, height: 390 })
