@@ -26,7 +26,7 @@ export function AskedDeclines({ declines }: { declines: AskedDecline[] }) {
               <StatusBadge status="declined" />
               {decline.comment && (
                 <div className="min-w-0 basis-full text-sm break-words text-muted-foreground">
-                  <p className="max-w-reading">{translate('overview-comment', { comment: decline.comment })}</p>
+                  <p className="max-w-reading wrap-anywhere">{translate('overview-comment', { comment: decline.comment })}</p>
                 </div>
               )}
             </li>

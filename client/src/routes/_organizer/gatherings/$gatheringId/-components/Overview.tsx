@@ -141,7 +141,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
         <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} />
       ) : (
         <div className="flex flex-col items-start gap-3">
-          <p className="max-w-reading">{emptyMessage(translate, sections, criteria)}</p>
+          <p className="max-w-reading wrap-anywhere">{emptyMessage(translate, sections, criteria)}</p>
           <Button variant="outline" onClick={() => setCriteria(noFilter)}>
             {translate('overview-reset')}
           </Button>

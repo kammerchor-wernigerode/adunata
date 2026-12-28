@@ -39,7 +39,8 @@ const answers: Record<string, unknown> = {
   'gatherings/5/invitations': [],
   'gatherings/5/overview': { rows: [], totals, sections, cancellationMails: 0 },
   'projects/7': project,
-  'projects/7/gatherings': [],
+  'projects/7/gatherings': { upcoming: [], pastAndCancelled: [] },
+  'projects/7/asked': [],
   'projects/7/line-up': members.map(({ id }) => ({ memberId: id })),
 }
 
@@ -119,6 +120,22 @@ test('list fills the wide frame, forms the narrow column and a personal link the
     const room = await page.evaluate(() => document.body.getBoundingClientRect().width)
     near(section.width, 32 * 16, `personal link at ${width} px, width`)
     near(section.left + section.width / 2, room / 2, `personal link at ${width} px, middle`)
+  }
+})
+
+test('line below the heading of the choice of members wraps at the reading width', async ({ page }) => {
+  await serve(page)
+  const long = 'W'.repeat(100)
+  await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: { ...gathering, title: long } }))
+  await page.route('**/api/projects/7', (route) => route.fulfill({ json: { ...project, name: long } }))
+  await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
+  await page.setViewportSize({ width: 1280, height: 844 })
+  for (const path of ['/gatherings/5/invite', '/projects/7/invite']) {
+    await open(page, path)
+    await expect(page).toHaveURL(new RegExp(`${path}$`))
+    const line = page.locator('main p').filter({ hasText: long }).first()
+    expect((await boxOf(line)).width, path).toBeLessThanOrEqual(34 * 16)
+    expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), `${path} wraps`).toBe(true)
   }
 })
 

@@ -153,7 +153,7 @@ function InvitePage() {
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && (
-          <p className="text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
+          <p className="max-w-reading wrap-anywhere text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
         )}
       </div>
       <NarrowColumn>
