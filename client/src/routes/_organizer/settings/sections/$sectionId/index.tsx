@@ -2,6 +2,7 @@ import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { getListMembersQueryOptions, getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
 import type { Section } from '@/api/generated/model'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -13,7 +14,6 @@ export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/'
     const list = dataOf(sections)
     if (list && !list.some((section) => String(section.id) === sectionId)) throw redirect({ to: '/settings/sections' })
   },
-  staticData: { width: 'reading' },
   remountDeps: ({ params }) => params,
   component: EditSectionPage,
 })
@@ -31,7 +31,9 @@ function EditSectionPage() {
   return (
     <>
       <PageTitle id={titleId} title={translate('section-edit-title', { name: section.name })} />
-      <SectionForm titleId={titleId} section={section} onDeleteQuestionChange={(open) => setAsked(open ? section : undefined)} />
+      <NarrowColumn>
+        <SectionForm titleId={titleId} section={section} onDeleteQuestionChange={(open) => setAsked(open ? section : undefined)} />
+      </NarrowColumn>
     </>
   )
 }

@@ -108,7 +108,7 @@ kill <pid>
 
 On NixOS the browsers of Playwright start only with [nix-ld](https://github.com/nix-community/nix-ld). On x86_64 `pnpm run lint` needs it too.
 
-The end-to-end tests run outside the flake, also in the CI job `e2e` on Ubuntu without Nix. Node comes from the runner, and the versions of PostgreSQL and Mailpit come from `compose.yaml` instead of nixpkgs. A green `nix flake check` does not cover the end-to-end tests, and a release relies on their run on `main`. The tests take colors from computed styles and measure reflow only after the fonts of the client have loaded, so they give the same result on Linux and macOS.
+The end-to-end tests run outside the flake, also in the CI job `e2e` on Ubuntu without Nix. Node comes from the runner, and the versions of PostgreSQL and Mailpit come from `compose.yaml` instead of nixpkgs. A green `nix flake check` does not cover the end-to-end tests, and a release relies on their run on `main`. The tests take colors from computed styles and measure reflow only after the fonts of the client have loaded, so they give the same result on Linux and macOS. For the same reason Chromium starts with a scroll bar that takes room on both, so the page is 15 px narrower than the window.
 
 ## Migrations
 

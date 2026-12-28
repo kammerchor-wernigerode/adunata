@@ -119,7 +119,7 @@ test('long name of a section wraps inside its button in the staffing block and i
 test('long name of a section wraps inside its chip in the filters', async ({ page }) => {
   await openOverview(page)
   const chip = chipOf(page)
-  const content = page.getByText('1 invitation', { exact: true })
+  const content = page.getByText('1 invitation', { exact: true }).locator('..')
   for (const [width, fontSize] of sizes) {
     await resize(page, width, fontSize)
     await openFilters(page, width)

@@ -4,7 +4,7 @@ import { useFragmentSecret } from '@/hooks/useFragmentSecret'
 import { ConfirmSignIn } from './-components/ConfirmSignIn'
 import { RequestSignIn } from './-components/RequestSignIn'
 
-export const Route = createFileRoute('/sign-in/')({ staticData: { width: 'reading' }, component: SignInPage })
+export const Route = createFileRoute('/_public/sign-in/')({ component: SignInPage })
 
 function SignInPage() {
   const [secret, setSecret] = useFragmentSecret()

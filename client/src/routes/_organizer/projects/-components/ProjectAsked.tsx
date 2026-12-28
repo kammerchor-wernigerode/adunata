@@ -47,7 +47,7 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
           </CollapsibleTrigger>
         </h2>
         <CollapsibleContent className="flex flex-col gap-4">
-          <p className="text-muted-foreground">{translate('asked-no-reminder')}</p>
+          <p className="max-w-reading text-muted-foreground">{translate('asked-no-reminder')}</p>
           {ticked.length > 0 && gatherings && takesResponses(gatherings) && (
             <Button asChild variant="outline" className="h-auto min-h-11 w-fit max-w-full py-2 whitespace-normal">
               <Link to="/projects/$projectId/invite" params={{ projectId: String(projectId) }} state={{ invite: { ticked, search: '', view: 'selected' } }}>

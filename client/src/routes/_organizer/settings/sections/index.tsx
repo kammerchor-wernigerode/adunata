@@ -91,7 +91,7 @@ function SectionListPage() {
   return (
     <>
       <PageTitle id={`${id}-title`} title={translate('sections-title')} action={sectionList && sectionList.length > 0 ? add : undefined} />
-      <p className="-mt-2 text-muted-foreground">{translate('sections-hint')}</p>
+      <p className="-mt-2 max-w-reading text-muted-foreground">{translate('sections-hint')}</p>
       {saved && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
           {translate('sections-saved', { name: saved })}
@@ -114,8 +114,8 @@ function SectionListPage() {
           <h2 id={`${id}-empty`} className="font-heading text-lg">
             {translate('sections-empty-title')}
           </h2>
-          <p>{translate('sections-empty-text')}</p>
-          <p>{translate('sections-empty-staffing')}</p>
+          <p className="max-w-reading">{translate('sections-empty-text')}</p>
+          <p className="max-w-reading">{translate('sections-empty-staffing')}</p>
           {add}
         </Section>
       )}
@@ -165,7 +165,7 @@ function SectionListPage() {
         </Section>
       )}
       {list && list.length > 0 && unassigned > 0 && (
-        <p>
+        <p className="max-w-reading">
           {translate('sections-unassigned', { count: unassigned })}{' '}
           <Link to="/members" search={{ sections: 'none' }}>
             {translate('sections-unassigned-show')}

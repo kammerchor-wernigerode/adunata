@@ -96,10 +96,10 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           ].join(' ')}
         </Alert>
       )}
-      {nobody && !inProject && <p className="mb-4">{translate('overview-nobody-text')}</p>}
+      {nobody && !inProject && <p className="mb-4 max-w-reading">{translate('overview-nobody-text')}</p>}
       {nobody && projects && (
         <>
-          <p className="mb-4 wrap-anywhere">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
+          <p className="mb-4 max-w-reading wrap-anywhere">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
           <div className={linkRow}>
             {projects.map((project) => (
               <Button key={project.id} asChild variant={projects.length === 1 ? 'default' : 'outline'} className="h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere">
@@ -121,7 +121,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
       )}
       {open && projects && <TakenOutList gatheringId={gathering.id} />}
       {open && !inProject && list && candidates && candidates.length === 0 && (
-        <p className="mb-4 text-muted-foreground">{translate('invitations-everyone-invited')}</p>
+        <p className="mb-4 max-w-reading text-muted-foreground">{translate('invitations-everyone-invited')}</p>
       )}
       {open && !inProject && list && candidates && candidates.length > 0 && (
         <Button asChild variant={list.length === 0 ? 'default' : 'outline'} className="mb-4 h-auto min-h-11 py-2 whitespace-normal">

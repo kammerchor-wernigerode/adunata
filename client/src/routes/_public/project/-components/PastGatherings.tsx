@@ -3,7 +3,7 @@ import type { ProjectPageGathering } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { edgeToEdgeClasses, foldTriggerClasses, usePageWidth } from '@/hooks/usePageWidth'
+import { foldTriggerClasses } from '@/components/foldTrigger'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { ownAnswer } from '@/participation/ownAnswer'
@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils'
 
 /** The past gatherings of a project behind a trigger that starts closed, each with its days and the own answer and without a form. */
 export function PastGatherings({ gatherings }: { gatherings: ProjectPageGathering[] }) {
-  const width = usePageWidth()
   const translate = useTranslate()
   const { locale } = useLocale()
   return (
@@ -19,7 +18,7 @@ export function PastGatherings({ gatherings }: { gatherings: ProjectPageGatherin
       <Section padded={false} className="overflow-hidden">
         <h2 className={foldTriggerClasses.heading}>
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className={cn('group h-auto min-h-11 w-full justify-start border-y-0 px-4 py-3 text-left font-heading text-base font-(--font-weight-title) whitespace-normal aria-expanded:bg-card', foldTriggerClasses.trigger, edgeToEdgeClasses[width].foldTriggerSides)}>
+            <Button variant="outline" className={cn('group h-auto min-h-11 w-full justify-start border-y-0 px-4 py-3 text-left font-heading text-base font-(--font-weight-title) whitespace-normal aria-expanded:bg-card', foldTriggerClasses.trigger)}>
               {translate('project-link-past', { count: gatherings.length })}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>

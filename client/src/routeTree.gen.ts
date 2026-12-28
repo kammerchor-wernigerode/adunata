@@ -11,13 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OrganizerRouteRouteImport } from './routes/_organizer/route'
-import { Route as InvitationIndexRouteImport } from './routes/invitation/index'
-import { Route as ProjectIndexRouteImport } from './routes/project/index'
-import { Route as SignInIndexRouteImport } from './routes/sign-in/index'
+import { Route as PublicRouteRouteImport } from './routes/_public/route'
 import { Route as OrganizerGatheringsIndexRouteImport } from './routes/_organizer/gatherings/index'
 import { Route as OrganizerGatheringsGatheringIdRouteRouteImport } from './routes/_organizer/gatherings/$gatheringId/route'
 import { Route as OrganizerMembersIndexRouteImport } from './routes/_organizer/members/index'
 import { Route as OrganizerSettingsIndexRouteImport } from './routes/_organizer/settings/index'
+import { Route as PublicInvitationIndexRouteImport } from './routes/_public/invitation/index'
+import { Route as PublicProjectIndexRouteImport } from './routes/_public/project/index'
+import { Route as PublicSignInIndexRouteImport } from './routes/_public/sign-in/index'
 import { Route as OrganizerGatheringsGatheringIdIndexRouteImport } from './routes/_organizer/gatherings/$gatheringId/index'
 import { Route as OrganizerGatheringsNewIndexRouteImport } from './routes/_organizer/gatherings/new/index'
 import { Route as OrganizerMembersMemberIdIndexRouteImport } from './routes/_organizer/members/$memberId/index'
@@ -50,19 +51,8 @@ const OrganizerRouteRoute = OrganizerRouteRouteImport.update({
   id: '/_organizer',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InvitationIndexRoute = InvitationIndexRouteImport.update({
-  id: '/invitation/',
-  path: '/invitation/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProjectIndexRoute = ProjectIndexRouteImport.update({
-  id: '/project/',
-  path: '/project/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignInIndexRoute = SignInIndexRouteImport.update({
-  id: '/sign-in/',
-  path: '/sign-in/',
+const PublicRouteRoute = PublicRouteRouteImport.update({
+  id: '/_public',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrganizerGatheringsIndexRoute =
@@ -86,6 +76,21 @@ const OrganizerSettingsIndexRoute = OrganizerSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
   getParentRoute: () => OrganizerRouteRoute,
+} as any)
+const PublicInvitationIndexRoute = PublicInvitationIndexRouteImport.update({
+  id: '/invitation/',
+  path: '/invitation/',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicProjectIndexRoute = PublicProjectIndexRouteImport.update({
+  id: '/project/',
+  path: '/project/',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicSignInIndexRoute = PublicSignInIndexRouteImport.update({
+  id: '/sign-in/',
+  path: '/sign-in/',
+  getParentRoute: () => PublicRouteRoute,
 } as any)
 const OrganizerGatheringsGatheringIdIndexRoute =
   OrganizerGatheringsGatheringIdIndexRouteImport.update({
@@ -222,13 +227,13 @@ const OrganizerProjectsProjectIdMembersMemberIdIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/invitation/': typeof InvitationIndexRoute
-  '/project/': typeof ProjectIndexRoute
-  '/sign-in/': typeof SignInIndexRoute
   '/gatherings/$gatheringId': typeof OrganizerGatheringsGatheringIdRouteRouteWithChildren
   '/gatherings/': typeof OrganizerGatheringsIndexRoute
   '/members/': typeof OrganizerMembersIndexRoute
   '/settings/': typeof OrganizerSettingsIndexRoute
+  '/invitation/': typeof PublicInvitationIndexRoute
+  '/project/': typeof PublicProjectIndexRoute
+  '/sign-in/': typeof PublicSignInIndexRoute
   '/gatherings/$gatheringId/': typeof OrganizerGatheringsGatheringIdIndexRoute
   '/gatherings/new/': typeof OrganizerGatheringsNewIndexRoute
   '/members/$memberId/': typeof OrganizerMembersMemberIdIndexRoute
@@ -254,12 +259,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/invitation': typeof InvitationIndexRoute
-  '/project': typeof ProjectIndexRoute
-  '/sign-in': typeof SignInIndexRoute
   '/gatherings': typeof OrganizerGatheringsIndexRoute
   '/members': typeof OrganizerMembersIndexRoute
   '/settings': typeof OrganizerSettingsIndexRoute
+  '/invitation': typeof PublicInvitationIndexRoute
+  '/project': typeof PublicProjectIndexRoute
+  '/sign-in': typeof PublicSignInIndexRoute
   '/gatherings/$gatheringId': typeof OrganizerGatheringsGatheringIdIndexRoute
   '/gatherings/new': typeof OrganizerGatheringsNewIndexRoute
   '/members/$memberId': typeof OrganizerMembersMemberIdIndexRoute
@@ -287,13 +292,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_organizer': typeof OrganizerRouteRouteWithChildren
-  '/invitation/': typeof InvitationIndexRoute
-  '/project/': typeof ProjectIndexRoute
-  '/sign-in/': typeof SignInIndexRoute
+  '/_public': typeof PublicRouteRouteWithChildren
   '/_organizer/gatherings/$gatheringId': typeof OrganizerGatheringsGatheringIdRouteRouteWithChildren
   '/_organizer/gatherings/': typeof OrganizerGatheringsIndexRoute
   '/_organizer/members/': typeof OrganizerMembersIndexRoute
   '/_organizer/settings/': typeof OrganizerSettingsIndexRoute
+  '/_public/invitation/': typeof PublicInvitationIndexRoute
+  '/_public/project/': typeof PublicProjectIndexRoute
+  '/_public/sign-in/': typeof PublicSignInIndexRoute
   '/_organizer/gatherings/$gatheringId/': typeof OrganizerGatheringsGatheringIdIndexRoute
   '/_organizer/gatherings/new/': typeof OrganizerGatheringsNewIndexRoute
   '/_organizer/members/$memberId/': typeof OrganizerMembersMemberIdIndexRoute
@@ -321,13 +327,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/invitation/'
-    | '/project/'
-    | '/sign-in/'
     | '/gatherings/$gatheringId'
     | '/gatherings/'
     | '/members/'
     | '/settings/'
+    | '/invitation/'
+    | '/project/'
+    | '/sign-in/'
     | '/gatherings/$gatheringId/'
     | '/gatherings/new/'
     | '/members/$memberId/'
@@ -353,12 +359,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/invitation'
-    | '/project'
-    | '/sign-in'
     | '/gatherings'
     | '/members'
     | '/settings'
+    | '/invitation'
+    | '/project'
+    | '/sign-in'
     | '/gatherings/$gatheringId'
     | '/gatherings/new'
     | '/members/$memberId'
@@ -385,13 +391,14 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_organizer'
-    | '/invitation/'
-    | '/project/'
-    | '/sign-in/'
+    | '/_public'
     | '/_organizer/gatherings/$gatheringId'
     | '/_organizer/gatherings/'
     | '/_organizer/members/'
     | '/_organizer/settings/'
+    | '/_public/invitation/'
+    | '/_public/project/'
+    | '/_public/sign-in/'
     | '/_organizer/gatherings/$gatheringId/'
     | '/_organizer/gatherings/new/'
     | '/_organizer/members/$memberId/'
@@ -419,9 +426,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   OrganizerRouteRoute: typeof OrganizerRouteRouteWithChildren
-  InvitationIndexRoute: typeof InvitationIndexRoute
-  ProjectIndexRoute: typeof ProjectIndexRoute
-  SignInIndexRoute: typeof SignInIndexRoute
+  PublicRouteRoute: typeof PublicRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -440,25 +445,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizerRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/invitation/': {
-      id: '/invitation/'
-      path: '/invitation'
-      fullPath: '/invitation/'
-      preLoaderRoute: typeof InvitationIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/project/': {
-      id: '/project/'
-      path: '/project'
-      fullPath: '/project/'
-      preLoaderRoute: typeof ProjectIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-in/': {
-      id: '/sign-in/'
-      path: '/sign-in'
-      fullPath: '/sign-in/'
-      preLoaderRoute: typeof SignInIndexRouteImport
+    '/_public': {
+      id: '/_public'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof PublicRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_organizer/gatherings/': {
@@ -488,6 +479,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/'
       preLoaderRoute: typeof OrganizerSettingsIndexRouteImport
       parentRoute: typeof OrganizerRouteRoute
+    }
+    '/_public/invitation/': {
+      id: '/_public/invitation/'
+      path: '/invitation'
+      fullPath: '/invitation/'
+      preLoaderRoute: typeof PublicInvitationIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/project/': {
+      id: '/_public/project/'
+      path: '/project'
+      fullPath: '/project/'
+      preLoaderRoute: typeof PublicProjectIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/sign-in/': {
+      id: '/_public/sign-in/'
+      path: '/sign-in'
+      fullPath: '/sign-in/'
+      preLoaderRoute: typeof PublicSignInIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
     }
     '/_organizer/gatherings/$gatheringId/': {
       id: '/_organizer/gatherings/$gatheringId/'
@@ -733,12 +745,26 @@ const OrganizerRouteRouteWithChildren = OrganizerRouteRoute._addFileChildren(
   OrganizerRouteRouteChildren,
 )
 
+interface PublicRouteRouteChildren {
+  PublicInvitationIndexRoute: typeof PublicInvitationIndexRoute
+  PublicProjectIndexRoute: typeof PublicProjectIndexRoute
+  PublicSignInIndexRoute: typeof PublicSignInIndexRoute
+}
+
+const PublicRouteRouteChildren: PublicRouteRouteChildren = {
+  PublicInvitationIndexRoute: PublicInvitationIndexRoute,
+  PublicProjectIndexRoute: PublicProjectIndexRoute,
+  PublicSignInIndexRoute: PublicSignInIndexRoute,
+}
+
+const PublicRouteRouteWithChildren = PublicRouteRoute._addFileChildren(
+  PublicRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   OrganizerRouteRoute: OrganizerRouteRouteWithChildren,
-  InvitationIndexRoute: InvitationIndexRoute,
-  ProjectIndexRoute: ProjectIndexRoute,
-  SignInIndexRoute: SignInIndexRoute,
+  PublicRouteRoute: PublicRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

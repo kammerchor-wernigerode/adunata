@@ -244,7 +244,7 @@ function MemberListPage() {
       {failed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
       {list && found.length === 0 && (
         <div className="flex flex-col items-start gap-3">
-          <p>{emptyMessage(translate, search, filtered)}</p>
+          <p className="max-w-reading wrap-anywhere">{emptyMessage(translate, search, filtered)}</p>
           {(search.trim() || filtered) && (
             <Button variant="outline" onClick={reset}>
               {translate('overview-reset')}

@@ -35,10 +35,10 @@ export function GatheringList({ gatherings }: { gatherings: Row[] }) {
               </span>
               <p className="font-heading wrap-anywhere text-muted-foreground italic">{joinPlaces(gathering.places, locale)}</p>
               {listed.otherProjects && listed.otherProjects.length > 0 && (
-                <p className="text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(listed.otherProjects, locale) })}</p>
+                <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(listed.otherProjects, locale) })}</p>
               )}
               {listed.otherProjects === undefined && gathering.projects.length > 0 && (
-                <p className="text-sm wrap-anywhere text-muted-foreground">
+                <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">
                   {translate('gathering-part-of', { names: joinPlaces(gathering.projects.map((project) => project.name), locale) })}
                 </p>
               )}

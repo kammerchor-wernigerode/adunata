@@ -82,7 +82,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   )
   const body = (
     <>
-      <p className="mt-1 text-sm text-muted-foreground">{translate('staffing-explanation')}</p>
+      <p className="mt-1 max-w-reading text-sm text-muted-foreground">{translate('staffing-explanation')}</p>
       <p aria-hidden="true" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
         {statuses.map((status) => (
           <span key={status} className="inline-flex items-center gap-1.5">

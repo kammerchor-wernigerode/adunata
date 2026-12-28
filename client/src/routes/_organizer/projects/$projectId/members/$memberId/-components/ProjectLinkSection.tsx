@@ -60,8 +60,8 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
       <h2 id="project-link-heading" className="mb-2">
         {translate('project-link-title')}
       </h2>
-      <p className="mb-3 text-sm text-muted-foreground">{state}</p>
-      {entry.remindable && <p className="mb-3">{translate('project-link-resend-hint')}</p>}
+      <p className="mb-3 max-w-reading text-sm text-muted-foreground">{state}</p>
+      {entry.remindable && <p className="mb-3 max-w-reading">{translate('project-link-resend-hint')}</p>}
       <div className="flex flex-wrap gap-3 empty:hidden">
         {entry.asked && entry.active && open && (
           <Button id={inviteAgainId} variant="outline" disabled={pending} onClick={() => void inviteAgain()}>
