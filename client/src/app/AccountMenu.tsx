@@ -46,7 +46,11 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
     if (!open) return undefined
     const place = () => trigger.current && setPlacement(accountMenuPlacement(trigger.current))
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
   }, [open])
 
   return (

@@ -541,6 +541,27 @@ test('account menu leaves a long page with a bar at its lower edge where it is',
   }
 })
 
+test('account menu stays inside a low window when the dialog scrolls under it', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 320, height: 256 })
+  await open(page, '/members')
+  await enlargeText(page)
+  const dialog = await openMenu(page)
+  await accountOf(dialog).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  const inside = async () => {
+    const box = await boxOf(menu)
+    return box.top >= 0 && box.bottom <= 256
+  }
+  expect(await inside()).toBe(true)
+  for (const scrolled of [80, 0]) {
+    await dialog.evaluate((element, top) => element.scrollTo(0, top), scrolled)
+    await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBe(scrolled)
+    await expect.poll(inside, `scrolled to ${scrolled} px`).toBe(true)
+  }
+})
+
 for (const [width, height] of [
   [1280, 500],
   [844, 390],
