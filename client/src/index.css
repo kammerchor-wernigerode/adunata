@@ -47,6 +47,7 @@
     --container-second-list: 30rem;
     --container-frame-of-lists: 78rem;
     --container-reading: 34rem;
+    --container-reading-in-card: calc(var(--container-reading) - 2.5rem - 2px);
     --container-frame: 64rem;
     --container-sidebar: 16rem;
     --container-menu: 18rem;

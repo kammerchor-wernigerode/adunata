@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 const pairs = {
   cards: 'two-cards:grid two-cards:grid-cols-[var(--container-reading)_minmax(var(--container-second-card-min),var(--container-second-card))] two-cards:*:flex two-cards:*:gap-4',
   insideCard:
-    'two-cards:grid two-cards:grid-cols-[calc(var(--container-reading)-2.5rem-2px)_minmax(0,1fr)] two-cards:*:flex two-cards:*:gap-4 two-cards:before:col-start-1 two-cards:before:row-start-1 two-cards:before:-mr-4 two-cards:before:self-stretch two-cards:before:justify-self-end two-cards:before:border-l two-cards:before:border-border',
+    'two-cards:grid two-cards:grid-cols-[var(--container-reading-in-card)_minmax(0,1fr)] two-cards:*:flex two-cards:*:gap-4 two-cards:before:col-start-1 two-cards:before:row-start-1 two-cards:before:-mr-4 two-cards:before:self-stretch two-cards:before:justify-self-end two-cards:before:border-l two-cards:before:border-border',
   lists: 'two-lists:grid two-lists:grid-cols-[var(--container-columns)_var(--container-second-list)] two-lists:*:flex two-lists:*:gap-8',
 }
 
