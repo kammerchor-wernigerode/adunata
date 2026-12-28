@@ -24,7 +24,7 @@ type AccountMenuProps = { organizer: SignedInOrganizer; signOut: SignOut }
 export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
   const translate = useTranslate()
   const languageLabelId = useId()
-  const { locale, setLocale } = useLocale()
+  const { chosenLocale, setLocale } = useLocale()
   const matchRoute = useMatchRoute()
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -87,7 +87,7 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuLabel id={languageLabelId}>{translate('language-label')}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup aria-labelledby={languageLabelId} value={locale} onValueChange={(value) => isLocale(value) && setLocale(value)}>
+          <DropdownMenuRadioGroup aria-labelledby={languageLabelId} value={chosenLocale} onValueChange={(value) => isLocale(value) && setLocale(value)}>
             {supportedLocales.map((language) => (
               <DropdownMenuRadioItem key={language} value={language} lang={language}>
                 {translate(`language-name-${language}`)}

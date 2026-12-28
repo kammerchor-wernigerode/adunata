@@ -194,7 +194,7 @@ function germanPage(gathering: Gathering) {
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/gatherings/5'] }))
   return render(
     <QueryClientProvider client={queryClient}>
-      <LocalizationContext.Provider value={{ locale: 'de', translate: deutsch, setLocale: () => {} }}>
+      <LocalizationContext.Provider value={{ locale: 'de', chosenLocale: 'de', translate: deutsch, setLocale: () => {} }}>
         <RouterProvider router={router} />
       </LocalizationContext.Provider>
     </QueryClientProvider>,
@@ -1301,7 +1301,7 @@ describe('download the overview', () => {
 
   it('names the German language in the address', () => {
     render(
-      <LocalizationContext.Provider value={{ locale: 'de', translate: deutsch, setLocale: () => {} }}>
+      <LocalizationContext.Provider value={{ locale: 'de', chosenLocale: 'de', translate: deutsch, setLocale: () => {} }}>
         <DownloadOverview gatheringId={5} />
       </LocalizationContext.Provider>,
     )

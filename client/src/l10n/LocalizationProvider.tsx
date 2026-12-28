@@ -47,6 +47,7 @@ export function LocalizationProvider({ children }: { children: ReactNode }) {
   if (!bundles) return null
   const value: Localization = {
     locale,
+    chosenLocale,
     translate: (id, args) => formatMessage(bundles, id, args),
     setLocale: (next) => {
       storeLocale(next)

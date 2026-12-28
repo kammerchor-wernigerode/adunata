@@ -13,7 +13,7 @@ const english = createBundle(
 export function EnglishLocalization({ children }: { children: ReactNode }) {
   return (
     <LocalizationContext.Provider
-      value={{ locale: 'en', translate: (id, args) => formatMessage([english], id, args), setLocale: () => {} }}
+      value={{ locale: 'en', chosenLocale: 'en', translate: (id, args) => formatMessage([english], id, args), setLocale: () => {} }}
     >
       {children}
     </LocalizationContext.Provider>
