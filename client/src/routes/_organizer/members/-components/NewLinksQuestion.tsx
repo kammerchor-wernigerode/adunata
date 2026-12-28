@@ -46,7 +46,7 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
         <div role="alert" className="empty:hidden">
           {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
         </div>
-        <DialogFooter>
+        <DialogFooter className="sm:flex-col-reverse">
           <DialogClose asChild>
             <Button variant="outline" disabled={pending} className={wrappingLabel}>
               {translate('member-cancel')}
