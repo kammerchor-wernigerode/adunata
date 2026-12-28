@@ -36,9 +36,11 @@ The changes `give-organizer-area-one-frame` and `move-navigation-into-sidebar` a
 
 `client/src/components/TwoGroups.tsx` takes the two groups and the name of a pair of widths. The pairs are the two cards of 34rem and 20 to 26rem, the same pair inside one card, and the two lists of 44rem and 30rem. `client/src/index.css` defines the widths and the two thresholds as named values. The component also takes which group comes first in the document, because only the form of a gathering puts the right one first.
 
-The outer element of `OrganizerFrame`, which `useWidthInRem` already measures, becomes a named container. A custom variant per threshold in `index.css` queries it, as `edge-to-edge` does with the container `page`. Its width is that of the window without the scroll bar, in the text size of the page. At 74rem the room right of the sidebar is 58rem, which is 34 + 2 + 20 and two margins of 1rem. At 108rem the block starts at 14rem and leaves 78rem right of the sidebar, which is 44 + 2 + 30 and two margins.
+The room right of the sidebar, up to the edge of the window, becomes the named container `room` in `OrganizerFrame`. A custom variant per threshold in `index.css` queries it, as `edge-to-edge` does with the container `page`. The scroll bar does not count, and the width is in the text size of the page. In a window of 74rem the room is 58rem wide, which is 34 + 2 + 20 and two margins of 1rem. In a window of 108rem the block starts at 14rem and leaves a room of 78rem, which is 44 + 2 + 30 and two margins. The thresholds in `index.css` are the widths of the room, 58rem and 78rem. The body of the page keeps the width of the frame inside the room, so the container `page` and every rule that follows it stay as they are.
 
 Below the threshold the wrappers of both groups get `display: contents`. Their children then stand in the column of the parent as today, and an empty group or the hidden status region leaves no gap.
+
+Rejected: the outer element of `OrganizerFrame` as the container. The sidebar has a fixed position. In browsers with the earlier rules of containment a query container holds its fixed descendants, so the sidebar would scroll away with the page.
 
 Rejected: the hook `useWidthInRem`. It suits a layout whose markup changes. Here only the place changes, and CSS keeps the tree the same without extra code.
 
@@ -50,7 +52,7 @@ Rejected: a prop with the condition. It would copy the rule for offered projects
 
 ### Frame and narrow column follow the groups
 
-`NarrowColumn` gives up its limit of 34rem while it holds two groups that stand side by side. The form and the page of an invitation stay in it, so their stacked form does not change. The title of the gathering and the status above the response keep the reading width. `main` and footer in `PageBody` get 78rem with their margins while the page holds the pair of lists side by side. Both start at the left edge of their column and overflow it to the right, so sidebar and left edge stay. Both use the same variants, and no page reports anything to the frame.
+`NarrowColumn` gives up its limit of 34rem while it holds two groups that stand side by side. The form and the page of an invitation stay in it, so their stacked form does not change. The title of the gathering and the status above the response keep the reading width. `PageBody` with `main` and footer gets 78rem with their margins while the page holds the pair of lists side by side. It starts at the left edge of the room and grows to the right, so sidebar and left edge stay. Frame and narrow column use the same variants, and no page reports anything to the frame.
 
 Rejected: a wider block for the page of a project. The sidebar would move when an organizer opens it.
 
@@ -78,7 +80,7 @@ The component measures the height of the left group with a `ResizeObserver` and 
 
 ### Architecture documentation
 
-- Section 8, "User interface": the row about the width of a page adds that a page with two groups may use the room beside the narrow column and that one shared component places them. The row about `useWidthInRem` says that a layout whose markup stays the same uses a container query, and that the hook serves a layout whose markup changes.
+- Section 8, "User interface": the row about the width of a page adds that a page with two groups may use the room beside the narrow column and that one shared component places them, and that only the page of a project reaches beyond the wide frame. The row about `useWidthInRem` says that a layout whose markup stays the same uses a container query, and that the hook serves a layout whose markup changes.
 - Section 12: the entry "Narrow column" names the second group that may stand beside it.
 
 No decision needs a record. All of them concern the layout of the client, which "User interface" in section 8 holds, and none changes an existing record.
