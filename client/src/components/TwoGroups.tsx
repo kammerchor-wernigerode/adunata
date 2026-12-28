@@ -40,7 +40,19 @@ export function TwoGroups({ pair, left, right, rightFirst = false }: Props) {
 
 function shareHeight(group: HTMLDivElement | null) {
   if (!group) return undefined
-  const observer = new ResizeObserver(() => group.style.setProperty('--group-height', `${group.offsetHeight}px`))
+  const share = () => group.style.setProperty('--group-height', `${group.offsetHeight}px`)
+  share()
+  const observer = new ResizeObserver(() => {
+    const stuckAt = stickyTop(group)
+    share()
+    const moved = group.getBoundingClientRect().top - stuckAt
+    const stopsSticking = stuckAt > 0 && stickyTop(group) < 0
+    if (stopsSticking && moved < 0 && group.matches(':hover, :focus-within')) window.scrollBy(0, moved)
+  })
   observer.observe(group)
   return () => observer.disconnect()
+}
+
+function stickyTop(group: HTMLDivElement): number {
+  return parseFloat(getComputedStyle(group).top)
 }

@@ -473,6 +473,24 @@ test('gatherings of a project stay in view while they fit the window', async ({ 
   await expect.poll(async () => (await boxOf(page.getByRole('heading', { name: 'Gatherings', exact: true }))).bottom).toBeLessThan(0)
 })
 
+test('pressed fold keeps its place when it makes the gatherings of a project too high', async ({ page }) => {
+  const past = Array.from({ length: 30 }, (_, index) => ({ gathering: { ...inProject, id: 50 + index, cancelled: true }, counts: { ...totals, notified: 0 }, otherProjects: [] }))
+  await answer(page, 'projects/7/gatherings', { upcoming: [], pastAndCancelled: past })
+  await answer(page, 'projects/7/line-up', Array.from({ length: 200 }, (_, index) => ({ ...lineUp[0], memberId: 100 + index, lastName: `Member ${index}`, sectionId: 1 + (index % 2) })))
+  await show(page, projectPage, 1920, 1080)
+  await page.evaluate(() => window.scrollTo(0, 600))
+  const left = groupOf(page, 'left')
+  await expect.poll(async () => Math.round((await boxOf(left)).top)).toBe(16)
+  const fold = page.getByRole('button', { name: 'Past and cancelled (30)' })
+  const before = await boxOf(fold)
+  await fold.press('Enter')
+  await expect(fold).toHaveAttribute('aria-expanded', 'true')
+  await expect.poll(async () => (await boxOf(left)).bottom).toBeGreaterThan(1080)
+  await expect.poll(async () => Math.abs((await boxOf(fold)).top - before.top)).toBeLessThanOrEqual(1)
+  await page.evaluate(() => window.scrollBy(0, 100))
+  await expect.poll(async () => Math.round((await boxOf(fold)).top - before.top)).toBe(-100)
+})
+
 test('overview of a gathering stays one column on a very wide screen', async ({ page }) => {
   await show(page, '/gatherings/5', 2560)
   await expect(page.locator('[data-group]')).toHaveCount(0)
