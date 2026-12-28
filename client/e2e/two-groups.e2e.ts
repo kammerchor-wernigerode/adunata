@@ -493,5 +493,13 @@ test('pressed fold keeps its place when it makes the gatherings of a project too
 
 test('overview of a gathering stays one column on a very wide screen', async ({ page }) => {
   await show(page, '/gatherings/5', 2560)
+  await expect(page.getByRole('heading', { name: 'At this gathering' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'Ada Member 0' })).toBeVisible()
+  const cards = await Promise.all((await page.locator('main [data-slot=section]').all()).map(boxOf))
+  expect(cards.length).toBeGreaterThan(2)
+  for (const [index, card] of cards.slice(1).entries()) {
+    near(card.left, cards[0]!.left, 'left edge')
+    expect(card.top).toBeGreaterThanOrEqual(cards[index]!.bottom)
+  }
   await expect(page.locator('[data-group]')).toHaveCount(0)
 })
