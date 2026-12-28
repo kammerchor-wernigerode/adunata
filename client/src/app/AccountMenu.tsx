@@ -31,10 +31,12 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
   const [open, setOpen] = useState(false)
   const [placement, setPlacement] = useState<ReturnType<typeof accountMenuPlacement>>()
   const leavingPage = useRef(false)
+  const pressedInMenu = useRef(false)
   const name = `${organizer.firstName} ${organizer.lastName}`
   const ownEntry = { to: '/members/$memberId', params: { memberId: String(organizer.id) } } as const
 
   function changeOpen(next: boolean) {
+    pressedInMenu.current = false
     if (next && trigger.current) {
       trigger.current.scrollIntoView({ block: 'nearest' })
       setPlacement(accountMenuPlacement(trigger.current))
@@ -76,6 +78,8 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
           avoidCollisions={false}
           {...placement}
           className="overscroll-contain hyphens-auto wrap-break-word"
+          onPointerDownCapture={() => (pressedInMenu.current = true)}
+          onPointerUpCapture={(event) => !pressedInMenu.current && event.stopPropagation()}
           onCloseAutoFocus={(event) => {
             if (leavingPage.current) event.preventDefault()
             leavingPage.current = false
