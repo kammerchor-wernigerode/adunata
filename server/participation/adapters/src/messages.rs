@@ -41,10 +41,11 @@ fn state_of(progress: Progress) -> MailState {
     }
 }
 
-impl<R, P, D, T> Messages<PgConnection> for Contexts<R, P, D, T>
+impl<R, P, Z, D, T> Messages<PgConnection> for Contexts<R, P, Z, D, T>
 where
     R: Sync,
     P: Sync,
+    Z: Sync,
     D: MessageQueries<PgConnection> + MessageRepository<PgConnection>,
     T: Sync,
 {

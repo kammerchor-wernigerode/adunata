@@ -44,7 +44,7 @@ test('form of a gathering takes its days from native fields on a phone', async (
   await expect(page.getByLabel('Number of days or weeks')).toHaveValue('10')
   const saved = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/gatherings'))
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  expect((await saved).postDataJSON()).toMatchObject({ firstDay: isoDay(40), lastDay: isoDay(42), responseDeadlineDays: 10 })
+  expect((await saved).postDataJSON()).toMatchObject({ start: { date: isoDay(40) }, end: { date: isoDay(42) }, responseDeadlineDays: 10 })
   await expect(page.getByRole('heading', { level: 1, name: 'Touch gathering' })).toBeVisible()
 })
 
@@ -52,7 +52,7 @@ test('form of a response takes its days from native fields on a phone', async ({
   const address = 'touch@example.org'
   const member = await created<{ id: number }>(page.request.post('/api/members', { data: { firstName: 'Touch', lastName: 'Member', mail: address, language: 'en' } }))
   const gathering = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Touch response', places: ['Wernigerode'], firstDay: isoDay(50), lastDay: isoDay(52), projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Touch response', places: ['Wernigerode'], start: { date: isoDay(50) }, end: { date: isoDay(52) }, projectIds: [] } }),
   )
   const before = await mailsTo(address)
   await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))

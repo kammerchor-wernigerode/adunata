@@ -11,6 +11,7 @@ import { useProjectPage } from '@/participation/useProjectPage'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { dayOf } from '@/lib/dayOrTime'
 import { PastGatherings } from './-components/PastGatherings'
 import { ProjectCard } from './-components/ProjectCard'
 
@@ -28,13 +29,13 @@ function ProjectLinkPage() {
   const data = dataOf(page.data)
   if (!data) return null
   const refetchFailed = page.isError
-  const { name, description, firstName, inLineUp, gatherings, movedGathering } = data
+  const { name, description, firstName, inLineUp, gatherings, movedGathering, instanceTimeZone } = data
   const current = gatherings.filter((gathering) => gathering.state !== 'ended')
   const past = gatherings.filter((gathering) => gathering.state === 'ended')
   const answerable = current.filter((gathering) => gathering.state !== 'cancelled')
   const first = gatherings[0]
-  const last = gatherings.reduce((latest, gathering) => (gathering.lastDay > latest ? gathering.lastDay : latest), first?.lastDay ?? '')
-  const subtitle = first ? `${formatSpan(first.firstDay, last, locale)}, ${translate('gatherings-count', { count: gatherings.length })}` : undefined
+  const last = gatherings.reduce((latest, gathering) => (dayOf(gathering.end) > latest ? dayOf(gathering.end) : latest), '')
+  const subtitle = first ? `${formatSpan(dayOf(first.start), last, locale)}, ${translate('gatherings-count', { count: gatherings.length })}` : undefined
 
   return (
     <>
@@ -64,9 +65,9 @@ function ProjectLinkPage() {
         )}
       </Section>
       {current.map((gathering) => (
-        <ProjectCard key={`${secret}:${gathering.id}`} gathering={gathering} inLineUp={inLineUp} secret={secret} />
+        <ProjectCard key={`${secret}:${gathering.id}`} gathering={gathering} inLineUp={inLineUp} instanceTimeZone={instanceTimeZone} secret={secret} />
       ))}
-      {past.length > 0 && <PastGatherings gatherings={past} />}
+      {past.length > 0 && <PastGatherings gatherings={past} instanceTimeZone={instanceTimeZone} />}
     </>
   )
 }

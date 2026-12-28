@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { dayOf } from '@/lib/dayOrTime'
 import { DownloadOverview } from './DownloadOverview'
 import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
@@ -62,7 +63,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
     sort,
-    gathering.firstDay,
+    dayOf(gathering.start),
     locale,
   )
   const names = filterNames(translate, sections, criteria)

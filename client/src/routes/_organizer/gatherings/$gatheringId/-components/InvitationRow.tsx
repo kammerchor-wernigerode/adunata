@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { dayCount, formatPeriod } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
+import { dayOf } from '@/lib/dayOrTime'
 import { MailNotice } from './MailNotice'
 import { Period } from './Period'
 
@@ -33,7 +34,7 @@ export function InvitationRow({ gathering, row, section }: InvitationRowProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const comes = row.status === 'accepted' || row.status === 'tentative'
-  const period = formatPeriod(row, dayCount(gathering.firstDay, gathering.lastDay), locale, translate)
+  const period = formatPeriod(row, dayCount(dayOf(gathering.start), dayOf(gathering.end)), locale, translate)
   const details = comes
     ? [period === translate('overview-whole-gathering') ? '' : period, beds(translate, row), carSummary(translate, row)].filter(Boolean).join(', ')
     : ''

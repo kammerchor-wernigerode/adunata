@@ -99,10 +99,7 @@ impl<T: Texts> Letters<T> {
         kind: InvitationMailKind,
     ) -> Content {
         let language = member.language.as_str();
-        let days = &planned.gathering;
-        let span = self
-            .texts
-            .date_span(language, days.first_day, days.last_day);
+        let span = self.short_span(language, planned);
         let values = [
             first_name(member),
             ("title", TextValue::from(planned.title.as_str())),
@@ -113,6 +110,7 @@ impl<T: Texts> Letters<T> {
         let head = GatheringHead {
             texts: self.texts.clone(),
             gathering: planned.clone(),
+            full_date: self.full_span(language, planned),
             heading: planned.title.clone(),
             language: language.to_owned(),
         };
@@ -156,10 +154,7 @@ impl<T: Texts> Letters<T> {
 
     pub fn cancellation(&self, member: &Member, planned: &PlannedGathering) -> Content {
         let language = member.language.as_str();
-        let days = &planned.gathering;
-        let span = self
-            .texts
-            .date_span(language, days.first_day, days.last_day);
+        let span = self.short_span(language, planned);
         let location = self.texts.enumeration(language, &planned.places);
         let values = [
             first_name(member),
@@ -171,6 +166,7 @@ impl<T: Texts> Letters<T> {
         let head = GatheringHead {
             texts: self.texts.clone(),
             gathering: planned.clone(),
+            full_date: self.full_span(language, planned),
             heading: text("invitation-cancelled-tab"),
             language: language.to_owned(),
         };

@@ -1492,7 +1492,7 @@ mod integration {
             let pool = database.pool();
             assert_eq!(
                 (latest_supported_version(), oldest_version_in(&pool).await),
-                (29, Some(29)),
+                (30, Some(29)),
                 "decide whether the new migration ends the support of older releases, then change the expected pair of the newest migration and the oldest schema version, see CONTRIBUTING.md#migrations"
             );
         }
@@ -2032,6 +2032,8 @@ mod integration {
 
         const MESSAGES_WITH_OLD_COLUMNS: &str = "(SELECT id, recipient, subject, text_body, html_body, attempts, next_attempt_at, sent_at, failed_at, created_at, calendar, member_id, substring(reference FROM '^invitation/(.*)$')::bigint AS invitation_id, substring(reference FROM '^project/(.*)$')::bigint AS project_id FROM delivery.messages)";
 
+        const GATHERINGS_WITH_OLD_COLUMNS: &str = "(SELECT id, title, description, first_day, last_day, cancelled_at, created_at, version, changed_at, response_deadline_days, places FROM planning.gatherings)";
+
         #[tokio::test]
         async fn planning_moves_into_its_schema_and_other_contexts_lose_their_cascades() {
             let database = empty_database().await;
@@ -2042,7 +2044,7 @@ mod integration {
                 .unwrap();
             MIGRATOR.run_to(19, &older).await.unwrap();
             let tables = [
-                ("public.gatherings", "planning.gatherings"),
+                ("public.gatherings", GATHERINGS_WITH_OLD_COLUMNS),
                 ("public.projects", "planning.projects"),
                 ("public.gathering_projects", "planning.gathering_projects"),
                 ("public.invitations", "participation.invitations"),

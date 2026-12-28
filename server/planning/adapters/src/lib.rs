@@ -1,3 +1,4 @@
+mod day_or_time;
 mod gathering_store;
 mod gatherings;
 mod organizer;
@@ -5,6 +6,7 @@ mod project_store;
 mod projects;
 mod wiring;
 
+pub use day_or_time::DayOrTimeInput;
 pub use gatherings::{Gathering, GatheringInput, GatheringProject, field_errors};
 pub use organizer::{Organizer, OrganizerCheck};
 pub use projects::{Project, ProjectChange};

@@ -924,7 +924,7 @@ mod integration {
             vec![(oratorio, false), (passion, true)]
         );
         assert_eq!(
-            instance.form(advent, &[]).await["firstDay"],
+            instance.form(advent, &[]).await["start"]["date"],
             api::testing::day(20).to_string()
         );
     }
@@ -944,8 +944,8 @@ mod integration {
             .check_on(advent, &[oratorio, passion], moved, last)
             .await;
         let mut form = instance.form(advent, &[oratorio, passion]).await;
-        form["firstDay"] = json!(moved.to_string());
-        form["lastDay"] = json!(last.to_string());
+        form["start"] = json!({ "date": moved.to_string() });
+        form["end"] = json!({ "date": last.to_string() });
         form["joinConfirmation"] = check.json["confirmation"].clone();
         let saved = instance
             .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
@@ -1003,7 +1003,7 @@ mod integration {
         let check = instance.check_on(advent, &[project], first, last).await;
         assert_eq!(check.status, StatusCode::OK, "{}", check.text);
         let mut form = instance.form(advent, &[project]).await;
-        form["lastDay"] = json!(last.to_string());
+        form["end"] = json!({ "date": last.to_string() });
         form["joinConfirmation"] = check.json["confirmation"].clone();
         let saved = instance
             .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)

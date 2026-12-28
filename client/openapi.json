@@ -2249,8 +2249,8 @@
         "required": [
           "gatheringId",
           "title",
-          "firstDay",
-          "lastDay"
+          "start",
+          "end"
         ],
         "properties": {
           "gatheringId": {
@@ -2260,13 +2260,13 @@
           "title": {
             "type": "string"
           },
-          "firstDay": {
-            "type": "string",
-            "format": "date"
+          "start": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The first day, with the start time for a gathering that has times."
           },
-          "lastDay": {
-            "type": "string",
-            "format": "date"
+          "end": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The last day itself, with the end time for a gathering that has times."
           },
           "comment": {
             "type": [
@@ -2387,6 +2387,37 @@
           "organizer"
         ]
       },
+      "DayOrTime": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/WholeDay"
+          },
+          {
+            "$ref": "#/components/schemas/ZonedTime"
+          }
+        ],
+        "description": "The start or the end of a gathering, which is a whole day or a time with its time zone."
+      },
+      "DayOrTimeInput": {
+        "type": "object",
+        "description": "The start or the end of a gathering in a request, with either `date` or `dateTime` and `timeZone`.",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "dateTime": {
+            "type": "string",
+            "description": "The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. An offset that the time zone does not have at that time is refused.",
+            "example": "2027-03-12T18:00:00"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The name of the time zone in the IANA time zone database. Required with `dateTime`.",
+            "example": "Europe/Berlin"
+          }
+        }
+      },
       "Direction": {
         "type": "string",
         "description": "Where a section moves by one place in the order.",
@@ -2423,7 +2454,11 @@
           "takenOut",
           "noOpenGathering",
           "locked",
-          "unconfirmed"
+          "unconfirmed",
+          "timeRequired",
+          "unknownTimeZone",
+          "offsetMismatch",
+          "notAfterStart"
         ]
       },
       "ExportedDecline": {
@@ -2888,8 +2923,8 @@
           "id",
           "title",
           "places",
-          "firstDay",
-          "lastDay",
+          "start",
+          "end",
           "deadlinePassed",
           "cancelled",
           "begun",
@@ -2918,13 +2953,13 @@
               "null"
             ]
           },
-          "firstDay": {
-            "type": "string",
-            "format": "date"
+          "start": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The first day, with the start time for a gathering that has times."
           },
-          "lastDay": {
-            "type": "string",
-            "format": "date"
+          "end": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The last day itself, with the end time for a gathering that has times."
           },
           "responseDeadlineDays": {
             "type": [
@@ -2979,8 +3014,8 @@
         "required": [
           "title",
           "places",
-          "firstDay",
-          "lastDay"
+          "start",
+          "end"
         ],
         "properties": {
           "title": {
@@ -2999,13 +3034,13 @@
               "null"
             ]
           },
-          "firstDay": {
-            "type": "string",
-            "format": "date"
+          "start": {
+            "$ref": "#/components/schemas/DayOrTimeInput",
+            "description": "The first day, with the start time for a gathering that has times."
           },
-          "lastDay": {
-            "type": "string",
-            "format": "date"
+          "end": {
+            "$ref": "#/components/schemas/DayOrTimeInput",
+            "description": "The last day itself, with the end time for a gathering that has times."
           },
           "responseDeadlineDays": {
             "type": [
@@ -3258,7 +3293,8 @@
           "firstName",
           "gathering",
           "state",
-          "calendar"
+          "calendar",
+          "instanceTimeZone"
         ],
         "properties": {
           "firstName": {
@@ -3294,6 +3330,10 @@
           "calendar": {
             "type": "boolean",
             "description": "Whether the page offers the calendar file of the gathering."
+          },
+          "instanceTimeZone": {
+            "type": "string",
+            "description": "The name of the time zone of the instance in the IANA time zone database."
           }
         }
       },
@@ -3342,8 +3382,8 @@
         "required": [
           "title",
           "places",
-          "firstDay",
-          "lastDay",
+          "start",
+          "end",
           "projectNames"
         ],
         "properties": {
@@ -3363,13 +3403,13 @@
               "null"
             ]
           },
-          "firstDay": {
-            "type": "string",
-            "format": "date"
+          "start": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The first day, with the start time for a gathering that has times."
           },
-          "lastDay": {
-            "type": "string",
-            "format": "date"
+          "end": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The last day itself, with the end time for a gathering that has times."
           },
           "lastDayToAnswer": {
             "type": [
@@ -3884,8 +3924,8 @@
         "required": [
           "id",
           "title",
-          "firstDay",
-          "lastDay",
+          "start",
+          "end",
           "cancelled",
           "ended",
           "invitationId",
@@ -3902,13 +3942,13 @@
           "title": {
             "type": "string"
           },
-          "firstDay": {
-            "type": "string",
-            "format": "date"
+          "start": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The first day, with the start time for a gathering that has times."
           },
-          "lastDay": {
-            "type": "string",
-            "format": "date"
+          "end": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The last day itself, with the end time for a gathering that has times."
           },
           "cancelled": {
             "type": "boolean"
@@ -4295,7 +4335,8 @@
           "name",
           "firstName",
           "inLineUp",
-          "gatherings"
+          "gatherings",
+          "instanceTimeZone"
         ],
         "properties": {
           "name": {
@@ -4327,6 +4368,10 @@
               "null"
             ],
             "description": "The title of the gathering whose old link opened the page, while that gathering lies in the project."
+          },
+          "instanceTimeZone": {
+            "type": "string",
+            "description": "The name of the time zone of the instance in the IANA time zone database."
           }
         }
       },
@@ -4336,8 +4381,8 @@
           "id",
           "title",
           "places",
-          "firstDay",
-          "lastDay",
+          "start",
+          "end",
           "state",
           "otherProjects",
           "calendar"
@@ -4357,13 +4402,13 @@
             },
             "description": "The places in the order the organizer entered them."
           },
-          "firstDay": {
-            "type": "string",
-            "format": "date"
+          "start": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The first day, with the start time for a gathering that has times."
           },
-          "lastDay": {
-            "type": "string",
-            "format": "date"
+          "end": {
+            "$ref": "#/components/schemas/DayOrTime",
+            "description": "The last day itself, with the end time for a gathering that has times."
           },
           "lastDayToAnswer": {
             "type": [
@@ -4472,7 +4517,7 @@
       },
       "ResponseValues": {
         "type": "object",
-        "description": "The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.",
+        "description": "The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.",
         "required": [
           "status"
         ],
@@ -4764,6 +4809,38 @@
             "items": {
               "$ref": "#/components/schemas/FieldError"
             }
+          }
+        }
+      },
+      "WholeDay": {
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ZonedTime": {
+        "type": "object",
+        "required": [
+          "dateTime",
+          "timeZone"
+        ],
+        "properties": {
+          "dateTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time on the wall with the offset of the time zone at that time, after RFC 3339.",
+            "example": "2027-03-12T18:00:00+01:00"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The name of the time zone in the IANA time zone database.",
+            "example": "Europe/Berlin"
           }
         }
       }

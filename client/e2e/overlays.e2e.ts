@@ -15,7 +15,7 @@ async function gatheringWithBothDialogs(page: Page): Promise<number> {
   )
   const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Overlays' } }))
   const gathering = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Overlays', places: ['Wernigerode'], firstDay: isoDay(20), lastDay: isoDay(21), projectIds: [project.id] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Overlays', places: ['Wernigerode'], start: { date: isoDay(20) }, end: { date: isoDay(21) }, projectIds: [project.id] } }),
   )
   await created(page.request.post(`/api/projects/${project.id}/line-up`, { data: { memberIds: [notified!.id] } }))
   await created(page.request.post(`/api/gatherings/${gathering.id}/notifications`))
@@ -39,7 +39,7 @@ async function expectLayer(page: Page, dialog: Locator, overlay: Locator) {
 
 test('every dialog darkens the page behind it and stands out by its edge in both colour schemes', async ({ page }) => {
   const { id } = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Layer', places: ['Wernigerode'], firstDay: isoDay(22), lastDay: isoDay(22), projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Layer', places: ['Wernigerode'], start: { date: isoDay(22) }, end: { date: isoDay(22) }, projectIds: [] } }),
   )
   const member = await created<{ id: number }>(
     page.request.post('/api/members', { data: { firstName: 'Layer', lastName: 'Pending', mail: 'overlays-layer@example.org', language: 'en' } }),
@@ -99,7 +99,7 @@ test('dialogs, popovers, selects and the account menu keep the Content Security 
   await expect(page.getByRole('listbox')).toBeHidden()
 
   const withoutProject = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Overlays without project', places: ['Wernigerode'], firstDay: isoDay(20), lastDay: isoDay(21), projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Overlays without project', places: ['Wernigerode'], start: { date: isoDay(20) }, end: { date: isoDay(21) }, projectIds: [] } }),
   )
   await page.goto(`/gatherings/${withoutProject.id}/invite`)
   await page.getByRole('button', { name: /Apply a preselection/ }).click()

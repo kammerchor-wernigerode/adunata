@@ -81,7 +81,7 @@ test('deletion of a member asks with the focus on "Back" and leads to the alert 
 
 test('cancellation of a gathering moves the focus to "Cancelled"', async ({ page }) => {
   const { id } = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Absage', places: ['Wernigerode'], firstDay: isoDay(40), lastDay: isoDay(40), projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Absage', places: ['Wernigerode'], start: { date: isoDay(40) }, end: { date: isoDay(40) }, projectIds: [] } }),
   )
   await page.goto(`/gatherings/${id}`)
   const question = await openQuestion(page, 'Cancel gathering')
@@ -117,7 +117,7 @@ test('confirming button carries the error colour and both buttons keep their edg
 test('question shows a name of 100 characters whole on a narrow screen and with enlarged text', async ({ page }) => {
   const day = isoDay(41)
   const gathering = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: longWord, places: ['Wernigerode'], firstDay: day, lastDay: day, projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: longWord, places: ['Wernigerode'], start: { date: day }, end: { date: day }, projectIds: [] } }),
   )
   const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: `Q${longWord.slice(1)}` } }))
   const member = await newMember(page, 'Long', longWord)

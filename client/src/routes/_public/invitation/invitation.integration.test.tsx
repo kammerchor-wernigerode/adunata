@@ -14,6 +14,7 @@ import { joinPlaces } from '@/l10n/places'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
+import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -29,14 +30,15 @@ const page: InvitationPage = {
     title: 'Rehearsal weekend',
     places: ['Drübeck Abbey'],
     description: 'We rehearse the April programme.',
-    firstDay: '2027-03-12',
-    lastDay: '2027-03-14',
+    start: { date: '2027-03-12' },
+    end: { date: '2027-03-14' },
     projectNames: [],
   },
   state: 'open',
   response: null,
   attendees: { coming: [{ name: 'Anna Becker', status: 'accepted' }, { name: 'Felix Richter', status: 'tentative' }], declined: 2, pending: 5 },
   calendar: false,
+  instanceTimeZone: 'Europe/Berlin',
 }
 
 function movedProject(response: ProjectPageGathering['response']): ProjectPage {
@@ -46,13 +48,14 @@ function movedProject(response: ProjectPageGathering['response']): ProjectPage {
     firstName: 'Clara',
     inLineUp: false,
     movedGathering: 'Rehearsal weekend',
+    instanceTimeZone: 'Europe/Berlin',
     gatherings: [
       {
         id: 1,
         title: 'Rehearsal weekend',
         places: ['Drübeck Abbey'],
-        firstDay: '2027-03-12',
-        lastDay: '2027-03-14',
+        start: { date: '2027-03-12' },
+        end: { date: '2027-03-14' },
         lastDayToAnswer: null,
         state: 'open',
         otherProjects: [],
@@ -104,7 +107,7 @@ async function accept() {
 }
 
 function gatheringOf(firstDay: string, lastDay: string): InvitationPage {
-  return { ...page, gathering: { ...page.gathering, firstDay, lastDay } }
+  return { ...page, gathering: { ...page.gathering, start: { date: firstDay }, end: { date: lastDay } } }
 }
 
 describe('response page', () => {
@@ -1240,3 +1243,65 @@ describe('switching links in one tab', () => {
   })
 })
 
+const at = (dateTime: string, timeZone = 'Europe/Berlin') => ({ dateTime, timeZone })
+
+function timed(start: ReturnType<typeof at>, end: ReturnType<typeof at>, changes: Partial<InvitationPage> = {}): InvitationPage {
+  return { ...page, ...changes, gathering: { ...page.gathering, projectNames: ['Passion'], start, end } }
+}
+
+function periodFields() {
+  return ['Time of arrival', 'Time of departure'].map((label) => screen.getByLabelText<HTMLInputElement>(label).value)
+}
+
+async function openPeriod(shown: InvitationPage) {
+  openLink(() => HttpResponse.json(shown))
+  await accept()
+  await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+}
+
+describe('times of a gathering on the response page', () => {
+  const weekend = [at('2027-03-12T18:00:00+01:00'), at('2027-03-14T15:00:00+01:00')] as const
+
+  it.each([
+    ['open', false],
+    ['cancelled', true],
+  ] as const)('stand directly below the day strip of an %s gathering', async (state, muted) => {
+    openLink(() => HttpResponse.json(timed(...weekend, { state })))
+    const line = (await screen.findByRole('img', { name: /March 12/ })).parentElement!.nextElementSibling!
+    expect(plain(line.textContent)).toBe('Fri 18:00 to Sun 15:00')
+    expect(line.classList.contains('text-muted-foreground')).toBe(muted)
+    expect(line.nextElementSibling?.textContent).toBe('Part of Passion')
+  })
+
+  it('name a zone that differs from the one the answer gives for the instance', async () => {
+    openLink(() => HttpResponse.json(timed(at('2027-03-12T18:00:00+02:00', 'Europe/Helsinki'), at('2027-03-14T15:00:00+02:00', 'Europe/Helsinki'))))
+    const line = (await screen.findByRole('img', { name: /March 12/ })).parentElement!.nextElementSibling!
+    expect(plain(line.textContent)).toBe('Fri 18:00 to Sun 15:00 (both Helsinki time)')
+  })
+
+  it('are the second line of "the whole time"', async () => {
+    openLink(() => HttpResponse.json(timed(...weekend)))
+    await accept()
+    expect(plain(screen.getByRole('radio', { name: /^The whole time/ }).textContent)).toBe('The whole timeFri 18:00 to Sun 15:00')
+  })
+
+  it.each([
+    ['an evening', at('2027-06-19T19:00:00+02:00'), at('2027-06-19T21:30:00+02:00'), ['19:00', '21:30']],
+    ['times between the steps', at('2027-03-12T18:15:00+01:00'), at('2027-03-14T14:45:00+01:00'), ['18:00', '15:00']],
+    ['an end just after a step', at('2027-03-12T18:45:00+01:00'), at('2027-03-14T14:05:00+01:00'), ['18:30', '14:30']],
+    ['an end close to midnight', at('2027-03-12T18:00:00+01:00'), at('2027-03-14T23:45:00+01:00'), ['18:00', '23:30']],
+    ['digits in the wrong order', at('2027-06-19T18:00:00+02:00'), at('2027-06-19T17:30:00+01:00', 'Europe/Lisbon'), ['10:00', '18:00']],
+    ['a short gathering late in the evening', at('2027-06-19T23:35:00+02:00'), at('2027-06-19T23:50:00+02:00'), ['10:00', '18:00']],
+  ])('start a period with %s', async (_, start, end, fields) => {
+    await openPeriod(timed(start, end))
+    expect(periodFields()).toEqual(fields)
+    expect(screen.queryByText(/must lie after/)).toBeNull()
+  })
+
+  it('leave a stored period as it is', async () => {
+    const response = { status: 'accepted', arrival: '2027-03-12T20:00', departure: null, beds: 'none', car: 'none', comment: null } as const
+    openLink(() => HttpResponse.json(timed(...weekend, { response })))
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    expect(periodFields()[0]).toBe('20:00')
+  })
+})

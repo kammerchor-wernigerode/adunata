@@ -59,8 +59,8 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
       title: 'Rehearsal weekend',
       places: ['Drübeck Abbey'],
       description: null,
-      firstDay: '2027-03-12',
-      lastDay: '2027-03-14',
+      start: { date: '2027-03-12' },
+      end: { date: '2027-03-14' },
       cancelled: false,
       deadlinePassed: false,
       begun: false,
@@ -120,6 +120,21 @@ describe('invitation page for organizers', () => {
     expect(await screen.findByText(/changed by the member/)).toBeTruthy()
   })
 
+  it('holds back the times until the time zone of the instance is known', async () => {
+    const settings = heldRequest('*/api/settings')
+    const kathmandu = 'Asia/Kathmandu'
+    invitationPage({ gathering: { start: { dateTime: '2027-03-12T18:00:00+05:45', timeZone: kathmandu }, end: { dateTime: '2027-03-14T15:00:00+05:45', timeZone: kathmandu } } })
+    server.use(settings.handler)
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Invitation of Sophie Graf' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Yes' }))
+    expect(screen.queryByText(/March 12/)).toBeNull()
+    expect(screen.queryByText(/Kathmandu time/)).toBeNull()
+    await settings.asked()
+    settings.answer(HttpResponse.json(settingsWith(kathmandu)))
+    await waitFor(() => expect(heading.nextElementSibling?.textContent.replaceAll(/\s/g, ' ')).toBe('Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00'))
+    expect(screen.queryByText(/Kathmandu time/)).toBeNull()
+  })
+
   it('keeps the last change when a later request for the settings fails', async () => {
     const { queryClient } = invitationPage({ row: declinedByMember })
     await screen.findByText(/changed by the member/)
@@ -169,7 +184,7 @@ describe('invitation page for organizers', () => {
     ['en', 'Invitation of Sophie Graf', 'Fri, March 12, 2027'],
     ['de', 'Einladung von Sophie Graf', 'Fr., 12. März 2027'],
   ] as const)('shows the day of a one-day gathering once in the language "%s"', async (locale, name, day) => {
-    invitationPage({ locale, gathering: { firstDay: '2027-03-12', lastDay: '2027-03-12' } })
+    invitationPage({ locale, gathering: { start: { date: '2027-03-12' }, end: { date: '2027-03-12' } } })
     const heading = await screen.findByRole('heading', { level: 1, name })
     expect(heading.nextElementSibling?.textContent.replaceAll(/\s/g, ' ')).toBe(day)
   })
@@ -361,8 +376,8 @@ describe('section "This gathering"', () => {
     title: 'Probe',
     places: ['Drübeck Abbey'],
     description: null,
-    firstDay: '2027-03-12',
-    lastDay: '2027-03-14',
+    start: { date: '2027-03-12' },
+    end: { date: '2027-03-14' },
     cancelled: false,
     deadlinePassed: false,
     begun: false,

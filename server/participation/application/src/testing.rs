@@ -72,6 +72,7 @@ pub fn declined(comment: &str) -> Response {
 pub fn gathering(id: i64, projects: &[i64]) -> PlannedGathering {
     let projects: Vec<ProjectId> = projects.iter().copied().map(ProjectId).collect();
     PlannedGathering {
+        times: None,
         title: format!("Gathering {id}"),
         places: vec!["Köln".to_owned()],
         description: None,

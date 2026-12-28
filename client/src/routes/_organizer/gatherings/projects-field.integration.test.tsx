@@ -26,8 +26,8 @@ const rehearsal: Gathering = {
   title: 'Rehearsal weekend',
   places: ['Wernigerode'],
   description: null,
-  firstDay: '2027-03-12',
-  lastDay: '2027-03-14',
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-14' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -956,7 +956,7 @@ describe('preview below the field of the projects', () => {
   })
 
   it('shows no preview of joining for a gathering whose last day has passed', async () => {
-    signedIn([oratorio], { ...rehearsal, firstDay: '2020-03-12', lastDay: '2020-03-14', ended: true })
+    signedIn([oratorio], { ...rehearsal, start: { date: '2020-03-12' }, end: { date: '2020-03-14' }, ended: true })
     withLineUps({ 1: members(100, 25) })
     renderApp('/gatherings/1/edit')
     await tick('Weihnachtsoratorium')

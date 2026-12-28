@@ -18,4 +18,6 @@ export interface ProjectPage {
      * @nullable
      */
   movedGathering?: string | null;
+  /** The name of the time zone of the instance in the IANA time zone database. */
+  instanceTimeZone: string;
 }

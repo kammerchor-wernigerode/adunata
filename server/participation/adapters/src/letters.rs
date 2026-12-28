@@ -1,16 +1,19 @@
 use delivery_application::{
     Frame, MessageRepository, NewMessage, Recipient, legal_footer, queue_message_in,
 };
-use participation_application::{InvitationMailKind, Mail, MailSubject, Mails, Member};
+use participation_application::{
+    InvitationMailKind, Mail, MailSubject, Mails, Member, PlannedGathering,
+};
 use sqlx::PgConnection;
 use use_case::Failure;
 
 use crate::calendar_file::calendar_with;
 use crate::messages::reference_to;
-use crate::{Contexts, TextValue, Texts};
+use crate::{Contexts, TextValue, Texts, TimesForm};
 
 pub struct Letters<T> {
     pub texts: T,
+    pub time_zone: String,
     pub invitation_page: String,
     pub project_page: String,
     pub privacy_notice: Option<String>,
@@ -27,6 +30,28 @@ pub struct Content {
 }
 
 impl<T: Texts> Letters<T> {
+    pub fn short_span(&self, language: &str, planned: &PlannedGathering) -> String {
+        let days = (planned.gathering.first_day, planned.gathering.last_day);
+        match &planned.times {
+            None => self.texts.date_span(language, days.0, days.1),
+            Some(times) => {
+                self.texts
+                    .times(language, TimesForm::Short, days, times, &self.time_zone)
+            }
+        }
+    }
+
+    pub fn full_span(&self, language: &str, planned: &PlannedGathering) -> String {
+        let days = (planned.gathering.first_day, planned.gathering.last_day);
+        match &planned.times {
+            None => self.texts.full_date(language, days.0, days.1),
+            Some(times) => {
+                self.texts
+                    .times(language, TimesForm::Full, days, times, &self.time_zone)
+            }
+        }
+    }
+
     pub fn message(&self, recipient: &Member, mail: &Mail) -> NewMessage {
         let (about, content, calendar) = match mail {
             Mail::Invitation {
@@ -120,10 +145,11 @@ pub fn first_name(member: &Member) -> (&'static str, TextValue) {
     ("firstName", TextValue::from(member.first_name.as_str()))
 }
 
-impl<R, P, D, T> Mails<PgConnection> for Contexts<R, P, D, T>
+impl<R, P, Z, D, T> Mails<PgConnection> for Contexts<R, P, Z, D, T>
 where
     R: Sync,
     P: Sync,
+    Z: Sync,
     D: MessageRepository<PgConnection>,
     T: Texts,
 {

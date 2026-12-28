@@ -3,10 +3,10 @@ use axum::response::Response;
 use fluent_bundle::FluentArgs;
 use participation_adapters::{
     Contexts, Letters, OrganizerCheck, PlanningEvents, RosterEvents, Snapshots, Tables, TextValue,
-    Texts, Wiring,
+    Texts, TimesForm, Wiring,
 };
 use participation_application::{
-    Clock, OrganizerProof, RetentionPeriods, Secret, SecretHash, Secrets,
+    Clock, OrganizerProof, PlannedTimes, RetentionPeriods, Secret, SecretHash, Secrets,
 };
 use roster_adapters::Database;
 use sqlx::PgPool;
@@ -18,11 +18,13 @@ use crate::configuration::{
     Changeable, InstanceTimeZone, LegalLinks, PublicUrl, Retention, RetentionPeriod,
 };
 use crate::roster::Catalogs;
+use crate::time_zones::BundledTimeZones;
 use crate::{localization, secret};
 
 pub type Suppliers = Contexts<
     roster_adapters::Tables,
     planning_adapters::Tables,
+    BundledTimeZones,
     delivery_adapters::Tables,
     Catalogs,
 >;
@@ -59,6 +61,7 @@ impl Settings {
         Contexts {
             roster: roster_adapters::Tables,
             planning: planning_adapters::Tables,
+            zones: BundledTimeZones,
             delivery: delivery_adapters::Tables,
             letters: self.letters(),
         }
@@ -67,6 +70,7 @@ impl Settings {
     pub fn letters(&self) -> Letters<Catalogs> {
         Letters {
             texts: Catalogs,
+            time_zone: self.time_zone.name().to_owned(),
             invitation_page: self.public_url.link("/invitation"),
             project_page: self.public_url.link("/project"),
             privacy_notice: self.legal_links.privacy.clone(),
@@ -129,6 +133,17 @@ impl Texts for Catalogs {
         localization::localizer().full_date(language, first_day, last_day)
     }
 
+    fn times(
+        &self,
+        language: &str,
+        form: TimesForm,
+        days: (Date, Date),
+        times: &PlannedTimes,
+        instance_time_zone: &str,
+    ) -> String {
+        localization::localizer().times(language, form, days, times, instance_time_zone)
+    }
+
     fn short_weekday(&self, language: &str, day: Date) -> String {
         localization::localizer().short_weekday(language, day)
     }
@@ -176,6 +191,10 @@ impl Wiring for AppState {
 
     fn texts(&self) -> Catalogs {
         Catalogs
+    }
+
+    fn time_zone(&self) -> String {
+        self.time_zone.name().to_owned()
     }
 }
 
@@ -396,7 +415,7 @@ mod integration {
     };
     use serde_json::{Value, json};
     use sqlx::PgConnection;
-    use time::macros::datetime;
+    use time::macros::{datetime, offset};
     use use_case::Transactions;
 
     use super::testing::{instance, proof, suppliers};
@@ -966,5 +985,31 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(standings, []);
+    }
+
+    #[tokio::test]
+    async fn a_planned_gathering_carries_offset_and_rule_of_each_time() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let id = gathering(&pool, "Rehearsal weekend", 5, 7).await;
+        assert_eq!(super::testing::planned(&pool, id).await.times, None);
+        sqlx::query("UPDATE planning.gatherings SET first_day = '2099-03-27', last_day = '2099-03-29', start_time = '08:00', start_zone = 'Europe/Berlin', end_time = '21:00', end_zone = 'Europe/Lisbon' WHERE id = $1")
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let times = super::testing::planned(&pool, id).await.times.unwrap();
+        assert_eq!(times.start.zone, "Europe/Berlin");
+        assert_eq!(times.start.offset, offset!(+1));
+        assert_eq!(times.start.rules[0].began, datetime!(2098-10-26 03:00));
+        assert_eq!(times.end.zone, "Europe/Lisbon");
+        assert_eq!(times.end.offset, offset!(+1));
+        assert_eq!(times.end.rules[0].began, datetime!(2099-03-29 01:00));
+        assert!(times.end.rules[0].daylight);
+        let half = sqlx::query("UPDATE planning.gatherings SET end_zone = NULL WHERE id = $1")
+            .bind(id)
+            .execute(&pool)
+            .await;
+        assert!(half.is_err(), "the table must hold all four values or none");
     }
 }

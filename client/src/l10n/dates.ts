@@ -1,4 +1,6 @@
-import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { differenceInCalendarDays, getISODay, parseISO } from 'date-fns'
+import type { ZonedTime } from '@/api/generated/model'
+import { clockOf, dayOf } from '@/lib/dayOrTime'
 import type { Translate } from './translate'
 
 /** Formats an ISO date such as 2027-03-14 in the reader's language. The date stays the same day in every time zone, because it is parsed as local time. */
@@ -64,4 +66,41 @@ export function formatPeriod(
     arrival: arrival ? formatMoment(arrival, days, locale) : translate('overview-period-start'),
     departure: departure ? formatMoment(departure, days, locale) : translate('overview-period-end'),
   })
+}
+
+export type TimesForm = 'compact' | 'short' | 'full'
+
+export function cityOf(timeZone: string, translate: Translate): string {
+  const id = `time-zone-city-${timeZone.replaceAll('/', '-')}`
+  const known = translate(id)
+  return known === id ? (timeZone.split('/').at(-1) ?? timeZone).replaceAll('_', ' ') : known
+}
+
+export function formatTimes({ start, end }: { start: ZonedTime; end: ZonedTime }, form: TimesForm, instanceTimeZone: string | undefined, translate: Translate): string {
+  const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
+  const twoZones = start.timeZone !== end.timeZone
+  const clock = (time: ZonedTime) => (twoZones ? translate('time-in-zone', { time: clockOf(time), zone: cityOf(time.timeZone, translate) }) : clockOf(time))
+
+  function moment(id: string, day: string, time: string) {
+    const date = parseISO(day)
+    const weekday = form === 'full' ? translate(`weekday-${getISODay(date)}`) : translate('times-weekday-short', { weekday: translate(`weekday-short-${getISODay(date)}`) })
+    return translate(id, { weekday, day: String(date.getDate()), month: translate(`month-${date.getMonth() + 1}`), year: String(date.getFullYear()), time })
+  }
+
+  function onOneDay() {
+    const both = { start: clock(start), end: clock(end) }
+    if (form === 'compact') return translate('times-one-day', both)
+    const span = form === 'short' && !twoZones ? translate('times-one-day-span', both) : translate('times-one-day', both)
+    return moment('times-moment-date', firstDay, span)
+  }
+
+  function overDays() {
+    const compact = dayCount(firstDay, lastDay) <= 7 ? 'times-moment-weekday' : 'times-moment-day'
+    const oneYear = firstDay.slice(0, 4) === lastDay.slice(0, 4)
+    const [startId, endId] = form === 'compact' ? [compact, compact] : [oneYear ? 'times-moment-day' : 'times-moment-date', 'times-moment-date']
+    return translate(form === 'short' ? 'times-span' : 'times-joined', { start: moment(startId, firstDay, clock(start)), end: moment(endId, lastDay, clock(end)) })
+  }
+
+  const times = firstDay === lastDay ? onOneDay() : overDays()
+  return twoZones || start.timeZone === instanceTimeZone ? times : translate('times-in-zone', { times, zone: cityOf(start.timeZone, translate) })
 }

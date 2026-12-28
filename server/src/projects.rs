@@ -481,7 +481,7 @@ mod integration {
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|entry| entry["gathering"]["firstDay"].clone())
+                .map(|entry| entry["gathering"]["start"]["date"].clone())
                 .collect()
         };
         assert_eq!(first_days("upcoming"), vec![json!(day(5))]);

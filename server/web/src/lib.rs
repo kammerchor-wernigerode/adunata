@@ -1,3 +1,7 @@
+mod day_or_time;
+
+pub use day_or_time::{DayOrTime, WholeDay, ZonedTime};
+
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use std::convert::Infallible;
@@ -37,6 +41,10 @@ pub enum ErrorCode {
     NoOpenGathering,
     Locked,
     Unconfirmed,
+    TimeRequired,
+    UnknownTimeZone,
+    OffsetMismatch,
+    NotAfterStart,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 import type { Attendees } from './attendees';
+import type { DayOrTime } from './dayOrTime';
 import type { LinkState } from './linkState';
 import type { ResponseValues } from './responseValues';
 
@@ -11,8 +12,10 @@ export interface ProjectPageGathering {
   title: string;
   /** The places in the order the organizer entered them. */
   places: string[];
-  firstDay: string;
-  lastDay: string;
+  /** The first day, with the start time for a gathering that has times. */
+  start: DayOrTime;
+  /** The last day itself, with the end time for a gathering that has times. */
+  end: DayOrTime;
   /**
      * The last day on which the member can answer, or null without a deadline.
      * @nullable

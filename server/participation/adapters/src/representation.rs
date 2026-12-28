@@ -1,9 +1,11 @@
 use participation_application as application;
-use participation_application::{PlannedGathering, PlannedProject, Section as KnownSection};
+use participation_application::{
+    PlannedGathering, PlannedProject, PlannedTime, Section as KnownSection,
+};
 use serde::{Deserialize, Serialize};
 use time::{Date, PrimitiveDateTime};
 use utoipa::ToSchema;
-use web::{ErrorCode, FieldError, field_error};
+use web::{DayOrTime, ErrorCode, FieldError, field_error};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 time::serde::format_description!(
@@ -11,6 +13,23 @@ time::serde::format_description!(
     PrimitiveDateTime,
     "[year]-[month]-[day]T[hour]:[minute]"
 );
+
+pub fn edges(planned: &PlannedGathering) -> (DayOrTime, DayOrTime) {
+    let days = &planned.gathering;
+    let Some(times) = &planned.times else {
+        return (
+            DayOrTime::day(days.first_day),
+            DayOrTime::day(days.last_day),
+        );
+    };
+    let edge = |day: Date, planned: &PlannedTime| {
+        DayOrTime::time(day, planned.time, planned.offset, planned.zone.clone())
+    };
+    (
+        edge(days.first_day, &times.start),
+        edge(days.last_day, &times.end),
+    )
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct GatheringProject {
@@ -31,12 +50,10 @@ pub struct Gathering {
     /// The places in the order the organizer entered them.
     pub places: Vec<String>,
     pub description: Option<String>,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
+    /// The first day, with the start time for a gathering that has times.
+    pub start: DayOrTime,
+    /// The last day itself, with the end time for a gathering that has times.
+    pub end: DayOrTime,
     /// Days from the last day to answer to the first day, or null without a deadline.
     pub response_deadline_days: Option<i32>,
     /// The first day minus the deadline, or null without a deadline.
@@ -60,13 +77,14 @@ impl From<PlannedGathering> for Gathering {
     fn from(planned: PlannedGathering) -> Self {
         let phase = planned.gathering.phase;
         let ended = phase == application::Phase::Ended;
+        let (start, end) = edges(&planned);
         Self {
             id: planned.gathering.id.0,
             title: planned.title,
             places: planned.places,
             description: planned.description,
-            first_day: planned.gathering.first_day,
-            last_day: planned.gathering.last_day,
+            start,
+            end,
             response_deadline_days: planned.deadline_days,
             last_day_to_answer: planned.last_day_to_answer,
             deadline_passed: planned.deadline_passed,
@@ -326,7 +344,7 @@ impl From<Car> for application::CarAnswer {
     }
 }
 
-/// The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.
+/// The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ResponseValues {

@@ -4,6 +4,7 @@ use time::Date;
 use crate::gathering_details::{
     Days, GatheringDescription, GatheringDetails, GatheringRefusal, Places, ResponseDeadline, Title,
 };
+use crate::gathering_times::{KnownZones, ProposedTime, Times};
 use crate::{PlanningEvent, Refusal};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -13,6 +14,8 @@ pub struct GatheringProposal {
     pub description: Option<String>,
     pub first_day: Date,
     pub last_day: Date,
+    pub start: Option<ProposedTime>,
+    pub end: Option<ProposedTime>,
     pub response_deadline_days: Option<i32>,
     pub projects: Vec<ProjectId>,
     pub join_confirmation: Option<String>,
@@ -21,6 +24,7 @@ pub struct GatheringProposal {
 impl GatheringProposal {
     fn checked(
         &self,
+        zones: &KnownZones,
         today: Date,
         stored: Option<&GatheringDetails>,
     ) -> Result<GatheringDetails, Vec<GatheringRefusal>> {
@@ -42,7 +46,15 @@ impl GatheringProposal {
         {
             refusals.push(GatheringRefusal::FirstDayInPast);
         }
-        let days = accepted(&mut refusals, Days::new(self.first_day, self.last_day));
+        let (times, refused_times) = match self.times(zones) {
+            Ok(times) => (times, Vec::new()),
+            Err(refused) => (None, refused),
+        };
+        let days = accepted(
+            &mut refusals,
+            Days::new(self.first_day, self.last_day, times),
+        );
+        refusals.extend(refused_times);
         let deadline = accepted(&mut refusals, self.deadline(today, stored));
         match (title, places, description, days, deadline) {
             (Some(title), Some(places), Some(description), Some(days), Some(deadline))
@@ -58,6 +70,14 @@ impl GatheringProposal {
             }
             _ => Err(refusals),
         }
+    }
+
+    fn times(&self, zones: &KnownZones) -> Result<Option<Times>, Vec<GatheringRefusal>> {
+        Times::new(
+            (self.first_day, self.start.as_ref()),
+            (self.last_day, self.end.as_ref()),
+            zones,
+        )
     }
 
     fn description(&self) -> Result<Option<GatheringDescription>, Refusal> {
@@ -141,12 +161,13 @@ pub struct NewGathering {
 impl NewGathering {
     pub fn planned(
         proposal: GatheringProposal,
+        zones: &KnownZones,
         known: &[ProjectId],
         today: Date,
     ) -> Result<Self, Vec<GatheringRefusal>> {
         let gone = join_refusals(&proposal.projects, &[], false, known);
         Ok(Self {
-            details: with_further(proposal.checked(today, None), gone)?,
+            details: with_further(proposal.checked(zones, today, None), gone)?,
             projects: distinct(proposal.projects),
         })
     }
@@ -230,6 +251,7 @@ impl Gathering {
     pub fn revise(
         &mut self,
         proposal: GatheringProposal,
+        zones: &KnownZones,
         known: &[ProjectId],
         today: Date,
     ) -> Result<PlanningEvent, Vec<GatheringRefusal>> {
@@ -237,7 +259,7 @@ impl Gathering {
             return Err(vec![GatheringRefusal::Ended]);
         }
         let refused = join_refusals(&proposal.projects, &self.projects, self.cancelled, known);
-        self.details = with_further(proposal.checked(today, Some(&self.details)), refused)?;
+        self.details = with_further(proposal.checked(zones, today, Some(&self.details)), refused)?;
         let joined = joining(&proposal.projects, &self.projects);
         let left = without(&self.projects, &proposal.projects);
         self.projects = distinct(proposal.projects);
@@ -271,14 +293,18 @@ impl Gathering {
 
 #[cfg(test)]
 mod tests {
-    use time::Duration;
     use time::macros::date;
+    use time::{Duration, Time};
 
     use super::*;
-    use crate::PlacesRefusal;
+    use crate::{Edge, PlacesRefusal, ZonedTime};
 
     fn fixed_day() -> Date {
         date!(2027 - 03 - 14)
+    }
+
+    fn no_zones() -> KnownZones {
+        KnownZones::default()
     }
 
     fn input(first_day: Date, last_day: Date) -> GatheringProposal {
@@ -288,6 +314,8 @@ mod tests {
             description: None,
             first_day,
             last_day,
+            start: None,
+            end: None,
             response_deadline_days: None,
             projects: vec![],
             join_confirmation: None,
@@ -306,7 +334,7 @@ mod tests {
             title: Title::restored("Rehearsal weekend"),
             places: Places::restored(vec!["Drübeck Abbey".to_owned()]),
             description: None,
-            days: Days::restored(first_day, last_day),
+            days: Days::restored(first_day, last_day, None),
             deadline: days.map(ResponseDeadline::restored),
         }
     }
@@ -316,7 +344,10 @@ mod tests {
         today: Date,
         stored: Option<&GatheringDetails>,
     ) -> Vec<GatheringRefusal> {
-        input.checked(today, stored).err().unwrap_or_default()
+        input
+            .checked(&no_zones(), today, stored)
+            .err()
+            .unwrap_or_default()
     }
 
     fn open_gathering(projects: &[i64]) -> Gathering {
@@ -348,7 +379,7 @@ mod tests {
 
     #[test]
     fn begins_on_its_first_day() {
-        let days = Days::restored(fixed_day(), fixed_day());
+        let days = Days::restored(fixed_day(), fixed_day(), None);
         assert!(days.have_begun(fixed_day()));
         assert!(!days.have_ended(fixed_day()));
         assert!(!days.have_begun(fixed_day() - Duration::days(1)));
@@ -419,7 +450,7 @@ mod tests {
             ..input(yesterday, yesterday - Duration::days(1))
         };
         assert_eq!(
-            NewGathering::planned(proposal, &ids(&[8]), fixed_day()),
+            NewGathering::planned(proposal, &no_zones(), &ids(&[8]), fixed_day()),
             Err(vec![
                 GatheringRefusal::Title(Refusal::Required),
                 GatheringRefusal::Places(PlacesRefusal::Required),
@@ -587,7 +618,7 @@ mod tests {
         let today = date!(2027 - 03 - 08);
         let before = stored(fixed_day(), fixed_day(), Some(7));
         let changed = with_deadline(date!(2027 - 03 - 21), 7)
-            .checked(today, Some(&before))
+            .checked(&no_zones(), today, Some(&before))
             .unwrap();
         assert_eq!(changed.last_day_to_answer(), Some(date!(2027 - 03 - 14)));
     }
@@ -616,7 +647,9 @@ mod tests {
     #[test]
     fn a_new_gathering_announces_its_projects() {
         let known = ids(&[2, 5]);
-        let planned = NewGathering::planned(in_projects(&[5, 2, 5]), &known, fixed_day()).unwrap();
+        let planned =
+            NewGathering::planned(in_projects(&[5, 2, 5]), &no_zones(), &known, fixed_day())
+                .unwrap();
         assert_eq!(planned.projects(), known);
         assert_eq!(
             planned.created_as(GatheringId(4)),
@@ -637,7 +670,7 @@ mod tests {
             ..in_projects(&[3, 2])
         };
         assert_eq!(
-            gathering.revise(proposal, &ids(&[2, 3]), fixed_day()),
+            gathering.revise(proposal, &no_zones(), &ids(&[2, 3]), fixed_day()),
             Ok(PlanningEvent::ProjectsOfGatheringChanged {
                 gathering: GatheringId(4),
                 joined: ids(&[3]),
@@ -652,7 +685,7 @@ mod tests {
     fn a_change_is_announced_even_when_no_project_changed() {
         let mut gathering = open_gathering(&[2]);
         assert_eq!(
-            gathering.revise(in_projects(&[2]), &ids(&[2]), fixed_day()),
+            gathering.revise(in_projects(&[2]), &no_zones(), &ids(&[2]), fixed_day()),
             Ok(PlanningEvent::ProjectsOfGatheringChanged {
                 gathering: GatheringId(4),
                 joined: vec![],
@@ -672,7 +705,7 @@ mod tests {
             ..in_projects(&[9])
         };
         assert_eq!(
-            gathering.revise(invalid, &[], tomorrow),
+            gathering.revise(invalid, &no_zones(), &[], tomorrow),
             Err(vec![GatheringRefusal::Ended])
         );
         assert_eq!(gathering, before);
@@ -682,11 +715,20 @@ mod tests {
     fn a_cancelled_gathering_joins_no_project_and_may_leave_one() {
         let mut gathering = cancelled_gathering(&[1]);
         assert_eq!(
-            gathering.revise(in_projects(&[1, 2]), &ids(&[1, 2]), fixed_day()),
+            gathering.revise(
+                in_projects(&[1, 2]),
+                &no_zones(),
+                &ids(&[1, 2]),
+                fixed_day()
+            ),
             Err(vec![GatheringRefusal::JoinOfCancelled])
         );
         assert_eq!(gathering, cancelled_gathering(&[1]));
-        assert!(gathering.revise(in_projects(&[]), &[], fixed_day()).is_ok());
+        assert!(
+            gathering
+                .revise(in_projects(&[]), &no_zones(), &[], fixed_day())
+                .is_ok()
+        );
         assert_eq!(gathering.projects(), []);
     }
 
@@ -735,6 +777,50 @@ mod tests {
         assert_eq!(
             deleted(open_gathering(&[]), fixed_day() + Duration::days(1)),
             (announced(false), false)
+        );
+    }
+
+    #[test]
+    fn times_change_no_rule_that_counts_in_days() {
+        let time = |hour| ZonedTime {
+            time: Time::from_hms(hour, 0, 0).unwrap(),
+            zone: "Asia/Tokyo".to_owned(),
+        };
+        let times = Times {
+            start: time(20),
+            end: time(21),
+        };
+        let without = stored(fixed_day(), fixed_day(), Some(7));
+        let with = GatheringDetails {
+            days: Days::restored(fixed_day(), fixed_day(), Some(times)),
+            ..without.clone()
+        };
+        assert_eq!(with.last_day_to_answer(), without.last_day_to_answer());
+        for days in -1..=1 {
+            let today = fixed_day() + Duration::days(days);
+            assert_eq!(with.days.have_begun(today), without.days.have_begun(today));
+            assert_eq!(with.days.have_ended(today), without.days.have_ended(today));
+        }
+    }
+
+    #[test]
+    fn a_refused_time_stands_between_the_days_and_the_deadline() {
+        let proposal = GatheringProposal {
+            start: Some(ProposedTime {
+                time: Time::MIDNIGHT,
+                zone: "Europe/Berlin".to_owned(),
+                offset: None,
+            }),
+            response_deadline_days: Some(0),
+            ..input(fixed_day(), fixed_day() - Duration::days(1))
+        };
+        assert_eq!(
+            validate(&proposal, fixed_day(), None),
+            [
+                GatheringRefusal::LastDayBeforeFirstDay,
+                GatheringRefusal::TimeRequired(Edge::End),
+                GatheringRefusal::DeadlineShorterThanOneDay,
+            ]
         );
     }
 }

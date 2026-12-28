@@ -3,12 +3,14 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { getGetGatheringQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey, useGetGathering } from '@/api/generated/api'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { DayStrip } from '@/components/DayStrip'
+import { GatheringTimes } from '@/components/GatheringTimes'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { dayOf } from '@/lib/dayOrTime'
 import { DeleteGathering } from './-components/DeleteGathering'
 import { InvitationActions } from './-components/InvitationActions'
 import { Overview } from './-components/Overview'
@@ -29,7 +31,8 @@ function GatheringPage() {
   const navigate = useNavigate()
   const data = dataOf(gathering.data)
   if (!data) return null
-  const { title, firstDay, lastDay, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
+  const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
+  const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
 
   return (
     <>
@@ -51,6 +54,7 @@ function GatheringPage() {
           }
         />
         <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={cancelled} />
+        <GatheringTimes gathering={data} className={cancelled ? 'text-muted-foreground' : undefined} />
         <PartOfProjects projects={data.projects} />
         {cancelled && (
           <p id="gathering-cancelled" tabIndex={-1} className="font-semibold">

@@ -1,7 +1,7 @@
 use axum::Extension;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use planning_application::{Clock, PlanningEvents};
+use planning_application::{Clock, PlanningEvents, TimeZones};
 use sqlx::PgConnection;
 use use_case::{Failure, Transactions};
 
@@ -9,7 +9,7 @@ use crate::OrganizerCheck;
 
 pub trait Wiring: OrganizerCheck + Clone + 'static {
     type Transactions: Transactions<Connection = PgConnection> + Send;
-    type Clock: Clock + Send;
+    type Clock: Clock + TimeZones + Send;
     type Events: PlanningEvents<PgConnection> + Send;
 
     fn transactions(&self) -> Self::Transactions;

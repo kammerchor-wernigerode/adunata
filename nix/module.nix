@@ -137,7 +137,7 @@ in
       timeZone = lib.mkOption {
         type = lib.types.str;
         example = "Europe/Berlin";
-        description = "IANA time zone of the instance. Adunata shows wall-clock times in it and compares them with the present.";
+        description = "IANA time zone of the instance. It decides which day is today and is the default for the times of a gathering.";
       };
     };
 

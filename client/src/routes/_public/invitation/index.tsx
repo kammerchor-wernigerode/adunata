@@ -6,6 +6,7 @@ import { answer, calendarFile } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
 import { CalendarDownload } from '@/participation/CalendarDownload'
 import { DayStrip } from '@/components/DayStrip'
+import { GatheringTimes } from '@/components/GatheringTimes'
 import { InvalidLink } from '@/participation/InvalidLink'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -18,6 +19,8 @@ import { dataOf } from '@/lib/dataOf'
 import { ownAnswer } from '@/participation/ownAnswer'
 import { authorization } from '@/participation/personalLink'
 import { sameResponse } from '@/participation/sameResponse'
+import { dayOf, hasTimes } from '@/lib/dayOrTime'
+import { cn } from '@/lib/utils'
 import { Attendees } from './-components/Attendees'
 import { ResponseSummary } from './-components/ResponseSummary'
 import { invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
@@ -46,8 +49,9 @@ function ResponsePage() {
   if (page.isError) throw page.error
   const data = dataOf(page.data)
   if (!data) return null
-  const { gathering, state, firstName, response, attendees, calendar } = data
-  const { firstDay, lastDay } = gathering
+  const { gathering, state, firstName, response, attendees, calendar, instanceTimeZone } = data
+  const [firstDay, lastDay] = [dayOf(gathering.start), dayOf(gathering.end)]
+  const times = hasTimes(gathering) ? { start: gathering.start, end: gathering.end, instanceTimeZone } : undefined
   const lastDayToAnswer = gathering.lastDayToAnswer ? formatDay(gathering.lastDayToAnswer, locale) : undefined
   const changeable = translate('response-changeable', { day: lastDayToAnswer ?? formatDay(format(subDays(parseISO(firstDay), 1), 'yyyy-MM-dd'), locale) })
 
@@ -81,6 +85,7 @@ function ResponsePage() {
           changeable={changeable}
           firstDay={firstDay}
           lastDay={lastDay}
+          times={times}
           initial={response}
           focusQuestion={view === 'form'}
           onSave={save}
@@ -118,6 +123,7 @@ function ResponsePage() {
           }
           firstDay={firstDay}
           lastDay={lastDay}
+          times={times}
           initial={response}
           declineOnly
           onSave={save}
@@ -151,6 +157,7 @@ function ResponsePage() {
         <div className="mt-3">
           <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={state === 'cancelled'} />
         </div>
+        <GatheringTimes gathering={gathering} instanceTimeZone={instanceTimeZone} className={cn('mt-2', state === 'cancelled' && 'text-muted-foreground')} />
         {gathering.projectNames.length > 0 && (
           <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('gathering-part-of', { names: joinPlaces(gathering.projectNames, locale) })}</p>
         )}

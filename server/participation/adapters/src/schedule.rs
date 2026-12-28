@@ -3,14 +3,15 @@ use std::fmt;
 
 use participation_application::{
     Gathering, GatheringId, JoinObstacle, JoinRefusal, NamedProject, Phase, PlannedGathering,
-    PlannedProject, ProjectId, Revision, Schedule,
+    PlannedProject, PlannedTime, PlannedTimes, ProjectId, Revision, Schedule, ZoneRule,
 };
+use planning_application as planning;
 use planning_application::{
     GatheringQueries, GatheringRefusal, GatheringRepository, GatheringView, ProjectQueries,
-    ProjectRepository, ProjectView, SaveRefusal, all_gatherings_in, all_projects_in, gathering_in,
-    gatherings_ended_before_in, gatherings_in, gatherings_of_project_in, hold_gathering_in,
-    hold_project_in, hold_projects_in, hold_projects_of_gathering_in, hold_unended_gatherings_in,
-    joining_projects_in, project_in, projects_in, projects_past_on_in,
+    ProjectRepository, ProjectView, SaveRefusal, TimeZones, all_gatherings_in, all_projects_in,
+    gathering_in, gatherings_ended_before_in, gatherings_in, gatherings_of_project_in,
+    hold_gathering_in, hold_project_in, hold_projects_in, hold_projects_of_gathering_in,
+    hold_unended_gatherings_in, joining_projects_in, project_in, projects_in, projects_past_on_in,
 };
 use sqlx::PgConnection;
 use time::Date;
@@ -45,6 +46,31 @@ fn phase_of(view: &GatheringView) -> Phase {
     }
 }
 
+fn rule(rule: &planning::ZoneRule) -> ZoneRule {
+    ZoneRule {
+        began: rule.began,
+        offset_before: rule.offset_before,
+        offset: rule.offset,
+        daylight: rule.daylight,
+    }
+}
+
+fn time(planned: planning::PlannedTime) -> PlannedTime {
+    PlannedTime {
+        time: planned.time.time,
+        zone: planned.time.zone,
+        offset: planned.offset,
+        rules: planned.rules.iter().map(rule).collect(),
+    }
+}
+
+fn times(planned: planning::PlannedTimes) -> PlannedTimes {
+    PlannedTimes {
+        start: time(planned.start),
+        end: time(planned.end),
+    }
+}
+
 fn planned(view: GatheringView) -> PlannedGathering {
     let phase = phase_of(&view);
     let record = view.record;
@@ -65,6 +91,7 @@ fn planned(view: GatheringView) -> PlannedGathering {
             .details
             .description
             .map(|description| description.as_str().to_owned()),
+        times: view.times.map(times),
         deadline_days: record.details.deadline.map(|deadline| deadline.days()),
         last_day_to_answer: view.last_day_to_answer,
         deadline_passed: view.deadline_passed,
@@ -129,13 +156,14 @@ fn join_refusal(refusal: SaveRefusal) -> Result<JoinRefusal, Failure> {
         .ok_or_else(|| Failure::new(UnexpectedRefusal(refusal)))
 }
 
-impl<R, P, D, T> Schedule<PgConnection> for Contexts<R, P, D, T>
+impl<R, P, Z, D, T> Schedule<PgConnection> for Contexts<R, P, Z, D, T>
 where
     R: Sync,
     P: GatheringQueries<PgConnection>
         + GatheringRepository<PgConnection>
         + ProjectQueries<PgConnection>
         + ProjectRepository<PgConnection>,
+    Z: TimeZones,
     D: Sync,
     T: Sync,
 {
@@ -145,7 +173,7 @@ where
         id: GatheringId,
         today: Date,
     ) -> Result<Option<PlannedGathering>, Failure> {
-        let found = gathering_in(&self.planning, connection, id, today).await?;
+        let found = gathering_in(&self.planning, &self.zones, connection, id, today).await?;
         Ok(found.map(planned))
     }
 
@@ -155,7 +183,7 @@ where
         ids: &[GatheringId],
         today: Date,
     ) -> Result<Vec<PlannedGathering>, Failure> {
-        gatherings_in(&self.planning, connection, ids, today)
+        gatherings_in(&self.planning, &self.zones, connection, ids, today)
             .await
             .map(all_planned)
     }
@@ -166,7 +194,7 @@ where
         project: ProjectId,
         today: Date,
     ) -> Result<Vec<PlannedGathering>, Failure> {
-        gatherings_of_project_in(&self.planning, connection, project, today)
+        gatherings_of_project_in(&self.planning, &self.zones, connection, project, today)
             .await
             .map(all_planned)
     }
@@ -176,7 +204,7 @@ where
         connection: &mut PgConnection,
         today: Date,
     ) -> Result<Vec<PlannedGathering>, Failure> {
-        all_gatherings_in(&self.planning, connection, today)
+        all_gatherings_in(&self.planning, &self.zones, connection, today)
             .await
             .map(all_planned)
     }

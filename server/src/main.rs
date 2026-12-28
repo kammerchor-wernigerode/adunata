@@ -16,6 +16,7 @@ mod joins;
 mod legal;
 mod line_ups;
 mod localization;
+mod localized_times;
 mod member_export;
 mod members;
 #[cfg(test)]
@@ -32,6 +33,7 @@ mod serving;
 mod settings;
 #[cfg(test)]
 mod test_logs;
+mod time_zones;
 
 use std::net::SocketAddr;
 use std::time::Duration;

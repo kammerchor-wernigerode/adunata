@@ -28,10 +28,11 @@ fn order_of_roster(order: MemberOrder) -> roster_application::MemberOrder {
     }
 }
 
-impl<R, P, D, T> Members<PgConnection> for Contexts<R, P, D, T>
+impl<R, P, Z, D, T> Members<PgConnection> for Contexts<R, P, Z, D, T>
 where
     R: MemberQueries<PgConnection> + SectionRepository<PgConnection>,
     P: Sync,
+    Z: Sync,
     D: Sync,
     T: Sync,
 {

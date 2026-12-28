@@ -1,6 +1,7 @@
 mod event;
 mod gathering;
 mod gathering_details;
+mod gathering_times;
 mod project;
 mod text;
 
@@ -10,6 +11,7 @@ pub use gathering_details::{
     Days, GatheringDescription, GatheringDetails, GatheringRefusal, Places, PlacesRefusal,
     ResponseDeadline, Title,
 };
+pub use gathering_times::{Edge, KnownZone, KnownZones, ProposedTime, Times, ZonedTime};
 pub use kernel::{GatheringId, ProjectId};
 pub use project::{
     Project, ProjectDescription, ProjectDetails, ProjectName, ProjectStanding, compare_projects,

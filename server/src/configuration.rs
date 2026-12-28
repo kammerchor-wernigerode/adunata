@@ -9,7 +9,9 @@ use roster_application::{
     MailAddress, PersonName, Refusal, holds_character_refused_in_mail_address,
 };
 use sqlx::postgres::PgConnectOptions;
-use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
+use time::{Date, OffsetDateTime, PrimitiveDateTime};
+
+use crate::time_zones::wall_clock_of;
 
 const DEFAULT_LISTEN_ADDRESS: &str = "127.0.0.1:8080";
 const DEFAULT_SMTP_PORT: &str = "587";
@@ -487,7 +489,7 @@ impl PublicUrl {
     }
 }
 
-/// The time zone in which the instance shows wall-clock times and compares them with the present.
+/// The time zone of the instance, which decides the present day and is the default of a gathering with times.
 #[derive(Clone, Debug)]
 pub struct InstanceTimeZone {
     zone: jiff::tz::TimeZone,
@@ -517,23 +519,7 @@ impl InstanceTimeZone {
             i32::try_from(instant.nanosecond()).expect("nanoseconds fit into i32"),
         )
         .expect("every instant of time lies within the range of jiff");
-        let civil = self.zone.to_datetime(timestamp);
-        let month = Month::try_from(u8::try_from(civil.month()).expect("month is positive"))
-            .expect("jiff yields valid months");
-        let date = Date::from_calendar_date(
-            i32::from(civil.year()),
-            month,
-            u8::try_from(civil.day()).expect("day is positive"),
-        )
-        .expect("jiff yields valid dates");
-        let time = Time::from_hms_nano(
-            u8::try_from(civil.hour()).expect("hour is positive"),
-            u8::try_from(civil.minute()).expect("minute is positive"),
-            u8::try_from(civil.second()).expect("second is positive"),
-            u32::try_from(civil.subsec_nanosecond()).expect("nanoseconds are positive"),
-        )
-        .expect("jiff yields valid times");
-        PrimitiveDateTime::new(date, time)
+        wall_clock_of(self.zone.to_datetime(timestamp))
     }
 }
 

@@ -4,6 +4,8 @@ import { Badge } from '@/components/ui/badge'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { DateBlock } from '@/components/DateBlock'
+import { GatheringTimes } from '@/components/GatheringTimes'
+import { dayOf } from '@/lib/dayOrTime'
 import { GatheringResponses } from './GatheringResponses'
 
 type Row = ListedGathering & { otherProjects?: string[] }
@@ -21,7 +23,7 @@ export function GatheringList({ gatherings }: { gatherings: Row[] }) {
             key={gathering.id}
             className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-3 @columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem]"
           >
-            <DateBlock firstDay={gathering.firstDay} lastDay={gathering.lastDay} cancelled={gathering.cancelled} />
+            <DateBlock firstDay={dayOf(gathering.start)} lastDay={dayOf(gathering.end)} cancelled={gathering.cancelled} />
             <div className="min-w-0">
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(gathering.id) }} className="min-w-0 font-medium wrap-anywhere">
@@ -34,6 +36,7 @@ export function GatheringList({ gatherings }: { gatherings: Row[] }) {
                 )}
               </span>
               <p className="font-heading wrap-anywhere text-muted-foreground italic">{joinPlaces(gathering.places, locale)}</p>
+              <GatheringTimes gathering={gathering} className="max-w-reading text-sm text-muted-foreground" />
               {listed.otherProjects && listed.otherProjects.length > 0 && (
                 <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(listed.otherProjects, locale) })}</p>
               )}

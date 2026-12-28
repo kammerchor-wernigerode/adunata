@@ -19,6 +19,7 @@ import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
+import { dayOf } from '@/lib/dayOrTime'
 import type { Translate } from '@/l10n/translate'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
@@ -46,8 +47,8 @@ const rehearsal: Gathering = {
   title: 'Probe',
   places: ['Wernigerode'],
   description: null,
-  firstDay: '2027-03-12',
-  lastDay: '2027-03-14',
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-14' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -58,7 +59,7 @@ const rehearsal: Gathering = {
 const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
 
 function entry(id: number, title: string, firstDay: string, lastDay = firstDay, changes: Partial<Gathering> = {}): ProjectGathering {
-  return { gathering: { ...rehearsal, id, title, firstDay, lastDay, ...changes }, counts, otherProjects: [] }
+  return { gathering: { ...rehearsal, id, title, start: { date: firstDay }, end: { date: lastDay }, ...changes }, counts, otherProjects: [] }
 }
 
 const three = [entry(31, 'Probenwochenende', '2027-03-12', '2027-03-14'), entry(32, 'Generalprobe', '2027-12-16'), entry(33, 'Konzert', '2027-12-17')]
@@ -248,7 +249,7 @@ describe('selection of members for a project', () => {
     await continueToCheck()
     expect(screen.getByText('2 members receive an invitation to Weihnachtsoratorium. The mail names these 3 gatherings.')).toBeTruthy()
     const gatherings = screen.getAllByRole('listitem').filter((item) => /Probenwochenende|Generalprobe|Konzert/.test(item.textContent))
-    expect(gatherings.map((item) => item.textContent)).toEqual(three.map(({ gathering }) => `${gathering.title}${formatSpan(gathering.firstDay, gathering.lastDay, 'en')}`))
+    expect(gatherings.map((item) => item.textContent)).toEqual(three.map(({ gathering }) => `${gathering.title}${formatSpan(dayOf(gathering.start), dayOf(gathering.end), 'en')}`))
     expect(gatherings[2]!.textContent).toBe('KonzertFri, December 17, 2027')
     expect(screen.getByRole('button', { name: 'Send 2 invitations' })).toBeTruthy()
     expect(screen.getByText('Mia Lorenz, Lea Vogel')).toBeTruthy()

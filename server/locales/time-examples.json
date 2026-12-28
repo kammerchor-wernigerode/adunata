@@ -1,0 +1,200 @@
+[
+  {
+    "name": "one day",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-06-19T10:00:00+02:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "end": {
+      "dateTime": "2027-06-19T17:00:00+02:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "en": {
+      "compact": "10:00 to\u00a017:00",
+      "short": "Sat, June\u00a019, 2027,\u00a010:00–\u206017:00",
+      "full": "Saturday, June\u00a019, 2027,\u00a010:00 to\u00a017:00"
+    },
+    "de": {
+      "compact": "10:00 bis\u00a017:00",
+      "short": "Sa., 19.\u00a0Juni 2027,\u00a010:00–\u206017:00",
+      "full": "Samstag, 19.\u00a0Juni 2027,\u00a010:00 bis\u00a017:00"
+    }
+  },
+  {
+    "name": "three days",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-03-12T18:00:00+01:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "end": {
+      "dateTime": "2027-03-14T15:00:00+01:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "en": {
+      "compact": "Fri\u00a018:00 to Sun\u00a015:00",
+      "short": "Fri, March\u00a012,\u00a018:00 – Sun, March\u00a014, 2027,\u00a015:00",
+      "full": "Friday, March\u00a012,\u00a018:00 to Sunday, March\u00a014, 2027,\u00a015:00"
+    },
+    "de": {
+      "compact": "Fr.,\u00a018:00 bis So.,\u00a015:00",
+      "short": "Fr., 12.\u00a0März,\u00a018:00 – So., 14.\u00a0März 2027,\u00a015:00",
+      "full": "Freitag, 12.\u00a0März,\u00a018:00 bis Sonntag, 14.\u00a0März 2027,\u00a015:00"
+    }
+  },
+  {
+    "name": "seven days",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-07-05T18:00:00+02:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "end": {
+      "dateTime": "2027-07-11T14:00:00+02:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "en": {
+      "compact": "Mon\u00a018:00 to Sun\u00a014:00",
+      "short": "Mon, July\u00a05,\u00a018:00 – Sun, July\u00a011, 2027,\u00a014:00",
+      "full": "Monday, July\u00a05,\u00a018:00 to Sunday, July\u00a011, 2027,\u00a014:00"
+    },
+    "de": {
+      "compact": "Mo.,\u00a018:00 bis So.,\u00a014:00",
+      "short": "Mo., 5.\u00a0Juli,\u00a018:00 – So., 11.\u00a0Juli 2027,\u00a014:00",
+      "full": "Montag, 5.\u00a0Juli,\u00a018:00 bis Sonntag, 11.\u00a0Juli 2027,\u00a014:00"
+    }
+  },
+  {
+    "name": "fourteen days in one other zone",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-07-05T18:00:00+03:00",
+      "timeZone": "Europe/Helsinki"
+    },
+    "end": {
+      "dateTime": "2027-07-18T14:00:00+03:00",
+      "timeZone": "Europe/Helsinki"
+    },
+    "en": {
+      "compact": "Mon, July\u00a05,\u00a018:00 to Sun, July\u00a018,\u00a014:00 (both Helsinki time)",
+      "short": "Mon, July\u00a05,\u00a018:00 – Sun, July\u00a018, 2027,\u00a014:00 (both Helsinki time)",
+      "full": "Monday, July\u00a05,\u00a018:00 to Sunday, July\u00a018, 2027,\u00a014:00 (both Helsinki time)"
+    },
+    "de": {
+      "compact": "Mo., 5.\u00a0Juli,\u00a018:00 bis So., 18.\u00a0Juli,\u00a014:00 (beides Ortszeit Helsinki)",
+      "short": "Mo., 5.\u00a0Juli,\u00a018:00 – So., 18.\u00a0Juli 2027,\u00a014:00 (beides Ortszeit Helsinki)",
+      "full": "Montag, 5.\u00a0Juli,\u00a018:00 bis Sonntag, 18.\u00a0Juli 2027,\u00a014:00 (beides Ortszeit Helsinki)"
+    }
+  },
+  {
+    "name": "across two years",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-12-30T18:00:00+01:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "end": {
+      "dateTime": "2028-01-02T12:00:00+01:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "en": {
+      "compact": "Thu\u00a018:00 to Sun\u00a012:00",
+      "short": "Thu, December\u00a030, 2027,\u00a018:00 – Sun, January\u00a02, 2028,\u00a012:00",
+      "full": "Thursday, December\u00a030, 2027,\u00a018:00 to Sunday, January\u00a02, 2028,\u00a012:00"
+    },
+    "de": {
+      "compact": "Do.,\u00a018:00 bis So.,\u00a012:00",
+      "short": "Do., 30.\u00a0Dezember 2027,\u00a018:00 – So., 2.\u00a0Januar 2028,\u00a012:00",
+      "full": "Donnerstag, 30.\u00a0Dezember 2027,\u00a018:00 bis Sonntag, 2.\u00a0Januar 2028,\u00a012:00"
+    }
+  },
+  {
+    "name": "two zones",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-03-12T18:00:00+01:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "end": {
+      "dateTime": "2027-03-14T15:00:00+02:00",
+      "timeZone": "Europe/Helsinki"
+    },
+    "en": {
+      "compact": "Fri\u00a018:00 (Berlin time) to Sun\u00a015:00 (Helsinki time)",
+      "short": "Fri, March\u00a012,\u00a018:00 (Berlin time) – Sun, March\u00a014, 2027,\u00a015:00 (Helsinki time)",
+      "full": "Friday, March\u00a012,\u00a018:00 (Berlin time) to Sunday, March\u00a014, 2027,\u00a015:00 (Helsinki time)"
+    },
+    "de": {
+      "compact": "Fr.,\u00a018:00 (Ortszeit Berlin) bis So.,\u00a015:00 (Ortszeit Helsinki)",
+      "short": "Fr., 12.\u00a0März,\u00a018:00 (Ortszeit Berlin) – So., 14.\u00a0März 2027,\u00a015:00 (Ortszeit Helsinki)",
+      "full": "Freitag, 12.\u00a0März,\u00a018:00 (Ortszeit Berlin) bis Sonntag, 14.\u00a0März 2027,\u00a015:00 (Ortszeit Helsinki)"
+    }
+  },
+  {
+    "name": "one day in two zones",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-06-19T10:00:00+02:00",
+      "timeZone": "Europe/Berlin"
+    },
+    "end": {
+      "dateTime": "2027-06-19T17:00:00+03:00",
+      "timeZone": "Europe/Helsinki"
+    },
+    "en": {
+      "compact": "10:00 (Berlin time) to\u00a017:00 (Helsinki time)",
+      "short": "Sat, June\u00a019, 2027,\u00a010:00 (Berlin time) to\u00a017:00 (Helsinki time)",
+      "full": "Saturday, June\u00a019, 2027,\u00a010:00 (Berlin time) to\u00a017:00 (Helsinki time)"
+    },
+    "de": {
+      "compact": "10:00 (Ortszeit Berlin) bis\u00a017:00 (Ortszeit Helsinki)",
+      "short": "Sa., 19.\u00a0Juni 2027,\u00a010:00 (Ortszeit Berlin) bis\u00a017:00 (Ortszeit Helsinki)",
+      "full": "Samstag, 19.\u00a0Juni 2027,\u00a010:00 (Ortszeit Berlin) bis\u00a017:00 (Ortszeit Helsinki)"
+    }
+  },
+  {
+    "name": "other name with the same clock",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-03-12T18:00:00+01:00",
+      "timeZone": "Europe/Vienna"
+    },
+    "end": {
+      "dateTime": "2027-03-14T15:00:00+01:00",
+      "timeZone": "Europe/Vienna"
+    },
+    "en": {
+      "compact": "Fri\u00a018:00 to Sun\u00a015:00 (both Vienna time)",
+      "short": "Fri, March\u00a012,\u00a018:00 – Sun, March\u00a014, 2027,\u00a015:00 (both Vienna time)",
+      "full": "Friday, March\u00a012,\u00a018:00 to Sunday, March\u00a014, 2027,\u00a015:00 (both Vienna time)"
+    },
+    "de": {
+      "compact": "Fr.,\u00a018:00 bis So.,\u00a015:00 (beides Ortszeit Wien)",
+      "short": "Fr., 12.\u00a0März,\u00a018:00 – So., 14.\u00a0März 2027,\u00a015:00 (beides Ortszeit Wien)",
+      "full": "Freitag, 12.\u00a0März,\u00a018:00 bis Sonntag, 14.\u00a0März 2027,\u00a015:00 (beides Ortszeit Wien)"
+    }
+  },
+  {
+    "name": "cities from name and catalog",
+    "instanceTimeZone": "Europe/Berlin",
+    "start": {
+      "dateTime": "2027-03-12T18:00:00-05:00",
+      "timeZone": "America/New_York"
+    },
+    "end": {
+      "dateTime": "2027-03-14T15:00:00-05:00",
+      "timeZone": "America/North_Dakota/Center"
+    },
+    "en": {
+      "compact": "Fri\u00a018:00 (New York time) to Sun\u00a015:00 (Center, North Dakota time)",
+      "short": "Fri, March\u00a012,\u00a018:00 (New York time) – Sun, March\u00a014, 2027,\u00a015:00 (Center, North Dakota time)",
+      "full": "Friday, March\u00a012,\u00a018:00 (New York time) to Sunday, March\u00a014, 2027,\u00a015:00 (Center, North Dakota time)"
+    },
+    "de": {
+      "compact": "Fr.,\u00a018:00 (Ortszeit New York) bis So.,\u00a015:00 (Ortszeit Center, North Dakota)",
+      "short": "Fr., 12.\u00a0März,\u00a018:00 (Ortszeit New York) – So., 14.\u00a0März 2027,\u00a015:00 (Ortszeit Center, North Dakota)",
+      "full": "Freitag, 12.\u00a0März,\u00a018:00 (Ortszeit New York) bis Sonntag, 14.\u00a0März 2027,\u00a015:00 (Ortszeit Center, North Dakota)"
+    }
+  }
+]

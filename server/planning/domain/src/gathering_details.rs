@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use kernel::ProjectId;
 use time::{Date, Duration};
 
+use crate::gathering_times::{Edge, Times};
 use crate::text::{Refusal, holds_control_character, line_of_text, optional_lines_of_text};
 
 const MAX_TITLE_LENGTH: usize = 200;
@@ -28,6 +29,10 @@ pub enum GatheringRefusal {
     FirstDayInPast,
     LastDayBeforeFirstDay,
     LastDayWithoutFollowingDay,
+    TimeRequired(Edge),
+    UnknownTimeZone(Edge),
+    OffsetMismatch(Edge),
+    NotAfterStart,
     DeadlineShorterThanOneDay,
     DeadlineInPast,
     JoinOfCancelled,
@@ -114,25 +119,30 @@ impl GatheringDescription {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Days {
     first: Date,
     last: Date,
+    times: Option<Times>,
 }
 
 impl Days {
     #[must_use]
-    pub fn restored(first: Date, last: Date) -> Self {
-        Self { first, last }
+    pub fn restored(first: Date, last: Date, times: Option<Times>) -> Self {
+        Self { first, last, times }
     }
 
-    pub fn new(first: Date, last: Date) -> Result<Self, GatheringRefusal> {
+    pub(crate) fn new(
+        first: Date,
+        last: Date,
+        times: Option<Times>,
+    ) -> Result<Self, GatheringRefusal> {
         if last < first {
             Err(GatheringRefusal::LastDayBeforeFirstDay)
         } else if last.next_day().is_none() {
             Err(GatheringRefusal::LastDayWithoutFollowingDay)
         } else {
-            Ok(Self { first, last })
+            Ok(Self { first, last, times })
         }
     }
 
@@ -144,6 +154,11 @@ impl Days {
     #[must_use]
     pub fn last(&self) -> Date {
         self.last
+    }
+
+    #[must_use]
+    pub fn times(&self) -> Option<&Times> {
+        self.times.as_ref()
     }
 
     #[must_use]

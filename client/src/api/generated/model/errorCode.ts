@@ -35,4 +35,8 @@ export const ErrorCode = {
   noOpenGathering: 'noOpenGathering',
   locked: 'locked',
   unconfirmed: 'unconfirmed',
+  timeRequired: 'timeRequired',
+  unknownTimeZone: 'unknownTimeZone',
+  offsetMismatch: 'offsetMismatch',
+  notAfterStart: 'notAfterStart',
 } as const;

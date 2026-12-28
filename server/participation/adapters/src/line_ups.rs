@@ -5,19 +5,16 @@ use axum::response::{IntoResponse, Response};
 use participation_application as application;
 use participation_application::{LineUpRefusal, LinkStatus, MemberId, ProjectId};
 use serde::{Deserialize, Serialize};
-use time::Date;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use web::{ErrorCode, Wired, action, field_error, invalid};
+use web::{DayOrTime, ErrorCode, Wired, action, field_error, invalid};
 
 use crate::representation::{
-    InvitationRequest, InvitationStatus, Invited, MailState, ReminderRequest, ResponseCounts,
+    InvitationRequest, InvitationStatus, Invited, MailState, ReminderRequest, ResponseCounts, edges,
 };
 use crate::wiring::{answered, found};
 use crate::{Organizer, Tables, Wiring};
-
-time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -121,12 +118,10 @@ pub struct ProjectLinkState {
 pub struct MemberGathering {
     pub id: i64,
     pub title: String,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
+    /// The first day, with the start time for a gathering that has times.
+    pub start: DayOrTime,
+    /// The last day itself, with the end time for a gathering that has times.
+    pub end: DayOrTime,
     pub cancelled: bool,
     /// Whether the last day has passed in the time zone of the instance.
     pub ended: bool,
@@ -142,10 +137,11 @@ pub struct MemberGathering {
 impl From<application::MemberGathering> for MemberGathering {
     fn from(own: application::MemberGathering) -> Self {
         let (planned, standing) = (own.gathering, own.standing);
+        let (start, end) = edges(&planned);
         Self {
             id: planned.gathering.id.0,
-            first_day: planned.gathering.first_day,
-            last_day: planned.gathering.last_day,
+            start,
+            end,
             cancelled: planned.gathering.cancelled,
             ended: planned.gathering.has_ended(),
             title: planned.title,
@@ -163,22 +159,21 @@ impl From<application::MemberGathering> for MemberGathering {
 pub struct AskedDecline {
     pub gathering_id: i64,
     pub title: String,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
+    /// The first day, with the start time for a gathering that has times.
+    pub start: DayOrTime,
+    /// The last day itself, with the end time for a gathering that has times.
+    pub end: DayOrTime,
     pub comment: Option<String>,
 }
 
 impl From<application::AskedDecline> for AskedDecline {
     fn from(decline: application::AskedDecline) -> Self {
         let planned = decline.gathering;
+        let (start, end) = edges(&planned);
         Self {
             gathering_id: planned.gathering.id.0,
-            first_day: planned.gathering.first_day,
-            last_day: planned.gathering.last_day,
+            start,
+            end,
             title: planned.title,
             comment: decline.comment,
         }

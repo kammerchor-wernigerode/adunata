@@ -17,6 +17,7 @@ pub enum Strip {
 pub struct GatheringHead<T> {
     pub texts: T,
     pub gathering: PlannedGathering,
+    pub full_date: String,
     pub heading: String,
     pub language: String,
 }
@@ -28,12 +29,6 @@ impl<T: Texts> GatheringHead<T> {
             .place(&self.language, &self.gathering.places, first_day)
     }
 
-    fn full_date(&self) -> String {
-        let days = &self.gathering.gathering;
-        self.texts
-            .full_date(&self.language, days.first_day, days.last_day)
-    }
-
     pub fn text(&self) -> String {
         let projects = self
             .part_of()
@@ -43,7 +38,7 @@ impl<T: Texts> GatheringHead<T> {
             "{}\n{}\n{}\n{projects}\n",
             self.place(),
             self.heading,
-            self.full_date()
+            self.full_date
         )
     }
 
@@ -58,7 +53,7 @@ impl<T: Texts> GatheringHead<T> {
             escape_html(&self.place()),
             heading(&self.heading),
             self.day_strip(strip),
-            muted(&self.full_date(), "6px 0 0")
+            muted(&self.full_date, "6px 0 0")
         )
     }
 

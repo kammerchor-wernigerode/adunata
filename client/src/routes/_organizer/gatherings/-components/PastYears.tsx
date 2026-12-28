@@ -1,6 +1,7 @@
 import type { ListedGathering } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
 import { GatheringList } from '@/participation/GatheringList'
+import { dayOf } from '@/lib/dayOrTime'
 import { useYearChoices } from './pastYearsStorage'
 import { groupByYear } from './projectGroups'
 import { YearBox } from './YearBox'
@@ -19,7 +20,7 @@ export function PastYears({ gatherings, heading, storageKey }: PastYearsProps) {
 
   return (
     <div className="flex flex-col gap-4 edge-to-edge:gap-2">
-      {groupByYear(gatherings, (listed) => listed.gathering.firstDay.slice(0, 4)).map(({ year, items }, index) => (
+      {groupByYear(gatherings, (listed) => dayOf(listed.gathering.start).slice(0, 4)).map(({ year, items }, index) => (
         <YearBox
           key={year}
           year={year}

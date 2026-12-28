@@ -33,8 +33,8 @@ function gathering(id: number, title: string, changes: Partial<MemberGathering> 
   return {
     id,
     title,
-    firstDay: '2027-03-12',
-    lastDay: '2027-03-14',
+    start: { date: '2027-03-12' },
+    end: { date: '2027-03-14' },
     cancelled: false,
     ended: false,
     invitationId: 100 + id,
@@ -58,7 +58,7 @@ const clara: LineUpEntry = {
   gatherings: [
     gathering(5, 'Stimmprobe', { takenOut: true }),
     gathering(6, 'Probe', { status: 'accepted' }),
-    gathering(8, 'Konzert', { firstDay: '2027-04-02', lastDay: '2027-04-02', notified: false }),
+    gathering(8, 'Konzert', { start: { date: '2027-04-02' }, end: { date: '2027-04-02' }, notified: false }),
   ],
 }
 
@@ -298,8 +298,8 @@ const probe: Gathering = {
   title: 'Probe',
   places: ['Wernigerode'],
   description: null,
-  firstDay: '2027-03-12',
-  lastDay: '2027-03-14',
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-14' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -317,8 +317,8 @@ const mia: LineUpEntry = {
   link: { state: 'active', mail: 'sent' },
   remindable: false,
   declines: [
-    { gatheringId: 6, title: 'Probe', firstDay: '2027-03-12', lastDay: '2027-03-14', comment: 'Bin im Urlaub' },
-    { gatheringId: 8, title: 'Konzert', firstDay: '2027-04-02', lastDay: '2027-04-02', comment: null },
+    { gatheringId: 6, title: 'Probe', start: { date: '2027-03-12' }, end: { date: '2027-03-14' }, comment: 'Bin im Urlaub' },
+    { gatheringId: 8, title: 'Konzert', start: { date: '2027-04-02' }, end: { date: '2027-04-02' }, comment: null },
   ],
   gatherings: [],
 }

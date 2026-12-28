@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import { formatSpan } from '@/l10n/dates'
+import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -48,6 +48,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const takenOff = useArrivalNotice('takenOff')
   const gatheringLineUpSaved = useArrivalNotice('gatheringLineUpSaved')
   const savedGathering = useArrivalNotice('savedGathering')
+  const savedSpan = useGatheringSpan(savedGathering)
   const focusAfterCancellation = useFocusAfterSave(!gathering.cancelled)
   const [asking, setAsking] = useState(false)
   const offersCancellation = open || asking
@@ -70,7 +71,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
       </h2>
       {savedGathering && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus className="mb-4">
-          {translate('gathering-saved', { title: savedGathering.title, span: formatSpan(savedGathering.firstDay, savedGathering.lastDay, locale) })}
+          {translate('gathering-saved', { title: savedGathering.title, span: savedSpan })}
         </Alert>
       )}
       {invitedCount !== undefined && (

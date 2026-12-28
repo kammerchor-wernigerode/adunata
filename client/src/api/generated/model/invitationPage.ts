@@ -15,4 +15,6 @@ export interface InvitationPage {
   attendees?: Attendees | null;
   /** Whether the page offers the calendar file of the gathering. */
   calendar: boolean;
+  /** The name of the time zone of the instance in the IANA time zone database. */
+  instanceTimeZone: string;
 }

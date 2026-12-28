@@ -101,15 +101,15 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Weihnachtsoratorium' } }))
   const other = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: `P${'a'.repeat(99)}` } }))
   const gathering = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Probe', places: ['Wernigerode'], firstDay: isoDay(10), lastDay: isoDay(12), projectIds: [project.id] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Probe', places: ['Wernigerode'], start: { date: isoDay(10) }, end: { date: isoDay(12) }, projectIds: [project.id] } }),
   )
   await created(page.request.post(`/api/projects/${project.id}/line-up`, { data: { memberIds: memberIds.slice(0, 59) } }))
   const nobody = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Niemand', places: ['Wernigerode'], firstDay: isoDay(30), lastDay: isoDay(30), projectIds: [other.id] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Niemand', places: ['Wernigerode'], start: { date: isoDay(30) }, end: { date: isoDay(30) }, projectIds: [other.id] } }),
   )
 
   const free = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Frei', places: ['Wernigerode'], firstDay: isoDay(20), lastDay: isoDay(20), projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Frei', places: ['Wernigerode'], start: { date: isoDay(20) }, end: { date: isoDay(20) }, projectIds: [] } }),
   )
   await page.goto(`/gatherings/${free.id}/invite`)
   await page.getByRole('button', { name: /Apply a preselection/ }).click()
@@ -198,7 +198,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
 
   await page.request.post(`/api/projects/${other.id}/line-up`, { data: { memberIds: [memberIds[1]] } })
   const shared = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Beide', places: ['Wernigerode'], firstDay: isoDay(40), lastDay: isoDay(40), projectIds: [project.id, other.id] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Beide', places: ['Wernigerode'], start: { date: isoDay(40) }, end: { date: isoDay(40) }, projectIds: [project.id, other.id] } }),
   )
   await page.goto(`/gatherings/${shared.id}`)
   await expect(page.getByRole('link', { name: `Add member to P${'a'.repeat(99)}` })).toBeVisible()
@@ -252,7 +252,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   }
   const passion = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Passion' } }))
   const voiceTest = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: `S${'t'.repeat(99)}`, places: ['Wernigerode'], firstDay: isoDay(10), lastDay: isoDay(12), projectIds: [passion.id] } }),
+    page.request.post('/api/gatherings', { data: { title: `S${'t'.repeat(99)}`, places: ['Wernigerode'], start: { date: isoDay(10) }, end: { date: isoDay(12) }, projectIds: [passion.id] } }),
   )
   await created(page.request.post(`/api/projects/${passion.id}/line-up`, { data: { memberIds: takenIds } }))
   const lineUp = await created<{ invitationId: number; memberId: number }[]>(page.request.get(`/api/gatherings/${voiceTest.id}/line-up`))
@@ -391,7 +391,7 @@ async function summaryColumns(page: Page, width: number) {
 
 test('overview summary splits its grid into a side column of 12rem to 40 % and a left column of at least its minimum width', async ({ page }) => {
   const gathering = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Spaltenprobe', places: ['Wernigerode'], firstDay: isoDay(15), lastDay: isoDay(16), projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Spaltenprobe', places: ['Wernigerode'], start: { date: isoDay(15) }, end: { date: isoDay(16) }, projectIds: [] } }),
   )
   const member = await created<{ id: number }>(
     page.request.post('/api/members', { data: { firstName: 'Spalte', lastName: 'Probe', mail: 'column-check@example.org', language: 'en' } }),
@@ -427,7 +427,7 @@ test('check before a gathering with an invited member joins a project with a lon
   )
   await created(page.request.post('/api/projects', { data: { name } }))
   const gathering = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Vorher', places: ['Wernigerode'], firstDay: isoDay(50), lastDay: isoDay(50), projectIds: [] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Vorher', places: ['Wernigerode'], start: { date: isoDay(50) }, end: { date: isoDay(50) }, projectIds: [] } }),
   )
   await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
 
@@ -464,7 +464,7 @@ test('controls of the overview take the page colour and those of "Edit line-up" 
   )
   const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Fill check' } }))
   const gathering = await created<{ id: number }>(
-    page.request.post('/api/gatherings', { data: { title: 'Füllprobe', places: ['Wernigerode'], firstDay: isoDay(25), lastDay: isoDay(25), projectIds: [project.id] } }),
+    page.request.post('/api/gatherings', { data: { title: 'Füllprobe', places: ['Wernigerode'], start: { date: isoDay(25) }, end: { date: isoDay(25) }, projectIds: [project.id] } }),
   )
   await created(page.request.post(`/api/projects/${project.id}/line-up`, { data: { memberIds: [member.id] } }))
 

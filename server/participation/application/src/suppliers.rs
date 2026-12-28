@@ -1,7 +1,7 @@
 use participation_domain::{
     Gathering, GatheringId, InvitationId, MailState, MemberId, ProjectId, SecretHash,
 };
-use time::{Date, OffsetDateTime};
+use time::{Date, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset};
 use use_case::Failure;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -70,8 +70,31 @@ pub struct Revision {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ZoneRule {
+    pub began: PrimitiveDateTime,
+    pub offset_before: UtcOffset,
+    pub offset: UtcOffset,
+    pub daylight: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlannedTime {
+    pub time: Time,
+    pub zone: String,
+    pub offset: UtcOffset,
+    pub rules: Vec<ZoneRule>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlannedTimes {
+    pub start: PlannedTime,
+    pub end: PlannedTime,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlannedGathering {
     pub gathering: Gathering,
+    pub times: Option<PlannedTimes>,
     pub title: String,
     pub places: Vec<String>,
     pub description: Option<String>,

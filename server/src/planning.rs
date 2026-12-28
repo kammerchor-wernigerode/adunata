@@ -2,11 +2,12 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use participation_adapters::PlanningEvents;
 use planning_adapters::{OrganizerCheck, Wiring};
-use planning_application::{Clock, OrganizerProof};
-use time::Date;
+use planning_application::{Clock, OrganizerProof, TimeZones, ZoneAtTime};
+use time::{Date, PrimitiveDateTime};
 
 use crate::api::AppState;
 use crate::participation::{Suppliers, SystemInstance};
+use crate::time_zones::BundledTimeZones;
 
 #[derive(Clone, Copy)]
 pub struct Today(Date);
@@ -14,6 +15,12 @@ pub struct Today(Date);
 impl Clock for Today {
     fn today(&self) -> Date {
         self.0
+    }
+}
+
+impl TimeZones for Today {
+    fn at(&self, zone: &str, time: PrimitiveDateTime) -> Option<ZoneAtTime> {
+        BundledTimeZones.at(zone, time)
     }
 }
 
@@ -242,7 +249,7 @@ mod integration {
 
         let named = [later, sooner, GatheringId(999)];
         let found: Vec<(GatheringId, bool)> =
-            gatherings_in(&Tables, &mut *connection, &named, TODAY)
+            gatherings_in(&Tables, &BundledTimeZones, &mut *connection, &named, TODAY)
                 .await
                 .unwrap()
                 .into_iter()

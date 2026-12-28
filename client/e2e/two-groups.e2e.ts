@@ -5,7 +5,7 @@ import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
 
-const days = { firstDay: '2099-03-12', lastDay: '2099-03-14' }
+const days = { start: { date: '2099-03-12' }, end: { date: '2099-03-14' } }
 const inProject = { ...gathering, projectIds: [7], projects: [{ id: 7, name: project.name }] }
 const row = { invitationId: 9, firstName: 'Ada', lastName: 'Member 0', status: 'pending', outsideSpan: false, linkActive: true, notified: true, active: true, mail: 'sent' }
 const entry = {

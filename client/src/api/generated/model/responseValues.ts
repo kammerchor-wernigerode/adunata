@@ -7,7 +7,7 @@ import type { Car } from './car';
 import type { ResponseStatus } from './responseStatus';
 
 /**
- * The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.
+ * The answer to an invitation. Times are wall-clock times at the place of the gathering without an offset, such as 2027-03-14T18:00.
  */
 export interface ResponseValues {
   status: ResponseStatus;

@@ -38,3 +38,4 @@
 |0034|[Mail can expire](../decisions/0034-mail-can-expire.md)|Accepted|
 |0035|[Image tag for each minor version](../decisions/0035-image-tag-for-each-minor-version.md)|Accepted|
 |0036|[Instants as RFC 3339 in the API](../decisions/0036-instants-as-rfc-3339-in-the-api.md)|Accepted|
+|0037|[Planned times carry the name of their time zone](../decisions/0037-planned-times-carry-the-name-of-their-time-zone.md)|Accepted|

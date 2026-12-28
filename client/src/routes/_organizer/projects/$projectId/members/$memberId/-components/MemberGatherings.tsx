@@ -2,13 +2,12 @@ import { Link } from '@tanstack/react-router'
 import type { MemberGathering } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { StatusBadge } from '@/participation/StatusBadge'
-import { formatSpan } from '@/l10n/dates'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { useTranslate } from '@/l10n/translate'
+import { GatheringSpan } from '@/components/GatheringSpan'
 
 /** The section "Gatherings" of the page of one member in a project: per gathering its title as a link to the member's invitation there, its days and the response, or "taken out" without a link. A cancelled gathering shows "Cancelled" in place of the response, and only a gathering that has not ended names a member not notified yet. */
 export function MemberGatherings({ gatherings }: { gatherings: MemberGathering[] }) {
   const translate = useTranslate()
-  const { locale } = useLocale()
   return (
     <Section aria-labelledby="member-gatherings-heading">
       <h2 id="member-gatherings-heading" className="mb-2">
@@ -32,7 +31,7 @@ export function MemberGatherings({ gatherings }: { gatherings: MemberGathering[]
                     {gathering.title}
                   </Link>
                 )}
-                <span className="text-sm text-muted-foreground">{formatSpan(gathering.firstDay, gathering.lastDay, locale)}</span>
+                <GatheringSpan gathering={gathering} className="text-sm text-muted-foreground" />
               </span>
               {gathering.takenOut || gathering.cancelled ? (
                 <span className="text-sm text-muted-foreground">{translate(gathering.takenOut ? 'taken-out-state' : 'gathering-cancelled')}</span>

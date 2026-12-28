@@ -19,11 +19,11 @@ import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { activeMembers, gatheringOptions } from '@/participation/invite/choice'
 import { emptyChoice, useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
+import { GatheringSpan } from '@/components/GatheringSpan'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
-import { formatSpan } from '@/l10n/dates'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
@@ -55,7 +55,6 @@ function flowOf(state: ParsedLocation['state']) {
 function InvitePage() {
   const titleId = useId()
   const translate = useTranslate()
-  const { locale } = useLocale()
   const queryClient = useQueryClient()
   const { projectId } = Route.useParams()
   const id = Number(projectId)
@@ -248,7 +247,7 @@ function InvitePage() {
                 {upcoming.map(({ gathering }) => (
                   <li key={gathering.id} className="py-2 wrap-anywhere">
                     {gathering.title}
-                    <span className="block text-sm text-muted-foreground">{formatSpan(gathering.firstDay, gathering.lastDay, locale)}</span>
+                    <GatheringSpan gathering={gathering} className="block text-sm text-muted-foreground" />
                   </li>
                 ))}
               </ul>

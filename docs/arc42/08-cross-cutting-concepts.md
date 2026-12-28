@@ -239,7 +239,20 @@ A background job is an inbound adapter. A timer calls use cases, such as the del
 
 ## Time
 
-The days of a gathering are dates. Times of arrival and departure are wall-clock times without an offset, such as `2027-03-14T18:00`. The database, the API, the client and mail carry them unchanged, so every view shows the same time. [ADR 0012](../decisions/0012-wall-clock-times-in-the-instance-time-zone.md) records why.
+Adunata knows four kinds of time values. The kind decides how a value is stored, how the API carries it and whether anything converts it.
+
+|Kind|Applies to|Database|API|
+|-|-|-|-|
+|Instant|Something that happened or a technical expiry, such as the last change to a response or the end of a session|`timestamptz`|RFC 3339 string in UTC, such as `2026-12-16T17:04:00Z`|
+|Day|The first and the last day of a gathering, the span of a project|`date`|`2027-03-14`|
+|Wall-clock time|Arrival and departure of a member at the place of the gathering|`timestamp`|`2027-03-14T18:00`|
+|Wall-clock time with a time zone|A planned start or end at a place|Wall-clock time and the IANA name of the time zone|RFC 3339 string with the offset, such as `2027-03-14T18:00:00+01:00`, and the name of the time zone beside it|
+
+Nothing converts a day or a wall-clock time. The database, the API, the client and mail carry them unchanged, so every view shows the same time. [ADR 0012](../decisions/0012-wall-clock-times-in-the-instance-time-zone.md) records why.
+
+A gathering has either only its days or a start and an end with a time and a time zone each. The day of each time is the first or the last day, so a rule that counts in days reads only the days. The offset of a planned time is never stored. It follows from the wall-clock time and the time zone whenever Adunata reads the value, so the time on the wall stays when a country changes its rules. [ADR 0037](../decisions/0037-planned-times-carry-the-name-of-their-time-zone.md) records why.
+
+A port of Planning tells the use cases what they need to know about a time zone. It says whether a name is known, which offset holds at a wall-clock time since when the rule behind that offset holds and when the next one follows. The domain receives these answers as plain values. Planning hands them on to Participation with each gathering, so the answers behind a link, the mails and the calendar file need no port of their own. A time that the clock skips keeps its digits and gets the offset before the change, as RFC 5545 reads it. A time that the clock repeats gets the earlier of its two offsets. The client finds the offset of a time by the same rules with the time zones of the browser. It uses the result only to show an offset and to check the order of start and end before it sends a form. It sends no offset, and the server decides.
 
 A port gives use cases the present, so a test replaces the clock and a rule about time runs without I/O. The required setting `ADNT_LOCALIZATION_TIME_ZONE` names the time zone of the instance. It decides which day the port gives as the present day. Every comparison with the present goes through the port, such as whether a gathering has begun or whether its deadline for responses has passed. The calendars of the client may use the date of the browser to disable days, but only the server decides whether a day lies in the past. The binary embeds the time zone database, so hosts and images need no zone files.
 
@@ -248,6 +261,8 @@ An instant, such as the time of the last change to a response, is `timestamptz` 
 ## Calendar file
 
 A calendar keeps the entry of a gathering across downloads, so the file must name the same entry every time and say when it is newer. [ADR 0025](../decisions/0025-stable-calendar-uids-for-gatherings.md) defines both. The [responses specification](../../openspec/specs/responses/spec.md) defines who gets the file and what it holds.
+
+A gathering without times is an entry for whole days. A gathering with times is an entry whose start and end name their time zones, so a calendar shows both the moment and the place. The file describes each of these time zones by the rules that hold at its times and the rule that follows, without a recurrence rule. The rule that follows is needed, because the calendar of Apple otherwise misses a change of the clocks within the entry. Times in UTC were rejected, because a calendar could then not show the time at the place.
 
 ## Configuration
 
@@ -285,7 +300,7 @@ English is the fallback. When a catalog lacks a text, the English text appears i
 
 The client starts in the language the browser prefers among German and English. In the organizer area the choice stands in the account menu, on every other page in a select in the header. The choice stays on the device. The document language follows the choice, so screen readers pronounce text correctly.
 
-Mail goes out in the language stored for the member who receives it. The default language of the instance applies to the first organizer and to members that `grant-organizer` creates. The client formats dates with the browser's own date formatting. The server spells out date ranges, full dates and weekday names in mail through the catalog, because Fluent in Rust has no date formatting.
+Mail goes out in the language stored for the member who receives it. The default language of the instance applies to the first organizer and to members that `grant-organizer` creates. The client formats dates with the browser's own date formatting. Texts with the start and end time of a gathering are the exception. Client and server build them from the same patterns of the catalog, because the characters of the browser's formatting depend on its version and a page must read like the mail about the same gathering. The file [`server/locales/time-examples.json`](../../server/locales/time-examples.json) holds examples that the tests of both check. The server spells out date ranges, full dates and weekday names in mail through the catalog, because Fluent in Rust has no date formatting.
 
 ## Security headers
 
@@ -322,6 +337,7 @@ The client holds no logic of the domain except the doubled check of input, see [
 |The header shows the name of the ensemble as it was entered. Without one it shows the name of the product in small letters like the wordmark. The icon of the client belongs to the product and stays the same in every instance.|An instance looks like that of its ensemble, and the product stays recognizable where no ensemble is named.|
 |The binary serves the fonts with their licenses.|The Content Security Policy allows no other origin, see [security headers](#security-headers).|
 |Day fields and selects are the native controls of the device when its primary pointer is coarse, and components of the client otherwise. The hook `useCoarsePointer` decides, never the width of the window. The native picker may offer days outside the limits, so each form checks its days on saving.|People on a phone or a tablet know the controls of their device.|
+|A field for a time zone is the same on every pointer, a button that opens a list with a search.|A native select has no search, and the list holds about 400 time zones.|
 |A state such as a chosen option or a status shows through shape or text and never through color alone.|People who do not see the color still read the state.|
 |Every route sets its page title through the main heading. After a route change the focus moves there or to an element that the page marks, such as the mail field of the sign-in page. A marked control names the heading in its description. The page for an unknown address also takes the focus on the first load.|A screen reader announces the new page. An unknown address is mostly the first page that the browser loads, so without that rule nothing would announce it.|
 |The frame of the organizer area starts with a skip link to the main area. It moves the focus by script and leaves address and history alone. Pages in the narrow frame have none, because little stands before their content.|People who use the keyboard pass the navigation with one press. A plain link to a fragment would add a history entry with empty state, and notices and the flow of an invitation depend on that state.|

@@ -40,8 +40,8 @@ const weekend: Gathering = {
   title: 'Rehearsal weekend',
   places: ['Drübeck Abbey'],
   description: null,
-  firstDay: '2027-03-12',
-  lastDay: '2027-03-14',
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-14' },
   cancelled: false,
   deadlinePassed: false,
   begun: false,
@@ -553,7 +553,7 @@ describe('rows of the overview', () => {
   })
 
   it('names the period of a long gathering with its dates', async () => {
-    const summer: Gathering = { ...weekend, firstDay: '2027-07-05', lastDay: '2027-07-18' }
+    const summer: Gathering = { ...weekend, start: { date: '2027-07-05' }, end: { date: '2027-07-18' } }
     const stay: OverviewRow = { ...base, arrival: '2027-07-11T10:00', departure: '2027-07-16T18:00' }
     organizerPage(summer, overviewOf([stay]))
     expect(await screen.findByRole('img', { name: 'Sun, July 11, 10:00 to Fri, July 16, 18:00' })).toBeTruthy()

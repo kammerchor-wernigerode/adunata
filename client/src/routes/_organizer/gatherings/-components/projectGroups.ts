@@ -1,4 +1,5 @@
 import type { GatheringList, ListedGathering, Project } from '@/api/generated/model'
+import { compareStarts } from '@/lib/dayOrTime'
 
 /** A gathering in the group of a project, with the names of its other projects. */
 export type GroupRow = ListedGathering & { otherProjects: string[] }
@@ -26,7 +27,7 @@ export function groupByYear<T>(items: T[], yearOf: (item: T) => string): { year:
 }
 
 function byFirstDay(a: ListedGathering, b: ListedGathering) {
-  return a.gathering.firstDay.localeCompare(b.gathering.firstDay) || a.gathering.id - b.gathering.id
+  return compareStarts(a.gathering, b.gathering) || a.gathering.id - b.gathering.id
 }
 
 function withoutProject(listed: ListedGathering) {
