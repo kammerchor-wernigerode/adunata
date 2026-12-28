@@ -29,7 +29,7 @@ A change of a member that leaves the mail address as it is, or that changes only
 - **THEN** Adunata saves without a dialog, stores `ada@example.org` and the link still works
 
 ### Requirement: Number of links that stop
-The number of links that stop SHALL count each link that went to the old address and works before the change. That is each such link to a gathering, also to one that has ended or is cancelled, each such link to a project that has not ended, each old link to a gathering that opens a project and each sign-in link that is neither used nor expired. A revoked link SHALL not count.
+The number of links that stop SHALL count each link that went to the old address and works before the change. That is each such link to a gathering, also to one that has ended or is cancelled, each such link to a project that has not ended, each old link to a gathering that opens a project and each sign-in link that is neither used nor expired. A revoked link SHALL not count. A sign-in link that the same save already ends, because it deactivates the organizer, SHALL not count either.
 
 #### Scenario: Mixed links
 - **WHEN** a member has a mailed link to an upcoming gathering, one to a gathering that ended last week, a revoked link to a third gathering and a mailed link to a project that has not ended
