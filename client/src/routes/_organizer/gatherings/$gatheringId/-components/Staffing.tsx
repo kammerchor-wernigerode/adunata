@@ -6,13 +6,12 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
+import { columnsWidth } from '@/lib/columnsWidth'
+import { cn } from '@/lib/utils'
 import { inSection, statuses, type Criteria, type SectionFilter } from './rows'
 import { StaffingBoxes } from './StaffingBoxes'
 import { sentenceParts, staffingOf, type Staffing as StaffingCounts } from './staffingCounts'
 import { readStaffingOpen, storeStaffingOpen } from './staffingStorage'
-
-/** The width in rem from which the block stands open in three columns. */
-const wide = 48
 
 /** The number of sections up to which a narrow block opens unfolded without a remembered choice. */
 const unfoldedUpTo = 6
@@ -29,7 +28,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   const translate = useTranslate()
   const [measure, width] = useWidthInRem()
   const [chosen, setChosen] = useState(readStaffingOpen)
-  const isWide = width >= wide
+  const isWide = width >= columnsWidth
   const open = isWide || (chosen ?? sections.length <= unfoldedUpTo)
   const groups: { key: SectionFilter; name: string }[] = [
     ...sections.map((section) => ({ key: `${section.id}` as const, name: section.name })),
@@ -98,7 +97,11 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
           return (
             <li
               key={key}
-              className="flex flex-wrap items-baseline justify-between gap-x-3 @[48rem]/staffing:grid @[48rem]/staffing:grid-cols-[var(--container-staffing-name)_var(--container-presence)_1fr] @[48rem]/staffing:items-center @[48rem]/staffing:gap-4"
+              className={
+                isWide
+                  ? 'grid grid-cols-[var(--container-staffing-name)_var(--container-presence)_1fr] items-center gap-4'
+                  : 'flex flex-wrap items-baseline justify-between gap-x-3'
+              }
             >
               <Button
                 variant="link"
@@ -112,7 +115,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
                 {pressed && <CheckIcon aria-hidden="true" strokeWidth={3} />}
                 {name}
               </Button>
-              <span className="text-right text-sm text-muted-foreground @[48rem]/staffing:text-left">{sentence(key, name, staffing)}</span>
+              <span className={cn('text-sm text-muted-foreground', !isWide && 'text-right')}>{sentence(key, name, staffing)}</span>
               {staffing.total > 0 && <StaffingBoxes staffing={staffing} />}
             </li>
           )
@@ -122,8 +125,8 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   )
 
   return (
-    <Section aria-label={translate('staffing-title')}>
-      <div ref={measure} data-slot="staffing" className="@container/staffing">
+    <Section ref={measure} aria-label={translate('staffing-title')}>
+      <div data-slot="staffing" data-wide={isWide || undefined}>
         <Collapsible open={open} onOpenChange={fold}>
           {heading}
           <CollapsibleContent>{body}</CollapsibleContent>

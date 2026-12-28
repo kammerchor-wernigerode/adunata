@@ -12,11 +12,11 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
+import { ListSection } from '@/components/ListSection'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Paging } from '@/components/Paging'
 import { SearchField } from '@/components/SearchField'
-import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -253,7 +253,7 @@ function MemberListPage() {
         </div>
       )}
       {shown.length > 0 && (
-        <Section padded={false} className="@container/list overflow-hidden">
+        <ListSection className="overflow-hidden">
           <ul className="divide-y divide-border">
             {shown.map((member) => (
               <li
@@ -291,7 +291,7 @@ function MemberListPage() {
               </li>
             ))}
           </ul>
-        </Section>
+        </ListSection>
       )}
       <Paging page={page} pages={pages} onTurn={turn} />
     </>

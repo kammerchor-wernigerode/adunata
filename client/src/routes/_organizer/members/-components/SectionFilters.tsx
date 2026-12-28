@@ -7,11 +7,9 @@ import { chipOnPage, wrappingChip } from '@/components/ui/radio-group-chip'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
+import { columnsWidth } from '@/lib/columnsWidth'
 import { cn } from '@/lib/utils'
 import { countMembers, type SectionFilter } from '@/roster/sectionFilter'
-
-/** The width in rem from which the group of sections stands open with its label beside the chips. */
-const wide = 48
 
 type SectionFiltersProps = {
   members: Member[]
@@ -32,7 +30,7 @@ export function SectionFilters({ members, sections, chosen, onChange }: SectionF
     setChoseBefore(anyChosen)
     if (anyChosen) setExpanded(true)
   }
-  const open = width >= wide
+  const open = width >= columnsWidth
   const count = (section: SectionFilter) => countMembers(members, section)
   const withoutSection = count('none')
 

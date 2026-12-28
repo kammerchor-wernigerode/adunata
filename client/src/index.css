@@ -253,11 +253,9 @@
     border: 1px solid var(--input);
     border-radius: 2px;
   }
-  @container staffing (min-width: 48rem) {
-    [data-slot='staffing-box'] {
-      width: 0.75rem;
-      height: 0.75rem;
-    }
+  [data-slot='staffing'][data-wide] [data-slot='staffing-box'] {
+    width: 0.75rem;
+    height: 0.75rem;
   }
   [data-slot='staffing-box'][data-status='accepted'] {
     background: var(--primary);

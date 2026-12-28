@@ -1,6 +1,6 @@
 import type { Gathering, OverviewRow, Section as EnsembleSection } from '@/api/generated/model'
 import { DayLabels } from '@/components/DayLabels'
-import { Section } from '@/components/Section'
+import { ListSection } from '@/components/ListSection'
 import { InvitationRow, rowColumns, sectionedRowColumns } from './InvitationRow'
 
 function comes(row: OverviewRow): boolean {
@@ -11,7 +11,7 @@ function comes(row: OverviewRow): boolean {
 export function RowList({ gathering, rows, sections }: { gathering: Gathering; rows: OverviewRow[]; sections: EnsembleSection[] }) {
   const sectioned = sections.length > 0
   return (
-    <Section padded={false} className="@container/list">
+    <ListSection>
       <ul className="divide-y divide-border">
         {rows.some(comes) && (
           <li aria-hidden="true" className={`px-4 py-1 ${sectioned ? sectionedRowColumns : rowColumns}`}>
@@ -30,6 +30,6 @@ export function RowList({ gathering, rows, sections }: { gathering: Gathering; r
           />
         ))}
       </ul>
-    </Section>
+    </ListSection>
   )
 }
