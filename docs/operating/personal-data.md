@@ -43,6 +43,7 @@ The settings `organizer-mail`, `organizer-first-name` and `organizer-last-name` 
 |Local storage|The chosen language and, for organizers, view preferences such as the order of the gatherings and which groups are open|
 |Session storage|For organizers, a marker for each set of invitations to a project that they already sent and, for each selection of members to invite, the identifiers of the ticked members, the text of the search, which can be a name, and the view|
 |State of the entries in the browser history|For organizers, the same data of a selection of members to invite, as a step of the invitation started with it. When the browser refuses to write to the session storage, later changes go here too.|
+|History of visited pages|For organizers, titles and addresses of pages. The title of the page of a member, of an invitation and of a member in a project holds the name, and the address holds an identifier.|
 
 ### Network addresses
 
@@ -66,6 +67,7 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
 |Local storage of the browser|Until the person clears it|
 |Session storage of the browser and state of the entries in its history|Until the tab closes. A browser that restores closed tabs or its last session can bring both back.|
+|History of visited pages in the browser|Until the person clears it or the browser removes it|
 
 A change of the mail address of a member ends the links to gatherings and projects that went to the old address and every unused sign-in link. A link to a gathering or a project whose own mail still waits stays, because that mail goes to the new address. There is one exception for a project. If an old link to one of its gatherings ends and the organizer chooses to send new links, a new mail of the project replaces the waiting one and its link, as long as Adunata can still send such a mail. An unused sign-in link ends even if its mail still waits. The sessions of an organizer stay.
 
@@ -139,7 +141,7 @@ The file leaves out this data:
 The export does not reach these places, so check them yourself:
 
 - the settings in the table [`bootstrap`](configuration.md#settings) and the settings [`contact.mail`](configuration.md#settings) and [`mail.sender`](configuration.md#settings), which can name the person
-- the [browsers](#browser) of the organizers, which can keep the name as a search text and the identifier of the person in a selection of members to invite, and the browser of the person, who can look there
+- the [browsers](#browser) of the organizers, which can keep the name as a search text, the identifier of the person in a selection of members to invite and both in the titles and addresses of visited pages, and the browser of the person, who can look there
 - the [logs](#logs) of the reverse proxy, the mail server and the host
 - [backups](backup.md) of the database
 - files that organizers downloaded and mail that was already delivered
@@ -165,6 +167,7 @@ This data stays after a deletion, so check each place yourself:
 
 - free text that names the person in gatherings, projects, sections and comments of other members
 - CSV files and exported JSON files that organizers downloaded
+- the [browsers](#browser) of the organizers, which can keep the name in the titles of visited pages
 - mail that was already delivered
 - [backups](backup.md) of the database, which bring the member back when you restore one
 - the [old database](backup.md#5-finish-the-restore) that a restore keeps under another name until you delete it
