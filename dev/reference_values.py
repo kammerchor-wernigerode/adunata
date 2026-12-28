@@ -285,7 +285,7 @@ def removed_lines(repository, parent, commit):
 
 
 def authors_of_lines(repository, commit, path):
-    blame = git("blame", "--porcelain", commit, "--", path, cwd=repository)
+    blame = git("blame", "--porcelain", "--no-textconv", commit, "--", path, cwd=repository)
     return {int(line): author for author, line in re.findall(r"^([0-9a-f]{40}) \d+ (\d+)", blame, re.M)}
 
 

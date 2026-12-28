@@ -10,7 +10,7 @@ python3 dev/reference_values.py table 2026-11-17 2026-12-28 --jobs <main checkou
 
 The command prints one Markdown table. Both days belong to the period and are days in UTC. Without `--jobs` it reads the folder that `FACTORY_JOBS` names, or `factory/jobs` of its own checkout. It needs Python 3.11 or newer, the [GitHub CLI](https://cli.github.com) `gh`, signed in, and the commits of `main` up to the end of the period, so run `git fetch` first. It stores nothing. The job folders and GitHub keep the data, so it computes an earlier period again.
 
-The columns `Low`, `Medium` and `High` split the factory by the risk that the intake gave. `By hand` leaves out the pull requests of bots such as Dependabot. `All` holds them too. For the runs it holds every run of the period, also those on `main`, those started by hand and those of pull requests that are open or closed without a merge.
+The columns `Low`, `Medium` and `High` split the factory by the risk that the intake gave. A pull request from a `factory/` branch without a job folder has no known risk, so it counts only under `Factory` and `All`. `By hand` leaves out the pull requests of bots such as Dependabot. `All` holds them too. For the runs it holds every run of the period, also those on `main`, those started by hand and those of pull requests that are open or closed without a merge.
 
 |Value|Method|
 |-|-|
