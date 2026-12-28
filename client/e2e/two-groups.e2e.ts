@@ -329,12 +329,12 @@ async function fillData(page: Page): Promise<void> {
   }
 }
 
-async function acceptGatherings(page: Page): Promise<unknown[]> {
+async function acceptGatherings(page: Page, title = 'Concert'): Promise<unknown[]> {
   const bodies: unknown[] = []
   await page.route('**/api/gatherings', (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     bodies.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: { ...inProject, title: 'Concert' } })
+    return route.fulfill({ status: 201, json: { ...inProject, title } })
   })
   return bodies
 }
@@ -359,6 +359,18 @@ test('notice after "Save & add another" stands above the projects', async ({ pag
       expect(field.bottom).toBeLessThanOrEqual(title.top)
     }
   }
+})
+
+test('long word in the title of the saved gathering stays inside the notice at the right', async ({ page }) => {
+  const title = 'Jahreshauptversammlungsprobenwochenende'
+  await acceptGatherings(page, title)
+  await show(page, form, 1184)
+  await fillData(page)
+  await page.getByRole('button', { name: 'Save & add another' }).click()
+  const notice = groupOf(page, 'right').getByRole('status').locator('[data-slot=alert]')
+  const link = await boxOf(notice.getByRole('link', { name: title }))
+  expect(link.right).toBeLessThanOrEqual((await boxOf(notice)).right)
+  expect(await scrollsOnlyVertically(page)).toBe(true)
 })
 
 test('message of a failed save stands at the left below the buttons', async ({ page }) => {

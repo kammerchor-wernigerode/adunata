@@ -31,7 +31,7 @@ export function TwoGroups({ pair, left, right, rightFirst = false }: Props) {
     </div>
   )
   const rightGroup = (
-    <div key="right" data-group="right" data-pair={pair} className="col-start-2 row-start-1 min-w-0 flex-col">
+    <div key="right" data-group="right" data-pair={pair} className="col-start-2 row-start-1 min-w-0 flex-col wrap-anywhere">
       {right}
     </div>
   )
