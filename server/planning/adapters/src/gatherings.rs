@@ -46,7 +46,7 @@ pub struct Gathering {
     pub last_day: Date,
     /// Days before the first day at which responses close, or null without a deadline.
     pub response_deadline_days: Option<i32>,
-    /// The first day minus the deadline minus one day, or null without a deadline.
+    /// The first day minus the deadline, or null without a deadline.
     #[serde(with = "iso_date::option")]
     #[schema(value_type = Option<String>, format = Date)]
     pub last_day_to_answer: Option<Date>,

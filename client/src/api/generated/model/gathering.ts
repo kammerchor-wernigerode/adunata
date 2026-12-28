@@ -22,7 +22,7 @@ export interface Gathering {
      */
   responseDeadlineDays?: number | null;
   /**
-     * The first day minus the deadline minus one day, or null without a deadline.
+     * The first day minus the deadline, or null without a deadline.
      * @nullable
      */
   lastDayToAnswer?: string | null;

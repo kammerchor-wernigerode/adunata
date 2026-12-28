@@ -504,7 +504,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
               labelId={`${id}-${name}-day-label`}
               value={chosenFirstDay && chosenDeadline ? lastDayToAnswer(chosenFirstDay, chosenDeadline) : ''}
               onChange={(chosen) => {
-                setDeadlineAmount(String(differenceInCalendarDays(parseISO(chosenFirstDay), parseISO(chosen)) - 1))
+                setDeadlineAmount(String(differenceInCalendarDays(parseISO(chosenFirstDay), parseISO(chosen))))
                 setDeadlineUnit('days')
               }}
               firstDay={today}

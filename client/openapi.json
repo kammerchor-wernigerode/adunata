@@ -2472,7 +2472,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The first day minus the deadline minus one day, or null without a deadline."
+            "description": "The first day minus the deadline, or null without a deadline."
           },
           "deadlinePassed": {
             "type": "boolean",
