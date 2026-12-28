@@ -24,6 +24,7 @@ const MAIL_CONFINE: &str = "ADNT_MAIL_CONFINE";
 const MAIL_CONFINE_TO: &str = "ADNT_MAIL_CONFINE_TO";
 const ENSEMBLE_NAME: &str = "ADNT_ENSEMBLE_NAME";
 const DATABASE_URL: &str = "database.url";
+const TIME_ZONE: &str = "localization.time-zone";
 const PREFIX: &str = "ADNT_";
 pub const CONFIG_FILE: &str = "ADNT_CONFIG_FILE";
 const PASSWORD_SET: &str = "set";
@@ -146,10 +147,10 @@ impl GivenSettings {
                 .zip(ORIGINS_OF_THE_OPERATOR)
                 .find_map(|(source, origin)| Some((value_in(source, &variable)?, origin)));
             if let Some((value, origin)) = first {
-                let value = if key == DATABASE_URL {
-                    without_password(&value)
-                } else {
-                    value
+                let value = match key.as_str() {
+                    DATABASE_URL => without_password(&value),
+                    TIME_ZONE => name_in_the_database(value),
+                    _ => value,
                 };
                 let value = Some(value);
                 given.insert(key, Applying { value, origin });
@@ -494,7 +495,16 @@ pub struct InstanceTimeZone {
 
 impl InstanceTimeZone {
     pub fn parse(name: &str) -> Option<Self> {
-        jiff::tz::TimeZone::get(name).ok().map(|zone| Self { zone })
+        jiff::tz::TimeZone::get(name)
+            .ok()
+            .filter(|zone| !zone.is_unknown())
+            .map(|zone| Self { zone })
+    }
+
+    pub fn name(&self) -> &str {
+        self.zone
+            .iana_name()
+            .expect("a zone found by its name has one")
     }
 
     pub fn today(&self) -> Date {
@@ -1196,6 +1206,10 @@ fn load_mail_confinement(problems: &mut Vec<Problem>, variable: Source) -> MailC
         present_settings,
         redirect,
     }
+}
+
+fn name_in_the_database(time_zone: String) -> String {
+    InstanceTimeZone::parse(&time_zone).map_or(time_zone, |zone| zone.name().to_owned())
 }
 
 fn load_time_zone(problems: &mut Vec<Problem>, variable: Source) -> Option<InstanceTimeZone> {
@@ -2130,6 +2144,25 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn a_name_that_stands_for_no_time_zone_is_refused() {
+        assert!(InstanceTimeZone::parse("Etc/Unknown").is_none());
+    }
+
+    #[test]
+    fn the_time_zone_is_shown_as_the_database_spells_it() {
+        for (given, shown) in [
+            ("europe/berlin", "Europe/Berlin"),
+            ("Europe/Wernigerode", "Europe/Wernigerode"),
+        ] {
+            let settings = GivenSettings::from_sources(&[&|name| {
+                (name == "ADNT_LOCALIZATION_TIME_ZONE").then(|| given.to_owned())
+            }]);
+            let applying = settings.applying(TIME_ZONE, &StoredSettings::new(vec![]));
+            assert_eq!(applying.value.as_deref(), Some(shown));
+        }
     }
 
     #[test]
