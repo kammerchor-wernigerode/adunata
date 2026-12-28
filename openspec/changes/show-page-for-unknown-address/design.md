@@ -36,7 +36,7 @@ Rejected: keeping `fuzzy` and handling the surrounding frame in `NotFound`. The 
 
 ### Content of the page
 
-`NotFound` uses `PageTitle`, `Section` and `NarrowColumn` as `RouteError` does. In the frame of the organizer area the heading stands above a section in the narrow column, in the narrow frame inside the section. The text stands 0.5rem below the heading inside a section and at the top of the section otherwise. The link follows 1rem below the text as a normal text link of the router. The kind of the frame also decides the link, so frame and link never disagree. When the session does not load, `useOrganizer` returns `null`, and the page is the one without a session.
+`NotFound` uses `PageTitle`, `Section` and `NarrowColumn` as `RouteError` does. In the frame of the organizer area the heading stands above a section in the narrow column, in the narrow frame inside the section. The text stands 0.5rem below the heading inside a section and at the top of the section otherwise. The link follows 1rem below the text as a normal text link of the router. The kind of the frame also decides the link, so frame and link never disagree. The link matches only its exact address. Otherwise the link of the router would mark itself with `aria-current` on `/gatherings/5/no-such-page` and `/sign-in/no-such-page`, although it leads elsewhere. When the session does not load, `useOrganizer` returns `null`, and the page is the one without a session.
 
 |Key|English|German|
 |-|-|-|
