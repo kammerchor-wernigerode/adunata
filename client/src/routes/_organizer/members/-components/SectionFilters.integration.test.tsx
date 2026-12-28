@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { EnglishLocalization } from '@/l10n/testing'
+import { TestLocalization } from '@/l10n/testing'
 import { measuredWidth } from '@/testing/wideContainers'
 import { SectionFilters } from './SectionFilters'
 
@@ -25,9 +25,9 @@ describe('section filters', () => {
       },
     )
     render(
-      <EnglishLocalization>
+      <TestLocalization>
         <SectionFilters members={[]} sections={[{ id: 1, name: 'Alto' }]} chosen={[]} onChange={() => {}} />
-      </EnglishLocalization>,
+      </TestLocalization>,
     )
     expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull()
     expect(screen.getByRole('toolbar', { name: 'Sections' })).toBeTruthy()
@@ -37,9 +37,9 @@ describe('section filters', () => {
     document.documentElement.style.fontSize = '16px'
     measuredWidth(() => 390)
     render(
-      <EnglishLocalization>
+      <TestLocalization>
         <SectionFilters members={[]} sections={[{ id: 1, name: 'Alto' }]} chosen={[]} onChange={() => {}} />
-      </EnglishLocalization>,
+      </TestLocalization>,
     )
     expect(screen.getByRole('button', { name: /^More filters/ }).classList).toContain('disabled:bg-background')
   })

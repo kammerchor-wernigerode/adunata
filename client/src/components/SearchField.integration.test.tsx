@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { EnglishLocalization } from '@/l10n/testing'
+import { TestLocalization } from '@/l10n/testing'
 import { SearchField } from './SearchField'
 
 afterEach(() => {
@@ -12,9 +12,9 @@ afterEach(() => {
 function renderOn(platform: string) {
   vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
   return render(
-    <EnglishLocalization>
+    <TestLocalization>
       <SearchField label="Search name" value="" onChange={() => {}} />
-    </EnglishLocalization>,
+    </TestLocalization>,
   )
 }
 
@@ -45,9 +45,9 @@ describe('search field', () => {
 
   it('shows a placeholder apart from its accessible name', () => {
     render(
-      <EnglishLocalization>
+      <TestLocalization>
         <SearchField label="Search members by name" placeholder="Search name" value="" onChange={() => {}} />
-      </EnglishLocalization>,
+      </TestLocalization>,
     )
     const field = screen.getByRole('searchbox', { name: 'Search members by name' })
     expect(field.getAttribute('placeholder')).toBe('Search name')

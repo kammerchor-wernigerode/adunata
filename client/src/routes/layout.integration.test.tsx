@@ -12,7 +12,7 @@ import axe from 'axe-core'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
-import { EnglishLocalization } from '@/l10n/testing'
+import { TestLocalization } from '@/l10n/testing'
 import { PageTitle } from '@/components/PageTitle'
 import { PageFrame } from '@/app/PageFrame'
 import { RootLayout } from '@/app/RootLayout'
@@ -45,9 +45,9 @@ function renderLayout(pathname = '/') {
   const router = createRouter({ routeTree: root.addChildren([first, second]), history })
   const rendered = render(
     <QueryClientProvider client={new QueryClient()}>
-      <EnglishLocalization>
+      <TestLocalization>
         <RouterProvider router={router} />
-      </EnglishLocalization>
+      </TestLocalization>
     </QueryClientProvider>,
   )
   return { ...rendered, history }
