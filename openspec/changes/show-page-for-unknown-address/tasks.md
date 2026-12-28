@@ -17,4 +17,5 @@
 
 - [x] 4.1 Add an end-to-end test that runs axe on `/no/such/page` and checks that it scrolls only vertically, with and without a session, at 390 px and 1280 px, in light and dark
 - [x] 4.2 Look at the page in the same eight states and compare it with the specs of this change
-- [x] 4.3 Name in the build report, for the pull request, that nobody tested with a screen reader, a real device, Firefox or Safari
+- [x] 4.3 Add an end-to-end test that the skip link works on `/no/such/page` and `/gatherings/5/no-such-page` with a session at 390 px and 1280 px
+- [x] 4.4 Name in the build report, for the pull request, that nobody tested with a screen reader, a real device, Firefox or Safari

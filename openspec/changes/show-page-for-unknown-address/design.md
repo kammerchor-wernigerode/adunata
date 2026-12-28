@@ -18,7 +18,7 @@ The changes `give-organizer-area-one-frame`, `move-navigation-into-sidebar` and 
 
 - An address that a page has but whose record does not exist, such as `/gatherings/999` or `/gatherings/abc`. The page of that address decides, as today.
 - The status of the HTTP answer. The server serves the client for every address, as today.
-- The skip link (#599).
+- Any change to the skip link. The frame of the organizer area brings it along, so the page has it with a session and needs no code of its own.
 
 ## Decisions
 
@@ -48,7 +48,7 @@ The link to the gatherings uses the existing text `nav-to-gatherings`.
 
 ### Focus on every opening
 
-Most people reach an unknown address through the address bar or a broken link, so it is the first page that the browser loads. The issue asks for the focus on the heading after the page opens and names no exception. `NotFound` therefore calls `focusArrival` when its frame appears, which is after the session is known, and again if a later answer for the session changes the frame, because the heading is then a new element. `RootLayout` keeps its rule for all other pages and still moves the focus between two unknown addresses.
+Most people reach an unknown address through the address bar or a broken link, so it is the first page that the browser loads. The issue asks for the focus on the heading after the page opens and names no exception. `NotFound` therefore calls `focusArrival` when its frame appears, which is after the session is known, and again if a later answer for the session changes the frame, because the heading is then a new element. `RootLayout` keeps its rule for all other pages and still moves the focus between two unknown addresses. The heading stands behind the skip link and the navigation, so the first Tab reaches the link of the page. Shift+Tab leads back to the navigation and the skip link.
 
 Rejected: letting `RootLayout` focus the first page too. That would change every page.
 
@@ -70,4 +70,5 @@ Section 5 already names the page as part of `app`.
 
 - [The browser may draw the focus outline around the heading on the first load] → It looks the same as after a change of the page with the keyboard. "Focus indicator" stays as it is.
 - [The frame of the organizer area mounts anew when an organizer goes from a page to an unknown address] → No link of the client leads there, and the frame has the same place and size.
+- [The frame mounts anew on the way out too, so the dialog "Menu" goes without sliding out when the chosen page shows before the animation ends] → Accepted. The focus still goes to the main heading of the chosen page, and the page scrolls again. One frame for both would have to stand above the routes, which is more than a short animation is worth. The spec names the exception.
 - [Screen readers, real devices, Firefox and Safari stay unchecked] → The pull request names them as open.

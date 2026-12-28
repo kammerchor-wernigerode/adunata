@@ -87,3 +87,10 @@ Once the page for an unknown address has opened, the focus SHALL stand on its ma
 #### Scenario: Change of the page
 - **WHEN** an organizer goes from the list of members to `/no/such/page` through the history of the browser
 - **THEN** the main heading "This page does not exist" has the focus
+
+### Requirement: Menu on the page for an unknown address
+A destination chosen in the dialog "Menu", in German "Menü", on the page for an unknown address SHALL close the dialog and move the focus to the main heading of the chosen page. The dialog MAY go without sliding out there.
+
+#### Scenario: Choice with motion
+- **WHEN** motion is on and an organizer chooses "Members", in German "Mitglieder", in the dialog "Menu" on `/no/such/page` at 390 px
+- **THEN** the dialog is gone once the list of members shows, or after it has slid out, and the main heading "Members" has the focus
