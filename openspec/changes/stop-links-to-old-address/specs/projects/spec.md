@@ -25,14 +25,14 @@ When a gathering joins a project while the mail address of a member changes and 
 - **THEN** the change fails as an unexpected error and her address stays, and a second save stops her old link to "Adventssingen"
 
 ### Requirement: Link to a project that did not go to the old address
-A change of the mail address SHALL keep a link to a project whose mail still waits, because that mail goes to the new address. It SHALL not count as a link that stops and SHALL cause no new mail. Old links to gatherings SHALL stop also then, and a new link for them SHALL replace the waiting mail and its link. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide.
+A change of the mail address SHALL keep a link to a project whose mail still waits, because that mail goes to the new address, unless a new link to the project replaces it. The kept link SHALL not count as a link that stops and SHALL by itself cause no new mail. Old links to gatherings SHALL stop also then. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide.
 
 #### Scenario: Mail of the project waits
 - **WHEN** the first mail of a project to Mia still waits in the outbox and an organizer changes her address
 - **THEN** the outbox holds that one mail with the new address and its link opens the project
 
 ### Requirement: New link to a project after a change of the mail address
-When the organizer chose to send new links, Adunata SHALL send for each project with a link that stopped the mail with a new link that it can send today. An active asked member SHALL get the mail of "Invite again" and a member of the line-up who is a recipient of the reminder of the project SHALL get that reminder. Where neither can go out, no mail SHALL go out and the link SHALL stop all the same.
+When the organizer chose to send new links, Adunata SHALL send for each project with a link that stopped the mail with a new link that it can send today. An active asked member SHALL get the mail of "Invite again" and a member of the line-up who is a recipient of the reminder of the project SHALL get that reminder. The new mail SHALL replace a waiting mail of the project and its link. Where neither can go out, no mail SHALL go out and the link SHALL stop all the same.
 
 #### Scenario: Asked member
 - **WHEN** Mia is asked for a project with a gathering that takes responses and an organizer changes her address and chooses "Save and send new links"
