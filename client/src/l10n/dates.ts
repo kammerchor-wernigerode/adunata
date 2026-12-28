@@ -23,6 +23,10 @@ export function formatWallClock(value: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(wallClock(value))
 }
 
+export function formatDateTime(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }).format(wallClock(value))
+}
+
 /** The number of days of a gathering from its first to its last day, both included. */
 export function dayCount(firstDay: string, lastDay: string): number {
   return differenceInCalendarDays(parseISO(lastDay), parseISO(firstDay)) + 1
