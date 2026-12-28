@@ -1,0 +1,13 @@
+# Tasks
+
+All paths are below `client/src/routes/_organizer/gatherings/$gatheringId/`. The tests go into the block "download the overview" of `overview.integration.test.tsx` and use its helpers.
+
+## 1. State per gathering
+
+- [ ] 1.1 Add tests that open two gatherings, so that the data of both is in the cache, and then go from the first to the second through the history of the router. Cover the four scenarios of "State of the overview download per gathering": an earlier failure shows no alert on the second gathering, a press there during a held download of the first sends a request for the second and saves its file, and a late failure and a late success of the first show no alert on the second, while the late success still saves the file of the first. Verify that the tests of the earlier failure and of the press fail on an assertion before task 1.2
+- [ ] 1.2 Give `DownloadOverview` in `-components/Overview.tsx` the id of the gathering as key, as design.md describes. Verify that the tests of 1.1 and the existing tests of the file pass
+
+## 2. Time limit
+
+- [ ] 2.1 Add tests that replace `AbortSignal.timeout` with a spy whose signal the test aborts, as design.md describes. Cover the three scenarios of "Time limit of the overview download": no answer, a body that stalls after its first bytes, and a next press that sends a second request and saves the file. Check that the limit is 30,000 ms, that nothing is saved at the limit and that search and rows stay. Verify that the tests fail on an assertion before task 2.2 and that none of them waits for the real limit
+- [ ] 2.2 Pass the signal with the limit to the `fetch` in `-components/DownloadOverview.tsx`, with the limit in a named constant. Verify that the tests of 2.1 and the existing tests of the file pass, including the one that sends one request for two presses
