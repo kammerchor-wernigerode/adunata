@@ -36,6 +36,7 @@ mod sign_in_mails;
 #[cfg(test)]
 mod test_logs;
 mod time_zones;
+mod unreadable_requests;
 
 use std::net::SocketAddr;
 use std::time::Duration;

@@ -27,7 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { gone } from '@/testing/answers'
+import { gone, refusal } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
@@ -69,8 +69,8 @@ function signedIn(initial: ListedProject[] = [oratorio]) {
     }),
     http.post('*/api/projects', async ({ request }) => {
       const { name, description } = (await request.json()) as { name: string; description: string }
-      const refusal = taken(name)
-      if (refusal) return refusal
+      const refused = taken(name)
+      if (refused) return refused
       const created = { ...unspanned, id: 99, name: name.trim(), description: description.trim() || null }
       projects = [...projects, created]
       requests.push('create')
@@ -78,8 +78,8 @@ function signedIn(initial: ListedProject[] = [oratorio]) {
     }),
     http.put('*/api/projects/:id', async ({ params, request }) => {
       const { name, description } = (await request.json()) as { name: string; description: string }
-      const refusal = taken(name, Number(params.id))
-      if (refusal) return refusal
+      const refused = taken(name, Number(params.id))
+      if (refused) return refused
       const changed = { ...unspanned, id: Number(params.id), name: name.trim(), description: description.trim() || null }
       projects = projects.map((project) => (project.id === changed.id ? changed : project))
       requests.push('change')
@@ -358,6 +358,30 @@ describe('form of a project', () => {
     expect(deutsch('error-project-description-too-long', { count: '2010' })).toBe('Die Beschreibung hat 2010 Zeichen. Erlaubt sind höchstens 2000.')
   })
 
+  it('counts the characters again when the organizer deletes one', async () => {
+    signedIn()
+    renderApp('/projects/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
+    await userEvent.click(screen.getByLabelText('Description (optional)'))
+    await userEvent.paste('x'.repeat(2010))
+    await save()
+    await screen.findByText('The description has 2010 characters. At most 2,000 are allowed.')
+    await userEvent.type(screen.getByLabelText('Description (optional)'), '{Backspace}')
+    expect(await screen.findByText('The description has 2009 characters. At most 2,000 are allowed.')).toBeTruthy()
+  })
+
+  it('names the taken name in the language chosen afterwards', async () => {
+    signedIn()
+    server.use(http.post('*/api/projects', () => refusal('name', 'taken', 'Passion')))
+    const { switchTo } = renderApp('/projects/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'passion')
+    await save()
+    await screen.findByText('A project named Passion already exists. Choose another name.')
+    switchTo('de')
+    expect(screen.getByText(deutsch('error-project-taken', { conflict: 'Passion' }))).toBeTruthy()
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('passion')
+  })
+
   it('shows the new name on the overview of a gathering right after a rename', async () => {
     const requests = signedIn()
     server.use(
@@ -386,19 +410,19 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
     await userEvent.type(screen.getByLabelText('Description (optional)'), 'Johannes')
     await save()
-    const alert = await screen.findByText('Something went wrong. Try again.')
+    const alert = await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Passion')
     expect(screen.getByLabelText<HTMLTextAreaElement>('Description (optional)').value).toBe('Johannes')
   })
 
-  it('names an unexpected failure when a refusal names no field of the form', async () => {
+  it('names the reason when a refusal names no field of the form', async () => {
     signedIn()
     server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'body', code: 'invalid' }] }, { status: 422 })))
     renderApp('/projects/new')
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
     await save()
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('This value is not valid.')).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Passion')
   })
 
@@ -409,19 +433,19 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Sommer')
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(button)
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(button.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
 
   it('returns the focus to "Save" when a refusal names no field of the form', async () => {
     signedIn()
-    server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'body', code: 'invalid' }] }, { status: 422 })))
+    server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [] }, { status: 422 })))
     renderApp('/projects/new')
     await userEvent.type(await screen.findByLabelText('Name'), 'Sommer')
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(button)
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not accept this. Note your entries and reload the page, because it then loses them.')).toBeTruthy()
     await waitFor(() => expect(button.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
@@ -600,7 +624,7 @@ describe('deletion of a project', () => {
     expect(router.state.location.pathname).toBe('/gatherings')
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(requested).toEqual([])
-    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('opens the gathering list when "Back" reaches the page of the deleted project', async () => {
@@ -621,7 +645,7 @@ describe('deletion of a project', () => {
     expect(router.state.location.pathname).toBe('/gatherings')
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
-    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 })
 
@@ -1028,7 +1052,7 @@ describe('line-up of a project', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     await userEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
     cleanup()
     renderApp('/projects/8')
     const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
@@ -1764,11 +1788,11 @@ function askedTrigger(count: number) {
 
 async function oneAlertInLineUp(queryClient: QueryClient, keys: string[]) {
   await waitFor(() => expect(keys.filter((key) => hasFailed(queryClient.getQueryState([key]) ?? { status: 'pending', data: undefined }))).toEqual(keys))
-  await waitFor(() => expect(screen.getAllByText('Something went wrong. Try again.')).toHaveLength(1))
-  expect(screen.getByText('Something went wrong. Try again.').closest('section')?.getAttribute('aria-labelledby')).toBe('line-up-heading')
+  await waitFor(() => expect(screen.getAllByText('Adunata did not answer. Try again in a moment.')).toHaveLength(1))
+  expect(screen.getByText('Adunata did not answer. Try again in a moment.').closest('section')?.getAttribute('aria-labelledby')).toBe('line-up-heading')
   expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
   expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
-  return screen.getByText('Something went wrong. Try again.')
+  return screen.getByText('Adunata did not answer. Try again in a moment.')
 }
 
 describe('section "Asked" of a project', () => {
@@ -1877,7 +1901,7 @@ describe('section "Asked" of a project', () => {
     renderApp('/projects/7')
     const heading = await screen.findByRole('heading', { level: 2, name: 'Asked' })
     const section = heading.closest('section')!
-    expect(heading.compareDocumentPosition(within(section).getByText('Something went wrong. Try again.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.compareDocumentPosition(within(section).getByText('Adunata did not answer. Try again in a moment.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     failing = false
     await userEvent.click(within(section).getByRole('button', { name: 'Try again' }))
     expect(await askedTrigger(1)).toBeTruthy()
@@ -1925,7 +1949,7 @@ describe('section "Asked" of a project', () => {
     await waitFor(() => expect(queryClient.getQueryState(['/api/projects/7/line-up'])?.status).toBe('success'))
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
     release()
     expect(await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/sections'])).toBeTruthy()
   })
@@ -1943,8 +1967,8 @@ describe('section "Asked" of a project', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(async () => expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('true'))
     const section = screen.getByRole('heading', { level: 2, name: 'Line-up (0)' }).closest('section')
-    expect(section && within(section).queryByText('Something went wrong. Try again.')).toBeNull()
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(section && within(section).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('keeps the asked members folded while a cached empty line-up loads again with a member', async () => {

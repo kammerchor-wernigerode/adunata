@@ -227,14 +227,22 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      - name: Install Chromium with its system dependencies
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Chromium
+        run: pnpm exec playwright install chromium
       - name: Save browser of Playwright on main
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.event_name == 'push' && steps.playwright-cache.outputs.cache-hit != 'true'
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+      - name: Pull images of services
+        working-directory: .
+        run: |
+          for pause in 10 20 40 80; do
+            if docker compose pull --quiet; then exit 0; fi
+            sleep "$pause"
+          done
+          docker compose pull --quiet
       - name: Run end-to-end tests
         env:
           ADUNATA_E2E_SERVER: ${{ runner.temp }}/release/adunata

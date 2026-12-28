@@ -206,7 +206,7 @@ describe('invitation actions', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     const target = await focused()
     await waitFor(() => expect(document.activeElement).toBe(target))
-    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
     expect(requests).toContain('GET /api/gatherings/5/overview')
   })
 

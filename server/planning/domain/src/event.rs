@@ -2,6 +2,7 @@ use kernel::{GatheringId, ProjectId};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlanningEvent {
+    GatheringAboutToBeCancelled(GatheringId),
     GatheringCancelled(GatheringId),
     GatheringAboutToBeDeleted {
         gathering: GatheringId,

@@ -232,8 +232,8 @@ pub mod testing {
     use participation_adapters::calendar_with;
     use participation_application::{
         GatheringId, GatheringLineUpChange, InvitationId, LineUpChange, LineUpSaved, MemberId,
-        PlannedGathering, ProjectId, Schedule, change_line_up, change_line_up_at_gathering,
-        invite_members, notify_members,
+        PlannedGathering, ProjectId, Schedule, ask_members, change_line_up,
+        change_line_up_at_gathering, invite_members, notify_members,
     };
     use sqlx::PgConnection;
     use use_case::Transactions;
@@ -376,6 +376,22 @@ pub mod testing {
         .await
         .unwrap()
         .expect("the gathering must be open")
+    }
+
+    pub async fn ask_within(connection: &mut PgConnection, project: i64, members: &[i64]) -> usize {
+        let members: Vec<MemberId> = members.iter().copied().map(MemberId).collect();
+        ask_members(
+            &Lent::new(connection),
+            &Tables,
+            &suppliers(),
+            &instance(),
+            &proof(),
+            ProjectId(project),
+            &members,
+        )
+        .await
+        .unwrap()
+        .expect("the project must have an open gathering")
     }
 
     pub async fn planned(pool: &PgPool, gathering: i64) -> PlannedGathering {

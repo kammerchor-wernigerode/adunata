@@ -12,7 +12,7 @@ import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { joinPlaces } from '@/l10n/places'
 import type { Translate } from '@/l10n/translate'
-import { failedText, failure } from '@/testing/answers'
+import { failedText, failure, gone, notAcceptedInForm, withoutReason } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { plain } from '@/testing/plain'
@@ -521,7 +521,7 @@ describe('response page', () => {
     server.use(http.put('*/api/invitation/response', () => new HttpResponse('not json', { status: 422 })))
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong. Try again.')
+    expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
     expect(screen.getByRole('button', { name: 'Save response' }).hasAttribute('disabled')).toBe(false)
   })
 
@@ -531,7 +531,7 @@ describe('response page', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save response' })
     await pressWithFocusOnBody(save)
-    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong. Try again.')
+    expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -543,7 +543,7 @@ describe('response page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save decline' })
     await pressWithFocusOnBody(save)
-    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong. Try again.')
+    expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -1448,7 +1448,7 @@ describe('check of a response before the request', () => {
     server.use(http.put('*/api/invitation/response', () => new HttpResponse(null, { status: 500 })))
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     await saveResponse()
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await accept()
     expect(screen.queryByText('Choose whether you come by car.')).toBeNull()
   })
@@ -1488,6 +1488,21 @@ describe('check of a response before the request', () => {
 })
 
 describe('refused response and switch of the language', () => {
+  it.each([
+    ['a link replaced meanwhile', gone, 'You can no longer answer for this gathering through this link. Look for a newer mail. If you find none, ask the people who plan the gathering.'],
+    ['a refusal without a reason', withoutReason, notAcceptedInForm],
+  ])('names %s and keeps every value', async (_, answer, text) => {
+    openLink(() => HttpResponse.json(page))
+    server.use(http.put('*/api/invitation/response', answer))
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Urlaub')
+    const save = screen.getByRole('button', { name: 'Save response' })
+    await userEvent.click(save)
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(text))
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Urlaub')
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
   it('names every missing answer in the language chosen afterwards', async () => {
     const { switchTo } = openLink(() => HttpResponse.json(page))
     await accept()
@@ -1495,5 +1510,17 @@ describe('refused response and switch of the language', () => {
     await screen.findByText('Choose whether you come by car.')
     switchTo('de')
     for (const id of ['response-error-car', 'response-error-beds']) expect(screen.getByText(deutsch(id))).toBeTruthy()
+  })
+
+  it('states a moved departure with its day in the language chosen afterwards', async () => {
+    emulateCoarsePointer()
+    const { switchTo } = openLink(() => HttpResponse.json(page))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    fireEvent.change(screen.getByLabelText('Day of departure'), { target: { value: '2027-03-12' } })
+    fireEvent.change(screen.getByLabelText('Day of arrival'), { target: { value: '2027-03-13' } })
+    const note = await screen.findByText(/^Departure set to .*March 13/)
+    switchTo('de')
+    expect(note.textContent).toMatch(/13\. März/)
   })
 })

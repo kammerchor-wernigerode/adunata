@@ -21,6 +21,8 @@ import { authorization } from '@/participation/personalLink'
 import { sameResponse } from '@/participation/sameResponse'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { cn } from '@/lib/utils'
+import { messageOfAnswer } from '@/lib/refusal'
+import { linkTexts } from '@/participation/responseTexts'
 import { Attendees } from './-components/Attendees'
 import { ResponseSummary } from './-components/ResponseSummary'
 import { invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
@@ -62,7 +64,7 @@ function ResponsePage() {
       return { status: 'saved', values: result.data }
     }
     if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
-    return { status: 'failed' }
+    return { status: 'failed', failure: messageOfAnswer(result, linkTexts) }
   }
 
   const choose = (next: View) => setChosen({ secret, view: next })

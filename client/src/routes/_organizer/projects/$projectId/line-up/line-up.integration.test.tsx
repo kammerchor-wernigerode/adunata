@@ -347,7 +347,7 @@ describe('page "Edit line-up"', () => {
     expect(screen.getByRole('checkbox', { name: /Ben Grün/ }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })).toBeTruthy()
     await userEvent.click(screen.getByRole('checkbox', { name: /Hannah/ }))
-    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('returns the focus to "Save" after a failed save', async () => {

@@ -8,6 +8,7 @@ pub mod integration {
     use crate::api::testing::day;
     use crate::database::testing::until_requests_wait;
     use crate::invitations::testing::gathering;
+    use crate::participation::testing::{ask_within, invite_within};
     use crate::project_links::testing::{Answer, Instance, instance, no, yes};
 
     pub const DELIVERED: &str = "UPDATE delivery.messages SET sent_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE sent_at IS NULL AND failed_at IS NULL";
@@ -192,6 +193,57 @@ pub mod integration {
                 .await
                 .unwrap();
             delivery
+        }
+
+        async fn until_it_waits<T>(
+            &self,
+            waiting: i64,
+            action: &mut (impl Future<Output = T> + Unpin),
+        ) -> Option<T> {
+            tokio::select! {
+                ended = action => Some(ended),
+                () = until_requests_wait(&self.pool, waiting) => None,
+            }
+        }
+
+        async fn change_address_before_the_commit_of(
+            &self,
+            sender: Transaction<'static, Postgres>,
+            member: i64,
+        ) {
+            let mut change = Box::pin(self.change_address(member, false));
+            let ended = self.until_it_waits(1, &mut change).await;
+            sender.commit().await.unwrap();
+            if ended.is_none() {
+                change.await;
+            }
+        }
+
+        async fn change_address_during_the_end_of(&self, method: &str, path: &str) {
+            let anna = self.member("Anna").await;
+            let weekend = self.weekend().await;
+            self.mailed_invitation(weekend, anna).await;
+            let mut holder = self.pool.begin().await.unwrap();
+            sqlx::query("SELECT id FROM planning.gatherings FOR UPDATE")
+                .execute(&mut *holder)
+                .await
+                .unwrap();
+            let path = path.replace("{id}", &weekend.to_string());
+            let (ended, (), ()) = tokio::join!(
+                self.as_organizer(method, &path, &Value::Null),
+                async {
+                    until_requests_wait(&self.pool, 1).await;
+                    self.change_address(anna, false).await;
+                },
+                async {
+                    until_requests_wait(&self.pool, 2).await;
+                    holder.rollback().await.unwrap();
+                }
+            );
+            assert!(ended.status.is_success(), "{}", ended.text);
+            let mail = self.only_waiting_mail().await;
+            assert!(mail.subject.starts_with("Abgesagt"), "{}", mail.subject);
+            assert_eq!(mail.recipient, NEW_ADDRESS);
         }
     }
 
@@ -406,6 +458,102 @@ pub mod integration {
         instance.assert_asks(anna, 1).await;
         instance.change_address(anna, false).await;
         assert!(!instance.opens(&link).await);
+    }
+
+    #[tokio::test]
+    async fn a_first_invitation_queued_during_the_change_goes_to_the_new_address() {
+        let instance = instance().await;
+        let clara = instance.member("Clara").await;
+        let weekend = instance.weekend().await;
+        let mut sender = instance.pool.begin().await.unwrap();
+        assert_eq!(invite_within(&mut sender, weekend, &[clara]).await, 1);
+        instance
+            .change_address_before_the_commit_of(sender, clara)
+            .await;
+        let mail = instance.only_waiting_mail().await;
+        assert_eq!(mail.recipient, NEW_ADDRESS);
+        assert!(instance.opens(&mail.secret("invitation")).await);
+    }
+
+    #[tokio::test]
+    async fn a_first_mail_of_a_project_queued_during_the_change_goes_to_the_new_address() {
+        let instance = instance().await;
+        let mia = instance.member("Mia").await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 9, 10).await;
+        let mut sender = instance.pool.begin().await.unwrap();
+        assert_eq!(ask_within(&mut sender, project, &[mia]).await, 1);
+        instance
+            .change_address_before_the_commit_of(sender, mia)
+            .await;
+        let mail = instance.only_waiting_mail().await;
+        assert_eq!(mail.recipient, NEW_ADDRESS);
+        assert!(instance.opens_project(&mail.secret("project")).await);
+    }
+
+    #[tokio::test]
+    async fn an_invitation_waits_for_a_change_that_is_being_saved() {
+        let instance = instance().await;
+        let anna = instance.member("Anna").await;
+        let weekend = instance.weekend().await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        instance.queue_invitation(weekend, anna).await;
+        let delivery = instance.delivery().await;
+        let mut sender = instance.pool.begin().await.unwrap();
+        let mut change = Box::pin(instance.change_address(anna, false));
+        assert!(instance.until_it_waits(1, &mut change).await.is_none());
+        let named = [anna];
+        let mut queueing = Box::pin(invite_within(&mut sender, advent, &named));
+        let queued = instance.until_it_waits(2, &mut queueing).await;
+        delivery.rollback().await.unwrap();
+        change.await;
+        let queued = match queued {
+            Some(queued) => queued,
+            None => queueing.as_mut().await,
+        };
+        drop(queueing);
+        sender.commit().await.unwrap();
+        assert_eq!(queued, 1);
+        let waiting = instance.waiting().await;
+        let recipients: Vec<&str> = waiting.iter().map(|mail| mail.recipient.as_str()).collect();
+        assert_eq!(recipients, [NEW_ADDRESS, NEW_ADDRESS]);
+    }
+
+    #[tokio::test]
+    async fn two_mails_queued_one_after_the_other_during_the_change_go_to_the_new_address() {
+        let instance = instance().await;
+        let anna = instance.member("Anna").await;
+        let weekend = instance.weekend().await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let mut first = instance.pool.begin().await.unwrap();
+        assert_eq!(invite_within(&mut first, weekend, &[anna]).await, 1);
+        let mut change = Box::pin(instance.change_address(anna, false));
+        assert!(instance.until_it_waits(1, &mut change).await.is_none());
+        let mut second = instance.pool.begin().await.unwrap();
+        assert_eq!(invite_within(&mut second, advent, &[anna]).await, 1);
+        first.commit().await.unwrap();
+        assert!(instance.until_it_waits(1, &mut change).await.is_none());
+        second.commit().await.unwrap();
+        change.await;
+        let waiting = instance.waiting().await;
+        let recipients: Vec<&str> = waiting.iter().map(|mail| mail.recipient.as_str()).collect();
+        assert_eq!(recipients, [NEW_ADDRESS, NEW_ADDRESS]);
+    }
+
+    #[tokio::test]
+    async fn a_change_during_a_cancellation_ends_without_a_deadlock() {
+        instance()
+            .await
+            .change_address_during_the_end_of("POST", "/api/gatherings/{id}/cancellation")
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_change_during_a_deletion_ends_without_a_deadlock() {
+        instance()
+            .await
+            .change_address_during_the_end_of("DELETE", "/api/gatherings/{id}")
+            .await;
     }
 
     #[tokio::test]

@@ -1,3 +1,4 @@
+import type { ErrorOption, FieldError } from 'react-hook-form'
 import type { ErrorCode, FieldError as ServerFieldError } from '@/api/generated/model'
 import type { Message } from '@/l10n/translate'
 
@@ -41,7 +42,7 @@ export const codeTexts: Record<ErrorCode, string> = {
   notAfterStart: 'error-end-not-after-start',
 }
 
-export const noAnswer: Message = { id: 'error-page-text' }
+export const noAnswer: Message = { id: 'error-unexpected' }
 
 export const signedOut: Message = { id: 'error-signed-out' }
 
@@ -49,7 +50,7 @@ export const formTexts = { notAccepted: 'error-not-accepted-in-form' }
 
 const identifier = /^[\w-]+$/
 
-const retryable = new Set([noAnswer.id, 'error-failed', 'error-unexpected'])
+const retryable = new Set([noAnswer.id, 'error-failed'])
 
 export function mayRetry({ id }: Message): boolean {
   return retryable.has(id)
@@ -70,6 +71,16 @@ export function messageOfAnswer({ status, data }: Answer, texts: Texts = {}): Me
   if (status === 403) return { id: 'error-wrong-address' }
   if (status === 500 && typeof data === 'string' && identifier.test(data)) return { id: 'error-failed', args: { id: data } }
   return status >= 500 ? noAnswer : notAccepted(texts)
+}
+
+export function errorOfRefusal({ code, conflict }: Refusal): ErrorOption {
+  return { type: 'server', message: code, types: conflict ? { conflict } : undefined }
+}
+
+export function messageOfError(field: string, error: FieldError | undefined, texts: Texts = {}): Message | undefined {
+  if (error?.message === undefined) return undefined
+  const conflict = error.types?.conflict
+  return messageOfRefusal({ field, code: error.message, conflict: typeof conflict === 'string' ? conflict : null }, texts)
 }
 
 function notAccepted(texts: Texts): Message {

@@ -209,7 +209,7 @@ async fn respond_in_project<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     let declines = response.status() == ResponseStatus::Declined;
     if declines && !opened.in_line_up && !stands {
         if suppliers
-            .hold_members(connection, &[member])
+            .hold_members_against_deletion(connection, &[member])
             .await?
             .is_empty()
         {

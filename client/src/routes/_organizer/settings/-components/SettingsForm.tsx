@@ -13,10 +13,11 @@ import { FieldGroup } from '@/components/ui/field'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import type { Outcome } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
+import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { orFallback } from '@/lib/succeeded'
-import { settingErrorMessage } from './settingErrorMessage'
 import type { FieldState } from './SettingField'
 import { changedSettings, enteredValue, isPeriod, nameOf, periodsToConfirm, problemOf, settingKeys, settingOf, shortensPeriod, valuesOf, type PeriodName, type SettingName, type SettingsValues } from './settingValues'
+import { settingTexts } from './settingTexts'
 import { isLocked, isTableLocked, type ChangeableTable } from './tables'
 
 type Question = { periods: PeriodName[]; reason?: Message }
@@ -31,7 +32,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [shown, setShown] = useState(settings)
-  const [outcome, setOutcome] = useState<'saved' | 'failed'>()
+  const [outcome, setOutcome] = useState<'saved' | Message>()
   const [asking, setAsking] = useState(false)
   const [question, setQuestion] = useState<Question>({ periods: [] })
   const [confirming, setConfirming] = useState(false)
@@ -74,9 +75,9 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     const shortened = changed.filter(isPeriod).filter((name) => shortensPeriod(name, enteredValue(values, name), shown))
     if (shortened.length > 0) return ask({ periods: shortened })
     const answer = await save(values, [])
-    if (typeof answer === 'object') return ask(answer)
-    if (answer) return
-    setOutcome('failed')
+    if (answer === true) return
+    if ('periods' in answer) return ask(answer)
+    setOutcome(answer)
     return focusAfterSave.focusPressed()
   }
 
@@ -90,12 +91,12 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     setConfirming(true)
     const answer = await save(form.getValues(), question.periods)
     setConfirming(false)
-    if (typeof answer === 'boolean') return answer || { id: 'error-unexpected' }
+    if (answer === true || !('periods' in answer)) return answer
     setQuestion({ periods: answer.periods })
     return answer.reason
   }
 
-  async function save(values: SettingsValues, confirmed: PeriodName[]): Promise<boolean | Required<Question>> {
+  async function save(values: SettingsValues, confirmed: PeriodName[]): Promise<Outcome | Required<Question>> {
     const changed = changedSettings(values, shown)
     const changes = changed.map((name) => ({
       key: settingKeys[name],
@@ -112,7 +113,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
       await queryClient.invalidateQueries({ queryKey: getLegalLinksQueryKey() })
       return true
     }
-    if (result?.status === 422) {
+    if (result?.status === 422 && result.data.errors.some(({ field }) => nameOf(field))) {
       const unconfirmed = periodsToConfirm(result.data.errors)
       if (unconfirmed.length > 0) {
         const locked = await showCurrentPeriods()
@@ -131,7 +132,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
       await navigate({ to: '/sign-in' })
       return true
     }
-    return false
+    return result ? messageOfAnswer(result, settingTexts) : noAnswer
   }
 
   async function showCurrentPeriods(): Promise<Setting[]> {
@@ -167,12 +168,12 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   }
 
   function report(problems: ServerFieldError[], locked: Setting[] = []) {
-    const refused = new Map(problems.map(({ field, code }) => [nameOf(field), code]))
-    for (const [name, code] of refused) {
-      if (name) form.setError(name, { type: 'server', message: settingErrorMessage(translate, name, code) })
-      else setOutcome('failed')
+    for (const problem of problems) {
+      const name = nameOf(problem.field)
+      if (name) form.setError(name, errorOfRefusal(problem))
+      else setOutcome(messageOfRefusal(problem, settingTexts))
     }
-    const refusedNames = (Object.keys(settingKeys) as SettingName[]).filter((name) => refused.has(name))
+    const refusedNames = (Object.keys(settingKeys) as SettingName[]).filter((name) => problems.some(({ field }) => nameOf(field) === name))
     const open = refusedNames.find((name) => !settingOf(locked, settingKeys[name]))
     const target = open ? `${id}-${controlOf(open)}` : refusedNames[0] ? `${id}-${refusedNames[0]}-lock` : saveId
     focusAfterSave.focus(target)
@@ -184,7 +185,8 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   }
 
   function fieldOf(name: SettingName): FieldState {
-    return { id: `${id}-${name}`, locked: isLocked(shown, settingKeys[name]), error: errors[name]?.message }
+    const message = messageOfError(name, errors[name], settingTexts)
+    return { id: `${id}-${name}`, locked: isLocked(shown, settingKeys[name]), error: message && translate(message.id, message.args) }
   }
 
   const consequence = translate(question.periods.includes('responseDays') ? 'settings-question-responses' : 'settings-question-comments')
@@ -196,7 +198,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
           <FieldGroup>{children({ form, fieldOf, settings: shown })}</FieldGroup>
         </Section>
         {showsBar && (
-          <ActionBar detached alert={outcome === 'failed' && <Alert variant="error">{translate('error-unexpected')}</Alert>}>
+          <ActionBar detached alert={typeof outcome === 'object' && <Alert variant="error">{translate(outcome.id, outcome.args)}</Alert>}>
             <div role="status" className="w-full empty:hidden">
               {outcome === 'saved' && <Alert variant="success">{translate('member-saved')}</Alert>}
             </div>
@@ -221,7 +223,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
         open={asking}
         onOpenChange={setAsking}
         title={translate('settings-question-title')}
-        description={question.reason ? `${translate(question.reason.id)} ${consequence}` : consequence}
+        description={question.reason ? `${translate(question.reason.id, question.reason.args)} ${consequence}` : consequence}
         confirmLabel={translate('member-save')}
         onConfirm={saveConfirmed}
         onCloseAutoFocus={(event) => {

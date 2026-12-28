@@ -2,7 +2,8 @@ use std::error::Error;
 use std::fmt;
 
 use participation_domain::{
-    GatheringId, Join, JoinOutcome, LineUp, MemberId, ProjectId, Standing, cancellation_recipients,
+    GatheringId, InvitationId, Join, JoinOutcome, LineUp, MemberId, ProjectId, Standing,
+    cancellation_recipients,
 };
 use time::Date;
 use use_case::Failure;
@@ -13,7 +14,7 @@ use crate::placing::{
     Place, about_invitations, distinct, hold_gatherings_around, own_links, placement, placement_of,
     projects_of, store_placement, withdraw_replaced,
 };
-use crate::{Clock, Instance, Mail, MailSubject, MemberOrder, PlannedGathering, Store, Suppliers};
+use crate::{Clock, Instance, Mail, MailSubject, PlannedGathering, Store, Suppliers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OutcomeChanged;
@@ -41,6 +42,30 @@ async fn announced<C: Send, P: Suppliers<C>>(
         .ok_or_else(|| Failure::new(AnnouncedGatheringIsGone))
 }
 
+async fn recipients_at<C: Send, S: Store<C>>(
+    store: &S,
+    connection: &mut C,
+    gathering: GatheringId,
+) -> Result<Vec<(MemberId, Option<InvitationId>)>, Failure> {
+    let standings = store.standings_at(connection, &[gathering]).await?;
+    let named = store.members_named(connection, gathering).await?;
+    Ok(cancellation_recipients(&standings, &named))
+}
+
+pub async fn hold_recipients_of_cancellation_in<C: Send, S: Store<C>, P: Suppliers<C>>(
+    store: &S,
+    suppliers: &P,
+    connection: &mut C,
+    gathering: GatheringId,
+) -> Result<bool, Failure> {
+    let expected = recipients_at(store, connection, gathering).await?;
+    let held: Vec<MemberId> = expected.iter().map(|(member, _)| *member).collect();
+    suppliers.address_members(connection, &held).await?;
+    suppliers.hold_gathering(connection, gathering).await?;
+    let found = recipients_at(store, connection, gathering).await?;
+    Ok(found.iter().all(|(member, _)| held.contains(member)))
+}
+
 pub async fn gathering_cancelled_in<C: Send, S: Store<C>, P: Suppliers<C>>(
     store: &S,
     suppliers: &P,
@@ -59,11 +84,9 @@ async fn queue_cancellations<C: Send, S: Store<C>, P: Suppliers<C>>(
     planned: &PlannedGathering,
     about_invitation: bool,
 ) -> Result<(), Failure> {
-    let standings = store.standings_at(connection, &[planned.id()]).await?;
-    let named = store.members_named(connection, planned.id()).await?;
-    let recipients = cancellation_recipients(&standings, &named);
+    let recipients = recipients_at(store, connection, planned.id()).await?;
     let ids: Vec<MemberId> = recipients.iter().map(|(member, _)| *member).collect();
-    let held = suppliers.hold_members(connection, &ids).await?;
+    let members = suppliers.address_members(connection, &ids).await?;
     if about_invitation {
         let replaced = recipients
             .iter()
@@ -73,9 +96,6 @@ async fn queue_cancellations<C: Send, S: Store<C>, P: Suppliers<C>>(
             .collect();
         withdraw_replaced(suppliers, connection, replaced).await?;
     }
-    let members = suppliers
-        .members(connection, &held, MemberOrder::LastNameFirst)
-        .await?;
     for (id, invitation) in recipients {
         if let Some(member) = members.iter().find(|member| member.id == id) {
             let mail = Mail::Cancellation {
@@ -346,6 +366,14 @@ mod tests {
         checked.unwrap().unwrap().confirmation
     }
 
+    fn holds_recipients(ports: &Ports) -> bool {
+        let connection = &mut *ports.connection();
+        run(hold_recipients_of_cancellation_in(
+            ports, ports, connection, WEEKEND,
+        ))
+        .unwrap()
+    }
+
     #[test]
     fn a_cancellation_reaches_the_notified_and_the_named_and_belongs_to_the_invitation() {
         let ports = Ports::with_members(&[4, 5, 6])
@@ -365,12 +393,28 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
-                "hold members 4,5",
+                "address members 4,5",
                 "withdraw mails about invitation 104 for 4",
                 "queue cancellation of 1 about 104 for 4",
                 "queue cancellation of 1 about nothing for 5",
             ])
         );
+    }
+
+    #[test]
+    fn a_cancellation_begins_again_when_a_recipient_arrives_while_it_waits() {
+        let expected = Ports::with_members(&[4, 5])
+            .with_gathering(gathering(1, &[]))
+            .with_notified(1, 4);
+        assert!(holds_recipients(&expected));
+        assert_eq!(
+            expected.journal(),
+            Journal::of(&["address members 4", "hold gathering 1"])
+        );
+        let surprised = expected
+            .with_notified(1, 5)
+            .with_last_invitation_arriving_while_members_are_addressed();
+        assert!(!holds_recipients(&surprised));
     }
 
     #[test]
@@ -382,7 +426,7 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
-                "hold members 4",
+                "address members 4",
                 "queue cancellation of 1 about nothing for 4",
                 "lock invitations at 1",
                 "delete invitations 104",

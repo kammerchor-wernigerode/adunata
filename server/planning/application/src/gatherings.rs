@@ -198,6 +198,10 @@ async fn cancel<C: Send, S: GatheringRepository<C>, E: PlanningEvents<C>>(
     id: GatheringId,
     today: Date,
 ) -> Outcome<()> {
+    let coming = PlanningEvent::GatheringAboutToBeCancelled(id);
+    if let Err(refused) = events.announce(connection, coming).await? {
+        return Ok(Err(refused.into()));
+    }
     let Some(mut gathering) = store.load_for_change(connection, id).await? else {
         return Ok(Err(SaveRefusal::NotFound));
     };
@@ -237,6 +241,10 @@ async fn delete<C: Send, S: GatheringRepository<C>, E: PlanningEvents<C>>(
     id: GatheringId,
     today: Date,
 ) -> Outcome<()> {
+    let coming = PlanningEvent::GatheringAboutToBeCancelled(id);
+    if let Err(refused) = events.announce(connection, coming).await? {
+        return Ok(Err(refused.into()));
+    }
     let Some(mut gathering) = store.load_for_change(connection, id).await? else {
         return Ok(Err(SaveRefusal::NotFound));
     };
@@ -482,7 +490,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_gathering_announces_nothing() {
+    fn an_unknown_gathering_is_not_found() {
         let ports = Ports::default();
         assert_eq!(changed(&ports, &[]).unwrap(), Err(SaveRefusal::NotFound));
         assert_eq!(cancelled(&ports).unwrap(), Err(SaveRefusal::NotFound));
@@ -492,7 +500,9 @@ mod tests {
             Journal::of(&[
                 "lock projects ",
                 "load 4 with unended of ",
+                "announce GatheringAboutToBeCancelled(GatheringId(4))",
                 "load 4",
+                "announce GatheringAboutToBeCancelled(GatheringId(4))",
                 "load 4",
             ])
         );
@@ -508,12 +518,13 @@ mod tests {
     }
 
     #[test]
-    fn cancelling_announces_after_the_write() {
+    fn cancelling_announces_before_the_lock_and_after_the_write() {
         let ports = Ports::default().with_gathering(4, 0, &[]);
         assert_eq!(cancelled(&ports).unwrap(), Ok(()));
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "announce GatheringAboutToBeCancelled(GatheringId(4))",
                 "load 4",
                 "store cancellation of 4",
                 "announce GatheringCancelled(GatheringId(4))",
@@ -523,12 +534,13 @@ mod tests {
     }
 
     #[test]
-    fn deleting_an_open_gathering_stores_its_cancellation_and_announces_before_the_delete() {
+    fn deleting_an_open_gathering_announces_before_the_lock_and_before_the_delete() {
         let ports = Ports::default().with_gathering(4, 0, &[]);
         assert_eq!(deleted(&ports).unwrap(), Ok(()));
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "announce GatheringAboutToBeCancelled(GatheringId(4))",
                 "load 4",
                 "store cancellation of 4",
                 "announce deletion of 4 that cancelled it: true",
@@ -545,6 +557,7 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "announce GatheringAboutToBeCancelled(GatheringId(4))",
                 "load 4",
                 "announce deletion of 4 that cancelled it: false",
                 "delete gathering 4",

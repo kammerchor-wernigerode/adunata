@@ -10,6 +10,7 @@ import { getCurrentSessionMockHandler, getListMembersMockHandler, getListSection
 import type { FieldError, InstanceSettings, Member, Setting, SettingChanges } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { resultRendered } from '@/lib/resultRendered'
+import { notAcceptedInForm } from '@/testing/answers'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
@@ -521,7 +522,7 @@ describe('form of a table', () => {
     renderApp('/settings/ensemble')
     await enter('Name of the ensemble', 'Vocal Ensemble')
     await pressWithFocusOnBody(save())
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(save()))
     expect((await field('Name of the ensemble')).value).toBe('Vocal Ensemble')
   })
@@ -736,9 +737,42 @@ describe('question before a shorter retention period', () => {
     await userEvent.click(save())
     const question = await screen.findByRole('alertdialog')
     await userEvent.click(within(question).getByRole('button', { name: 'Save' }))
-    expect(await within(question).findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await within(question).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await pressInQuestion('Save')
     await saved()
     expect(requests).toHaveLength(2)
+  })
+})
+
+describe('refused save of the settings', () => {
+  it('asks to note the entries after a refusal without a reason', async () => {
+    instance({ refusals: [[]] })
+    renderApp('/settings/ensemble')
+    await enter('Name of the ensemble', 'Kammerchor')
+    await userEvent.click(save())
+    expect((await screen.findByText(notAcceptedInForm)).closest('[role="alert"]')).toBeTruthy()
+    expect((await field('Name of the ensemble')).value).toBe('Kammerchor')
+    await waitFor(() => expect(document.activeElement).toBe(save()))
+  })
+
+  it('keeps the question open after a refusal without a reason', async () => {
+    instance({ stored: { 'retention.comment-days': '90' }, refusals: [[]] })
+    renderApp('/settings/retention')
+    await enter('Days until comments are deleted', '30')
+    await userEvent.click(save())
+    const question = await screen.findByRole('alertdialog')
+    await userEvent.click(within(question).getByRole('button', { name: 'Save' }))
+    expect(await within(question).findByText(notAcceptedInForm)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Back' })))
+  })
+
+  it('names a refused value in the language chosen afterwards', async () => {
+    instance({ refusals: [[{ field: 'ensemble.name', code: 'tooLong' }]] })
+    const { switchTo } = renderApp('/settings/ensemble')
+    await enter('Name of the ensemble', 'Kammerchor')
+    await userEvent.click(save())
+    await screen.findByText('This is too long.')
+    switchTo('de')
+    expect(screen.getByText('Das ist zu lang.')).toBeTruthy()
   })
 })

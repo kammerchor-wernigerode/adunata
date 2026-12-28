@@ -43,7 +43,7 @@ describe('refusals of a schema', () => {
 })
 
 describe('resolver of a schema', () => {
-  const check = schemaResolver<typeof accepted>(schema, ({ field, code }, { name }) => `${field} ${code} ${name}`)
+  const check = schemaResolver<typeof accepted>(schema)
   const options = { fields: {}, shouldUseNativeValidation: false }
 
   it('hands on the values without white space at their ends', async () => {
@@ -52,12 +52,12 @@ describe('resolver of a schema', () => {
 
   it('puts the refusal of an entry at the field of its list', async () => {
     const { errors } = await check({ ...accepted, places: ['a', 'abcd'] }, undefined, options)
-    expect(errors).toEqual({ places: { type: 'too_big', message: 'places tooLong abc' } })
+    expect(errors).toEqual({ places: { type: 'too_big', message: 'tooLong' } })
   })
 
   it('names the refusal of the entries that the server names first', async () => {
     const strict = z.object({ places: z.array(z.string().min(1).max(3).regex(/^[^\t]*$/)) })
-    const { errors } = await schemaResolver<{ places: string[] }>(strict, ({ code }) => code)({ places: ['a\tb', 'abcd'] }, undefined, options)
+    const { errors } = await schemaResolver<{ places: string[] }>(strict)({ places: ['a\tb', 'abcd'] }, undefined, options)
     expect(errors.places?.message).toBe('tooLong')
   })
 })
