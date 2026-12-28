@@ -35,10 +35,10 @@ type Moment = {
   time: string
 }
 
-function moment(value: string | null | undefined, onlyDay?: string): Moment | null {
+function moment(value: string | null | undefined): Moment | null {
   if (!value) return null
   const [day = '', time = ''] = value.split('T')
-  return onlyDay && day !== onlyDay ? null : { day, time }
+  return { day, time }
 }
 
 function combined({ day, time }: Moment): string | null {
@@ -157,11 +157,11 @@ export function ResponseForm({
   const oneDay = days === 1
   const fallback = defaultMoments(firstDay, lastDay, oneDay)
   const [status, setStatus] = useState<Status | ''>(declineOnly ? '' : (initial?.status ?? ''))
-  const [stated, setStated] = useState<Record<End, Moment | null>>(() => {
-    const onlyDay = oneDay ? firstDay : undefined
-    return { arrival: moment(initial?.arrival, onlyDay), departure: moment(initial?.departure, onlyDay) }
-  })
-  const [partial, setPartial] = useState(stated.arrival !== null || stated.departure !== null)
+  const [entered, setEntered] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
+  const onOnlyDay = (value: Moment | null) => (oneDay && value?.day !== firstDay ? null : value)
+  const stated: Record<End, Moment | null> = { arrival: onOnlyDay(entered.arrival), departure: onOnlyDay(entered.departure) }
+  const [chosenPartial, setChosenPartial] = useState<boolean>()
+  const partial = chosenPartial ?? (stated.arrival !== null || stated.departure !== null)
   const [moved, setMoved] = useState('')
   const [beds, setBeds] = useState<Beds | ''>(initial?.beds ?? '')
   const [bedCount, setBedCount] = useState(initial?.bedCount ? String(initial.bedCount) : '')
@@ -203,9 +203,9 @@ export function ResponseForm({
   }
 
   function choosePartial(value: string) {
-    setPartial(value === 'partial')
+    setChosenPartial(value === 'partial')
     setMoved('')
-    if (value === 'partial') setStated(({ arrival: from, departure: to }) => ({ arrival: from ?? fallback.arrival, departure: to ?? fallback.departure }))
+    if (value === 'partial') setEntered({ arrival: stated.arrival ?? fallback.arrival, departure: stated.departure ?? fallback.departure })
   }
 
   function outsideMessage() {
@@ -221,11 +221,11 @@ export function ResponseForm({
   function change(end: End, next: Moment) {
     const leave = shown('departure')
     if (end === 'arrival' && next.day && !outside(next.day) && leave.day && leave.day < next.day) {
-      setStated({ arrival: next, departure: { ...leave, day: next.day } })
+      setEntered({ arrival: next, departure: { ...leave, day: next.day } })
       setMoved(translate('response-departure-moved', { day: formatDay(next.day, locale, { weekday: 'short', day: 'numeric', month: 'long' }) }))
       return
     }
-    setStated({ ...stated, [end]: next })
+    setEntered({ ...entered, [end]: next })
     setMoved('')
   }
 

@@ -926,6 +926,30 @@ describe('days of the period', () => {
     expect(sent[0]).toMatchObject(expected)
   })
 
+  it('follows the days of the gathering while the form is open', async () => {
+    let current: InvitationPage = { ...page, response: stay }
+    const sent: unknown[] = []
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        sent.push(values)
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    await screen.findByRole('button', { name: /^Day of arrival Fri, March 12/ })
+    current = { ...gatheringOf('2027-03-14', '2027-03-14'), response: stay }
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^The whole time/ }).getAttribute('aria-checked')).toBe('true'))
+    current = { ...page, response: stay }
+    await act(() => queryClient.invalidateQueries())
+    expect(await screen.findByRole('button', { name: /^Day of arrival Fri, March 12/ })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ arrival: stay.arrival, departure: stay.departure })
+  })
+
   it('names the days in German within one month and across two', () => {
     const days = { firstNumber: '12', firstDay: '12. März', lastDay: '14. März' }
     expect(deutsch('response-error-day-outside', { ...days, span: 'sameMonth' })).toBe('Wähle einen Tag vom 12. bis 14. März.')

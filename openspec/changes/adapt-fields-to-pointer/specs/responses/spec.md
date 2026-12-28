@@ -76,7 +76,7 @@ An arrival outside the gathering SHALL not move the departure. While a day lies 
 - **THEN** the departure stays 13 March without a message and the preview disappears
 
 ### Requirement: Stored time on a gathering of one day
-The form of a gathering of one day has no field for the day. It SHALL drop a stored arrival or departure on another day, because nobody could see or change that day there. The form then shows the period that it saves.
+The form of a gathering of one day has no field for the day. It SHALL drop a stored arrival or departure on another day, because nobody could see or change that day there. The form then shows the period that it saves. It SHALL follow the days of the gathering while it is open, so a dropped day returns when the gathering gets its days back.
 
 #### Scenario: Stored period of a gathering shortened to one day
 - **WHEN** a member opens a stored response from 12 March at 18:00 to 13 March at 15:00 after the gathering was shortened to 13 March, and presses "Save response"
