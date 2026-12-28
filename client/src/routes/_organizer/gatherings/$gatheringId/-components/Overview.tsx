@@ -162,7 +162,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           </Button>
         </div>
       )}
-      <DownloadOverview gatheringId={gathering.id} />
+      <DownloadOverview key={gathering.id} gatheringId={gathering.id} />
     </div>
   )
 }
