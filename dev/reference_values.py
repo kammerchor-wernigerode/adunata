@@ -30,9 +30,13 @@ ARCHITECTURE = re.compile(r"x86_64|aarch64")
 FAILED_CHECKS = re.compile(r"^- \d+ checks finished, [1-9]\d* failed", re.M)
 TEST_PATH = re.compile(r"(?:^|/)(?:tests?|testing|e2e|integration|test_[^/]*)(?:/|\.\w+$)|\.(?:test|spec)\.\w+$")
 DOCUMENTATION_PATH = re.compile(r"^(?:docs|openspec)/|\.md$")
-GENERATED_PATH = re.compile(r"(?:^|/)generated/|\.lock$|-lock\.yaml$")
+GENERATED_PATH = re.compile(
+    r"(?:^|/)generated/|\.gen\.ts$|\.lock$|-lock\.(?:yaml|json)$|^client/openapi\.json$|^dev/comments-baseline\.json$"
+)
+CODERABBIT_MARKER = re.compile(r"<!--[^>]*coderabbit", re.I)
+FAILURES = {"failure", "timed_out", "startup_failure"}
 REMOVED_LINES = re.compile(r"^@@ -(\d+)(?:,(\d+))? ", re.M)
-RUST_TEST_MODULE = re.compile(r"^( *)#\[cfg\(test\)\]\n(?: *#\[.*\]\n)*\1(?:pub )?mod \w+ \{\n.*?^\1\}$", re.M | re.S)
+RUST_TEST_MODULE = re.compile(r"^( *)#\[cfg\(test\)\]\n(?: *#\[[^\n]*\]\n)*\1(?:pub(?:\([^)\n]*\))? )?mod \w+ \{\n.*?^\1\}$", re.M | re.S)
 
 FAILED_CHECK = "a failed check"
 BLOCKING_THREAD = "a thread with the decoration `blocking`"
@@ -42,7 +46,7 @@ BLOCKING_LABEL = "a thread of Claude whose label blocks"
 OTHER_THREAD = "a thread of Claude that does not block"
 UNLABELLED_THREAD = "a thread of Claude without a label"
 CAUSES = (FAILED_CHECK, BLOCKING_THREAD, CODERABBIT_THREAD, REMARK, BLOCKING_LABEL, UNLABELLED_THREAD, OTHER_THREAD)
-CAUSES_THAT_NEED_NO_RETURN = (CODERABBIT_THREAD, BLOCKING_LABEL, OTHER_THREAD)
+CAUSES_WITHOUT_FAILED_CHECK_AND_BLOCKING_THREAD = (CODERABBIT_THREAD, REMARK, BLOCKING_LABEL, OTHER_THREAD)
 
 
 def command(*arguments, cwd=ROOT, environment=None):
@@ -118,7 +122,7 @@ def cause_of_return(text, factory):
         return FAILED_CHECK
     if any("blocking" in comment["decorations"] for comment in labelled):
         return BLOCKING_THREAD
-    if any("coderabbit" in thread.lower() for thread in unlabelled):
+    if any(CODERABBIT_MARKER.search(thread) for thread in unlabelled):
         return CODERABBIT_THREAD
     if factory["remote_remarks"](text):
         return REMARK
@@ -133,20 +137,20 @@ def causes_of(folder, factory):
     return len(texts), Counter(cause_of_return(text, factory) for text in returns)
 
 
-def read_jobs(jobs_folder):
+def read_jobs(jobs_folder, merged_at):
     factory = runpy.run_path(str(FACTORY_SCRIPT))
     jobs = []
     for path in sorted(jobs_folder.glob("*/job.json")):
         job = json.loads(path.read_text(encoding="utf-8"))
-        if job["stage"] != "merged":
+        if job.get("pr") not in merged_at:
             continue
-        started, ended = moment(job["started"]), moment(job["ended"])
+        started, ended = moment(job["started"]), moment(merged_at[job["pr"]])
         pushes, causes = causes_of(path.parent, factory)
         jobs.append({
             "issue": job["issue"],
             "pull_request": job["pr"],
             "risk": job["intake"]["risk"],
-            "ended": job["ended"],
+            "ended": merged_at[job["pr"]],
             "minutes": minutes_between(started, ended),
             "cost": job["cost_usd"],
             "rounds": len(rounds_of(path.parent)),
@@ -164,7 +168,7 @@ def github(path):
 
 def read_pull_requests():
     fields = "number,headRefName,author,createdAt,mergedAt,mergeCommit"
-    return json.loads(command("gh", "pr", "list", "--state", "merged", "--limit", "100000", "--json", fields))
+    return json.loads(command("gh", "pr", "list", "--state", "merged", "--base", "main", "--limit", "100000", "--json", fields))
 
 
 def read_bugs():
@@ -219,12 +223,12 @@ def minutes_of_first_attempt(run):
 
 
 def passed_later(run):
-    earlier_failures = [job for job in run["jobs"] if job["run_attempt"] < run["run_attempt"] and job["conclusion"] == "failure"]
+    earlier_failures = [job for job in run["jobs"] if job["run_attempt"] < run["run_attempt"] and job["conclusion"] in FAILURES]
     return run["conclusion"] == "success" and bool(earlier_failures)
 
 
 def has_failed(run):
-    return run["conclusion"] == "failure" or passed_later(run)
+    return run["conclusion"] in FAILURES or passed_later(run)
 
 
 def failed_on_one_architecture(run):
@@ -233,7 +237,7 @@ def failed_on_one_architecture(run):
         if ARCHITECTURE.search(job["name"]):
             key = job["run_attempt"], ARCHITECTURE.sub("", job["name"])
             conclusions.setdefault(key, set()).add(job["conclusion"])
-    return any({"success", "failure"} <= found for found in conclusions.values())
+    return any("success" in found and found & FAILURES for found in conclusions.values())
 
 
 def runs_of_pull_request(pull_request, runs):
@@ -248,6 +252,8 @@ def runs_of_pull_request(pull_request, runs):
 def columns_of_pull_request(pull_request, risks):
     if pull_request["number"] in risks:
         return {FACTORY, risks[pull_request["number"]], ALL}
+    if pull_request["headRefName"].startswith("factory/"):
+        return {FACTORY, ALL}
     return {ALL} if pull_request["author"]["is_bot"] else {BY_HAND, ALL}
 
 
@@ -264,7 +270,7 @@ def lines_of_rust_tests(text):
 
 def removed_lines(repository, parent, commit):
     difference = git(
-        "-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames", "--no-ext-diff",
+        "-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames", "--no-ext-diff", "--no-textconv", "--no-color",
         "--src-prefix=a/", "--dst-prefix=b/", parent, commit, cwd=repository,
     )
     for part in re.split(r"^diff --git ", difference, flags=re.M)[1:]:
@@ -337,7 +343,7 @@ def rows_of_jobs(jobs):
 
     def without_need(items):
         labelled = returns(items) - total(items, UNLABELLED_THREAD)
-        return share(sum(total(items, cause) for cause in CAUSES_THAT_NEED_NO_RETURN), labelled)
+        return share(sum(total(items, cause) for cause in CAUSES_WITHOUT_FAILED_CHECK_AND_BLOCKING_THREAD), labelled)
 
     yield row("Factory jobs", groups, lambda items: str(len(items)))
     yield row("Rounds per job, mean", groups, lambda items: f"{mean(job['rounds'] for job in items):.1f}" if items else "–")
@@ -404,11 +410,11 @@ def report(first, last, jobs_folder):
     if not jobs_folder.is_dir():
         raise SystemExit(f"{jobs_folder} is no folder. Name the folder of the factory jobs with --jobs or FACTORY_JOBS.")
     period = Period(first, last)
-    every_job = read_jobs(jobs_folder)
+    merged = [found for found in read_pull_requests() if moment(found["mergedAt"]) < period.end]
+    every_job = read_jobs(jobs_folder, {found["number"]: found["mergedAt"] for found in merged})
     jobs = [job for job in every_job if period.holds(job["ended"])]
     risks = {job["pull_request"]: job["risk"] for job in every_job}
     bugs = read_bugs()
-    merged = [found for found in read_pull_requests() if moment(found["mergedAt"]) < period.end]
     in_period = [found for found in merged if period.holds(found["mergedAt"])]
     fixes = {job["pull_request"] for job in every_job if job["issue"] in bugs}
     fixes |= {found["number"] for found in merged if found["headRefName"].startswith("fix/")}

@@ -63,11 +63,20 @@ class ReplacedCode(unittest.TestCase):
         self.assertEqual(self.replaced({"a.rs": PRODUCTION}, {"a.rs": PRODUCTION + PRODUCTION}), set())
 
     def test_replaced_tests_documentation_and_generated_files_do_not_count(self):
-        paths = ("a.test.ts", "client/e2e/a.ts", "server/tests/a.rs", "dev/test_a.py", "docs/a.txt", "a.md", "client/generated/a.ts", "Cargo.lock")
+        paths = ("a.test.ts", "client/e2e/a.ts", "server/tests/a.rs", "dev/test_a.py", "docs/a.txt", "a.md", "client/generated/a.ts", "a.gen.ts", "client/openapi.json", "Cargo.lock")
         self.assertEqual(self.replaced({path: PRODUCTION for path in paths}, {path: "" for path in paths}), set())
 
     def test_replaced_test_module_of_rust_does_not_count(self):
         self.assertEqual(self.replaced({"a.rs": PRODUCTION + TESTS}, {"a.rs": PRODUCTION}), set())
+
+    def test_code_between_a_test_helper_and_a_module_counts(self):
+        helper = "#[cfg(test)]\n#[allow(dead_code)]\nfn helper() {}\n"
+        module = "#[allow(unused)]\nmod inner {\n    fn inner() {}\n}\n"
+        self.assertEqual(self.replaced({"a.rs": helper + PRODUCTION + module}, {"a.rs": helper + module}), {1})
+
+    def test_colour_in_the_configuration_of_git_hides_nothing(self):
+        self.repository.git("config", "color.ui", "always")
+        self.assertEqual(self.replaced({"a.rs": PRODUCTION}, {"a.rs": ""}), {1})
 
     def test_code_after_test_module_of_rust_counts(self):
         self.assertEqual(self.replaced({"a.rs": TESTS + PRODUCTION}, {"a.rs": TESTS}), {1})
@@ -111,6 +120,7 @@ class CauseOfReturn(unittest.TestCase):
 
     def test_claude_may_mention_coderabbit(self):
         self.assertEqual(self.cause("todo: Name it in .coderabbit.yaml."), values.BLOCKING_LABEL)
+        self.assertEqual(self.cause("The file .coderabbit.yaml is wrong."), values.UNLABELLED_THREAD)
 
     def test_label_that_blocks_comes_before_a_thread_without_one(self):
         self.assertEqual(self.cause("The focus is lost.", "todo: Name it."), values.BLOCKING_LABEL)
@@ -185,6 +195,10 @@ class SignsOfFalseAlarm(unittest.TestCase):
         repeated = run(job("Build", "failure"), job("Build", "success", 2), conclusion="success", attempt=2)
         self.assertTrue(values.passed_later(repeated) and values.has_failed(repeated))
 
+    def test_run_that_did_not_start_or_timed_out_failed(self):
+        for conclusion in ("startup_failure", "timed_out"):
+            self.assertTrue(values.has_failed(run(conclusion=conclusion)))
+
     def test_repeat_after_cancellation_is_no_sign(self):
         self.assertFalse(values.passed_later(
             run(job("Build", "cancelled"), job("Build", "success", 2), conclusion="success", attempt=2)))
@@ -221,16 +235,23 @@ class PeriodOfReport(unittest.TestCase):
 
 
 class ReadJobs(unittest.TestCase):
-    def test_only_merged_jobs_count(self):
+    def test_merge_of_the_pull_request_ends_a_job_whatever_its_stage(self):
         with tempfile.TemporaryDirectory() as folder:
-            for stage in ("merged", "rejected"):
+            for number, stage in ((1, "merged"), (2, "needs-human"), (None, "rejected")):
                 path = Path(folder) / stage
                 path.mkdir()
                 (path / "job.json").write_text(json.dumps({
-                    "issue": 1, "pr": 2, "stage": stage, "intake": {"risk": "low"}, "cost_usd": 1.5,
-                    "started": "2026-12-01T00:00:00Z", "ended": "2026-12-01T01:30:00Z",
+                    "issue": 1, "pr": number, "stage": stage, "intake": {"risk": "low"}, "cost_usd": 1.5,
+                    "started": "2026-12-01T00:00:00Z", "ended": "2026-12-05T00:00:00Z",
                 }), encoding="utf-8")
-            self.assertEqual([job["minutes"] for job in values.read_jobs(Path(folder))], [90])
+            merged_at = {1: "2026-12-01T01:30:00Z", 2: "2026-12-01T02:00:00Z"}
+            self.assertEqual([job["minutes"] for job in values.read_jobs(Path(folder), merged_at)], [90, 120])
+
+
+class ColumnsOfPullRequest(unittest.TestCase):
+    def test_branch_of_the_factory_without_a_job_is_not_by_hand(self):
+        pull_request = {"number": 1, "headRefName": "factory/1-a", "author": {"is_bot": False}}
+        self.assertEqual(values.columns_of_pull_request(pull_request, {}), {values.FACTORY, values.ALL})
 
 
 if __name__ == "__main__":
