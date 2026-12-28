@@ -153,7 +153,7 @@ Only organizers SHALL be able to use organizer functions. An organizer SHALL be 
 - **THEN** Adunata answers as for a first grant and the member holds the role once
 
 ### Requirement: Account menu
-In the organizer area the client SHALL show one account menu after the destinations, at the lower end of the sidebar or of the dialog "Menu", in German "Menü". A line of 1 px in the separator colour SHALL set it apart. Its trigger SHALL fill the width there and show the organizer's first and last name. A long name SHALL wrap and SHALL never be cut. The menu SHALL hold, in this order, a link to the organizer's own member entry, the language choice, a separator and sign-out. It SHALL work with the keyboard alone. A page in the narrow frame SHALL show no account menu, with or without a session.
+In the organizer area the client SHALL show one account menu after the destinations, at the lower end of the sidebar or of the dialog "Menu", in German "Menü". A line of 1 px in the separator colour SHALL set it apart. The menu SHALL hold, in this order, a link to the organizer's own member entry, the language choice, a separator and sign-out. It SHALL work with the keyboard alone. A page in the narrow frame SHALL show no account menu, with or without a session.
 
 #### Scenario: Open the menu
 - **WHEN** a signed-in organizer named Ada Lovelace opens the account menu
@@ -167,10 +167,6 @@ In the organizer area the client SHALL show one account menu after the destinati
 - **WHEN** an organizer focuses the trigger, opens the menu with Enter, moves to sign-out with the arrow keys and presses Enter
 - **THEN** the client signs the organizer out
 
-#### Scenario: Header on a phone
-- **WHEN** an organizer named Anna-Katharina Schulze-Bergmann views the sidebar at 1280 px, and the dialog "Menu" at 390 px with the text at 200 %
-- **THEN** the trigger shows the whole name on as many lines as it needs, and neither sidebar, dialog nor page scrolls sideways
-
 #### Scenario: No session
 - **WHEN** a person without a session views the sign-in page
 - **THEN** the page shows no account menu and no sign-out
@@ -179,8 +175,15 @@ In the organizer area the client SHALL show one account menu after the destinati
 - **WHEN** a signed-in organizer opens a personal link
 - **THEN** the page shows no account menu and no sign-out
 
+### Requirement: Trigger of the account menu
+The trigger of the account menu SHALL fill the width of the sidebar or of the dialog "Menu", in German "Menü", and show the organizer's first and last name. A long name SHALL wrap and SHALL never be cut.
+
+#### Scenario: Long name
+- **WHEN** an organizer named Anna-Katharina Schulze-Bergmann views the sidebar at 1280 px, and the dialog "Menu" at 390 px with the text at 200 %
+- **THEN** the trigger shows the whole name on as many lines as it needs, and neither sidebar, dialog nor page scrolls sideways
+
 ### Requirement: Sign-out in the account menu
-The client SHALL offer sign-out only as the last entry of the account menu, after a separator, and SHALL not ask for confirmation. A sign-out SHALL end the session, show the sign-in page and clear the data the client cached. When sign-out fails, the client SHALL name the failure directly above the trigger of the account menu, so the message stays visible after the menu closes. A dialog "Menu", in German "Menü", that holds the account menu SHALL stay open then. While that dialog is closed, the header of the narrow form SHALL show the message. The message SHALL stay when the window crosses the width at which the organizer area changes its form.
+The client SHALL offer sign-out only as the last entry of the account menu, after a separator, and SHALL not ask for confirmation. A sign-out SHALL end the session, show the sign-in page and clear the data the client cached.
 
 #### Scenario: Sign out from the menu
 - **WHEN** a signed-in organizer opens the account menu and chooses sign-out, once in the sidebar and once in the dialog "Menu"
@@ -189,6 +192,9 @@ The client SHALL offer sign-out only as the last entry of the account menu, afte
 #### Scenario: Sign-out not in the navigation row
 - **WHEN** a signed-in organizer views any page with the account menu closed
 - **THEN** no sign-out control is visible
+
+### Requirement: Failed sign-out
+When sign-out fails, the client SHALL name the failure directly above the trigger of the account menu, so the message stays visible after the menu closes. A dialog "Menu", in German "Menü", that holds the account menu SHALL stay open then. While that dialog is closed, the header of the narrow form SHALL show the message. The message SHALL stay when the window crosses the width at which the organizer area changes its form.
 
 #### Scenario: Sign-out fails
 - **WHEN** an organizer chooses sign-out and the server answers with an error
@@ -330,7 +336,7 @@ A change of the mail address of an organizer SHALL keep the sessions of the orga
 - **THEN** the next request in that session is accepted
 
 ### Requirement: Account menu inside the window
-The open account menu SHALL open upwards, SHALL lie inside the window and SHALL scroll in itself when it is higher than its room. With less than 8rem of room above the trigger, the menu SHALL cover the trigger and use the height of the window except for 0.5rem at the top and at the bottom. The menu SHALL stay inside the window when the sidebar or the dialog scrolls under it. Opening and closing the menu SHALL not scroll the page behind the sidebar. The click or the tap that opens the menu SHALL choose no entry, also where the menu covers the trigger.
+The open account menu SHALL open upwards, SHALL lie inside the window and SHALL scroll in itself when it is higher than its room. The menu SHALL stay inside the window when the sidebar or the dialog scrolls under it. Opening and closing the menu SHALL not scroll the page behind the sidebar.
 
 #### Scenario: Room above the trigger
 - **WHEN** an organizer opens the account menu at 1280 by 800 px
@@ -347,6 +353,9 @@ The open account menu SHALL open upwards, SHALL lie inside the window and SHALL 
 #### Scenario: Low window and enlarged text
 - **WHEN** an organizer opens the account menu with the text at 200 % at 1280 by 500 px, at 844 by 390 px, at 320 by 568 px and at 320 by 256 px
 - **THEN** each edge of the menu lies inside the window, the first entry is visible as a whole, and the arrow keys bring every entry into view
+
+### Requirement: Account menu over its trigger
+With less than 8rem of room above the trigger, the menu SHALL cover the trigger and use the height of the window except for 0.5rem at the top and at the bottom. The click or the tap that opens the menu SHALL choose no entry, also where the menu covers the trigger.
 
 #### Scenario: Little room above the trigger
 - **WHEN** an organizer opens the account menu at 320 by 256 px with the text at 200 %

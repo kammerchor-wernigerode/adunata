@@ -505,7 +505,7 @@ Removing the deadline SHALL always be valid.
 - **THEN** Adunata accepts the change
 
 ### Requirement: Deadline in the form
-The form of the gathering SHALL offer the deadline as an optional number with the unit days or weeks and, next to it, a calendar for the last day to answer. A number in weeks SHALL count 7 days per week. Choosing a day in the calendar SHALL set the number in days. Changing the number or the unit SHALL move the day in the calendar. An empty number SHALL mean no deadline. While a native day field holds a refused day, the empty number SHALL block the save instead and a change of the unit SHALL leave that day.
+The form of the gathering SHALL offer the deadline as an optional number with the unit days or weeks and, next to it, a calendar for the last day to answer. A number in weeks SHALL count 7 days per week. Choosing a day in the calendar SHALL set the number in days. Changing the number or the unit SHALL move the day in the calendar. An empty number SHALL mean no deadline. "Refused last day beside number and unit" names the exceptions.
 
 #### Scenario: Number, unit and calendar
 - **WHEN** an organizer opens the form of a gathering
@@ -526,6 +526,17 @@ The form of the gathering SHALL offer the deadline as an optional number with th
 #### Scenario: Empty number means no deadline
 - **WHEN** the number is empty and no refused day stands beside it
 - **THEN** the gathering has no deadline
+
+### Requirement: Refused last day beside number and unit
+While a native day field holds a refused day as the last day to answer, the empty number SHALL block the save instead of meaning no deadline, and a change of the unit SHALL leave that day.
+
+#### Scenario: Unit changes beside a refused day
+- **WHEN** 14 March 2027 is refused as the last day to answer in a native day field and the organizer changes the unit from days to weeks
+- **THEN** the field keeps 14 March 2027 and the number stays empty
+
+#### Scenario: Save with an empty number beside a refused day
+- **WHEN** 14 March 2027 is refused as the last day to answer in a native day field, the number is empty and the organizer presses "Save"
+- **THEN** nothing is sent and the gathering is not saved without a deadline
 
 ### Requirement: Selectable days of the deadline calendar
 The calendar of the deadline SHALL enable only the days from today by the date of the browser up to the day before the first day. A native day field SHALL carry the same days as its limits, which begin at the stored day when that lies earlier. Both SHALL be disabled without a first day. They SHALL also be disabled when no such day is left, except a native field that still holds a refused day, which then has no limits.

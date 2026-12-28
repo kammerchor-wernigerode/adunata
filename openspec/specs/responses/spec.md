@@ -597,7 +597,7 @@ A response form without a stored status SHALL open with no status chosen and SHA
 - **THEN** the form shows only the comment and "Save response", in German "Antwort speichern"
 
 ### Requirement: Whole gathering or a period
-The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise". "Only part of the time", in German "Nur zeitweise", SHALL show the labelled pairs "Arrival", in German "Anreise", and "Departure", in German "Abreise", each a date picker for the day and a field for the time, and a presence bar as preview. A calendar SHALL enable only the days of the gathering, and a native day field SHALL carry them as its limits.
+The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise".
 
 #### Scenario: Whole gathering
 - **WHEN** a member of a gathering from Friday to Sunday keeps "The whole time", in German "Die ganze Zeit", and saves
@@ -606,6 +606,9 @@ The form SHALL ask "When are you there?", in German "Wann bist du da?", with the
 #### Scenario: Long gathering
 - **WHEN** a gathering lasts from 5 to 18 July
 - **THEN** the second line of "The whole time", in German "Die ganze Zeit", names "5 to July 18", in German "5. bis 18. Juli"
+
+### Requirement: Fields of a period
+"Only part of the time", in German "Nur zeitweise", SHALL show the labelled pairs "Arrival", in German "Anreise", and "Departure", in German "Abreise", each a date picker for the day and a field for the time, and a presence bar as preview. A calendar SHALL enable only the days of the gathering, and a native day field SHALL carry them as its limits.
 
 #### Scenario: Defaults of a period
 - **WHEN** a member of a gathering of 3 days chooses "Only part of the time", in German "Nur zeitweise", for the first time
@@ -638,7 +641,7 @@ Opening and saving a form SHALL not change a stored arrival or departure that th
 - **THEN** the form reports no wrong order, because an unstated departure means the end of the gathering, and Adunata stores the response
 
 ### Requirement: Order of arrival and departure in the form
-The form SHALL mark a departure at or before the arrival as invalid with an edge in the error colour and the message "Departure lies before arrival. Choose a later time or a later day.", in German "Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag.", below it, and hide the preview. A calendar for the departure SHALL disable the days before the day of arrival, and a native day field SHALL start its limits there. A change that moves the day of departure SHALL be announced.
+The form SHALL mark a departure at or before the arrival as invalid with an edge in the error colour and the message "Departure lies before arrival. Choose a later time or a later day.", in German "Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag.", below it, and hide the preview.
 
 #### Scenario: Departure before arrival
 - **WHEN** a member of a gathering of one day chooses arrival 18:00 and departure 15:00
@@ -647,6 +650,9 @@ The form SHALL mark a departure at or before the arrival as invalid with an edge
 #### Scenario: Save with the wrong order
 - **WHEN** the member presses "Save response", in German "Antwort speichern", while the departure is invalid
 - **THEN** nothing is sent and the focus moves to the departure
+
+### Requirement: Day of departure follows the arrival
+A calendar for the departure SHALL disable the days before the day of arrival, and a native day field SHALL start its limits there. A change that moves the day of departure SHALL be announced.
 
 #### Scenario: Day of arrival moves past the departure
 - **WHEN** a member of a gathering from Friday to Sunday sets the arrival to Sunday while the departure is Saturday
