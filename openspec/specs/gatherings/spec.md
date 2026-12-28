@@ -440,10 +440,10 @@ The button "Save & add another" SHALL store the gathering and keep the form open
 - **THEN** Adunata stores the gathering and keeps the form open with its title, the entries "Köln" and "Düsseldorf" in this order and its description, empty first and last day and the focus on the title
 
 ### Requirement: Line for the stored gathering
-The form SHALL then show a line, announced to screen readers, that names the title and the span of the stored gathering and links to its page. The line SHALL stay until the next save or refusal replaces it.
+The form SHALL then show a line, announced to screen readers, that names the title and the span of the stored gathering, or its times as "Times in the notice after a save" says, and links to its page. The line SHALL stay until the next save or refusal replaces it.
 
 #### Scenario: Line names the stored gathering
-- **WHEN** an organizer has stored a gathering with "Save & add another"
+- **WHEN** an organizer has stored a gathering without times with "Save & add another"
 - **THEN** the form shows a line, announced to screen readers, that names the title and the span of the stored gathering and links to its page
 
 #### Scenario: Line stays until replaced
@@ -1732,10 +1732,14 @@ Every answer of the API that names the days of a gathering SHALL carry `start` a
 - **THEN** Adunata stores 18:00 in Europe/Berlin
 
 ### Requirement: Refused forms of start and end in the API
-Adunata SHALL refuse, with status 422 on that end, an offset that the zone does not have at that time with the error code `offsetMismatch`, a `dateTime` without `timeZone` with `required` and seconds other than `00` with `invalid`. It SHALL refuse an object that holds `date` together with `dateTime` or `timeZone` with `invalid`.
+Adunata SHALL refuse, with status 422 on that end, an offset other than the one that an answer would give for that time with the error code `offsetMismatch`, a `dateTime` without `timeZone` with `required` and seconds other than `00` with `invalid`. It SHALL refuse an object that holds `date` together with `dateTime` or `timeZone` with `invalid`.
 
 #### Scenario: Offset that does not fit
 - **WHEN** a request gives `start` as `{"dateTime": "2027-03-12T18:00:00+02:00", "timeZone": "Europe/Berlin"}`
+- **THEN** Adunata refuses it with the error code `offsetMismatch` on `start`
+
+#### Scenario: Later offset of a repeated time
+- **WHEN** a request gives `start` as `{"dateTime": "2027-10-31T02:30:00+01:00", "timeZone": "Europe/Berlin"}`
 - **THEN** Adunata refuses it with the error code `offsetMismatch` on `start`
 
 #### Scenario: Time without a time zone

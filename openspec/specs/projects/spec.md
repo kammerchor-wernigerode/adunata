@@ -1889,7 +1889,7 @@ The sentence about joining SHALL read "If you answer Yes or Maybe for a gatherin
 - **THEN** the HTML part shows "Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun." 20 px below the request
 
 ### Requirement: Rows of the gatherings in the mail of a project
-Each gathering SHALL be one row with 16 px between rows, showing the place line as `mail-place` forms it in muted italics, the title in 18 px inside a `strong`, the full date as `full-date-*` forms it and in muted text the line of its deadline. The titles SHALL be no headings.
+Each gathering SHALL be one row with 16 px between rows, showing the place line as `mail-place` forms it in muted italics, the title in 18 px inside a `strong`, the full date as `full-date-*` forms it, or the times as "Times of a gathering in the mails of a project" says, and in muted text the line of its deadline. The titles SHALL be no headings.
 
 #### Scenario: Titles are no headings
 - **WHEN** someone reads the HTML part of a mail of a project
@@ -2858,7 +2858,7 @@ The reminder SHALL never make a member asked. It SHALL be no mail of the project
 - **THEN** Ben has a working link to the project, stays in the line-up and is not listed in the section "Asked"
 
 ### Requirement: Gatherings the reminder of a project names
-The reminder SHALL name the open gatherings of its member and no other gathering, ordered by first day. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" describes. After the reminder is queued each invitation of the member at a named gathering SHALL be notified, as a mail of the project notifies, so "not notified yet" disappears there.
+The reminder SHALL name the open gatherings of its member and no other gathering, ordered by first day. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" and "Time zones in the calendar file of the mail of a project" describe. After the reminder is queued each invitation of the member at a named gathering SHALL be notified, as a mail of the project notifies, so "not notified yet" disappears there.
 
 #### Scenario: Only open gatherings
 - **WHEN** Ben stands at "Probe", without a response, at "Konzert", with the response Yes, and at "Stimmprobe", without a response but cancelled, and an organizer reminds the line-up

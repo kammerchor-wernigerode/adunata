@@ -31,8 +31,8 @@ An invitation SHALL have one of the statuses pending, accepted, tentative or dec
 ### Requirement: Period of presence
 A member who accepts or accepts tentatively SHALL be able to state when they arrive and when they leave, in steps of 30 minutes within the span of the gathering. The departure SHALL lie after the arrival. Without a stated period Adunata SHALL treat the member as present for the whole gathering. These times SHALL be wall-clock times at the place of the gathering without a time zone, and Adunata SHALL show them unchanged.
 
-#### Scenario: Times in the time zone of the instance
-- **WHEN** the instance runs in the time zone Europe/Berlin and a member arrives on 14 March 2027 at 18:00 local time
+#### Scenario: Times shown unchanged
+- **WHEN** the instance runs in the time zone Europe/Berlin and a member states 14 March 2027 at 18:00 as the arrival at a gathering in the time zone Europe/Helsinki
 - **THEN** the form and the overview show 18:00, whatever time zone the browser or the server uses
 
 #### Scenario: Time between the steps
