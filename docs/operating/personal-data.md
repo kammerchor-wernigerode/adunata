@@ -139,7 +139,7 @@ The file leaves out this data:
 The export does not reach these places, so check them yourself:
 
 - the settings in the table [`bootstrap`](configuration.md#settings) and the settings [`contact.mail`](configuration.md#settings) and [`mail.sender`](configuration.md#settings), which can name the person
-- the [browser](#browser) of the person
+- the [browsers](#browser) of the organizers, which can keep the name as a search text and the identifier of the person in a selection of members to invite, and the browser of the person, who can look there
 - the [logs](#logs) of the reverse proxy, the mail server and the host
 - [backups](backup.md) of the database
 - files that organizers downloaded and mail that was already delivered
