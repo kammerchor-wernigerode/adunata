@@ -30,7 +30,9 @@ export function NotFound() {
       {!inOrganizerFrame && title}
       <p className="mt-2 first:mt-0">{translate('not-found-text')}</p>
       <p className="mt-4">
-        {inOrganizerFrame ? <Link to="/gatherings">{translate('nav-to-gatherings')}</Link> : <Link to="/sign-in">{translate('not-found-to-sign-in')}</Link>}
+        <Link to={inOrganizerFrame ? '/gatherings' : '/sign-in'} activeOptions={{ exact: true }}>
+          {translate(inOrganizerFrame ? 'nav-to-gatherings' : 'not-found-to-sign-in')}
+        </Link>
       </p>
     </Section>
   )
