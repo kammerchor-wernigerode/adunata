@@ -4,8 +4,8 @@ All paths are below `client/src/routes/_organizer/gatherings/$gatheringId/`. The
 
 ## 1. State per gathering
 
-- [ ] 1.1 Add tests that open two gatherings, so that the data of both is in the cache, and then go from the first to the second through the history of the router. Cover the four scenarios of "State of the overview download per gathering": an earlier failure shows no alert on the second gathering, a press there during a held download of the first sends a request for the second and saves its file, and a late failure and a late success of the first show no alert on the second, while the late success still saves the file of the first. Verify that the tests of the earlier failure and of the press fail on an assertion before task 1.2
-- [ ] 1.2 Give `DownloadOverview` in `-components/Overview.tsx` the id of the gathering as key, as design.md describes. Verify that the tests of 1.1 and the existing tests of the file pass
+- [x] 1.1 Add tests that open two gatherings, so that the data of both is in the cache, and then go from the first to the second through the history of the router. Cover the four scenarios of "State of the overview download per gathering": an earlier failure shows no alert on the second gathering, a press there during a held download of the first sends a request for the second and saves its file, and a late failure and a late success of the first show no alert on the second, while the late success still saves the file of the first. Verify that the tests of the earlier failure and of the press fail on an assertion before task 1.2
+- [x] 1.2 Give `DownloadOverview` in `-components/Overview.tsx` the id of the gathering as key, as design.md describes. Verify that the tests of 1.1 and the existing tests of the file pass
 
 ## 2. Time limit
 
