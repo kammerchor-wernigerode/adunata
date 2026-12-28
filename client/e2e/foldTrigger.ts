@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Locator, type Page } from './fixtures.ts'
+import { untilSettled } from './settled.ts'
 
 type Lines = { left: string[]; right: string[]; top: string[]; bottom: string[] }
 
@@ -77,6 +78,7 @@ function focusOutline(trigger: Locator) {
 export async function checkTriggerSpanningCard(page: Page, trigger: Locator, name: string): Promise<void> {
   for (const width of [1280, 600, 390]) {
     await page.setViewportSize({ width, height: 844 })
+    await untilSettled(page)
     for (const open of [false, true]) {
       if (((await trigger.getAttribute('aria-expanded')) === 'true') !== open) await trigger.click()
       await expect(trigger).toHaveAttribute('aria-expanded', String(open))

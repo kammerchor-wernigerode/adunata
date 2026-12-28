@@ -4,6 +4,7 @@ import { created, isoDay } from './data.ts'
 import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
 import { session } from './session.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US', storageState: session })
 
@@ -30,7 +31,7 @@ async function fits(page: Page, width: number, textSize: string): Promise<boolea
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, textSize)
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   const fitting = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
@@ -76,7 +77,7 @@ async function view(page: Page, width: number, textSize: string): Promise<void> 
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, textSize)
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
 }
 
 test('line-up of a project with sixty members, its page and the overview of a gathering in it', async ({ page }) => {
@@ -134,16 +135,19 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
+  await untilSettled(page)
   await page.getByRole('button', { name: 'Soprano, 20 in the line-up' }).click()
   expect(await wholeInside(page, longName), 'long name in the opened group at 390 px with text at 200 %').toBe(true)
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
   })
   await page.setViewportSize({ width: 320, height: 844 })
+  await untilSettled(page)
   await expect(page.getByRole('listitem').filter({ hasText: longName })).toContainText('1 pending')
   expect(await wholeInside(page, longName), 'long name and its counts in the opened group at 320 px').toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'opened group at 320 px').toBe(true)
   await page.setViewportSize({ width: 1280, height: 800 })
+  await untilSettled(page)
   await checkPage(page, 'page of the project')
 
   await page.goto(`/projects/${project.id}/line-up?gathering=${gathering.id}`)
@@ -156,6 +160,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
+  await untilSettled(page)
   await page.route('**/api/projects/*/line-up', (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 500 }) : route.fallback()))
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Something went wrong. Try again.' }).first()).toBeVisible()
@@ -168,6 +173,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
     document.documentElement.style.fontSize = ''
   })
   await page.setViewportSize({ width: 1280, height: 800 })
+  await untilSettled(page)
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('[data-slot="alert"]', { hasText: 'Line-up saved. One joined and is not notified yet.' })).toBeFocused()
 
@@ -200,6 +206,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
+  await untilSettled(page)
   expect(await wholeInside(page, `Add member to P${'a'.repeat(99)}`), 'long project name inside its link').toBe(true)
 
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -214,7 +221,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
     await page.evaluate((size) => {
       document.documentElement.style.fontSize = size
     }, textSize)
-    await page.evaluate(() => document.fonts.ready)
+    await untilSettled(page)
     expect(
       await preview.evaluate((element) => {
         const bounds = element.getBoundingClientRect()
@@ -227,6 +234,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
     document.documentElement.style.fontSize = ''
   })
   await page.setViewportSize({ width: 1280, height: 800 })
+  await untilSettled(page)
   await checkPage(page, 'form of a gathering with the preview of the projects')
   expect(await edgesInForcedColours(page, '[data-slot="projects-preview"]'), 'edge of the preview in forced colours').toBe(true)
 

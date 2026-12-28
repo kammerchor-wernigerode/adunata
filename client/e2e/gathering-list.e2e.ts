@@ -2,6 +2,7 @@
 import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
 import { checkTriggerSpanningCard } from './foldTrigger.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -35,7 +36,7 @@ async function resize(page: Page, width: number, fontSize: string): Promise<void
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, fontSize)
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
 }
 
 /** How the page and the head of the group lay out at a width of the viewport and a size of the text, measured once the fonts of the client have loaded. */

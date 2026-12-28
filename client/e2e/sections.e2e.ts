@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from './fixtures.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -30,7 +31,7 @@ async function resize(page: Page, width: number, fontSize: string, height = 844)
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, fontSize)
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
 }
 
 test('list of sections with long names scrolls only vertically and puts the number below the name', async ({ page }) => {
@@ -160,7 +161,7 @@ test('fields of the form of a section scroll clear of the bar in a short window'
   await page.setViewportSize({ width: 1280, height: 500 })
   await page.goto('/settings/sections/1')
   await expect(page.getByText(/has 22 members/)).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   const sticks = await page.evaluate(() => {
     const bar = document.querySelector('[data-slot=action-bar]')!
     const rows = document.querySelector('form fieldset fieldset > [data-slot=section]')!
