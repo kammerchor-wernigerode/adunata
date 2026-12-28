@@ -20,7 +20,7 @@ export function ExportMember({ member }: { member: Member }) {
         {translate('overview-download-notice')}
       </p>
       <Button asChild variant="outline" className="h-auto min-h-11 shrink py-2 whitespace-normal">
-        <a href={getExportMemberUrl(member.id)} aria-describedby="export-member-content export-member-notice">
+        <a download href={getExportMemberUrl(member.id)} aria-describedby="export-member-content export-member-notice">
           <Download aria-hidden="true" />
           {translate('member-export-download')}
         </a>

@@ -114,6 +114,20 @@ test('organizer downloads the data of a member as a file named after the id', as
   expect(stored.invitations.map((invitation) => invitation.gathering.title)).toEqual(['Moved mailbox'])
 })
 
+test('failed export keeps the page and its unsaved entries', async ({ page }) => {
+  const id = await invitedMember(page, 'fanny-expired@example.org')
+  await page.goto(`/members/${id}`)
+  await page.getByLabel('Last name').fill('Mendelssohn')
+  await page.context().clearCookies()
+  const outcome = Promise.race([
+    page.waitForEvent('download').then((download) => download.failure()),
+    page.waitForEvent('framenavigated').then(() => 'left the page'),
+  ])
+  await page.getByRole('link', { name: 'Download JSON' }).click()
+  expect(await outcome).toBe('canceled')
+  await expect(page.getByLabel('Last name')).toHaveValue('Mendelssohn')
+})
+
 test('export of a member with a long name shows its German texts whole on a narrow screen with large text', async ({ page }) => {
   const { id } = await created<{ id: number }>(
     page.request.post('/api/members', {
