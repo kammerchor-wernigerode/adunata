@@ -134,6 +134,9 @@ test('overview beside the sidebar on a page 992 px wide shows staffing in column
   expect(name!.x + name!.width, 'sentence beside the name').toBeLessThanOrEqual(sentence!.x)
   expect(sentence!.x + sentence!.width, 'boxes beside the sentence').toBeLessThanOrEqual(boxes!.x)
   expect(boxes!.y, 'boxes on the line of the sentence').toBeLessThan(sentence!.y + sentence!.height)
+  const invitation = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Grace Hopper' }) })
+  const paddingAfterColumns = await invitation.evaluate((element) => element.getBoundingClientRect().right - element.lastElementChild!.getBoundingClientRect().right)
+  expect(paddingAfterColumns, 'padding after the last column').toBeGreaterThanOrEqual(16)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 })
 
