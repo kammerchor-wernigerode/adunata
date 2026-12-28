@@ -89,7 +89,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
               type="email"
               name="email"
               autoComplete="email"
-              required
+              aria-required="true"
               readOnly={pending}
               value={mail}
               onChange={(event) => {

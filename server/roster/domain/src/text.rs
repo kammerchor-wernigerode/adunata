@@ -99,6 +99,15 @@ mod tests {
     }
 
     #[test]
+    fn a_character_outside_the_basic_multilingual_plane_counts_as_one() {
+        assert!(line_of_text(&"\u{1d11e}".repeat(4), 4).is_ok());
+        assert_eq!(
+            line_of_text(&"\u{1d11e}".repeat(5), 4),
+            Err(Refusal::TooLong)
+        );
+    }
+
+    #[test]
     fn every_control_character_is_refused_also_line_breaks() {
         for text in ["a\0b", "a\u{1b}b", "a\u{7f}b", "a\u{85}b", "a\nb", "a\tb"] {
             assert_eq!(line_of_text(text, 10), Err(Refusal::Invalid), "{text:?}");

@@ -1,8 +1,5 @@
 use time::{Date, PrimitiveDateTime};
 
-const MAX_BEDS: i16 = 20;
-const MAX_FREE_SEATS: i16 = 8;
-const MAX_COMMENT_LENGTH: usize = 2000;
 const STEP_MINUTES: u8 = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -80,7 +77,7 @@ impl Period {
             refusals.push(ResponseRefusal::DepartureInvalid);
         } else if arrival
             .zip(departure)
-            .is_some_and(|(arrival, departure)| departure < arrival)
+            .is_some_and(|(arrival, departure)| departure <= arrival)
         {
             refusals.push(ResponseRefusal::DepartureBeforeArrival);
         }
@@ -115,10 +112,13 @@ pub enum Beds {
 }
 
 impl Beds {
+    pub const MIN_COUNT: i16 = 1;
+    pub const MAX_COUNT: i16 = 20;
+
     fn checked(answer: Option<BedsAnswer>, count: Option<i16>) -> Result<Self, ResponseRefusal> {
         let counted = || {
             let count = count.ok_or(ResponseRefusal::BedCountRequired)?;
-            if (1..=MAX_BEDS).contains(&count) {
+            if (Self::MIN_COUNT..=Self::MAX_COUNT).contains(&count) {
                 Ok(count)
             } else {
                 Err(ResponseRefusal::BedCountOutOfRange)
@@ -140,6 +140,9 @@ pub enum Car {
 }
 
 impl Car {
+    pub const MIN_FREE_SEATS: i16 = 0;
+    pub const MAX_FREE_SEATS: i16 = 8;
+
     fn checked(
         answer: Option<CarAnswer>,
         free_seats: Option<i16>,
@@ -149,7 +152,7 @@ impl Car {
             CarAnswer::Ride => Ok(Self::Ride),
             CarAnswer::Drive => {
                 let free_seats = free_seats.ok_or(ResponseRefusal::FreeSeatsRequired)?;
-                if (0..=MAX_FREE_SEATS).contains(&free_seats) {
+                if (Self::MIN_FREE_SEATS..=Self::MAX_FREE_SEATS).contains(&free_seats) {
                     Ok(Self::Drive { free_seats })
                 } else {
                     Err(ResponseRefusal::FreeSeatsOutOfRange)
@@ -163,7 +166,7 @@ fn checked_comment(comment: Option<&str>) -> Result<Option<String>, CommentRefus
     let comment = comment.unwrap_or_default().trim();
     let allowed =
         |character: char| !character.is_control() || matches!(character, '\n' | '\r' | '\t');
-    if comment.chars().count() > MAX_COMMENT_LENGTH {
+    if comment.chars().count() > Response::MAX_COMMENT_LENGTH {
         Err(CommentRefusal::TooLong)
     } else if comment.chars().all(allowed) {
         Ok((!comment.is_empty()).then(|| comment.to_owned()))
@@ -182,6 +185,8 @@ pub struct Response {
 }
 
 impl Response {
+    pub const MAX_COMMENT_LENGTH: usize = 2000;
+
     pub fn new(
         proposal: &ResponseProposal,
         first_day: Date,
@@ -347,13 +352,15 @@ mod tests {
     }
 
     #[test]
-    fn a_departure_before_the_arrival_is_refused_once() {
+    fn a_departure_at_or_before_the_arrival_is_refused_once() {
         let noon = datetime!(2027-03-15 12:00);
-        assert!(period(noon, noon).is_ok());
-        assert_eq!(
-            period(noon, datetime!(2027-03-15 11:30)),
-            Err(vec![ResponseRefusal::DepartureBeforeArrival])
-        );
+        assert!(period(noon, datetime!(2027-03-15 12:30)).is_ok());
+        for departure in [noon, datetime!(2027-03-15 11:30)] {
+            assert_eq!(
+                period(noon, departure),
+                Err(vec![ResponseRefusal::DepartureBeforeArrival])
+            );
+        }
         assert_eq!(
             period(noon, datetime!(2027-03-15 11:45)),
             Err(vec![ResponseRefusal::DepartureInvalid])

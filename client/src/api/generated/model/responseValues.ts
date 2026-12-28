@@ -31,8 +31,10 @@ export interface ResponseValues {
      */
   freeSeats?: number | null;
   /**
+     * Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.
      * @maxLength 2000
      * @nullable
+     * @pattern ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
      */
   comment?: string | null;
 }

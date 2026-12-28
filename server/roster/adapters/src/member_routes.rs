@@ -3,8 +3,8 @@ use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use roster_application::{
-    LinksToOldAddress, MemberEvents, MemberId, MemberOutcome, MemberRefusal, MemberView, Refused,
-    SupportedLanguages,
+    LinksToOldAddress, MailAddress, MemberEvents, MemberId, MemberOutcome, MemberRefusal,
+    MemberView, PersonName, Refused, SupportedLanguages,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -58,8 +58,11 @@ impl From<MemberView> for Member {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NewMember {
+    #[schema(schema_with = web::required_line::<{ PersonName::MAX_LENGTH }>)]
     pub first_name: String,
+    #[schema(schema_with = web::required_line::<{ PersonName::MAX_LENGTH }>)]
     pub last_name: String,
+    #[schema(schema_with = web::required_line::<{ MailAddress::MAX_LENGTH }>)]
     pub mail: String,
     pub language: String,
     pub section_id: Option<i64>,
@@ -68,8 +71,11 @@ pub struct NewMember {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MemberChange {
+    #[schema(schema_with = web::required_line::<{ PersonName::MAX_LENGTH }>)]
     pub first_name: String,
+    #[schema(schema_with = web::required_line::<{ PersonName::MAX_LENGTH }>)]
     pub last_name: String,
+    #[schema(schema_with = web::required_line::<{ MailAddress::MAX_LENGTH }>)]
     pub mail: String,
     pub language: String,
     pub active: bool,

@@ -7,6 +7,12 @@
  * What an organizer enters for a section, with the members to put into it and those to take out of it.
  */
 export interface SectionChange {
+  /**
+     * One line without control characters. The server drops white space at both ends before it counts the length.
+     * @minLength 1
+     * @maxLength 100
+     * @pattern ^[^\x00-\x1F\x7F-\x9F]*$
+     */
   name: string;
   memberIds?: number[];
   removedMemberIds?: number[];

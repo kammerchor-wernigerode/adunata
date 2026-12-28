@@ -970,6 +970,8 @@ describe('organizer role in the member form', () => {
     )
     renderApp(address)
     const mail = await screen.findByLabelText('Mail address')
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Ada' } })
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Lovelace' } })
     fireEvent.change(mail, { target: { value: refused } })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(document.activeElement).toBe(mail))
@@ -2143,5 +2145,93 @@ describe('section filter of the member list', () => {
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await settled(app)
     expect(requests.members).toBe(2)
+  })
+})
+
+async function saveNew(values: Record<'First name' | 'Last name' | 'Mail address', string>, answer: () => Response = () => HttpResponse.json(clara, { status: 201 })) {
+  signedIn()
+  const requests: string[] = []
+  server.use(
+    http.post('*/api/members', () => {
+      requests.push('add')
+      return answer()
+    }),
+  )
+  renderApp('/members/new')
+  await screen.findByLabelText('First name')
+  for (const [label, value] of Object.entries(values)) fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  return requests
+}
+
+describe('check of the form of a member before the request', () => {
+  const valid = { 'First name': 'Clara', 'Last name': 'Schumann', 'Mail address': 'clara@example.org' }
+  const incomplete = 'This mail address is incomplete. Enter an address such as name@example.org.'
+
+  it.each([
+    ['Last name', '', 'Fill in this field.'],
+    ['First name', 'x'.repeat(101), 'This is too long.'],
+    ['First name', 'Cla\u0007ra', 'This value is not valid.'],
+    ['Mail address', '', 'Fill in this field.'],
+    ['Mail address', `${'x'.repeat(243)}@example.org`, 'This is too long.'],
+    ['Mail address', 'clara.example.org', incomplete],
+    ['Mail address', '@example.org', incomplete],
+  ])('refuses the field "%s" with the value "%s"', async (label, value, text) => {
+    const requests = await saveNew({ ...valid, [label]: value })
+    const field = screen.getByLabelText(label)
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(descriptionOf(field)).toBe(text)
+    expect(requests).toEqual([])
+  })
+
+  it('names every refused field and moves the focus to the first', async () => {
+    await saveNew({ ...valid, 'First name': '', 'Last name': '' })
+    const first = screen.getByLabelText('First name')
+    await waitFor(() => expect(document.activeElement).toBe(first))
+    expect(descriptionOf(first)).toBe('Fill in this field.')
+    expect(descriptionOf(screen.getByLabelText('Last name'))).toBe('Fill in this field.')
+  })
+
+  it('leaves the rest of an address to the server', async () => {
+    const requests = await saveNew({ ...valid, 'Mail address': 'clara@@example.org' }, () => HttpResponse.json({ errors: [{ field: 'mail', code: 'invalid' }] }, { status: 422 }))
+    expect(await screen.findByText(incomplete)).toBeTruthy()
+    expect(requests).toEqual(['add'])
+  })
+
+  it('drops the refusal of the role once the member is active', async () => {
+    signedIn()
+    renderApp('/members/1')
+    const active = await screen.findByRole('checkbox', { name: 'Active' })
+    await userEvent.click(active)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const role = screen.getByRole('checkbox', { name: 'Organizer' })
+    await waitFor(() => expect(role.getAttribute('aria-invalid')).toBe('true'))
+    await userEvent.click(active)
+    await waitFor(() => expect(role.getAttribute('aria-invalid')).toBeNull())
+  })
+
+  it('keeps the refusal of the last organizer while only "Active" changes', async () => {
+    signedIn()
+    recordingSaves(() => refusedRole('lastOrganizer'))
+    renderApp('/members/1')
+    const role = await screen.findByRole('checkbox', { name: 'Organizer' })
+    await userEvent.click(role)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('The instance needs at least one active organizer.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
+    await act(async () => undefined)
+    expect(screen.getByText('The instance needs at least one active organizer.')).toBeTruthy()
+    expect(role.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('tells which fields are required and marks no choice as optional', async () => {
+    signedIn([johannes, ada, clara], [{ id: 1, name: 'Alto' }])
+    renderApp('/members/2')
+    await screen.findByLabelText('First name')
+    const required = screen.getAllByRole<HTMLInputElement>('textbox').map((field) => [field.labels?.[0]?.textContent, field.ariaRequired, field.required, field.ariaInvalid])
+    expect(required).toEqual(['First name', 'Last name', 'Mail address'].map((label) => [label, 'true', false, null]))
+    expect(await screen.findByLabelText('Section')).toBeTruthy()
+    expect(screen.queryByText(/\(optional\)/)).toBeNull()
   })
 })

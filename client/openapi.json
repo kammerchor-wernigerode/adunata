@@ -2984,20 +2984,33 @@
         ],
         "properties": {
           "title": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "places": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
             },
-            "description": "The places in order. Each is trimmed and holds no comma."
+            "description": "Texts in order, each different and without a comma.",
+            "maxItems": 20,
+            "minItems": 1
           },
           "description": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.",
+            "maxLength": 5000,
+            "pattern": "^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$"
           },
           "firstDay": {
             "type": "string",
@@ -3818,13 +3831,25 @@
         ],
         "properties": {
           "firstName": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "lastName": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "mail": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 254,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "language": {
             "type": "string"
@@ -3962,13 +3987,25 @@
         ],
         "properties": {
           "firstName": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "lastName": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "mail": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 254,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "language": {
             "type": "string"
@@ -4203,13 +4240,20 @@
         ],
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "description": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.",
+            "maxLength": 2000,
+            "pattern": "^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$"
           }
         }
       },
@@ -4539,7 +4583,9 @@
               "string",
               "null"
             ],
-            "maxLength": 2000
+            "description": "Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.",
+            "maxLength": 2000,
+            "pattern": "^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$"
           }
         }
       },
@@ -4568,7 +4614,11 @@
         ],
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "One line without control characters. The server drops white space at both ends before it counts the length.",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
           },
           "memberIds": {
             "type": "array",

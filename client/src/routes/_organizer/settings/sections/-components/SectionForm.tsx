@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useState, type BaseSyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { addSection, changeSection, getListMembersQueryKey, getListSectionsQueryKey, useListMembers, useListSections } from '@/api/generated/api'
+import { AddSectionBody } from '@/api/generated/api.zod'
 import type { Section as EnsembleSection, FieldError as ServerFieldError, SectionChange } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -15,6 +16,7 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import type { Translate } from '@/l10n/translate'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
 import { cn } from '@/lib/utils'
 import { DeleteSection } from './DeleteSection'
@@ -43,7 +45,11 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
   const [ticks, setTicks] = useState<Ticks>({})
-  const form = useForm<SectionChange>({ defaultValues: { name: section?.name ?? '' } })
+  const form = useForm<SectionChange>({
+    defaultValues: { name: section?.name ?? '' },
+    resolver: schemaResolver(AddSectionBody, (error) => nameErrorMessage(translate, error)),
+    shouldFocusError: false,
+  })
   const { errors, isSubmitting } = form.formState
   const focusAfterSave = useFocusAfterSave(isSubmitting)
   const membersQuery = useListMembers()
@@ -70,7 +76,12 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
 
   function submit(event: BaseSyntheticEvent) {
     focusAfterSave.press(`${id}-save`)
-    return form.handleSubmit(saveOrRefuse)(event)
+    return form.handleSubmit(saveOrRefuse, focusName)(event)
+  }
+
+  function focusName() {
+    setRefusal('')
+    focusAfterSave.focus(`${id}-name`)
   }
 
   async function saveOrRefuse(values: SectionChange) {
@@ -112,6 +123,7 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
                     <Input
                       id={`${id}-name`}
                       autoComplete="off"
+                      aria-required="true"
                       aria-invalid={errors.name ? true : undefined}
                       aria-describedby={errors.name ? `${id}-name-error` : undefined}
                       {...form.register('name')}

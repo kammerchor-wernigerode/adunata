@@ -16,6 +16,11 @@ describe('values of a gathering that cannot be saved', () => {
     expect(gatheringProblems({ title: 'Probe', places: ['Halle'], firstDay, lastDay }, today, stored).map(({ field, code }) => `${field} ${code}`)).toEqual(problems)
   })
 
+  it('takes a title that the server takes', () => {
+    const values = { title: '\uFEFF', places: ['Halle'], firstDay: today, lastDay: today }
+    expect(gatheringProblems(values, today, undefined)).toEqual([])
+  })
+
   it('misses a blank title and places', () => {
     const values = { title: ' ', places: [], firstDay: today, lastDay: today }
     expect(gatheringProblems(values, today, undefined).map(({ field, code }) => `${field} ${code}`)).toEqual(['title required', 'places required'])
