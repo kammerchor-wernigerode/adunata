@@ -32,10 +32,11 @@
 |0028|[One process and one database for all contexts](../decisions/0028-one-process-and-one-database-for-all-contexts.md)|Accepted|
 |0029|[Records for decisions without a place in arc42](../decisions/0029-records-for-decisions-without-a-place-in-arc42.md)|Accepted|
 |0030|[Sign-in link and sessions follow their aggregates](../decisions/0030-sign-in-link-and-sessions-follow-their-aggregates.md)|Accepted|
-|0031|[Message carries the name of its recipient and one reference](../decisions/0031-message-carries-name-of-recipient-and-one-reference.md)|Accepted|
+|0031|[Message carries the name of its recipient and one reference](../decisions/0031-message-carries-name-of-recipient-and-one-reference.md)|Accepted, partly superseded|
 |0032|[SBOM and attestations for published artifacts](../decisions/0032-sbom-and-attestations-for-published-artifacts.md)|Accepted|
 |0033|[Mail waits for a configured time](../decisions/0033-mail-waits-for-a-configured-time.md)|Accepted, partly superseded|
 |0034|[Mail can expire](../decisions/0034-mail-can-expire.md)|Accepted|
 |0035|[Image tag for each minor version](../decisions/0035-image-tag-for-each-minor-version.md)|Accepted|
 |0036|[Instants as RFC 3339 in the API](../decisions/0036-instants-as-rfc-3339-in-the-api.md)|Accepted|
 |0037|[Planned times carry the name of their time zone](../decisions/0037-planned-times-carry-the-name-of-their-time-zone.md)|Accepted|
+|0038|[Share lock on members before mail is queued](../decisions/0038-share-lock-on-members-before-mail-is-queued.md)|Accepted|
