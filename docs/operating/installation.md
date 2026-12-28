@@ -200,7 +200,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 Continue only if it reports `OK` for the archive.
 
-The checksum shows that the download is complete. A signed attestation also proves which workflow published the archive. To verify it, install the [GitHub CLI](https://cli.github.com/), sign in to GitHub with `gh auth login` and run:
+The checksum shows that the download is complete. Three more checks need the [GitHub CLI](https://cli.github.com/) in version 2.93.0 or newer. Sign in to GitHub with `gh auth login` first. Then verify the signed attestation of the archive, which proves which workflow built it:
 
 ```sh
 gh attestation verify adunata-x86_64-linux.tar.gz \
@@ -209,7 +209,16 @@ gh attestation verify adunata-x86_64-linux.tar.gz \
   --source-ref refs/heads/main
 ```
 
-Continue only if the verification succeeds. Then unpack and install it, here for `x86_64`:
+Then verify the release and the archive against it. Replace `<version>` with the version of the release:
+
+```sh
+gh release verify "v<version>" --repo kammerchor-wernigerode/adunata
+gh release verify-asset "v<version>" adunata-x86_64-linux.tar.gz --repo kammerchor-wernigerode/adunata
+```
+
+`gh release verify` proves that GitHub published and locked the release with this tag and the files it lists. `gh release verify-asset` proves that the downloaded archive is the one of that release. Neither covers the image, which has a check of its own under [Container](#container).
+
+Continue only if all checks succeed. Then unpack and install the archive, here for `x86_64`:
 
 ```sh
 tar --extract --gzip --file adunata-x86_64-linux.tar.gz
