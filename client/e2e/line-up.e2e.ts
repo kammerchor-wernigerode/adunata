@@ -194,7 +194,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.goto(`/gatherings/${nobody.id}`)
   await expect(page.getByRole('heading', { level: 2, name: 'Nobody at this gathering yet' })).toBeVisible()
   await checkPage(page, 'gathering in a project without members')
-  expect(await edgesInForcedColours(page, 'a[data-variant="outline"]'), 'links of "Add member" in forced colours').toBe(true)
+  expect(await edgesInForcedColours(page, 'main a[data-variant="outline"]'), 'links of "Add member" in forced colours').toBe(true)
 
   await page.request.post(`/api/projects/${other.id}/line-up`, { data: { memberIds: [memberIds[1]] } })
   const shared = await created<{ id: number }>(
