@@ -9,7 +9,7 @@ export function Section({ padded = true, endedByBar = false, className, ...props
     <section
       data-slot="section"
       className={cn(
-        'rounded-xl border border-border bg-card edge-to-edge:-mx-4 edge-to-edge:rounded-none edge-to-edge:border-x-0 edge-to-edge:[:is([data-slot=section],[data-slot=sections])+&]:-mt-2',
+        'rounded-xl border border-border bg-card edge-to-edge:-mx-4 edge-to-edge:rounded-none edge-to-edge:border-x-0 edge-to-edge:after-section:-mt-2',
         padded && 'p-5 edge-to-edge:p-4',
         endedByBar && 'rounded-b-none border-b-0',
         className,

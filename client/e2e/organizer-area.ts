@@ -72,6 +72,10 @@ export async function boxOf(locator: Locator) {
   return { left: box.x, top: box.y, width: box.width, right: box.x + box.width, bottom: box.y + box.height }
 }
 
+export async function roomOfScrollBar(page: Page): Promise<number> {
+  return page.evaluate(() => window.innerWidth - document.body.getBoundingClientRect().width)
+}
+
 export function near(value: number, expected: number, what: string) {
   expect(Math.abs(value - expected), `${what}: ${value} beside ${expected}`).toBeLessThanOrEqual(1)
 }

@@ -449,6 +449,10 @@ test('check before a gathering with an invited member joins a project with a lon
     expect(await wholeInside(page, 'Back to the form'), `"Back to the form" ${at}`).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `step ${at}`).toBe(true)
   }
+  await view(page, 1920, '')
+  const card = page.locator('main [data-slot=section]:visible')
+  await expect(card).toHaveCount(1)
+  expect(await card.evaluate((element) => element.getBoundingClientRect().width), 'width of the step on a wide screen').toBe(34 * 16)
   await view(page, 1280, '')
   await checkPage(page, 'step "Check the change"')
 })

@@ -10,7 +10,7 @@ export async function untilSettled(page: Page): Promise<void> {
       () =>
         page.evaluate((from) => {
           const root = document.documentElement
-          const wide = root.clientWidth >= from * parseFloat(getComputedStyle(root).fontSize)
+          const wide = document.body.getBoundingClientRect().width >= from * parseFloat(getComputedStyle(root).fontSize)
           const otherForm = wide ? 'header [aria-haspopup="dialog"]' : '[data-slot=sidebar]'
           return document.querySelector(otherForm) === null
         }, sidebarFromRem),

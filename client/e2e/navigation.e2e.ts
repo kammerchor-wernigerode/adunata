@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
-import { boxOf, gathering, members, near, open, serve } from './organizer-area.ts'
+import { boxOf, gathering, members, near, open, roomOfScrollBar, serve } from './organizer-area.ts'
 import { untilPressOutsideCloses } from './settled.ts'
 
 test.use({ locale: 'en-US' })
@@ -22,10 +22,6 @@ async function enlargeText(page: Page, size = '200%'): Promise<void> {
 
 async function scrollsOnlyVertically(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
-}
-
-async function roomOfScrollBar(page: Page): Promise<number> {
-  return page.evaluate(() => window.innerWidth - document.body.getBoundingClientRect().width)
 }
 
 async function violations(page: Page): Promise<string[]> {
@@ -143,6 +139,22 @@ test('sidebar stays in view on a long page and ignores the shortcut of the brows
   await expect(sidebarOf(page).getByRole('link', { name: 'Gatherings' })).toBeInViewport({ ratio: 1 })
   await expect(accountOf(page)).toBeInViewport({ ratio: 1 })
   for (const shortcut of ['Control+b', 'Meta+b']) await page.keyboard.press(shortcut)
+  expect(await boxOf(sidebarOf(page))).toEqual(before)
+})
+
+test('sidebar stays in view in a browser that holds fixed elements inside a query container', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await open(page, '/members')
+  const contained = await page.evaluate(() => {
+    const containers = [...document.querySelectorAll<HTMLElement>('body *')].filter((element) => getComputedStyle(element).containerType !== 'normal')
+    for (const container of containers) container.style.contain = 'layout'
+    return containers.length
+  })
+  expect(contained).toBeGreaterThan(0)
+  const before = await boxOf(sidebarOf(page))
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   expect(await boxOf(sidebarOf(page))).toEqual(before)
 })
 
