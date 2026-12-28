@@ -25,7 +25,7 @@ When a gathering joins a project while the mail address of a member changes and 
 - **THEN** the change fails as an unexpected error and her address stays, and a second save stops her old link to "Adventssingen"
 
 ### Requirement: Link to a project that did not go to the old address
-A change of the mail address SHALL keep a link to a project whose mail still waits, because that mail goes to the new address. It SHALL not count as a link that stops and SHALL cause no new mail. Old links to gatherings SHALL stop also then. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide.
+A change of the mail address SHALL keep a link to a project whose mail still waits, because that mail goes to the new address. It SHALL not count as a link that stops and SHALL cause no new mail. Old links to gatherings SHALL stop also then, and a new link for them SHALL replace the waiting mail and its link. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide.
 
 #### Scenario: Mail of the project waits
 - **WHEN** the first mail of a project to Mia still waits in the outbox and an organizer changes her address
@@ -41,6 +41,10 @@ When the organizer chose to send new links, Adunata SHALL send for each project 
 #### Scenario: Member of the line-up with an open gathering
 - **WHEN** the same change concerns Clara, who is in the line-up and has no response at a gathering that takes responses
 - **THEN** the outbox holds one reminder of the project to the new address and its link opens the project
+
+#### Scenario: Waiting mail from before "Stop asking"
+- **WHEN** a mail of the project to Mia still waits, an organizer stopped asking her, "Adventssingen" with her mailed link then joined the project and an organizer changes her address and chooses "Save and send new links"
+- **THEN** the outbox holds one mail of the project to the new address, its link opens the project and her old link to "Adventssingen" opens the page of an invalid link
 
 #### Scenario: Everything answered
 - **WHEN** the same change concerns a member of the line-up who answered every gathering that takes responses

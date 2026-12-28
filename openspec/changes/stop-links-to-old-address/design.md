@@ -32,12 +32,12 @@ Resending exists as `resend_invitation`, `ask_members` and `remind_line_up` in `
 The newest mail about an invitation or a project tells where its link is. The records of mail live as long as the invitation or the project, so the state is always known.
 
 - After a sent or failed mail the link stops and counts. A failed mail counts, because an attempt may have reached the mailbox.
-- While the mail waits, the link stays. "Waiting mail follows the member" of `mail-delivery` already sends that mail to the new address, and stopping its link would deliver a dead one. A cancellation mail carries no link, so it neither keeps a link nor proves that one went out. At a cancelled gathering the link stops and counts when a mail left that was queued before the cancellation, whatever waits.
+- While the mail waits, the link stays. "Waiting mail follows the member" of `mail-delivery` already sends that mail to the new address, and stopping its link would deliver a dead one. A cancellation mail carries no link, so it neither keeps a link nor proves that one went out. At a cancelled gathering the link stops and counts when a mail left that was queued before the cancellation, whatever waits. The cancellation therefore takes its time once it holds the gathering, so every mail of a sender it waited for is older.
 - Without any mail the link stays. A mail of a project gives each invitation a link of its own that nobody receives. Counting these would name nine links for one mail and send nine mails in reply.
 
 Stopping every active link was the alternative. It is simpler, but it breaks waiting mail and inflates the number. An unused sign-in link always stops, because its mail carries no reference that would show its state and the organizer requests a new one at no cost.
 
-An old link to a gathering that opens a project always stops and counts. A gathering that joins a project turns the link of each invitation into an old link and withdraws a waiting invitation mail, so nothing tells later whether the link went out. When the mail of the project itself still waits, only the old links stop, which needs one new method on `LineUp`.
+An old link to a gathering that opens a project always stops and counts. A gathering that joins a project turns the link of each invitation into an old link and withdraws a waiting invitation mail, so nothing tells later whether the link went out. When the mail of the project itself still waits, only the old links stop, which needs one new method on `LineUp`. New links then replace the waiting mail as "Invite again" and the reminder do. The waiting mail can stem from before "Stop asking" or a removal from the line-up, and `projects` lets such a mail go out with its dead link, so its state does not prove that the member gets a working one. The member still gets one mail of the project. Withdrawing the mail at "Stop asking" and at a removal was rejected, because it would change these two requirements of `projects`.
 
 ### The route asks, not a separate read
 
@@ -50,7 +50,7 @@ A request that carries the decision never gets the 409, so links that came up me
 - `Member::revise` also reports `AddressChanged` when the address differs ignoring case. The event carries the decision about new links, which Roster hands on unread, as the concept [how contexts connect](../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) allows. `ContactChanged` stays as it is for Delivery.
 - Roster gets a port in its application ring that answers how many links of a member stop. The binary implements it in `server/src/roster.rs` as the sum of a query of Access and one of Participation. Roster still names no other context. A refusal of the event with a number was rejected, because each receiver knows only its own links.
 - `change_member_in` asks the port after it stored the member and before it announces `AddressChanged`. A missing decision becomes a refusal, which rolls the transaction back. An organizer who is deactivated in the same save has lost the sign-in links by then, as today, so these do not count.
-- Access reacts with `delete_unused_links_of`. Participation reacts with one new use case. The number and the stop in Participation share one rule in the domain, so they cannot drift apart.
+- Access has one use case for the number and one that deletes the unused sign-in links. Participation reacts with one new use case. The number and the stop in Participation share one rule in the domain, so they cannot drift apart.
 
 ### Order of locks
 
@@ -84,7 +84,6 @@ No decision needs a record. The event, the port and the locks have their place i
 - [A mail queued in the same moment can carry a working link to the old address] → Known risk in `docs/arc42/11-risks-and-technical-debt.md`, which issue #477 closes.
 - [An attempt that the mail server accepted without a confirmation leaves its mail waiting, so the link in the old mailbox keeps working] → Accepted. A waiting mail keeps its link, also while the mail server is unreachable and attempts fail. Counting an attempt as sent would open the dialog for mails that never left Adunata. The organizer can send the invitation again, which replaces the link.
 - [An old link whose mail never left Adunata counts and stops] → The error is on the safe side. The dialog names one link too many, and the member gets at most one more mail of the project. Dropping such a link when its gathering joins the project was rejected, because an attempt without a confirmation may have delivered it.
-- [A gathering that was cancelled and takes place again counts a link that no mail carried, once its cancellation mail was sent] → The error is on the safe side. The member gets one more invitation mail.
 - [A project that asks the member between the two receivers of a save that also activates the member is locked after invitations] → The two events follow each other in one transaction, so the time span is short. PostgreSQL ends one of the two if they block each other, and the person repeats the action.
 - [An invitation that got a link without a mail after an earlier mail was sent counts one link too many] → The error is on the safe side. The member gets one more invitation mail.
 - [Another client of the API that changes an address now gets a 409] → The answer holds the number and the field `newLinks` settles it.

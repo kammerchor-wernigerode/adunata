@@ -36,6 +36,10 @@ A change of the mail address SHALL keep a personal link whose mail still waits, 
 - **WHEN** only the mail of a project notified a member at a gathering, the gathering is cancelled, the cancellation mail was sent and the address changes
 - **THEN** the link of the member to the gathering does not count
 
+#### Scenario: Cancellation that waited for the sender
+- **WHEN** the cancellation of a gathering waits for an action that sends an invitation mail, that mail reaches the old address and the address changes
+- **THEN** the link of that mail counts and stops working
+
 #### Scenario: Cancellation waits
 - **WHEN** an invitation mail reached the old address, the gathering was cancelled, the cancellation mail waits and the address changes
 - **THEN** the link of the invitation mail stops working
