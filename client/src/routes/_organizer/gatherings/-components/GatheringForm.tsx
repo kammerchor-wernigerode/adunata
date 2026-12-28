@@ -359,7 +359,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       return message(translate, error)
     })
     form.setError('projectIds', { type: 'server', message: texts.join(' ') })
-    setSettledOrigin((current) => (current?.project !== undefined && deleted.includes(current.project) ? { ...current, project: undefined } : current))
+    setSettledOrigin((current) => {
+      const settled = current ?? originIn(cachedProjects(), project)
+      return settled?.project !== undefined && deleted.includes(settled.project) ? { ...settled, project: undefined } : current
+    })
     if (deleted.length > 0) {
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
