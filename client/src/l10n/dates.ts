@@ -18,13 +18,17 @@ export function wallClock(value: string): Date {
   return parseISO(value)
 }
 
+function formatInUtc(value: string, locale: string, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(parseISO(`${value}Z`))
+}
+
 /** Formats a wall-clock time with weekday and time, such as "Fri 18:00". */
 export function formatWallClock(value: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(wallClock(value))
+  return formatInUtc(value, locale, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
 
 export function formatDateTime(value: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: 'UTC' }).format(parseISO(`${value}Z`))
+  return formatInUtc(value, locale, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })
 }
 
 /** The number of days of a gathering from its first to its last day, both included. */
@@ -35,8 +39,8 @@ export function dayCount(firstDay: string, lastDay: string): number {
 /** A moment of presence in words. Up to 7 days weekday and time name it, such as "Fr., 18:00". A longer gathering repeats its weekdays, so the day and the month follow, such as "So., 11. Juli, 10:00". */
 export function formatMoment(value: string, days: number, locale: string): string {
   if (days <= 7) return formatWallClock(value, locale)
-  const day = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long' }).format(wallClock(value))
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(wallClock(value))
+  const day = formatInUtc(value, locale, { weekday: 'short', day: 'numeric', month: 'long' })
+  const time = formatInUtc(value, locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   return `${day}, ${time}`
 }
 
