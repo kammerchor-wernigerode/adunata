@@ -521,6 +521,26 @@ test('account menu opens above its trigger', async ({ page }) => {
   expect(menu.top).toBeGreaterThanOrEqual(0)
 })
 
+test('account menu leaves a long page with a bar at its lower edge where it is', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, '/projects/7/line-up')
+  await expect(page.locator('[data-slot=action-bar]')).toBeVisible()
+  const place = () => page.evaluate(() => window.scrollY)
+  await sidebarOf(page).getByRole('link', { name: 'Settings' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(accountOf(page)).toBeFocused()
+  expect(await place(), 'after Tab').toBe(0)
+  for (const press of [() => accountOf(page).click(), () => page.keyboard.press('Enter')]) {
+    await press()
+    await expect(page.getByRole('menu')).toBeVisible()
+    expect(await place(), 'after opening').toBe(0)
+    await page.keyboard.press('Escape')
+    await expect(accountOf(page)).toBeFocused()
+    expect(await place(), 'after closing').toBe(0)
+  }
+})
+
 for (const [width, height] of [
   [1280, 500],
   [844, 390],

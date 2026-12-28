@@ -4,13 +4,15 @@ import { Slot } from "radix-ui"
 
 function Sidebar({ className, children, ...props }: React.ComponentProps<"header">) {
   return (
-    <header
-      data-slot="sidebar"
-      className={cn("sticky top-0 h-dvh self-start overflow-y-auto border-r border-border", className)}
-      {...props}
-    >
-      <div className="flex min-h-full flex-col py-4">{children}</div>
-    </header>
+    <div>
+      <header
+        data-slot="sidebar"
+        className={cn("fixed top-0 h-dvh w-sidebar overflow-y-auto border-r border-border", className)}
+        {...props}
+      >
+        <div className="flex min-h-full flex-col py-4">{children}</div>
+      </header>
+    </div>
   )
 }
 
