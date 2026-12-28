@@ -224,7 +224,6 @@ test('page of a member in a project shows two groups from 1184 px', async ({ pag
 })
 
 test('notice on the page of a member stands above both groups', async ({ page }) => {
-  await page.route('**/api/projects/7/line-up/100/revoke*', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/projects/7/**', (route) => (route.request().method() === 'GET' ? route.fallback() : route.fulfill({ status: 204 })))
   await show(page, member, 1280)
   await page.getByRole('button', { name: 'Revoke link' }).click()
