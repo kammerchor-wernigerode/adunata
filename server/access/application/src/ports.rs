@@ -5,6 +5,8 @@ use std::time::SystemTime;
 use access_domain::{MemberId, OrganizerRole, Session, SignInLink};
 use use_case::Failure;
 
+use crate::AccessRecord;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Person {
     pub id: MemberId,
@@ -100,6 +102,14 @@ pub trait RoleRepository<C>: Sync {
         connection: &mut C,
         member: MemberId,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
+}
+
+pub trait RecordQueries<C>: Sync {
+    fn record_of_member(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<AccessRecord, Failure>> + Send;
 }
 
 pub trait SignInLinkRepository<C>: Sync {
