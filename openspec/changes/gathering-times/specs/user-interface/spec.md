@@ -180,7 +180,7 @@ The search SHALL find a zone by its city in the shown language, by the name of t
 
 #### Scenario: German name
 - **WHEN** an organizer types "Prag" in the German interface
-- **THEN** the list holds the zone Europe/Prague as "Prag"
+- **THEN** the list holds the zone Europe/Prague as "Prague", in German "Prag"
 
 #### Scenario: No match
 - **WHEN** an organizer types "xyz"
