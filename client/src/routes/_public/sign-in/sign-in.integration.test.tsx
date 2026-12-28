@@ -99,6 +99,9 @@ describe('sign-in page', () => {
     ['a second at sign', 'ada@@example.org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
     ['an empty part of the domain', 'ada@example..org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
     ['a dot at the end', 'ada@example.org.', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a hyphen at the end of a domain label outside ASCII', 'ada@bücher-.example', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a hyphen at the start of a domain label outside ASCII', 'ada@-bücher.example', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a hyphen at the end of a domain outside ASCII', 'ada@example.bücher-', 'This mail address is incomplete. Enter an address such as name@example.org.'],
     ['angle brackets', '<ada@example.org>', 'This mail address is incomplete. Enter an address such as name@example.org.'],
     ['a typographic quote before the name', '„ada@example.org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
     ['white space alone', '\u00a0', 'Fill in this field.'],
@@ -137,10 +140,10 @@ describe('sign-in page', () => {
       }),
     )
     renderApp('/sign-in')
-    fireEvent.change(await screen.findByLabelText('Mail address'), { target: { value: 'ädä@bücher.example\u00a0' } })
+    fireEvent.change(await screen.findByLabelText('Mail address'), { target: { value: 'ädä@bücher-laden.example\u00a0' } })
     await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
     await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })
-    expect(requested).toBe('ädä@bücher.example')
+    expect(requested).toBe('ädä@bücher-laden.example')
   })
 
   it('sends an address with an international domain in a supported browser without URL.canParse', async () => {
