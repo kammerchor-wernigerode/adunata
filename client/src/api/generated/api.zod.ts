@@ -129,12 +129,12 @@ export const CreateGatheringBody = zod.object({
   "description": zod.string().max(createGatheringBodyDescriptionMax).regex(createGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
   "start": zod.object({
   "date": zod.iso.date().optional(),
-  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. An offset that the time zone does not have at that time is refused.'),
+  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
   "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
 }).describe('The first day, with the start time for a gathering that has times.'),
   "end": zod.object({
   "date": zod.iso.date().optional(),
-  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. An offset that the time zone does not have at that time is refused.'),
+  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
   "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
 }).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
@@ -239,12 +239,12 @@ export const ChangeGatheringBody = zod.object({
   "description": zod.string().max(changeGatheringBodyDescriptionMax).regex(changeGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
   "start": zod.object({
   "date": zod.iso.date().optional(),
-  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. An offset that the time zone does not have at that time is refused.'),
+  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
   "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
 }).describe('The first day, with the start time for a gathering that has times.'),
   "end": zod.object({
   "date": zod.iso.date().optional(),
-  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. An offset that the time zone does not have at that time is refused.'),
+  "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
   "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
 }).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),

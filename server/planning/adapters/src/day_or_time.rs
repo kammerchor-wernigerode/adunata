@@ -19,7 +19,7 @@ pub struct DayOrTimeInput {
     )]
     #[schema(value_type = Option<String>, format = Date, nullable = false)]
     pub date: Option<Date>,
-    /// The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. An offset that the time zone does not have at that time is refused.
+    /// The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, example = "2027-03-12T18:00:00")]
     pub date_time: Option<String>,

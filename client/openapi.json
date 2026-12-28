@@ -2408,7 +2408,7 @@
           },
           "dateTime": {
             "type": "string",
-            "description": "The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. An offset that the time zone does not have at that time is refused.",
+            "description": "The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.",
             "example": "2027-03-12T18:00:00"
           },
           "timeZone": {

@@ -8,7 +8,7 @@
  */
 export interface DayOrTimeInput {
   date?: string;
-  /** The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. An offset that the time zone does not have at that time is refused. */
+  /** The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets. */
   dateTime?: string;
   /** The name of the time zone in the IANA time zone database. Required with `dateTime`. */
   timeZone?: string;
