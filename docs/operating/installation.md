@@ -6,6 +6,26 @@ Connect Adunata directly to PostgreSQL. It keeps at most 20 connections open, so
 
 There are three supported ways to install Adunata. The image and the release binary exist for `x86_64` and `aarch64`. A NixOS test runs each way on `x86_64` in a virtual machine and takes commands from this guide, see [`nix/test.nix`](../../nix/test.nix).
 
+## Requirements
+
+These requirements hold for every way to install Adunata.
+
+### PostgreSQL
+
+Adunata supports PostgreSQL 15 and newer. It does not support a version that the PostgreSQL project [no longer supports](https://www.postgresql.org/support/versioning/). Support for PostgreSQL 15 therefore ends on 2027-11-11, also before a release of Adunata raises the oldest version. An older version may work, but it is neither tested nor supported.
+
+### Browsers
+
+Adunata supports the current versions of Firefox, Chrome, Safari and Edge, on desktop and on phones. The build of the client follows the rule [Baseline Widely Available](https://web.dev/baseline). The stylesheet needs a newer Firefox than that rule. These are the oldest versions that the client is built for:
+
+|Browser|Oldest version|
+|-|-|
+|Chrome and Edge|111|
+|Firefox|128|
+|Safari, also on iOS|16.4|
+
+The automated tests in a browser run in Chromium only.
+
 ## NixOS
 
 Add Adunata to the inputs of your system flake and import its module. Replace `v<version>` with the tag of the newest release, which the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) names. This way of installing needs a release, so it does not work while the list is empty:
@@ -43,7 +63,7 @@ Add Adunata to the inputs of your system flake and import its module. Replace `v
 
 The input names a release and not `main`, because `main` can hold database migrations of no release. `nix flake update` therefore stays on that release. To move to the next one, read [Updates](#updates), put its tag from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) into the input and rebuild the system.
 
-By default the module creates a local PostgreSQL database named `adunata` and connects through its Unix socket without a password. Set `services.adunata.database.createLocally = false` and `services.adunata.database.url` to use another database. The module passes password files to the service as systemd credentials, so the service user never reads them directly.
+By default the module creates a local PostgreSQL database named `adunata` and connects through its Unix socket without a password. Set `services.adunata.database.createLocally = false` and `services.adunata.database.url` to use another database. The module does not choose the version of the local PostgreSQL. NixOS derives it from `system.stateVersion`, so a host with an old value can get a version that the [requirements](#postgresql) exclude. Set `services.postgresql.package` to a supported version then. If the host already has a PostgreSQL database, first move its data as the [NixOS manual](https://nixos.org/manual/nixos/stable/#module-services-postgres-upgrading) describes, because the new version starts with an empty data directory. The module passes password files to the service as systemd credentials, so the service user never reads them directly.
 
 Set `services.adunata.ensemble.name` to show the name of your ensemble in place of "Adunata" on pages and in mails. The name is public.
 
@@ -403,7 +423,7 @@ A patch release keeps the schema of the database, the settings, the options of t
 
 A setting is retired in two steps. A minor release first deprecates it. The setting keeps working and the release notes name the release from which it is gone. Only a later minor release removes or renames it. The same holds for an option of the NixOS module, a command and a link in a mail. Adunata refuses to start with a key in the configuration file that it no longer knows and names the key. For a variable that it no longer knows, it logs a warning that names the variable and takes the setting from the [next source](configuration.md#configuration-file), which is the configuration file, the database or the default.
 
-Only the newest release gets fixes, also for vulnerabilities. A fix can therefore arrive with a minor release.
+Only the newest minor version gets fixes, also for vulnerabilities. A fix arrives as a patch release. If the project already holds a change that a patch release may not bring, such as a new migration of the database, the fix arrives with the next minor release instead. The [security policy](../../SECURITY.md) says how to report a vulnerability.
 
 With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run a version tag.
 

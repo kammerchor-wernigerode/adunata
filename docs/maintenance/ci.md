@@ -61,6 +61,8 @@ The jobs `build` and `e2e` run for `x86_64-linux` and `aarch64-linux`, each on a
 
 The job `build` builds the target `integration`, the release binary and the image of its architecture in one call and in one Nix store. It uploads the binary in a release archive and the image as artifacts of the run, each with its SBOM. On `x86_64` the same call runs the check `nixosVmTest`, so the VM test checks the bytes that the job uploads. The arm64 runner has no KVM, so the NixOS module and the example unit stay untested on `aarch64`.
 
+The target `integration` runs the integration tests of the server with two versions of PostgreSQL. The check `serverIntegrationTests` uses the version of the development environment. The check `oldestPostgresqlTests` uses the oldest one that the [installation guide](../operating/installation.md#postgresql) names as supported. Both use the same compiled tests.
+
 The target `integration` also runs the integration tests on [the schema of a newer release](../../CONTRIBUTING.md#tests-on-the-schema-of-a-newer-release). The check `previousReleaseTests` compiles the previous release from its commit on GitHub. The cache keeps the result, so it compiles again only after a change of `nix/previous-release.json`.
 
 The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive. It then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
