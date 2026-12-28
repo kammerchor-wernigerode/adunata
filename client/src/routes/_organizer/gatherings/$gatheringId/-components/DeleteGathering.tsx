@@ -5,6 +5,7 @@ import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { messageOfAnswer } from '@/lib/refusal'
 
 export function DeleteGathering({ gathering, onDeleted }: { gathering: Gathering; onDeleted: () => Promise<void> }) {
   const id = useId()
@@ -27,7 +28,7 @@ export function DeleteGathering({ gathering, onDeleted }: { gathering: Gathering
 
   async function remove() {
     const result = await deleteGathering(gathering.id)
-    if (result.status !== 204 && result.status !== 404) return false
+    if (result.status !== 204 && result.status !== 404) return messageOfAnswer(result)
     await onDeleted()
     return true
   }

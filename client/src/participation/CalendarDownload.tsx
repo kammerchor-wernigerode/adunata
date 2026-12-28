@@ -2,20 +2,22 @@ import { useId, useState } from 'react'
 import type { calendarFileResponse } from '@/api/generated/api'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
+import { messageOfAnswer, noAnswer } from '@/lib/refusal'
 import { saveFile } from '@/lib/saveFile'
+import { orFallback } from '@/lib/succeeded'
 
 /** Saves the calendar file of a gathering as `gathering.ics`. `load` fetches the file through the route of the personal link, whose secret travels only in the `Authorization` header. */
 export function CalendarDownload({ load }: { load: () => Promise<calendarFileResponse> }) {
   const translate = useTranslate()
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<Message>()
   const hintId = useId()
 
   async function save() {
-    setFailed(false)
-    const result = await load().catch(() => null)
+    setFailure(undefined)
+    const result = await orFallback(load, undefined)
     if (result?.status !== 200) {
-      setFailed(true)
+      setFailure(result ? messageOfAnswer(result, { gone: 'response-calendar-failed' }) : noAnswer)
       return
     }
     saveFile(new Blob([result.data], { type: 'text/calendar;charset=utf-8' }), 'gathering.ics')
@@ -28,7 +30,7 @@ export function CalendarDownload({ load }: { load: () => Promise<calendarFileRes
       </Button>
       <p id={hintId} className="mt-2 text-sm text-muted-foreground">{translate('response-calendar-hint')}</p>
       <div role="alert" className="mt-2 empty:mt-0">
-        {failed && <Alert variant="error">{translate('response-calendar-failed')}</Alert>}
+        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
     </div>
   )

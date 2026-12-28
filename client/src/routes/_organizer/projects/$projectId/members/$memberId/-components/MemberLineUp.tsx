@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import type { LineUpEntry } from '@/api/generated/model'
 import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
+import type { Message } from '@/l10n/translate'
 import { AskedLineUp } from './AskedLineUp'
 import { RemoveFromLineUp } from './RemoveFromLineUp'
 
 type MemberLineUpProps = {
   projectId: number
   entry: LineUpEntry
-  onDone: (notice?: string) => Promise<unknown>
+  onDone: (notice?: Message) => Promise<unknown>
 }
 
 export function MemberLineUp({ projectId, entry, onDone }: MemberLineUpProps) {

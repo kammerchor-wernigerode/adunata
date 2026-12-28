@@ -6,7 +6,7 @@ import { destinationSteps, nameFrom, projectStep, type Step } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
 import { loadProject } from '../../../-components/loadProject'
 import { takesResponses } from '../../../-components/takesResponses'
@@ -40,7 +40,7 @@ function MemberInProjectPage() {
   const projectQuery = useGetProject(Number(projectId))
   const entryQuery = useGetLineUpEntry(Number(projectId), Number(memberId))
   const gatheringsQuery = useListProjectGatherings(Number(projectId))
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<Message>()
   const noticeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -57,10 +57,10 @@ function MemberInProjectPage() {
   const open = gatherings !== undefined && takesResponses(gatherings)
   const subtitle = entry.asked ? (entry.active ? 'invite-asked' : 'asked-state-inactive') : entry.active ? 'line-up-in' : 'line-up-member-inactive'
 
-  async function done(next?: string) {
-    setNotice('')
+  async function done(next?: Message) {
+    setNotice(undefined)
     await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-    setNotice(next ?? '')
+    setNotice(next)
   }
 
   return (
@@ -68,7 +68,7 @@ function MemberInProjectPage() {
       <PageTitle title={translate('line-up-member-title', { name, project: project.name })} subtitle={translate(subtitle)} />
       {notice && (
         <Alert ref={noticeRef} variant="success" tabIndex={-1}>
-          {notice}
+          {translate(notice.id, notice.args)}
         </Alert>
       )}
       <TwoGroups

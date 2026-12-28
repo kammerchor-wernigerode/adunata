@@ -4,8 +4,11 @@ import type { LineUpEntry } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { useSubmission } from '@/hooks/useSubmission'
-import { useTranslate } from '@/l10n/translate'
+import { type Outcome, useSubmission } from '@/hooks/useSubmission'
+import { type Message, useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
+import { resultRendered } from '@/lib/resultRendered'
+import { memberGone, namesGone, projectGone } from './goneTexts'
 
 type ProjectLinkSectionProps = {
   projectId: number
@@ -13,13 +16,13 @@ type ProjectLinkSectionProps = {
   /** Whether a gathering of the project takes responses, which "Invite again" needs. */
   open: boolean
   /** Reads the member again after an action, with the notice of its success or nothing after a failure. */
-  onDone: (notice?: string) => Promise<unknown>
+  onDone: (notice?: Message) => Promise<unknown>
 }
 
 /** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Resend" for a member of the line-up who would receive the reminder of the project and "Revoke link" while the link works. */
 export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
-  const { pending, failed, submit } = useSubmission()
+  const { pending, failure, submit } = useSubmission('project-link-heading')
   const inviteAgainId = useId()
   const resendId = useId()
   const revokeId = useId()
@@ -29,35 +32,41 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
     ? [translate(`invitation-link-${link.state}`), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
     : translate('notify-not-notified')
 
-  function act(action: () => Promise<boolean>, notice: string, pressedId: string) {
+  function act(action: () => Promise<Outcome>, notice: Message, pressedId: string) {
     return submit(async () => {
-      const done = await action()
-      await onDone(done ? notice : undefined)
-      return done
+      const outcome = await action()
+      if (!namesGone(outcome)) await onDone(outcome === true ? notice : undefined)
+      await resultRendered()
+      return outcome
     }, pressedId)
   }
 
   function inviteAgain() {
     return act(async () => {
       const result = await inviteToProject(projectId, { memberIds: [entry.memberId] })
-      return result.status === 201 && result.data.count > 0
-    }, translate('asked-invited-again', { name }), inviteAgainId)
+      if (result.status !== 201) return messageOfAnswer(result, { gone: projectGone })
+      return result.data.count > 0 || { id: 'asked-invite-nobody', args: { name } }
+    }, { id: 'asked-invited-again', args: { name } }, inviteAgainId)
   }
 
   function resend() {
     return act(async () => {
       const result = await remindLineUp(projectId, { memberIds: [entry.memberId] })
-      return result.status === 201 && result.data.count > 0
-    }, translate('project-link-reminded', { name }), resendId)
+      if (result.status !== 201) return messageOfAnswer(result, { gone: projectGone })
+      return result.data.count > 0 || { id: 'project-link-reminded-nobody', args: { name } }
+    }, { id: 'project-link-reminded', args: { name } }, resendId)
   }
 
   function revoke() {
-    return act(async () => (await revokeLink(projectId, entry.memberId)).status === 204, translate('invitation-revoked', { name }), revokeId)
+    return act(async () => {
+      const result = await revokeLink(projectId, entry.memberId)
+      return result.status === 204 || messageOfAnswer(result, { gone: memberGone(name) })
+    }, { id: 'invitation-revoked', args: { name } }, revokeId)
   }
 
   return (
     <Section aria-labelledby="project-link-heading">
-      <h2 id="project-link-heading" className="mb-2">
+      <h2 id="project-link-heading" tabIndex={-1} className="mb-2">
         {translate('project-link-title')}
       </h2>
       <p className="mb-3 max-w-reading text-sm text-muted-foreground">{state}</p>
@@ -80,7 +89,7 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
         )}
       </div>
       <div role="alert" className="mt-3 empty:mt-0">
-        {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
     </Section>
   )

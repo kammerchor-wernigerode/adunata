@@ -16,7 +16,8 @@ import {
 } from '@/components/ui/dialog'
 import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { joinPlaces } from '@/l10n/places'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { type Message, useLocale, useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
 
 const shownNames = 12
 
@@ -27,13 +28,13 @@ export function RemindLineUp({
 }: {
   projectId: number
   recipients: LineUpMember[]
-  onReminded: (message: string) => Promise<void>
+  onReminded: (notice: Message) => Promise<void>
 }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
   const sent = useRef(false)
-  const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
+  const { open, setOpen, onOpenChange, pending, failure, submit } = useDialogSubmission()
   const sendId = useId()
   const names = joinPlaces(
     recipients.map((member) => `${member.firstName} ${member.lastName}`),
@@ -43,10 +44,10 @@ export function RemindLineUp({
   function send() {
     return submit(async () => {
       const result = await remindLineUp(projectId, {})
-      if (result.status !== 201) return false
+      if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-project-gone' })
       sent.current = true
       setOpen(false)
-      await onReminded(translate('reminders-sent', { count: result.data.count }))
+      await onReminded({ id: 'reminders-sent', args: { count: result.data.count } })
       return true
     }, sendId)
   }
@@ -101,7 +102,7 @@ export function RemindLineUp({
           <p className="wrap-anywhere">{names}</p>
         )}
         <div role="alert" className="empty:hidden">
-          {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
         </div>
         <DialogFooter>
           <DialogClose asChild>

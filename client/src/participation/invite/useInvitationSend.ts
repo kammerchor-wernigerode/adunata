@@ -1,9 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import type { inviteResponse, inviteToProjectResponse } from '@/api/generated/api'
 import { useSubmission } from '@/hooks/useSubmission'
+import type { Message } from '@/l10n/translate'
+import { messageOfAnswer, noAnswer, signedOut } from '@/lib/refusal'
+import { sessionHasEnded } from '@/lib/session'
 import { finished, orFallback } from '@/lib/succeeded'
 
-type Send = { state: 'running' | 'answered' | 'failed'; selections: string[][]; followedEntries: Record<string, boolean> }
+type Send = { state: 'running' | 'answered' | 'failed'; failure?: Message; selections: string[][]; followedEntries: Record<string, boolean> }
 
 type Start = {
   ticked: string[]
@@ -11,6 +15,7 @@ type Start = {
   request: () => Promise<inviteResponse | inviteToProjectResponse>
   openNextPage: (invited: number) => Promise<unknown>
   refreshLists: () => void
+  gone: string
 }
 
 const sends = new Map<string, Send>()
@@ -45,19 +50,26 @@ function covers(send: Send, ticked: string[]) {
   return send.selections.some((selection) => haveSameTicks(selection, ticked))
 }
 
+function failureOf(response: inviteResponse | inviteToProjectResponse | undefined, gone: string): Message {
+  const failure = response ? messageOfAnswer(response, { gone }) : noAnswer
+  return failure.id === noAnswer.id ? { id: 'invite-send-failed' } : failure
+}
+
 export function useInvitationSend(invitation: string) {
+  const queryClient = useQueryClient()
   const { submit } = useSubmission()
   const send = useSyncExternalStore(subscribeSends, () => sends.get(invitation))
 
-  async function start({ ticked, pressedId, request, openNextPage, refreshLists }: Start) {
+  async function start({ ticked, pressedId, request, openNextPage, refreshLists, gone }: Start) {
     if (isPending(sends.get(invitation))) return
     await submit(async () => {
       const running: Send = { state: 'running', selections: [ticked], followedEntries: {} }
       keepSend(invitation, running)
       const response = await orFallback<inviteResponse | inviteToProjectResponse | undefined>(request, undefined)
       if (response?.status !== 201) {
-        keepSend(invitation, { ...(sends.get(invitation) ?? running), state: 'failed' })
-        return false
+        const failure = failureOf(response, gone)
+        keepSend(invitation, { ...(sends.get(invitation) ?? running), state: 'failed', failure })
+        return failure
       }
       const { count } = response.data
       keepSend(invitation, { ...running, state: 'answered' })
@@ -66,6 +78,7 @@ export function useInvitationSend(invitation: string) {
       keepSend(invitation, undefined)
       return true
     }, pressedId)
+    if (sends.get(invitation)?.failure === signedOut && (await sessionHasEnded(queryClient)) && sends.get(invitation)?.failure === signedOut) keepSend(invitation, undefined)
   }
 
   function followTicks(entry: string, previous: string[], next: string[]) {
@@ -83,7 +96,7 @@ export function useInvitationSend(invitation: string) {
   return {
     pending: isPending(send),
     answered: send?.state === 'answered',
-    failedWith: (ticked: string[]) => send?.state === 'failed' && covers(send, ticked),
+    failureWith: (ticked: string[]) => (send && covers(send, ticked) ? send.failure : undefined),
     start,
     followTicks,
   }

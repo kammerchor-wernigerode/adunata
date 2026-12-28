@@ -7,18 +7,19 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
 import { showQueuedMail } from './queuedMail'
 
 /** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend. An open gathering sends the invitation again, a cancelled one only a failed mail as the cancellation, and an ended one offers no action. After a send the row shows the new mail as waiting, without the action, until the overview has loaded again. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice and for a row that is not notified yet. */
 export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Gathering }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
-  const { pending, failed, submit, reset } = useSubmission()
+  const { pending, failure, submit, reset } = useSubmission()
   const resendId = useId()
   const mailFailed = row.mail === 'failed'
   const noticed = row.notified && (mailFailed || !row.linkActive)
   const resendable = noticed && !gathering.ended && (mailFailed || !gathering.cancelled)
-  if (failed && !resendable) reset()
+  if (failure && !resendable) reset()
   if (!noticed) return null
   const send = gathering.cancelled ? resendCancellation : resend
   return (
@@ -37,7 +38,8 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
             aria-label={translate('overview-resend-name', { name: `${row.firstName} ${row.lastName}` })}
             onClick={() =>
               submit(async () => {
-                if ((await send(row.invitationId)).status !== 204) return false
+                const result = await send(row.invitationId)
+                if (result.status !== 204) return messageOfAnswer(result, { gone: 'error-invitation-gone' })
                 await showQueuedMail(queryClient, gathering.id, (shown) =>
                   shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !gathering.cancelled } : shown,
                 )
@@ -51,7 +53,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
         )}
       </div>
       <div role="alert" className="empty:hidden">
-        {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
     </div>
   )

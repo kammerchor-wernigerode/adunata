@@ -57,7 +57,7 @@ function InvitePage() {
   const id = Number(gatheringId)
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const { pending, answered, failedWith, start, followTicks } = useInvitationSend(`gatherings/${id}`)
+  const { pending, answered, failureWith, start, followTicks } = useInvitationSend(`gatherings/${id}`)
   const { leaving, step, position, choice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: followTicks, holdStep: answered })
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const gathering = useGetGathering(id)
@@ -129,6 +129,7 @@ function InvitePage() {
     return start({
       ticked: choice.ticked,
       pressedId,
+      gone: 'error-gathering-gone',
       request: () => invite(id, { memberIds: chosen.map((member) => member.id) }),
       openNextPage: (count) => navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } }),
       refreshLists,
@@ -188,7 +189,7 @@ function InvitePage() {
             everyone={notInvited.every((member) => chosen.includes(member))}
             sections={sectionList}
             pending={pending || leaving}
-            failed={failedWith(choice.ticked)}
+            failure={failureWith(choice.ticked)}
             onSend={(pressedId) => void send(pressedId)}
             onBack={back}
           />

@@ -27,6 +27,7 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { matchesName } from '@/roster/matchesName'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
+import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { GatheringLineUpRow } from './-components/GatheringLineUpRow'
 
 type View = 'all' | 'standing' | 'takenOut'
@@ -69,7 +70,7 @@ function GatheringLineUpPage() {
   const [shownTicked, setShownTicked] = useState<number[]>([])
   const fields = useRef<HTMLFieldSetElement>(null)
   const status = useRef<HTMLParagraphElement>(null)
-  const { pending, failed, submit, reset } = useSubmission()
+  const { pending, failure, submit, reset } = useSubmission()
   const saveId = useId()
   const members = lineUp ?? []
   const isTicked = (member: GatheringLineUpMember) => chosen[member.invitationId] ?? !member.takenOut
@@ -121,7 +122,7 @@ function GatheringLineUpPage() {
         await navigate({ to: '/gatherings' })
         return true
       }
-      if (result.status !== 200) return false
+      if (result.status !== 200) return messageOfAnswer(result, formTexts)
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
       const { takenOff, takenBack } = result.data
       await navigate({ ...overview, state: takenOff + takenBack > 0 ? { gatheringLineUpSaved: { takenOff, takenBack } } : {} })
@@ -182,7 +183,7 @@ function GatheringLineUpPage() {
             ))}
           </ul>
         )}
-        <ActionBar alert={failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}>
+        <ActionBar alert={failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}>
           <Button id={saveId} className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => void save()}>
             {translate('member-save')}
           </Button>

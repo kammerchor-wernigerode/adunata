@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { formatSpan } from '@/l10n/dates'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
 import { lineUpNotice } from '@/participation/lineUpNotice'
 import { loadProject } from '../-components/loadProject'
@@ -40,7 +40,7 @@ function ProjectPage() {
   const invited = useArrivalNotice('invited')
   const query = useGetProject(Number(projectId))
   const queryClient = useQueryClient()
-  const [reminded, setReminded] = useState('')
+  const [reminded, setReminded] = useState<Message>()
   const noticeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -61,8 +61,8 @@ function ProjectPage() {
     return invitationCount ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
-  async function remind(message: string) {
-    setReminded('')
+  async function remind(message: Message) {
+    setReminded(undefined)
     await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
     setReminded(message)
   }
@@ -78,7 +78,7 @@ function ProjectPage() {
           : askedStopped
             ? translate('asked-stopped', { name: askedStopped })
             : invited !== undefined && translate('invitations-sent', { count: invited })
-  const shown = reminded || notice
+  const shown = reminded ? translate(reminded.id, reminded.args) : notice
 
   return (
     <>
