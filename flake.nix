@@ -301,6 +301,7 @@
                 pkgs.lib.fileset.maybeMissing ./server/migrations/waiting
               ))
               ./server/locales
+              ./server/src/member_export
               ./server/src/migration_patterns
             ];
           };

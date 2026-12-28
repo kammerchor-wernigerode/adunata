@@ -429,10 +429,12 @@ dependencies = [
  "delivery-application",
  "lettre",
  "roster-application",
+ "serde",
  "sqlx",
  "time",
  "tokio",
  "use-case",
+ "utoipa",
 ]
 
 [[package]]
@@ -1516,6 +1518,7 @@ dependencies = [
  "roster-domain",
  "serde",
  "sqlx",
+ "time",
  "use-case",
  "utoipa",
  "utoipa-axum",
@@ -1527,6 +1530,7 @@ name = "roster-application"
 version = "0.0.0"
 dependencies = [
  "roster-domain",
+ "time",
  "use-case",
 ]
 

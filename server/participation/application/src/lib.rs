@@ -8,6 +8,7 @@ mod organizer;
 mod pages;
 mod placing;
 mod projects;
+mod record;
 mod retention;
 mod store;
 mod suppliers;
@@ -49,8 +50,14 @@ pub use projects::{
     MemberGathering, ProjectLinkState, ask_members, asked_members, change_line_up,
     line_up_of_project, member_of_project, remind_line_up, revoke_project_link, stop_asking,
 };
+pub use record::{
+    InvitationRecord, ParticipationRecord, ProjectLinkRecord, ProjectRecord, StoredInvitation,
+    StoredProjectLink, record_of_member_in,
+};
 pub use retention::{RetentionPeriods, delete_expired};
-pub use store::{InvitationQueries, InvitationRepository, LineUpQueries, LineUpRepository, Store};
+pub use store::{
+    InvitationQueries, InvitationRepository, LineUpQueries, LineUpRepository, RecordQueries, Store,
+};
 pub use suppliers::{
     Clock, Instance, InvitationMailKind, JoinObstacle, JoinRefusal, Mail, MailSubject, Mails,
     Member, MemberOrder, Members, Messages, NamedProject, NewestMail, PlannedGathering,

@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { readFile } from 'node:fs/promises'
 import { created, isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { linkInNewMail } from './mailpit.ts'
@@ -99,4 +100,54 @@ test('question about new links shows a long address and every German label whole
       expect(await fitsItsWidth(button), `${label} at ${at}`).toBe(true)
     }
   }
+})
+
+test('organizer downloads the data of a member as a file named after the id', async ({ page }) => {
+  const id = await invitedMember(page, 'fanny-export@example.org')
+  await page.goto(`/members/${id}`)
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Download JSON' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe(`member-${id}.json`)
+  const stored = JSON.parse(await readFile(await file.path(), 'utf8')) as { member: { mail: string }; invitations: { gathering: { title: string } }[] }
+  expect(stored.member.mail).toBe('fanny-export@example.org')
+  expect(stored.invitations.map((invitation) => invitation.gathering.title)).toEqual(['Moved mailbox'])
+})
+
+test('failed export keeps the page and its unsaved entries', async ({ page }) => {
+  const id = await invitedMember(page, 'fanny-expired@example.org')
+  await page.goto(`/members/${id}`)
+  await page.getByLabel('Last name').fill('Mendelssohn')
+  await page.context().clearCookies()
+  const outcome = Promise.race([
+    page.waitForEvent('download').then((download) => download.failure()),
+    page.waitForEvent('framenavigated').then(() => 'left the page'),
+  ])
+  await page.getByRole('link', { name: 'Download JSON' }).click()
+  expect(await outcome).toBe('canceled')
+  await expect(page.getByLabel('Last name')).toHaveValue('Mendelssohn')
+})
+
+test('export of a member with a long name shows its German texts whole on a narrow screen with large text', async ({ page }) => {
+  const { id } = await created<{ id: number }>(
+    page.request.post('/api/members', {
+      data: { firstName: 'Maximiliane'.repeat(5), lastName: 'Oberwiesenthaler'.repeat(4), mail: 'export-narrow@example.org', language: 'de' },
+    }),
+  )
+  await page.addInitScript(() => localStorage.setItem('adunata.locale', 'de'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/members/${id}`)
+  const section = page.getByRole('region', { name: 'Daten exportieren' })
+  await expect(section).toBeVisible()
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await page.evaluate(() => document.fonts.ready)
+  expect(await fitsItsWidth(page.locator('html')), 'page').toBe(true)
+  for (const paragraph of await section.getByRole('paragraph').all()) expect(await fitsItsWidth(paragraph)).toBe(true)
+  const link = section.getByRole('link', { name: 'JSON herunterladen' })
+  await link.scrollIntoViewIfNeeded()
+  await expect(link).toBeInViewport({ ratio: 1 })
+  expect(await fitsItsWidth(link), 'label of the link').toBe(true)
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 })

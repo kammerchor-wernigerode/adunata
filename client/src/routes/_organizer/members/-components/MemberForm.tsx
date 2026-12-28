@@ -17,6 +17,7 @@ import { dataOf } from '@/lib/dataOf'
 import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
 import { finished } from '@/lib/succeeded'
 import { DeleteMember } from './DeleteMember'
+import { ExportMember } from './ExportMember'
 import { memberErrorMessage } from './memberErrorMessage'
 import { NewLinksQuestion } from './NewLinksQuestion'
 
@@ -267,6 +268,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
           }}
         />
       )}
+      {member && <ExportMember member={member} />}
       {member && (
         <DeleteMember
           key={member.id}

@@ -36,7 +36,7 @@ enum StoredAuthor {
 
 #[derive(Clone, Copy, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
-enum StoredRemoval {
+pub enum StoredRemoval {
     Gathering,
     LineUp,
 }
@@ -65,6 +65,12 @@ struct Row {
     secret_hash: Option<Vec<u8>>,
     notified: bool,
     taken_out: Option<StoredRemoval>,
+    #[sqlx(flatten)]
+    answer: AnswerRow,
+}
+
+#[derive(sqlx::FromRow)]
+pub struct AnswerRow {
     status: Option<StoredStatus>,
     arrival: Option<PrimitiveDateTime>,
     departure: Option<PrimitiveDateTime>,
@@ -78,8 +84,8 @@ struct Row {
     changed_at: Option<OffsetDateTime>,
 }
 
-impl Row {
-    fn answer(&self) -> Option<Answer> {
+impl AnswerRow {
+    pub fn answer(&self) -> Option<Answer> {
         let status = match self.status? {
             StoredStatus::Accepted => ResponseStatus::Accepted,
             StoredStatus::Tentative => ResponseStatus::Tentative,
@@ -122,7 +128,7 @@ impl From<Row> for Invitation {
             link_active: row.secret_hash.is_some(),
             notified: row.notified,
             taken_out: row.taken_out.map(TakenOut::from),
-            answer: row.answer(),
+            answer: row.answer.answer(),
         };
         Self::restored(standing, row.secret_hash.map(SecretHash))
     }

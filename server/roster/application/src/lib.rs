@@ -1,6 +1,7 @@
 mod members;
 mod organizer;
 mod ports;
+mod record;
 mod sections;
 #[cfg(test)]
 mod testing;
@@ -17,6 +18,7 @@ pub use ports::{
     LinksToOldAddress, MemberConflict, MemberEvents, MemberOrder, MemberQueries, MemberRepository,
     NameTaken, Refused, SectionRepository, SupportedLanguages,
 };
+pub use record::{MemberRecord, record_of_member_in};
 pub use roster_domain::{
     Direction, Language, MailAddress, MemberDetails, MemberEvent, MemberId, PersonName, Refusal,
     SectionId, SectionName, holds_character_refused_in_mail_address,

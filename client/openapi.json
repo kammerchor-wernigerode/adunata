@@ -1137,6 +1137,41 @@
         }
       }
     },
+    "/api/members/{id}/export": {
+      "get": {
+        "operationId": "export_member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the member",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored data of the member as JSON file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such member"
+          }
+        }
+      }
+    },
     "/api/organizers": {
       "get": {
         "operationId": "list_organizers",
@@ -2391,6 +2426,439 @@
           "unconfirmed"
         ]
       },
+      "ExportedDecline": {
+        "type": "object",
+        "required": [
+          "gathering",
+          "changedAt"
+        ],
+        "properties": {
+          "gathering": {
+            "$ref": "#/components/schemas/ExportedGathering"
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ExportedGathering": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "firstDay",
+          "lastDay"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ExportedInvitation": {
+        "type": "object",
+        "required": [
+          "id",
+          "gathering",
+          "createdAt",
+          "notified",
+          "linkStored"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gathering": {
+            "$ref": "#/components/schemas/ExportedGathering"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notified": {
+            "type": "boolean"
+          },
+          "takenOut": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExportedRemoval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linkStored": {
+            "type": "boolean",
+            "description": "Whether the hash of a personal link is stored."
+          },
+          "response": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExportedResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ExportedMail": {
+        "type": "object",
+        "description": "A mail to the member without its text. Once it is sent or failed, recipient, subject and calendar file are null.",
+        "required": [
+          "state",
+          "queuedAt",
+          "attempts",
+          "plannedAttemptAt"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ExportedMailState"
+          },
+          "about": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the mail is about, `invitation/<id>` or `project/<id>`, or null for a mail that belongs to neither, such as a sign-in mail and some cancellation mails."
+          },
+          "queuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "plannedAttemptAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "failedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "linkExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "recipientName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "calendar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ExportedMailState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "sent",
+          "failed"
+        ]
+      },
+      "ExportedMember": {
+        "type": "object",
+        "description": "The stored record of a member.",
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "mail",
+          "language",
+          "active",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "mail": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "section": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ExportedOrganizer": {
+        "type": "object",
+        "description": "What Adunata stores about the member as an organizer. Links and sessions come without their secrets.",
+        "required": [
+          "role",
+          "signInLinks",
+          "sessions"
+        ],
+        "properties": {
+          "role": {
+            "type": "boolean"
+          },
+          "signInLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedSignInLink"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedSession"
+            }
+          }
+        }
+      },
+      "ExportedParticipation": {
+        "type": "object",
+        "required": [
+          "invitations",
+          "projects"
+        ],
+        "properties": {
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedInvitation"
+            },
+            "description": "Every stored invitation, by the first day of its gathering."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedProject"
+            },
+            "description": "The projects by name."
+          }
+        }
+      },
+      "ExportedProject": {
+        "type": "object",
+        "description": "A project whose line-up holds the member or that has a record of a link for the member.",
+        "required": [
+          "project",
+          "inLineUp"
+        ],
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ExportedProjectName"
+          },
+          "inLineUp": {
+            "type": "boolean"
+          },
+          "link": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExportedProjectLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ExportedProjectLink": {
+        "type": "object",
+        "required": [
+          "asked",
+          "linkStored",
+          "createdAt",
+          "declines",
+          "gatheringsNamedInMail",
+          "gatheringsWithOldLink"
+        ],
+        "properties": {
+          "asked": {
+            "type": "boolean"
+          },
+          "linkStored": {
+            "type": "boolean",
+            "description": "Whether the hash of a personal link is stored."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "declines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedDecline"
+            }
+          },
+          "gatheringsNamedInMail": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedGathering"
+            }
+          },
+          "gatheringsWithOldLink": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedGathering"
+            }
+          }
+        }
+      },
+      "ExportedProjectName": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ExportedRemoval": {
+        "type": "string",
+        "description": "Whether an organizer took the member off the gathering or the member left it with a line-up.",
+        "enum": [
+          "gathering",
+          "lineUp"
+        ]
+      },
+      "ExportedResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ResponseValues"
+          },
+          {
+            "type": "object",
+            "required": [
+              "changedAt",
+              "changedBy"
+            ],
+            "properties": {
+              "changedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "changedBy": {
+                "$ref": "#/components/schemas/ChangedBy"
+              }
+            }
+          }
+        ]
+      },
+      "ExportedSession": {
+        "type": "object",
+        "required": [
+          "expiresAt"
+        ],
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ExportedSignInLink": {
+        "type": "object",
+        "required": [
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "FieldError": {
         "type": "object",
         "required": [
@@ -3378,6 +3846,37 @@
             ]
           }
         }
+      },
+      "MemberExport": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ExportedParticipation"
+          },
+          {
+            "type": "object",
+            "required": [
+              "member",
+              "mails",
+              "organizer"
+            ],
+            "properties": {
+              "member": {
+                "$ref": "#/components/schemas/ExportedMember"
+              },
+              "mails": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExportedMail"
+                },
+                "description": "Every stored mail to the member, by the time it was queued."
+              },
+              "organizer": {
+                "$ref": "#/components/schemas/ExportedOrganizer"
+              }
+            }
+          }
+        ],
+        "description": "Everything Adunata stores about one member, without hashes of secrets and without the text of a mail."
       },
       "MemberGathering": {
         "type": "object",

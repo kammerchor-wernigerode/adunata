@@ -604,6 +604,39 @@ describe('member form', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
   })
 
+  describe('export', () => {
+    const texts = {
+      content: 'The data that Adunata stores about Clara Schumann, as a JSON file. Texts elsewhere that mention Clara Schumann are not in it.',
+      notice: 'The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.',
+    }
+
+    it('describes the link to the file with both visible texts, before the deletion', async () => {
+      signedIn()
+      const { container } = renderApp('/members/2')
+      const section = await screen.findByRole('region', { name: 'Export data' })
+      const link = within(section).getByRole('link', { name: 'Download JSON', description: `${texts.content} ${texts.notice}` })
+      expect(link.getAttribute('href')).toBe('/api/members/2/export')
+      within(section).getByText(texts.content)
+      within(section).getByText(texts.notice)
+      const deletion = screen.getByRole('region', { name: 'Delete member' })
+      expect(section.compareDocumentPosition(deletion)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(await violations(container)).toEqual([])
+      expect(deutsch('member-export')).toBe('Daten exportieren')
+      expect(deutsch('member-export-download')).toBe('JSON herunterladen')
+      expect(deutsch('member-export-content', { name: 'Anna Bergmann' })).toBe(
+        'Die Daten, die Adunata über Anna Bergmann speichert, als JSON-Datei. Texte an anderer Stelle, die Anna Bergmann erwähnen, stehen nicht darin.',
+      )
+    })
+
+    it('is missing on the page of a new member', async () => {
+      signedIn()
+      renderApp('/members/new')
+      await screen.findByLabelText('First name')
+      expect(screen.queryByRole('region', { name: 'Export data' })).toBeNull()
+      expect(screen.queryByRole('link', { name: 'Download JSON' })).toBeNull()
+    })
+  })
+
   describe('deletion', () => {
     it('asks with the sentence of the form and sends nothing before the confirmation', async () => {
       signedIn()

@@ -1,9 +1,10 @@
 use roster_application::{
     Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberOrder, MemberQueries,
-    MemberRepository, MemberView, PersonName, SectionId,
+    MemberRecord, MemberRepository, MemberView, PersonName, SectionId, SectionView,
 };
 use roster_domain::Member;
 use sqlx::{Acquire, PgConnection};
+use time::OffsetDateTime;
 use use_case::Failure;
 
 use crate::Tables;
@@ -20,6 +21,38 @@ fn view((id, first_name, last_name, mail, language, active, section): Row) -> Me
         language,
         active,
         section: section.map(SectionId),
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct RecordRow {
+    id: i64,
+    first_name: String,
+    last_name: String,
+    mail: String,
+    language: String,
+    active: bool,
+    created_at: OffsetDateTime,
+    section_id: Option<i64>,
+    section_name: Option<String>,
+}
+
+impl From<RecordRow> for MemberRecord {
+    fn from(row: RecordRow) -> Self {
+        let section = row.section_id.zip(row.section_name);
+        Self {
+            id: MemberId(row.id),
+            first_name: row.first_name,
+            last_name: row.last_name,
+            mail: row.mail,
+            language: row.language,
+            active: row.active,
+            section: section.map(|(id, name)| SectionView {
+                id: SectionId(id),
+                name,
+            }),
+            created_at: row.created_at,
+        }
     }
 }
 
@@ -306,5 +339,17 @@ impl MemberQueries<PgConnection> for Tables {
         .fetch_optional(connection)
         .await?;
         Ok(row.map(view))
+    }
+
+    async fn record_of_member(
+        &self,
+        connection: &mut PgConnection,
+        id: MemberId,
+    ) -> Result<Option<MemberRecord>, Failure> {
+        let row: Option<RecordRow> = sqlx::query_as("SELECT members.id, members.first_name, members.last_name, members.mail, members.language, members.active, members.created_at, sections.id AS section_id, sections.name AS section_name FROM roster.members LEFT JOIN roster.sections ON sections.id = members.section_id WHERE members.id = $1")
+            .bind(id.0)
+            .fetch_optional(connection)
+            .await?;
+        Ok(row.map(MemberRecord::from))
     }
 }
