@@ -11,7 +11,7 @@ use roster_application::{
 use sqlx::postgres::PgConnectOptions;
 use time::{Date, OffsetDateTime, PrimitiveDateTime};
 
-use crate::time_zones::wall_clock_of;
+use crate::time_zones::{time_zone_named, wall_clock_of};
 
 const DEFAULT_LISTEN_ADDRESS: &str = "127.0.0.1:8080";
 const DEFAULT_SMTP_PORT: &str = "587";
@@ -497,10 +497,7 @@ pub struct InstanceTimeZone {
 
 impl InstanceTimeZone {
     pub fn parse(name: &str) -> Option<Self> {
-        jiff::tz::TimeZone::get(name)
-            .ok()
-            .filter(|zone| !zone.is_unknown())
-            .map(|zone| Self { zone })
+        time_zone_named(name).map(|zone| Self { zone })
     }
 
     pub fn name(&self) -> &str {
@@ -1202,7 +1199,7 @@ fn load_time_zone(problems: &mut Vec<Problem>, variable: Source) -> Option<Insta
     parse(
         problems,
         "ADNT_LOCALIZATION_TIME_ZONE",
-        "an IANA time zone such as Europe/Berlin",
+        "an IANA time zone in the form Area/City, such as Europe/Berlin, or UTC",
         variable("ADNT_LOCALIZATION_TIME_ZONE").as_deref(),
         InstanceTimeZone::parse,
     )
@@ -2126,15 +2123,17 @@ mod tests {
                 },
                 Problem::Malformed {
                     setting: "ADNT_LOCALIZATION_TIME_ZONE",
-                    expected: "an IANA time zone such as Europe/Berlin"
+                    expected: "an IANA time zone in the form Area/City, such as Europe/Berlin, or UTC"
                 },
             ]
         );
     }
 
     #[test]
-    fn a_name_that_stands_for_no_time_zone_is_refused() {
-        assert!(InstanceTimeZone::parse("Etc/Unknown").is_none());
+    fn a_time_zone_that_no_gathering_can_have_is_refused() {
+        for name in ["Etc/Unknown", "Etc/GMT-1", "CET"] {
+            assert!(InstanceTimeZone::parse(name).is_none(), "{name}");
+        }
     }
 
     #[test]

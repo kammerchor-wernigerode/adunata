@@ -5,9 +5,34 @@ use planning_application::{TimeZones, ZoneAtTime, ZoneRule};
 use time::{Date, Month, PrimitiveDateTime, Time, UtcOffset};
 
 const AN_INSTANT: SignedDuration = SignedDuration::from_nanos(1);
+const AREAS: [&str; 10] = [
+    "Africa",
+    "America",
+    "Antarctica",
+    "Arctic",
+    "Asia",
+    "Atlantic",
+    "Australia",
+    "Europe",
+    "Indian",
+    "Pacific",
+];
 
 #[derive(Clone, Copy)]
 pub struct BundledTimeZones;
+
+fn names_a_city(name: &str) -> bool {
+    name.split_once('/')
+        .is_some_and(|(area, _)| AREAS.contains(&area))
+}
+
+pub fn time_zone_named(name: &str) -> Option<TimeZone> {
+    let zone = TimeZone::get(name).ok()?;
+    match zone.iana_name()? {
+        "UTC" | "Etc/UTC" => TimeZone::get("UTC").ok(),
+        known => names_a_city(known).then_some(zone),
+    }
+}
 
 fn signed(number: u8) -> i8 {
     i8::try_from(number).expect("parts of a date and of a time fit into i8")
@@ -88,7 +113,7 @@ fn rule_after(zone: &TimeZone, moment: Timestamp) -> Option<ZoneRule> {
 
 impl TimeZones for BundledTimeZones {
     fn at(&self, zone: &str, time: PrimitiveDateTime) -> Option<ZoneAtTime> {
-        let zone = TimeZone::get(zone).ok().filter(|zone| !zone.is_unknown())?;
+        let zone = time_zone_named(zone)?;
         let time = civil_of(time)?;
         let ambiguous = zone.to_ambiguous_timestamp(time).offset();
         let offset = match ambiguous {
@@ -228,6 +253,30 @@ mod tests {
         assert_eq!(at("utc", time).name, "UTC");
         for unknown in ["Europe/Wernigerode", "", "Etc/Unknown", "+01:00"] {
             assert_eq!(BundledTimeZones.at(unknown, time), None, "{unknown}");
+        }
+    }
+
+    #[test]
+    fn only_a_city_in_its_area_and_utc_name_a_time_zone() {
+        for refused in [
+            "Etc/GMT+2",
+            "etc/gmt-14",
+            "EST5EDT",
+            "CET",
+            "GMT",
+            "US/Central",
+            "Singapore",
+            "Etc/Unknown",
+        ] {
+            assert!(time_zone_named(refused).is_none(), "{refused}");
+        }
+        for (given, known) in [
+            ("Asia/Singapore", "Asia/Singapore"),
+            ("america/north_dakota/center", "America/North_Dakota/Center"),
+            ("UTC", "UTC"),
+            ("Etc/UTC", "UTC"),
+        ] {
+            assert_eq!(time_zone_named(given).unwrap().iana_name(), Some(known));
         }
     }
 

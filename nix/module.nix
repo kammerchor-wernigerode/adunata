@@ -137,7 +137,7 @@ in
       timeZone = lib.mkOption {
         type = lib.types.str;
         example = "Europe/Berlin";
-        description = "IANA time zone of the instance. It decides which day is today and is the default for the times of a gathering.";
+        description = "IANA time zone of the instance in the form Area/City, or UTC. It decides which day is today and is the default for the times of a gathering.";
       };
     };
 

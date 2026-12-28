@@ -27,6 +27,7 @@ None.
 ### Modified Capabilities
 
 - `gatherings`: times and time zones of a gathering, their form in the API, the order of gatherings on one day, the fields of the form with their defaults and errors, the times in the list of gatherings, in notices and in the cancellation mail.
+- `instance-configuration`: the names that Adunata accepts for the time zone of the instance.
 - `responses`: the calendar file with times and time zones, the times on the response page and in the overview, and the times that "Only part of the time" starts with.
 - `invitations`: the times in the invitation mail and the reminder mail and in their subjects.
 - `projects`: the times of a gathering on the pages and in the mails of a project, and the time zones in the calendar file of such a mail.

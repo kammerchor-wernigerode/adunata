@@ -44,6 +44,13 @@ Each time of a gathering SHALL have a time zone, named as the IANA time zone dat
 - **WHEN** an organizer stores a start at 18:00 in Europe/Berlin and reads the gathering again
 - **THEN** the start is 18:00 in Europe/Berlin
 
+### Requirement: Names that stand for a time zone
+Adunata SHALL know a time zone only by an IANA name in the form `Area/City`, such as `Europe/Berlin`, where the area is a continent or an ocean, or by `UTC`. A text names a time zone by its city, which other names do not have. `Etc/UTC` SHALL count as `UTC`.
+
+#### Scenario: Name without a city
+- **WHEN** a request names the time zone `Etc/GMT+2`, `CET` or `US/Central` for the start
+- **THEN** Adunata refuses it with the error code `unknownTimeZone` on `start`
+
 ### Requirement: End of a gathering after its start
 With times the end SHALL be a later moment than the start, compared with the offset of each time in its zone. Adunata SHALL refuse another order with status 422 and the error code `notAfterStart` on `end`. The last day SHALL NOT lie before the first day, whatever the zones.
 
