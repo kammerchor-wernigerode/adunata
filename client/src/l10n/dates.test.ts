@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatDateTime, formatPeriod } from './dates'
 import type { Translate } from './translate'
 
@@ -17,6 +17,10 @@ function translator(locale: keyof typeof words): Translate {
 }
 
 describe('day and time', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('names day, month, year and the time on a 24-hour clock in the language of the reader', () => {
     expect(formatDateTime('2026-12-16T18:04', 'de')).toBe('16.12.2026, 18:04')
     expect(formatDateTime('2026-12-16T18:04', 'en')).toBe('Dec 16, 2026, 18:04')
@@ -25,6 +29,12 @@ describe('day and time', () => {
   it('writes the hour after midnight as 00', () => {
     expect(formatDateTime('2026-12-16T00:05', 'de')).toBe('16.12.2026, 00:05')
     expect(formatDateTime('2026-12-16T00:05', 'en')).toBe('Dec 16, 2026, 00:05')
+  })
+
+  it('keeps a time that the time zone of the browser skips for daylight saving', () => {
+    vi.stubEnv('TZ', 'Europe/Berlin')
+    expect(new Date(2027, 2, 28, 2, 30).getHours()).toBe(3)
+    expect(formatDateTime('2027-03-28T02:30', 'de')).toBe('28.03.2027, 02:30')
   })
 })
 

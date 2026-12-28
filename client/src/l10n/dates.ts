@@ -24,7 +24,7 @@ export function formatWallClock(value: string, locale: string) {
 }
 
 export function formatDateTime(value: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }).format(wallClock(value))
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: 'UTC' }).format(parseISO(`${value}Z`))
 }
 
 /** The number of days of a gathering from its first to its last day, both included. */
