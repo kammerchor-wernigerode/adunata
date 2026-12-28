@@ -12,7 +12,7 @@ use participation_domain::{
     ResponseStatus, SecretHash, Standing, TakenOut,
 };
 use time::macros::{date, datetime};
-use time::{Date, Duration, OffsetDateTime, PrimitiveDateTime};
+use time::{Date, Duration, OffsetDateTime};
 use use_case::testing::{Connection, Journal, Recorder, Transaction};
 use use_case::{Failure, Transactions};
 
@@ -397,10 +397,6 @@ impl Clock for Ports {
 
     fn now(&self) -> OffsetDateTime {
         NOW
-    }
-
-    fn wall_clock(&self, instant: OffsetDateTime) -> PrimitiveDateTime {
-        PrimitiveDateTime::new(instant.date(), instant.time())
     }
 }
 

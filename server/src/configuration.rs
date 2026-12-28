@@ -501,7 +501,7 @@ impl InstanceTimeZone {
         self.wall_clock(OffsetDateTime::now_utc()).date()
     }
 
-    pub fn wall_clock(&self, instant: OffsetDateTime) -> PrimitiveDateTime {
+    fn wall_clock(&self, instant: OffsetDateTime) -> PrimitiveDateTime {
         let timestamp = jiff::Timestamp::new(
             instant.unix_timestamp(),
             i32::try_from(instant.nanosecond()).expect("nanoseconds fit into i32"),

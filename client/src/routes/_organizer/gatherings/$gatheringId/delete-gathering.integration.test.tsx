@@ -53,7 +53,7 @@ function row(invitationId: number, status: OverviewRow['status'], notified = tru
     lastName: 'Tester',
     status,
     changedBy: status === 'pending' ? null : 'member',
-    changedAt: status === 'pending' ? null : '2027-02-20T09:30',
+    changedAt: status === 'pending' ? null : '2027-02-20T08:30:00Z',
     outsideSpan: false,
     linkActive: true,
     notified,

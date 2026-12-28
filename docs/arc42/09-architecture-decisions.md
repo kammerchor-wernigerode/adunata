@@ -13,7 +13,7 @@
 |0009|[Optional tooling for parallel worktrees](../decisions/0009-optional-worktree-tooling.md)|Deprecated|
 |0010|[Sign-in by mail link](../decisions/0010-sign-in-by-mail-link.md)|Accepted, partly superseded|
 |0011|[Personal links in the URL fragment](../decisions/0011-personal-links-in-the-url-fragment.md)|Accepted|
-|0012|[Wall-clock times in the instance time zone](../decisions/0012-wall-clock-times-in-the-instance-time-zone.md)|Accepted|
+|0012|[Wall-clock times in the instance time zone](../decisions/0012-wall-clock-times-in-the-instance-time-zone.md)|Accepted, partly superseded|
 |0013|[Mail loses its content once its delivery ends](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md)|Accepted, partly superseded|
 |0014|[Optional configuration file in TOML](../decisions/0014-optional-configuration-file-in-toml.md)|Accepted|
 |0015|[Release binary linked against glibc](../decisions/0015-release-binary-linked-against-glibc.md)|Accepted|
@@ -37,3 +37,4 @@
 |0033|[Mail waits for a configured time](../decisions/0033-mail-waits-for-a-configured-time.md)|Accepted, partly superseded|
 |0034|[Mail can expire](../decisions/0034-mail-can-expire.md)|Accepted|
 |0035|[Image tag for each minor version](../decisions/0035-image-tag-for-each-minor-version.md)|Accepted|
+|0036|[Instants as RFC 3339 in the API](../decisions/0036-instants-as-rfc-3339-in-the-api.md)|Accepted|

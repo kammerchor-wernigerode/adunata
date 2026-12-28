@@ -30,7 +30,6 @@ mod tests {
                 taken_out: None,
                 answer: None,
             },
-            changed_at: None,
             outside_span: false,
             mail: None,
         }
@@ -1089,7 +1088,33 @@ mod integration {
             ),
             (json!("accepted"), json!("need"), json!(1), json!("member"))
         );
-        assert_eq!(anna["changedAt"].as_str().unwrap().len(), 16, "{anna}");
+    }
+
+    #[tokio::test]
+    async fn overview_gives_the_last_change_as_an_instant_in_utc() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        gathering_with(
+            &pool,
+            &[("Anna", Some("accepted"), None), ("Ben", None, None)],
+        )
+        .await;
+        sqlx::query("UPDATE participation.responses SET changed_at = TIMESTAMPTZ '2026-12-16 18:04:00 Europe/Berlin'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let overview = overview_of(&pool).await;
+        let changed_at = |name: &str| {
+            overview["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["firstName"] == name)
+                .unwrap()["changedAt"]
+                .clone()
+        };
+        assert_eq!(changed_at("Anna"), json!("2026-12-16T17:04:00Z"));
+        assert_eq!(changed_at("Ben"), Value::Null);
     }
 
     #[tokio::test]

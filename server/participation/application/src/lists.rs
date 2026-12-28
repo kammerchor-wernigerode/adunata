@@ -2,7 +2,7 @@ use participation_domain::{
     Beds, Car, GatheringId, MemberId, ProjectId, Response, ResponseCounts, Standing,
     cancellation_recipients,
 };
-use time::{Date, PrimitiveDateTime};
+use time::Date;
 use use_case::{Failure, Transactions};
 
 use crate::invitations::entries_of;
@@ -40,7 +40,6 @@ pub struct ProjectGatherings {
 pub struct OverviewRow {
     pub member: Member,
     pub standing: Standing,
-    pub changed_at: Option<PrimitiveDateTime>,
     pub outside_span: bool,
     pub mail: Option<MailState>,
 }
@@ -289,7 +288,7 @@ where
     transactions.commit(transaction).await?;
     let rows: Vec<OverviewRow> = entries
         .into_iter()
-        .map(|entry| row_of(entry, &planned, clock))
+        .map(|entry| row_of(entry, &planned))
         .collect();
     Ok(Some(Overview {
         totals: Totals::of(&rows),
@@ -300,11 +299,10 @@ where
     }))
 }
 
-fn row_of(entry: InvitationEntry, planned: &PlannedGathering, clock: &impl Clock) -> OverviewRow {
+fn row_of(entry: InvitationEntry, planned: &PlannedGathering) -> OverviewRow {
     let (first_day, last_day) = (planned.gathering.first_day, planned.gathering.last_day);
     let answer = entry.standing.answer.as_ref();
     OverviewRow {
-        changed_at: answer.map(|answer| clock.wall_clock(answer.changed_at)),
         outside_span: answer
             .is_some_and(|answer| answer.response.lies_outside(first_day, last_day)),
         member: entry.member,
@@ -316,7 +314,6 @@ fn row_of(entry: InvitationEntry, planned: &PlannedGathering, clock: &impl Clock
 #[cfg(test)]
 mod tests {
     use participation_domain::{InvitationId, Phase, TakenOut};
-    use time::macros::datetime;
     use use_case::testing::run;
 
     use super::*;
@@ -422,10 +419,6 @@ mod tests {
         let rows: Vec<MemberId> = overview.rows.iter().map(|row| row.member.id).collect();
         assert_eq!(rows, members(&[5, 4]));
         assert_eq!(overview.rows[1].mail, Some(MailState::Sent));
-        assert_eq!(
-            overview.rows[1].changed_at,
-            Some(datetime!(2027-03-14 12:00))
-        );
         let totals = overview.totals;
         assert_eq!((totals.counts.accepted, totals.counts.declined), (1, 1));
         assert_eq!((totals.beds_needed, totals.beds_offered), (2, 0));
