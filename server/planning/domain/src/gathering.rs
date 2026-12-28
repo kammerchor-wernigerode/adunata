@@ -509,7 +509,7 @@ mod tests {
         let deadline = ResponseDeadline::restored(7);
         assert_eq!(
             deadline.last_day_to_answer(fixed_day()),
-            Some(date!(2027 - 03 - 06))
+            Some(date!(2027 - 03 - 07))
         );
         assert!(!deadline.has_passed(fixed_day(), date!(2027 - 03 - 01)));
     }
@@ -519,7 +519,7 @@ mod tests {
         let deadline = ResponseDeadline::new(1).unwrap();
         assert_eq!(
             deadline.last_day_to_answer(fixed_day()),
-            Some(date!(2027 - 03 - 12))
+            Some(date!(2027 - 03 - 13))
         );
     }
 
@@ -532,8 +532,8 @@ mod tests {
     #[test]
     fn deadline_passes_after_the_last_day_to_answer() {
         let deadline = ResponseDeadline::restored(7);
-        assert!(!deadline.has_passed(fixed_day(), date!(2027 - 03 - 06)));
-        assert!(deadline.has_passed(fixed_day(), date!(2027 - 03 - 07)));
+        assert!(!deadline.has_passed(fixed_day(), date!(2027 - 03 - 07)));
+        assert!(deadline.has_passed(fixed_day(), date!(2027 - 03 - 08)));
     }
 
     #[test]
@@ -547,7 +547,7 @@ mod tests {
     #[test]
     fn last_day_to_answer_is_today() {
         assert_eq!(
-            validate(&with_deadline(fixed_day(), 7), date!(2027 - 03 - 06), None),
+            validate(&with_deadline(fixed_day(), 7), date!(2027 - 03 - 07), None),
             []
         );
     }
@@ -555,7 +555,7 @@ mod tests {
     #[test]
     fn last_day_to_answer_in_the_past() {
         assert_eq!(
-            validate(&with_deadline(fixed_day(), 7), date!(2027 - 03 - 07), None),
+            validate(&with_deadline(fixed_day(), 7), date!(2027 - 03 - 08), None),
             [GatheringRefusal::DeadlineInPast]
         );
     }
@@ -574,7 +574,7 @@ mod tests {
 
     #[test]
     fn other_change_after_the_deadline() {
-        let today = date!(2027 - 03 - 07);
+        let today = date!(2027 - 03 - 08);
         let before = stored(fixed_day(), fixed_day(), Some(7));
         assert_eq!(
             validate(&with_deadline(fixed_day(), 7), today, Some(&before)),
@@ -584,17 +584,17 @@ mod tests {
 
     #[test]
     fn moved_first_day_after_the_deadline() {
-        let today = date!(2027 - 03 - 07);
+        let today = date!(2027 - 03 - 08);
         let before = stored(fixed_day(), fixed_day(), Some(7));
         let changed = with_deadline(date!(2027 - 03 - 21), 7)
             .checked(today, Some(&before))
             .unwrap();
-        assert_eq!(changed.last_day_to_answer(), Some(date!(2027 - 03 - 13)));
+        assert_eq!(changed.last_day_to_answer(), Some(date!(2027 - 03 - 14)));
     }
 
     #[test]
     fn moving_the_deadline_into_the_past() {
-        let today = date!(2027 - 03 - 07);
+        let today = date!(2027 - 03 - 08);
         let first_day = date!(2027 - 03 - 21);
         let before = stored(first_day, first_day, Some(7));
         assert_eq!(
@@ -605,7 +605,7 @@ mod tests {
 
     #[test]
     fn removing_a_passed_deadline() {
-        let today = date!(2027 - 03 - 07);
+        let today = date!(2027 - 03 - 08);
         let before = stored(fixed_day(), fixed_day(), Some(7));
         assert_eq!(
             validate(&input(fixed_day(), fixed_day()), today, Some(&before)),

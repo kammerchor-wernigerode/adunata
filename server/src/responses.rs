@@ -2323,7 +2323,7 @@ mod integration {
         }
     }
 
-    /// Sets the deadline of every gathering. A gathering that begins in ten days has its last day to answer today with 9 days and yesterday with 10.
+    /// Sets the deadline of every gathering. A gathering that begins in ten days has its last day to answer today with 10 days and yesterday with 11.
     async fn set_deadline(pool: &PgPool, days: i32) {
         sqlx::query("UPDATE planning.gatherings SET response_deadline_days = $1")
             .bind(days)
@@ -2341,7 +2341,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        set_deadline(&pool, 9).await;
+        set_deadline(&pool, 10).await;
         let (_, page) = open(&pool, Some(&secret)).await;
         assert_eq!(page["state"], "open");
         assert_eq!(
@@ -2369,7 +2369,7 @@ mod integration {
             &json!({ "status": "accepted", "beds": "none", "car": "none" }),
         )
         .await;
-        set_deadline(&pool, 10).await;
+        set_deadline(&pool, 11).await;
         let (_, page) = open(&pool, Some(&secret)).await;
         assert_eq!(page["state"], "deadlinePassed");
         assert_eq!(page["response"]["status"], "accepted");
@@ -2387,7 +2387,7 @@ mod integration {
             &json!({ "status": "accepted", "beds": "none", "car": "drive", "freeSeats": 3 }),
         )
         .await;
-        set_deadline(&pool, 10).await;
+        set_deadline(&pool, 11).await;
         let (status, _) = answer(
             &pool,
             &secret,
@@ -2425,7 +2425,7 @@ mod integration {
             &json!({ "status": "accepted", "beds": "none", "car": "ride" }),
         )
         .await;
-        set_deadline(&pool, 10).await;
+        set_deadline(&pool, 11).await;
         let (status, saved) = answer(&pool, &secret, &json!({ "status": "declined" })).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(saved["car"], Value::Null);
@@ -2437,7 +2437,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        set_deadline(&pool, 10).await;
+        set_deadline(&pool, 11).await;
         let (status, _) = answer(&pool, &secret, &json!({ "status": "declined" })).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(row(&pool).await["status"], "declined");
@@ -2449,7 +2449,7 @@ mod integration {
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
         answer(&pool, &secret, &json!({ "status": "declined" })).await;
-        set_deadline(&pool, 10).await;
+        set_deadline(&pool, 11).await;
         for status in ["accepted", "tentative"] {
             let errors = rejected(
                 &pool,
@@ -2482,7 +2482,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        set_deadline(&pool, 10).await;
+        set_deadline(&pool, 11).await;
         sqlx::query("UPDATE planning.gatherings SET cancelled_at = now()")
             .execute(&pool)
             .await
@@ -2496,7 +2496,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         invited(&pool, 10, 12).await;
-        set_deadline(&pool, 10).await;
+        set_deadline(&pool, 11).await;
         let (status, _) = answer_as_organizer(
             &pool,
             &json!({ "status": "accepted", "beds": "none", "car": "none" }),

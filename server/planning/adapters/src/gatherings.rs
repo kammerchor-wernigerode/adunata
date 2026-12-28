@@ -44,9 +44,9 @@ pub struct Gathering {
     #[serde(with = "iso_date")]
     #[schema(value_type = String, format = Date)]
     pub last_day: Date,
-    /// Days before the first day at which responses close, or null without a deadline.
+    /// Days from the last day to answer to the first day, or null without a deadline.
     pub response_deadline_days: Option<i32>,
-    /// The first day minus the deadline minus one day, or null without a deadline.
+    /// The first day minus the deadline, or null without a deadline.
     #[serde(with = "iso_date::option")]
     #[schema(value_type = Option<String>, format = Date)]
     pub last_day_to_answer: Option<Date>,
@@ -117,7 +117,7 @@ pub struct GatheringInput {
     #[serde(with = "iso_date")]
     #[schema(value_type = String, format = Date)]
     pub last_day: Date,
-    /// Days before the first day at which responses close. Null or absent means no deadline.
+    /// Days from the last day to answer to the first day. Null or absent means no deadline.
     #[serde(default)]
     #[schema(minimum = 1)]
     pub response_deadline_days: Option<i32>,

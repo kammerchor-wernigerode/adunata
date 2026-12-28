@@ -40,7 +40,7 @@
 |Cancellation|Planning|The act of an organizer that marks a gathering as cancelled. A cancelled gathering stays visible to organizers until one of them deletes it.|
 |Cancellation|Participation|The reaction to a cancelled gathering, which informs by mail every notified member and every member a mail of a project named the gathering to.|
 |Revocation|Participation|The act of an organizer that makes a personal link invalid without sending a new one.|
-|Deadline for responses|Planning|The optional number of days before the first day of a gathering after which a member can only decline.|
+|Deadline for responses|Planning|The optional number of days from the last day to answer to the first day of a gathering. A member can answer until the end of the last day to answer and then only decline until the gathering begins.|
 |Beds|Participation|Whether a member who comes needs beds, offers beds or needs none, with their number.|
 |Car|Participation|Whether a member who comes arrives by car, arrives without one or looks for a ride, and with a car the free seats from 0 to 8, not counting the driver. Only organizers see it.|
 |Calendar file|Participation|The file in iCalendar format that describes a gathering. Members download it from the response page and receive it with mail about the gathering.|

@@ -11,9 +11,9 @@ export function deadlineDays(amount: string, unit: DeadlineUnit): number | null 
   return Number(trimmed) * daysPerUnit[unit]
 }
 
-/** The last day to answer, the first day minus the deadline minus one day, or an empty string when no ISO date can name that day. */
+/** The last day to answer, the first day minus the deadline, or an empty string when no ISO date can name that day. */
 export function lastDayToAnswer(firstDay: string, days: number): string {
-  const day = subDays(parseISO(firstDay), days + 1)
+  const day = subDays(parseISO(firstDay), days)
   if (!isValid(day) || day.getFullYear() < 1) return ''
   const iso = format(day, 'yyyy-MM-dd')
   return isValid(parseISO(iso)) ? iso : ''

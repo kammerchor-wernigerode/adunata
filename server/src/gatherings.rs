@@ -148,18 +148,18 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let (_, cookie) = signed_in_organizer(&pool).await;
-        let mut body = weekend(8, 9);
+        let mut body = weekend(7, 9);
         body["responseDeadlineDays"] = json!(7);
         let (status, created) = send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(created["responseDeadlineDays"], 7);
         assert_eq!(created["lastDayToAnswer"], day(0));
         assert_eq!(created["deadlinePassed"], false);
-        let (_, plain) = send(&pool, &cookie, "POST", "/api/gatherings", &weekend(8, 9)).await;
+        let (_, plain) = send(&pool, &cookie, "POST", "/api/gatherings", &weekend(7, 9)).await;
         assert_eq!(plain["responseDeadlineDays"], Value::Null);
         assert_eq!(plain["lastDayToAnswer"], Value::Null);
         assert_eq!(plain["deadlinePassed"], false);
-        body = weekend(7, 9);
+        body = weekend(6, 9);
         body["responseDeadlineDays"] = json!(7);
         let (status, refused) = send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -174,7 +174,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let (_, cookie) = signed_in_organizer(&pool).await;
-        let id = invitations::testing::gathering(&pool, "Rehearsal weekend", 7, 9).await;
+        let id = invitations::testing::gathering(&pool, "Rehearsal weekend", 6, 9).await;
         sqlx::query("UPDATE planning.gatherings SET response_deadline_days = 7 WHERE id = $1")
             .bind(id)
             .execute(&pool)
@@ -183,7 +183,7 @@ mod integration {
         let path = format!("/api/gatherings/{id}");
         let (_, stored) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
         assert_eq!(stored["deadlinePassed"], true);
-        let mut change = weekend(7, 9);
+        let mut change = weekend(6, 9);
         change["title"] = json!("Chorwochenende");
         change["responseDeadlineDays"] = json!(7);
         let (status, changed) = send(&pool, &cookie, "PUT", &path, &change).await;

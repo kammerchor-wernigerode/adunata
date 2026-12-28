@@ -1113,7 +1113,7 @@ mod tests {
     }
 
     fn with_deadline(mut gathering: PlannedGathering, passed: bool) -> PlannedGathering {
-        gathering.deadline_days = Some(7);
+        gathering.deadline_days = Some(6);
         gathering.last_day_to_answer = Some(time::macros::date!(2027 - 03 - 06));
         gathering.deadline_passed = passed;
         gathering
@@ -2480,7 +2480,7 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, everyone(&pool).await).await;
-            set_deadline(&pool, weekend, 10).await;
+            set_deadline(&pool, weekend, 11).await;
             let before = secret_hash(&pool, weekend, "Root").await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -2499,7 +2499,7 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, everyone(&pool).await).await;
-            set_deadline(&pool, weekend, 9).await;
+            set_deadline(&pool, weekend, 10).await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(status, StatusCode::CREATED);
             assert_eq!(body, json!({ "count": 1 }));
@@ -2511,7 +2511,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            set_deadline(&pool, weekend, 10).await;
+            set_deadline(&pool, weekend, 11).await;
             let (status, _) = invite(&pool, &cookie, weekend, everyone(&pool).await).await;
             assert_eq!(status, StatusCode::CREATED);
             let (_, list) = send(
