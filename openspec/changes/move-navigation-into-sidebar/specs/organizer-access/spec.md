@@ -28,7 +28,7 @@ In the organizer area the client SHALL show one account menu after the destinati
 - **THEN** the page shows no account menu and no sign-out
 
 ### Requirement: Sign-out in the account menu
-The client SHALL offer sign-out only as the last entry of the account menu, after a separator, and SHALL not ask for confirmation. A sign-out SHALL end the session, show the sign-in page and clear the data the client cached. When sign-out fails, the client SHALL name the failure directly above the trigger of the account menu, so the message stays visible after the menu closes. A dialog "Menu", in German "Menü", that holds the account menu SHALL stay open then. The message SHALL stay when the window crosses the width at which the organizer area changes its form.
+The client SHALL offer sign-out only as the last entry of the account menu, after a separator, and SHALL not ask for confirmation. A sign-out SHALL end the session, show the sign-in page and clear the data the client cached. When sign-out fails, the client SHALL name the failure directly above the trigger of the account menu, so the message stays visible after the menu closes. A dialog "Menu", in German "Menü", that holds the account menu SHALL stay open then. While that dialog is closed, the header of the narrow form SHALL show the message. The message SHALL stay when the window crosses the width at which the organizer area changes its form.
 
 #### Scenario: Sign out from the menu
 - **WHEN** a signed-in organizer opens the account menu and chooses sign-out, once in the sidebar and once in the dialog "Menu"
@@ -46,14 +46,26 @@ The client SHALL offer sign-out only as the last entry of the account menu, afte
 - **WHEN** an organizer chooses sign-out in the dialog "Menu", the server answers with an error and the window then widens from 390 px to 1280 px
 - **THEN** the dialog stays open with the message until the window widens, and the sidebar then shows the message above its trigger
 
+#### Scenario: Sign-out fails after the dialog was closed
+- **WHEN** an organizer chooses sign-out in the dialog "Menu" at 390 px, closes the dialog and the server then answers with an error
+- **THEN** the header shows "Something went wrong. Try again." and the button "Menu" keeps the focus
+
 ## ADDED Requirements
 
 ### Requirement: Account menu inside the window
-The open account menu SHALL open upwards, SHALL lie inside the window and SHALL scroll in itself when it is higher than its room. With less than 8rem of room above the trigger, the menu SHALL cover the trigger and use the height of the window except for 0.5rem at the top and at the bottom.
+The open account menu SHALL open upwards, SHALL lie inside the window and SHALL scroll in itself when it is higher than its room. With less than 8rem of room above the trigger, the menu SHALL cover the trigger and use the height of the window except for 0.5rem at the top and at the bottom. The menu SHALL stay inside the window when the sidebar or the dialog scrolls under it. Opening and closing the menu SHALL not scroll the page behind the sidebar.
 
 #### Scenario: Room above the trigger
 - **WHEN** an organizer opens the account menu at 1280 by 800 px
 - **THEN** the lower edge of the menu lies above the trigger and the whole menu lies inside the window
+
+#### Scenario: Long page with a bar at its lower edge
+- **WHEN** an organizer opens and closes the account menu at 1280 by 800 px on the line-up of a project that is higher than the window
+- **THEN** the page keeps its scroll position
+
+#### Scenario: Dialog scrolls under the open menu
+- **WHEN** the account menu is open in the dialog with the text at 200 % at 320 by 256 px and the dialog scrolls
+- **THEN** each edge of the menu lies inside the window
 
 #### Scenario: Low window and enlarged text
 - **WHEN** an organizer opens the account menu with the text at 200 % at 1280 by 500 px, at 844 by 390 px, at 320 by 568 px and at 320 by 256 px

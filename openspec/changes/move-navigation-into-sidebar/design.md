@@ -41,7 +41,9 @@ Rejected: both forms in the page with one hidden through a container query. Ever
 
 `PageFrame` stays the entry for the layout routes, `RouteError` and `NotFound`. For the kind `organizer` it draws the block with sidebar or header, for `narrow` the header with name, link and language select. `client/src/app/destinations.ts` holds the list with text, route and current paths. A path counts for a destination when it equals one of its paths or continues it after a slash. `OrganizerNavigation` renders the list. Sidebar and dialog both render `OrganizerNavigation` and `AccountMenu`.
 
-The sign-out moves from `AccountMenu` into a hook that the organizer frame calls. Its failure and its running request then survive a change of the form, and the id of the trigger stays the same in both forms, so `useSubmission` finds it.
+The sign-out moves from `AccountMenu` into a hook that the organizer frame calls. Its failure and its running request then survive a change of the form, and the id of the trigger stays the same in both forms, so `useSubmission` finds it. The header of the narrow form shows the failure while the dialog is closed.
+
+The sidebar has a fixed position in its column of the grid. With a sticky one the browser scrolls the page whenever the trigger of the account menu gets the focus on a page with an action bar, because the scroll padding for that bar covers the trigger.
 
 The name of the ensemble starts 1rem below the edge of the window in the wide form, and so does the main heading. #598 puts its row above the heading.
 
@@ -57,19 +59,21 @@ Rejected: the generated `sidebar` with its provider and `collapsible="none"`. Th
 
 Radix releases focus trap and lock as soon as `open` turns false, while the exit animation still runs. The dialog therefore stays open while it slides out. A state `leaving` sets the animation of content and overlay. Once the promises of `getAnimations()` settle, `open` turns false and the dialog goes without a second animation. With reduced motion there is no animation, so it goes at once.
 
-The frame subscribes to `onBeforeNavigate` of the router while the dialog is open. That event covers destinations, own entry, back and forward, also a choice of the page already shown. Its `pathChanged` decides about the focus. Without a changed path the focus returns to "Menu". With one, `onCloseAutoFocus` prevents that.
+The frame subscribes to `onBeforeNavigate` of the router while the dialog is open. An event without a changed address does not close the dialog, because the router also sends it when "Try again" loads the page again. A choice of the page already shown sends the same event, so the content of the dialog closes it on a click on a link that the router handled. The event covers destinations, own entry, back and forward. Its `pathChanged` decides about the focus. Without a changed path the focus returns to "Menu". With one, `onCloseAutoFocus` prevents that.
 
 `RootLayout` must not move the focus while the dialog is there, because the trap would take it back. The step "focus the arrival" becomes one function. `RootLayout` calls it when no dialog "Menu" is in the page. Otherwise the dialog calls it when it is gone and the new path has already resolved. Whichever comes last moves the focus.
+
+`LocalizationProvider` keeps the previous catalog while the next one loads. Without that the whole client leaves the page for a moment, and with it the open dialog and the focus.
 
 Rejected: closing in the click handler of each link. It misses the browser's back button and would teach each entry about the dialog.
 
 ### Change of the form
 
-When the width reaches 62rem, the header of the narrow form and its dialog leave the page at once, without sliding out, because their place in the layout is gone. If the dialog was open, the focus goes to the current destination. In the other direction the sidebar notes before its removal whether it holds the focus, for example in the cleanup of a layout effect, which runs before React removes the element. The focus then goes to "Menu". An open account menu counts as part of its sidebar or dialog.
+When the width reaches 62rem, the header of the narrow form and its dialog leave the page at once, without sliding out, because their place in the layout is gone. If the dialog was open or "Menu" had the focus, the focus goes to the current destination. In the other direction the sidebar notes before its removal whether it holds the focus, for example in the cleanup of a layout effect, which runs before React removes the element. The focus then goes to "Menu". An open account menu counts as part of its sidebar or dialog.
 
 ### Account menu in a low window
 
-The menu keeps its portal inside its own container, opens with `side="top"` and takes its height from the available height that Radix computes. When the trigger has less than 8rem of room above it, a negative `sideOffset` moves the lower edge of the menu to 0.5rem above the edge of the window, with `avoidCollisions={false}` and `collisionPadding` of 0.5rem. Radix then computes the full height. The trigger scrolls into view before the menu opens. If the end-to-end test shows that Radix clips the menu, a fixed position through the style of the content is the fallback.
+The menu keeps its portal inside its own container, opens with `side="top"` and takes its height from the available height that Radix computes. When the trigger has less than 8rem of room above it, a negative `sideOffset` moves the lower edge of the menu to 0.5rem above the edge of the window, with `avoidCollisions={false}` and `collisionPadding` of 0.5rem. Radix then computes the full height. The trigger scrolls into view before the menu opens. A scroll of the sidebar or the dialog under the open menu computes the offset again, and the offset never lets the menu cross the lower edge of the window. If the end-to-end test shows that Radix clips the menu, a fixed position through the style of the content is the fallback.
 
 ### Blocks at 44rem
 

@@ -236,7 +236,7 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 - **THEN** no animation runs
 
 ### Requirement: Closing the dialog "Menu"
-"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A navigation is the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser and the change to the sign-in page. A window that reaches 62rem SHALL close it too. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
+"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A navigation is the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser and the change to the sign-in page. A window that reaches 62rem SHALL close it too. A page that loads its data again without a navigation SHALL leave it open, and so SHALL the choice of a language. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
 
 #### Scenario: Choose a destination
 - **WHEN** an organizer chooses "Members", in German "Mitglieder", in the dialog on the gathering list
@@ -245,6 +245,14 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 #### Scenario: Escape with the account menu open
 - **WHEN** an organizer opens the account menu in the dialog and presses Escape twice
 - **THEN** the first press closes the account menu alone and the second one the dialog
+
+#### Scenario: Page loads again behind the dialog
+- **WHEN** an organizer chooses "Try again" on a page that failed to load and opens the dialog before the answer arrives
+- **THEN** the page shows its content and the dialog stays open
+
+#### Scenario: Language whose texts still load
+- **WHEN** an organizer chooses "Deutsch" in the dialog and the German texts take a while to load
+- **THEN** the dialog stays open, the trigger of the account menu keeps the focus, and the texts turn German once they have loaded
 
 #### Scenario: Page behind the closing dialog
 - **WHEN** motion is on, an organizer presses "Close" and then presses Tab while the dialog slides out
@@ -270,11 +278,15 @@ When the dialog opens, the focus SHALL go to "Close", in German "Schließen", an
 - **THEN** the dialog closes and "Menu" has the focus
 
 ### Requirement: Focus when the form changes
-When the window reaches 62rem while the dialog "Menu", in German "Menü", is open, the focus SHALL go to the current destination of the sidebar, or to the first destination when none is current. When the window gets narrower than 62rem while the focus is in the sidebar, it SHALL go to the button "Menu". A focus elsewhere on the page SHALL stay where it is, and the page SHALL keep what a person entered.
+When the window reaches 62rem while the dialog "Menu", in German "Menü", is open, the focus SHALL go to the current destination of the sidebar, or to the first destination when none is current. The same SHALL hold when the button "Menu" has the focus. When the window gets narrower than 62rem while the focus is in the sidebar, it SHALL go to the button "Menu". A focus elsewhere on the page SHALL stay where it is, and the page SHALL keep what a person entered.
 
 #### Scenario: Window widens
 - **WHEN** the dialog is open on the list of members at 768 px and the window widens to 1280 px
 - **THEN** the dialog is gone and the destination "Members" of the sidebar has the focus
+
+#### Scenario: Window widens with the focus on "Menu"
+- **WHEN** the button "Menu" has the focus on the list of members at 768 px and the window widens to 1280 px
+- **THEN** the destination "Members" of the sidebar has the focus
 
 #### Scenario: Window narrows
 - **WHEN** a destination of the sidebar or the trigger of the account menu has the focus at 1280 px and the window narrows to 768 px
