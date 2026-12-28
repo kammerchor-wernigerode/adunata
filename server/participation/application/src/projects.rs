@@ -392,7 +392,9 @@ where
     if !suppliers.hold_project(connection, project).await? {
         return Ok(Err(LineUpRefusal::NotFound));
     }
-    suppliers.hold_members(connection, &[member]).await?;
+    suppliers
+        .hold_members_against_deletion(connection, &[member])
+        .await?;
     let mut line_up = line_up_of(store, connection, project).await?;
     if !change(&mut line_up) {
         return Ok(Err(LineUpRefusal::NotFound));

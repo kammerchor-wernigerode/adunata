@@ -49,7 +49,7 @@ pub trait Members<C>: Sync {
         connection: &mut C,
     ) -> impl Future<Output = Result<Vec<Section>, Failure>> + Send;
 
-    fn hold_members(
+    fn hold_members_against_deletion(
         &self,
         connection: &mut C,
         ids: &[MemberId],

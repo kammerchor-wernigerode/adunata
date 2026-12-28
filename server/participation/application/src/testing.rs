@@ -832,7 +832,7 @@ impl Members<Connection> for Ports {
         }])
     }
 
-    async fn hold_members(
+    async fn hold_members_against_deletion(
         &self,
         connection: &mut Connection,
         ids: &[MemberId],

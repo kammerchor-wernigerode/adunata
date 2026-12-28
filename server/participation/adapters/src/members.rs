@@ -62,7 +62,7 @@ where
             .collect())
     }
 
-    async fn hold_members(
+    async fn hold_members_against_deletion(
         &self,
         connection: &mut PgConnection,
         ids: &[MemberId],
