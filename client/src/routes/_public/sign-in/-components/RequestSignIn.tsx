@@ -5,16 +5,40 @@ import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
+import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
 import { SignInSent } from './SignInSent'
+
+const mailboxName = /^[a-z\d.!#$%&'*+/=?^_`{|}~\u{80}-\u{10FFFF}-]+$/iu
+const hostName = /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i
+const internationalName = /^[a-z\d.\u{80}-\u{10FFFF}-]+$/iu
+
+type Problem = 'error-field-required' | 'error-mail-invalid'
+
+function isDomain(domain: string): boolean {
+  if (hostName.test(domain)) return true
+  const url = `http://${domain}`
+  return internationalName.test(domain) && URL.canParse(url) && hostName.test(new URL(url).hostname)
+}
+
+function isCompleteAddress(address: string): boolean {
+  const [mailbox = '', domain = '', ...rest] = address.split('@')
+  return rest.length === 0 && mailboxName.test(mailbox) && isDomain(domain)
+}
+
+function problemOf(address: string): Problem | undefined {
+  if (address === '') return 'error-field-required'
+  return isCompleteAddress(address) && !holdsCharacterRefusedInMailAddress(address) ? undefined : 'error-mail-invalid'
+}
 
 /** The request for a sign-in link, which gives way to the sent state. The mail field has the focus from the start, so Enter sends an address that the browser filled in, and its description names the heading and the text a screen reader would skip. `focusTitle` moves the focus to the heading instead when the request replaces another step of the page. */
 export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) {
   const id = useId()
   const translate = useTranslate()
   const [mail, setMail] = useState('')
+  const [problem, setProblem] = useState<Problem>()
   const [sent, setSent] = useState(false)
   const [returned, setReturned] = useState(false)
   const section = useRef<HTMLElement>(null)
@@ -28,8 +52,12 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
 
   function send(event: FormEvent) {
     event.preventDefault()
+    const address = trimmed(mail)
+    const found = problemOf(address)
+    setProblem(found)
+    if (found) return document.getElementById(`${id}-mail`)?.focus()
     return submit(async () => {
-      const result: { status: number } = await requestSignIn({ mail })
+      const result: { status: number } = await requestSignIn({ mail: address })
       if (result.status !== 202) return false
       setSent(true)
       return true
@@ -45,18 +73,19 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
 
   return (
     <Section ref={section}>
-      <form onSubmit={send}>
+      <form noValidate onSubmit={send}>
         <PageTitle id={`${id}-title`} title={translate('sign-in-title')} />
         <p id={`${id}-intro`} className="mt-2 mb-4">
           {translate('sign-in-intro')}
         </p>
         <FieldGroup>
-          <Field>
+          <Field data-invalid={problem ? true : undefined}>
             <FieldLabel htmlFor={`${id}-mail`}>{translate('sign-in-mail')}</FieldLabel>
             <Input
               id={`${id}-mail`}
               data-arrival-focus
-              aria-describedby={`${id}-title ${id}-intro`}
+              aria-invalid={problem ? true : undefined}
+              aria-describedby={`${id}-title ${id}-intro${problem ? ` ${id}-mail-error` : ''}`}
               type="email"
               name="email"
               autoComplete="email"
@@ -65,9 +94,11 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
               value={mail}
               onChange={(event) => {
                 setMail(event.target.value)
+                setProblem(undefined)
                 reset()
               }}
             />
+            <FieldError id={`${id}-mail-error`} errors={problem ? [{ message: translate(problem) }] : []} />
           </Field>
           <Button id={`${id}-send`} type="submit" size="lg" disabled={pending} className="h-auto min-h-12 w-full py-2 whitespace-normal">
             {translate('sign-in-send')}

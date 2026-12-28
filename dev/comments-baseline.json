@@ -143,7 +143,7 @@
   "client/src/routes/_organizer/projects/-components/LineUpNames.tsx": 2,
   "client/src/routes/_organizer/projects/-components/MoreGatherings.tsx": 1,
   "client/src/routes/_organizer/projects/-components/ProjectAsked.tsx": 1,
-  "client/src/routes/_organizer/projects/-components/ProjectForm.tsx": 3,
+  "client/src/routes/_organizer/projects/-components/ProjectForm.tsx": 2,
   "client/src/routes/_organizer/projects/-components/ProjectGatherings.tsx": 2,
   "client/src/routes/_organizer/projects/-components/ProjectLineUp.tsx": 4,
   "client/src/routes/_organizer/projects/-components/lineUpStorage.ts": 5,

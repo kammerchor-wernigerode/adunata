@@ -1492,9 +1492,21 @@ mod integration {
             let pool = database.pool();
             assert_eq!(
                 (latest_supported_version(), oldest_version_in(&pool).await),
-                (28, Some(27)),
+                (29, Some(29)),
                 "decide whether the new migration ends the support of older releases, then change the expected pair of the newest migration and the oldest schema version, see CONTRIBUTING.md#migrations"
             );
+        }
+
+        #[tokio::test]
+        async fn migrations_need_no_right_to_create_temporary_objects() {
+            let database = fresh_database().await;
+            let temporary_schemas: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_namespace WHERE nspname LIKE 'pg\\_temp\\_%'",
+            )
+            .fetch_one(&database.pool())
+            .await
+            .unwrap();
+            assert_eq!(temporary_schemas, 0);
         }
 
         async fn start_that_waited_for(newer_release: &Migrator) -> Result<PgPool, StartupError> {
@@ -2220,6 +2232,53 @@ mod integration {
                     .unwrap_err();
                 let refused = refused.as_database_error().unwrap();
                 assert!(refused.is_foreign_key_violation(), "{owner}: {refused}");
+            }
+        }
+
+        async fn contact_mail_after_the_update(stored: &str) -> Option<String> {
+            let database = empty_database().await;
+            let options = database.options();
+            let older = PgPoolOptions::new()
+                .connect_with(options.clone())
+                .await
+                .unwrap();
+            MIGRATOR.run_to(28, &older).await.unwrap();
+            sqlx::query(
+                "INSERT INTO configuration.settings (name, value) VALUES ('contact.mail', $1)",
+            )
+            .bind(stored)
+            .execute(&older)
+            .await
+            .unwrap();
+            older.close().await;
+
+            let pool = connect_and_migrate(options.clone()).await.unwrap();
+            let given = crate::configuration::testing::configuration(&[], options).given;
+            crate::settings::CurrentSettings::read_first(&pool, given)
+                .await
+                .expect("the release must accept the repaired value")
+                .last()
+                .contact_mail
+                .map(|mail| mail.to_string())
+        }
+
+        #[tokio::test]
+        async fn stored_contact_mail_with_an_invisible_character_does_not_stop_the_start() {
+            for (stored, repaired) in [
+                ("orga@exam\u{200b}ple.org", Some("orga@example.org")),
+                ("orga@example.org\u{e0041}", Some("orga@example.org")),
+                ("orga@bücher.example", Some("orga@bücher.example")),
+                ("orga@maría.example", Some("orga@maría.example")),
+                ("\"orga team\"@example.org", None),
+                ("orga@\u{2800}.org", None),
+                ("orga@क्\u{200d}ष.example", None),
+                ("orga@نامه\u{200c}ای.example", None),
+            ] {
+                assert_eq!(
+                    contact_mail_after_the_update(stored).await.as_deref(),
+                    repaired,
+                    "{stored:?}"
+                );
             }
         }
 

@@ -150,7 +150,6 @@ mod tests {
             "ada@example.org",
             " Ada@Example.org ",
             "ada.lovelace+choir@sub.example.org",
-            "\"ada lovelace\"@example.org",
             "ada@[192.168.0.1]",
             "ädä@exämple.org",
             "a@b",
@@ -177,14 +176,44 @@ mod tests {
     }
 
     #[test]
-    fn a_format_character_pasted_before_an_address_makes_it_invalid() {
-        for invisible in ["\u{200b}", "\u{202a}", "\u{feff}"] {
-            let address = format!("{invisible}ada@example.org");
-            assert_eq!(
-                mail_address(&address),
-                Err(ErrorCode::Invalid),
-                "{address:?}"
-            );
+    fn an_invisible_character_makes_an_address_invalid_wherever_it_stands() {
+        for invisible in [
+            "\u{200b}", "\u{ad}", "\u{3164}", "\u{202a}", "\u{202c}", "\u{feff}",
+        ] {
+            for address in [
+                format!("{invisible}ada@example.org"),
+                format!("ada{invisible}@example.org"),
+                format!("ada@exam{invisible}ple.org"),
+                format!("ada@example.org{invisible}"),
+            ] {
+                assert_eq!(
+                    mail_address(&address),
+                    Err(ErrorCode::Invalid),
+                    "{address:?}"
+                );
+            }
+        }
+        assert_eq!(
+            mail_address("\"ada lovelace\"@example.org"),
+            Err(ErrorCode::Invalid)
+        );
+    }
+
+    #[test]
+    fn a_typographic_sign_before_the_at_sign_makes_an_address_invalid() {
+        for address in ["„ada@example.org", "…ada@example.org"] {
+            assert_eq!(mail_address(address), Err(ErrorCode::Invalid), "{address}");
+        }
+    }
+
+    #[test]
+    fn letters_outside_ascii_and_white_space_at_both_ends_stay_allowed() {
+        for (input, stored) in [
+            ("ädä@exämple.org", "ädä@exämple.org"),
+            ("\"ädä\"@example.org", "\"ädä\"@example.org"),
+            (" ada@example.org\u{a0}", "ada@example.org"),
+        ] {
+            assert_eq!(mail_address(input).unwrap().as_str(), stored);
         }
     }
 }
