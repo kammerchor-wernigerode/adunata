@@ -9,7 +9,6 @@ import { LanguageSetting } from './-components/LanguageSetting'
 
 export const Route = createFileRoute('/_organizer/settings/localization/')({
   loader: settingsLoader,
-  staticData: { width: 'reading' },
   component: LocalizationFormPage,
 })
 

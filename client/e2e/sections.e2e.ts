@@ -155,12 +155,12 @@ test('bar of the form of a section sticks while the list scrolls', async ({ page
   expect(above).toBe(true)
 })
 
-test('fields of the form of a section scroll clear of the bar in a short window with text at 200 %', async ({ page }) => {
+test('fields of the form of a section scroll clear of the bar in a short window', async ({ page }) => {
   await serve(page)
-  await page.setViewportSize({ width: 1280, height: 480 })
+  await page.setViewportSize({ width: 1280, height: 500 })
   await page.goto('/settings/sections/1')
   await expect(page.getByText(/has 22 members/)).toBeVisible()
-  await resize(page, 1280, '200%', 480)
+  await page.evaluate(() => document.fonts.ready)
   const sticks = await page.evaluate(() => {
     const bar = document.querySelector('[data-slot=action-bar]')!
     const rows = document.querySelector('form fieldset fieldset > [data-slot=section]')!
@@ -183,6 +183,30 @@ test('fields of the form of a section scroll clear of the bar in a short window 
     expect(layout, await field.evaluate((element) => element.outerHTML.slice(0, 80))).toEqual({ clear: true, fits: true })
   }
 })
+
+for (const [width, height, fontSize] of [
+  [1280, 470, '100%'],
+  [1280, 480, '200%'],
+  [390, 844, '200%'],
+] as const) {
+  test(`bar of the form of a section stays below the last row in a window of ${width} by ${height} px with text at ${fontSize}`, async ({ page }) => {
+    await serve(page)
+    await page.goto('/settings/sections/1')
+    await expect(page.getByText(/has 22 members/)).toBeVisible()
+    await resize(page, width, fontSize, height)
+    const places = await page.evaluate(() => {
+      const root = document.documentElement
+      const bar = document.querySelector('[data-slot=action-bar]')!
+      const rows = document.querySelector('form fieldset fieldset > [data-slot=section]')!
+      return [0, 0.5, 1].map((share) => {
+        window.scrollTo(0, share * (root.scrollHeight - window.innerHeight))
+        return Math.round(bar.getBoundingClientRect().top - rows.getBoundingClientRect().bottom)
+      })
+    })
+    expect(places).toEqual([0, 0, 0])
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom)).toBe('0px')
+  })
+}
 
 async function barJoin(page: Page, card: string) {
   return page.evaluate((selector) => {

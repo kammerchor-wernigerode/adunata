@@ -37,7 +37,6 @@ type View = 'all' | 'lineUp'
 const announcePause = 500
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')({
-  staticData: { width: 'listing' },
   remountDeps: ({ params }) => params.projectId,
   validateSearch: (search: Record<string, unknown>): LineUpSearch => {
     const gathering = Number(search.gathering)
@@ -158,7 +157,7 @@ function LineUpPage() {
               <RadioGroupChip value="lineUp">{translate('line-up-view')}</RadioGroupChip>
             </RadioGroup>
           </div>
-          <p className="text-sm text-muted-foreground">{statusLine}</p>
+          <p className="max-w-reading text-sm text-muted-foreground">{statusLine}</p>
           <p role="status" className="sr-only">
             {announced}
           </p>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import type { JoinCheck, JoinedProject } from '@/api/generated/model'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -76,33 +77,35 @@ export function JoinCheckStep({ title, check, order, error, pending, saveId, onS
       <h1 id={headingId} ref={heading} tabIndex={-1} className="break-words">
         {translate('join-check-title')}
       </h1>
-      <Section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
-        {projects.map((project) =>
-          projects.length === 1 ? (
-            <div key={project.id} className="contents">
-              {block(project)}
-            </div>
-          ) : (
-            <div key={project.id} className="flex min-w-0 flex-col gap-3">
-              <h3 className="wrap-anywhere">{project.name}</h3>
-              {block(project)}
-            </div>
-          ),
-        )}
-        {projects.length > 1 && namesParagraph}
-        <p className="mt-2">{translate('join-check-closing', { count: check.leaving.length })}</p>
-        <div role="alert" className="empty:hidden">
-          {error && <Alert variant="error">{error}</Alert>}
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button id={saveId} className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onSave}>
-            {translate('join-check-save')}
-          </Button>
-          <Button variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onBack}>
-            {translate('join-check-back')}
-          </Button>
-        </div>
-      </Section>
+      <NarrowColumn>
+        <Section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
+          {projects.map((project) =>
+            projects.length === 1 ? (
+              <div key={project.id} className="contents">
+                {block(project)}
+              </div>
+            ) : (
+              <div key={project.id} className="flex min-w-0 flex-col gap-3">
+                <h3 className="wrap-anywhere">{project.name}</h3>
+                {block(project)}
+              </div>
+            ),
+          )}
+          {projects.length > 1 && namesParagraph}
+          <p className="mt-2">{translate('join-check-closing', { count: check.leaving.length })}</p>
+          <div role="alert" className="empty:hidden">
+            {error && <Alert variant="error">{error}</Alert>}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Button id={saveId} className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onSave}>
+              {translate('join-check-save')}
+            </Button>
+            <Button variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onBack}>
+              {translate('join-check-back')}
+            </Button>
+          </div>
+        </Section>
+      </NarrowColumn>
     </>
   )
 }

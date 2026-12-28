@@ -14,7 +14,6 @@ import { MemberLineUp } from './-components/MemberLineUp'
 import { ProjectLinkSection } from './-components/ProjectLinkSection'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/members/$memberId/')({
-  staticData: { width: 'listing' },
   remountDeps: ({ params }) => params,
   loader: async ({ context: { queryClient }, params: { projectId, memberId } }) => {
     await loadProject(queryClient, projectId)

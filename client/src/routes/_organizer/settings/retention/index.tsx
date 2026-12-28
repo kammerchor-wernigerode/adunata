@@ -9,7 +9,6 @@ import { PeriodField } from './-components/PeriodField'
 
 export const Route = createFileRoute('/_organizer/settings/retention/')({
   loader: settingsLoader,
-  staticData: { width: 'reading' },
   component: RetentionFormPage,
 })
 

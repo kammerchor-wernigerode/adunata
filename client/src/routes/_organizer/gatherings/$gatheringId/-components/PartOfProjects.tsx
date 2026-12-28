@@ -12,7 +12,7 @@ export function PartOfProjects({ projects }: { projects: GatheringProject[] }) {
   const parts = new Intl.ListFormat(locale, { type: 'conjunction' }).formatToParts(projects.map((project) => project.name))
   const linked = projects.values()
   return (
-    <p className="text-sm wrap-anywhere text-muted-foreground">
+    <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">
       {before}
       {parts.map((part) => {
         const project = part.type === 'element' ? linked.next().value : undefined

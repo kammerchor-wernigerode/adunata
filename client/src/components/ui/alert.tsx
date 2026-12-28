@@ -4,7 +4,7 @@ import { cn } from "cn"
 import { CircleAlert, CircleCheck, TriangleAlert, type LucideIcon } from "lucide-react"
 
 const alertVariants = cva(
-  "group/alert relative grid w-full grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-left text-foreground *:[svg]:size-5",
+  "group/alert relative grid w-full max-w-reading grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-left text-foreground *:[svg]:size-5",
   {
     variants: {
       variant: {

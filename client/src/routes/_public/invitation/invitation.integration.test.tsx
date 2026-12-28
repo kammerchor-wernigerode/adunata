@@ -17,7 +17,7 @@ import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
 const secret = 'f'.repeat(64)
-const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../server/locales/de.ftl'), 'utf8'))
+const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
 afterEach(() => window.history.replaceState(null, '', '/'))

@@ -22,7 +22,7 @@ import { Attendees } from './-components/Attendees'
 import { ResponseSummary } from './-components/ResponseSummary'
 import { invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
 
-export const Route = createFileRoute('/invitation/')({ staticData: { width: 'reading' }, component: ResponsePage })
+export const Route = createFileRoute('/_public/invitation/')({ component: ResponsePage })
 
 /** What the section of the response shows for one personal link: the form, or the stored response after a save made through it. The values always come from the server. The receipt of the save shows only while the server still reports what was saved. `form` comes from changing a stored response and moves the focus to the question, `answering` keeps the form while the member answers, so a refetch never replaces a draft. Without a choice for the current link the page shows the stored response or, without one, the form. */
 type View = 'form' | 'answering' | { saved: ResponseValues }

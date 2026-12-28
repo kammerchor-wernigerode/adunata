@@ -39,7 +39,7 @@ export function ByProject({ list }: { list: List }) {
         )}
       </GatheringSection>
       <GatheringSection title={translate('gatherings-past-projects')} empty={pastProjects.length === 0}>
-        <div className="flex flex-col gap-4 @max-columns/page:gap-2">
+        <div className="flex flex-col gap-4 edge-to-edge:gap-2">
           {pastProjects.map(({ year, groups }, index) => (
             <YearBox
               key={year}

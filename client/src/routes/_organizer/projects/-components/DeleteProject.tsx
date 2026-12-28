@@ -27,7 +27,7 @@ export function DeleteProject({ project, locked, onDeleted }: { project: Project
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('project-delete')}
       </h2>
-      <p className="mt-1 mb-3">{consequence}</p>
+      <p className="mt-1 mb-3 max-w-reading">{consequence}</p>
       <DestructiveQuestion
         label={translate('project-delete')}
         title={translate('project-delete-title', { name: project.name })}
