@@ -236,7 +236,7 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 - **THEN** no animation runs
 
 ### Requirement: Closing the dialog "Menu"
-"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A navigation is the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser, also to the page still shown while another one loads, and the change to the sign-in page. A window that reaches 62rem SHALL close it too. The dialog SHALL also close when a page that was still loading as it opened arrives. A press on the dialog or on the account menu in it SHALL choose nothing while the dialog slides out. A page that loads its data again without a navigation SHALL leave it open, and so SHALL the choice of a language. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
+"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A navigation is the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser, also to the page still shown while another one loads, and the change to the sign-in page. A window that reaches 62rem SHALL close it too. The dialog SHALL also close when a page that was still loading as it opened arrives. A press or a key on the dialog or on the account menu in it SHALL choose nothing while the dialog slides out. A page that loads its data again without a navigation SHALL leave it open, and so SHALL the choice of a language. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
 
 #### Scenario: Choose a destination
 - **WHEN** an organizer chooses "Members", in German "Mitglieder", in the dialog on the gathering list
@@ -265,6 +265,10 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 #### Scenario: Press on the closing dialog
 - **WHEN** motion is on, an organizer closes the dialog and presses a destination in it while it slides out
 - **THEN** the page stays the same
+
+#### Scenario: Enter in the closing dialog
+- **WHEN** motion is on, a destination has the focus and an organizer presses Escape and then Enter while the dialog slides out
+- **THEN** the page stays the same and "Menu" has the focus once the dialog is gone
 
 #### Scenario: Press on the account menu in the closing dialog
 - **WHEN** motion is on, the account menu is open in the dialog, an organizer steps back in the browser and presses "Sign out", in German "Abmelden", while the dialog slides out
