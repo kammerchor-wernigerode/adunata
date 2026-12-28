@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
-import { boxOf, members, near, open, serve } from './organizer-area.ts'
+import { boxOf, gathering, members, near, open, serve } from './organizer-area.ts'
 import { untilPressOutsideCloses } from './settled.ts'
 
 test.use({ locale: 'en-US', launchOptions: { args: ['--hide-scrollbars'] } })
@@ -414,6 +414,25 @@ test('sign-in page opens without the menu and scrolls again when the session end
   await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
 })
 
+test('page that loads again on its own leaves the menu open', async ({ page }) => {
+  await serve(page)
+  await page.route('**/api/gatherings/5', (route) => route.fulfill({ status: 500 }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings/5')
+  await expect(headingOf(page, 'The page is not loading right now')).toBeVisible()
+  await page.unroute('**/api/gatherings/5')
+  await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: gathering }))
+  const release = await hold(page, '**/api/session')
+  await outdateSession(page)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  const dialog = await openMenu(page)
+  release()
+  await expect(page.locator('main h1')).toHaveText('Rehearsal weekend')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('link', { name: 'Gatherings' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+})
+
 test('choice of a language whose texts still load keeps the menu and the focus', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -435,6 +454,10 @@ test('focus follows the navigation when the window crosses the width of the chan
   await openMenu(page)
   await page.setViewportSize({ width: 1280, height: 844 })
   await expect(dialogOf(page)).toHaveCount(0)
+  await expect(sidebarOf(page).getByRole('link', { name: 'Members' })).toBeFocused()
+  await page.setViewportSize({ width: 768, height: 844 })
+  await expect(menuButtonOf(page)).toBeFocused()
+  await page.setViewportSize({ width: 1280, height: 844 })
   await expect(sidebarOf(page).getByRole('link', { name: 'Members' })).toBeFocused()
   await page.setViewportSize({ width: 768, height: 844 })
   await expect(menuButtonOf(page)).toBeFocused()
@@ -483,6 +506,27 @@ test('failed sign-out keeps the menu open and its message through the change to 
   await page.setViewportSize({ width: 1280, height: 844 })
   await expect(dialogOf(page)).toHaveCount(0)
   await expect(sidebarOf(page).getByRole('alert')).toHaveText(failure)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(menuButtonOf(page)).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('alert')).toHaveText(failure)
+  await openMenu(page)
+  await expect(page.getByText(failure)).toHaveCount(1)
+})
+
+test('sign-out that fails after the menu was closed shows its message in the header', async ({ page }) => {
+  await serve(page)
+  const release = await hold(page, '**/api/session', 'DELETE')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  await accountOf(await openMenu(page)).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialogOf(page)).toHaveCount(0)
+  release(500)
+  await expect(page.getByRole('banner').getByRole('alert')).toHaveText(failure)
+  await expect(menuButtonOf(page)).toBeFocused()
+  expect(await scrollsOnlyVertically(page)).toBe(true)
 })
 
 for (const width of [1280, 390]) {

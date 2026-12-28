@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
 import { MenuIcon, XIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useOrganizer } from '@/access/useOrganizer'
 import { AccountMenu } from '@/app/AccountMenu'
 import { focusArrival } from '@/app/focusArrival'
@@ -18,6 +18,7 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
   const [open, setOpen] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const content = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const changesPage = useRef(false)
 
   function changeOpen(next: boolean) {
@@ -30,7 +31,8 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
 
   useEffect(() => {
     if (!open) return undefined
-    return router.subscribe('onBeforeNavigate', ({ pathChanged }) => {
+    return router.subscribe('onBeforeNavigate', ({ pathChanged, hrefChanged }) => {
+      if (!hrefChanged) return
       if (pathChanged) changesPage.current = true
       setLeaving(true)
     })
@@ -48,27 +50,40 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
     }
   }, [leaving])
 
+  useLayoutEffect(() => {
+    const button = trigger.current
+    return () => {
+      if (button && button === document.activeElement) queueMicrotask(focusCurrentDestination)
+    }
+  }, [])
+
+  function closeAfterChoice(event: MouseEvent) {
+    if (event.defaultPrevented && event.target instanceof Element && event.target.closest('a')) setLeaving(true)
+  }
+
   function placeFocus(event: Event) {
-    const sidebar = document.querySelector('[data-slot=sidebar]')
     if (changesPage.current) {
       event.preventDefault()
       if (router.state.resolvedLocation?.pathname === router.state.location.pathname) focusArrival()
-    } else if (sidebar) {
+    } else if (focusCurrentDestination()) {
       event.preventDefault()
-      const destination = sidebar.querySelector<HTMLElement>('[aria-current=page]') ?? sidebar.querySelector<HTMLElement>('a')
-      destination?.focus()
     }
   }
 
   return (
     <Sheet open={open} onOpenChange={changeOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline" className="px-3">
+        <Button ref={trigger} variant="outline" className="px-3">
           <MenuIcon aria-hidden />
           {translate('nav-menu')}
         </Button>
       </SheetTrigger>
-      <SheetContent ref={content} leaving={leaving} aria-describedby={undefined} onCloseAutoFocus={placeFocus}>
+      {signOut.failed && !open && (
+        <p role="alert" className="order-last basis-full">
+          {translate('error-unexpected')}
+        </p>
+      )}
+      <SheetContent ref={content} leaving={leaving} aria-describedby={undefined} onClick={closeAfterChoice} onCloseAutoFocus={placeFocus}>
         <SheetTitle className="sr-only">{translate('nav-menu')}</SheetTitle>
         <SheetClose asChild>
           <Button variant="outline" className="mx-4 mb-2 self-start px-3">
@@ -87,4 +102,11 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
       </SheetContent>
     </Sheet>
   )
+}
+
+function focusCurrentDestination() {
+  const sidebar = document.querySelector('[data-slot=sidebar]')
+  const destination = sidebar?.querySelector<HTMLElement>('[aria-current=page]') ?? sidebar?.querySelector<HTMLElement>('a')
+  destination?.focus()
+  return destination !== undefined && destination !== null
 }
