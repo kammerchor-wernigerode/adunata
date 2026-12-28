@@ -1333,6 +1333,19 @@ describe('check of a response before the request', () => {
     expect(screen.getByLabelText('Comment (optional)').ariaRequired).toBeNull()
   })
 
+  it('keeps the refusal of the server at an unchanged value while the client refuses another', async () => {
+    const sent = await openForm(() => HttpResponse.json({ errors: [{ field: 'arrival', code: 'invalid' }] }, { status: 422 }))
+    await userEvent.click(screen.getByRole('radio', { name: /^Only part/ }))
+    fireEvent.change(screen.getByLabelText('Time of arrival'), { target: { value: '18:30' } })
+    await saveResponse()
+    expect(await screen.findByText(wrongTime)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Comment (optional)'), { target: { value: 'See\u0007you' } })
+    await saveResponse()
+    expect(await screen.findByText('This value is not valid.')).toBeTruthy()
+    expect(screen.getByText(wrongTime)).toBeTruthy()
+    expect(sent).toHaveLength(1)
+  })
+
   it('moves the focus to the refused question on every save and leaves it alone after that', async () => {
     openLink(() => HttpResponse.json(page))
     await accept()

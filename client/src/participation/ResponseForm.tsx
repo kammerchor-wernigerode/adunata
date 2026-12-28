@@ -312,15 +312,15 @@ export function ResponseForm({
     event.preventDefault()
     focusAfterSave.press(`${id}-save`)
     setSaved(false)
-    setRefusal(undefined)
     setFailed(false)
     if (status === '') return
     const found = refusedByClient()
     if (Object.keys(found).length > 0) {
       setChecked(askedFields())
-      focusFirst(found)
+      focusFirst({ ...errors, ...found })
       return
     }
+    setRefusal(undefined)
     setBusy(true)
     const values = answers(status)
     const result = await orFallback(() => onSave(values), { status: 'failed' })
