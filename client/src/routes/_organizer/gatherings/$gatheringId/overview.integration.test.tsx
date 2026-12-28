@@ -63,7 +63,7 @@ const base: OverviewRow = {
   freeSeats: 3,
   comment: null,
   changedBy: 'member',
-  changedAt: '2027-02-20T09:30',
+  changedAt: '2027-02-20T08:30:00Z',
   outsideSpan: false,
   linkActive: true,
   notified: true,

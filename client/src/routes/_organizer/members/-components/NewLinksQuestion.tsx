@@ -32,7 +32,6 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           primary.current?.focus()

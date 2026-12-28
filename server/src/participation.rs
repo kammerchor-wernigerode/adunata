@@ -10,7 +10,7 @@ use participation_application::{
 };
 use roster_adapters::Database;
 use sqlx::PgPool;
-use time::{Date, OffsetDateTime, PrimitiveDateTime};
+use time::{Date, OffsetDateTime};
 use use_case::Failure;
 
 use crate::api::AppState;
@@ -37,7 +37,6 @@ pub struct Settings {
 }
 
 pub struct SystemInstance {
-    time_zone: InstanceTimeZone,
     today: Date,
 }
 
@@ -77,19 +76,12 @@ impl Settings {
         }
     }
 
-    fn instance_on(&self, today: Date) -> SystemInstance {
-        SystemInstance {
-            time_zone: self.time_zone.clone(),
-            today,
-        }
-    }
-
     pub fn planning_events_on(&self, today: Date) -> PlanningEvents<Suppliers, SystemInstance> {
-        PlanningEvents::new(self.suppliers(), self.instance_on(today))
+        PlanningEvents::new(self.suppliers(), SystemInstance { today })
     }
 
     pub fn roster_events_on(&self, today: Date) -> RosterEvents<Suppliers, SystemInstance> {
-        RosterEvents::new(self.suppliers(), self.instance_on(today))
+        RosterEvents::new(self.suppliers(), SystemInstance { today })
     }
 }
 
@@ -100,10 +92,6 @@ impl Clock for SystemInstance {
 
     fn now(&self) -> OffsetDateTime {
         OffsetDateTime::now_utc()
-    }
-
-    fn wall_clock(&self, instant: OffsetDateTime) -> PrimitiveDateTime {
-        self.time_zone.wall_clock(instant)
     }
 }
 
@@ -181,8 +169,9 @@ impl Wiring for AppState {
     }
 
     fn instance(&self) -> SystemInstance {
-        let settings = self.participation();
-        settings.instance_on(settings.today())
+        SystemInstance {
+            today: self.participation().today(),
+        }
     }
 
     fn texts(&self) -> Catalogs {
@@ -211,7 +200,7 @@ pub async fn delete_expired(
         &Database::new(pool.clone()),
         &Tables,
         &settings.suppliers(),
-        &settings.instance_on(today),
+        &SystemInstance { today },
         periods,
     )
     .await
@@ -268,7 +257,7 @@ pub mod testing {
     }
 
     pub fn instance() -> SystemInstance {
-        api::testing::settings().instance_on(today())
+        SystemInstance { today: today() }
     }
 
     pub async fn change_line_up_within(
