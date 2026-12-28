@@ -171,7 +171,7 @@ Each scenario below presses the button so that the focus lies on the body while 
 - **THEN** the alert and the page still stand and the pressed "Try again" is enabled and has the focus
 
 ### Requirement: Focus in menus and dialogs after a failed request
-For an item of a menu, which closes with the press, the rule "Focus after a failed request" SHALL put the focus on the trigger of the menu. In an open dialog the focus SHALL never leave the dialog. The question before a destructive action follows "Failure in the question".
+For an item of a menu, which closes with the press, the rules "Focus after a failed request" and "Focus after a refusal without a field" SHALL put the focus on the trigger of the menu. In an open dialog the focus SHALL never leave the dialog. The question before a destructive action follows "Failure in the question".
 
 #### Scenario: Sign-out from the menu
 - **WHEN** an organizer opens the menu "Account of {name}", in German "Konto von {name}", presses "Sign out", in German "Abmelden", and the server answers with status 500
