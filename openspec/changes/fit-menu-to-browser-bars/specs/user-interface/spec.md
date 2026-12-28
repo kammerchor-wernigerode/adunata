@@ -18,19 +18,23 @@ Every page SHALL fill the whole screen of a phone, also beside the Dynamic Islan
 - **THEN** the content starts and ends where the other requirements place it
 
 ### Requirement: Elements at an edge of the window
-The sidebar, the skip link, a bar that sticks to the bottom of the window and every dialog SHALL keep their content clear of the safe area at each side of the window where they stand. A bar that does not stick SHALL gain no room from it.
+The sidebar, the skip link, a bar that sticks to the bottom of the window and every dialog SHALL keep their content clear of the safe area at each side of the window where they stand. In a window or a card too small for the bar to stick, the bar SHALL gain no room from it. The links at the end of a page SHALL end above the safe area at the bottom once the page is scrolled to its end.
 
 #### Scenario: Sidebar and skip link
 - **WHEN** an organizer opens the list of members at 1180 by 820 px in a browser that reports a safe area of 20 px at the bottom and of 59 px on the left and right, and the skip link gets the focus
 - **THEN** the sidebar starts at 59 px, its account menu ends at least 20 px above the bottom of the window, and the skip link starts at 75 px and lies inside the safe area
 
 #### Scenario: Bar of a form
-- **WHEN** an organizer opens the form of a section with 22 members at 390 by 844 px in a browser that reports a safe area of 34 px at the bottom
+- **WHEN** an organizer opens the form of a section with 40 members at 390 by 844 px in a browser that reports a safe area of 34 px at the bottom
 - **THEN** the bar reaches the bottom of the window, its buttons end at least 34 px above it, and each field that gets the focus with Tab stands fully above the bar
 
 #### Scenario: Bar in a low window
 - **WHEN** an organizer opens the same form at 844 by 390 px with a safe area of 21 px at the bottom
 - **THEN** the bar stands at the end of the form and has 0.75rem below its buttons
+
+#### Scenario: End of a page
+- **WHEN** someone scrolls a page with links to the privacy notice and the imprint to its end at 390 by 844 px in a browser that reports a safe area of 34 px at the bottom
+- **THEN** both links end at least 34 px above the bottom of the window
 
 #### Scenario: High dialog
 - **WHEN** an organizer opens a question whose text is higher than the window at 844 by 390 px with a safe area of 21 px at the bottom
@@ -113,7 +117,7 @@ The width of the room that the organizer area stands in SHALL decide its form, n
 - **THEN** the page shows the sidebar
 
 ### Requirement: Dialog "Menu"
-The button "Menu", in German "Menü", SHALL open a dialog of the same name at the left edge of the window. In a window that is higher than wide and narrower than 30rem the dialog SHALL be as wide as the window. In every other window it SHALL be 18rem wide plus the safe area on the left, at most as wide as the window. Its content SHALL be as high as the window and SHALL scroll in itself when it is higher. From top to bottom it SHALL hold the button "Close", in German "Schließen", with an icon and its text, the destinations and, at its lower end, the account menu.
+The button "Menu", in German "Menü", SHALL open a dialog of the same name at the left edge of the window. In a window that is at least as high as wide and narrower than 30rem, and in every window narrower than 19rem, the dialog SHALL be as wide as the window. In every other window it SHALL be 18rem wide plus the safe area on the left, at most as wide as the window. Its content SHALL be as high as the window and SHALL scroll in itself when it is higher. From top to bottom it SHALL hold the button "Close", in German "Schließen", with an icon and its text, the destinations and, at its lower end, the account menu.
 
 #### Scenario: Open on a phone
 - **WHEN** an organizer presses "Menu" at 390 by 844 px
@@ -124,8 +128,8 @@ The button "Menu", in German "Menü", SHALL open a dialog of the same name at th
 - **THEN** a dialog with the accessible name "Menu" of 288 px stands at the left edge with the same content, and black at 50 % covers the page beside it
 
 #### Scenario: Limit of the full width
-- **WHEN** an organizer opens the dialog at 479 by 844 px, at 480 by 844 px and at 470 by 400 px
-- **THEN** it is as wide as the window at 479 px and 288 px wide in the other two windows
+- **WHEN** an organizer opens the dialog at 479 by 844 px, at 480 by 844 px, at 470 by 400 px and at 300 by 250 px
+- **THEN** it is as wide as the window at 479 px and at 300 px and 288 px wide in the other two windows
 
 #### Scenario: Enlarged text on a small phone
 - **WHEN** an organizer opens the dialog at 320 px with the text at 200 %

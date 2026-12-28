@@ -34,21 +34,22 @@ The top inset gets no rule. The client has no web app manifest, so it always run
 
 ### Elements at an edge of the window
 
-- `Sidebar` and `SkipLink` are fixed without a `left`, so they start where `#root` places them and need nothing on the left. The skip link gets the right inset in its right margin, because its width counts to the edge of the window. The sidebar gets the bottom inset as `max(1rem, var(--safe-bottom))` in its lower padding.
-- `ActionBar` stands inside `#root`, so its sides are clear. Its lower padding becomes the larger of 0.75rem and the bottom inset, limited by `--bar-room`, so a bar that does not stick in a low window keeps its 0.75rem. The scroll padding follows the height of the bar already.
+- `LegalFooter` ends the page, so its lower padding becomes `max(1rem, var(--safe-bottom))`. Without links the page ends with the 3rem below `main`, which is more than the inset. Padding on `#root` was rejected, because the frames are as high as the window and a short page would then scroll.
+- `Sidebar` and `SkipLink` are fixed without a `left`, so they start where `#root` places them and need nothing on the left. The skip link gets the right inset in its right margin, because its width counts to the edge of the window. The sidebar gets the bottom inset as `max(1rem, var(--safe-bottom))` in its lower padding and as scroll padding, so an entry that scrolls into view stops above it.
+- `ActionBar` stands inside `#root`, so its sides are clear. Its lower padding becomes the larger of 0.75rem and the bottom inset, limited by `--bar-room`, so a bar in a window too low for it to stick keeps its 0.75rem. A bar that can stick but rests at the end of its card keeps the room, because CSS does not say whether a bar sticks at the moment. The scroll padding follows the height of the bar already.
 - The other dialogs stay fixed and centred. Their largest width and height subtract twice the larger inset of the two sides, or twice the bottom inset, because a centred box loses the same room on both sides. `RemindLineUp.tsx`, `NewLinksQuestion.tsx` and `NotifyMembers.tsx` repeat the limit of the height today. It moves into `DialogContent` with the vertical scrolling, so it stands once per dialog component and `RemindPending.tsx` gains it too.
 
 ### Overlay and dialog "Menu" are absolute
 
 `body` gets `position: relative` for good, so an absolute overlay with `inset: 0` is as high as the page and as wide as the screen without a measurement. Fixed layers were rejected, because Safari then changes its strips before and after the page.
 
-The dialog stands at the scroll position of the page minus 8rem and is `100dvh` plus 16rem high. The scroll position goes into a custom property when the dialog opens, and again on `scroll` and `resize` while it is open, because turning a phone changes both. The property is set through `style.setProperty`, which the Content Security Policy allows, as `ActionBar` does for the scroll padding. The listeners belong to `sheet.tsx`, so every sheet has them.
+The dialog stands at the scroll position of the page and is `100dvh` high. The scroll position goes into a custom property when the dialog opens, and again on `scroll` and `resize` while it is open, because turning a phone changes both. The property is set through `style.setProperty`, which the Content Security Policy allows, as `ActionBar` does for the scroll padding. The listeners belong to `sheet.tsx`, so every sheet has them.
 
-The content element is the surface with the padding of 8rem. An element inside it is `100dvh` high, scrolls and holds the bottom inset. The left inset is padding of the surface, so the lines between the entries start at the safe area. Tests that measured or scrolled the dialog use that inner element, which gets a `data-slot`.
+A pseudo-element of the content element draws the surface and its edge 8rem beyond the window at the top and at the bottom. The content element itself keeps to the window, because it is the containing block of the fixed account menu while it slides, and an open account menu would otherwise jump by 8rem. An element inside it is `100dvh` high, scrolls and holds the bottom inset as padding and scroll padding. The left inset is padding of the surface, so the lines between the entries start at the safe area. Tests that measured or scrolled the dialog use that inner element, which gets a `data-slot`.
 
 ### Width of the dialog
 
-The media query `(orientation: portrait) and (width < 30rem)` gives the dialog the full width without an edge. Everywhere else the width is `min(18rem + var(--safe-left), 100%)`. A media query fits here although layouts otherwise follow their container, because the reason is the shape of the screen and the bars around it.
+The media query `((orientation: portrait) and (width < 30rem)) or (width < 19rem)` gives the dialog the full width without an edge. A square window counts as upright. The second part covers a low window with enlarged text, where 18rem and a scroll bar leave no page to see beside the dialog. Everywhere else the width is `min(18rem + var(--safe-left), 100%)`. A media query fits here although layouts otherwise follow their container, because the reason is the shape of the screen and the bars around it.
 
 ### One rule for the colour around the page
 
@@ -69,7 +70,7 @@ The browser interpolates towards `color-mix()` in another colour space than the 
 
 ### Documentation of the decisions
 
-Section 8 of arc42, "User interface", gets one rule: the page fills the whole screen, the root element alone keeps the content clear of the safe area, and an element fixed to an edge keeps clear of it itself. The same row says that a layer that continues under the bars of the browser is not fixed. No other section changes. No decision needs a record, because section 8 holds the rules of the user interface and no existing record changes.
+Section 8 of arc42, "User interface", gets one rule: the page fills the whole screen, the root element alone keeps the content clear of the safe area, and an element fixed to an edge of the window or at the end of the page keeps clear of it itself. The same row says that a layer that continues under the bars of the browser is not fixed. No other section changes. No decision needs a record, because section 8 holds the rules of the user interface and no existing record changes.
 
 ## Risks / Trade-offs
 
