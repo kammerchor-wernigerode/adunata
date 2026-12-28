@@ -212,6 +212,19 @@ for (const [path, width] of [
   })
 }
 
+test('main area keeps the focus from the skip link when the window loses it', async ({ page }) => {
+  await serve(page)
+  await open(page, '/members')
+  const main = page.getByRole('main')
+  await skipLinkOf(page).focus()
+  await page.keyboard.press('Enter')
+  await main.dispatchEvent('blur')
+  await expect(main).toHaveAttribute('tabindex', '-1')
+  await expect(main).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(main).not.toHaveAttribute('tabindex')
+})
+
 test('notice about a deleted member still stands after a press on the skip link', async ({ page }) => {
   await serve(page)
   await open(page, '/members/100')
