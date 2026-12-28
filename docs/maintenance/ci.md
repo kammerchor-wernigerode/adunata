@@ -12,7 +12,7 @@ The workflows live in [`.github/workflows/`](../../.github/workflows/). A workfl
 |[`client-dependencies`](#workflow-client-dependencies)|Pull request that changes the lock file of the client|The hash of the client dependencies for Dependabot|
 |[`advisories`](#workflow-advisories)|Daily, pull request that changes a lock file|A failure for advisories of crates, for severe ones of npm packages and for obsolete overrides and exclusions from the release age|
 
-The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. The [contributing guide](../../CONTRIBUTING.md#checks-before-a-push) lists the targets of the flake.
+The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. The [contributing guide](../../CONTRIBUTING.md#checks-before-a-push) lists the targets of the flake. [Reference values of checks](reference-values.md) says how to measure how long checks and review rounds take.
 
 ## Workflow `CI`
 
