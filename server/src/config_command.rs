@@ -333,6 +333,10 @@ mod tests {
             (vec!["ensemble.name", "--json"], "starts with a dash"),
             (vec!["contact.mail", "-q"], "starts with a dash"),
             (vec!["contact.mail", "--", "-q"], "contact.mail must be"),
+            (
+                vec!["contact.mail", "orga@example.org\u{feff}"],
+                "contact.mail must be",
+            ),
             (vec!["ensemble.name", ""], "--unset ensemble.name"),
             (vec!["ensemble.name", "  "], "--unset ensemble.name"),
             (vec![], "expected a setting"),

@@ -1,4 +1,5 @@
 import type { ErrorCode, FieldError, Setting } from '@/api/generated/model'
+import { holdsInvisibleCharacter } from '@/lib/invisibleCharacter'
 
 export const settingKeys = {
   ensembleName: 'ensemble.name',
@@ -87,7 +88,7 @@ function isAccepted(name: SettingName, value: string): boolean {
     case 'ensembleName':
       return !controlCharacter.test(value)
     case 'contactMail':
-      return /^[!-?A-~]+@[^\s@]+$/.test(value) && !controlCharacter.test(value)
+      return /^[!-?A-~]+@[^@]+$/.test(value) && !holdsInvisibleCharacter(value)
     case 'privacyUrl':
     case 'imprintUrl':
       return /^https?:\/\/[^\s/?#]/i.test(value) && !controlCharacter.test(value) && isAddress(value)

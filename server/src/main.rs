@@ -95,10 +95,9 @@ enum Command {
 }
 
 fn mail_address(value: &str) -> Result<String, String> {
-    value
-        .parse::<lettre::Address>()
+    configuration::mail_address(value)
         .map(|_| value.to_owned())
-        .map_err(|_| "expected a mail address such as organizer@example.org".to_owned())
+        .ok_or_else(|| "expected a mail address such as organizer@example.org".to_owned())
 }
 
 fn name(value: &str) -> Result<String, String> {
@@ -406,6 +405,31 @@ fn exit_status_of(failure: &use_case::Failure) -> i32 {
 
 fn app(state: api::AppState) -> axum::Router {
     serving::with_security_headers(api::router(state).merge(client::router()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grant_organizer_refuses_an_invisible_character_wherever_it_stands() {
+        let parsed =
+            |mail: &str| Cli::try_parse_from(["adunata", "grant-organizer", mail, "Ada", "Love"]);
+        for mail in [
+            "\u{200b}ada@example.org",
+            "ada\u{200b}@example.org",
+            "ada@exam\u{200b}ple.org",
+            "ada@example.org\u{200b}",
+        ] {
+            let error = parsed(mail).err().expect("address must be refused");
+            assert_eq!(error.exit_code(), 2, "{mail:?}");
+            assert!(
+                error.to_string().contains("organizer@example.org"),
+                "{error}"
+            );
+        }
+        assert!(parsed("ädä@exämple.org").is_ok());
+    }
 }
 
 #[cfg(test)]
