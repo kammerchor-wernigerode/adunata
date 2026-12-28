@@ -127,8 +127,9 @@ An organizer downloads the data that Adunata stores about a member as one JSON f
 
 1. Open "Members" and search by name or mail address. Open the member.
 2. Choose "Download JSON" under "Export data". This also works for an inactive member.
-3. Read the file before you hand it out. A comment of the person can name other people.
-4. Look for the name in the places that the file does not cover and add what you find.
+3. Read the file before you hand it out. Its free text can name other people. This text is the comments of the person, the titles of gatherings, the names of projects, the name of the section and the subject and the calendar file of each waiting mail. The calendar file holds the places and the description of the gathering.
+4. Search the free text that the file does not hold, as [below](#search-the-free-text), and add what you find about the person.
+5. Check the places that the export does not reach.
 
 Times of arrival and departure in the file are in the time zone of the instance. All other times are in UTC.
 
@@ -136,7 +137,7 @@ The file leaves out this data:
 
 - hashes of links and sessions. The file only says that a link or a session is stored and holds the times that Adunata keeps about it.
 - the content of a waiting mail, because it can hold a link that still works. The file holds the recipient, the subject and the calendar file of that mail.
-- free text elsewhere that names the person, which means titles, places and descriptions of gatherings, names and descriptions of projects, names of sections and comments of other members
+- free text outside the data of the member that names the person. The file says nothing about it.
 
 The export does not reach these places, so check them yourself:
 
@@ -152,6 +153,14 @@ An operator without the role asks an organizer or gets the role with the [comman
 
 The command has a lasting effect. It makes the member with the given address an active organizer who can read the data of all members, and it creates a member record with the given name and address if no member has the address. Nothing takes the role back by itself. Undo this once the request is answered. Open the member under "Members" and untick "Organizer", and also "Active" if the member was inactive before. If the command created the member, choose "Delete member" instead. Adunata refuses each of these steps for the only active organizer.
 
+### Search the free text
+
+No search of Adunata finds a name in free text, so look at each page:
+
+1. Open "Gatherings" and then each gathering, also the past ones. Read the title, the places, the description and the comments of the other members.
+2. Choose the order "By project" under "Gatherings", because only this order links the projects. Open each project, also the past ones. Read the name and the description. Open each member under "Asked" and read the comments of the stored declines.
+3. Open "Sections" under "Settings" and read the names.
+
 ## Answer a request for deletion
 
 1. Open "Members", search for the person and open the member.
@@ -165,9 +174,9 @@ Deactivating is no deletion. For an organizer, untick "Organizer" together with 
 
 This data stays after a deletion, so check each place yourself:
 
-- free text that names the person in gatherings, projects, sections and comments of other members
+- free text that names the person in gatherings, projects, sections and comments of other members, which you [search by hand](#search-the-free-text)
 - CSV files and exported JSON files that organizers downloaded
-- the [browsers](#browser) of the organizers, which can keep the name in the titles of visited pages
+- the [browsers](#browser) of the organizers. The history of visited pages can keep the name in titles and the identifier of the member in addresses. The session storage and the state of the entries in the history can keep the name as a search text and the identifier in a selection of members to invite. The section [Periods](#periods) says how long each of them stays, so clear the history and close the tab.
 - mail that was already delivered
 - [backups](backup.md) of the database, which bring the member back when you restore one
 - the [old database](backup.md#5-finish-the-restore) that a restore keeps under another name until you delete it
