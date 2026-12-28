@@ -212,6 +212,19 @@ for (const [path, width] of [
   })
 }
 
+test('press on the skip link brings the start of the main area into view on a scrolled page', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await open(page, '/members')
+  const main = page.getByRole('main')
+  await skipLinkOf(page).focus()
+  await page.evaluate(() => window.scrollTo(0, 300))
+  expect((await boxOf(main)).top).toBeLessThan(-100)
+  await page.keyboard.press('Enter')
+  await expect(main).toBeFocused()
+  near((await boxOf(main)).top, 0, 'top of the main area')
+})
+
 test('main area keeps the focus from the skip link when the window loses it', async ({ page }) => {
   await serve(page)
   await open(page, '/members')

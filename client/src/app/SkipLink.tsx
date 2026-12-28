@@ -25,6 +25,7 @@ function focusMain(event: MouseEvent) {
   main.tabIndex = -1
   main.addEventListener('blur', releaseMain)
   main.focus()
+  if (main.getBoundingClientRect().top < 0) main.scrollIntoView()
 }
 
 function releaseMain(event: FocusEvent) {
