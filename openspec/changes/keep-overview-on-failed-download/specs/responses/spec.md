@@ -60,3 +60,10 @@ A press on "Download CSV" while its download runs SHALL start no second download
 #### Scenario: Second press while the download runs
 - **WHEN** an organizer presses "Download CSV" twice before the server answers
 - **THEN** exactly one request for the file goes out and the browser saves one file
+
+### Requirement: Press on the download link with a modifier key
+A press on "Download CSV" with Ctrl, Cmd or Shift SHALL do what the browser does with any other link. The overview SHALL then fetch no file itself and show no alert.
+
+#### Scenario: New tab
+- **WHEN** an organizer presses "Download CSV" with the key that opens a link in a new tab
+- **THEN** the browser opens the address of the file in a new tab and the overview stays as it is

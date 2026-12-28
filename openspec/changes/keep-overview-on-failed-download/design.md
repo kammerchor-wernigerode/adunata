@@ -35,6 +35,8 @@ The client decodes `filename*` of `Content-Disposition`. Building the name in th
 
 It keeps its address, its label, the notice that describes it and its place in the order of the keyboard. "Download link on the overview" therefore holds unchanged. A button would fit a script as well, but it would change that requirement for no gain to the organizer.
 
+A press with Ctrl, Cmd or Shift stays with the browser, as in `SkipLink.tsx`. It opens the address in a new tab or window, so the overview stays without the script and a failure shows its answer there.
+
 ### No check of the session after a failure
 
 The control does not use `useSubmission`, because its check of the session would replace the overview with the sign-in page after a 401. The component keeps the state of the failure itself and runs the request through `succeeded` in `client/src/lib/succeeded.ts`. An option on the hook was the alternative, but the link needs nothing else from it. The link is never disabled, so the focus stays on it and needs no return.
@@ -49,7 +51,9 @@ The steps from blob to saved file move from `CalendarDownload.tsx` into one func
 
 ## Architecture documentation
 
-No section of `docs/arc42/` changes. The user interface section of the [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) holds the subject of these decisions, and its rules stay true. Its rule about `useSubmission` speaks of controls that disable their pressed button, which this link does not. No decision needs a record, because that section holds the subject and no existing record changes.
+The [building block view](../../../docs/arc42/05-building-block-view.md#important-interfaces) names the places where the client sends a request without the generated code. It names the download of the CSV file there instead of the link, because the link takes its address from the generated `getOverviewCsvUrl` and only the `fetch` is written by hand.
+
+No other section changes. The user interface section of the [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) holds the subject of these decisions, and its rules stay true. Its sentence "Every other control calls it through `useSubmission`" speaks of the hook `useFocusAfterSave` and of controls that disable their pressed button while the request runs. This link is never disabled, so the sentence does not cover it. No decision needs a record, because that section holds the subject and no existing record changes.
 
 ## Risks / Trade-offs
 
