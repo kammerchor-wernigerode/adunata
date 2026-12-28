@@ -181,11 +181,16 @@ test('Tab reaches skip link, navigation, account menu and content in this order 
   expect(await inMain()).toBe(true)
 })
 
-for (const width of [1280, 390]) {
-  test(`skip link leads past the navigation and leaves address and history alone at ${width} px`, async ({ page }) => {
+for (const [path, width] of [
+  ['/members', 1280],
+  ['/members', 390],
+  ['/gatherings/5/edit', 1280],
+  ['/gatherings/5/edit', 390],
+] as const) {
+  test(`skip link leads past the navigation and leaves address and history alone on ${path} at ${width} px`, async ({ page }) => {
     await serve(page)
     await page.setViewportSize({ width, height: 844 })
-    await open(page, '/members')
+    await open(page, path)
     const main = page.getByRole('main')
     await expect(skipLinkOf(page)).toHaveCount(1)
     expect(await skipLinkOf(page).evaluate((link) => link.closest('header, nav, [data-slot=sidebar]')), 'landmark around the link').toBeNull()
