@@ -7,13 +7,15 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getGetGatheringQueryKey, getGetProjectQueryKey, getListLineUpQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
+import { getGetGatheringQueryKey, getGetProjectQueryKey, getListLineUpQueryKey, getListMembersQueryKey, getListSectionsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler } from '@/api/generated/api.msw'
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { breadcrumbs } from '@/testing/breadcrumbs'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -542,6 +544,30 @@ describe('deletion of a section', () => {
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
     expect(router.history.length).toBe(entries)
     expect(replaced).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the section in the breadcrumbs until the list opens', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
+    const { router, queryClient } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has 22 members/)
+    const members = heldRequest('*/api/members')
+    server.use(members.handler)
+    await confirmQuestion('Delete section')
+    await members.asked()
+    await waitFor(() => expect(JSON.stringify(queryClient.getQueryData(getListSectionsQueryKey()))).not.toContain('Alto'))
+    await act(resultRendered)
+    expect(router.state.location.pathname).toBe('/settings/sections/2')
+    expect(breadcrumbs({ hidden: true })).toEqual([
+      ['Settings', '/settings'],
+      ['Sections', '/settings/sections'],
+      ['Alto', null],
+    ])
+    members.answer(HttpResponse.json(membersOf(1, 3)))
+    expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
+    expect(breadcrumbs()).toEqual([
+      ['Settings', '/settings'],
+      ['Sections', null],
+    ])
   })
 
   it('opens the list once with the alert when the members fail to load after the deletion', async () => {
