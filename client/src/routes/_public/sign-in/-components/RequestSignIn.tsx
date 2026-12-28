@@ -16,12 +16,13 @@ import { SignInSent } from './SignInSent'
 const mailboxName = /^[a-z\d.!#$%&'*+/=?^_`{|}~\u{80}-\u{10FFFF}-]+$/iu
 const hostName = /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i
 const internationalName = /^[a-z\d.\u{80}-\u{10FFFF}-]+$/iu
+const hyphenAtLabelEdge = /(?:^|\.)-|-(?:\.|$)/
 
 type Problem = 'error-field-required' | 'error-mail-invalid'
 
 function isDomain(domain: string): boolean {
   if (hostName.test(domain)) return true
-  return internationalName.test(domain) && hostName.test(parsedUrl(`http://${domain}`)?.hostname ?? '')
+  return internationalName.test(domain) && !hyphenAtLabelEdge.test(domain) && hostName.test(parsedUrl(`http://${domain}`)?.hostname ?? '')
 }
 
 function isCompleteAddress(address: string): boolean {
