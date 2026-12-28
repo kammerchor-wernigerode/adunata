@@ -289,7 +289,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   function backToForm() {
-    focusAfterSave.focus(`${id}-save`)
+    focusAfterSave.press(`${id}-save`)
+    focusAfterSave.focusPressed()
     showStep(undefined)
   }
 

@@ -80,6 +80,11 @@ export async function pressWithFocusOnBody(button: HTMLElement) {
   await user.pointer({ keys: '[/MouseLeft]', target: button })
 }
 
+export async function pressSkipLink() {
+  await userEvent.click(screen.getByRole('link', { name: 'Skip to main content' }))
+  expect(document.activeElement).toBe(screen.getByRole('main'))
+}
+
 export function focusedHeading(): string | undefined {
   const active = document.activeElement
   return active?.matches(':is(h1, h2)[tabindex="-1"]') ? `${active.tagName} ${active.textContent}` : undefined

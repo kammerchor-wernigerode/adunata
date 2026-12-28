@@ -27,7 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -1238,6 +1238,23 @@ describe('two failed parts of a project', () => {
     await waitFor(() => expect(answers).toHaveLength(1))
     answers[0]!(new HttpResponse(null, { status: 500 }))
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
+  })
+
+  it('leaves the focus on the main area when only the asked members fail again after a press on the skip link', async () => {
+    signedIn()
+    server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })), http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    const { queryClient } = renderApp('/projects/7')
+    await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/projects/7/line-up'])
+    const answers: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/7/asked', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    await userEvent.click(retryInLineUp())
+    await pressSkipLink()
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]!(new HttpResponse(null, { status: 500 }))
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
+    await within(section).findByRole('button', { name: 'Try again' })
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
   })
 
   it('moves the focus to "Try again" in the section "Asked" and not to the one of the gatherings that failed again after it appeared', async () => {

@@ -19,7 +19,8 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/access/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { resultRendered } from '@/lib/resultRendered'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
@@ -64,6 +65,15 @@ function signedIn(members: Member[] = [johannes, ada, clara], sections: Section[
     getListOrganizersMockHandler(organizerIds),
     getListSectionsMockHandler(sections),
   )
+}
+
+function holdAnswer(method: 'get' | 'put', route: string) {
+  const answers: ((response: Response) => void)[] = []
+  server.use(http[method](route, () => new Promise<Response>((resolve) => answers.push(resolve))))
+  return async (response: Response) => {
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]!(response)
+  }
 }
 
 function countStatus(): HTMLElement {
@@ -311,6 +321,35 @@ describe('member list', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false)
   })
 
+  it('leaves the focus on the main area when the list fails to load again after a press on the skip link', async () => {
+    const answer = await retryHeldList()
+    await pressSkipLink()
+    await answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('leaves the focus on the main area when the list loads after a press on the skip link', async () => {
+    const answer = await retryHeldList()
+    await pressSkipLink()
+    await answer(HttpResponse.json([clara]))
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('moves the focus to the main heading once the list loads when the main area had it before "Try again"', async () => {
+    signedIn()
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/members')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    await pressSkipLink()
+    fireEvent.click(retry)
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Members'))
+  })
+
   it('names the organizer pages in the navigation and marks the current one', async () => {
     wideContainers()
     signedIn()
@@ -323,6 +362,16 @@ describe('member list', () => {
     expect(screen.getByRole('button', { name: 'Account of Ada Lovelace' }).textContent).toBe('Ada Lovelace')
   })
 })
+
+async function retryHeldList() {
+  signedIn()
+  server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+  renderApp('/members')
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  const answer = holdAnswer('get', '*/api/members')
+  await userEvent.click(retry)
+  return answer
+}
 
 /** Records every request to delete Clara Schumann and answers it with the status. */
 function deleting(status = 204) {
@@ -553,6 +602,46 @@ describe('member form', () => {
     await userEvent.type(firstName, 'Clementine')
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
+  it('leaves the focus on the main area when a save fails after a press on the skip link', async () => {
+    signedIn()
+    const answer = holdAnswer('put', '*/api/members/2')
+    renderApp('/members/2')
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await userEvent.click(save)
+    await pressSkipLink()
+    await answer(new HttpResponse(null, { status: 500 }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('leaves the focus on the main area when a save is refused after a press on the skip link', async () => {
+    signedIn()
+    const answer = holdAnswer('put', '*/api/members/2')
+    renderApp('/members/2')
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await userEvent.click(save)
+    await pressSkipLink()
+    await answer(HttpResponse.json({ errors: [{ field: 'mail', code: 'taken', conflict: 'ada@example.org' }] }, { status: 422 }))
+    await waitFor(() => expect(screen.getByLabelText('Mail address').getAttribute('aria-invalid')).toBe('true'))
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await act(resultRendered)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('returns the focus to "Save" after a failed save when the main area had it before', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members/2')
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressSkipLink()
+    fireEvent.click(save)
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
