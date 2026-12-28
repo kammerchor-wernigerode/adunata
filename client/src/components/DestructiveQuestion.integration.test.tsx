@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { EnglishLocalization } from '@/l10n/testing'
+import { TestLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
 import { DestructiveQuestion } from './DestructiveQuestion'
 
@@ -17,9 +17,9 @@ function renderQuestion(texts: { title: string; description?: string } = { title
   const queryClient = createQueryClient()
   const element = (props: typeof texts) => (
     <QueryClientProvider client={queryClient}>
-      <EnglishLocalization>
+      <TestLocalization>
         <DestructiveQuestion label="Delete section" {...props} onConfirm={onConfirm} />
-      </EnglishLocalization>
+      </TestLocalization>
     </QueryClientProvider>
   )
   const { rerender } = render(element(texts))

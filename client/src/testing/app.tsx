@@ -6,8 +6,7 @@ import axe from 'axe-core'
 import { expect, onTestFinished, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Locale } from '@/l10n/bundle'
-import { localizationIn } from '@/l10n/localizationIn'
-import { LocalizationContext } from '@/l10n/translate'
+import { TestLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 
@@ -20,11 +19,11 @@ export function renderApp(at: string | RouterHistory, locale: Locale = 'en') {
   const router = createAppRouter(queryClient, typeof at === 'string' ? createMemoryHistory({ initialEntries: [at] }) : at)
   const rendered = render(
     <QueryClientProvider client={queryClient}>
-      <LocalizationContext.Provider value={localizationIn(locale)}>
+      <TestLocalization locale={locale}>
         <TooltipProvider>
           <RouterProvider router={router} />
         </TooltipProvider>
-      </LocalizationContext.Provider>
+      </TestLocalization>
     </QueryClientProvider>,
   )
   return { ...rendered, router, queryClient }

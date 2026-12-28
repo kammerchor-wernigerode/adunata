@@ -2,7 +2,7 @@
 import { cleanup, render } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { EnglishLocalization } from '@/l10n/testing'
+import { TestLocalization } from '@/l10n/testing'
 import { StatusBadge, type ResponseStatus } from './StatusBadge'
 
 afterEach(cleanup)
@@ -18,13 +18,13 @@ describe('status badge', () => {
   for (const [status, text] of Object.entries(texts) as [ResponseStatus, string][]) {
     it(`names ${status} by its word alone next to a hidden round sign`, async () => {
       const { container } = render(
-        <EnglishLocalization>
+        <TestLocalization>
           <ul>
             <li>
               <StatusBadge status={status} />
             </li>
           </ul>
-        </EnglishLocalization>,
+        </TestLocalization>,
       )
       const badge = container.querySelector('li > span')!
       const results = await axe.run(container)
