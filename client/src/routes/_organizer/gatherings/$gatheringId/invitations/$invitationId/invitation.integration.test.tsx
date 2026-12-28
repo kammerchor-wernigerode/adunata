@@ -94,6 +94,15 @@ describe('invitation page for organizers', () => {
   })
 
   it.each([
+    ['en', 'Invitation of Sophie Graf', 'Fri, March 12, 2027'],
+    ['de', 'Einladung von Sophie Graf', 'Fr., 12. März 2027'],
+  ] as const)('shows the day of a one-day gathering once in the language "%s"', async (locale, name, day) => {
+    invitationPage({ locale, gathering: { firstDay: '2027-03-12', lastDay: '2027-03-12' } })
+    const heading = await screen.findByRole('heading', { level: 1, name })
+    expect(heading.nextElementSibling?.textContent.replaceAll(/\s/g, ' ')).toBe(day)
+  })
+
+  it.each([
     ['a cancelled', { cancelled: true }],
     ['an ended', { begun: true, ended: true }],
   ])('shows the days of %s gathering', async (_, gathering) => {
