@@ -926,6 +926,17 @@ describe('days of the period', () => {
     expect(sent[0]).toMatchObject(expected)
   })
 
+  it('takes the defaults of the new days for times that nobody entered', async () => {
+    let current = page
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    current = gatheringOf('2027-03-12', '2027-03-12')
+    await act(() => queryClient.invalidateQueries())
+    expect(await screen.findByRole('img', { name: 'Present from Fri 10:00 to Fri 18:00' })).toBeTruthy()
+    expect(screen.queryByText(/^Departure lies before arrival/)).toBeNull()
+  })
+
   it('keeps typed times when a gathering of one day moves while the form is open', async () => {
     let current = gatheringOf('2027-03-13', '2027-03-13')
     const { queryClient } = openLink(() => HttpResponse.json(current))

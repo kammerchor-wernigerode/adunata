@@ -159,13 +159,14 @@ export function ResponseForm({
   const [status, setStatus] = useState<Status | ''>(declineOnly ? '' : (initial?.status ?? ''))
   const [stored] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
   const [entered, setEntered] = useState(stored)
+  const [chosenPartial, setChosenPartial] = useState<boolean>()
   const current = (end: End): Moment | null => {
     const value = entered[end]
-    if (!oneDay || !value || value.day === firstDay) return value
-    return value === stored[end] ? null : { ...value, day: firstDay }
+    const leftOut = oneDay && value === stored[end] && value?.day !== firstDay
+    if (!value || leftOut) return chosenPartial ? fallback[end] : null
+    return oneDay ? { ...value, day: firstDay } : value
   }
   const stated: Record<End, Moment | null> = { arrival: current('arrival'), departure: current('departure') }
-  const [chosenPartial, setChosenPartial] = useState<boolean>()
   const partial = chosenPartial ?? (stated.arrival !== null || stated.departure !== null)
   const [moved, setMoved] = useState('')
   const [beds, setBeds] = useState<Beds | ''>(initial?.beds ?? '')
@@ -210,7 +211,6 @@ export function ResponseForm({
   function choosePartial(value: string) {
     setChosenPartial(value === 'partial')
     setMoved('')
-    if (value === 'partial') setEntered({ arrival: stated.arrival ?? fallback.arrival, departure: stated.departure ?? fallback.departure })
   }
 
   function outsideMessage() {
