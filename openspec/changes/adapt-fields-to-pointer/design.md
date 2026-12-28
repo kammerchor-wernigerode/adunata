@@ -30,7 +30,7 @@ A hook `useCoarsePointer` in `client/src/hooks/` reads the media query when a fi
 
 ### The native day field is the existing `Input`
 
-`DatePicker` renders `Input` with `type="date"`, `min` and `max` on a coarse pointer and keeps its props. The value stays controlled by the form, as the field for the time next to it already is. `appearance-none` and `min-w-0` keep it inside the form on the iPhone. An icon of a calendar lies at its end like the chevron of `NativeSelect`, because an empty field on the iPhone shows nothing. Neither the field nor its row gets `container-type`.
+`DatePicker` renders `Input` with `type="date"`, `min` and `max` on a coarse pointer and keeps its props. The form holds the value, and the component writes it to the field outside of React. A controlled field would also carry the value as its default, and "Reset" in the picker of iOS restores the default instead of clearing the day. `appearance-none` and `min-w-0` keep it inside the form on the iPhone. An icon of a calendar lies at its end like the chevron of `NativeSelect`, because an empty field on the iPhone shows nothing. Neither the field nor its row gets `container-type`.
 
 A prototype with the weekday inside the field and a draft of its own for typed dates was rejected. It needed measured widths, a delayed hand-over and rules for focus and announcements, all for people who type a date on a touch device.
 

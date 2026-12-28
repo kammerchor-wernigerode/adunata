@@ -40,7 +40,7 @@ Opening and closing a dialog, popover or menu SHALL make the browser report no v
 ## ADDED Requirements
 
 ### Requirement: Fields follow the primary pointer
-On a device whose primary pointer is coarse, a day field and a select SHALL be the native controls of the device. On every other device a day field SHALL open the calendar of Adunata and a select SHALL open a list in the look of its menus. The width of the window SHALL not matter. A field SHALL keep its kind while its form is open.
+On a device whose primary pointer is coarse, a day field and a select SHALL be the native controls of the device. On every other device a day field SHALL open the calendar of Adunata and a select SHALL open a list in the look of its menus. The highlighted option of that list SHALL have an outline in the highlight colour while the operating system forces its own colours. The width of the window SHALL not matter. A field SHALL keep its kind while its form is open.
 
 #### Scenario: Phone
 - **WHEN** a member opens the response form on a phone and chooses "Only part of the time", in German "Nur zeitweise"

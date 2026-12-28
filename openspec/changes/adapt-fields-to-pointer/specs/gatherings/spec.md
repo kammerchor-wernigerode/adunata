@@ -36,6 +36,29 @@ The calendar of the deadline SHALL enable only the days from today by the date o
 - **WHEN** the form has no first day or the first day is tomorrow
 - **THEN** the calendar of the deadline is disabled
 
+### Requirement: Deadline in the form
+The form of the gathering SHALL offer the deadline as an optional number with the unit days or weeks and, next to it, a calendar for the last day to answer. A number in weeks SHALL count 7 days per week. Choosing a day in the calendar SHALL set the number in days. Changing the number or the unit SHALL move the day in the calendar. An empty number SHALL mean no deadline. While a native day field holds a refused day, the empty number SHALL block the save instead and a change of the unit SHALL leave that day.
+
+#### Scenario: Number, unit and calendar
+- **WHEN** an organizer opens the form of a gathering
+- **THEN** the form offers the deadline as an optional number with the unit days or weeks and, next to it, a calendar for the last day to answer
+
+#### Scenario: Weeks count 7 days
+- **WHEN** an organizer enters a number in weeks
+- **THEN** the number counts 7 days per week
+
+#### Scenario: Calendar sets the number
+- **WHEN** an organizer chooses a day in the calendar
+- **THEN** the form sets the number in days
+
+#### Scenario: Number or unit moves the day
+- **WHEN** an organizer changes the number or the unit
+- **THEN** the calendar moves to the matching day
+
+#### Scenario: Empty number means no deadline
+- **WHEN** the number is empty and no refused day stands beside it
+- **THEN** the gathering has no deadline
+
 ## ADDED Requirements
 
 ### Requirement: Values of a gathering checked on saving
