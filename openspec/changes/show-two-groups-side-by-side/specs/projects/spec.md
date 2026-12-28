@@ -52,6 +52,14 @@ While the page of a project shows two groups, the left group SHALL stay in view 
 - **THEN** the pressed fold stands at the same place in the window as before, within 1 px, and the gatherings it opened follow below it
 - **AND** the group scrolls with the page from then on
 
+#### Scenario: Fold beside a short line-up
+- **WHEN** the left group is higher than the right one and fits the window, the organizer has scrolled its top edge out of the window and opens "Past and cancelled (30)"
+- **THEN** the pressed fold stands at the same place in the window as before, within 1 px
+
+#### Scenario: Group grows without a press
+- **WHEN** the left group becomes too high while the organizer reads the line-up, without a press in the group, and the focus is still on a control in it
+- **THEN** the page does not scroll
+
 #### Scenario: Groups below each other
 - **WHEN** an organizer scrolls the same page by 1000 px at 1280 px
 - **THEN** the section "Gatherings" scrolls out of view
