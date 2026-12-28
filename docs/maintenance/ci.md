@@ -67,7 +67,7 @@ The target `integration` also runs the integration tests on [the schema of a new
 
 The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive. It then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
 
-The job `e2e` installs Chromium without system packages, because the runner already holds the libraries that Chromium needs. So no package source can fail the job. When a new image of the runner lacks a library, Playwright names it.
+The job `e2e` installs Chromium without system packages, because the runner already holds the libraries that Chromium needs. So no package source can fail the job. When a new image of the runner lacks a library, Playwright names it. The job pulls the images of the services in a step of its own, which tries again when Docker Hub refuses or fails.
 
 ### Cache of the Nix store
 

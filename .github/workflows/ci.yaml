@@ -235,6 +235,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+      - name: Pull images of services
+        working-directory: .
+        run: |
+          for pause in 10 20 40 80; do
+            if docker compose pull --quiet; then exit 0; fi
+            sleep "$pause"
+          done
+          docker compose pull --quiet
       - name: Run end-to-end tests
         env:
           ADUNATA_E2E_SERVER: ${{ runner.temp }}/release/adunata
