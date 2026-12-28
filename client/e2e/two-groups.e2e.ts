@@ -85,6 +85,10 @@ async function sideBySide(page: Page): Promise<boolean> {
   return groupOf(page, 'left').evaluate((group) => getComputedStyle(group.parentElement!).display === 'grid')
 }
 
+async function untilNextFrame(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
+}
+
 async function tabUntil(page: Page, last: Locator): Promise<string[]> {
   const names: string[] = []
   await mainHeading(page).evaluate((heading) => {
@@ -473,8 +477,9 @@ test('gatherings of a project stay in view while they fit the window', async ({ 
   await expect.poll(async () => (await boxOf(page.getByRole('heading', { name: 'Gatherings', exact: true }))).bottom).toBeLessThan(0)
 })
 
+const past = Array.from({ length: 30 }, (_, index) => ({ gathering: { ...inProject, id: 50 + index, cancelled: true }, counts: { ...totals, notified: 0 }, otherProjects: [] }))
+
 test('pressed fold keeps its place when it makes the gatherings of a project too high', async ({ page }) => {
-  const past = Array.from({ length: 30 }, (_, index) => ({ gathering: { ...inProject, id: 50 + index, cancelled: true }, counts: { ...totals, notified: 0 }, otherProjects: [] }))
   await answer(page, 'projects/7/gatherings', { upcoming: [], pastAndCancelled: past })
   await answer(page, 'projects/7/line-up', Array.from({ length: 200 }, (_, index) => ({ ...lineUp[0], memberId: 100 + index, lastName: `Member ${index}`, sectionId: 1 + (index % 2) })))
   await show(page, projectPage, 1920, 1080)
@@ -489,6 +494,45 @@ test('pressed fold keeps its place when it makes the gatherings of a project too
   await expect.poll(async () => Math.abs((await boxOf(fold)).top - before.top)).toBeLessThanOrEqual(1)
   await page.evaluate(() => window.scrollBy(0, 100))
   await expect.poll(async () => Math.round((await boxOf(fold)).top - before.top)).toBe(-100)
+})
+
+test('pressed fold keeps its place beside a line-up shorter than the gatherings of a project', async ({ page }) => {
+  const upcoming = Array.from({ length: 4 }, (_, index) => ({ gathering: { ...inProject, id: 20 + index }, counts: { ...totals, notified: 0 }, otherProjects: [] }))
+  await answer(page, 'projects/7/gatherings', { upcoming, pastAndCancelled: past })
+  await answer(page, 'projects/7/line-up', [])
+  await answer(page, 'projects/7/asked', [])
+  await show(page, projectPage, 1920, 1080)
+  const left = groupOf(page, 'left')
+  const { top, bottom } = await boxOf(left)
+  const right = await boxOf(groupOf(page, 'right'))
+  expect(right.bottom - right.top).toBeLessThan(bottom - top)
+  await resize(page, 1920, Math.ceil(bottom - top + 33))
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect.poll(async () => (await boxOf(left)).top).toBeLessThan(0)
+  const fold = page.getByRole('button', { name: 'Past and cancelled (30)' })
+  const before = await boxOf(fold)
+  await fold.click()
+  await expect(page.getByRole('main').getByRole('link', { name: gathering.title })).toHaveCount(34)
+  await untilNextFrame(page)
+  near((await boxOf(fold)).top, before.top, 'pressed fold')
+})
+
+test('page does not scroll when the gatherings of a project become too high without a press', async ({ page }) => {
+  await answer(page, 'projects/7/gatherings', { upcoming: [], pastAndCancelled: past })
+  await answer(page, 'projects/7/line-up', Array.from({ length: 200 }, (_, index) => ({ ...lineUp[0], memberId: 100 + index, lastName: `Member ${index}`, sectionId: 1 + (index % 2) })))
+  await show(page, projectPage, 1920, 1080)
+  const left = groupOf(page, 'left')
+  await page.getByRole('button', { name: 'Past and cancelled (30)' }).focus()
+  await page.evaluate(() => window.scrollTo(0, 600))
+  await expect.poll(async () => Math.round((await boxOf(left)).top)).toBe(16)
+  await left.evaluate((group) => {
+    const addition = document.createElement('div')
+    addition.style.height = '2000px'
+    group.append(addition)
+  })
+  await untilNextFrame(page)
+  expect(await page.evaluate(() => window.scrollY)).toBe(600)
+  expect((await boxOf(left)).top).toBeLessThan(0)
 })
 
 test('overview of a gathering stays one column on a very wide screen', async ({ page }) => {

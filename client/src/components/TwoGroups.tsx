@@ -42,15 +42,22 @@ function shareHeight(group: HTMLDivElement | null) {
   if (!group) return undefined
   const share = () => group.style.setProperty('--group-height', `${group.offsetHeight}px`)
   share()
-  const observer = new ResizeObserver(() => {
-    const stuckAt = stickyTop(group)
-    share()
-    const moved = group.getBoundingClientRect().top - stuckAt
-    const stopsSticking = stuckAt > 0 && stickyTop(group) < 0
-    if (stopsSticking && moved < 0 && group.matches(':hover, :focus-within')) window.scrollBy(0, moved)
-  })
+  const keepPressedButton = ({ target }: MouseEvent) => {
+    const button = target instanceof Element && target.closest('button')
+    if (!button) return
+    const pressedAt = button.getBoundingClientRect().top
+    requestAnimationFrame(() => {
+      share()
+      if (button.isConnected && stickyTop(group) < 0) window.scrollBy(0, button.getBoundingClientRect().top - pressedAt)
+    })
+  }
+  const observer = new ResizeObserver(share)
   observer.observe(group)
-  return () => observer.disconnect()
+  group.addEventListener('click', keepPressedButton)
+  return () => {
+    observer.disconnect()
+    group.removeEventListener('click', keepPressedButton)
+  }
 }
 
 function stickyTop(group: HTMLDivElement): number {
