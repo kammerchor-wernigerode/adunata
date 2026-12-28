@@ -82,6 +82,60 @@ describe('sign-in page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })).toBeTruthy()
   })
 
+  it.each([
+    ['an invisible character', 'ada@example.org\u200b', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['nothing after the name', 'ada', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a comma in the domain', 'ada@example,org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a full-width comma in the domain', 'ada@example，org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a full-width bracket after the domain', 'ada@example.org）', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['an ellipsis after the domain', 'ada@example.org…', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a second at sign', 'ada@@example.org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['an empty part of the domain', 'ada@example..org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a dot at the end', 'ada@example.org.', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['angle brackets', '<ada@example.org>', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['a typographic quote before the name', '„ada@example.org', 'This mail address is incomplete. Enter an address such as name@example.org.'],
+    ['white space alone', '\u00a0', 'Fill in this field.'],
+    ['an empty field', '', 'Fill in this field.'],
+  ])('refuses %s at the field without a request until the address changes', async (_, address, message) => {
+    signedOut()
+    let requests = 0
+    server.use(
+      http.post('*/api/sign-in-requests', () => {
+        requests += 1
+        return new HttpResponse(null, { status: 202 })
+      }),
+    )
+    const { container } = renderApp('/sign-in')
+    const mail = await screen.findByLabelText('Mail address')
+    if (address) fireEvent.change(mail, { target: { value: address } })
+    await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
+    expect(await screen.findByText(message)).toBeTruthy()
+    expect(description(mail)).toContain(message)
+    expect(mail.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(mail)
+    expect(await violations(container)).toEqual([])
+    await userEvent.type(mail, 'a')
+    expect(screen.queryByText(message)).toBeNull()
+    expect(mail.hasAttribute('aria-invalid')).toBe(false)
+    expect(requests).toBe(0)
+  })
+
+  it('sends an address with letters outside ASCII without the white space around it', async () => {
+    signedOut()
+    let requested = ''
+    server.use(
+      http.post('*/api/sign-in-requests', async ({ request }) => {
+        requested = ((await request.json()) as { mail: string }).mail
+        return new HttpResponse(null, { status: 202 })
+      }),
+    )
+    renderApp('/sign-in')
+    fireEvent.change(await screen.findByLabelText('Mail address'), { target: { value: 'ädä@bücher.example\u00a0' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
+    await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })
+    expect(requested).toBe('ädä@bücher.example')
+  })
+
   it('names the mail field the same on every way to the page, so the browser offers an address entered before', async () => {
     signedOut()
     renderApp('/sign-in')

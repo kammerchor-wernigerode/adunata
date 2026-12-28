@@ -587,6 +587,25 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn changed_address_with_an_invisible_character_keeps_the_old_one() {
+        let instance = instance().await;
+        let mut change = instance.add(&ada()).await;
+        change["mail"] = json!("ada@exam\u{200b}ple.org");
+        let (status, body) = instance.change(&change).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "mail", "code": "invalid" }] })
+        );
+        assert!(
+            instance
+                .active_mail_addresses()
+                .await
+                .contains(&"Ada@Example.org".to_owned())
+        );
+    }
+
+    #[tokio::test]
     async fn revoke_the_last_organizer() {
         let instance = instance().await;
         let (status, body) = instance.revoke(&json!(instance.root)).await;

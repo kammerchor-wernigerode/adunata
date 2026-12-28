@@ -14,6 +14,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
 import { finished } from '@/lib/succeeded'
 import { DeleteMember } from './DeleteMember'
 import { memberErrorMessage } from './memberErrorMessage'
@@ -27,6 +28,13 @@ type MemberFormProps = { member?: Member; organizer?: boolean; onDeleteQuestionC
 
 function changesWithMember({ queryKey }: Query) {
   return /^\/api\/(organizers|projects|gatherings)(\/|$)/.test(String(queryKey[0]))
+}
+
+function problemsOf(values: MemberValues): ServerFieldError[] {
+  const problems: ServerFieldError[] = []
+  if (holdsCharacterRefusedInMailAddress(trimmed(values.mail))) problems.push({ field: 'mail', code: 'invalid' })
+  if (values.organizer && !values.active) problems.push({ field: 'organizer', code: 'invalid' })
+  return problems
 }
 
 export function MemberForm({ member, organizer = false, onDeleteQuestionChange }: MemberFormProps) {
@@ -112,7 +120,8 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
 
   async function save(values: MemberValues) {
     setRefusal('')
-    if (values.organizer && !values.active) report([{ field: 'organizer', code: 'invalid' }])
+    const problems = problemsOf(values)
+    if (problems.length > 0) report(problems)
     else if (!(await store(values))) refuseUnexpectedly()
   }
 

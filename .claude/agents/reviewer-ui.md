@@ -27,7 +27,7 @@ If the change shows up on a page, look at it. Start Adunata in the worktree as `
 
 ## What to look for
 
-- It follows the rules of the capability `user-interface`: colour roles, alert colours only in their places, type, edges, the two page widths, sections and spacing.
+- It follows the rules of the capability `user-interface`: colour roles, alert colours only in their places, type, edges, the width of each area, sections and spacing.
 - It looks like it belongs in the app: the same colours, type scale, spacing, radii and backgrounds as the components around it, as long as they follow the capability.
 - Every control is a shadcn component, as `AGENTS.md` requires. Flag new one-off CSS, styled native elements or hard-coded colours where a theme value exists.
 - Alignment, spacing rhythm and hierarchy hold up, and nothing overflows at phone width.

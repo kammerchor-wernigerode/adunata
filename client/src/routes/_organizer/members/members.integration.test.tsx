@@ -819,6 +819,34 @@ describe('organizer role in the member form', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it.each([
+    ['an invisible character', 'a new', 'ada\u200b@example.org', '/members/new', 'POST /api/members'],
+    ['an invisible character', 'an existing', 'ada\u200b@example.org', '/members/2', 'PUT /api/members/2'],
+    ['a typographic quote', 'a new', '„ada@example.org', '/members/new', 'POST /api/members'],
+  ])('keeps an address with %s of %s member from the server until it is corrected', async (_, __, refused, address, expectedRequest) => {
+    signedIn()
+    const { requests, changes } = recordingSaves()
+    server.use(
+      http.post('*/api/members', async ({ request }) => {
+        requests.push('POST /api/members')
+        changes.push((await request.json()) as MemberChange)
+        return HttpResponse.json(clara, { status: 201 })
+      }),
+    )
+    renderApp(address)
+    const mail = await screen.findByLabelText('Mail address')
+    fireEvent.change(mail, { target: { value: refused } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(document.activeElement).toBe(mail))
+    expect(mail.getAttribute('aria-invalid')).toBe('true')
+    expect(descriptionOf(mail)).toBe('This mail address is incomplete. Enter an address such as name@example.org.')
+    expect(requests).toEqual([])
+    fireEvent.change(mail, { target: { value: 'ada@example.org' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(requests).toEqual([expectedRequest]))
+    expect(changes[0]).toMatchObject({ mail: 'ada@example.org' })
+  })
+
   it('sends nothing while the role is on and the member is inactive', async () => {
     signedIn()
     const { requests } = recordingSaves()

@@ -720,6 +720,20 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn contact_mail_with_an_invisible_character_is_not_stored() {
+        let instance = instance(&[]).await;
+        let (status, body) = instance
+            .change(&[("contact.mail", json!("orga@exam\u{200b}ple.org"))])
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body["errors"],
+            json!([{ "field": "contact.mail", "code": "invalid" }])
+        );
+        assert_eq!(instance.stored().await, []);
+    }
+
+    #[tokio::test]
     async fn change_touches_only_the_settings_it_names() {
         let instance = instance(&[]).await;
         set(
