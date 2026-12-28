@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
 import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
 import { parsedUrl } from '@/lib/parsedUrl'
-import { messageOfAnswer } from '@/lib/refusal'
+import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { SignInSent } from './SignInSent'
 
 const mailboxName = /^[a-z\d.!#$%&'*+/=?^_`{|}~\u{80}-\u{10FFFF}-]+$/iu
@@ -59,7 +59,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
     if (found) return document.getElementById(`${id}-mail`)?.focus()
     return submit(async () => {
       const result: { status: number; data?: unknown } = await requestSignIn({ mail: address })
-      if (result.status !== 202) return messageOfAnswer(result)
+      if (result.status !== 202) return messageOfAnswer(result, formTexts)
       setSent(true)
       return true
     }, `${id}-send`)

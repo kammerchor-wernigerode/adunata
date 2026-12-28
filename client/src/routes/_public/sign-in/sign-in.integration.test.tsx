@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
+import { notAcceptedInForm, withoutReason } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { openSelect } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
@@ -176,6 +177,14 @@ describe('sign-in page', () => {
     expect(screen.getByRole('button', { name: 'Send sign-in link' }).compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(document.activeElement).toBe(mail)
     expect(await violations(container)).toEqual([])
+  })
+
+  it('asks to note the address after a refusal without a reason', async () => {
+    signedOut()
+    server.use(http.post('*/api/sign-in-requests', withoutReason))
+    renderApp('/sign-in')
+    await userEvent.type(await screen.findByLabelText('Mail address'), 'ada@example.org{Enter}')
+    expect(await screen.findByText(notAcceptedInForm)).toBeTruthy()
   })
 
   it('returns the focus to "Send sign-in link" after a failed request', async () => {
