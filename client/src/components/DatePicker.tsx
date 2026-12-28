@@ -1,15 +1,18 @@
 import { format, isAfter, isBefore, isSameDay, parseISO } from 'date-fns'
 import { CalendarDays } from 'lucide-react'
-import type { ComponentProps } from 'react'
+import { useState, type ComponentProps, type RefCallback } from 'react'
 import { de, enUS } from 'react-day-picker/locale'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
+import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useCoarsePointer } from '@/hooks/useCoarsePointer'
 import { formatDay } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
 
-type DatePickerProps = Omit<ComponentProps<typeof Button>, 'id' | 'value' | 'onChange'> & {
+type DatePickerProps = Pick<ComponentProps<typeof Button>, 'className' | 'disabled' | 'aria-invalid' | 'aria-describedby'> & {
+  ref?: RefCallback<HTMLElement>
   id: string
   labelId: string
   value: string
@@ -21,7 +24,7 @@ type DatePickerProps = Omit<ComponentProps<typeof Button>, 'id' | 'value' | 'onC
   lastDay?: string
 }
 
-/** A button that names an ISO day such as 2027-03-14 and opens a calendar to choose another. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. */
+/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. */
 export function DatePicker({
   id,
   labelId,
@@ -33,16 +36,42 @@ export function DatePicker({
   firstDay,
   lastDay,
   className,
-  ...trigger
+  ...control
 }: DatePickerProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
+  const coarsePointer = useCoarsePointer()
+  const [open, setOpen] = useState(false)
   const selected = value ? parseISO(value) : undefined
   const first = firstDay ? parseISO(firstDay) : undefined
   const last = lastDay ? parseISO(lastDay) : undefined
 
+  if (coarsePointer) {
+    return (
+      <div className="relative">
+        <Input
+          id={id}
+          type="date"
+          aria-labelledby={labelId}
+          value={value}
+          min={firstDay || undefined}
+          max={lastDay || '9999-12-31'}
+          onChange={(event) => onChange(event.target.value)}
+          className="appearance-none pr-9 text-left [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-9 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-date-and-time-value]:text-left"
+          {...control}
+        />
+        <CalendarDays aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" />
+      </div>
+    )
+  }
+
+  function choose(day: Date) {
+    onChange(format(day, 'yyyy-MM-dd'))
+    setOpen(false)
+  }
+
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           id={id}
@@ -53,7 +82,7 @@ export function DatePicker({
             className,
           )}
           aria-labelledby={`${labelId} ${id}-value`}
-          {...trigger}
+          {...control}
         >
           <span id={`${id}-value`}>{value ? formatDay(value, locale, displayFormat) : translate('date-picker-choose-day')}</span>
           <CalendarDays aria-hidden="true" />
@@ -67,7 +96,7 @@ export function DatePicker({
           weekStartsOn={1}
           defaultMonth={selected ?? first}
           selected={selected}
-          onSelect={(day) => onChange(format(day, 'yyyy-MM-dd'))}
+          onSelect={choose}
           disabled={(day) => !(selected && isSameDay(day, selected)) && ((!!first && isBefore(day, first)) || (!!last && isAfter(day, last)))}
           labels={{ labelGrid: () => gridLabel, labelNav: () => navigationLabel }}
         />

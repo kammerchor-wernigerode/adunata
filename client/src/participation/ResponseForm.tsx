@@ -35,10 +35,10 @@ type Moment = {
   time: string
 }
 
-function moment(value: string | null | undefined): Moment | null {
+function moment(value: string | null | undefined, onlyDay?: string): Moment | null {
   if (!value) return null
   const [day = '', time = ''] = value.split('T')
-  return { day, time }
+  return onlyDay && day !== onlyDay ? null : { day, time }
 }
 
 function combined({ day, time }: Moment): string | null {
@@ -157,8 +157,11 @@ export function ResponseForm({
   const oneDay = days === 1
   const fallback = defaultMoments(firstDay, lastDay, oneDay)
   const [status, setStatus] = useState<Status | ''>(declineOnly ? '' : (initial?.status ?? ''))
-  const [partial, setPartial] = useState(Boolean(initial?.arrival || initial?.departure))
-  const [stated, setStated] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
+  const [stated, setStated] = useState<Record<End, Moment | null>>(() => {
+    const onlyDay = oneDay ? firstDay : undefined
+    return { arrival: moment(initial?.arrival, onlyDay), departure: moment(initial?.departure, onlyDay) }
+  })
+  const [partial, setPartial] = useState(stated.arrival !== null || stated.departure !== null)
   const [moved, setMoved] = useState('')
   const [beds, setBeds] = useState<Beds | ''>(initial?.beds ?? '')
   const [bedCount, setBedCount] = useState(initial?.bedCount ? String(initial.bedCount) : '')
@@ -179,9 +182,11 @@ export function ResponseForm({
   }, [])
   const coming = status === 'accepted' || status === 'tentative'
   const shown = (end: End): Moment => stated[end] ?? fallback[end]
+  const outside = (day = '') => day !== '' && (day < firstDay || day > lastDay)
+  const anyOutside = ends.some((end) => outside(stated[end]?.day))
   const arrival = stated.arrival ? combined(stated.arrival) : null
   const departure = stated.departure ? combined(stated.departure) : null
-  const wrongOrder = coming && partial && arrival !== null && departure !== null && departure <= arrival
+  const wrongOrder = coming && partial && !anyOutside && arrival !== null && departure !== null && departure <= arrival
 
   useEffect(() => {
     if (focusQuestion) document.getElementById(`${id}-question`)?.focus()
@@ -203,9 +208,19 @@ export function ResponseForm({
     if (value === 'partial') setStated(({ arrival: from, departure: to }) => ({ arrival: from ?? fallback.arrival, departure: to ?? fallback.departure }))
   }
 
+  function outsideMessage() {
+    const dayAndMonth = { day: 'numeric', month: 'long' } as const
+    return translate('response-error-day-outside', {
+      span: firstDay.slice(0, 7) === lastDay.slice(0, 7) ? 'sameMonth' : 'other',
+      firstNumber: formatDay(firstDay, locale, { day: 'numeric' }),
+      firstDay: formatDay(firstDay, locale, dayAndMonth),
+      lastDay: formatDay(lastDay, locale, dayAndMonth),
+    })
+  }
+
   function change(end: End, next: Moment) {
     const leave = shown('departure')
-    if (end === 'arrival' && next.day && leave.day && leave.day < next.day) {
+    if (end === 'arrival' && next.day && !outside(next.day) && leave.day && leave.day < next.day) {
       setStated({ arrival: next, departure: { ...leave, day: next.day } })
       setMoved(translate('response-departure-moved', { day: formatDay(next.day, locale, { weekday: 'short', day: 'numeric', month: 'long' }) }))
       return
@@ -221,6 +236,7 @@ export function ResponseForm({
       for (const end of ends) {
         const value = stated[end]
         if (value && Boolean(value.day) !== Boolean(value.time)) found[end] = translate(oneDay ? 'response-error-time-required' : 'response-error-day-and-time')
+        else if (value && outside(value.day)) found[end] = outsideMessage()
       }
       if (wrongOrder) found.order = translate(orderMessage(oneDay))
     }
@@ -296,6 +312,7 @@ export function ResponseForm({
     const value = shown(end)
     const name = oneDay ? `response-${end}-one-day` : `response-${end}`
     const dayLabel = translate(`response-${end}-day`)
+    const arrivalDay = shown('arrival').day
     const orderField = end === 'departure' && wrongOrder
     return (
       <FieldSet data-invalid={errors[end] || orderField ? true : undefined} className="min-w-0 gap-2">
@@ -316,7 +333,7 @@ export function ResponseForm({
                 gridLabel={dayLabel}
                 navigationLabel={translate(`response-${end}-months`)}
                 displayFormat={{ weekday: 'short', day: 'numeric', month: 'long' }}
-                firstDay={end === 'departure' ? shown('arrival').day || firstDay : firstDay}
+                firstDay={end === 'departure' && arrivalDay && !outside(arrivalDay) ? arrivalDay : firstDay}
                 lastDay={lastDay}
                 {...described(end)}
               />
@@ -344,7 +361,7 @@ export function ResponseForm({
   }
 
   function preview() {
-    if (wrongOrder) return null
+    if (wrongOrder || anyOutside) return null
     const start = wallClock(`${firstDay}T00:00`).getTime()
     const span = addDays(start, days).getTime() - start
     const share = (value: string) => Math.min(1, Math.max(0, (wallClock(value).getTime() - start) / span))

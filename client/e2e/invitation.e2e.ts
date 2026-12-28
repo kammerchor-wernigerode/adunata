@@ -25,7 +25,6 @@ async function pickDay(page: Page, label: string, day: string): Promise<void> {
     await nextMonth.click()
   }
   await button.click()
-  await page.keyboard.press('Escape')
   await expect(grid).toBeHidden()
 }
 

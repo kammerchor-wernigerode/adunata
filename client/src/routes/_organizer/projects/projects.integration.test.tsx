@@ -28,6 +28,7 @@ import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { chooseToday } from '@/testing/fields'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
@@ -801,6 +802,8 @@ describe('gatherings of a project', () => {
     const tick = await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
     expect(tick.getAttribute('aria-checked')).toBe('true')
     await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await chooseToday('First day')
+    await chooseToday('Last day')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(sent).toMatchObject({ title: 'Probe', projectIds: [7] })
@@ -1067,6 +1070,8 @@ describe('line-up of a project', () => {
     const { router } = renderApp('/gatherings/new?project=7')
     expect(await screen.findByText('3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving.')).toBeTruthy()
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await chooseToday('First day')
+    await chooseToday('Last day')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     const alert = await screen.findByText('Probe, Sat, December 5, 2026 saved. 3 members of the line-up stand at it, not notified yet.')
@@ -1083,6 +1088,8 @@ describe('line-up of a project', () => {
     )
     const { router } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await chooseToday('First day')
+    await chooseToday('Last day')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(await screen.findByText('Probe, Sat, December 5, 2026 saved.')).toBeTruthy()

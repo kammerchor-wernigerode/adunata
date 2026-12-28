@@ -214,6 +214,7 @@ error-last-day-before-first-day = Der letzte Tag kann nicht vor dem ersten liege
 error-last-day-invalid = Der letzte Tag kann nicht so weit in der Zukunft liegen.
 error-first-day-in-past = Der erste Tag kann nicht in der Vergangenheit liegen.
 error-gathering-ended = Dieses Treffen ist vorbei und lässt sich nicht mehr ändern.
+error-deadline-too-late = Wähle einen Tag bis { $day }.
 error-deadline-invalid = Gib eine ganze Zahl ab 1 ein.
 error-deadline-in-past = Der letzte Tag für Antworten kann nicht in der Vergangenheit liegen.
 
@@ -576,6 +577,10 @@ response-error-comment-too-long = Der Kommentar darf höchstens 2000 Zeichen hab
 response-error-departure-before-arrival = Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag.
 response-error-time = Wähle eine Uhrzeit innerhalb der Tage des Treffens in Schritten von 30 Minuten.
 response-error-day-and-time = Wähle Tag und Uhrzeit.
+response-error-day-outside = Wähle einen Tag vom { $span ->
+    [sameMonth] { $firstNumber }.
+   *[other] { $firstDay }
+  } bis { $lastDay }.
 response-error-time-required = Gib eine Uhrzeit an.
 attendees-heading = Wer kommt
 attendees-accepted = Dabei ({ $count })
