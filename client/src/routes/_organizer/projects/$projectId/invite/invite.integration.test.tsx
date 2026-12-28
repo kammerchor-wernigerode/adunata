@@ -21,6 +21,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import { dayOf } from '@/lib/dayOrTime'
 import type { Translate } from '@/l10n/translate'
+import { gone, refusal } from '@/testing/answers'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
@@ -287,8 +288,22 @@ describe('selection of members for a project', () => {
     expect(queryClient.getQueryState(['/api/projects/8/line-up/4'])?.isInvalidated).toBe(true)
   })
 
-  it.each([500, 422])('keeps the check with every tick when sending answers %i', async (status) => {
-    recordInvite(status)
+  it.each([
+    ['a project without an open gathering', () => refusal('project', 'noOpenGathering'), 'No gathering of this project takes responses at the moment.'],
+    ['a deleted project', gone, 'This project no longer exists.'],
+  ])('keeps the check with every tick and names %s', async (_, answer, text) => {
+    openChoice()
+    server.use(http.post('*/api/projects/7/invitations', answer))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    expect((await screen.findByText(text)).closest('[role="alert"]')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
+    expect(screen.getByText(/Mia Lorenz/)).toBeTruthy()
+  })
+
+  it('keeps the check with every tick when the server sends no usable answer', async () => {
+    recordInvite(500)
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
     await continueToCheck()

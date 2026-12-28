@@ -2,6 +2,7 @@ import { type AnyRouter, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
+import { noAnswer } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
 import { succeeded } from '@/lib/succeeded'
 
@@ -41,7 +42,7 @@ export function useRetry(id: string, reloadedIds?: string[]) {
           returnFocus()
           if (!mounted.has(run.id)) forget(run)
         })
-        return loaded
+        return loaded || noAnswer
       },
       id,
       mayMoveFocus,

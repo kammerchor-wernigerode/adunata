@@ -216,16 +216,10 @@ test.describe('download of the overview from the server', () => {
     expect([...content.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
   })
 
-  test('keeps address and search and shows the alert after the session has ended', async ({ page, context }) => {
+  test('opens the sign-in page after the session has ended', async ({ page, context }) => {
     await openGathering(page, 'Probe Nord', 'Gerda')
-    const address = page.url()
-    const search = page.getByRole('searchbox', { name: 'Search name' })
-    await search.fill('Gerda')
     await context.clearCookies()
     await page.getByRole('link', { name: 'Download CSV' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: 'Something went wrong. Try again.' })).toBeVisible()
-    await expect(page).toHaveURL(address)
-    await expect(search).toHaveValue('Gerda')
-    await expect(page.getByRole('link', { name: 'Gerda Download' })).toBeVisible()
+    await expect(page).toHaveURL(/\/sign-in$/)
   })
 })

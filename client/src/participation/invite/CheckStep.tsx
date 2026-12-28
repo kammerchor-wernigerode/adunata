@@ -3,7 +3,7 @@ import type { Member, Section as SectionModel } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { namesPerSection } from './choice'
 
 type CheckStepProps = {
@@ -13,12 +13,12 @@ type CheckStepProps = {
   everyone?: boolean
   sections: SectionModel[]
   pending: boolean
-  failed: boolean
+  failure?: Message
   onSend: (pressedId: string) => void
   onBack: () => void
 }
 
-export function CheckStep({ count, details, chosen, everyone = false, sections, pending, failed, onSend, onBack }: CheckStepProps) {
+export function CheckStep({ count, details, chosen, everyone = false, sections, pending, failure, onSend, onBack }: CheckStepProps) {
   const translate = useTranslate()
   const sendId = useId()
   return (
@@ -35,7 +35,7 @@ export function CheckStep({ count, details, chosen, everyone = false, sections, 
       </div>
       <p>{translate('invite-check-warning')}</p>
       <div role="alert" className="empty:hidden">
-        {failed && <Alert variant="error">{translate('invite-send-failed')}</Alert>}
+        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
       <div className="flex flex-wrap gap-3">
         <Button id={sendId} className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => onSend(sendId)}>

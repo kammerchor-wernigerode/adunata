@@ -11,14 +11,15 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import { useTranslate } from '@/l10n/translate'
+import type { Outcome } from '@/hooks/useSubmission'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { orFallback } from '@/lib/succeeded'
 import { settingErrorMessage } from './settingErrorMessage'
 import type { FieldState } from './SettingField'
 import { changedSettings, enteredValue, isPeriod, nameOf, periodsToConfirm, problemOf, settingKeys, settingOf, shortensPeriod, valuesOf, type PeriodName, type SettingName, type SettingsValues } from './settingValues'
 import { isLocked, isTableLocked, type ChangeableTable } from './tables'
 
-type Question = { periods: PeriodName[]; reason?: string }
+type Question = { periods: PeriodName[]; reason?: Message }
 
 type FieldsProps = { form: UseFormReturn<SettingsValues>; fieldOf: (name: SettingName) => FieldState; settings: Setting[] }
 
@@ -85,12 +86,13 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     setAsking(true)
   }
 
-  async function saveConfirmed() {
+  async function saveConfirmed(): Promise<Outcome> {
     setConfirming(true)
     const answer = await save(form.getValues(), question.periods)
     setConfirming(false)
-    if (typeof answer === 'object') setQuestion({ periods: answer.periods })
-    return answer
+    if (typeof answer === 'boolean') return answer || { id: 'error-unexpected' }
+    setQuestion({ periods: answer.periods })
+    return answer.reason
   }
 
   async function save(values: SettingsValues, confirmed: PeriodName[]): Promise<boolean | Required<Question>> {
@@ -119,7 +121,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
           report(refused.map((name) => ({ field: settingKeys[name], code: 'locked' })), locked)
           return true
         }
-        return { periods: [...confirmed, ...unconfirmed], reason: translate('settings-question-changed') }
+        return { periods: [...confirmed, ...unconfirmed], reason: { id: 'settings-question-changed' } }
       }
       const locked = result.data.errors.some(({ code }) => code === 'locked') ? await showLocks() : []
       report(result.data.errors, locked)
@@ -219,7 +221,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
         open={asking}
         onOpenChange={setAsking}
         title={translate('settings-question-title')}
-        description={question.reason ? `${question.reason} ${consequence}` : consequence}
+        description={question.reason ? `${translate(question.reason.id)} ${consequence}` : consequence}
         confirmLabel={translate('member-save')}
         onConfirm={saveConfirmed}
         onCloseAutoFocus={(event) => {

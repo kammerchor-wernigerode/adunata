@@ -3,7 +3,7 @@ import type { Member } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
-import { memberErrorMessage } from './memberErrorMessage'
+import { messageOfAnswer } from '@/lib/refusal'
 
 type DeleteMemberProps = {
   member: Member
@@ -19,11 +19,7 @@ export function DeleteMember({ member, locked, onDeleted, onQuestionChange }: De
 
   async function remove() {
     const result = await deleteMember(member.id)
-    if (result.status === 422) {
-      const [reason] = result.data.errors
-      return reason ? { reason: memberErrorMessage(translate, reason) } : false
-    }
-    if (result.status !== 204 && result.status !== 404) return false
+    if (result.status !== 204 && result.status !== 404) return messageOfAnswer(result)
     await onDeleted()
     return true
   }

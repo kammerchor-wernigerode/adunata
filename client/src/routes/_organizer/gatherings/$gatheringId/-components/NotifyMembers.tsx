@@ -16,7 +16,8 @@ import {
 } from '@/components/ui/dialog'
 import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { joinPlaces } from '@/l10n/places'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { type Message, useLocale, useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
 
 /** Names up to this number stand in the dialog as text. More stand behind "Show names". */
 const shownNames = 12
@@ -29,12 +30,12 @@ export function NotifyMembers({
 }: {
   gathering: Gathering
   rows: OverviewRow[]
-  onNotified: (message: string) => Promise<void>
+  onNotified: (notice: Message) => Promise<void>
 }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
-  const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
+  const { open, setOpen, onOpenChange, pending, failure, submit } = useDialogSubmission()
   const sendId = useId()
   const names = joinPlaces(
     rows.map((row) => `${row.firstName} ${row.lastName}`),
@@ -44,9 +45,9 @@ export function NotifyMembers({
   function send() {
     return submit(async () => {
       const result = await notify(gathering.id)
-      if (result.status !== 201) return false
+      if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-gathering-gone' })
       setOpen(false)
-      await onNotified(translate('notify-sent', { count: result.data.count }))
+      await onNotified({ id: 'notify-sent', args: { count: result.data.count } })
       return true
     }, sendId)
   }
@@ -93,7 +94,7 @@ export function NotifyMembers({
           <p className="wrap-anywhere">{names}</p>
         )}
         <div role="alert" className="empty:hidden">
-          {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
         </div>
         <DialogFooter>
           <DialogClose asChild>

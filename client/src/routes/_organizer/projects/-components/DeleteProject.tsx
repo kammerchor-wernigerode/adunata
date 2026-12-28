@@ -4,6 +4,7 @@ import type { Project } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
 
 export function DeleteProject({ project, locked, onDeleted }: { project: Project; locked: boolean; onDeleted: () => Promise<void> }) {
   const id = useId()
@@ -17,7 +18,7 @@ export function DeleteProject({ project, locked, onDeleted }: { project: Project
 
   async function remove() {
     const result = await deleteProject(project.id)
-    if (result.status !== 204 && result.status !== 404) return false
+    if (result.status !== 204 && result.status !== 404) return messageOfAnswer(result)
     await onDeleted()
     return true
   }

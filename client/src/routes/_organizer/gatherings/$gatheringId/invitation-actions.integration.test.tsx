@@ -21,7 +21,9 @@ import {
 import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
@@ -204,7 +206,7 @@ describe('invitation actions', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     const target = await focused()
     await waitFor(() => expect(document.activeElement).toBe(target))
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
     expect(requests).toContain('GET /api/gatherings/5/overview')
   })
 
@@ -449,9 +451,40 @@ describe('gathering in a project', () => {
     withTakenOut([takenOut(42, 'Ben', 'Adler')])
     server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
     await userEvent.click(await screen.findByRole('button', { name: 'Take back Ben Adler' }))
-    const error = await screen.findByText('Something went wrong. Try again.')
+    const error = await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(error.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Take back Ben Adler' })).toBeTruthy()
+  })
+
+  it('says that the gathering no longer exists after a take back', async () => {
+    projectPage()
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    server.use(http.post('*/api/gatherings/5/line-up', gone))
+    await userEvent.click(await screen.findByRole('button', { name: 'Take back Ben Adler' }))
+    expect(await screen.findByText('This gathering no longer exists.')).toBeTruthy()
+  })
+
+  it('names an ended session and opens the sign-in page once the session is checked', async () => {
+    projectPage()
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    const session = heldRequest('*/api/session')
+    server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 401 })))
+    const takeBack = await screen.findByRole('button', { name: 'Take back Ben Adler' })
+    server.use(session.handler)
+    await userEvent.click(takeBack)
+    expect(await screen.findByText('You are signed out. Sign in again.')).toBeTruthy()
+    await session.asked()
+    session.answer(new HttpResponse(null, { status: 401 }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('states a take back in the language chosen afterwards', async () => {
+    const { switchTo } = projectPage()
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    await userEvent.click(await screen.findByRole('button', { name: 'Take back Ben Adler' }))
+    await screen.findByText('Ben Adler stands at this gathering again, not notified yet.')
+    switchTo('de')
+    expect(screen.getByText(deutsch('taken-out-taken-back', { name: 'Ben Adler' }))).toBeTruthy()
   })
 
   it('returns the focus to "Take back" after a failed take back', async () => {
@@ -460,7 +493,7 @@ describe('gathering in a project', () => {
     server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
     const takeBack = await screen.findByRole<HTMLButtonElement>('button', { name: 'Take back Ben Adler' })
     await pressWithFocusOnBody(takeBack)
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(takeBack.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(takeBack))
   })

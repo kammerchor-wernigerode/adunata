@@ -3,7 +3,9 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useSubmission } from '@/hooks/useSubmission'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
+
+const unexpected: Message = { id: 'error-unexpected' }
 
 const wrappingLabel = 'h-auto min-h-11 max-w-full py-2 whitespace-normal'
 
@@ -18,7 +20,7 @@ type NewLinksQuestionProps = {
 
 export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onCloseAutoFocus }: NewLinksQuestionProps) {
   const translate = useTranslate()
-  const { pending, failed, submit, reset } = useSubmission()
+  const { pending, failure, submit, reset } = useSubmission()
   const id = useId()
   const primary = useRef<HTMLButtonElement>(null)
 
@@ -43,7 +45,7 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
           <DialogDescription>{translate('member-links-text', { count })}</DialogDescription>
         </DialogHeader>
         <div role="alert" className="empty:hidden">
-          {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
         </div>
         <DialogFooter className="sm:flex-col-reverse">
           <DialogClose asChild>
@@ -56,7 +58,7 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
             variant="outline"
             disabled={pending}
             className={wrappingLabel}
-            onClick={() => void submit(() => onDecide(false), `${id}-without`)}
+            onClick={() => void submit(async () => (await onDecide(false)) || unexpected, `${id}-without`)}
           >
             {translate('member-links-without')}
           </Button>
@@ -65,7 +67,7 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
             id={`${id}-send`}
             disabled={pending}
             className={wrappingLabel}
-            onClick={() => void submit(() => onDecide(true), `${id}-send`)}
+            onClick={() => void submit(async () => (await onDecide(true)) || unexpected, `${id}-send`)}
           >
             {translate('member-links-send')}
           </Button>

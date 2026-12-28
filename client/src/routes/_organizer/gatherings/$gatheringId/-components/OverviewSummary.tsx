@@ -5,7 +5,7 @@ import { Section } from '@/components/Section'
 import { TallyBar } from '@/participation/TallyBar'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { useTranslate, type Translate } from '@/l10n/translate'
+import { useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { NotifyMembers } from './NotifyMembers'
 import { bedTests, statuses } from './rows'
 import { RemindPending } from './RemindPending'
@@ -21,11 +21,11 @@ function bedSentence(translate: Translate, { rows, totals }: Overview): string {
 type OverviewSummaryProps = {
   gathering: Gathering
   overview: Overview
-  notice: string
+  notice?: Message
   /** Whether the notice takes the focus when it appears, because the action that led to it is gone. */
   focusNotice: boolean
-  onReminded: (message: string) => Promise<void>
-  onNotified: (message: string) => Promise<void>
+  onReminded: (notice: Message) => Promise<void>
+  onNotified: (notice: Message) => Promise<void>
   onMissingBeds: () => void
 }
 
@@ -74,7 +74,7 @@ export function OverviewSummary({ gathering, overview, notice, focusNotice, onRe
         <div role="status" className="empty:hidden">
           {notice && (
             <Alert ref={noticeAlert} variant="success" tabIndex={-1}>
-              {notice}
+              {translate(notice.id, notice.args)}
             </Alert>
           )}
         </div>
