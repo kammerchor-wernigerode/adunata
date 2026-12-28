@@ -45,6 +45,11 @@ async function openOverview(page: Page): Promise<void> {
   await expect(page.getByRole('link', { name: 'Grace Hopper' })).toBeVisible()
 }
 
+async function groupByStatus(page: Page): Promise<void> {
+  await page.getByRole('combobox', { name: 'Group by' }).click()
+  await page.getByRole('option', { name: 'Status' }).click()
+}
+
 async function resize(page: Page, width: number, fontSize: string): Promise<void> {
   await page.setViewportSize({ width, height: 844 })
   await page.evaluate((size) => {
@@ -104,6 +109,7 @@ async function checkMarkWidth(control: Locator): Promise<number> {
 
 test('long name of a section wraps inside its button in the staffing block and in the row of a member', async ({ page }) => {
   await openOverview(page)
+  await groupByStatus(page)
   const button = buttonOf(page)
   const sectionInRow = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Grace Hopper' }) }).getByText(longName, { exact: true })
   for (const [width, fontSize] of sizes) {
@@ -134,6 +140,7 @@ test('overview beside the sidebar on a page 992 px wide shows staffing in column
   expect(name!.x + name!.width, 'sentence beside the name').toBeLessThanOrEqual(sentence!.x)
   expect(sentence!.x + sentence!.width, 'boxes beside the sentence').toBeLessThanOrEqual(boxes!.x)
   expect(boxes!.y, 'boxes on the line of the sentence').toBeLessThan(sentence!.y + sentence!.height)
+  await groupByStatus(page)
   const invitation = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Grace Hopper' }) })
   const paddingAfterColumns = await invitation.evaluate((element) => element.getBoundingClientRect().right - element.lastElementChild!.getBoundingClientRect().right)
   expect(paddingAfterColumns, 'padding after the last column').toBeGreaterThanOrEqual(16)
@@ -158,8 +165,6 @@ test('long name of a section wraps inside its chip in the filters', async ({ pag
 test('long name of a section wraps in button, chip, count and heading while its filter is on and the rows are grouped by section', async ({ page }) => {
   await openOverview(page)
   await buttonOf(page).click()
-  await page.getByRole('combobox', { name: 'Group by' }).click()
-  await page.getByRole('option', { name: 'Section' }).click()
   const places = {
     button: buttonOf(page),
     chip: chipOf(page),

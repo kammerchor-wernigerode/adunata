@@ -48,7 +48,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const [chosen, setCriteria] = useState<Criteria>(noFilter)
   const [expanded, setExpanded] = useState(false)
   const [sort, setSort] = useState<Sort>('name')
-  const [chosenGrouping, setGrouping] = useState<Grouping>('status')
+  const [chosenGrouping, setGrouping] = useState<Grouping>('section')
   const [notice, setNotice] = useState('')
   const [focusNotice, setFocusNotice] = useState(false)
   const needChip = useRef<HTMLButtonElement>(null)
