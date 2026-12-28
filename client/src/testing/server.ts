@@ -32,7 +32,7 @@ export function failOnIsoDates() {
   }
 }
 
-/** Starts an API mock for the tests of a file. A test fails if its page shows a date in ISO form or made a request that no handler matched. */
+/** Starts an API mock for the tests of a file. A test fails if the text of its page holds a date in ISO form when the test ends or if its page made a request that no handler matched. */
 export function setupApiServer(...handlers: RequestHandler[]) {
   const server = setupServer(...handlers)
   beforeAll(() =>
