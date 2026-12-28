@@ -1,7 +1,7 @@
 use participation_application::{Member, MemberId, MemberOrder, Members, Section, SectionId};
 use roster_application::{
     MemberQueries, MemberView, SectionRepository, active_members_in,
-    hold_members_against_deletion_in, members_in, sections_in,
+    hold_members_against_deletion_in, hold_members_in, members_in, sections_in,
 };
 use sqlx::PgConnection;
 use use_case::Failure;
@@ -62,11 +62,20 @@ where
             .collect())
     }
 
-    async fn hold_members(
+    async fn hold_members_against_deletion(
         &self,
         connection: &mut PgConnection,
         ids: &[MemberId],
     ) -> Result<Vec<MemberId>, Failure> {
         hold_members_against_deletion_in(&self.roster, connection, ids).await
+    }
+
+    async fn address_members(
+        &self,
+        connection: &mut PgConnection,
+        ids: &[MemberId],
+    ) -> Result<Vec<Member>, Failure> {
+        let held = hold_members_in(&self.roster, connection, ids).await?;
+        Ok(held.into_iter().map(member).collect())
     }
 }

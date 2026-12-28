@@ -1,4 +1,4 @@
-use delivery_domain::{Frame, MemberId, Message, MessageId, NewMessage, Reference};
+use delivery_domain::{Frame, MemberId, MessageId, NewMessage, Reference};
 use time::OffsetDateTime;
 use use_case::Failure;
 
@@ -86,25 +86,13 @@ pub async fn remove_messages_of_member_in<C: Send, R: MessageRepository<C>>(
     messages.delete(connection, &ids).await
 }
 
-async fn load_waiting_after_senders<C: Send, R: MessageRepository<C>>(
-    messages: &R,
-    connection: &mut C,
-    member: MemberId,
-) -> Result<Vec<Message>, Failure> {
-    let _held_until_senders_finished = messages
-        .load_waiting_of_member_for_change(connection, member)
-        .await?;
-    messages
-        .load_waiting_of_member_for_change(connection, member)
-        .await
-}
-
 pub async fn hold_waiting_messages_of_member_in<C: Send, R: MessageRepository<C>>(
     messages: &R,
     connection: &mut C,
     member: MemberId,
 ) -> Result<(), Failure> {
-    load_waiting_after_senders(messages, connection, member)
+    messages
+        .load_waiting_of_member_for_change(connection, member)
         .await
         .map(|_| ())
 }
@@ -116,7 +104,10 @@ pub async fn correct_recipient_in<C: Send, R: MessageRepository<C>>(
     address: &str,
     name: &str,
 ) -> Result<(), Failure> {
-    for mut message in load_waiting_after_senders(messages, connection, member).await? {
+    for mut message in messages
+        .load_waiting_of_member_for_change(connection, member)
+        .await?
+    {
         if message.correct_recipient(address, name) {
             messages.store(connection, &message).await?;
         }
@@ -251,7 +242,6 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
-                "lock waiting messages of 4",
                 "lock waiting messages of 4",
                 "store 1 waiting for new@example.org invitation/42"
             ])

@@ -45,6 +45,7 @@ pub struct Ports {
     mails: Vec<NewestMail>,
     revived: Vec<ProjectId>,
     deleted_meanwhile: Option<MemberId>,
+    invited_meanwhile: Option<Invitation>,
 }
 
 pub fn proof() -> OrganizerProof {
@@ -160,6 +161,7 @@ impl Ports {
             mails: Vec::new(),
             revived: Vec::new(),
             deleted_meanwhile: None,
+            invited_meanwhile: None,
         };
         active
             .iter()
@@ -317,6 +319,14 @@ impl Ports {
     pub fn with_deletion_while_members_are_held(self, id: i64) -> Self {
         Self {
             deleted_meanwhile: Some(MemberId(id)),
+            ..self
+        }
+    }
+
+    pub fn with_last_invitation_arriving_while_members_are_addressed(self) -> Self {
+        let invited = self.write(|stored| stored.invitations.pop());
+        Self {
+            invited_meanwhile: invited,
             ..self
         }
     }
@@ -822,7 +832,7 @@ impl Members<Connection> for Ports {
         }])
     }
 
-    async fn hold_members(
+    async fn hold_members_against_deletion(
         &self,
         connection: &mut Connection,
         ids: &[MemberId],
@@ -840,6 +850,25 @@ impl Members<Connection> for Ports {
         }
         let known = |id: &MemberId| self.members.iter().any(|member| member.id == *id);
         Ok(ids.iter().copied().filter(known).collect())
+    }
+
+    async fn address_members(
+        &self,
+        connection: &mut Connection,
+        ids: &[MemberId],
+    ) -> Result<Vec<Member>, Failure> {
+        connection.write(format!("address members {}", members_text(ids)))?;
+        if let Some(invited) = &self.invited_meanwhile {
+            self.write(|stored| stored.invitations.push(invited.clone()));
+        }
+        let mut found: Vec<Member> = self
+            .members
+            .iter()
+            .filter(|member| ids.contains(&member.id))
+            .cloned()
+            .collect();
+        found.sort_unstable_by_key(|member| member.id);
+        Ok(found)
     }
 }
 
