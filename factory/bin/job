@@ -14,9 +14,9 @@ Usage:
                                  on the changes since the last reviewed commit
   job publish <job>              review (all PASS) → sync with the base branch, push once, open or ready
                                  the PR and post the replies of the builder. A second run waits in remote for
-                                 CI and the reviews and writes review-remote.md.
-  job merge <job>                approve → merge the PR that publish verified, or needs-human when the branch
-                                 changes a path of config.json `human_paths` or conflicts with the base.
+                                 CI and the reviews and writes review-remote.md. A conflict → next round
+  job merge <job>                approve → merge the PR that publish verified, needs-human when the branch changes
+                                 a path of config.json `human_paths`, or the next round on a conflict with the base.
                                  Refuses with `settle first` while a comment or thread has no reply, also an earlier
                                  comment after a review without a call, then posts the replies and resolves the threads.
   job merge <job> --approved     needs-human with a PR → merge the head of the PR once a person said so, without
@@ -72,10 +72,10 @@ TRANSITIONS = {
     "build": {"gate", "needs-human"},
     "gate": {"review", "build", "needs-human"},
     "review": {"publish", "build", "needs-human"},
-    "publish": {"remote", "needs-human"},
+    "publish": {"remote", "build", "needs-human"},
     "remote": {"approve", "build", "needs-human"},
     "approve": {"merging", "needs-human"},
-    "merging": {"needs-human"},
+    "merging": {"build", "needs-human"},
     "needs-human": {"build", "rejected"},
 }
 TERMINAL = {"merged", "rejected"}
@@ -89,6 +89,7 @@ SETTLE_RUNS = 2
 HUMAN_PATHS_WHY = "A person merges the pull request once"
 DISPUTED_WHY = "A reviewer still holds a point that the builder answered in replies.json."
 EXHAUSTED_WHY = "Review rounds exhausted."
+CONFLICT_WHY = f"The branch conflicts with {BASE}"
 
 
 class Refused(Exception):
@@ -198,7 +199,12 @@ def round_verdicts(job, n):
     reviews = {p.stem.removeprefix("review-"): verdict_in(p) for p in sorted(rd.glob("review-*.md"))}
     remote = reviews.pop("remote", None)
     return {"gate": verdict_in(rd / "checks.md"), "reviews": job["reviews"] if n == job["round"] else reviews,
-            "remote": remote}
+            "remote": remote, "conflict": conflicting_files(rd)}
+
+
+def conflicting_files(rd):
+    path = rd / "conflict.md"
+    return re.findall(r"^- `(.+)`$", section(path, "Files") or "", re.M) if path.exists() else None
 
 
 def remote_result(job):
@@ -223,6 +229,10 @@ def waiting_reason(job):
     if why.startswith(HUMAN_PATHS_WHY):
         return {"headline": "Changes files that only you may merge", "file": "decision.md",
                 "paths": re.findall(r"^- `(.+)`$", why, re.M), "text": "\n\n".join(why.split("\n\n")[2:])}
+    if why.startswith(f"{CONFLICT_WHY} in round"):
+        return {"headline": f"Conflicts with `{BASE}` in round {job['round']}, the last allowed round", "file": "decision.md",
+                "paths": re.findall(r"^- `(.+)`$", why, re.M), "conflict": True,
+                "text": "The builder has no round left. Feedback gives it new rounds."}
     against = [r for r, v in job["reviews"].items() if v == "CHANGES"]
     disputed = why.startswith(DISPUTED_WHY)
     if against and (disputed or why.startswith(EXHAUSTED_WHY)):
@@ -1225,6 +1235,12 @@ def advance(job, stage, push_unpushed=True, why=None, holds_place=False):
     elif old == "publish" and stage == "remote":
         require(job["pr"] and job.get("published_head"), "nothing is published yet; run factory/bin/job publish")
 
+    elif old in {"publish", "merging"} and stage == "build":
+        require((round_dir(job) / "conflict.md").exists(), f"only a conflict with {BASE} sends a job from {old} to build")
+        require(job["round"] < job["round_limit"], f"round {job['round']} of {job['round_limit']}: go to needs-human")
+        (d / "decision.md").unlink(missing_ok=True)
+        next_round(job)
+
     elif old == "remote":
         verdict = first_line(round_dir(job) / "review-remote.md")
         waiting = job.get("feedback_waiting")
@@ -1560,8 +1576,29 @@ def branch_matches_gate(job):
     return head == checked or recorded_sync
 
 
+def conflict_with_base(job, commit):
+    probe = git(job, "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", commit, f"origin/{BASE}", check=False)
+    require(probe.returncode in {0, 1}, f"`git merge-tree` failed: {probe.stderr.strip()}")
+    if probe.returncode == 0:
+        return None
+    tree_and_files, _, messages = probe.stdout.partition("\n\n")
+    return tree_and_files.splitlines()[1:], messages.strip()
+
+
+def return_conflict(job, conflict, push_unpushed):
+    files, messages = conflict
+    listed = "\n".join(f"- `{f}`" for f in files)
+    (round_dir(job) / "conflict.md").write_text(
+        f"CONFLICT: {BASE}\n\n## Files\n{listed}\n\n## Messages of Git\n\n```\n{messages}\n```\n")
+    if job["round"] >= job["round_limit"]:
+        return give_up(job["id"], job["stage"], f"{CONFLICT_WHY} in round {job['round']}, the last allowed "
+                       f"round:\n\n{listed}", push_unpushed=push_unpushed, rnd=job["round"])
+    save(advance(sync(job), "build"))
+    print(f"{job['id']}: conflict with {BASE}, {round_label(job)}")
+
+
 def publish_branch(job):
-    """Sync with the base branch, push once and ready the PR. False when the job went to needs-human."""
+    """Sync with the base branch, push once and ready the PR. False when the job left publish without a push."""
     job_id, rnd = job["id"], job["round"]
     if not job["pr"]:
         find_open_pr(job)
@@ -1587,6 +1624,10 @@ def publish_branch(job):
                         "pushed. Run the gate on the newest commit.", push_unpushed=False, rnd=rnd)
                 return False
             git(job, "fetch", "origin", BASE)
+            conflict = conflict_with_base(job, "HEAD")
+            if conflict:
+                return_conflict(job, conflict, push_unpushed=True)
+                return False
             merged = git(job, "merge", "--no-edit", f"origin/{BASE}", check=False)
             if merged.returncode != 0:
                 git(job, "merge", "--abort", check=False)
@@ -1830,8 +1871,8 @@ def cmd_merge(job, approved=False):
     Once all are answered, it posts the replies on the threads and resolves them, before it checks the paths.
     A job in approve whose branch changes a path of config.json `human_paths` goes to needs-human.
     A job in approve goes to needs-human when the settle runs are used up, when its worktree is not the verified
-    commit or when replies.json is invalid. A job in approve or merging goes there on a conflict with the base
-    branch or on a refusal by GitHub.
+    commit or when replies.json is invalid. A job in approve or merging goes there on a refusal by GitHub.
+    A conflict with the base branch starts the next round, or goes to needs-human in the last allowed one.
     A job in needs-human merges the head of its PR. It skips `human_paths`, which a comment on the PR records, and
     is refused while a check of `ci.wait_for` has not passed. A thread that the PR holds resolved needs no reply.
     Each of the other cases refuses it too and leaves it in needs-human.
@@ -1877,10 +1918,11 @@ def cmd_merge(job, approved=False):
                 why += f"\n\n{uncounted.group(1)}."
             return stop_merge(job, why)
         save(advance(job, "merging"))
-    probe = git(job, "merge-tree", "--write-tree", verified, f"origin/{BASE}", check=False)
-    if probe.returncode == 1:
-        return stop_merge(job, f"The branch conflicts with {BASE}:\n\n```\n{probe.stdout.strip()}\n```")
-    require(probe.returncode == 0, f"`git merge-tree` failed: {probe.stderr.strip()}")
+    conflict = conflict_with_base(job, verified)
+    if conflict and approved_by_person:
+        raise Refused(f"{job_id}: {CONFLICT_WHY}:\n\n```\n{conflict[1]}\n```")
+    if conflict:
+        return return_conflict(job, conflict, push_unpushed=False)
     try:
         gh("pr", "merge", str(job["pr"]), f"--{CONFIG['merge_method']}", "--match-head-commit", verified)
     except Refused as e:
@@ -2710,8 +2752,8 @@ def check_overview():
                       "Thread `PRRT_a`, comment `1`, https://example.org\n\n> issue: It leaks.\n")
             saved(11, "remote", 1, {"code": "PASS"}, checks="GATE: PASS\n", review_code="VERDICT: PASS\n", review_remote=remote)
             saved(11, "build", 2)
-            assert shown(11)["rounds"] == [{"gate": "PASS", "reviews": {"code": "PASS"}, "remote": "CHANGES"},
-                                           {"gate": None, "reviews": {}, "remote": None}]
+            assert shown(11)["rounds"] == [{"gate": "PASS", "reviews": {"code": "PASS"}, "remote": "CHANGES", "conflict": None},
+                                           {"gate": None, "reviews": {}, "remote": None, "conflict": None}]
             assert shown(11)["checks"] == {"round": 1, "failed": 2, "uncounted": 0, "threads": 1, "remarks": 0, "coderabbit": "skipping"}
 
             saved(12, "needs-info", intake="DECISION: NEEDS-INFO\n\n## Questions\n1. Which text?\n")
@@ -3147,6 +3189,7 @@ def check_merge_by_paths():
             check_settle_before_merge(job_changing, git_in, merged)
             check_merge_approved_by_person(job_changing, git_in, merged, base)
             check_merge_on_github(job_changing)
+            check_conflicts(job_changing, git_in, merged, base)
 
             job = job_changing("server/src/main.rs")
             cmd_feedback(job, "Rename it.")
@@ -3487,6 +3530,53 @@ def check_merge_approved_by_person(job_changing, git_in, merged, base):
         assert calls == [("reply", "PRRT_a"), ("resolve", "PRRT_a")], calls
     finally:
         gh, gh_json, pr_checks = previous
+
+
+def check_conflicts(job_changing, git_in, merged, base):
+    global gh_json
+    previous, name = gh_json, "server/src/main.rs"
+    gh_json = lambda *args: [] if args[:2] == ("pr", "list") else {"isDraft": False}
+
+    def conflicting_job(stage, **fields):
+        job = {**job_changing(name, stage=stage), "pr": None if stage == "publish" else 7, **fields}
+        head = git_in("rev-parse", "HEAD")
+        (round_dir(job) / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {head}\n")
+        (job_dir(job["id"]) / "build.md").write_text("# Build: Demo\n")
+        git_in("checkout", "-q", "--detach", base)
+        path = Path(job["worktree"]) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("other")
+        git_in("add", name)
+        git_in("commit", "-q", "--no-verify", "-m", "Change main.rs on the base")
+        git_in("push", "-q", "-f", "origin", f"HEAD:refs/heads/{BASE}")
+        git_in("checkout", "-q", "factory/001-demo")
+        save(job)
+        return job
+
+    try:
+        for stage, step in (("publish", cmd_publish), ("approve", cmd_merge)):
+            job = conflicting_job(stage)
+            head = git_in("rev-parse", "HEAD")
+            step(job)
+            saved = load(job["id"])
+            assert (saved["stage"], saved["round"], saved["feedback"], saved["text_round"]) == ("build", 2, None, False), stage
+            assert conflicting_files(round_dir(job, 1)) == [name] and not merged
+            assert not (job_dir(job["id"]) / "decision.md").exists()
+            assert git_in("rev-parse", "HEAD") == head and not git_in("status", "--porcelain")
+            step(conflicting_job(stage, round_limit=1))
+            assert load(job["id"])["stage"] == "needs-human" and not merged
+            assert f"{CONFLICT_WHY} in round 1, the last allowed round" in (job_dir(job["id"]) / "decision.md").read_text()
+            shown = json.loads((JOBS / OVERVIEW).read_text())["open"][0]
+            assert shown["waits"]["conflict"] and shown["waits"]["paths"] == shown["rounds"][0]["conflict"] == [name]
+        for stage in ("publish", "merging"):
+            try:
+                advance(job_changing(name, stage=stage), "build")
+                raise AssertionError(f"{stage} → build passed without a conflict")
+            except Refused as e:
+                assert "only a conflict" in str(e)
+        git_in("push", "-q", "-f", "origin", f"{base}:refs/heads/{BASE}")
+    finally:
+        gh_json = previous
 
 
 def check_merge_on_github(job_changing):
