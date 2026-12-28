@@ -3,7 +3,7 @@ use std::time::SystemTime;
 use access_application::{MemberId, Person, SignInMail};
 use delivery_application::{
     Frame, MessageRepository, NewMessage, Recipient, Reference, button, escape_html, heading,
-    legal_footer, muted, queue_message_in,
+    legal_footer, muted, queue_message_in, withdraw_messages_in,
 };
 use sqlx::PgConnection;
 use use_case::Failure;
@@ -22,6 +22,14 @@ pub struct SignInMails<S, T> {
 
 fn reference_of(member: MemberId) -> Reference {
     Reference(format!("sign-in/{}", member.0))
+}
+
+pub async fn withdraw_sign_in_mail_in<S: MessageRepository<PgConnection>>(
+    messages: &S,
+    connection: &mut PgConnection,
+    member: MemberId,
+) -> Result<(), Failure> {
+    withdraw_messages_in(messages, connection, &[reference_of(member)]).await
 }
 
 impl<S, T> SignInMail<PgConnection> for SignInMails<S, T>
@@ -46,6 +54,14 @@ where
             tracing::info!(link, "sign-in link for local mode");
         }
         Ok(())
+    }
+
+    async fn withdraw(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<(), Failure> {
+        withdraw_sign_in_mail_in(&self.messages, connection, member).await
     }
 }
 

@@ -490,6 +490,10 @@ impl SignInMail<Connection> for Ports {
         stored.link_ends_in_mails.push(link_ends_at);
         Ok(())
     }
+
+    async fn withdraw(&self, connection: &mut Connection, member: MemberId) -> Result<(), Failure> {
+        connection.write(format!("withdraw sign-in mail of {}", member.0))
+    }
 }
 
 impl Secrets for Ports {

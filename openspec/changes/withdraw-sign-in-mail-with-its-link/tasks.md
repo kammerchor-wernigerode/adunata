@@ -7,10 +7,10 @@
 
 ## 2. Revocation of the role
 
-- [ ] 2.1 Add the withdrawal to the port `SignInMail`, implement it with `withdraw_messages_in` and call it in `revoke_role` after `take_role_in` succeeded. Verify with unit tests in `server/access/application/src/roles.rs` that it is the last step before the commit, that a failure in it commits nothing and that the last organizer keeps the mail.
-- [ ] 2.2 Add integration tests for the revocation. They cover several waiting sign-in mails, a sent and a failed one, other mail to the member, mail to another organizer and the role that returns. Verify that the test with waiting mails fails without 2.1.
-- [ ] 2.3 Add integration tests for a revocation during a delivery that succeeds, during one that fails and during the delivery of an invitation, for which the revocation does not wait. Follow `progress_after_a_resend_during_a_delivery` in `server/src/invitations.rs`. Verify that they pass.
-- [ ] 2.4 Update "Mail delivery" in `docs/arc42/08-cross-cutting-concepts.md` and the sentence on the aggregates of Access in `docs/arc42/05-building-block-view.md` as design.md says. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 2.1 Add the withdrawal to the port `SignInMail`, implement it with `withdraw_messages_in` and call it in `revoke_role` after `take_role_in` succeeded. Verify with unit tests in `server/access/application/src/roles.rs` that it is the last step before the commit, that a failure in it commits nothing and that the last organizer keeps the mail.
+- [x] 2.2 Add integration tests for the revocation. They cover several waiting sign-in mails, a sent and a failed one, other mail to the member, mail to another organizer and the role that returns. Verify that the test with waiting mails fails without 2.1.
+- [x] 2.3 Add integration tests for a revocation during a delivery that succeeds, during one that fails and during the delivery of an invitation, for which the revocation does not wait. Follow `progress_after_a_resend_during_a_delivery` in `server/src/invitations.rs`. Verify that they pass.
+- [x] 2.4 Update "Mail delivery" in `docs/arc42/08-cross-cutting-concepts.md` and the sentence on the aggregates of Access in `docs/arc42/05-building-block-view.md` as design.md says. Verify that `python3 dev/markdown_links.py` prints nothing.
 
 ## 3. Deactivation and new address
 

@@ -1,4 +1,4 @@
-mod integration {
+pub mod integration {
     use axum::body::Body;
     use axum::http::{Request, StatusCode, header};
     use serde_json::{Value, json};
@@ -10,18 +10,18 @@ mod integration {
     use crate::invitations::testing::gathering;
     use crate::project_links::testing::{Answer, Instance, instance, no, yes};
 
-    const DELIVERED: &str = "UPDATE delivery.messages SET sent_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE sent_at IS NULL AND failed_at IS NULL";
-    const NEW_ADDRESS: &str = "new@example.org";
+    pub const DELIVERED: &str = "UPDATE delivery.messages SET sent_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE sent_at IS NULL AND failed_at IS NULL";
+    pub const NEW_ADDRESS: &str = "new@example.org";
 
     #[derive(Debug, sqlx::FromRow)]
-    struct Waiting {
-        recipient: String,
-        subject: String,
+    pub struct Waiting {
+        pub recipient: String,
+        pub subject: String,
         text_body: String,
     }
 
     impl Waiting {
-        fn secret(&self, page: &str) -> String {
+        pub fn secret(&self, page: &str) -> String {
             let marker = format!("/{page}#");
             let start = self.text_body.find(&marker).unwrap() + marker.len();
             self.text_body[start..start + 64].to_owned()
@@ -29,14 +29,14 @@ mod integration {
     }
 
     impl Instance {
-        async fn waiting(&self) -> Vec<Waiting> {
+        pub async fn waiting(&self) -> Vec<Waiting> {
             sqlx::query_as("SELECT recipient, subject, text_body FROM delivery.messages WHERE sent_at IS NULL AND failed_at IS NULL ORDER BY id")
                 .fetch_all(&self.pool)
                 .await
                 .unwrap()
         }
 
-        async fn deliver(&self) {
+        pub async fn deliver(&self) {
             sqlx::query(DELIVERED).execute(&self.pool).await.unwrap();
         }
 
@@ -46,7 +46,7 @@ mod integration {
             waiting.remove(0)
         }
 
-        async fn queue_invitation(&self, gathering: i64, member: i64) -> String {
+        pub async fn queue_invitation(&self, gathering: i64, member: i64) -> String {
             let path = format!("/api/gatherings/{gathering}/invitations");
             let invited = self
                 .as_organizer("POST", &path, &json!({ "memberIds": [member] }))
@@ -55,7 +55,7 @@ mod integration {
             self.only_waiting_mail().await.secret("invitation")
         }
 
-        async fn mailed_invitation(&self, gathering: i64, member: i64) -> String {
+        pub async fn mailed_invitation(&self, gathering: i64, member: i64) -> String {
             let secret = self.queue_invitation(gathering, member).await;
             self.deliver().await;
             secret
@@ -88,7 +88,7 @@ mod integration {
             self.only_waiting_mail().await.secret("sign-in")
         }
 
-        async fn signs_in(&self, secret: &str) -> bool {
+        pub async fn signs_in(&self, secret: &str) -> bool {
             self.with_secret("POST", "/api/sessions", secret, &Value::Null)
                 .await
                 .status
@@ -111,7 +111,7 @@ mod integration {
             members.find(|known| known["id"] == member).unwrap().clone()
         }
 
-        async fn change(&self, member: i64, changes: Value) -> Answer {
+        pub async fn change(&self, member: i64, changes: Value) -> Answer {
             let mut form = self.stored(member).await;
             for (field, value) in changes.as_object().unwrap() {
                 form[field] = value.clone();
@@ -148,7 +148,7 @@ mod integration {
             assert_eq!(changed.status, StatusCode::OK, "{}", changed.text);
         }
 
-        async fn weekend(&self) -> i64 {
+        pub async fn weekend(&self) -> i64 {
             gathering(&self.pool, "Rehearsal weekend", 10, 12).await
         }
 
@@ -163,7 +163,7 @@ mod integration {
             .unwrap();
         }
 
-        async fn cancel(&self, gathering: i64) {
+        pub async fn cancel(&self, gathering: i64) {
             let path = format!("/api/gatherings/{gathering}/cancellation");
             let cancelled = self.as_organizer("POST", &path, &Value::Null).await;
             assert!(cancelled.status.is_success(), "{}", cancelled.text);
@@ -185,7 +185,7 @@ mod integration {
             assert!(revoked.status.is_success(), "{}", revoked.text);
         }
 
-        async fn delivery(&self) -> Transaction<'static, Postgres> {
+        pub async fn delivery(&self) -> Transaction<'static, Postgres> {
             let mut delivery = self.pool.begin().await.unwrap();
             sqlx::query("SELECT id FROM delivery.messages FOR UPDATE")
                 .execute(&mut *delivery)
