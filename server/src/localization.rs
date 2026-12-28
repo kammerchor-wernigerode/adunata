@@ -108,10 +108,15 @@ impl Localizer {
         self.message(locale, id, &args)
     }
 
-    /// The place line of a gathering in mail: its joined places, then month and year of its first day, such as Köln und Düsseldorf, März 2027.
+    /// The place line of a gathering in mail: its joined places or the text that the place follows, then month and year of its first day, such as Köln und Düsseldorf, März 2027.
     pub fn place(&self, locale: &str, places: &[String], first_day: Date) -> String {
+        let location = if places.is_empty() {
+            self.message(locale, "place-to-follow", &FluentArgs::new())
+        } else {
+            joined_places(locale, places)
+        };
         let mut args = FluentArgs::new();
-        args.set("location", joined_places(locale, places));
+        args.set("location", location);
         args.set("month", self.month(locale, first_day));
         args.set("year", first_day.year());
         self.message(locale, "mail-place", &args)
@@ -328,6 +333,11 @@ mod tests {
         assert_eq!(
             localizer.place("en", &["Drübeck Abbey".to_owned()], day),
             "Drübeck Abbey, March 2027"
+        );
+        assert_eq!(localizer.place("de", &[], day), "Ort folgt, März 2027");
+        assert_eq!(
+            localizer.place("en", &[], day),
+            "Place to follow, March 2027"
         );
         assert_eq!(localizer.short_weekday("de", day), "Fr");
         assert_eq!(localizer.short_weekday("en", day), "Fri");

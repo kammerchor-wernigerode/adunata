@@ -38,7 +38,8 @@ function GatheringPage() {
     <>
       <div className="flex min-w-0 flex-col gap-3">
         <p className="font-heading font-medium text-muted-foreground italic">
-          {joinPlaces(places, locale)}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
+          {places.length > 0 && `${joinPlaces(places, locale)}, `}
+          {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
         </p>
         <PageTitle
           title={title}

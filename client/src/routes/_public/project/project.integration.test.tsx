@@ -249,6 +249,11 @@ describe('card of a gathering', () => {
     expect(deutsch('project-link-question', { title: 'Probe' })).toBe('Kommst du zu Probe?')
   })
 
+  it('says that the place of a gathering without one follows', async () => {
+    openLink(() => HttpResponse.json({ ...asked, gatherings: [gathering(1, { places: [] })] }))
+    expect(within(await card('Probe 1')).getByText('Place to follow, March 2027')).toBeTruthy()
+  })
+
   it('reveals the whole form for Yes and only the comment for No without moving the focus', async () => {
     openLink(() => HttpResponse.json(asked))
     const first = await card('Probe 1')

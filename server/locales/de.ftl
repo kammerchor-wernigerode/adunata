@@ -7,6 +7,7 @@ full-date-same-month = { $startWeekday }, { $startDay }. bis { $endWeekday }, { 
 full-date-same-year = { $startWeekday }, { $startDay }. { $startMonth } bis { $endWeekday }, { $endDay }. { $endMonth } { $year }
 full-date-across-years = { $startWeekday }, { $startDay }. { $startMonth } { $startYear } bis { $endWeekday }, { $endDay }. { $endMonth } { $endYear }
 mail-place = { $location }, { $month } { $year }
+place-to-follow = Ort folgt
 
 weekday-1 = Montag
 weekday-2 = Dienstag
@@ -197,6 +198,7 @@ reminder-mail-reply-link-contact = Antworte über den Link.
 cancellation-mail-subject = Abgesagt: { $title }, { $span }
 cancellation-mail-preheader = Das Treffen findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-body = { $title } in { $location }, { $span }, findet nicht statt. Du musst nichts weiter tun.
+cancellation-mail-body-without-place = { $title }, { $span }, findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-calendar = Die angehängte Datei markiert den Eintrag in deinem Kalender als abgesagt.
 
 project-mail-subject = { $count ->

@@ -110,6 +110,14 @@ describe('gathering list', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it('leaves the line of the places out of a row without a place', async () => {
+    signedIn()
+    server.use(listing([{ ...march, places: [], projects: [{ id: 1, name: 'Passion' }] }], []))
+    renderApp('/gatherings')
+    const row = (await screen.findByRole('link', { name: 'Rehearsal weekend in March' })).closest('li')!
+    expect([...row.querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Part of Passion', 'Nobody invited yet.'])
+  })
+
   it('offers to create a project and then a gathering in the page header', async () => {
     signedIn()
     server.use(listing([march], []))

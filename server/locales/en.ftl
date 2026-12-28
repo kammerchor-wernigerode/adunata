@@ -7,6 +7,7 @@ full-date-same-month = { $startWeekday }, { $month } { $startDay } to { $endWeek
 full-date-same-year = { $startWeekday }, { $startMonth } { $startDay } to { $endWeekday }, { $endMonth } { $endDay }, { $year }
 full-date-across-years = { $startWeekday }, { $startMonth } { $startDay }, { $startYear } to { $endWeekday }, { $endMonth } { $endDay }, { $endYear }
 mail-place = { $location }, { $month } { $year }
+place-to-follow = Place to follow
 
 weekday-1 = Monday
 weekday-2 = Tuesday
@@ -121,6 +122,7 @@ reminder-mail-reply-link-contact = Answer through the link.
 cancellation-mail-subject = Cancelled: { $title }, { $span }
 cancellation-mail-preheader = The gathering does not take place. There is nothing more for you to do.
 cancellation-mail-body = { $title } in { $location }, { $span }, does not take place. There is nothing more for you to do.
+cancellation-mail-body-without-place = { $title }, { $span }, does not take place. There is nothing more for you to do.
 cancellation-mail-calendar = The attached file marks the entry in your calendar as cancelled.
 
 project-mail-subject = { $count ->

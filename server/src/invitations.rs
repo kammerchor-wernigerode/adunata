@@ -1033,6 +1033,51 @@ mod tests {
     }
 
     #[test]
+    fn mails_say_that_the_place_follows() {
+        let (mut member, mut gathering) = sample();
+        gathering.title = "Probenwochenende".to_owned();
+        gathering.places = vec![];
+        for (language, place, sentence) in [
+            (
+                "en",
+                "Place to follow, March 2027",
+                "Probenwochenende, March 12–14, 2027, does not take place. There is nothing more for you to do.",
+            ),
+            (
+                "de",
+                "Ort folgt, März 2027",
+                "Probenwochenende, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.",
+            ),
+        ] {
+            member.language = language.to_owned();
+            let mails = mails_about(&member, &gathering);
+            for (mail, _) in &mails {
+                assert!(
+                    mail.text.starts_with(&format!("{place}\n")),
+                    "{}",
+                    mail.text
+                );
+                assert!(
+                    mail.html.contains(&format!(">{place}</p>")),
+                    "{}",
+                    mail.html
+                );
+            }
+            let [_, _, (cancellation, _)] = mails;
+            assert!(
+                cancellation.text.contains(&format!("\n{sentence}\n")),
+                "{}",
+                cancellation.text
+            );
+            assert!(
+                cancellation.html.contains(&format!(">{sentence}</p>")),
+                "{}",
+                cancellation.html
+            );
+        }
+    }
+
+    #[test]
     fn without_a_description() {
         let (member, mut gathering) = sample();
         gathering.description = None;

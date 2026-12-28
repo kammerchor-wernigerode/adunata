@@ -189,6 +189,32 @@ mod tests {
     }
 
     #[test]
+    fn entry_of_a_gathering_without_a_place() {
+        let mut gatherings = oratorio();
+        gatherings[0].places = vec![];
+        for (language, place) in [
+            ("en", "Place to follow, March 2027"),
+            ("de", "Ort folgt, März 2027"),
+        ] {
+            for kind in [MailKind::First, MailKind::Reminder] {
+                let settings = api::testing::settings();
+                let mail = project_mail(&mehmet(language), &gatherings, &settings, kind);
+                assert!(
+                    mail.text
+                        .contains(&format!("\n{place}\nProbenwochenende Frühjahr\n")),
+                    "{}",
+                    mail.text
+                );
+                assert!(
+                    mail.html.contains(&format!(">{place}</p>")),
+                    "{}",
+                    mail.html
+                );
+            }
+        }
+    }
+
+    #[test]
     fn german_texts() {
         let mail = mail_of("de", &oratorio());
         for expected in [
