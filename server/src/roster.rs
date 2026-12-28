@@ -82,6 +82,7 @@ impl LinksToOldAddress<PgConnection> for Receivers {
 
 #[cfg(test)]
 mod integration {
+    use std::pin::pin;
     use std::time::Duration;
 
     use roster_adapters::Tables;
@@ -191,15 +192,6 @@ mod integration {
         let held: Vec<i64> = held.unwrap().iter().map(|member| member.id.0).collect();
         assert_eq!(held, ids);
 
-        let change = tokio::spawn({
-            let pool = pool.clone();
-            let id = MemberId(ids[0]);
-            async move {
-                let mut change = pool.begin().await.unwrap();
-                Tables.load_for_change(&mut change, id).await.unwrap();
-            }
-        });
-        until_requests_wait(&pool, 1).await;
         let mut second = pool.begin().await.unwrap();
         let held = hold_members_in(&Tables, &mut *second, &named);
         let held = tokio::time::timeout(Duration::from_secs(5), held)
@@ -207,9 +199,15 @@ mod integration {
             .expect("a second holder must not wait");
         assert_eq!(held.unwrap().len(), 2);
         holder.rollback().await.unwrap();
-        assert!(!change.is_finished(), "the change must wait for both");
+
+        let mut change = pool.begin().await.unwrap();
+        let mut loaded = pin!(Tables.load_for_change(&mut change, MemberId(ids[0])));
+        tokio::select! {
+            _ = &mut loaded => panic!("the change must wait for the holder that is left"),
+            () = until_requests_wait(&pool, 1) => {}
+        }
         second.rollback().await.unwrap();
-        change.await.unwrap();
+        assert!(loaded.await.unwrap().is_some());
     }
 
     #[tokio::test]
