@@ -113,7 +113,7 @@ A page of the organizer area reads the time zone of the instance from the entry 
 
 The server writes mails and the client writes pages, and both must write the same characters for the same gathering. The three forms of `user-interface` are therefore patterns in the catalogs `server/locales/*.ftl`, filled with the weekdays and months that the catalogs already hold. The client does not use `Intl.DateTimeFormat.formatRange` for these texts, because its characters depend on the browser. Both sides read the day and the time from the local part of the RFC 3339 string. One file of examples, `server/locales/time-examples.json`, holds gatherings and their expected texts in both languages. The test of the server compiles it in and the test of the client imports it, so both stay unit tests without I/O.
 
-The city of a time zone is the last part of its name with underscores as spaces. The German catalog holds the names of about 20 cities whose German name differs, such as Prag, Wien, Rom and Warschau. Both catalogs hold a name for the few zones whose last part misleads, such as `America/North_Dakota/Center`. Server and client look up the catalog first and fall back to the name of the zone.
+The city of a time zone is the last part of its name with underscores as spaces. The German catalog holds the names of cities whose German name differs, such as Prag, Wien, Rom and Warschau. Both catalogs hold a name for the few zones whose last part misleads, such as `America/North_Dakota/Center`. Server and client look up the catalog first and fall back to the name of the zone.
 
 Alternative: name a zone by its abbreviation or its offset. Abbreviations differ between languages, and an offset can change during a gathering.
 

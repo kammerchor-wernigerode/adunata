@@ -69,8 +69,16 @@ time-zone-city-Asia-Saigon = Ho Chi Minh
 time-zone-city-Atlantic-Azores = Azores
 time-zone-city-Atlantic-Canary = Canary Islands
 time-zone-city-Atlantic-Faeroe = Faroe
+time-zone-city-Europe-Busingen = Büsingen
 time-zone-city-Europe-Kiev = Kyiv
+time-zone-city-Europe-Tirane = Tirana
+time-zone-city-Indian-Christmas = Christmas Island
+time-zone-city-Indian-Cocos = Cocos Islands
+time-zone-city-Indian-Comoro = Comoros
+time-zone-city-Pacific-Chatham = Chatham Islands
+time-zone-city-Pacific-Easter = Easter Island
 time-zone-city-Pacific-Enderbury = Kanton
+time-zone-city-Pacific-Norfolk = Norfolk Island
 time-zone-city-Pacific-Ponape = Pohnpei
 time-zone-city-Pacific-Truk = Chuuk
 
