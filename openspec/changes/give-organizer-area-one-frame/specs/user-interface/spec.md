@@ -127,10 +127,12 @@ A page of the organizer area SHALL get the frame of the organizer area only with
 #### Scenario: Session does not load
 - **WHEN** someone opens `/members` for the first time while the server does not answer
 - **THEN** the error page stands in the narrow frame in the middle
+- **AND** it keeps that frame when a later request for the session succeeds while the error page still shows
 
 #### Scenario: Later check of the session fails
-- **WHEN** a signed-in organizer changes to another page of the organizer area and the request that checks the session again fails
+- **WHEN** a signed-in organizer changes to another page of the organizer area and the request that checks the session again gets no answer or an answer that reports an error of the server
 - **THEN** the error page stands in the frame of the organizer area, and its header still shows navigation and account
+- **AND** both stay when "Try again" fails too
 
 #### Scenario: Unknown address without an answer
 - **WHEN** someone opens an address that no page has and every request for the session fails
