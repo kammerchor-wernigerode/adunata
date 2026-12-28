@@ -7,10 +7,10 @@ function Sidebar({ className, children, ...props }: React.ComponentProps<"header
     <div>
       <header
         data-slot="sidebar"
-        className={cn("fixed top-0 h-dvh w-sidebar overflow-y-auto border-r border-border", className)}
+        className={cn("fixed top-0 h-dvh w-sidebar scroll-pb-(--safe-bottom) overflow-y-auto border-r border-border", className)}
         {...props}
       >
-        <div className="flex min-h-full flex-col py-4">{children}</div>
+        <div className="flex min-h-full flex-col pt-4 pb-[max(1rem,var(--safe-bottom))]">{children}</div>
       </header>
     </div>
   )
