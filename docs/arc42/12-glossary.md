@@ -48,8 +48,10 @@
 |Mail confinement|Delivery|The state in which Adunata sends every mail to one redirect address instead of its recipient. Two settings turn it on, and only `adunata serve --dev` accepts them.|
 |Day strip|client|The row of cells that shows the days of a gathering, one cell per day or, for a long gathering, its first day, its number of days and its last day.|
 |Presence bar|client|The line divided into the days of a gathering on which a member's period of presence shows, filled when firm and hatched when tentative.|
-|Reading width|client|The width of pages that people read or fill in, such as the response page and the forms.|
-|Listing width|client|The width of pages with a list, such as the overview of a gathering and the list of members.|
+|Wide frame|client|The frame of the organizer area, which gives header, content and footer one width with room for the columns of a list.|
+|Narrow frame|client|The frame of every page outside the organizer area and of every page without a session, such as the response page and the sign-in page.|
+|Narrow column|client|The column at the left edge of the wide frame that holds the forms and other pages without a list. It is as wide as the reading width.|
+|Reading width|client|The largest width of running text and messages, which keeps lines readable.|
 |Roster|architecture|The bounded context that knows who belongs to the ensemble. It owns members and sections. See [Roster](05-building-block-view.md#roster).|
 |Planning|architecture|The bounded context that knows what takes place when. It owns gatherings and projects as collections of gatherings. See [Planning](05-building-block-view.md#planning).|
 |Participation|architecture|The bounded context that knows who comes when and how. It owns invitations, responses, line-ups and personal links, and it is the core domain of Adunata. See [Participation](05-building-block-view.md#participation).|

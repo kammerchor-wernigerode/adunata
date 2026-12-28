@@ -19,6 +19,7 @@ import { activeMembers, gatheringOptions } from '@/participation/invite/choice'
 import { emptyChoice, useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 import { LoadFailed } from '@/components/LoadFailed'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -31,7 +32,6 @@ import { recordSent, subscribeSent, wasSent } from '@/participation/invite/sentI
 type InviteSearch = { step?: 'check' }
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')({
-  staticData: { width: 'reading' },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { projectId } }) => {
     await loadProject(queryClient, projectId)
@@ -213,51 +213,53 @@ function InvitePage() {
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && upcoming && (
-          <p className="text-muted-foreground">{translate('project-invite-subtitle', { name: data.name, count: upcoming.length })}</p>
+          <p className="max-w-reading wrap-anywhere text-muted-foreground">{translate('project-invite-subtitle', { name: data.name, count: upcoming.length })}</p>
         )}
       </div>
-      {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
-      {ready && !leaving && shown === 'choice' && (
-        <ChoiceStep
-          cancel={
-            <Link to="/projects/$projectId" params={{ projectId }}>
-              {translate('member-cancel')}
-            </Link>
-          }
-          active={active}
-          labels={labels}
-          reinvitable={askedIds}
-          skipped={skipped}
-          sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
-          projects={projectList.filter((other) => other.activeLineUpCount > 0 && other.id !== id)}
-          options={gatheringOptions(gatheringList)}
-          historyPosition={position}
-          choice={choice}
-          onChange={change}
-          onContinue={toCheck}
-        />
-      )}
-      {ready && shown === 'check' && (
-        <CheckStep
-          count={checkCount(data.name, upcoming.length)}
-          details={
-            <ul className="divide-y divide-border border-y border-border">
-              {upcoming.map(({ gathering }) => (
-                <li key={gathering.id} className="py-2 wrap-anywhere">
-                  {gathering.title}
-                  <span className="block text-sm text-muted-foreground">{formatSpan(gathering.firstDay, gathering.lastDay, locale)}</span>
-                </li>
-              ))}
-            </ul>
-          }
-          chosen={chosen}
-          sections={sectionList}
-          pending={pending || leaving}
-          failed={failedWith(choice.ticked)}
-          onSend={(pressedId) => void send(pressedId)}
-          onBack={back}
-        />
-      )}
+      <NarrowColumn>
+        {loadFailed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
+        {ready && !leaving && shown === 'choice' && (
+          <ChoiceStep
+            cancel={
+              <Link to="/projects/$projectId" params={{ projectId }}>
+                {translate('member-cancel')}
+              </Link>
+            }
+            active={active}
+            labels={labels}
+            reinvitable={askedIds}
+            skipped={skipped}
+            sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
+            projects={projectList.filter((other) => other.activeLineUpCount > 0 && other.id !== id)}
+            options={gatheringOptions(gatheringList)}
+            historyPosition={position}
+            choice={choice}
+            onChange={change}
+            onContinue={toCheck}
+          />
+        )}
+        {ready && shown === 'check' && (
+          <CheckStep
+            count={checkCount(data.name, upcoming.length)}
+            details={
+              <ul className="divide-y divide-border border-y border-border">
+                {upcoming.map(({ gathering }) => (
+                  <li key={gathering.id} className="py-2 wrap-anywhere">
+                    {gathering.title}
+                    <span className="block text-sm text-muted-foreground">{formatSpan(gathering.firstDay, gathering.lastDay, locale)}</span>
+                  </li>
+                ))}
+              </ul>
+            }
+            chosen={chosen}
+            sections={sectionList}
+            pending={pending || leaving}
+            failed={failedWith(choice.ticked)}
+            onSend={(pressedId) => void send(pressedId)}
+            onBack={back}
+          />
+        )}
+      </NarrowColumn>
     </>
   )
 }

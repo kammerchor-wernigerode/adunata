@@ -1,5 +1,6 @@
 import { useId, type ComponentProps } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
+import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { SettingsForm } from './SettingsForm'
@@ -12,12 +13,14 @@ export function SettingsFormPage({ table, children }: Pick<ComponentProps<typeof
   return (
     <>
       <PageTitle id={titleId} title={translate('settings-edit-table', { table: translate(table.title) })} />
-      {failed && <LoadFailed retry={refetch} focusAfterwards={titleId} />}
-      {loaded && (
-        <SettingsForm table={table} settings={loaded.settings}>
-          {children}
-        </SettingsForm>
-      )}
+      <NarrowColumn>
+        {failed && <LoadFailed retry={refetch} focusAfterwards={titleId} />}
+        {loaded && (
+          <SettingsForm table={table} settings={loaded.settings}>
+            {children}
+          </SettingsForm>
+        )}
+      </NarrowColumn>
     </>
   )
 }

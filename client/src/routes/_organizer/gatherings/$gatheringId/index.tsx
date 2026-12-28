@@ -61,7 +61,7 @@ function GatheringPage() {
             })}
           </p>
         )}
-        {description && <p className="max-w-reading whitespace-pre-line">{description}</p>}
+        {description && <p className="max-w-reading wrap-anywhere whitespace-pre-line">{description}</p>}
       </div>
       <Overview gathering={data} />
       <InvitationActions key={`invitations-${data.id}`} gathering={data} />

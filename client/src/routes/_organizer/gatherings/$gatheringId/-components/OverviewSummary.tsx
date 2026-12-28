@@ -80,7 +80,7 @@ export function OverviewSummary({ gathering, overview, notice, focusNotice, onRe
         </div>
       </div>
       <div className="flex flex-col justify-center gap-1 border-t border-border pt-4 @columns/page:border-t-0 @columns/page:border-l @columns/page:pt-0 @columns/page:pl-8">
-        <p>
+        <p className="max-w-reading">
           <strong>{translate('overview-beds-label')}</strong> {bedSentence(translate, overview)}
           {balance !== 0 && ' '}
           {balance < 0 && (
@@ -90,10 +90,10 @@ export function OverviewSummary({ gathering, overview, notice, focusNotice, onRe
           )}
           {balance > 0 && totals.bedsNeeded > 0 && translate('overview-beds-spare', { count: balance })}
         </p>
-        <p>
+        <p className="max-w-reading">
           <strong>{translate('overview-cars-label')}</strong> {translate('overview-cars-sentence', { cars: totals.cars, seats: totals.freeSeats })}
         </p>
-        {totals.rides > 0 && <p>{translate('overview-rides-sentence', { count: totals.rides })}</p>}
+        {totals.rides > 0 && <p className="max-w-reading">{translate('overview-rides-sentence', { count: totals.rides })}</p>}
       </div>
     </Section>
   )

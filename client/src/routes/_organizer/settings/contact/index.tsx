@@ -7,7 +7,6 @@ import { TextSetting } from '../-components/TextSetting'
 
 export const Route = createFileRoute('/_organizer/settings/contact/')({
   loader: settingsLoader,
-  staticData: { width: 'reading' },
   component: ContactFormPage,
 })
 

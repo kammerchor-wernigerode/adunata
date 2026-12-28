@@ -18,7 +18,7 @@ export function PastYears({ gatherings, heading, storageKey }: PastYearsProps) {
   const { isOpen, choose } = useYearChoices(storageKey)
 
   return (
-    <div className="flex flex-col gap-4 @max-columns/page:gap-2">
+    <div className="flex flex-col gap-4 edge-to-edge:gap-2">
       {groupByYear(gatherings, (listed) => listed.gathering.firstDay.slice(0, 4)).map(({ year, items }, index) => (
         <YearBox
           key={year}

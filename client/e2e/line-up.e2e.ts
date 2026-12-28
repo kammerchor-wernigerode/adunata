@@ -369,9 +369,10 @@ test('bar at the bottom of a section lines up with its section at 390 px, 600 px
   }
 })
 
-/** The widths of the grid of the summary of the overview, of its columns and of the gap between them, in px, at a width of the viewport. */
+/** The widths of the grid of the summary of the overview, of its columns and of the gap between them, in px, at a width of the page beside the room of the scroll bar. */
 async function summaryColumns(page: Page, width: number) {
-  await view(page, width, '')
+  const scrollBar = await page.evaluate(() => window.innerWidth - document.body.getBoundingClientRect().width)
+  await view(page, width + scrollBar, '')
   return page.getByRole('region', { name: 'Responses' }).evaluate((summary) => {
     const style = getComputedStyle(summary)
     const grid = summary.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)

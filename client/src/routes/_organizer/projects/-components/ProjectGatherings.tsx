@@ -37,7 +37,7 @@ export function ProjectGatherings({ projectId }: { projectId: number }) {
         </Button>
       </div>
       {failed && <LoadFailed retry={query.refetch} focusAfterwards={headingId} />}
-      {empty && <p className="text-muted-foreground">{translate('project-gatherings-none')}</p>}
+      {empty && <p className="max-w-reading text-muted-foreground">{translate('project-gatherings-none')}</p>}
       {open.length > 0 && (
         <>
           <h3 className="font-sans font-semibold">{translate('gatherings-upcoming')}</h3>

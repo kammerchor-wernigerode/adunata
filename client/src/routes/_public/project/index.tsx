@@ -14,7 +14,7 @@ import { dataOf } from '@/lib/dataOf'
 import { PastGatherings } from './-components/PastGatherings'
 import { ProjectCard } from './-components/ProjectCard'
 
-export const Route = createFileRoute('/project/')({ staticData: { width: 'reading' }, component: ProjectLinkPage })
+export const Route = createFileRoute('/_public/project/')({ component: ProjectLinkPage })
 
 /** The page a member reaches through the link to a project. Each gathering that has not ended is a card that saves on its own. Past gatherings sit folded below. A reload that fails after the first load keeps the cards with their drafts and says so in the live region. */
 function ProjectLinkPage() {
