@@ -18,9 +18,9 @@ Every scenario of the delta spec is an acceptance criterion. Tests go where the 
 
 ## 3. Page of a member
 
-- [ ] 3.1 Read the briefs that the local instructions name for forms, if they exist. Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the spec quotes them.
-- [ ] 3.2 Add the section with the link between the form and "Delete member", next to `DeleteMember.tsx`, and show it only for an existing member. Verify in `members.integration.test.tsx` the address of the link, its description, both languages, the missing section on the page of a new member and axe.
-- [ ] 3.3 Extend `client/e2e/member-form.e2e.ts` with the download of `member-<id>.json` and the section at 390 px with text at 200 % in German.
+- [x] 3.1 Read the briefs that the local instructions name for forms, if they exist. Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the spec quotes them.
+- [x] 3.2 Add the section with the link between the form and "Delete member", next to `DeleteMember.tsx`, and show it only for an existing member. Verify in `members.integration.test.tsx` the address of the link, its description, both languages, the missing section on the page of a new member and axe.
+- [x] 3.3 Extend `client/e2e/member-form.e2e.ts` with the download of `member-<id>.json` and the section at 390 px with text at 200 % in German.
 
 ## 4. Documentation
 
