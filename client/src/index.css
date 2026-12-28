@@ -19,7 +19,7 @@
 }
 
 @custom-variant two-cards {
-  @container window (width >= theme(--container-two-cards)) {
+  @container room (width >= theme(--container-two-cards)) {
     &:has([data-group='right'] > :is(section, fieldset)) {
       @slot;
     }
@@ -27,7 +27,7 @@
 }
 
 @custom-variant two-lists {
-  @container window (width >= theme(--container-two-lists)) {
+  @container room (width >= theme(--container-frame-of-lists)) {
     &:has([data-group='right'][data-pair='lists'] > :is(section, fieldset)) {
       @slot;
     }
@@ -41,10 +41,9 @@
 }
 
 @theme {
-    --container-two-cards: 74rem;
+    --container-two-cards: 58rem;
     --container-second-card-min: 20rem;
     --container-second-card: 26rem;
-    --container-two-lists: 108rem;
     --container-second-list: 30rem;
     --container-frame-of-lists: 78rem;
     --container-reading: 34rem;

@@ -12,8 +12,8 @@ export function OrganizerFrame({ children }: { children: (wide: boolean) => Reac
   const signOut = useSignOut()
   const wide = width >= wideFormFrom
   return (
-    <div ref={measure} className="@container/window">
-      <div className={cn('mx-auto min-h-dvh max-w-block', wide ? 'grid grid-cols-[var(--container-sidebar)_minmax(0,1fr)]' : 'flex flex-col')}>
+    <div ref={measure}>
+      <div className={cn('min-h-dvh', wide ? 'grid grid-cols-[var(--container-sidebar)_minmax(0,1fr)] pl-[max(0px,calc((100%-var(--container-block))/2))]' : 'flex flex-col')}>
         {wide ? (
           <OrganizerSidebar signOut={signOut} awayFromEdge={width > blockWidth} />
         ) : (
@@ -22,7 +22,7 @@ export function OrganizerFrame({ children }: { children: (wide: boolean) => Reac
             <EnsembleName className="max-w-full flex-[1_1_8rem]" />
           </header>
         )}
-        {children(wide)}
+        <div className="@container/room flex min-w-0 flex-1 flex-col">{children(wide)}</div>
       </div>
     </div>
   )

@@ -145,6 +145,22 @@ test('sidebar stays in view on a long page and ignores the shortcut of the brows
   expect(await boxOf(sidebarOf(page))).toEqual(before)
 })
 
+test('sidebar stays in view in a browser that holds fixed elements inside a query container', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await open(page, '/members')
+  const contained = await page.evaluate(() => {
+    const containers = [...document.querySelectorAll<HTMLElement>('body *')].filter((element) => getComputedStyle(element).containerType !== 'normal')
+    for (const container of containers) container.style.contain = 'layout'
+    return containers.length
+  })
+  expect(contained).toBeGreaterThan(0)
+  const before = await boxOf(sidebarOf(page))
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  expect(await boxOf(sidebarOf(page))).toEqual(before)
+})
+
 test('every entry of the sidebar comes into view with the focus in a low window', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 1280, height: 250 })

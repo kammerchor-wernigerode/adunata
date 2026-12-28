@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 export function PageBody({ kind, besideSidebar = false, children }: { kind: FrameKind; besideSidebar?: boolean; children: ReactNode }) {
   const width = frameWidths[kind]
   return (
-    <div className="flex min-w-0 flex-1 flex-col two-lists:w-frame-of-lists two-lists:[--container-frame:var(--container-frame-of-lists)]">
+    <div className={cn('flex min-w-0 flex-1 flex-col two-lists:[--container-frame:var(--container-frame-of-lists)]', besideSidebar && 'max-w-frame')}>
       <div className={cn('@container/page flex-1', besideSidebar && 'pt-4')}>
         {kind === 'organizer' && (
           <div data-slot="breadcrumbs-row" className={cn('mx-auto flex min-h-11 items-center px-4 py-1 @max-reading/page:py-0', width)}>
