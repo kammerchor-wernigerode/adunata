@@ -4,7 +4,7 @@ import { useId, useState, type BaseSyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { addSection, changeSection, getListMembersQueryKey, getListSectionsQueryKey, useListMembers, useListSections } from '@/api/generated/api'
 import { AddSectionBody } from '@/api/generated/api.zod'
-import type { Section as EnsembleSection, FieldError as ServerFieldError, SectionChange } from '@/api/generated/model'
+import type { Section as EnsembleSection, SectionChange } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
@@ -13,29 +13,16 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import type { Translate } from '@/l10n/translate'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
 import { cn } from '@/lib/utils'
 import { DeleteSection } from './DeleteSection'
 import { MembersField, type Ticks } from './MembersField'
 
-function nameErrorMessage(translate: Translate, error: ServerFieldError): string {
-  switch (error.code) {
-    case 'required':
-      return translate('error-field-required')
-    case 'tooLong':
-      return translate('error-field-too-long')
-    case 'taken':
-      return translate('error-section-taken', { conflict: error.conflict ?? '' })
-    case 'invalid':
-      return translate('error-invalid')
-    default:
-      return translate('error-unexpected')
-  }
-}
+const texts = { ...formTexts, 'name.taken': 'error-section-taken', gone: 'error-section-deleted' }
 
 /** The form that adds a section or, given one, renames it, and stores the members ticked in its list "Members" with the name. While the list does not show, a save stores only the name, and the ticks return with the list. */
 export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titleId: string; section?: EnsembleSection; onDeleteQuestionChange?: (open: boolean) => void }) {
@@ -43,14 +30,15 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [refusal, setRefusal] = useState('')
+  const [refusal, setRefusal] = useState<Message>()
   const [ticks, setTicks] = useState<Ticks>({})
   const form = useForm<SectionChange>({
     defaultValues: { name: section?.name ?? '' },
-    resolver: schemaResolver(AddSectionBody, (error) => nameErrorMessage(translate, error)),
+    resolver: schemaResolver(AddSectionBody),
     shouldFocusError: false,
   })
   const { errors, isSubmitting } = form.formState
+  const nameMessage = messageOfError('name', errors.name, texts)
   const focusAfterSave = useFocusAfterSave(isSubmitting)
   const membersQuery = useListMembers()
   const sectionsQuery = useListSections()
@@ -80,34 +68,33 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
   }
 
   function focusName() {
-    setRefusal('')
+    setRefusal(undefined)
     focusAfterSave.focus(`${id}-name`)
   }
 
   async function saveOrRefuse(values: SectionChange) {
-    if (!(await finished(() => save(values)))) refuseUnexpectedly()
+    if (!(await finished(() => save(values)))) refuse(noAnswer)
   }
 
-  function refuseUnexpectedly() {
-    setRefusal(translate('error-unexpected'))
+  function refuse(reason: Message) {
+    setRefusal(reason)
     focusAfterSave.focusPressed()
   }
 
   async function save(values: SectionChange) {
-    setRefusal('')
+    setRefusal(undefined)
     const change = { ...values, memberIds: tickedIds(true), removedMemberIds: tickedIds(false) }
     const result = section ? await changeSection(section.id, change) : await addSection(change)
     if (result.status === 200 || result.status === 201) return done({ saved: result.data.name })
     if (result.status === 422) {
-      const [error] = result.data.errors
-      if (error) {
-        form.setError('name', { type: 'server', message: nameErrorMessage(translate, error) })
-        focusAfterSave.focus(`${id}-name`)
+      const refused = result.data.errors.find((error) => error.field === 'name')
+      if (refused) {
+        form.setError('name', errorOfRefusal(refused))
+        return focusAfterSave.focus(`${id}-name`)
       }
-      return
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
-    return refuseUnexpectedly()
+    return refuse(messageOfAnswer(result, texts))
   }
 
   return (
@@ -128,13 +115,13 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
                       aria-describedby={errors.name ? `${id}-name-error` : undefined}
                       {...form.register('name')}
                     />
-                    <FieldError id={`${id}-name-error`} errors={errors.name ? [{ message: errors.name.message }] : []} />
+                    <FieldError id={`${id}-name-error`} errors={nameMessage ? [{ message: translate(nameMessage.id, nameMessage.args) }] : []} />
                   </Field>
                 </FieldGroup>
               </Section>
               {sections && showsMembers && <MembersField sectionId={section?.id} members={listed} sections={sections} ticks={ticks} onTicksChange={setTicks} />}
             </div>
-            <ActionBar detached alert={refusal && <Alert variant="error">{refusal}</Alert>}>
+            <ActionBar detached alert={refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}>
               <Button id={`${id}-save`} type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={isSubmitting}>
                 {translate('member-save')}
               </Button>

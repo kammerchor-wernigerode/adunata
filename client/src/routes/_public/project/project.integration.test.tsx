@@ -9,6 +9,7 @@ import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { gone, refusal } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
@@ -376,9 +377,31 @@ describe('card of a gathering', () => {
     expect(alert.textContent).toBe('')
     await userEvent.type(within(region).getByLabelText('Comment (optional)'), 'Bin im Urlaub')
     await userEvent.click(within(region).getByRole('button', { name: 'Save response' }))
-    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
     expect(within(region).getByRole('radio', { name: 'No' }).getAttribute('aria-checked')).toBe('true')
     expect(within(region).getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Bin im Urlaub')
+  })
+
+  it('explains on the card that the link no longer opens the gathering and keeps the other card usable', async () => {
+    openLink(() => HttpResponse.json(asked))
+    server.use(http.put('*/api/project/gatherings/1/response', gone))
+    const region = await card('Probe 1')
+    await userEvent.click(within(region).getByRole('radio', { name: 'No' }))
+    await userEvent.click(within(region).getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(within(region).getByRole('alert').textContent).toBe('You can no longer answer for this gathering through this link. Look for a newer mail. If you find none, ask the people who plan the gathering.'))
+    expect(within(region).getByRole('radio', { name: 'No' }).getAttribute('aria-checked')).toBe('true')
+    const other = await card('Probe 2')
+    await userEvent.click(within(other).getByRole('radio', { name: 'No' }))
+    expect(within(other).getByRole<HTMLButtonElement>('button', { name: 'Save response' }).disabled).toBe(false)
+  })
+
+  it('offers an asked member no decline after the deadline', async () => {
+    openLink(() => HttpResponse.json(asked))
+    server.use(http.put('*/api/project/gatherings/1/response', () => refusal('gathering', 'deadlinePassed')))
+    const region = await card('Probe 1')
+    await userEvent.click(within(region).getByRole('radio', { name: 'No' }))
+    await userEvent.click(within(region).getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(within(region).getByRole('alert').textContent).toBe('The deadline for responses has passed in the meantime.'))
   })
 
   it('returns the focus to "Save response" of the card after a failed save', async () => {
@@ -388,7 +411,7 @@ describe('card of a gathering', () => {
     await userEvent.click(within(region).getByRole('radio', { name: 'No' }))
     const save = within(region).getByRole<HTMLButtonElement>('button', { name: 'Save response' })
     await pressWithFocusOnBody(save)
-    await waitFor(() => expect(within(region).getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(within(region).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -412,7 +435,7 @@ describe('card of a gathering', () => {
     const comment = within(second).getByLabelText('Comment (optional)')
     await userEvent.click(comment)
     pending[0]!()
-    await waitFor(() => expect(within(first).getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(within(first).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
     await waitFor(() => expect(save.disabled).toBe(false))
     expect(document.activeElement).toBe(comment)
   })
@@ -468,7 +491,7 @@ describe('card of a gathering', () => {
     await userEvent.type(within(first).getByLabelText('Comment (optional)'), 'Bin im Urlaub')
     await userEvent.click(within(second).getByRole('radio', { name: 'No' }))
     await userEvent.click(within(second).getByRole('button', { name: 'Save response' }))
-    const failure = await screen.findByText('Something went wrong. Try again.')
+    const failure = await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(failure.closest('[role="alert"]')).toBeTruthy()
     expect(within(first).getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Bin im Urlaub')
     expect(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })).toBeTruthy()

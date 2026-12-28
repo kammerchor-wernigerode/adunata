@@ -4,7 +4,7 @@ import { ErrorCode } from '@/api/generated/model'
 import { createBundle, type Locale } from '@/l10n/bundle'
 import { messageOfRefusal } from './refusal'
 
-const withoutReason = ['error-unexpected', 'error-page-text', 'error-failed', 'error-not-accepted', 'error-not-accepted-in-form']
+const withoutReason = ['error-unexpected', 'error-failed', 'error-not-accepted', 'error-not-accepted-in-form']
 
 function catalog(locale: Locale) {
   return createBundle(locale, readFileSync(new URL(`../../../server/locales/${locale}.ftl`, import.meta.url), 'utf8'))

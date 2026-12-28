@@ -372,7 +372,7 @@ async function headingOfLineUpView() {
   const heading = screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' })
   expect(heading.nextElementSibling!.textContent).toBe('in the line-up')
   expect(screen.queryByRole('alertdialog')).toBeNull()
-  expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+  expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   return heading
 }
 
@@ -706,7 +706,7 @@ describe('page of an asked member in a project', () => {
     await screen.findByText('Adunata did not answer. Try again in a moment.')
     await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(false))
     await openQuestion('Stop asking')
-    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('shows the view of the line-up without an error when "Stop asking" finds the member there meanwhile', async () => {

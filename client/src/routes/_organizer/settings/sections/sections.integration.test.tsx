@@ -13,7 +13,7 @@ import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { gone } from '@/testing/answers'
+import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
@@ -344,7 +344,7 @@ describe('form of a section', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Alto')
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -1154,5 +1154,29 @@ describe('refusals and notices of sections', () => {
     const status = await screen.findByText(/^Alto .*3.*4/)
     switchTo('de')
     expect(status.textContent).toBe(deutsch('sections-moved', { name: 'Alto', place: 3, total: 4 }))
+  })
+
+  it.each([
+    ['a deleted section', gone, 'This section no longer exists.'],
+    ['a refusal without a reason', withoutReason, notAcceptedInForm],
+  ])('names %s in the form and returns the focus to "Save"', async (_, answer, text) => {
+    signedIn()
+    server.use(http.put('*/api/sections/2', answer))
+    renderApp('/settings/sections/2')
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await userEvent.click(save)
+    expect((await screen.findByText(text)).closest('[role="alert"]')).toBeTruthy()
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Alto')
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
+  it('names the taken name in the language chosen afterwards', async () => {
+    signedIn()
+    server.use(http.put('*/api/sections/2', () => refusal('name', 'taken', 'Bass')))
+    const { switchTo } = renderApp('/settings/sections/2')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await screen.findByText('A section named Bass already exists. Choose another name.')
+    switchTo('de')
+    expect(screen.getByText(deutsch('error-section-taken', { conflict: 'Bass' }))).toBeTruthy()
   })
 })

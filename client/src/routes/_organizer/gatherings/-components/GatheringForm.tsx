@@ -2,7 +2,7 @@ import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
-import { Controller, useForm, useWatch, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form'
+import { Controller, useForm, useWatch, type FieldError as FormError, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form'
 import {
   changeGathering,
   checkJoin,
@@ -36,10 +36,11 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { instanceTimeZoneIn, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { formatDay } from '@/l10n/dates'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
 import { dayOf } from '@/lib/dayOrTime'
 import { invitationCount } from '@/participation/invitationCount'
+import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished, orFallback } from '@/lib/succeeded'
 import { JoinCheckStep } from './JoinCheckStep'
@@ -47,8 +48,8 @@ import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
 import { ProjectsPreview } from './ProjectsPreview'
 import { TimeZoneChoice, type ZoneName } from './TimeZoneChoice'
-import { message } from './fieldMessage'
 import { problemOf, timeProblems, type GatheringField, type GatheringProblem } from './gatheringProblems'
+import { gatheringTexts } from './gatheringTexts'
 import { gatheringSchema } from './gatheringSchema'
 import { dayOfInput, emptyValues, inputOf, valuesOf, zonesOf, type GatheringValues, type TimesOnDays } from './gatheringValues'
 import { deadlineDays, lastDayToAnswer, type DeadlineUnit } from './deadline'
@@ -57,7 +58,7 @@ const fields: GatheringField[] = ['projectIds', 'title', 'places', 'description'
 const zoneNames: ZoneName[] = ['startZone', 'endZone']
 
 /** The open step "Check the change" with the values of the form it saves. */
-type Step = { values: GatheringInput; check: JoinCheck; error: string; pending: boolean }
+type Step = { values: GatheringInput; check: JoinCheck; error?: Message; pending: boolean }
 
 type FormValues = GatheringValues & { responseDeadlineDays?: number | null }
 
@@ -77,7 +78,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { locale } = useLocale()
-  const [refusal, setRefusal] = useState('')
+  const [refusal, setRefusal] = useState<Message>()
   const [saved, setSaved] = useState<Gathering>()
   const [step, setStep] = useState<Step>()
   const places = useRef<PlacesFieldHandle>(null)
@@ -90,7 +91,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
   if (settledOrigin === undefined && projects !== undefined) {
     setSettledOrigin(originIn(projects, project))
-    if (project !== undefined) setRefusal('')
+    if (project !== undefined) setRefusal(undefined)
   }
   const origin = settledOrigin?.project
   const returnTo = settledOrigin ? origin : project
@@ -98,7 +99,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const [enteredAmount, setEnteredAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [enteredUnit, setEnteredUnit] = useState<DeadlineUnit>('days')
   const [lateDay, setLateDay] = useState('')
-  const checkValues = schemaResolver<FormValues>(gatheringSchema(today, gathering, timeProblemsNow), (error) => message(translate, error))
+  const checkValues = schemaResolver<FormValues>(gatheringSchema(today, gathering, timeProblemsNow))
   const checkForm: Resolver<FormValues> = (values, context, options) => {
     const { amount, unit } = deadlineBefore(values.firstDay)
     const days = deadlineDays(amount, unit)
@@ -173,7 +174,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       const problems = timeProblems(values, zones, { start: false, end: false })
       const input = { ...inputOf(values, zones), responseDeadlineDays: values.responseDeadlineDays }
       if (problems.length > 0) refuseFields(values.projectIds, problems)
-      else if (!(await finished(() => saveWithTicks(input, addAnother)))) refuseUnexpectedly()
+      else if (!(await finished(() => saveWithTicks(input, addAnother)))) refuseWith(noAnswer)
     }
   }
 
@@ -188,7 +189,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   async function instanceTimeZoneToSend() {
     const settings = await usableData(instance.query)
     const timeZone = instanceTimeZoneIn(settings)
-    if (settings !== undefined && timeZone === undefined) refuseUnexpectedly()
+    if (settings !== undefined && timeZone === undefined) refuseWith(noAnswer)
     return timeZone
   }
 
@@ -239,7 +240,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     if (wasLeft() || statusOf(answer.data) === 401) return undefined
     const data = failedToLoad(answer) ? undefined : dataOf(answer.data)
     if (data === undefined) {
-      refuseUnexpectedly()
+      refuseWith(statusOf(answer.data) === 404 ? { id: 'error-gathering-gone' } : noAnswer)
       void query.refetch()
     }
     return data
@@ -249,8 +250,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     return router.latestLocation.pathname !== formPath.current
   }
 
-  function refuseUnexpectedly() {
-    setRefusal(translate('error-unexpected'))
+  function refuseWith(reason: Message) {
+    setRefusal(reason)
     focusAfterSave.focusPressed()
   }
 
@@ -258,7 +259,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     return (event?: BaseSyntheticEvent) => {
       if (wasLeft()) return event?.preventDefault()
       focusAfterSave.press(addAnother ? `${id}-save-next` : `${id}-save`)
-      setRefusal('')
+      setRefusal(undefined)
       setRefusedOnSave([])
       places.current?.commit()
       return form.handleSubmit(saveOrRefuse(addAnother), focusFirstRefused)(event)
@@ -270,7 +271,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
     if (result.status === 422 && refusedAsChanged(result.data)) {
       await refreshCounts()
-      return openStep(values, translate('join-check-changed', { title: values.title }))
+      return openStep(values, { id: 'join-check-changed', args: { title: values.title } })
     }
     return settle(result, values, addAnother, false)
   }
@@ -284,7 +285,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   /** Checks the join and opens the step "Check the change" with the given error, or saves at once when it changes nothing for any member. */
-  async function openStep(values: GatheringInput, error = '') {
+  async function openStep(values: GatheringInput, error?: Message) {
     if (!gathering || wasLeft()) return
     const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [], firstDay: dayOfInput(values.start), lastDay: dayOfInput(values.end) })
     if (result.status !== 200) return refuse(result, values)
@@ -304,7 +305,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   async function saveFromStep() {
     if (!gathering || !step || wasLeft()) return
     const { values, check } = step
-    showStep({ ...step, error: '', pending: true })
+    showStep({ ...step, error: undefined, pending: true })
     const result = await orFallback<changeGatheringResponse | undefined>(() => changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation }), undefined)
     if (result?.status === 200) {
       if (!(await finished(() => settle(result, values, false, true)))) failAfterSave()
@@ -319,19 +320,19 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
         showStep(result.status === 422 ? undefined : { ...step, pending: false })
         return settle(result, values, false, true)
       }
-      return failInStep(step)
+      return failInStep(step, result && messageOfAnswer(result, gatheringTexts))
     })
     if (!done) failInStep(step)
   }
 
-  function failInStep(shown: Step) {
+  function failInStep(shown: Step, error = noAnswer) {
     focusAfterSave.focus(joinSaveId)
-    showStep({ ...shown, error: translate('error-unexpected'), pending: false })
+    showStep({ ...shown, error, pending: false })
   }
 
   function failAfterSave() {
     showStep(undefined)
-    setRefusal(translate('error-unexpected'))
+    setRefusal({ id: 'error-after-save' })
     focusAfterSave.focus(`${id}-save`)
   }
 
@@ -342,7 +343,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [], firstDay: dayOfInput(values.start), lastDay: dayOfInput(values.end) })
     if (result.status === 200) {
       if (focusAfterCheck !== undefined) focusAfterSave.focus(focusAfterCheck)
-      return showStep({ values, check: result.data, error: translate('join-check-changed', { title: values.title }), pending: false })
+      return showStep({ values, check: result.data, error: { id: 'join-check-changed', args: { title: values.title } }, pending: false })
     }
     showStep(undefined)
     return refuse(result, values)
@@ -357,7 +358,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   /** Acts on a refused check of the join as on a refused "Save". */
   async function refuse(result: checkJoinResponse, values: GatheringInput) {
     if (result.status === 401) return signIn()
-    if (result.status !== 422) return refuseUnexpectedly()
+    if (result.status !== 422) return refuseWith(messageOfAnswer(result, gatheringTexts))
     return refuseInput(values, result.data.errors)
   }
 
@@ -378,7 +379,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) }, state: fromStep ? { savedGathering } : undefined })
     }
     if (result.status === 401) return signIn()
-    if (result.status !== 422) return refuseUnexpectedly()
+    if (result.status !== 422) return refuseWith(messageOfAnswer(result, gatheringTexts))
     return refuseInput(values, result.data.errors)
   }
 
@@ -408,18 +409,20 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     for (const error of refused) {
       if (error.field === 'projectIds') continue
       if ((fields as readonly string[]).includes(error.field)) {
-        form.setError(error.field as FieldPath<FormValues>, { type: error.code, message: message(translate, error) })
+        form.setError(error.field as FieldPath<FormValues>, errorOfRefusal(error))
       } else {
-        setRefusal(message(translate, error))
+        setRefusal(messageOfRefusal(error, gatheringTexts))
       }
     }
     const first = fields.find((name) => refused.some((error) => error.field === name))
     if (first) focusAfterSave.focus(first === 'projectIds' ? `${id}-projectIds-error` : `${id}-${first}`)
+    else focusAfterSave.focusPressed()
   }
 
   function refuseInput({ projectIds, start, end }: GatheringInput, refused: ValidationErrors['errors']) {
     const zones = { start: start.timeZone ?? '', end: end.timeZone ?? '' }
-    refuseFields(projectIds ?? [], refused.map((error) => problemOf(error, zones)))
+    if (refused.length === 0) refuseWith(messageOfAnswer({ status: 422 }, gatheringTexts))
+    else refuseFields(projectIds ?? [], refused.map((error) => problemOf(error, zones)))
   }
 
   /** Removes the ticks the server refused, names why at the field and keeps every other value. */
@@ -428,12 +431,9 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     const joinRefused = refused.some((error) => error.code === 'cancelled')
     const kept = ticked.filter((projectId) => !deleted.includes(projectId) && (!joinRefused || (gathering?.projectIds ?? []).includes(projectId)))
     form.setValue('projectIds', kept)
-    const texts = refused.map((error) => {
-      if (error.code === 'cancelled') return translate('error-projects-cancelled')
-      if (error.code === 'deleted') return translate('error-project-deleted', { name: [...(projects ?? []), ...cachedProjects(), ...(settledOrigin?.firstList ?? [])].find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
-      return message(translate, error)
-    })
-    form.setError('projectIds', { type: 'server', message: texts.join(' ') })
+    const known = [...(projects ?? []), ...cachedProjects(), ...(settledOrigin?.firstList ?? [])]
+    const deletedNames = deleted.map((projectId) => known.find((candidate) => candidate.id === projectId)?.name ?? '')
+    form.setError('projectIds', { type: 'server', message: refused[0]?.code, types: { cancelled: joinRefused, deletedNames } })
     setSettledOrigin((current) => {
       const settled = current ?? originIn(cachedProjects(), project)
       return settled?.project !== undefined && deleted.includes(settled.project) ? { ...settled, project: undefined } : current
@@ -443,6 +443,18 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
     }
     if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
+  }
+
+  function textOfError(name: GatheringField) {
+    const message = messageOfError(name, errors[name] as FormError | undefined, gatheringTexts)
+    return message && translate(message.id, message.args)
+  }
+
+  function textOfProjectsError() {
+    const { cancelled, deletedNames } = errors.projectIds?.types ?? {}
+    const names = Array.isArray(deletedNames) ? deletedNames : []
+    const reasons = [...(cancelled ? [translate('error-projects-cancelled')] : []), ...names.map((name) => translate('error-project-deleted', { name }))]
+    return reasons.length > 0 ? reasons.join(' ') : textOfError('projectIds')
   }
 
   /** The list of projects the cache holds now, which may be newer than the one this render saw. */
@@ -481,7 +493,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           {label}
         </FieldLabel>
         {input}
-        <FieldError id={`${id}-${name}-error`} errors={errors[name] ? [{ message: errors[name].message }] : []} />
+        <FieldError id={`${id}-${name}-error`} errors={errors[name] ? [{ message: textOfError(name) }] : []} />
       </Field>
     )
   }
@@ -534,7 +546,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           </Field>
         </div>
         {[dayName, timeName].map((name) => (
-          <FieldError key={name} id={`${id}-${name}-error`} errors={errors[name] ? [{ message: errors[name].message }] : []} />
+          <FieldError key={name} id={`${id}-${name}-error`} errors={errors[name] ? [{ message: textOfError(name) }] : []} />
         ))}
       </div>
     )
@@ -551,8 +563,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           if (isRefused('endTime')) recheck.current.push('endTime')
           setChosenOtherZones(otherZones)
         }}
-        start={{ value: startZone || instance.timeZone, stored: storedZones?.start, wallClock: `${chosenFirstDay || today}T${startTime || '12:00'}`, error: errors.startZone?.message }}
-        end={{ value: endZone || instance.timeZone, stored: storedZones?.end, wallClock: `${chosenLastDay || today}T${endTime || '12:00'}`, error: errors.endZone?.message }}
+        start={{ value: startZone || instance.timeZone, stored: storedZones?.start, wallClock: `${chosenFirstDay || today}T${startTime || '12:00'}`, error: textOfError('startZone') }}
+        end={{ value: endZone || instance.timeZone, stored: storedZones?.end, wallClock: `${chosenLastDay || today}T${endTime || '12:00'}`, error: textOfError('endZone') }}
         onChange={changeZones}
       />
     )
@@ -652,7 +664,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     const lastDay = chosenFirstDay ? lastDayToAnswer(chosenFirstDay, 1) : undefined
     const noDayLeft = !lastDay || lastDay < today
     const tooLate = refusedDay && lastDay ? lateMessage(lastDay, noDayLeft) : undefined
-    const refused = errors[name]?.message ?? tooLate
+    const refused = textOfError(name) ?? tooLate
     return (
       <FieldSet data-invalid={refused ? true : undefined} className="min-w-0">
         <FieldLegend variant="label">{translate('gathering-deadline')}</FieldLegend>
@@ -740,7 +752,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                                 setTickChanged(true)
                                 onChange(projectIds)
                               }}
-                              error={errors.projectIds?.message}
+                              error={textOfProjectsError()}
                               preview={<ProjectsPreview ticked={value} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
                             />
                           )}
@@ -755,7 +767,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                         control={form.control}
                         name="places"
                         render={({ field: { value, onChange } }) => (
-                          <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={errors.places?.message} />
+                          <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={textOfError('places')} />
                         )}
                       />
                       {field(
@@ -786,7 +798,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                           {translate('member-cancel')}
                         </Button>
                       </div>
-                      <div role="alert">{refusal && <Alert variant="error">{refusal}</Alert>}</div>
+                      <div role="alert">{refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}</div>
                     </>
                   }
                 />
