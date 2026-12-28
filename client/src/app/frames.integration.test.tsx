@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { sessionQueryOptions } from '@/access/useOrganizer'
@@ -122,17 +123,42 @@ describe('frame of the error page', () => {
     expect(headingInSection()).toBe(true)
   })
 
-  it('stays the wide one when a later check of the session fails', async () => {
+  it('stays the narrow one when the session loads after the page has failed', async () => {
     silenceProvokedErrors('fetch failed')
+    let requests = 0
+    serve(http.get('*/api/session', () => (++requests === 1 ? HttpResponse.error() : HttpResponse.json(ada))))
+    renderApp('/members')
+    await screen.findByRole('heading', { level: 1, name: notLoading })
+    await screen.findByRole('navigation', { name: 'Main navigation' })
+    await expectFrame('max-w-reading')
+    expect(headingInSection()).toBe(true)
+  })
+
+  it.each([
+    ['gets no answer', () => HttpResponse.error(), 'fetch failed'],
+    ['is answered with a 500', () => new HttpResponse(null, { status: 500 }), 'The API answered with status 500'],
+  ])('stays the wide one when a later check of the session %s, also after "Try again"', async (_name, failure, message) => {
+    silenceProvokedErrors(message)
     serve(signedIn)
     const { router, queryClient } = renderApp('/gatherings')
     await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
-    server.use(http.get('*/api/session', () => HttpResponse.error()))
+    let checks = 0
+    server.use(
+      http.get('*/api/session', () => {
+        checks++
+        return failure()
+      }),
+    )
     await act(() => queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' }))
     act(() => void router.navigate({ to: '/members' }))
     await screen.findByRole('heading', { level: 1, name: notLoading })
+    const beforeRetry = checks
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(checks).toBeGreaterThan(beforeRetry))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
     await expectFrame('max-w-frame')
     expect(headingInSection()).toBe(false)
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
   })
 
   it('is the wide one with the section in the narrow column for an organizer', async () => {

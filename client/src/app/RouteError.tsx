@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import { useId } from 'react'
-import { useOrganizer } from '@/access/useOrganizer'
-import { useFrame } from '@/app/frame'
+import { useId, useState } from 'react'
+import { holdsValidSession, useOrganizer } from '@/access/useOrganizer'
+import { type FrameKind, useFrame } from '@/app/frame'
 import { PageFrame } from '@/app/PageFrame'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
@@ -18,17 +18,18 @@ export function RouteError() {
   const queryClient = useQueryClient()
   const surrounding = useFrame()
   const organizer = useOrganizer()
+  const [ownFrame] = useState<FrameKind>(organizer ? 'organizer' : 'narrow')
   const id = useId()
   const { pending, retry } = useRetry(id)
 
   async function reload() {
-    await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) })
+    await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) && !holdsValidSession(query) })
     await router.invalidate()
     return !router.state.matches.some((match) => match.status === 'error')
   }
 
   const title = <PageTitle title={translate('error-page-title')} />
-  const frame = surrounding ?? (organizer ? 'organizer' : 'narrow')
+  const frame = surrounding ?? ownFrame
   const inOrganizerFrame = frame === 'organizer'
   const section = (
     <Section>
