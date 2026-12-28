@@ -5,7 +5,9 @@ use std::path::Path;
 
 use axum::http::Uri;
 use lettre::message::Mailbox;
-use roster_application::{MailAddress, PersonName, Refusal};
+use roster_application::{
+    MailAddress, PersonName, Refusal, holds_character_refused_in_mail_address,
+};
 use sqlx::postgres::PgConnectOptions;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
@@ -951,7 +953,7 @@ impl Configuration {
             "ADNT_MAIL_SENDER",
             "a mailbox such as Adunata <adunata@example.org>",
             variable("ADNT_MAIL_SENDER").as_deref(),
-            |value| value.parse::<Mailbox>().ok(),
+            sender_mailbox,
         );
         let mail_retry_hours = load_mail_retry_hours(&mut problems, variable);
         let time_zone = load_time_zone(&mut problems, variable);
@@ -1185,7 +1187,7 @@ fn load_mail_confinement(problems: &mut Vec<Problem>, variable: Source) -> MailC
             MAIL_CONFINE_TO,
             "a mail address such as test@example.org",
             variable(MAIL_CONFINE_TO).as_deref(),
-            |value| value.parse::<lettre::Address>().ok(),
+            mail_address,
         )
     } else {
         None
@@ -1273,13 +1275,27 @@ fn load_contact_mail(problems: &mut Vec<Problem>, variable: Source) -> Option<le
         "ADNT_CONTACT_MAIL",
         "a mail address such as orga@example.org, with only ASCII characters before the at sign",
         Some(&value),
-        |value| {
-            value
-                .parse::<lettre::Address>()
-                .ok()
-                .filter(|address| ascii_address(address).is_some())
-        },
+        |value| mail_address(value).filter(|address| ascii_address(address).is_some()),
     )
+}
+
+pub fn mail_address(value: &str) -> Option<lettre::Address> {
+    if holds_character_refused_in_mail_address(value) {
+        return None;
+    }
+    value.parse().ok()
+}
+
+fn sender_mailbox(value: &str) -> Option<Mailbox> {
+    let mailbox: Mailbox = value.parse().ok()?;
+    let address = mailbox.email.as_ref();
+    (names_address_as_written(value, address) && !holds_character_refused_in_mail_address(address))
+        .then_some(mailbox)
+}
+
+fn names_address_as_written(mailbox: &str, address: &str) -> bool {
+    let mailbox = mailbox.trim();
+    mailbox == address || mailbox.ends_with(&format!("<{address}>"))
 }
 
 pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
@@ -1330,7 +1346,7 @@ fn load_first_organizer(problems: &mut Vec<Problem>, variable: Source) -> Option
 
 fn first_organizer_mail(problems: &mut Vec<Problem>, value: &str) -> Option<String> {
     let problem = match MailAddress::new(value) {
-        Ok(_) if value.parse::<lettre::Address>().is_ok() => return Some(value.to_owned()),
+        Ok(_) if mail_address(value).is_some() => return Some(value.to_owned()),
         Err(Refusal::TooLong) => Problem::TooLong {
             setting: FIRST_ORGANIZER_MAIL,
             limit: MailAddress::MAX_LENGTH,
@@ -2360,6 +2376,93 @@ mod tests {
         assert_eq!(mail.len(), 254);
         let configuration = load(&with_first_organizer_mail(&mail)).unwrap();
         assert_eq!(configuration.first_organizer.unwrap().mail, mail);
+    }
+
+    fn at_every_position(invisible: &str) -> [String; 4] {
+        [
+            format!("{invisible}ada@example.org"),
+            format!("ada{invisible}@example.org"),
+            format!("ada@exam{invisible}ple.org"),
+            format!("ada@example.org{invisible}"),
+        ]
+    }
+
+    #[test]
+    fn invisible_character_in_a_mail_address_of_every_setting() {
+        for setting in [
+            "ADNT_MAIL_SENDER",
+            "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
+            "ADNT_CONTACT_MAIL",
+            "ADNT_MAIL_CONFINE_TO",
+        ] {
+            for address in at_every_position("\u{200b}") {
+                let mut variables = with_first_organizer_mail("ada@example.org");
+                variables.insert("ADNT_MAIL_CONFINE", "true".to_owned());
+                variables.insert("ADNT_MAIL_CONFINE_TO", "test@example.org".to_owned());
+                variables.insert(setting, address.clone());
+                variables.remove("ADNT_HTTP_PUBLIC_URL");
+                let problems = problems(&variables);
+                assert_eq!(problems.len(), 2, "{setting} {address:?}: {problems:?}");
+                assert!(
+                    problems.iter().any(|problem| matches!(
+                        problem,
+                        Problem::Malformed { setting: malformed, .. } if *malformed == setting
+                    )),
+                    "{setting} {address:?}: {problems:?}"
+                );
+                for problem in problems {
+                    assert!(!problem.to_string().contains(&address), "{problem}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn white_space_around_the_first_organizer_mail_is_refused_and_not_stored() {
+        assert_eq!(
+            problems(&with_first_organizer_mail("\u{a0}ada@example.org")).len(),
+            1
+        );
+    }
+
+    #[test]
+    fn display_name_of_the_sender_may_hold_spaces_but_its_address_no_refused_character() {
+        let mut variables = required();
+        variables.insert(
+            "ADNT_MAIL_SENDER",
+            " Vocal Ensemble <adunata@example.org> ".to_owned(),
+        );
+        let sender = load(&variables).unwrap().mail_sender;
+        assert_eq!(sender.name.as_deref(), Some("Vocal Ensemble"));
+        for refused in [
+            "Adunata <adunata@exam\u{ad}ple.org>",
+            "Adunata <„adunata@example.org>",
+            "Adunata <adunata@\texample.org>",
+            "Adunata <adunata@ example.org>",
+            "Adunata <adunata@example. org>",
+            "Adunata < adunata@example.org>",
+            "adunata@ example.org",
+            "\"adunata@example.org\" <adunata@ example.org>",
+        ] {
+            variables.insert("ADNT_MAIL_SENDER", refused.to_owned());
+            assert!(
+                matches!(
+                    problems(&variables)[..],
+                    [Problem::Malformed {
+                        setting: "ADNT_MAIL_SENDER",
+                        ..
+                    }]
+                ),
+                "{refused:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn letters_outside_ascii_in_mail_addresses_stay_allowed() {
+        let mut variables = with_first_organizer_mail("ädä@exämple.org");
+        variables.insert("ADNT_CONTACT_MAIL", "orga@bücher.example".to_owned());
+        assert!(load(&variables).is_ok());
     }
 
     #[test]
