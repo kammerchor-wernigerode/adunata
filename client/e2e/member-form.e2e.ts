@@ -4,6 +4,7 @@ import { created, isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { linkInNewMail } from './mailpit.ts'
 import { session } from './session.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US', storageState: session })
 
@@ -88,7 +89,7 @@ test('question about new links shows a long address and every German label whole
     await page.evaluate((size) => {
       document.documentElement.style.fontSize = size
     }, textSize)
-    await page.evaluate(() => document.fonts.ready)
+    await untilSettled(page)
     const at = `${width} px with text at ${textSize}`
     expect(await fitsItsWidth(question), `question at ${at}`).toBe(true)
     expect(await fitsItsWidth(page.locator('html')), `page at ${at}`).toBe(true)

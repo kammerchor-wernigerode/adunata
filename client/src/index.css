@@ -21,6 +21,9 @@
 @theme {
     --container-reading: 34rem;
     --container-frame: 64rem;
+    --container-sidebar: 16rem;
+    --container-menu: 18rem;
+    --container-block: 80rem;
     --container-columns: 44rem;
     --container-field: 24rem;
     --container-number: 5rem;
@@ -137,7 +140,7 @@
     html body[data-scroll-locked] {
       margin-right: 0 !important;
     }
-    html:has([data-slot$='dialog-overlay']) {
+    html:has(:is([data-slot$='dialog-overlay'], [data-slot='sheet-overlay'])) {
       background: color-mix(in srgb, var(--background) 50%, black);
     }
   }
@@ -253,11 +256,9 @@
     border: 1px solid var(--input);
     border-radius: 2px;
   }
-  @container staffing (min-width: 48rem) {
-    [data-slot='staffing-box'] {
-      width: 0.75rem;
-      height: 0.75rem;
-    }
+  [data-slot='staffing'][data-wide] [data-slot='staffing-box'] {
+    width: 0.75rem;
+    height: 0.75rem;
   }
   [data-slot='staffing-box'][data-status='accepted'] {
     background: var(--primary);

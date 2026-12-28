@@ -232,7 +232,7 @@ flowchart TB
 |Building block|Responsibility|Interface|
 |-|-|-|
 |`routes`|Holds one folder per page with the code that only this page and the pages below it use. One layout route guards the organizer pages and gives them the wide [frame](12-glossary.md). Another gives the public pages the narrow one.|The pages that the router shows for a path.|
-|`app`|Holds the wide and the narrow frame with header, navigation and footer, the page for an error of a route, the page for an unknown address and the reaction to an expired session.|React components and functions.|
+|`app`|Holds the wide frame with the [sidebar](12-glossary.md), or in a narrow room the header with the dialog that opens the navigation, and the narrow frame with its header. It also holds the list of [destinations](12-glossary.md), the footer, the page for an error of a route, the page for an unknown address and the reaction to an expired session.|React components and functions.|
 |`participation`, `planning`, `roster`, `access`|Each is a [domain module](12-glossary.md). It holds the components, hooks and helpers that belong to one bounded context of the server and that several pages share.|React components, React hooks and functions.|
 |`components`|Holds the components that belong to no single context, such as the section of a page and the strip of days. The folder `ui` holds the copied shadcn components.|React components.|
 |`hooks`|Holds the state that belongs to no single context, such as the state of a submission.|React hooks.|

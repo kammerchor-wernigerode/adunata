@@ -1,0 +1,805 @@
+/// <reference lib="dom" />
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
+import { boxOf, gathering, members, near, open, serve } from './organizer-area.ts'
+import { untilPressOutsideCloses } from './settled.ts'
+
+test.use({ locale: 'en-US' })
+
+const sidebarOf = (page: Page) => page.locator('[data-slot=sidebar]')
+const menuButtonOf = (page: Page) => page.getByRole('button', { name: 'Menu' })
+const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Menu' })
+const accountOf = (place: Locator | Page) => place.getByRole('button', { name: 'Account of Ada Lovelace' })
+const headingOf = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
+const failure = 'Something went wrong. Try again.'
+
+async function enlargeText(page: Page, size = '200%'): Promise<void> {
+  await page.evaluate((fontSize) => {
+    document.documentElement.style.fontSize = fontSize
+  }, size)
+}
+
+async function scrollsOnlyVertically(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+}
+
+async function roomOfScrollBar(page: Page): Promise<number> {
+  return page.evaluate(() => window.innerWidth - document.body.getBoundingClientRect().width)
+}
+
+async function violations(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).analyze()
+  return results.violations.map((violation) => `${violation.id} at ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`)
+}
+
+async function openMenu(page: Page): Promise<Locator> {
+  await menuButtonOf(page).click()
+  await expect(dialogOf(page).getByRole('button', { name: 'Close' })).toBeFocused()
+  return dialogOf(page)
+}
+
+async function failSignOut(page: Page): Promise<void> {
+  await page.route('**/api/session', (route) => (route.request().method() === 'DELETE' ? route.fulfill({ status: 500 }) : route.fallback()))
+}
+
+async function hold(page: Page, url: string, method = 'GET'): Promise<(status?: number) => void> {
+  let release: (status?: number) => void = () => {}
+  const released = new Promise<number | undefined>((resolve) => (release = resolve))
+  await page.route(url, async (route) => {
+    if (route.request().method() !== method) return route.fallback()
+    const status = await released
+    return status === undefined ? route.fallback() : route.fulfill({ status })
+  })
+  return release
+}
+
+async function outdateSession(page: Page): Promise<void> {
+  await page.clock.setFixedTime(Date.now() + 120_000)
+}
+
+async function animationsOf(page: Page): Promise<(rate: number) => Promise<void>> {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Animation.enable')
+  return async (playbackRate) => {
+    await session.send('Animation.setPlaybackRate', { playbackRate })
+  }
+}
+
+async function pointerAt(page: Page, pointer: 'mouse' | 'finger', x: number, y: number): Promise<{ press: () => Promise<unknown>; release: () => Promise<unknown> }> {
+  if (pointer === 'mouse') {
+    await page.mouse.move(x, y)
+    return { press: () => page.mouse.down(), release: () => page.mouse.up() }
+  }
+  const session = await page.context().newCDPSession(page)
+  return {
+    press: () => session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }),
+    release: () => session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+  }
+}
+
+async function recordFocus(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const focused: string[] = []
+    Object.assign(window, { focused })
+    document.addEventListener('focusin', (event) => focused.push((event.target as HTMLElement).textContent))
+  })
+  return () => page.evaluate(() => (window as unknown as { focused: string[] }).focused)
+}
+
+test('sidebar and frame stand in the middle of the window at the same place on every page', async ({ page }) => {
+  await serve(page)
+  await open(page, '/members')
+  const scrollBar = await roomOfScrollBar(page)
+  for (const [width, sidebarLeft, headingLeft] of [
+    [1280, 0, 272],
+    [1440, 80, 352],
+    [1920, 320, 592],
+    [2560, 640, 912],
+  ] as const) {
+    await page.setViewportSize({ width: width + scrollBar, height: 800 })
+    for (const path of ['/members', '/members/100', '/projects/7']) {
+      await open(page, path)
+      const sidebar = await boxOf(sidebarOf(page))
+      near(sidebar.left, sidebarLeft, `sidebar of ${path} at ${width} px`)
+      near(sidebar.width, 256, `width of the sidebar of ${path} at ${width} px`)
+      near((await boxOf(page.getByRole('heading', { level: 1 }))).left, headingLeft, `heading of ${path} at ${width} px`)
+    }
+    await expect(sidebarOf(page)).toHaveCSS('border-right-width', '1px')
+    await expect(sidebarOf(page)).toHaveCSS('border-left-width', width > 1280 ? '1px' : '0px')
+    await expect(sidebarOf(page)).toHaveCSS('box-shadow', 'none')
+  }
+})
+
+test('width of the window in rem decides between sidebar and menu', async ({ page }) => {
+  await serve(page)
+  await open(page, '/members')
+  const scrollBar = await roomOfScrollBar(page)
+  await page.setViewportSize({ width: 992 + scrollBar, height: 800 })
+  await expect(sidebarOf(page)).toBeVisible()
+  await expect(menuButtonOf(page)).toHaveCount(0)
+  await page.setViewportSize({ width: 991 + scrollBar, height: 800 })
+  await expect(menuButtonOf(page)).toBeVisible()
+  await expect(sidebarOf(page)).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(sidebarOf(page)).toBeVisible()
+  await enlargeText(page)
+  await expect(menuButtonOf(page)).toBeVisible()
+  expect(await scrollsOnlyVertically(page)).toBe(true)
+  await page.setViewportSize({ width: 2560, height: 800 })
+  await expect(sidebarOf(page)).toBeVisible()
+})
+
+test('sidebar stays in view on a long page and ignores the shortcut of the browser', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await open(page, '/members')
+  const before = await boxOf(sidebarOf(page))
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  expect(await boxOf(sidebarOf(page))).toEqual(before)
+  await expect(sidebarOf(page).getByText('Adunata')).toBeInViewport({ ratio: 1 })
+  await expect(sidebarOf(page).getByRole('link', { name: 'Gatherings' })).toBeInViewport({ ratio: 1 })
+  await expect(accountOf(page)).toBeInViewport({ ratio: 1 })
+  for (const shortcut of ['Control+b', 'Meta+b']) await page.keyboard.press(shortcut)
+  expect(await boxOf(sidebarOf(page))).toEqual(before)
+})
+
+test('every entry of the sidebar comes into view with the focus in a low window', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 250 })
+  await open(page, '/members')
+  for (const entry of [...['Gatherings', 'Members', 'Settings'].map((name) => sidebarOf(page).getByRole('link', { name })), accountOf(page)]) {
+    await page.keyboard.press('Tab')
+    await expect(entry).toBeFocused()
+    await expect(entry).toBeInViewport({ ratio: 1 })
+  }
+  const [last, account] = [await boxOf(sidebarOf(page).getByRole('link', { name: 'Settings' })), await boxOf(accountOf(page))]
+  expect(account.top - last.bottom, 'account menu right after the last destination').toBeLessThan(40)
+})
+
+test('Tab reaches navigation, account menu and content in this order in both forms', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, '/members')
+  const inMain = () => page.evaluate(() => document.activeElement!.closest('main') !== null)
+  for (const entry of [...['Gatherings', 'Members', 'Settings'].map((name) => page.getByRole('link', { name, exact: true })), accountOf(page)]) {
+    await page.keyboard.press('Tab')
+    await expect(entry).toBeFocused()
+  }
+  await page.keyboard.press('Tab')
+  expect(await inMain()).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  await page.keyboard.press('Tab')
+  await expect(menuButtonOf(page)).toBeFocused()
+  await page.keyboard.press('Tab')
+  expect(await inMain()).toBe(true)
+})
+
+test('current destination stands out in both colour schemes and under forced colours', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, '/members')
+  const [current, other] = ['Members', 'Settings'].map((name) => sidebarOf(page).getByRole('link', { name })) as [Locator, Locator]
+  const lookOf = (link: Locator) =>
+    link.evaluate((element) => {
+      const [style, bar] = [getComputedStyle(element), getComputedStyle(element, '::before')]
+      return {
+        height: element.getBoundingClientRect().height,
+        surface: style.backgroundColor,
+        weight: style.fontWeight,
+        line: style.textDecorationLine,
+        underline: style.textDecorationColor,
+        thickness: style.textDecorationThickness,
+        bar: bar.content === 'none' ? undefined : [bar.borderLeftWidth, bar.borderLeftColor, bar.height],
+      }
+    })
+  const token = (name: string) =>
+    page.evaluate((property) => {
+      const probe = document.createElement('div')
+      probe.style.color = `var(${property})`
+      document.body.append(probe)
+      const colour = getComputedStyle(probe).color
+      probe.remove()
+      return colour
+    }, name)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.mouse.move(900, 700)
+    const [primary, selected, input, foreground] = [await token('--primary'), await token('--selected'), await token('--input'), await token('--foreground')]
+    const [marked, plain] = [await lookOf(current), await lookOf(other)]
+    expect(marked, colorScheme).toMatchObject({ surface: selected, weight: '600', line: 'underline', underline: primary, thickness: '2px', bar: ['3px', primary, `${marked.height}px`] })
+    expect(plain, colorScheme).toMatchObject({ surface: 'rgba(0, 0, 0, 0)', weight: '500', line: 'underline', underline: input, thickness: '1px', bar: undefined })
+    expect(plain.height).toBeGreaterThanOrEqual(44)
+    await other.hover()
+    await expect(other).toHaveCSS('text-decoration-color', foreground)
+    await expect(other).toHaveCSS('background-color', plain.surface)
+  }
+  await page.emulateMedia({ colorScheme: 'light', forcedColors: 'active' })
+  expect(await lookOf(current)).toMatchObject({ weight: '600', thickness: '2px', bar: ['3px', expect.any(String), expect.any(String)] })
+  await page.emulateMedia({ forcedColors: 'none' })
+  await page.keyboard.press('Tab')
+  const outlineInset = (link: Locator) => link.evaluate((element) => -parseFloat(getComputedStyle(element).outlineOffset) - parseFloat(getComputedStyle(element).outlineWidth))
+  await expect(page.locator(':focus')).toHaveCSS('outline-width', '2px')
+  expect(await outlineInset(page.locator(':focus')), 'outline inside a destination').toBeGreaterThanOrEqual(0)
+  await page.keyboard.press('Tab')
+  await expect(current).toBeFocused()
+  expect(await outlineInset(current), 'bar of 3 px and gap of 2 px before the outline').toBe(5)
+})
+
+test('long names wrap in header, sidebar and menu and the page scrolls only vertically', async ({ page }) => {
+  await serve(page)
+  const ensemble = 'Project Ensemble for Early and New Music in Lindenhall'
+  await page.route('**/api/legal-links', (route) => route.fulfill({ json: { ensembleName: ensemble } }))
+  await page.route('**/api/session', (route) => route.fulfill({ json: { ...members[0], firstName: 'Anna-Katharina', lastName: 'Schulze-Bergmann' } }))
+  const trigger = page.getByRole('button', { name: 'Account of Anna-Katharina Schulze-Bergmann' })
+  const uncut = (element: Locator) => element.evaluate((target) => target.scrollWidth <= target.clientWidth || getComputedStyle(target).display === 'inline')
+  for (const [width, text] of [
+    [1280, '100%'],
+    [390, '100%'],
+    [390, '200%'],
+  ] as const) {
+    const at = `${width} px with text at ${text}`
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, '/members')
+    await enlargeText(page, text)
+    const name = page.getByRole('banner').getByText(ensemble)
+    await expect(name, at).toBeVisible()
+    expect(await uncut(name), at).toBe(true)
+    expect(await scrollsOnlyVertically(page), at).toBe(true)
+    if (width === 390) {
+      const [button, box] = [await boxOf(menuButtonOf(page)), await boxOf(name)]
+      if (text === '100%') expect(box.left, 'name beside the button').toBeGreaterThanOrEqual(button.right)
+      const dialog = await openMenu(page)
+      expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth), `dialog at ${at}`).toBe(true)
+    }
+    await expect(trigger, at).toHaveText('Anna-Katharina Schulze-Bergmann')
+    expect(await trigger.evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight), at).toBe(true)
+  }
+})
+
+test('header of a phone scrolls away with the page', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 600 })
+  await open(page, '/members')
+  await expect(menuButtonOf(page)).toBeInViewport()
+  await expect(page.getByRole('banner').getByText('Adunata')).toBeInViewport()
+  await expect(page.getByRole('banner').getByRole('link')).toHaveCount(0)
+  await page.evaluate(() => window.scrollBy(0, window.innerHeight))
+  await expect(menuButtonOf(page)).not.toBeInViewport()
+})
+
+test('menu stands at the left edge above a dimmed page in both colour schemes', async ({ page }) => {
+  await serve(page)
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, '/projects/7')
+    const dialog = await openMenu(page)
+    expect(await boxOf(dialog)).toEqual({ left: 0, top: 0, width: 288, right: 288, bottom: 844 })
+    await expect(dialog.getByRole('link')).toHaveText(['Gatherings', 'Members', 'Settings'])
+    await expect(dialog.locator('[aria-current=page]')).toHaveText('Gatherings')
+    await expect(accountOf(dialog)).toBeVisible()
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      await expect(page.locator('[data-slot=sheet-overlay]')).toHaveCSS('background-color', /^(rgba\(0, 0, 0, 0\.5\)|oklab\(0 0 0 \/ 0\.5\))$/)
+      const [edge, input] = await dialog.evaluate((element) => {
+        const probe = document.createElement('div')
+        probe.style.color = 'var(--input)'
+        element.append(probe)
+        const colours = [getComputedStyle(element).borderRightColor, getComputedStyle(probe).color]
+        probe.remove()
+        return colours
+      })
+      expect(edge).toBe(input)
+    }
+    await expect(dialog).toHaveCSS('border-width', '0px 1px 0px 0px')
+    expect(await page.evaluate(() => document.getAnimations().length), 'animations with reduced motion').toBe(0)
+  }
+})
+
+test('menu is no wider than a small phone and every entry can be reached with enlarged text', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 320, height: 400 })
+  await open(page, '/members')
+  await enlargeText(page)
+  const dialog = await openMenu(page)
+  expect((await boxOf(dialog)).width).toBeLessThanOrEqual(320)
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  for (const entry of [...['Gatherings', 'Members', 'Settings'].map((name) => dialog.getByRole('link', { name })), accountOf(dialog)]) {
+    await page.keyboard.press('Tab')
+    await expect(entry).toBeFocused()
+    await expect(entry).toBeInViewport({ ratio: 1 })
+  }
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
+})
+
+test('"Close", Escape and a press beside the menu close it and give the focus back', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  for (const [way, close] of Object.entries({
+    '"Close"': () => page.getByRole('button', { name: 'Close' }).click(),
+    Escape: () => page.keyboard.press('Escape'),
+    'a press beside it': async () => {
+      await untilPressOutsideCloses(page)
+      await page.mouse.click(370, 400)
+    },
+  })) {
+    await openMenu(page)
+    await close()
+    await expect(dialogOf(page), way).toHaveCount(0)
+    await expect(menuButtonOf(page), way).toBeFocused()
+  }
+  const dialog = await openMenu(page)
+  await accountOf(dialog).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialogOf(page)).toHaveCount(0)
+})
+
+test('page stays locked and out of reach until the menu has slid out', async ({ page }) => {
+  await serve(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  const setPlaybackRate = await animationsOf(page)
+  const dialog = await openMenu(page)
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+  await setPlaybackRate(0)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => dialog.evaluate((element) => element.getAnimations().length)).toBe(1)
+  for (let press = 0; press < 6; press++) {
+    await page.keyboard.press('Tab')
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+  }
+  await dialog.getByRole('link', { name: 'Gatherings' }).focus()
+  await page.keyboard.press('Enter')
+  const destination = await boxOf(dialog.getByRole('link', { name: 'Gatherings' }))
+  await page.mouse.click(destination.left + 20, destination.top + 20)
+  await expect(page).toHaveURL(/\/members$/)
+  await expect(page.locator('body')).toHaveCSS('overflow', 'hidden')
+  await setPlaybackRate(1)
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
+  await expect(menuButtonOf(page)).toBeFocused()
+})
+
+for (const answer of ['before', 'after'] as const) {
+  test(`main heading gets the focus when the next page answers ${answer} the menu is gone`, async ({ page }) => {
+    await serve(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, '/gatherings')
+    const setPlaybackRate = await animationsOf(page)
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/api/members', async (route) => {
+      await released
+      await route.fulfill({ json: members })
+    })
+    const dialog = await openMenu(page)
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+    const focused = await recordFocus(page)
+    if (answer === 'before') {
+      release()
+      await setPlaybackRate(0)
+      await dialog.getByRole('link', { name: 'Members' }).click()
+      await expect(page.locator('main h1')).toHaveText('Members')
+      await expect(dialog).toBeVisible()
+      await setPlaybackRate(1)
+    } else {
+      await dialog.getByRole('link', { name: 'Members' }).click()
+      await expect(dialogOf(page)).toHaveCount(0)
+      await expect(headingOf(page, 'Gatherings')).toBeVisible()
+      release()
+    }
+    await expect(headingOf(page, 'Members')).toBeFocused()
+    await expect(dialogOf(page)).toHaveCount(0)
+    expect(await focused()).not.toContain('Menu')
+  })
+}
+
+test('menu opened again while the chosen page loads closes when that page arrives', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings')
+  const release = await hold(page, '**/api/members')
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await openMenu(page)
+  await expect(headingOf(page, 'Members')).toHaveCount(0)
+  release()
+  await expect(headingOf(page, 'Members')).toBeFocused()
+  await expect(dialogOf(page)).toHaveCount(0)
+})
+
+test('menu opened again while the chosen page loads closes on a step back', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings')
+  await hold(page, '**/api/members')
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/members$/)
+  await openMenu(page)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/gatherings$/)
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(menuButtonOf(page)).toBeFocused()
+})
+
+test('menu opened again while the same page loads without its filter closes when that page arrives', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members?sections=1')
+  const release = await hold(page, '**/api/session')
+  await outdateSession(page)
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/members$/)
+  const dialog = await openMenu(page)
+  await expect(dialog).toBeVisible()
+  release()
+  await expect(dialog).toHaveCount(0)
+  await expect(menuButtonOf(page)).toBeFocused()
+})
+
+test('press on the open account menu chooses nothing while the menu around it slides out', async ({ page }) => {
+  await serve(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings')
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(headingOf(page, 'Members')).toBeFocused()
+  const signOuts: string[] = []
+  page.on('request', (request) => request.method() === 'DELETE' && signOuts.push(request.url()))
+  const setPlaybackRate = await animationsOf(page)
+  const dialog = await openMenu(page)
+  await accountOf(dialog).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+  const signOut = await boxOf(page.getByRole('menuitem', { name: 'Sign out' }))
+  await setPlaybackRate(0)
+  await page.goBack()
+  await expect.poll(() => dialog.evaluate((element) => element.getAnimations().length)).toBe(1)
+  await page.getByRole('menuitem', { name: 'Sign out' }).focus()
+  await page.keyboard.press('Enter')
+  await page.mouse.click(signOut.left + 20, signOut.top + 20)
+  await setPlaybackRate(1)
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(headingOf(page, 'Gatherings')).toBeFocused()
+  expect(signOuts).toEqual([])
+})
+
+test('a step back, the own member entry and the page already shown close the menu', async ({ page }) => {
+  await serve(page)
+  await page.route('**/api/members/1', (route) => route.fulfill({ json: members[0] }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings')
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(headingOf(page, 'Members')).toBeFocused()
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(menuButtonOf(page)).toBeFocused()
+  await openMenu(page)
+  await page.goBack()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(headingOf(page, 'Gatherings')).toBeFocused()
+  await accountOf(await openMenu(page)).click()
+  await page.getByRole('menuitem', { name: 'My member entry' }).click()
+  await expect(page).toHaveURL(/\/members\/1$/)
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(headingOf(page, 'Ada Lovelace')).toBeFocused()
+})
+
+test('sign-in page opens without the menu and scrolls again when the session ends', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings')
+  await openMenu(page)
+  await page.route('**/api/session', (route) => route.fulfill({ status: 401 }))
+  await outdateSession(page)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+  await expect(headingOf(page, 'Sign in')).toBeVisible()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
+})
+
+test('page that loads again on its own leaves the menu open', async ({ page }) => {
+  await serve(page)
+  await page.route('**/api/gatherings/5', (route) => route.fulfill({ status: 500 }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings/5')
+  await expect(headingOf(page, 'The page is not loading right now')).toBeVisible()
+  await page.unroute('**/api/gatherings/5')
+  await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: gathering }))
+  const release = await hold(page, '**/api/session')
+  await outdateSession(page)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  const dialog = await openMenu(page)
+  release()
+  await expect(page.locator('main h1')).toHaveText('Rehearsal weekend')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('link', { name: 'Gatherings' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+})
+
+test('choice of a language whose texts still load keeps the menu and the focus', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  const release = await hold(page, '**/api/catalogs/de')
+  await accountOf(await openMenu(page)).click()
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await expect(accountOf(dialogOf(page))).toBeFocused()
+  release()
+  const dialog = page.getByRole('dialog', { name: 'Menü' })
+  await expect(dialog.getByRole('button', { name: 'Konto von Ada Lovelace' })).toBeFocused()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+})
+
+test('focus follows the navigation when the window crosses the width of the change', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 768, height: 844 })
+  await open(page, '/members')
+  await openMenu(page)
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(sidebarOf(page).getByRole('link', { name: 'Members' })).toBeFocused()
+  await page.setViewportSize({ width: 768, height: 844 })
+  await expect(menuButtonOf(page)).toBeFocused()
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await expect(sidebarOf(page).getByRole('link', { name: 'Members' })).toBeFocused()
+  await page.setViewportSize({ width: 768, height: 844 })
+  await expect(menuButtonOf(page)).toBeFocused()
+  await openMenu(page)
+  await accountOf(page).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(sidebarOf(page).getByRole('link', { name: 'Members' })).toBeFocused()
+  await accountOf(page).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.setViewportSize({ width: 768, height: 844 })
+  await expect(menuButtonOf(page)).toBeFocused()
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await accountOf(page).focus()
+  await page.setViewportSize({ width: 768, height: 844 })
+  await expect(menuButtonOf(page)).toBeFocused()
+})
+
+test('form keeps focus and text when the window gets narrower', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await open(page, '/members/new')
+  const field = page.getByLabel('First name')
+  await field.fill('Clara')
+  await page.setViewportSize({ width: 768, height: 844 })
+  await expect(menuButtonOf(page)).toBeVisible()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue('Clara')
+})
+
+test('failed sign-out keeps the menu open and its message through the change to the sidebar', async ({ page }) => {
+  await serve(page)
+  await failSignOut(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  const dialog = await openMenu(page)
+  await accountOf(dialog).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  const message = dialog.getByRole('alert')
+  await expect(message).toHaveText(failure)
+  await expect(accountOf(dialog)).toBeFocused()
+  const gap = (await boxOf(accountOf(dialog))).top - (await boxOf(message)).bottom
+  expect(gap, 'message directly above the trigger').toBeLessThanOrEqual(8)
+  expect(gap).toBeGreaterThanOrEqual(0)
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(sidebarOf(page).getByRole('alert')).toHaveText(failure)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(menuButtonOf(page)).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('alert')).toHaveText(failure)
+  await openMenu(page)
+  await expect(page.getByText(failure)).toHaveCount(1)
+})
+
+test('sign-out that fails after the menu was closed shows its message in the header', async ({ page }) => {
+  await serve(page)
+  const release = await hold(page, '**/api/session', 'DELETE')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  await accountOf(await openMenu(page)).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialogOf(page)).toHaveCount(0)
+  release(500)
+  await expect(page.getByRole('banner').getByRole('alert')).toHaveText(failure)
+  await expect(menuButtonOf(page)).toBeFocused()
+  expect(await scrollsOnlyVertically(page)).toBe(true)
+})
+
+for (const width of [1280, 390]) {
+  test(`sign-out leaves no trace of the organizer area at ${width} px`, async ({ page }) => {
+    await serve(page)
+    let signedOut = false
+    await page.route('**/api/session', (route) => {
+      if (route.request().method() === 'DELETE') {
+        signedOut = true
+        return route.fulfill({ status: 204 })
+      }
+      return signedOut ? route.fulfill({ status: 401 }) : route.fallback()
+    })
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, '/members')
+    await expect(page.getByText('Sign out')).toHaveCount(0)
+    if (width === 390) await openMenu(page)
+    await accountOf(page).click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await expect(headingOf(page, 'Sign in')).toBeVisible()
+    await expect(page.getByRole('navigation')).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(accountOf(page)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'To the gatherings' })).toHaveCount(0)
+    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
+  })
+}
+
+test('account menu opens above its trigger', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, '/members')
+  await accountOf(page).click()
+  const menu = await boxOf(page.getByRole('menu'))
+  expect(menu.bottom).toBeLessThanOrEqual((await boxOf(accountOf(page))).top)
+  expect(menu.top).toBeGreaterThanOrEqual(0)
+})
+
+test('account menu leaves a long page with a bar at its lower edge where it is', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, '/projects/7/line-up')
+  await expect(page.locator('[data-slot=action-bar]')).toBeVisible()
+  const place = () => page.evaluate(() => window.scrollY)
+  await sidebarOf(page).getByRole('link', { name: 'Settings' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(accountOf(page)).toBeFocused()
+  expect(await place(), 'after Tab').toBe(0)
+  for (const press of [() => accountOf(page).click(), () => page.keyboard.press('Enter')]) {
+    await press()
+    await expect(page.getByRole('menu')).toBeVisible()
+    expect(await place(), 'after opening').toBe(0)
+    await page.keyboard.press('Escape')
+    await expect(accountOf(page)).toBeFocused()
+    expect(await place(), 'after closing').toBe(0)
+  }
+})
+
+test('account menu stays inside a low window when the dialog scrolls under it', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 320, height: 256 })
+  await open(page, '/members')
+  await enlargeText(page)
+  const dialog = await openMenu(page)
+  await accountOf(dialog).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  const inside = async () => {
+    const box = await boxOf(menu)
+    return box.top >= 0 && box.bottom <= 256 && box.left >= 0 && box.right <= 320
+  }
+  expect(await inside()).toBe(true)
+  for (const scrolled of [80, 0]) {
+    await dialog.evaluate((element, top) => element.scrollTo(0, top), scrolled)
+    await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBe(scrolled)
+    await expect.poll(inside, `scrolled to ${scrolled} px`).toBe(true)
+  }
+})
+
+test.describe('opening press', () => {
+  test.use({ hasTouch: true })
+  for (const pointer of ['mouse', 'finger'] as const) {
+    test(`${pointer} that opens the account menu over its trigger chooses no entry`, async ({ page }) => {
+      await serve(page)
+      await page.setViewportSize({ width: 320, height: 256 })
+      await open(page, '/members')
+      await enlargeText(page)
+      const dialog = await openMenu(page)
+      await accountOf(dialog).focus()
+      await page.keyboard.press('Enter')
+      const menu = page.getByRole('menu')
+      await expect(menu).toBeVisible()
+      const trigger = await boxOf(accountOf(dialog))
+      const entries = await Promise.all((await page.locator('[role^=menuitem]').all()).map(boxOf))
+      const overlaps = entries.map((entry) => ({ top: Math.max(entry.top, trigger.top), bottom: Math.min(entry.bottom, trigger.bottom, 256) }))
+      const overlap = overlaps.find(({ top, bottom }) => bottom - top > 4)
+      expect(overlap, 'entry over the trigger').toBeDefined()
+      const [x, y] = [(trigger.left + trigger.right) / 2, (overlap!.top + overlap!.bottom) / 2]
+      await page.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+      const { press, release } = await pointerAt(page, pointer, x, y)
+      await press()
+      await expect(menu).toBeVisible()
+      const entryUnderPointer = () => page.evaluate(([left, top]) => document.elementFromPoint(left!, top!)?.closest('[role^=menuitem]')?.textContent, [x, y])
+      await expect.poll(entryUnderPointer, 'entry under the pointer').toBeTruthy()
+      await release()
+      await expect(menu).toBeVisible()
+      await expect(page).toHaveURL(/\/members$/)
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+      const own = page.getByRole('menuitem', { name: 'My member entry' })
+      await (pointer === 'finger' ? own.tap() : own.click())
+      await expect(page).toHaveURL(/\/members\/1$/)
+    })
+  }
+})
+
+for (const [width, height] of [
+  [1280, 500],
+  [844, 390],
+  [320, 568],
+  [320, 256],
+] as const) {
+  test(`account menu lies inside the window at ${width} by ${height} px with enlarged text`, async ({ page }) => {
+    await serve(page)
+    await page.setViewportSize({ width, height })
+    await open(page, '/members')
+    await enlargeText(page)
+    const dialog = await openMenu(page)
+    await accountOf(dialog).focus()
+    await page.keyboard.press('Enter')
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    const box = await boxOf(menu)
+    expect(Math.min(box.left, box.top), 'left and upper edge').toBeGreaterThanOrEqual(0)
+    expect(box.right, 'right edge').toBeLessThanOrEqual(width)
+    expect(box.bottom, 'lower edge').toBeLessThanOrEqual(height)
+    if (height === 256) {
+      near(box.top, 16, 'room above the menu')
+      near(box.bottom, height - 16, 'room below the menu')
+      expect(box.bottom, 'menu covers the trigger').toBeGreaterThan((await boxOf(accountOf(dialog))).top)
+    }
+    await expect(page.getByRole('menuitem', { name: 'My member entry' })).toBeInViewport({ ratio: 1 })
+    for (const entry of [
+      page.getByRole('menuitem', { name: 'My member entry' }),
+      page.getByRole('menuitemradio', { name: 'Deutsch' }),
+      page.getByRole('menuitemradio', { name: 'English' }),
+      page.getByRole('menuitem', { name: 'Sign out' }),
+    ]) {
+      await expect(entry).toBeFocused()
+      await expect(entry).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('ArrowDown')
+    }
+  })
+}
+
+test('axe finds nothing in the sidebar, in the header of a phone and in the open menu', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, '/members')
+  expect(await violations(page), 'sidebar').toEqual([])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(menuButtonOf(page)).toBeVisible()
+  expect(await violations(page), 'header of a phone').toEqual([])
+  await openMenu(page)
+  expect(await violations(page), 'open menu').toEqual([])
+})
+
+test('personal link with a session leads to the gatherings', async ({ page }) => {
+  await serve(page)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, '/invitation#unknown')
+    const header = page.getByRole('banner')
+    await expect(header.getByText('Adunata')).toBeVisible()
+    await expect(header.getByLabel('Language')).toBeVisible()
+    expect(await scrollsOnlyVertically(page)).toBe(true)
+    await header.getByRole('link', { name: 'To the gatherings' }).click()
+    await expect(headingOf(page, 'Gatherings')).toBeFocused()
+  }
+})

@@ -7,7 +7,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { LocalizationProvider } from '@/l10n/LocalizationProvider'
@@ -15,6 +15,7 @@ import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { renderApp } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -67,6 +68,8 @@ function renderLocalizedApp(pathname: string) {
 }
 
 describe('account menu', () => {
+  beforeEach(() => void wideContainers())
+
   it('lists the own member entry, the languages and sign-out last', async () => {
     signedIn()
     renderApp('/members')

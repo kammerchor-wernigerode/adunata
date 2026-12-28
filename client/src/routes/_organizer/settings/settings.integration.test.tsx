@@ -12,6 +12,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { resultRendered } from '@/lib/resultRendered'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -275,6 +276,7 @@ describe('retry of the settings while the sections fail', () => {
   })
 
   it.each(['during', 'after'])('leaves the focus on a link of the navigation when the organizer moved to it and the sections fail %s the retry', async (moment) => {
+    wideContainers()
     const { failSections, failSettings } = await retrySettings()
     if (moment === 'after') await failSettings()
     const link = screen.getByRole('link', { name: 'Gatherings' })

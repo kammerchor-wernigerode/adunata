@@ -25,7 +25,7 @@ import {
 import type { Gathering, GatheringInput, ListedGathering, ListedProject, ResponseCounts } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { focusedHeading, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { focusedHeading, followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
@@ -503,7 +503,7 @@ describe('gathering form', () => {
     await fillNew()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(saves).toHaveLength(1))
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await followDestination('Gatherings')
     await waitFor(() => expect(lists).toHaveLength(1))
     for (const answer of saves) answer()
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
@@ -529,7 +529,7 @@ describe('gathering form', () => {
     )
     const { router } = renderApp('/gatherings/new')
     await fillNew()
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await followDestination('Gatherings')
     await waitFor(() => expect(lists).toHaveLength(1))
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
@@ -559,7 +559,7 @@ describe('gathering form', () => {
     await fillNew()
     await userEvent.click(screen.getByRole('button', { name }))
     await waitFor(() => expect(saves).toHaveLength(1))
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await followDestination('Gatherings')
     await waitFor(() => expect(lists.length).toBeGreaterThan(0))
     for (const answer of saves) answer()
     await screen.findByRole('link', { name: 'Rehearsal weekend' })
@@ -585,7 +585,7 @@ describe('gathering form', () => {
     const requests = recordRequests(server)
     const { router } = renderApp('/gatherings/new')
     await fillNew()
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await followDestination('Gatherings')
     await waitFor(() => expect(lists).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     for (const answer of lists) answer()
@@ -1297,7 +1297,7 @@ describe('gathering list by project', () => {
     expect(localStorage.getItem('adunata.gathering-order')).toBe('date')
   })
 
-  it('opens by date again on the way back from a project through the header', async () => {
+  it('opens by date again on the way back from a project through the menu', async () => {
     byProject([march], [], [oratorio])
     server.use(
       getGetProjectMockHandler(oratorio),
@@ -1310,7 +1310,7 @@ describe('gathering list by project', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'By date' }))
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } }))
     await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await followDestination('Gatherings')
     expect(await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).toBeTruthy()
     expect(chip('By date').getAttribute('aria-checked')).toBe('true')
   })

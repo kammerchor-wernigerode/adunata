@@ -3,6 +3,7 @@ import { created, isoDay } from './data.ts'
 import { expectFill, tokenColour } from './fill.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { session } from './session.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US', storageState: session })
 
@@ -29,7 +30,7 @@ async function view(page: Page, width: number, textSize: string) {
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, textSize)
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
 }
 
 async function openQuestion(page: Page, label: string): Promise<Locator> {

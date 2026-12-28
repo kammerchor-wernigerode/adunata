@@ -12,11 +12,11 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
+import { ListSection } from '@/components/ListSection'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Paging } from '@/components/Paging'
 import { SearchField } from '@/components/SearchField'
-import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -253,12 +253,12 @@ function MemberListPage() {
         </div>
       )}
       {shown.length > 0 && (
-        <Section padded={false} className="@container/list overflow-hidden">
+        <ListSection className="overflow-hidden">
           <ul className="divide-y divide-border">
             {shown.map((member) => (
               <li
                 key={member.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(6rem,11rem)_minmax(0,1fr)_auto]"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(6rem,11rem)_minmax(12rem,1fr)_auto]"
               >
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <Link to="/members/$memberId" params={{ memberId: String(member.id) }} className="font-medium break-words">
@@ -291,7 +291,7 @@ function MemberListPage() {
               </li>
             ))}
           </ul>
-        </Section>
+        </ListSection>
       )}
       <Paging page={page} pages={pages} onTurn={turn} />
     </>

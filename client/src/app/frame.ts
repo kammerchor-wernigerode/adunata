@@ -4,6 +4,10 @@ export type FrameKind = 'organizer' | 'narrow'
 
 export const frameWidths: Record<FrameKind, string> = { organizer: 'max-w-frame', narrow: 'max-w-reading' }
 
+export const wideFormFrom = 62
+
+export const blockWidth = 80
+
 export const FrameContext = createContext<FrameKind | undefined>(undefined)
 
 export function useFrame() {

@@ -8,11 +8,9 @@ import { chipOnPage, RadioGroupChip, wrappingChip } from '@/components/ui/radio-
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
+import { columnsWidth } from '@/lib/columnsWidth'
 import { cn } from '@/lib/utils'
 import { bedTests, carTests, inSection, statuses, type BedFilter, type CarFilter, type Criteria, type SectionFilter, type StatusFilter } from './rows'
-
-/** The width in rem from which the groups of sections, beds and cars stand open. */
-const wide = 48
 
 type OverviewFiltersProps = {
   rows: OverviewRow[]
@@ -29,15 +27,15 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
   const translate = useTranslate()
   const id = useId()
   const [measure, width] = useWidthInRem()
-  const open = width >= wide
+  const open = width >= columnsWidth
   const active = criteria.sections.length + criteria.beds.length + criteria.cars.length
-  const label = 'basis-full text-sm text-muted-foreground @[48rem]/filters:basis-18'
+  const label = cn('text-sm text-muted-foreground', open ? 'basis-18' : 'basis-full')
   const line = 'flex flex-wrap items-center gap-x-3 gap-y-1.5'
   const count = (test: (row: OverviewRow) => boolean) => rows.filter(test).length
   const withoutSection = count((row) => inSection(row, 'none'))
 
   return (
-    <div ref={measure} className="@container/filters flex flex-col gap-2">
+    <div ref={measure} className="flex flex-col gap-2">
       <div className={line}>
         <span id={`${id}-status`} className={label}>
           {translate('overview-filter-status')}

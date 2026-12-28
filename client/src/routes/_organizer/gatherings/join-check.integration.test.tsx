@@ -19,7 +19,7 @@ import {
 import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { followDestination, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
@@ -161,7 +161,7 @@ function gatheringsHeldBack() {
 }
 
 async function leaveForGatherings() {
-  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+  await followDestination('Gatherings')
 }
 
 async function settledAfter(release: (() => void)[]) {

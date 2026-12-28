@@ -27,12 +27,12 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
-import { measuredWidth } from '@/testing/wideContainers'
+import { measuredWidth, wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -224,6 +224,7 @@ describe('gathering list', () => {
   })
 
   it('marks gatherings as the current entry on every page of a project', async () => {
+    wideContainers()
     signedIn()
     const { router } = renderApp('/projects/new')
     const navigation = await screen.findByRole('navigation', { name: 'Main navigation' })
@@ -238,9 +239,9 @@ describe('gathering list', () => {
   })
 })
 
-/** Opens the gathering list through the entry "Gatherings" of the header and returns the section "Current projects". */
+/** Opens the gathering list through the entry "Gatherings" of the menu and returns the section "Current projects". */
 async function backToGatheringList() {
-  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+  await followDestination('Gatherings')
   return (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
 }
 

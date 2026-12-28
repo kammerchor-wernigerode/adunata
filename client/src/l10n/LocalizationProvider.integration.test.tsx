@@ -6,7 +6,9 @@ import { render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { chooseOption } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { readStoredLocale } from './bundle'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { LocalizationProvider } from './LocalizationProvider'
 
@@ -59,6 +61,35 @@ describe('language of the client', () => {
     preferLanguages(['fr-FR'])
     openClient()
     expect(await screen.findByLabelText('Language')).toBeTruthy()
+  })
+
+  it('keeps the page in its language until the texts of the chosen one have loaded', async () => {
+    preferLanguages(['en'])
+    const german = heldRequest('*/api/catalogs/de')
+    server.use(german.handler)
+    openClient()
+    const switcher = await screen.findByLabelText('Language')
+    await chooseOption(switcher, 'Deutsch')
+    await german.asked()
+    expect(screen.getByLabelText('Language')).toBe(switcher)
+    expect(document.documentElement.lang).toBe('en')
+    german.answer(HttpResponse.text(readFileSync(path.join(import.meta.dirname, '../../../server/locales/de.ftl'), 'utf8')))
+    expect(await screen.findByLabelText('Sprache')).toBe(switcher)
+    expect(document.documentElement.lang).toBe('de')
+  })
+
+  it('takes back a chosen language whose texts have not loaded', async () => {
+    preferLanguages(['en'])
+    const german = heldRequest('*/api/catalogs/de')
+    server.use(german.handler)
+    openClient()
+    const switcher = await screen.findByLabelText('Language')
+    await chooseOption(switcher, 'Deutsch')
+    await german.asked()
+    expect(switcher.textContent).toBe('Deutsch')
+    await chooseOption(switcher, 'English')
+    expect(switcher.textContent).toBe('English')
+    expect(readStoredLocale()).toBe('en')
   })
 
   it('keeps a switched language after a reload', async () => {

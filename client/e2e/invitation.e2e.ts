@@ -3,6 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { linkInNewMail, mailsTo } from './mailpit.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -56,7 +57,7 @@ async function reflowsAt200Percent(page: Page): Promise<boolean> {
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
@@ -68,6 +69,7 @@ async function reflowsAt200Percent(page: Page): Promise<boolean> {
 /** Whether the first section of the page runs from edge to edge of the screen, or is a card with four edges, at a width of the viewport. */
 async function sectionShape(page: Page, width: number): Promise<'edge to edge' | 'card' | 'neither'> {
   await page.setViewportSize({ width, height: 844 })
+  await untilSettled(page)
   const shape = await page.locator('[data-slot="section"]').first().evaluate((section) => {
     const style = getComputedStyle(section)
     const box = section.getBoundingClientRect()
@@ -179,6 +181,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
     document.documentElement.style.fontSize = ''
   })
   await page.setViewportSize({ width: 1280, height: 800 })
+  await untilSettled(page)
   await expect(block).toBeVisible()
   const fold = block.getByRole('button', { name: /^Staffing/ })
   await expect(fold, `no fold control at 1280 px with ${count} sections`).toBeHidden()
@@ -197,7 +200,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   if (count > 6) {
     await expect(fold).toHaveText(`Staffing${count} sections`)
     await expect(fold, `folded with ${count} sections`).toHaveAttribute('aria-expanded', 'false')
@@ -219,6 +222,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
     document.documentElement.style.fontSize = ''
   })
   await page.setViewportSize({ width: 1280, height: 800 })
+  await untilSettled(page)
   await expect(fold, 'fold control hidden after widening').toBeHidden()
   await expect(firstName, 'focus kept across the breakpoint').toBeFocused()
   await page.setViewportSize({ width: 390, height: 844 })
@@ -273,6 +277,7 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
       document.documentElement.style.fontSize = ''
     })
     await page.setViewportSize({ width: 1280, height: 800 })
+    await untilSettled(page)
     const loaded = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/overview'))
     await page.goto(overview)
     const count = ((await (await loaded).json()) as { sections: unknown[] }).sections.length
@@ -291,9 +296,10 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%'
     })
-    await page.evaluate(() => document.fonts.ready)
+    await untilSettled(page)
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 800 })
+      await untilSettled(page)
       for (const row of await rows.all()) {
         await expect(row.getByText(/^Section number/), `section in each row at ${width} px with ${count} sections`).toBeVisible()
       }
@@ -327,7 +333,7 @@ async function expectWholeLineOnNarrowScreens(page: Page, line: Locator, label: 
       await page.evaluate((size) => {
         document.documentElement.style.fontSize = size
       }, fontSize)
-      await page.evaluate(() => document.fonts.ready)
+      await untilSettled(page)
       await expect(line, `${label} at ${width} px`).toBeVisible()
       expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), `${label} in full at ${width} px`).toBe(true)
       const box = await line.boundingBox()
@@ -427,12 +433,13 @@ test('organizer invites and a member answers through the personal link',async ({
   await member.evaluate(() => {
     document.documentElement.style.fontSize = '150%'
   })
-  await member.evaluate(() => document.fonts.ready)
+  await untilSettled(member)
   expect(await member.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'open response form at 320 px and 150 %').toBe(true)
   await member.evaluate(() => {
     document.documentElement.style.fontSize = ''
   })
   await member.setViewportSize({ width: 1280, height: 720 })
+  await untilSettled(member)
   await member.getByLabel('How many seats are free, not counting you?').fill('3')
   await member.getByRole('button', { name: 'Save response' }).click()
   await expect(member.getByRole('heading', { level: 2, name: 'Response saved' })).toBeFocused()
@@ -466,8 +473,9 @@ test('organizer invites and a member answers through the personal link',async ({
   await camp.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
-  await camp.evaluate(() => document.fonts.ready)
+  await untilSettled(camp)
   await camp.setViewportSize({ width: 320, height: 800 })
+  await untilSettled(camp)
   await expect(camp.locator('[role="img"][data-short] [data-slot="length"]')).toHaveText('7 days')
   expect(await camp.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'strip of 7 days at 320 px and 200 %').toBe(true)
   await camp.close()
@@ -486,14 +494,16 @@ test('organizer invites and a member answers through the personal link',async ({
   const pageFits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
   for (const width of [1280, 720, 390]) {
     await page.setViewportSize({ width, height: 800 })
+    await untilSettled(page)
     expect(await pageFits(), `overview of 14 days at ${width} px`).toBe(true)
   }
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 })
+    await untilSettled(page)
     expect(await pageFits(), `overview of 14 days at ${width} px with 200 %`).toBe(true)
   }
   await page.evaluate(() => {
@@ -501,6 +511,7 @@ test('organizer invites and a member answers through the personal link',async ({
   })
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 })
+    await untilSettled(page)
     await expect.poll(async () => (await labelGaps(page)).length, { message: `labels of 14 days at ${width} px` }).toBeGreaterThanOrEqual(2)
     const gaps = await labelGaps(page)
     for (const gap of gaps) expect(gap, `gap between labels at ${width} px`).toBeGreaterThan(0)
@@ -524,7 +535,7 @@ test('organizer invites and a member answers through the personal link',async ({
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   expect(await pageFits(), 'overview in German with an uninvited member at 390 px with 200 %').toBe(true)
   for (const control of [choose, download]) {
     expect((await control.boundingBox())!.height, 'height of an overview control').toBeGreaterThanOrEqual(44)
@@ -543,7 +554,7 @@ test('organizer invites and a member answers through the personal link',async ({
     await page.evaluate((size) => {
       document.documentElement.style.fontSize = size
     }, textSize)
-    await page.evaluate(() => document.fonts.ready)
+    await untilSettled(page)
     await page.getByRole('button', { name: /Vorauswahl übernehmen/ }).click()
     const option = page.getByRole('group', { name: 'Mitwirkende eines Projekts' }).getByRole('option', { name: new RegExp(`^${projects[0]} \\(\\d+\\)$`) })
     await expect(option, `long project name in the preselection at ${width} px`).toBeVisible()

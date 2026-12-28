@@ -6,6 +6,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from './fixtures.ts'
 import { checkTriggerSpanningCard } from './foldTrigger.ts'
 import { session } from './session.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -96,7 +97,7 @@ async function fits(page: Page, width: number, textSize: string): Promise<boolea
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, textSize)
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   const fitting = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
@@ -153,16 +154,19 @@ test('page of a project for an asked member with 1, 4 and 12 gatherings', async 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
+  await untilSettled(page)
   expect(await wholeInside(page, longName), 'name of 100 characters at 390 px with text at 200 %').toBe(true)
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
   })
 
   await page.setViewportSize({ width: 320, height: 844 })
+  await untilSettled(page)
   const choice = page.getByRole('radiogroup').first()
   const tops = await choice.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().top))
   expect(new Set(tops).size, 'Yes, Maybe and No one below the other in a narrow card').toBe(3)
   await page.setViewportSize({ width: 1280, height: 800 })
+  await untilSettled(page)
   const wide = await choice.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().top))
   expect(new Set(wide).size, 'Yes, Maybe and No side by side in a wide card').toBe(1)
 })
@@ -243,11 +247,13 @@ test.describe('page of a project for organizers', () => {
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%'
       })
+      await untilSettled(page)
       expect(await wholeInside(page, longLastName), `last name of 100 characters at 390 px with text at 200 % with ${count} asked members`).toBe(true)
       await page.evaluate(() => {
         document.documentElement.style.fontSize = ''
       })
       await page.setViewportSize({ width: 1280, height: 800 })
+      await untilSettled(page)
       await trigger.click()
       await expect(trigger).toHaveAttribute('aria-expanded', 'false')
       await checkPage(page, `page with ${count} asked members folded`)

@@ -11,6 +11,7 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import type { Direction, Section as EnsembleSection } from '@/api/generated/model'
+import { ListSection } from '@/components/ListSection'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -120,7 +121,7 @@ function SectionListPage() {
         </Section>
       )}
       {list && list.length > 0 && (
-        <Section padded={false} className="@container/list overflow-hidden">
+        <ListSection className="overflow-hidden">
           <ul className="divide-y divide-border">
             {list.map((section, index) => (
               <li
@@ -162,7 +163,7 @@ function SectionListPage() {
               </li>
             ))}
           </ul>
-        </Section>
+        </ListSection>
       )}
       {list && list.length > 0 && unassigned > 0 && (
         <p className="max-w-reading">
