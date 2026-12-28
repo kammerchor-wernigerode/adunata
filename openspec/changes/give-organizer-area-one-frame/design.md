@@ -37,7 +37,7 @@ Rejected: a `route.tsx` in each of the three folders. It moves nothing, but stat
 
 ### Error page and unknown address
 
-`RouteError` reads the context of the frame. In the organizer frame the heading stands above a section in the narrow column, in the narrow frame inside the section. Without a frame around it, which happens when `beforeLoad` of `_organizer` fails, it picks the frame by `useOrganizer`. The first request for a session that fails leads to the narrow frame. The error page keeps the frame it started with, because its header asks for the session once more and an answer would otherwise move the heading. When a later check of a session fails, the cached session still counts, so the organizer frame and its navigation stay. The query for the session therefore fails on every status other than 200 and 401, because an answer with status 500 would replace the cached session. "Try again" resets the failed queries except a session that is still cached, and `beforeLoad` checks that one again. The query takes no abort signal. TanStack Query would otherwise cancel the check when the header unmounts and hand `beforeLoad` the old session.
+`RouteError` reads the context of the frame. In the organizer frame the heading stands above a section in the narrow column, in the narrow frame inside the section. Without a frame around it, which happens when `beforeLoad` of `_organizer` fails, it picks the frame by `useOrganizer`. The first request for a session that fails leads to the narrow frame. The error page keeps the frame it started with, because its header asks for the session once more and an answer would otherwise move the heading. When a later check of a session fails, the cached session still counts, so the organizer frame and its navigation stay. The query for the session therefore fails on every status other than 200 and 401, because an answer with status 500 would replace the cached session. "Try again" checks the session before it loads anything else. When that check fails outside the narrow frame, the error page stays as it is, because loading the route again would remove header, main area and footer and build them anew, with a focus or an open menu in them lost. A page in the narrow frame needs no session, so it loads again either way. The check there also shows a session that ended while the server was down. The query takes no abort signal. TanStack Query would otherwise cancel a check when the header unmounts and hand `beforeLoad` the old session.
 
 An unknown address lies below no layout route, and today `RootLayout` gives it the header. A small `defaultNotFoundComponent` keeps the text "Not Found" and picks the frame by `useOrganizer`: nothing while the session is unknown, the organizer frame with a session and the narrow frame without one. `useOrganizer` counts the session as unknown only before its first answer. A header that mounts after a failed request asks once more, and a session that turned unknown again would take the frame away and repeat the request without end. #602 replaces the content.
 
@@ -70,6 +70,8 @@ The container `page` stays around the main area inside the frame. It measures th
 
 `html` gets `scrollbar-gutter: stable`. The dialogs of Radix lock the page with `react-remove-scroll`, which adds a right margin to `body` as wide as the scroll bar. With a reserved room that margin moves the page a second time. A rule for `body[data-scroll-locked]`, more specific than the one of the library and with `!important`, sets it to 0 inside `@supports (scrollbar-gutter: stable)`. The overlay of a dialog does not cover the reserved room, so `html` takes the dimmed page colour while an overlay is there.
 
+At 320 px the reserved room leaves 305 px to the page. The name in the header therefore asks for less width before the language select wraps, so both still share a row.
+
 Rejected: `overflow-y: scroll` on `html`. The lock of a dialog sets `overflow` on `body`, which then no longer reaches the window.
 
 ### Bar in a low window
@@ -80,7 +82,7 @@ Rejected: a second hook that measures the window in JavaScript, because CSS answ
 
 ### Tests
 
-An end-to-end file `client/e2e/frame.e2e.ts` measures left edge and heading. It starts Chromium without `--hide-scrollbars` and with `--disable-features=OverlayScrollbar`, so the scroll bar takes room on Linux and on macOS. Integration tests cover the frame per session, the empty first load, the unknown address and the error page, because they need held or failing requests.
+An end-to-end file `client/e2e/frame.e2e.ts` measures left edge and heading. It starts Chromium without `--hide-scrollbars` and with `--disable-features=OverlayScrollbar`, so the scroll bar shows and takes room on Linux and on macOS. All other end-to-end files start with the second flag too, because the reserved room exists on Linux even while the scroll bar is hidden. A test of a breakpoint therefore measures the page and not the window. Integration tests cover the frame per session, the empty first load, the unknown address and the error page, because they need held or failing requests.
 
 ### Documentation
 

@@ -31,6 +31,10 @@ Running text and a message, such as an alert or a notice after an action, SHALL 
 - **WHEN** an organizer reads the description of a gathering above its overview on a screen 1280 px wide
 - **THEN** no line of the description is longer than the reading width
 
+#### Scenario: Line below the heading of the choice of members
+- **WHEN** an organizer opens the choice of members to invite for a gathering, and once more for a project, whose title or name has 100 characters without a space, on a screen 1280 px wide
+- **THEN** the line below the main heading wraps and is no wider than the reading width
+
 #### Scenario: Message on a page of the whole frame
 - **WHEN** the list of members names a member just deleted in an alert, and once more when the list fails to load, on a screen 1280 px wide
 - **THEN** each alert is at most 34rem wide and starts at the left edge of the frame
@@ -132,7 +136,11 @@ A page of the organizer area SHALL get the frame of the organizer area only with
 #### Scenario: Later check of the session fails
 - **WHEN** a signed-in organizer changes to another page of the organizer area and the request that checks the session again gets no answer or an answer that reports an error of the server
 - **THEN** the error page stands in the frame of the organizer area, and its header still shows navigation and account
-- **AND** both stay when "Try again" fails too
+- **AND** when "Try again" fails too, header, main area and footer stay the same elements
+
+#### Scenario: Session ended while a personal link failed to load
+- **WHEN** a personal link fails to load for a signed-in organizer, the session ends meanwhile and the organizer chooses "Try again"
+- **THEN** the client notices the end of the session and leads to the sign-in page
 
 #### Scenario: Unknown address without an answer
 - **WHEN** someone opens an address that no page has and every request for the session fails
