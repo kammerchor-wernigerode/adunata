@@ -22,9 +22,10 @@ type DatePickerProps = Pick<ComponentProps<typeof Button>, 'className' | 'disabl
   displayFormat: Intl.DateTimeFormatOptions
   firstDay?: string
   lastDay?: string
+  storedDay?: string | null
 }
 
-/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. */
+/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. Its limits begin at `storedDay` when that lies before `firstDay`, because pickers move an earlier day to the limit. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. */
 export function DatePicker({
   id,
   labelId,
@@ -35,6 +36,7 @@ export function DatePicker({
   displayFormat,
   firstDay,
   lastDay,
+  storedDay,
   className,
   ...control
 }: DatePickerProps) {
@@ -54,7 +56,7 @@ export function DatePicker({
           type="date"
           aria-labelledby={labelId}
           value={value}
-          min={firstDay || undefined}
+          min={storedDay && firstDay && storedDay < firstDay ? storedDay : firstDay || undefined}
           max={lastDay || '9999-12-31'}
           onChange={(event) => onChange(event.target.value)}
           className="appearance-none pr-9 text-left [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-9 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-date-and-time-value]:text-left"

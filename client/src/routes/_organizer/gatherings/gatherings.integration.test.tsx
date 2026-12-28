@@ -733,6 +733,7 @@ describe('gathering form', () => {
     )
     renderApp('/gatherings/1/edit')
     const firstDay = await screen.findByLabelText<HTMLInputElement>('First day')
+    expect(firstDay.min).toBe('2027-03-08')
     fireEvent.change(firstDay, { target: { value: '2027-03-09' } })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('The first day cannot lie in the past.')).toBeTruthy()

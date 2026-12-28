@@ -467,6 +467,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
               onChange(chosen)
             }}
             firstDay={name === 'firstDay' ? today : chosenFirstDay || undefined}
+            storedDay={name === 'firstDay' ? gathering?.firstDay : undefined}
             gridLabel={translate(name === 'firstDay' ? 'gathering-first-day' : 'gathering-last-day')}
             navigationLabel={translate(name === 'firstDay' ? 'gathering-first-day-months' : 'gathering-last-day-months')}
             className="h-auto min-h-11 w-full justify-between border-input py-2 text-left font-normal whitespace-normal"
@@ -538,6 +539,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
               aria-describedby={tooLate ? `${id}-${name}-error` : undefined}
               firstDay={today}
               lastDay={lastDay}
+              storedDay={gathering?.lastDayToAnswer}
               disabled={!chosenFirstDay}
               className="h-auto min-h-11 w-full justify-between border-input py-2 text-left font-normal whitespace-normal"
               gridLabel={translate('gathering-deadline-last-day')}
