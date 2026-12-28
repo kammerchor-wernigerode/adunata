@@ -150,7 +150,7 @@ All parts of the export SHALL show the data at one moment.
 - **THEN** the file still holds the invitations, projects and mails of the member
 
 ### Requirement: Export on the page of a member
-The page of a member SHALL offer the section "Export data", in German "Daten exportieren", between the form and the section "Delete member", in German "Mitglied löschen". It SHALL hold the link "Download JSON", in German "JSON herunterladen", which downloads the export. The link SHALL be a shadcn component. The page of a new member SHALL not offer the section.
+The page of a member SHALL offer the section "Export data", in German "Daten exportieren", between the form and the section "Delete member", in German "Mitglied löschen". It SHALL hold the link "Download JSON", in German "JSON herunterladen", which downloads the export. The link SHALL be a shadcn component. The page of a new member SHALL not offer the section. A failed download SHALL leave the page and its unsaved entries as they are.
 
 #### Scenario: Link
 - **WHEN** an organizer opens the page of the member with the id 12
@@ -159,6 +159,10 @@ The page of a member SHALL offer the section "Export data", in German "Daten exp
 #### Scenario: New member
 - **WHEN** an organizer opens the page to add a member
 - **THEN** the page shows no section "Export data"
+
+#### Scenario: Failed download
+- **WHEN** an organizer changed the last name in the form without saving, the session has expired and the organizer chooses "Download JSON"
+- **THEN** the browser saves no file, and the page still shows the form with the changed last name
 
 ### Requirement: Texts next to the export
 The section SHALL say "The data that Adunata stores about { $name }, as a JSON file. Texts elsewhere that mention { $name } are not in it.", in German "Die Daten, die Adunata über { $name } speichert, als JSON-Datei. Texte an anderer Stelle, die { $name } erwähnen, stehen nicht darin." It SHALL also show the notice about personal data that the overview shows next to "Download CSV". Both SHALL describe the link and show without hover or click.

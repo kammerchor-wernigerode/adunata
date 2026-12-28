@@ -72,9 +72,9 @@ The schemas in the OpenAPI document need names that no context uses yet, such as
 
 ### A plain link on the page
 
-The section uses a link with the look of a button, as `DownloadOverview` does for the CSV file, and reuses its notice `overview-download-notice`. The browser saves the file, and the page needs no state. A `fetch` with a `Blob` as in `CalendarDownload` was rejected. It exists there because the secret travels in a header, and here the cookie travels by itself.
+The section uses a link with the look of a button, as `DownloadOverview` does for the CSV file, and reuses its notice `overview-download-notice`. The browser saves the file, and the page needs no state. The link has the attribute `download`. Without it the browser opens the empty answer of a failed export in place of the page, and the unsaved entries of the form are lost. With it the browser reports the failed download and the page stays. The file name still comes from the answer. A `fetch` with a `Blob` as in `CalendarDownload` was rejected. It exists there because the secret travels in a header, and here the cookie travels by itself.
 
-The local prototype of the redesign does not draw this section. It follows the section "Delete member" in structure and the CSV link in look, so it adds no new pattern. It stands before "Delete member", because a destructive action comes last.
+The section follows the section "Delete member" in structure and the CSV link in look, so it adds no new pattern. It stands before "Delete member", because a destructive action comes last.
 
 ### A test compares the export with the schema
 
@@ -94,7 +94,7 @@ No decision needs a record, because sections 5 and 8 hold every subject and no e
 
 ## Risks / Trade-offs
 
-- [An expired session or a member deleted meanwhile shows the error of the browser instead of an alert of the page] → The CSV link behaves alike. Loading the page again leads to the sign-in page or to the list of members.
+- [An expired session or a member deleted meanwhile shows as a failed download of the browser and not as an alert of the page] → The page and the unsaved entries of its form stay. Loading the page again leads to the sign-in page or to the list of members.
 - [The file holds much personal data and leaves the control of Adunata] → The notice next to the link says so, and the guide lists the file among the data that a deletion does not reach.
-- [A comment of the member can name other people] → It is data of the member. The guide tells the organizer to read the file before handing it out.
-- [Free text elsewhere names the person] → The page and the guide say that the export does not find it, and the guide keeps the step by hand.
+- [Free text in the file can name other people, such as a comment of the member or the description of a gathering in the calendar file of a waiting mail] → It is part of the stored data of the member. The guide names these texts and tells the organizer to read the file before handing it out.
+- [Free text elsewhere names the person] → The page and the guide say that the export does not find it, and the guide keeps the steps by hand.
