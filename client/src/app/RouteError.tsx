@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { holdsSession, sessionQueryOptions, useOrganizer } from '@/access/useOrganizer'
 import { type FrameKind, useFrame } from '@/app/frame'
 import { PageFrame } from '@/app/PageFrame'
+import { ReportedFailure } from '@/app/ReportedFailure'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -17,7 +18,7 @@ export function RouteError() {
   const translate = useTranslate()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const surrounding = useFrame()
+  const surrounding = useFrame()?.kind
   const organizer = useOrganizer()
   const [ownFrame] = useState<FrameKind>(organizer ? 'organizer' : 'narrow')
   const id = useId()
@@ -47,6 +48,7 @@ export function RouteError() {
   )
   const content = inOrganizerFrame ? (
     <>
+      <ReportedFailure />
       {title}
       <NarrowColumn>{section}</NarrowColumn>
     </>

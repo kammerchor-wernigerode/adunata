@@ -23,7 +23,7 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await open(page, '/members')
     const [header, heading] = [await boxOf(nameOfEnsemble(page)), await boxOf(mainHeading(page))]
-    for (const path of ['/members/100', '/settings', '/settings/contact', '/gatherings/new', '/gatherings']) {
+    for (const path of ['/members/100', '/settings', '/settings/contact', '/settings/sections/1', '/gatherings/5/edit', '/gatherings/new', '/gatherings']) {
       await open(page, path)
       const [ownHeader, own] = [await boxOf(nameOfEnsemble(page)), await boxOf(mainHeading(page))]
       near(ownHeader.left, header.left, `${path}, left edge of the name`)
@@ -38,6 +38,48 @@ for (const width of [1280, 390]) {
     expect(title.top).toBeGreaterThanOrEqual(place.bottom - 1)
   })
 }
+
+test('empty row of 44 px stands between the edge of the window or the header and the main heading of the first level', async ({ page }) => {
+  await serve(page)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, '/members')
+    const row = page.locator('[data-slot=breadcrumbs-row]')
+    await expect(row).toBeEmpty()
+    const box = await boxOf(row)
+    near(box.top, width === 1280 ? 16 : (await boxOf(page.getByRole('banner'))).bottom, `top of the row at ${width} px`)
+    near(box.bottom - box.top, 44, `height of the row at ${width} px`)
+    near((await boxOf(mainHeading(page))).top, box.bottom, `top of the heading at ${width} px`)
+  }
+})
+
+test('row of the breadcrumbs keeps its place and height while the next page loads', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await open(page, '/projects/7')
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/projects/7/line-up', async (route) => {
+    await released
+    await route.fallback()
+  })
+  const trail = page.getByRole('navigation', { name: 'Parent pages' })
+  const row = page.locator('[data-slot=breadcrumbs-row]')
+  const before = await boxOf(row)
+  await page.evaluate(() => {
+    history.pushState({}, '', '/projects/7/line-up')
+  })
+  await expect(trail.getByRole('listitem')).toHaveText(['Gatherings', 'Weihnachtsoratorium'])
+  await expect(trail.getByRole('link')).toHaveCount(2)
+  expect(await boxOf(row)).toEqual(before)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(trail.getByRole('listitem')).toHaveText(['Weihnachtsoratorium'])
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await expect(page.locator('[data-slot=sidebar]')).toBeVisible()
+  release()
+  await expect(trail.getByRole('listitem')).toHaveText(['Gatherings', 'Weihnachtsoratorium', 'Line-up'])
+  expect(await boxOf(row)).toEqual(before)
+})
 
 test('list fills the wide frame, forms the narrow column and a personal link the narrow frame in the middle', async ({ page }) => {
   await serve(page)

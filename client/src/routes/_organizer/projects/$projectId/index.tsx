@@ -3,6 +3,7 @@ import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { useGetProject } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
+import { destinationSteps, projectStep } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
 import { ProjectDescription } from '@/planning/ProjectDescription'
 import { Alert } from '@/components/ui/alert'
@@ -18,6 +19,7 @@ import { ProjectGatherings } from '../-components/ProjectGatherings'
 import { ProjectLineUp } from '../-components/ProjectLineUp'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/')({
+  staticData: { steps: [destinationSteps.gatherings, projectStep] },
   loader: ({ context: { queryClient }, params: { projectId } }) => loadProject(queryClient, projectId),
   component: ProjectPage,
 })

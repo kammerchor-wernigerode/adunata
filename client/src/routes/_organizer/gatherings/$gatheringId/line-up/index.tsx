@@ -11,6 +11,7 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import type { GatheringLineUpMember } from '@/api/generated/model'
+import { destinationSteps, gatheringStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
 import { PageTitle } from '@/components/PageTitle'
 import { SearchField } from '@/components/SearchField'
@@ -39,6 +40,7 @@ function withChoice(choices: Record<number, boolean>, id: number, on: boolean, s
 }
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/line-up/')({
+  staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/line-up', text: 'breadcrumbs-line-up' }] },
   remountDeps: ({ params }) => params.gatheringId,
   loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
     const id = Number(gatheringId)

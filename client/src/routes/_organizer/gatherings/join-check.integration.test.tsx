@@ -20,6 +20,7 @@ import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProjec
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { followDestination, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { breadcrumbs } from '@/testing/breadcrumbs'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
@@ -206,6 +207,15 @@ describe('step "Check the change"', () => {
     expect(within(step()).getByRole('button', { name: 'Back to the form' }).getAttribute('data-variant')).toBe('outline')
     expect(within(step()).queryByRole('table')).toBeNull()
     expect(await violations(container)).toEqual([])
+  })
+
+  it('keeps the breadcrumbs of the form', async () => {
+    signedIn()
+    checking(checked(withResponses))
+    renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await screen.findByRole('heading', { level: 1, name: 'Check the change' })
+    expect(breadcrumbs()).toEqual([['Gatherings', '/gatherings'], ['Adventssingen', '/gatherings/1'], ['Edit', null]])
   })
 
   it('names what the join does to one invited member', async () => {
@@ -631,13 +641,13 @@ describe('saving from the step "Check the change"', () => {
     await leaveForGatherings()
     await waitFor(() => expect(gatherings.length).toBeGreaterThan(0))
     for (const answer of saves) answer()
-    await screen.findByRole('link', { name: 'Adventssingen' })
+    await within(screen.getByRole('main')).findByRole('link', { name: 'Adventssingen' })
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
     for (const answer of gatherings) answer()
     expect(router.state.location.pathname).toBe('/gatherings/1/edit')
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Adventssingen' })).toBeTruthy()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Adventssingen' })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: 'Weihnachtsoratorium' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false)
     expect(requests.filter((request) => request.startsWith('PUT'))).toHaveLength(1)

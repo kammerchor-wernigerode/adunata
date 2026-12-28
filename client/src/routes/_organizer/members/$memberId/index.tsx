@@ -2,13 +2,24 @@ import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getListMembersQueryOptions, getListOrganizersQueryOptions, useListMembers, useListOrganizers } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
+import { destinationSteps, nameFrom, type Step } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { MemberForm } from '../-components/MemberForm'
 
+const memberStep: Step = {
+  to: '/members/$memberId',
+  name: ({ memberId }) =>
+    nameFrom(getListMembersQueryOptions(), (members) => {
+      const member = members.find(({ id }) => String(id) === memberId)
+      return member && `${member.firstName} ${member.lastName}`
+    }),
+}
+
 export const Route = createFileRoute('/_organizer/members/$memberId/')({
+  staticData: { steps: [destinationSteps.members, memberStep] },
   loader: async ({ context: { queryClient }, params: { memberId } }) => {
     const [members, organizers] = await Promise.all([
       queryClient.query(getListMembersQueryOptions()),

@@ -21,6 +21,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
 import { setupApiServer } from '@/testing/server'
@@ -152,6 +153,15 @@ async function continueToCheck() {
 }
 
 describe('selection of members for a project', () => {
+  it('keeps the breadcrumbs in the step "Check"', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    const choice = breadcrumbs()
+    expect(choice.at(-1)).toEqual(['Invite members', null])
+    await continueToCheck()
+    expect(breadcrumbs()).toEqual(choice)
+  })
+
   it('marks the line-up and the asked members and leaves out inactive ones', async () => {
     const { container } = openChoice()
     expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()

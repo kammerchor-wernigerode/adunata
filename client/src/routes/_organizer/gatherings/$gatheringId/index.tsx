@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { getGetGatheringQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey, useGetGathering } from '@/api/generated/api'
+import { destinationSteps, gatheringStep } from '@/app/steps'
 import { DayStrip } from '@/components/DayStrip'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
@@ -13,7 +14,10 @@ import { InvitationActions } from './-components/InvitationActions'
 import { Overview } from './-components/Overview'
 import { PartOfProjects } from './-components/PartOfProjects'
 
-export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({ component: GatheringPage })
+export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({
+  staticData: { steps: [destinationSteps.gatherings, gatheringStep] },
+  component: GatheringPage,
+})
 
 /** The organizer's view of one gathering. It opens on the page colour with the place, the title with the action to edit it, the day strip, the projects of the gathering, the deadline and the description. */
 function GatheringPage() {

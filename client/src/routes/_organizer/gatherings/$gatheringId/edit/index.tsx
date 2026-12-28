@@ -1,12 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getListProjectsQueryOptions, useGetGathering } from '@/api/generated/api'
+import { destinationSteps, gatheringStep } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { GatheringForm } from '../../-components/GatheringForm'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({
+  staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/edit', text: 'breadcrumbs-edit' }] },
   loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListProjectsQueryOptions()),
   remountDeps: ({ params }) => params,
   component: EditGatheringPage,
