@@ -73,7 +73,7 @@ A gathering of one day SHALL show only the two time fields, labelled "Arrival", 
 - **THEN** the form shows no date picker, and the fields "Arrival", in German "Ankunft", and "Departure", in German "Abfahrt", hold 10:00 and 18:00 as defaults
 
 ### Requirement: Period of presence
-A member who accepts or accepts tentatively SHALL be able to state when they arrive and when they leave, in steps of 30 minutes within the span of the gathering. Without a stated period Adunata SHALL treat the member as present for the whole gathering. These times SHALL be wall-clock times at the place of the gathering without a time zone, and Adunata SHALL show them unchanged.
+A member who accepts or accepts tentatively SHALL be able to state when they arrive and when they leave, in steps of 30 minutes within the span of the gathering. The departure SHALL lie after the arrival. Without a stated period Adunata SHALL treat the member as present for the whole gathering. These times SHALL be wall-clock times at the place of the gathering without a time zone, and Adunata SHALL show them unchanged.
 
 #### Scenario: Times in the time zone of the instance
 - **WHEN** the instance runs in the time zone Europe/Berlin and a member arrives on 14 March 2027 at 18:00 local time
@@ -94,6 +94,18 @@ A member who accepts or accepts tentatively SHALL be able to state when they arr
 #### Scenario: Leave before arrival
 - **WHEN** a member enters a departure that lies before the arrival
 - **THEN** Adunata rejects the response and marks the departure as invalid
+
+#### Scenario: Leave at the time of arrival
+- **WHEN** a request states the arrival and the departure as 14 March 2027 at 18:00
+- **THEN** Adunata answers with status 422, names the field of the departure with the code `beforeArrival` and stores nothing
+
+#### Scenario: Stored response with equal times
+- **WHEN** a stored response has an arrival and a departure at the same time and the member opens the response page
+- **THEN** the page shows both times
+
+#### Scenario: Stored equal times saved again
+- **WHEN** a request saves a response whose stored arrival and departure are equal without changing either time
+- **THEN** Adunata answers with status 422, names the field of the departure with the code `beforeArrival` and keeps the stored response
 
 ### Requirement: Times and counts in the CSV file
 Arrival and departure SHALL be wall-clock times at the place of the gathering, without a time zone, in the form `YYYY-MM-DD HH:MM` in every language, and empty when the member stated none. Beds needed and beds offered SHALL be whole numbers, and empty when the response neither needs nor offers beds. Seats needed SHALL hold `1` for a member who looks for a ride and be empty otherwise.

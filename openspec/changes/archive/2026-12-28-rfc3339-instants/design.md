@@ -72,7 +72,7 @@ Draft of the record, with the next free number at the time of writing:
 >
 > ## Status
 >
-> Accepted. It supersedes the sentence of [ADR 0012](../../../docs/decisions/0012-wall-clock-times-in-the-instance-time-zone.md) that every instant that goes into the API passes through the conversion function, and the consequence that the client never converts a time.
+> Accepted. It supersedes the sentence of [ADR 0012](../../../../docs/decisions/0012-wall-clock-times-in-the-instance-time-zone.md) that every instant that goes into the API passes through the conversion function, and the consequence that the client never converts a time.
 >
 > ## Consequences
 >

@@ -41,7 +41,7 @@ The test 'leaves the focus on a link the organizer moved to while "Resend" ran' 
 
 ## Architecture documentation
 
-No section of `docs/arc42/` changes. The [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) describe breadcrumbs and two groups without this link. No decision needs a record, because each one concerns the content of a single page and changes neither the architecture nor an existing record.
+No section of `docs/arc42/` changes. The [cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) describe breadcrumbs and two groups without this link. No decision needs a record, because each one concerns the content of a single page and changes neither the architecture nor an existing record.
 
 ## Risks / Trade-offs
 
