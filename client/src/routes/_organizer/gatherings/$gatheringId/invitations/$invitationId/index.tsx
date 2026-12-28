@@ -10,6 +10,7 @@ import {
   useGetGathering,
   useOverview,
 } from '@/api/generated/api'
+import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -24,7 +25,18 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { dataOf } from '@/lib/dataOf'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
+const invitationStep: Step = {
+  to: '/gatherings/$gatheringId/invitations/$invitationId',
+  text: 'invitation-page-title',
+  name: ({ gatheringId, invitationId }) =>
+    nameFrom(getOverviewQueryOptions(Number(gatheringId)), ({ rows }) => {
+      const row = rows.find((candidate) => String(candidate.invitationId) === invitationId)
+      return row && `${row.firstName} ${row.lastName}`
+    }),
+}
+
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
+  staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
   loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
     const overview = await queryClient.query(getOverviewQueryOptions(Number(gatheringId)))
     const rows = dataOf(overview)?.rows

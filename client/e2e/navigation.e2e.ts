@@ -177,6 +177,26 @@ test('Tab reaches navigation, account menu and content in this order in both for
   expect(await inMain()).toBe(true)
 })
 
+test('Tab reaches the links of the breadcrumbs between account menu or "Menu" and the content', async ({ page }) => {
+  await serve(page)
+  const step = (name: string) => page.getByRole('navigation', { name: 'Parent pages' }).getByRole('link', { name })
+  const inMain = () => page.evaluate(() => document.activeElement!.closest('main') !== null)
+  for (const { width, entry, steps } of [
+    { width: 1280, entry: accountOf(page), steps: ['Gatherings', 'Rehearsal weekend'] },
+    { width: 390, entry: menuButtonOf(page), steps: ['Rehearsal weekend'] },
+  ]) {
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, '/gatherings/5/edit')
+    await entry.focus()
+    for (const name of steps) {
+      await page.keyboard.press('Tab')
+      await expect(step(name)).toBeFocused()
+    }
+    await page.keyboard.press('Tab')
+    expect(await inMain(), `content at ${width} px`).toBe(true)
+  }
+})
+
 test('current destination stands out in both colour schemes and under forced colours', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -778,17 +798,19 @@ for (const [width, height] of [
   })
 }
 
-test('axe finds nothing in the sidebar, in the header of a phone and in the open menu', async ({ page }) => {
-  await serve(page)
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await open(page, '/members')
-  expect(await violations(page), 'sidebar').toEqual([])
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect(menuButtonOf(page)).toBeVisible()
-  expect(await violations(page), 'header of a phone').toEqual([])
-  await openMenu(page)
-  expect(await violations(page), 'open menu').toEqual([])
-})
+for (const path of ['/members', '/gatherings/5/edit']) {
+  test(`axe finds nothing in the sidebar, in the header of a phone and in the open menu on ${path}`, async ({ page }) => {
+    await serve(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await open(page, path)
+    expect(await violations(page), 'sidebar').toEqual([])
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(menuButtonOf(page)).toBeVisible()
+    expect(await violations(page), 'header of a phone').toEqual([])
+    await openMenu(page)
+    expect(await violations(page), 'open menu').toEqual([])
+  })
+}
 
 test('personal link with a session leads to the gatherings', async ({ page }) => {
   await serve(page)

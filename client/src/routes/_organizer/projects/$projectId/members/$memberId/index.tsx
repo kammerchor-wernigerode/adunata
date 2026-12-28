@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject, useListProjectGatherings } from '@/api/generated/api'
+import { destinationSteps, nameFrom, projectStep, type Step } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
@@ -14,7 +15,14 @@ import { MemberGatherings } from './-components/MemberGatherings'
 import { MemberLineUp } from './-components/MemberLineUp'
 import { ProjectLinkSection } from './-components/ProjectLinkSection'
 
+const memberStep: Step = {
+  to: '/projects/$projectId/members/$memberId',
+  name: ({ projectId, memberId }) =>
+    nameFrom(getGetLineUpEntryQueryOptions(Number(projectId), Number(memberId)), ({ firstName, lastName }) => `${firstName} ${lastName}`),
+}
+
 export const Route = createFileRoute('/_organizer/projects/$projectId/members/$memberId/')({
+  staticData: { steps: [destinationSteps.gatherings, projectStep, memberStep] },
   remountDeps: ({ params }) => params,
   loader: async ({ context: { queryClient }, params: { projectId, memberId } }) => {
     await loadProject(queryClient, projectId)

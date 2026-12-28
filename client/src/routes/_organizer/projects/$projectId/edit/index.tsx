@@ -1,5 +1,6 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useGetProject } from '@/api/generated/api'
+import { destinationSteps, projectStep } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
@@ -8,6 +9,7 @@ import { loadProject } from '../../-components/loadProject'
 import { ProjectForm } from '../../-components/ProjectForm'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/edit/')({
+  staticData: { steps: [destinationSteps.gatherings, projectStep, { to: '/projects/$projectId/edit', text: 'breadcrumbs-edit' }] },
   loader: ({ context: { queryClient }, params: { projectId } }) => loadProject(queryClient, projectId),
   component: EditProjectPage,
 })

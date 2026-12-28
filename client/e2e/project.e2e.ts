@@ -127,6 +127,7 @@ async function cardEdgesInForcedColours(page: Page): Promise<boolean> {
 
 async function wholeInside(page: Page, text: string): Promise<boolean> {
   return page
+    .getByRole('main')
     .getByText(text, { exact: false })
     .first()
     .evaluate((element) => {

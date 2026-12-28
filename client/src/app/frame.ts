@@ -8,7 +8,9 @@ export const wideFormFrom = 62
 
 export const blockWidth = 80
 
-export const FrameContext = createContext<FrameKind | undefined>(undefined)
+export type Frame = { kind: FrameKind; failed: boolean; setFailed: (failed: boolean) => void }
+
+export const FrameContext = createContext<Frame | undefined>(undefined)
 
 export function useFrame() {
   return useContext(FrameContext)

@@ -13,6 +13,7 @@ import {
   useListProjectGatherings,
   useListSections,
 } from '@/api/generated/api'
+import { destinationSteps, projectStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
 import { PageTitle } from '@/components/PageTitle'
 import { SearchField } from '@/components/SearchField'
@@ -37,6 +38,7 @@ type View = 'all' | 'lineUp'
 const announcePause = 500
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')({
+  staticData: { steps: [destinationSteps.gatherings, projectStep, { to: '/projects/$projectId/line-up', text: 'breadcrumbs-line-up' }] },
   remountDeps: ({ params }) => params.projectId,
   validateSearch: (search: Record<string, unknown>): LineUpSearch => {
     const gathering = Number(search.gathering)

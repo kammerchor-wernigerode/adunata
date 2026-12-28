@@ -126,6 +126,9 @@ nav-menu = Menü
 nav-close = Schließen
 nav-to-gatherings = Zu den Treffen
 nav-sign-out = Abmelden
+breadcrumbs-label = Übergeordnete Seiten
+breadcrumbs-edit = Bearbeiten
+breadcrumbs-line-up = Mitwirkende
 account-menu-label = Konto von { $name }
 account-own-entry = Mein Mitgliedseintrag
 

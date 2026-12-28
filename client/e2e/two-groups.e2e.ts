@@ -56,7 +56,6 @@ async function serveGroups(page: Page): Promise<void> {
   await serve(page)
   await answer(page, 'sections', sections)
   await answer(page, 'gatherings/5', inProject)
-  await answer(page, 'gatherings/5/counts', { ...totals, notified: 0 })
   await answer(page, 'legal-links', { privacyUrl: 'https://example.org/privacy', imprintUrl: 'https://example.org/imprint' })
   await answer(page, 'gatherings/5/overview', { rows: [row], totals, sections, cancellationMails: 0 })
   await answer(page, 'gatherings/5/line-up', [{ invitationId: 9, memberId: 100, firstName: 'Ada', lastName: 'Member 0', active: true, status: 'pending', notified: true, takenOut: false }])

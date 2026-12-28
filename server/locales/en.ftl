@@ -126,6 +126,9 @@ nav-menu = Menu
 nav-close = Close
 nav-to-gatherings = To the gatherings
 nav-sign-out = Sign out
+breadcrumbs-label = Parent pages
+breadcrumbs-edit = Edit
+breadcrumbs-line-up = Line-up
 account-menu-label = Account of { $name }
 account-own-entry = My member entry
 
