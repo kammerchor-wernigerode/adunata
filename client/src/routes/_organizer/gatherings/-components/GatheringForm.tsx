@@ -526,7 +526,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
             variant="choice"
             className="w-auto min-w-0 flex-1 basis-48"
             value={deadlineUnit}
-            onValueChange={(value) => changeDeadline(deadlineAmount, value as DeadlineUnit)}
+            onValueChange={(value) => (lateDay ? setDeadlineUnit(value as DeadlineUnit) : changeDeadline(deadlineAmount, value as DeadlineUnit))}
             aria-label={translate('gathering-deadline-unit')}
           >
             <RadioGroupChoice value="days" className="py-2">{translate('gathering-deadline-days')}</RadioGroupChoice>

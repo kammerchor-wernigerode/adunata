@@ -858,6 +858,7 @@ describe('gathering form', () => {
     expect([day.min, day.max]).toEqual(['2027-03-01', '2027-03-12'])
     fireEvent.change(day, { target: { value: '2027-03-13' } })
     expect(document.getElementById(day.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Choose a day up to March 12, 2027.')
+    await userEvent.click(screen.getByRole('radio', { name: 'weeks' }))
     expect([amount.value, day.value]).toEqual(['', '2027-03-13'])
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(document.activeElement).toBe(day))
