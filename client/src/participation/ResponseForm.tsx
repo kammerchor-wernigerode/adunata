@@ -157,9 +157,14 @@ export function ResponseForm({
   const oneDay = days === 1
   const fallback = defaultMoments(firstDay, lastDay, oneDay)
   const [status, setStatus] = useState<Status | ''>(declineOnly ? '' : (initial?.status ?? ''))
-  const [entered, setEntered] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
-  const onOnlyDay = (value: Moment | null) => (oneDay && value?.day !== firstDay ? null : value)
-  const stated: Record<End, Moment | null> = { arrival: onOnlyDay(entered.arrival), departure: onOnlyDay(entered.departure) }
+  const [stored] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
+  const [entered, setEntered] = useState(stored)
+  const current = (end: End): Moment | null => {
+    const value = entered[end]
+    if (!oneDay || !value || value.day === firstDay) return value
+    return value === stored[end] ? null : { ...value, day: firstDay }
+  }
+  const stated: Record<End, Moment | null> = { arrival: current('arrival'), departure: current('departure') }
   const [chosenPartial, setChosenPartial] = useState<boolean>()
   const partial = chosenPartial ?? (stated.arrival !== null || stated.departure !== null)
   const [moved, setMoved] = useState('')

@@ -926,6 +926,30 @@ describe('days of the period', () => {
     expect(sent[0]).toMatchObject(expected)
   })
 
+  it('keeps typed times when a gathering of one day moves while the form is open', async () => {
+    let current = gatheringOf('2027-03-13', '2027-03-13')
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    fireEvent.change(screen.getByLabelText('Time of arrival'), { target: { value: '12:00' } })
+    fireEvent.change(screen.getByLabelText('Time of departure'), { target: { value: '14:00' } })
+    current = gatheringOf('2027-03-20', '2027-03-20')
+    await act(() => queryClient.invalidateQueries())
+    await screen.findByRole('radio', { name: /^The whole time.*Saturday/ })
+    expect(screen.getByRole('img', { name: 'Present from Sat 12:00 to Sat 14:00' })).toBeTruthy()
+    let sent: unknown
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(sent as ResponseValues)
+      }),
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toMatchObject({ arrival: '2027-03-20T12:00', departure: '2027-03-20T14:00' }))
+  })
+
   it('follows the days of the gathering while the form is open', async () => {
     let current: InvitationPage = { ...page, response: stay }
     const sent: unknown[] = []
