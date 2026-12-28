@@ -12,7 +12,7 @@ This supersedes no record.
 
 ## Status
 
-Accepted
+Accepted. [ADR 0035](0035-image-tag-for-each-minor-version.md) adds a tag for each minor version.
 
 ## Consequences
 

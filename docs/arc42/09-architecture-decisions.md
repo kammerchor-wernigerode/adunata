@@ -36,3 +36,4 @@
 |0032|[SBOM and attestations for published artifacts](../decisions/0032-sbom-and-attestations-for-published-artifacts.md)|Accepted|
 |0033|[Mail waits for a configured time](../decisions/0033-mail-waits-for-a-configured-time.md)|Accepted, partly superseded|
 |0034|[Mail can expire](../decisions/0034-mail-can-expire.md)|Accepted|
+|0035|[Image tag for each minor version](../decisions/0035-image-tag-for-each-minor-version.md)|Accepted|

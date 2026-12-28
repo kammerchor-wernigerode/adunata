@@ -84,12 +84,15 @@ systemd restarts the service five seconds after a failure, but not after status 
 
 Adunata publishes its image to `ghcr.io/kammerchor-wernigerode/adunata` for `linux/amd64` and `linux/arm64`. The container runtime pulls the image for its host. Pulling needs no sign-in. The image has these tags:
 
-|Tag|Image|
-|-|-|
-|`latest`|The highest release without a pre-release part|
-|`<version>`|The release of that version|
-|`nightly`|The newest commit on `main` that passed every check. It changes with every merge, including database migrations, so it suits test instances, not production.|
-|`sha-<commit>`|The commit on `main` with that full hash|
+|Tag|Image|Suits you if|
+|-|-|-|
+|`<version>`, such as `2027.0.1`|The release of that version. This tag never moves.|You want to choose every update yourself.|
+|`<year>.<minor>`, such as `2027.0`|The highest release of that minor version without a pre-release part|You want each patch release, which needs no action, and no minor release.|
+|`latest`|The highest release without a pre-release part|You also want minor releases, which may need an action.|
+|`nightly`|The newest commit on `main` that passed every check. It changes with every merge, including database migrations.|You run a test instance. It does not suit production.|
+|`sha-<commit>`|The commit on `main` with that full hash|You want to test one commit.|
+
+The tag of a minor version gets no more fixes once a newer minor version is out, because [only the newest one gets them](#what-a-version-promises). Then read "Before you update" in the release notes and change the tag to the newer minor version.
 
 OCI annotations of the image name its source, the commit in `org.opencontainers.image.revision`, the license and, for a release, the version in `org.opencontainers.image.version`. `docker buildx imagetools inspect --raw <image>` shows them.
 
@@ -434,7 +437,7 @@ A setting is retired in two steps. A minor release first deprecates it. The sett
 
 Only the newest minor version gets fixes, also for vulnerabilities. A fix arrives as a patch release. If the project already holds a change that a patch release may not bring, such as a new migration of the database, the fix arrives with the next minor release instead. The [security policy](../../SECURITY.md) says how to report a vulnerability.
 
-With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run a version tag.
+With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run the tag of a minor version, such as `2027.0`, or the tag of a full version. The tag of a minor version follows only its patch releases. The table under [Container](#container) compares the tags.
 
 If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v<version>`:
 
@@ -461,7 +464,11 @@ The steps depend on how you installed Adunata:
   docker compose up --detach adunata
   ```
 
-  With the tag `latest` these commands are enough, but they do not verify the image. To run only a verified image, first verify the digest of the newer release as [Container](#container) describes and set `image` in the Compose file to it. If `image` names a version tag, first change it to the one of the newer release. Without Compose, pull the newer image, remove the container and create it again with the same options.
+  With the tag `latest` these commands are enough. With the tag of a minor version, such as `2027.0`, they bring the newest patch release of that minor version. To move to another minor version, first change the tag in `image`. With the tag of a full version, such as `2027.0.1`, first change it to the one of the newer release.
+
+  An update by a tag that moves, such as `latest` or the tag of a minor version, does not verify the image. To run only a verified image, first verify the digest of the newer release as [Container](#container) describes and set `image` in the Compose file to it.
+
+  Without Compose, pull the newer image, remove the container and create it again with the same options.
 - With the release binary, download the newer archive and its `SHA256SUMS` into an empty directory, because the archives of all releases have the same file names. Verify the archive there as [Release binary](#release-binary) describes, but do not run the commands that install it, because they overwrite the settings and the passwords.
 
   The commands below replace only the binary and the unit. Every file under `/etc/adunata` stays as it is, and so do the drop-ins that `systemctl edit` writes without `--full`. Changes made in the unit file itself are lost, also those made with `systemctl edit --full`, so move them to a drop-in before you install the new unit.
