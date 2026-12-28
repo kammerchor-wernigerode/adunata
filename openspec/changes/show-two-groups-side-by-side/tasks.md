@@ -2,7 +2,7 @@
 
 ## 1. Shared layout
 
-- [x] 1.1 Define the widths and thresholds of two groups as named values and a variant per threshold in `client/src/index.css`, and make the room beside the sidebar in `OrganizerFrame` the container they query. Verify that `frame.e2e.ts` and `navigation.e2e.ts` pass
+- [x] 1.1 Define the widths and thresholds of two groups as named values and a variant per threshold in `client/src/index.css`, and make the room beside the sidebar in `OrganizerFrame` the container they query, only while the sidebar stands there. Verify that `frame.e2e.ts` and `navigation.e2e.ts` pass
 - [x] 1.2 Add `TwoGroups.tsx` in `client/src/components/` with the three pairs of widths, `display: contents` below the threshold and the condition on the right group, and let `NarrowColumn` give up its limit while two groups stand side by side in it. Verify through the tests of groups 2 and 3
 - [x] 1.3 Extend the rule for the band in `Section.tsx` to the first section of the second group. Verify with an end-to-end test that measures a band of 8 px on the page of an invitation and on the page of one member at 390 px
 - [x] 1.4 Update sections 8 and 12 of `docs/arc42/` as the design lists. Verify that `python3 dev/markdown_links.py` prints nothing
