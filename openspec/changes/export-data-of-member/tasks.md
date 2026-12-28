@@ -4,17 +4,17 @@ Every scenario of the delta spec is an acceptance criterion. Tests go where the 
 
 ## 1. Parts of the contexts
 
-- [ ] 1.1 Add to Roster the query use case for the stored record of one member with the name of the section and the time of creation, and its serialized part. It takes the proof of an organizer and answers with nothing for an unknown member. Verify with `cargo test` in `server/`.
-- [ ] 1.2 Add to Participation the query use case for invitations with responses and for projects with line-up, link, declines, named gatherings and old links, and its serialized part. Take titles, days and names from the port `Schedule`. Verify with a use case test that a project with only a line-up, one with only a record of a link and one with both each appear once.
-- [ ] 1.3 Add to Access the query use case for role, sign-in links and sessions, and its serialized part. Verify with `cargo test` in `server/`.
-- [ ] 1.4 Add to Delivery the query use case for the messages of one member, and its serialized part. The query names neither `text_body` nor `html_body`. Verify with `cargo test` in `server/`.
+- [x] 1.1 Add to Roster the query use case for the stored record of one member with the name of the section and the time of creation, and its serialized part. It takes the proof of an organizer and answers with nothing for an unknown member. Verify with `cargo test` in `server/`.
+- [x] 1.2 Add to Participation the query use case for invitations with responses and for projects with line-up, link, declines, named gatherings and old links, and its serialized part. Take titles, days and names from the port `Schedule`. Verify with a use case test that a project with only a line-up, one with only a record of a link and one with both each appear once.
+- [x] 1.3 Add to Access the query use case for role, sign-in links and sessions, and its serialized part. Verify with `cargo test` in `server/`.
+- [x] 1.4 Add to Delivery the query use case for the messages of one member, and its serialized part. The query names neither `text_body` nor `html_body`. Verify with `cargo test` in `server/`.
 
 ## 2. Route
 
-- [ ] 2.1 Add `server/src/member_export.rs` with `GET /api/members/{id}/export` in one snapshot, the file name and the action "export the data of a member", and merge its router in `server/src/api.rs`. Regenerate the client as `CONTRIBUTING.md` describes. Verify with `python3 dev/structure.py` and the contract check.
-- [ ] 2.2 Cover the scenarios of the server in integration tests: the whole file of a member with rows in every table, the empty member, 404, 401 with and without a personal link, the data of a second member staying out, the record after "Stop asking" and "Remove from the line-up", the invitation after a member was taken out, and the deletion during the export.
-- [ ] 2.3 Test with waiting mails of all three kinds that neither a secret, a stored hash in any usual notation nor the content of a mail is in the file.
-- [ ] 2.4 Add the test in `own_schema` that compares the columns of every table that refers to a member with the file, as design.md describes. Verify that it fails on an assertion once a column is taken out of its lists.
+- [x] 2.1 Add `server/src/member_export.rs` with `GET /api/members/{id}/export` in one snapshot, the file name and the action "export the data of a member", and merge its router in `server/src/api.rs`. Regenerate the client as `CONTRIBUTING.md` describes. Verify with `python3 dev/structure.py` and the contract check.
+- [x] 2.2 Cover the scenarios of the server in integration tests: the whole file of a member with rows in every table, the empty member, 404, 401 with and without a personal link, the data of a second member staying out, the record after "Stop asking" and "Remove from the line-up", the invitation after a member was taken out, and the deletion during the export.
+- [x] 2.3 Test with waiting mails of all three kinds that neither a secret, a stored hash in any usual notation nor the content of a mail is in the file.
+- [x] 2.4 Add the test in `own_schema` that compares the columns of every table that refers to a member with the file, as design.md describes. Verify that it fails on an assertion once a column is taken out of its lists.
 
 ## 3. Page of a member
 
