@@ -927,13 +927,26 @@ describe('sections of the overview', () => {
     expect((await openSelect(groupBy)).getByRole('option', { name: 'Section' })).toBeTruthy()
   })
 
-  it('groups by section when the first section appears after the list was closed with Escape', async () => {
+  it('groups by section when the first section appears and nobody touched the select', async () => {
+    const { queryClient } = organizerPage()
+    await rowOf('Anna Becker')
+    const groupBy = screen.getByRole('combobox', { name: 'Group by' })
+    expect(groupBy.textContent).toBe('Status')
+    await addFirstSection(queryClient)
+    expect(groupBy.textContent).toBe('Section')
+    expect(headings()).toEqual(['Alto (3)', 'Bass (2)', 'No section (1)'])
+  })
+
+  it.each([
+    ['Escape', '{Escape}'],
+    ['an arrow key and Escape', '{ArrowDown}{Escape}'],
+  ])('groups by section when the first section appears after the list was left with %s', async (_, keys) => {
     const { queryClient } = organizerPage()
     await rowOf('Anna Becker')
     const groupBy = screen.getByRole('combobox', { name: 'Group by' })
     await openSelect(groupBy)
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Status' })))
-    await userEvent.keyboard('{Escape}')
+    await userEvent.keyboard(keys)
     expect(screen.queryByRole('listbox')).toBeNull()
     await addFirstSection(queryClient)
     expect(groupBy.textContent).toBe('Section')
