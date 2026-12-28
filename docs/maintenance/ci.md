@@ -67,6 +67,8 @@ The target `integration` also runs the integration tests on [the schema of a new
 
 The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive. It then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
 
+The job `e2e` installs Chromium without system packages, because the runner already holds the libraries that Chromium needs. So no source of system packages can fail the job. When a new image of the runner lacks a library, Playwright names it. The job pulls the images of the services in a step of its own, which tries again when Docker Hub refuses or fails.
+
 ### Cache of the Nix store
 
 A push to `main` saves the Nix store in the cache of GitHub. Every run starts from the newest saved store. A later run builds and tests only what its change affects, and a check whose inputs stayed the same does not run again. The server embeds the client, so a change to the client builds and tests the server again. `clientTestFiles` in `flake.nix` names the files that only tests of the client read. A change to them runs the checks of the client and the end-to-end tests and leaves the server alone. The build of the client in the flake fails when the client imports one of them. `pnpm run build` sees these files and passes.
