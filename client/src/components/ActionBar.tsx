@@ -12,7 +12,7 @@ export function ActionBar({ alert, detached = false, children }: { alert: ReactN
     const observer = new ResizeObserver(() => {
       root.style.scrollPaddingBottom = `clamp(0px, var(--bar-room), ${element.offsetHeight}px)`
     })
-    observer.observe(element)
+    observer.observe(element, { box: 'border-box' })
     return () => {
       observer.disconnect()
       root.style.scrollPaddingBottom = ''
@@ -24,7 +24,7 @@ export function ActionBar({ alert, detached = false, children }: { alert: ReactN
       ref={bar}
       data-slot="action-bar"
       className={cn(
-        'bottom-[min(0px,var(--bar-room))] z-10 flex flex-col gap-3 rounded-b-xl border-t border-border bg-card px-5 py-3 @min-[14rem]/page:sticky edge-to-edge:-mx-4 edge-to-edge:rounded-none edge-to-edge:px-4',
+        'bottom-[min(0px,var(--bar-room))] z-10 flex flex-col gap-3 rounded-b-xl border-t border-border bg-card px-5 py-3 @min-[14rem]/page:sticky @min-[14rem]/page:pb-[max(0.75rem,min(var(--safe-bottom),var(--bar-room)))] edge-to-edge:-mx-4 edge-to-edge:rounded-none edge-to-edge:px-4',
         detached ? 'border-x border-b edge-to-edge:border-x-0' : '-mx-5 -mb-5 edge-to-edge:-mb-4',
       )}
     >
