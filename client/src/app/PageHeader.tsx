@@ -9,8 +9,8 @@ export function PageHeader() {
   const organizer = useOrganizer()
   return (
     <header>
-      <div className="mx-auto flex max-w-reading flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
-        <EnsembleName className="basis-14 grow" />
+      <div className="mx-auto flex max-w-reading flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
+        <EnsembleName className="basis-19 grow" />
         <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
           {organizer && <Link to="/gatherings">{translate('nav-to-gatherings')}</Link>}
           <LanguageSwitcher />

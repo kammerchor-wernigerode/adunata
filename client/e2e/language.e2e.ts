@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test } from './fixtures.ts'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
+import { session } from './session.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -81,4 +82,54 @@ test('long name of the ensemble wraps and keeps the language select beside it at
   const selectBox = (await header.getByLabel('Language').boundingBox())!
   expect(selectBox.x, 'select beside the name').toBeGreaterThanOrEqual(nameBox.x + nameBox.width)
   expect(selectBox.y, 'select on the row of the name').toBeLessThan(nameBox.y + nameBox.height)
+})
+
+async function openWithoutEnsembleName(page: Page, path: string, locale: string, width: number): Promise<Locator> {
+  await page.addInitScript((chosen) => localStorage.setItem('adunata.locale', chosen), locale)
+  await page.route('**/api/legal-links', (route) => route.fulfill({ json: {} }))
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto(path)
+  return page.getByRole('banner')
+}
+
+async function expectProductNameOnOneLine(page: Page, name: Locator) {
+  await expect(name).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const lineHeight = await name.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))
+  expect((await name.boundingBox())!.height, 'height of the product name').toBeLessThan(1.5 * lineHeight)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically').toBe(true)
+}
+
+test.describe('native select beside a scroll bar that takes room', () => {
+  test.use({ hasTouch: true })
+
+  for (const { locale, label } of [
+    { locale: 'en', label: 'Language' },
+    { locale: 'de', label: 'Sprache' },
+  ]) {
+    for (const width of [320, 360]) {
+      test(`product name stays whole beside the language select at ${width} px in ${locale}`, async ({ page }) => {
+        const header = await openWithoutEnsembleName(page, '/sign-in', locale, width)
+        const select = header.getByLabel(label)
+        await expect(select).toHaveValue(locale)
+        const name = header.getByText('Adunata')
+        await expectProductNameOnOneLine(page, name)
+        const nameBox = (await name.boundingBox())!
+        const selectBox = (await select.boundingBox())!
+        expect(selectBox.x, 'select beside the name').toBeGreaterThanOrEqual(nameBox.x + nameBox.width)
+        expect(selectBox.y, 'select on the row of the name').toBeLessThan(nameBox.y + nameBox.height)
+      })
+    }
+  }
+})
+
+test.describe('on a phone with a session', () => {
+  test.use({ hasTouch: true, isMobile: true, storageState: session })
+
+  test('product name stays whole with the link to the gatherings at 412 px in de', async ({ page }) => {
+    const header = await openWithoutEnsembleName(page, '/invitation#unknown', 'de', 412)
+    await expect(header.getByRole('link', { name: 'Zu den Treffen' })).toBeVisible()
+    await expect(header.getByLabel('Sprache')).toHaveValue('de')
+    await expectProductNameOnOneLine(page, header.getByText('Adunata'))
+  })
 })
