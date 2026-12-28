@@ -624,6 +624,26 @@ for (const [name, enlarge] of [
   })
 }
 
+for (const [form, width] of [
+  ['sidebar', 1180],
+  ['menu', 844],
+] as const) {
+  test(`entry of the ${form} that gets the focus stands above the safe area`, async ({ page }) => {
+    await serve(page)
+    await page.setViewportSize({ width, height: 390 })
+    await open(page, '/members')
+    await reportSafeArea(page, { bottom: 21 })
+    const place = form === 'menu' ? await openMenu(page) : sidebarOf(page)
+    const entry = place.getByRole('link', { name: 'Settings' })
+    const height = Math.ceil((await boxOf(entry)).bottom) + 5
+    await page.setViewportSize({ width, height })
+    await place.getByRole('link', { name: 'Members' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(entry).toBeFocused()
+    await expect.poll(async () => (await boxOf(entry)).bottom).toBeLessThanOrEqual(height - 21)
+  })
+}
+
 test('menu of a phone held sideways fills the screen and keeps its entries clear of the safe area', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 844, height: 390 })
