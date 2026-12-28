@@ -87,7 +87,7 @@ mod integration {
     use roster_adapters::Tables;
     use roster_application::{
         MailAddress, MemberId, MemberOrder, MemberQueries, MemberRepository, PersonName,
-        hold_members_against_deletion_in, members_in,
+        hold_members_against_deletion_in, hold_members_in, members_in,
     };
 
     use crate::database::testing::{fresh_database, until_requests_wait};
@@ -174,6 +174,42 @@ mod integration {
                 .collect();
             assert_eq!(found, expected.map(|index| ids[index]), "{order:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_change_of_held_members_waits_and_a_second_holder_does_not() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        sqlx::query(MEMBERS).execute(&pool).await.unwrap();
+        let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM roster.members ORDER BY id LIMIT 2")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let named = [MemberId(ids[1]), MemberId(999), MemberId(ids[0])];
+        let mut holder = pool.begin().await.unwrap();
+        let held = hold_members_in(&Tables, &mut *holder, &named).await;
+        let held: Vec<i64> = held.unwrap().iter().map(|member| member.id.0).collect();
+        assert_eq!(held, ids);
+
+        let change = tokio::spawn({
+            let pool = pool.clone();
+            let id = MemberId(ids[0]);
+            async move {
+                let mut change = pool.begin().await.unwrap();
+                Tables.load_for_change(&mut change, id).await.unwrap();
+            }
+        });
+        until_requests_wait(&pool, 1).await;
+        let mut second = pool.begin().await.unwrap();
+        let held = hold_members_in(&Tables, &mut *second, &named);
+        let held = tokio::time::timeout(Duration::from_secs(5), held)
+            .await
+            .expect("a second holder must not wait");
+        assert_eq!(held.unwrap().len(), 2);
+        holder.rollback().await.unwrap();
+        assert!(!change.is_finished(), "the change must wait for both");
+        second.rollback().await.unwrap();
+        change.await.unwrap();
     }
 
     #[tokio::test]
