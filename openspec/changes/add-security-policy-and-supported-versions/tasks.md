@@ -30,6 +30,7 @@
 ## 6. Browsers that the guide names
 
 - [x] 6.1 Replace `URL.canParse` in `client/src/routes/_organizer/settings/-components/settingValues.ts` with a check that the oldest browsers in the guide know, with a regression test. Verify that a search of the built bundle finds no other function that is newer than these browsers.
+- [x] 6.2 Replace `URL.canParse` in `client/src/routes/sign-in/-components/RequestSignIn.tsx` too, with a helper in `client/src/lib/` that both pages use and a regression test.
 
 ## 7. Limits that the guides name
 

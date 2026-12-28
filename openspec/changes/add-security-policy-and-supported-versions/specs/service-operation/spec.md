@@ -61,6 +61,10 @@ Adunata SHALL support the current versions of Firefox, Chrome, Safari and Edge o
 - **WHEN** an organizer saves an address for the privacy policy or the imprint on the settings page in Chrome 111, Edge 111 or Safari 16.4, which lack `URL.canParse`
 - **THEN** the page checks the address and saves it, as in a current browser
 
+#### Scenario: Sign in with an international domain in the oldest versions
+- **WHEN** a person asks for a sign-in link in Chrome 111, Edge 111 or Safari 16.4 with an address whose domain holds letters outside ASCII
+- **THEN** the page checks the address and sends the request, as in a current browser
+
 #### Scenario: Read what the tests cover
 - **WHEN** an operator reads about browsers in the installation guide
 - **THEN** it does not claim that a test covers each browser and says that the automated tests run in Chromium
