@@ -41,17 +41,23 @@ No record. The section [Mail delivery](../../../docs/arc42/08-cross-cutting-conc
 
 `take_role_in` does not withdraw. It runs too early in a deletion and in a save that also changes the address, because Participation locks projects and invitations after it. A reminder that holds a project and waits for a message of the member could then block the save for good.
 
-The port `SignInMail` gets a second method that withdraws the waiting sign-in mail of a member. The withdrawal happens at these places:
+A port of its own, `WaitingSignInMail`, withdraws the waiting sign-in mail of a member. The withdrawal happens at these places:
 
 |Path|Place|
 |-|-|
-|Revocation|`revoke_role`, after `take_role_in` succeeded and before the commit. The HTTP adapter passes `state.mails()`.|
+|Revocation|`revoke_role`, after `take_role_in` succeeded and before the commit. The HTTP adapter passes `state.waiting_mails()`.|
 |New address|A receiver of Access at `AddressChanged`, which `Receivers` calls after Participation. The links still go before Participation, so a save never waits for a link while it holds a message.|
 |Deactivation|The same receiver at the new event `BecameInactive`.|
 
-The receiver needs only the store of the messages, not the texts of `SignInMails`. Both call one function of the adapter. It stays silent for `AboutToBeDeactivated`, `AboutToBeDeleted`, `BecameActive` and `ContactChanged`.
+The port is separate from `SignInMail`, because the receiver needs only the store of the messages and not the texts of `SignInMails`. The revocation and the receiver call one use case of Access, `withdraw_sign_in_mail_in`. It stays silent for `AboutToBeDeactivated`, `AboutToBeDeleted`, `BecameActive` and `ContactChanged`.
 
 A refused revocation or deactivation never reaches the withdrawal. The withdrawal does not ask whether the member held the role, because it finds nothing otherwise.
+
+No record. The section [Concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) holds the order of locks.
+
+### The count of the links locks them
+
+A save without a decision about new links counts the links and holds messages from then on. An unused link that has expired does not count, but the save deletes it later. A revocation at the same moment could hold that link and wait for a message, and each would wait for the other. The count therefore locks every unused link of the member, expired ones included, before Participation locks messages. Both paths then lock links before messages.
 
 No record. The section [Concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) holds the order of locks.
 
@@ -73,12 +79,15 @@ No record. The table of notifications in [the building block view](../../../docs
 
 - Section 5: The table of notifications gains "a member who became inactive" for Access. The sentence on the three aggregates of Access says that the loss of the role also withdraws the waiting sign-in mail.
 - Section 6: The course without a refusal says that Access withdraws the waiting sign-in mail after Roster stored the member.
-- Section 8, Concurrency: The paragraph on the order of locks says that the event about a member who became inactive comes after the one about a new name or address, because its receiver locks only messages. The paragraph on a new address says that Access deletes its links first and withdraws its mail after Participation.
+- Section 8, Concurrency: The paragraph on the order of locks says that the event about a member who became inactive comes after the one about a new name or address, because its receiver locks only messages. The paragraph on a new address says that Access deletes its links first and withdraws its mail after Participation. It also says that the count locks the links.
 - Section 8, Mail delivery: Says when Access withdraws a sign-in mail and why the reference names the member.
+- Section 10: The scenario "Order of locks" names the tests of the withdrawal.
+- Section 11: The risk about a silent mail server names the revocation.
 
 ## Risks / Trade-offs
 
 - [A revocation, a deactivation or a new address now waits for a delivery of the sign-in mail in progress, up to the time limit of two minutes] → The spec asks for it. The reference keeps the revocation from waiting for other mail.
 - [A sign-in mail that the earlier release queued has no reference and is not withdrawn] → It expires with its link at most one hour after the request. A migration for that hour is not worth it.
 - [After a return to the earlier release, its export shows `sign-in/<id>` too] → Harmless. No code of that release reads the reference.
-- [A save without a decision about new links counts them first and holds messages from then on. It could block a revocation of the same member at the same moment] → Only if an unused link has expired and its mail still waits, because an unused link that works ends the save with a question. PostgreSQL then ends one of the two, which stores nothing, and the person repeats the action.
+- [A revocation can wait behind an action that sends newer mail or changes the name, because such an action locks every waiting message of the member] → Accepted. The wait ends with that action. The revocation itself locks only the sign-in mail.
+- [While a revocation or a deactivation waits for the sign-in mail in delivery, it holds the locks on the organizer roles. The sessions of the member still work, requests for a sign-in link wait, and an aborted request leaves the role in place] → Accepted. The wait lasts two minutes at most and occurs only while this mail is in delivery. Taking the role first and deleting the mail in a second transaction was rejected, because a stop in between would leave the mail with its dead link.

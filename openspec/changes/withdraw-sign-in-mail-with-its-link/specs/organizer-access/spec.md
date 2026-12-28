@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Waiting sign-in mail goes with its link
-When a member loses the organizer role or an organizer gets a new mail address, Adunata SHALL delete every sign-in mail to the member that still waits in the outbox, in the transaction that deletes the unused sign-in links of the member. A change that keeps the links SHALL keep the mail.
+When a member loses the organizer role or an organizer gets a new mail address, Adunata SHALL delete every sign-in mail to the member that still waits in the outbox, in the transaction that deletes the unused sign-in links of the member. A change that keeps the links SHALL keep the mail. A sign-in mail that an earlier release queued without the reference `sign-in/<id>` MAY stay.
 
 #### Scenario: Role revoked during an outage
 - **WHEN** an organizer requests a sign-in link while the mail server is unreachable, another organizer revokes the role of the first and the mail server comes back within one hour of the request
