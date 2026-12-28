@@ -26,7 +26,7 @@ The split follows [ADR 0003](../decisions/0003-single-page-client-with-api.md). 
 
 ### Important interfaces
 
-The API is the only interface between client and server. The server describes it as one OpenAPI document, which the repository tracks as [`client/openapi.json`](../../client/openapi.json). The client calls the API through code that Orval generates from this document. Two places address it by hand, which are the loading of a catalog and the link to the CSV file of the overview. One test fails when the document differs from the server. A second check fails when the generated code differs from the document.
+The API is the only interface between client and server. The server describes it as one OpenAPI document, which the repository tracks as [`client/openapi.json`](../../client/openapi.json). The client calls the API through code that Orval generates from this document. Two places send their request by hand, which are the loading of a catalog and the download of the CSV file of the overview. One test fails when the document differs from the server. A second check fails when the generated code differs from the document.
 
 ## Level 2
 
