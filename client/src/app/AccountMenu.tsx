@@ -1,6 +1,6 @@
 import { Link, useMatchRoute } from '@tanstack/react-router'
 import { ChevronUpIcon } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type MouseEvent, useEffect, useId, useRef, useState } from 'react'
 import type { SignedInOrganizer } from '@/api/generated/model'
 import { accountMenuPlacement } from '@/app/accountMenuPlacement'
 import type { SignOut } from '@/app/useSignOut'
@@ -44,6 +44,12 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
     setOpen(next)
   }
 
+  function ignoreClickOfOpeningTap(event: MouseEvent) {
+    if (pressedInMenu.current || event.detail === 0) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   useEffect(() => {
     if (!open) return undefined
     const place = () => trigger.current && setPlacement(accountMenuPlacement(trigger.current))
@@ -80,6 +86,7 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
           className="overscroll-contain hyphens-auto wrap-break-word"
           onPointerDownCapture={() => (pressedInMenu.current = true)}
           onPointerUpCapture={(event) => !pressedInMenu.current && event.stopPropagation()}
+          onClickCapture={ignoreClickOfOpeningTap}
           onCloseAutoFocus={(event) => {
             if (leavingPage.current) event.preventDefault()
             leavingPage.current = false
