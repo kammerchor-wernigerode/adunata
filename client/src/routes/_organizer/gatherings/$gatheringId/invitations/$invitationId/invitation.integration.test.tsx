@@ -179,7 +179,7 @@ describe('invitation page for organizers', () => {
     const resend = await screen.findByRole<HTMLButtonElement>('button', { name: 'Resend' })
     await pressWithFocusOnBody(resend)
     await waitFor(() => expect(answers).toHaveLength(1))
-    const link = screen.getByRole('link', { name: 'Rehearsal weekend' })
+    const link = within(screen.getByRole('main')).getByRole('link', { name: 'Rehearsal weekend' })
     act(() => link.focus())
     answers[0]!(new HttpResponse(null, { status: 500 }))
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()

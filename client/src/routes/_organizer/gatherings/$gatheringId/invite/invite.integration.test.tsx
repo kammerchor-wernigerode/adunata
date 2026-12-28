@@ -25,6 +25,7 @@ import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -194,6 +195,15 @@ function stopClock() {
 }
 
 describe('choice of members to invite', () => {
+  it('keeps the breadcrumbs in the step "Check"', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    const choice = breadcrumbs()
+    expect(choice.at(-1)).toEqual(['Invite members', null])
+    await continueToCheck()
+    expect(breadcrumbs()).toEqual(choice)
+  })
+
   it('starts with every active member unticked and sends nothing', async () => {
     const sent = recordInvite()
     const { container } = openChoice()

@@ -11,6 +11,7 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import type { Direction, Section as EnsembleSection } from '@/api/generated/model'
+import { destinationSteps, sectionsStep } from '@/app/steps'
 import { ListSection } from '@/components/ListSection'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
@@ -23,6 +24,7 @@ import { countMembers } from '@/roster/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
 
 export const Route = createFileRoute('/_organizer/settings/sections/')({
+  staticData: { steps: [destinationSteps.settings, sectionsStep] },
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.prefetchQuery(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())]),
   component: SectionListPage,

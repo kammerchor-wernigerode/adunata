@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useId } from 'react'
+import { destinationSteps } from '@/app/steps'
 import { useTranslate } from '@/l10n/translate'
 import { SettingsFormPage } from '../-components/SettingsFormPage'
 import { settingsLoader } from '../-components/settingsLoader'
@@ -8,6 +9,7 @@ import { changeableTables } from '../-components/tables'
 import { PeriodField } from './-components/PeriodField'
 
 export const Route = createFileRoute('/_organizer/settings/retention/')({
+  staticData: { steps: [destinationSteps.settings, { to: '/settings/retention', text: 'settings-table-retention' }] },
   loader: settingsLoader,
   component: RetentionFormPage,
 })

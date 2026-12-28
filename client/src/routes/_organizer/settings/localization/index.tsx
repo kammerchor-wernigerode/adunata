@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { destinationSteps } from '@/app/steps'
 import { useTranslate } from '@/l10n/translate'
 import { Lock } from '../-components/Lock'
 import { SettingsFormPage } from '../-components/SettingsFormPage'
@@ -8,6 +9,7 @@ import { changeableTables } from '../-components/tables'
 import { LanguageSetting } from './-components/LanguageSetting'
 
 export const Route = createFileRoute('/_organizer/settings/localization/')({
+  staticData: { steps: [destinationSteps.settings, { to: '/settings/localization', text: 'settings-table-localization' }] },
   loader: settingsLoader,
   component: LocalizationFormPage,
 })
