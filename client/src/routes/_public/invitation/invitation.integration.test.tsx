@@ -1343,6 +1343,7 @@ describe('check of a response before the request', () => {
     await saveResponse()
     expect(await screen.findByText('This value is not valid.')).toBeTruthy()
     expect(screen.getByText(wrongTime)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/^Day of arrival/)))
     expect(sent).toHaveLength(1)
   })
 
