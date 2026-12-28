@@ -9,8 +9,8 @@ The server computes the day in one place, `ResponseDeadline::last_day_to_answer`
 The client computes the day only in the form of a gathering, because the form names it before anything is stored. The rule sits in three places there:
 
 - `lastDayToAnswer` in `deadline.ts` turns a number into a day.
-- `onChange` of the calendar in `GatheringForm.tsx` turns a day back into a number and subtracts 1.
-- The last day that the calendar offers is `lastDayToAnswer(chosenFirstDay, 1)`, so it follows the function.
+- `daysBetween` in `GatheringForm.tsx` turns a day from the calendar or the native day field back into a number and subtracts 1.
+- The last day that the calendar and the native day field accept is `lastDayToAnswer(chosenFirstDay, 1)`, so it follows the function.
 
 ## Goals / Non-Goals
 
@@ -22,7 +22,7 @@ The client computes the day only in the form of a gathering, because the form na
 **Non-Goals:**
 
 - A migration or a conversion of stored numbers of days.
-- New texts. The question and the sentence in the form are right once the day is.
+- New texts. The question in the form is right once the day is. The sentence is too, except for a deadline of 1 day, where the form uses a text it already has in the catalogs.
 - A deadline of 0 days.
 - A change to gatherings without a deadline. They take responses until the first day begins, as today.
 
@@ -38,7 +38,7 @@ No record and no section of arc42: this is behavior, and the capability `gatheri
 
 The issue decides this too. `has_passed` keeps its comparison, so the deadline passes when the day after the last day to answer begins in the time zone of the instance.
 
-With a deadline of 1 day that moment is the beginning of the first day. Such a gathering never has a time in which a member can only decline, because `begun` wins over `deadlinePassed` in the order of states that `responses` defines. This follows from the two decisions of the issue and needs no code.
+With a deadline of 1 day that moment is the beginning of the first day. Such a gathering never has a time in which a member can only decline, because `begun` wins over `deadlinePassed` in the order of states that `responses` defines. This follows from the two decisions of the issue and needs no code on the server. The form leaves out "After that, members can only decline." for 1 day, because nobody could decline after that day. It shows `gathering-deadline-ahead` instead, which names only the day.
 
 No record and no section of arc42, for the same reason as above.
 
@@ -53,6 +53,12 @@ No record and no section of arc42: the change leaves the schema and the way of m
 The form needs the day without a request, and the server decides. Both functions exist and each loses the extra day. A shared source for a single subtraction would cost more than it saves. Tests with the same days on both sides hold them together: 14 March 2027 with 7 days gives 7 March and with 1 day gives 13 March.
 
 No record and no section of arc42: the structure stays as it is.
+
+### Archive after `adapt-fields-to-pointer`
+
+The change `adapt-fields-to-pointer` is merged and not archived yet. It modifies "Selectable days of the deadline calendar" and adds "Last day to answer in a native day field", both with the days of the old rule. The delta of this change builds on its texts and modifies both, so `adapt-fields-to-pointer` is archived first. In the other order the old rule would return to the capability.
+
+No record and no section of arc42: this concerns only the artifacts of this change.
 
 ### Capability `projects` stays unchanged
 

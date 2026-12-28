@@ -78,22 +78,49 @@ A gathering SHALL have an optional deadline for responses, stored as a whole num
 - **THEN** the form sends `responseDeadlineDays` null
 
 ### Requirement: Selectable days of the deadline calendar
-The calendar of the deadline SHALL enable only the days from today by the date of the browser up to the day before the first day, and SHALL stay disabled without a first day.
+The calendar of the deadline SHALL enable only the days from today by the date of the browser up to the day before the first day. A native day field SHALL carry the same days as its limits, which begin at the stored day when that lies earlier. Both SHALL be disabled without a first day. They SHALL also be disabled when no such day is left, except a native field that still holds a refused day, which then has no limits.
 
 #### Scenario: Enabled days
 - **WHEN** an organizer opens the calendar of the deadline
 - **THEN** only the days from today by the date of the browser up to the day before the first day are enabled
 
 #### Scenario: No first day
-- **WHEN** the form has no first day
+- **WHEN** the form has no first day or the first day is today
 - **THEN** the calendar of the deadline is disabled
 
+### Requirement: Last day to answer in a native day field
+A day later than the day before the first day that a native day field for the last day to answer hands over SHALL stay in the field, empty the number and show "Choose a day up to March 13, 2027.", in German "Wähle einen Tag bis 13. März 2027.", with the latest possible day. The form SHALL send nothing while that day stands there and move the focus to it on saving. Clearing the field SHALL mean no deadline.
+
+#### Scenario: Day too close to the gathering
+- **WHEN** the first day is 14 March 2027, the deadline is 7 days and an organizer chooses 14 March 2027 in a native day field whose picker offers that day
+- **THEN** the message shows, the number becomes empty and the field keeps 14 March 2027
+
+#### Scenario: Save with a day too close to the gathering
+- **WHEN** the organizer presses "Save" while the message shows
+- **THEN** nothing is sent and the last day to answer has the focus
+
+#### Scenario: First day moves behind the day
+- **WHEN** the organizer changes the first day to 20 March 2027 while 14 March 2027 is refused as the last day to answer
+- **THEN** the message disappears and the number becomes 6
+
+#### Scenario: Earlier first day leaves no day
+- **WHEN** 14 March is refused as the last day to answer and the organizer changes the first day to today
+- **THEN** the field keeps 14 March and shows "No day to answer is left before the first day. Clear the field.", in German "Vor dem ersten Tag ist kein Tag für Antworten mehr frei. Leere das Feld."
+
+#### Scenario: Cleared deadline
+- **WHEN** an organizer clears the last day to answer on a phone
+- **THEN** the number becomes empty and the form saves the gathering without a deadline
+
 ### Requirement: Sentence about the last day to answer in the form
-While the form has a first day and a number, a sentence SHALL name the last day to answer computed from the days in the form, followed by "After that, members can only decline.", in German "Danach können Mitglieder nur noch absagen." The calendar for the last day to answer SHALL stay.
+While the form has a first day and a number, a sentence SHALL name the last day to answer computed from the days in the form, followed by "After that, members can only decline.", in German "Danach können Mitglieder nur noch absagen." With a deadline of 1 day the sentence SHALL name only the last day to answer, because the gathering begins right after it and then takes no decline. The calendar for the last day to answer SHALL stay.
 
 #### Scenario: Sentence from the form
 - **WHEN** an organizer enters 14 March 2027 as first day and 7 days as deadline
 - **THEN** the form says "Last day to answer: Sun, March 7, 2027. After that, members can only decline.", in German "Letzter Tag für Antworten: So., 7. März 2027. Danach können Mitglieder nur noch absagen.", and the calendar shows 7 March 2027
+
+#### Scenario: Deadline of 1 day
+- **WHEN** an organizer enters 14 March 2027 as first day and 1 day as deadline
+- **THEN** the form says "Last day to answer: Sat, March 13, 2027", in German "Letzter Tag für Antworten: Sa., 13. März 2027", and says nothing about declining
 
 #### Scenario: No number
 - **WHEN** the number of the deadline is empty
