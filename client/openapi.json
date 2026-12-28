@@ -4117,8 +4117,9 @@
               "string",
               "null"
             ],
-            "description": "When the response changed last, as wall-clock time of the instance.",
-            "example": "2027-02-20T09:30"
+            "format": "date-time",
+            "description": "When the response changed last, as an instant in UTC.",
+            "example": "2027-02-20T08:30:00Z"
           },
           "outsideSpan": {
             "type": "boolean",

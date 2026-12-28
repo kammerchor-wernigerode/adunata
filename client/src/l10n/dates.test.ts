@@ -17,24 +17,19 @@ function translator(locale: keyof typeof words): Translate {
 }
 
 describe('day and time', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
   it('names day, month, year and the time on a 24-hour clock in the language of the reader', () => {
-    expect(formatDateTime('2026-12-16T18:04', 'de')).toBe('16.12.2026, 18:04')
-    expect(formatDateTime('2026-12-16T18:04', 'en')).toBe('Dec 16, 2026, 18:04')
+    expect(formatDateTime('2026-12-16T17:04:00Z', 'de', 'Europe/Berlin')).toBe('16.12.2026, 18:04')
+    expect(formatDateTime('2026-12-16T17:04:00Z', 'en', 'Europe/Berlin')).toBe('Dec 16, 2026, 18:04')
   })
 
   it('writes the hour after midnight as 00', () => {
-    expect(formatDateTime('2026-12-16T00:05', 'de')).toBe('16.12.2026, 00:05')
-    expect(formatDateTime('2026-12-16T00:05', 'en')).toBe('Dec 16, 2026, 00:05')
+    expect(formatDateTime('2026-12-15T23:05:00Z', 'de', 'Europe/Berlin')).toBe('16.12.2026, 00:05')
+    expect(formatDateTime('2026-12-15T23:05:00Z', 'en', 'Europe/Berlin')).toBe('Dec 16, 2026, 00:05')
   })
 
-  it('keeps a time that the time zone of the browser skips for daylight saving', () => {
-    vi.stubEnv('TZ', 'Europe/Berlin')
-    expect(new Date(2027, 2, 28, 2, 30).getHours()).toBe(3)
-    expect(formatDateTime('2027-03-28T02:30', 'de')).toBe('28.03.2027, 02:30')
+  it('follows the daylight saving time of the time zone', () => {
+    expect(formatDateTime('2027-07-01T16:30:00Z', 'de', 'Europe/Berlin')).toBe('01.07.2027, 18:30')
+    expect(formatDateTime('2027-07-01T16:30:00Z', 'en', 'Europe/Berlin')).toBe('Jul 1, 2027, 18:30')
   })
 })
 

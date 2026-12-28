@@ -139,6 +139,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           label={translate('overview-group-by')}
           value={grouping}
           onChange={(value) => setGrouping(value as Grouping)}
+          onPickShown={() => setGrouping(grouping)}
           options={[
             { value: 'status', label: translate('overview-group-status') },
             ...(sections.length > 0 ? [{ value: 'section', label: translate('overview-group-section') }] : []),
