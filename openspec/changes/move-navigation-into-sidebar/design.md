@@ -31,7 +31,7 @@ Layout, texts and states of the frame are as the specs of this change state them
 
 ### One measured width picks the form
 
-The organizer frame measures its outer element with `useWidthInRem` and renders either the sidebar or the header of the narrow form. The hook measures before the first paint and follows the text size, as section 8 of the architecture documentation asks. The limit of 62 stands once, in `client/src/app/`. The grid of the block takes its columns from the same value, so layout and navigation cannot disagree. The main area keeps its place in the tree in both forms, so a form in use keeps its state and its focus.
+The organizer frame measures its outer element with `useWidthInRem` and renders either the sidebar or the header of the narrow form. The hook measures before the first paint and follows the text size, as section 8 of the architecture documentation asks. The limit of 62 stands once, in `client/src/app/`. The grid of the block takes its columns from the same value, so layout and navigation cannot disagree. The main area keeps its place in the tree in both forms, so a form in use keeps its state and its focus. The area fills the window, so the specs name widths of the window in their scenarios. The room decides.
 
 The container `page` stays around the main area. All rules below it, such as `edge-to-edge`, then follow the room beside the sidebar without a change.
 
@@ -63,9 +63,9 @@ Rejected: the generated `sidebar` with its provider and `collapsible="none"`. Th
 
 ### Closing the dialog
 
-Radix releases focus trap and lock as soon as `open` turns false, while the exit animation still runs. The dialog therefore stays open while it slides out. A state `leaving` sets the animation of content and overlay. Once the promises of `getAnimations()` settle, `open` turns false and the dialog goes without a second animation. With reduced motion there is no animation, so it goes at once.
+Radix releases focus trap and lock as soon as `open` turns false, while the exit animation still runs. The dialog therefore stays open while it slides out. No press reaches it or anything in it then, also not the open account menu, to which Radix gives pointer events of its own. A state `leaving` sets the animation of content and overlay. Once the promises of `getAnimations()` settle, `open` turns false and the dialog goes without a second animation. With reduced motion there is no animation, so it goes at once.
 
-The frame subscribes to `onBeforeNavigate` of the router while the dialog is open. It also subscribes to `onResolved`, because a dialog that was opened again while the chosen page loads has missed the first event. An event without a changed address does not close the dialog, because the router also sends it when "Try again" loads the page again. A choice of the page already shown sends the same event, so the content of the dialog closes it on a click on a link that the router handled. The event covers destinations, own entry, back and forward. Its `pathChanged` decides about the focus. Without a changed path the focus returns to "Menu". With one, `onCloseAutoFocus` prevents that.
+The frame subscribes to `onBeforeNavigate` of the router while the dialog is open. It also subscribes to `onResolved`, because a dialog that was opened again while the chosen page loads has missed the first event. A step back at that moment leads to the address that the router still counts as shown, so neither event reports a change. The frame therefore also listens to the steps of the history. An event without a changed address does not close the dialog, because the router also sends it when "Try again" loads the page again. A choice of the page already shown sends the same event, so the content of the dialog closes it on a click on a link that the router handled. The event covers destinations, own entry, back and forward. Its `pathChanged` decides about the focus. Without a changed path the focus returns to "Menu". With one, `onCloseAutoFocus` prevents that.
 
 `RootLayout` must not move the focus while the dialog is there, because the trap would take it back. The step "focus the arrival" becomes one function. `RootLayout` calls it when no dialog "Menu" is in the page. Otherwise the dialog calls it when it is gone and the new path has already resolved. Whichever comes last moves the focus.
 
@@ -79,7 +79,7 @@ When the width reaches 62rem, the header of the narrow form and its dialog leave
 
 ### Account menu in a low window
 
-The menu keeps its portal inside its own container, opens with `side="top"` and takes its height from the available height that Radix computes. When the trigger has less than 8rem of room above it, a negative `sideOffset` moves the lower edge of the menu to 0.5rem above the edge of the window, with `avoidCollisions={false}` and `collisionPadding` of 0.5rem. Radix then computes the full height. The trigger scrolls into view before the menu opens. Radix chooses the entry under the pointer when a press is released that began outside the menu. A menu over its trigger would so choose an entry with the click that opens it, so the menu ignores a release whose press did not begin in it. A scroll of the sidebar or the dialog under the open menu computes the offset again, and the offset never lets the menu cross the lower edge of the window. If the end-to-end test shows that Radix clips the menu, a fixed position through the style of the content is the fallback.
+The menu keeps its portal inside its own container, opens with `side="top"` and takes its height from the available height that Radix computes. When the trigger has less than 8rem of room above it, a negative `sideOffset` moves the lower edge of the menu to 0.5rem above the edge of the window, with `avoidCollisions={false}` and `collisionPadding` of 0.5rem. Radix then computes the full height. The trigger scrolls into view before the menu opens. Radix chooses the entry under the pointer when a press is released that began outside the menu. A menu over its trigger would so choose an entry with the click that opens it, so the menu ignores a release whose press did not begin in it. On a touch screen no release reaches the menu, but the browser sends the click of the tap to the entry now under the finger. The menu ignores that click too. A click without a pointer, as a key or a screen reader sends it, still chooses. A scroll of the sidebar or the dialog under the open menu computes the offset again, and the offset never lets the menu cross the lower edge of the window. If the end-to-end test shows that Radix clips the menu, a fixed position through the style of the content is the fallback.
 
 ### Blocks at 44rem
 
@@ -119,7 +119,7 @@ No decision needs a record. Each has a home in arc42, and none changes an existi
 |-|-|
 |5, white box client|`app` holds sidebar, header, dialog and the list of destinations.|
 |8, localization|The choice of language stands in the account menu in the organizer area and in the header on every other page.|
-|8, rules of the client|The rule on the width of an area names the sidebar beside the frame. A new row says that the width of the window picks one of two forms of the navigation and that both read one list, with the reason. The rule on the name of the ensemble stays.|
+|8, rules of the client|The rule on the width of an area names the sidebar beside the frame. A new row says that the width of the room the area stands in picks one of two forms of the navigation and that both read one list, with the reason. The rule on the name of the ensemble stays.|
 |12|"Wide frame" no longer covers the header. "Destination" and "Sidebar" are new.|
 
 ## Risks / Trade-offs

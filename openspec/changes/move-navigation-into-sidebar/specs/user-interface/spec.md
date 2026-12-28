@@ -137,7 +137,7 @@ The navigation of organizers SHALL show the destinations "Gatherings", "Members"
 ## ADDED Requirements
 
 ### Requirement: Two forms of the organizer area
-The organizer area SHALL have a wide form with a sidebar and a narrow form with a header. The width of the window in rem SHALL decide, measured without the scroll bar and with the text size of the page. From 62rem the area SHALL show the wide form, below it the narrow one. The page SHALL paint the form of its real width on the first paint. The page SHALL hold the navigation of only one form at a time.
+The organizer area SHALL have a wide form with a sidebar and a narrow form with a header. The width of the room that the organizer area stands in SHALL decide, never the width of the window. It SHALL be measured in rem, without the scroll bar and with the text size of the page. The area fills the window, so where a requirement of the organizer area names a width of the window, it SHALL mean the width of that room. From 62rem the area SHALL show the wide form, below it the narrow one. The page SHALL paint the form of its real width on the first paint. The page SHALL hold the navigation of only one form at a time.
 
 #### Scenario: Width of the change
 - **WHEN** an organizer opens the list of members at 992 px and at 991 px, in a browser whose scroll bar takes no room
@@ -236,7 +236,7 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 - **THEN** no animation runs
 
 ### Requirement: Closing the dialog "Menu"
-"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A navigation is the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser and the change to the sign-in page. A window that reaches 62rem SHALL close it too. The dialog SHALL also close when a page that was still loading as it opened arrives. A press on the dialog while it slides out SHALL choose nothing. A page that loads its data again without a navigation SHALL leave it open, and so SHALL the choice of a language. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
+"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A navigation is the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser, also to the page still shown while another one loads, and the change to the sign-in page. A window that reaches 62rem SHALL close it too. The dialog SHALL also close when a page that was still loading as it opened arrives. A press on the dialog or on the account menu in it SHALL choose nothing while the dialog slides out. A page that loads its data again without a navigation SHALL leave it open, and so SHALL the choice of a language. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
 
 #### Scenario: Choose a destination
 - **WHEN** an organizer chooses "Members", in German "Mitglieder", in the dialog on the gathering list
@@ -254,9 +254,21 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 - **WHEN** an organizer chooses "Members" in the dialog on the gathering list, opens the dialog again before the list of members has loaded and the list then loads
 - **THEN** the dialog closes and the main heading of the list of members has the focus
 
+#### Scenario: Step back while the chosen page loads
+- **WHEN** an organizer chooses "Members" in the dialog on the gathering list, opens the dialog again before the list of members has loaded and steps back in the browser
+- **THEN** the dialog closes, the gathering list stays and "Menu" has the focus
+
+#### Scenario: Same page without its filter
+- **WHEN** an organizer chooses "Members" in the dialog on the list of members with a chosen section, opens the dialog again before the page has loaded and the page then loads
+- **THEN** the dialog closes and "Menu" has the focus
+
 #### Scenario: Press on the closing dialog
 - **WHEN** motion is on, an organizer closes the dialog and presses a destination in it while it slides out
 - **THEN** the page stays the same
+
+#### Scenario: Press on the account menu in the closing dialog
+- **WHEN** motion is on, the account menu is open in the dialog, an organizer steps back in the browser and presses "Sign out", in German "Abmelden", while the dialog slides out
+- **THEN** the session stays
 
 #### Scenario: Language whose texts still load
 - **WHEN** an organizer chooses "Deutsch" in the dialog and the German texts take a while to load

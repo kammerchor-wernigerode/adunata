@@ -53,7 +53,7 @@ The client SHALL offer sign-out only as the last entry of the account menu, afte
 ## ADDED Requirements
 
 ### Requirement: Account menu inside the window
-The open account menu SHALL open upwards, SHALL lie inside the window and SHALL scroll in itself when it is higher than its room. With less than 8rem of room above the trigger, the menu SHALL cover the trigger and use the height of the window except for 0.5rem at the top and at the bottom. The menu SHALL stay inside the window when the sidebar or the dialog scrolls under it. Opening and closing the menu SHALL not scroll the page behind the sidebar. The click that opens the menu SHALL choose no entry, also where the menu covers the trigger.
+The open account menu SHALL open upwards, SHALL lie inside the window and SHALL scroll in itself when it is higher than its room. With less than 8rem of room above the trigger, the menu SHALL cover the trigger and use the height of the window except for 0.5rem at the top and at the bottom. The menu SHALL stay inside the window when the sidebar or the dialog scrolls under it. Opening and closing the menu SHALL not scroll the page behind the sidebar. The click or the tap that opens the menu SHALL choose no entry, also where the menu covers the trigger.
 
 #### Scenario: Room above the trigger
 - **WHEN** an organizer opens the account menu at 1280 by 800 px
@@ -77,4 +77,8 @@ The open account menu SHALL open upwards, SHALL lie inside the window and SHALL 
 
 #### Scenario: Click on a trigger that the menu covers
 - **WHEN** an organizer clicks the trigger at 320 by 256 px with the text at 200 % and the menu opens under the pointer before the button of the mouse is released
+- **THEN** the menu stays open and no entry is chosen
+
+#### Scenario: Tap on a trigger that the menu covers
+- **WHEN** an organizer taps the trigger on a touch screen at 320 by 256 px with the text at 200 % and the menu opens under the finger before it is lifted
 - **THEN** the menu stays open and no entry is chosen

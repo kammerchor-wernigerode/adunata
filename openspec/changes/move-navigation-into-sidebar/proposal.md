@@ -4,9 +4,9 @@ The header of the organizer area holds the name of the ensemble, the navigation 
 
 ## What Changes
 
-- From a window of 62rem, a sidebar of 16rem stands at the left of the organizer area. It holds the name of the ensemble, the destinations and the account menu.
+- From a width of 62rem of the room it stands in, the organizer area has a sidebar of 16rem at its left. It holds the name of the ensemble, the destinations and the account menu.
 - Below 62rem, a header with the button "Menu", in German "Menü", opens the same destinations and the account menu in a dialog.
-- Sidebar and frame form one block of at most 80rem in the middle of the window. Its place depends on the width of the window alone.
+- Sidebar and frame form one block of at most 80rem in the middle of the window. Its place depends on the width of that room alone.
 - The current destination gets a bar and the selected surface in addition to weight and underline. The underline of the other destinations becomes quieter.
 - The account menu opens upwards, stays inside a low window and shows the whole name on its button.
 - A page outside the organizer area always shows the language select. With a session it shows the link "To the gatherings", in German "Zu den Treffen", in place of navigation and account menu.
