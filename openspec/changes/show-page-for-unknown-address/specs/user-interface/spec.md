@@ -65,7 +65,9 @@ An address that no page has SHALL show the main heading "This page does not exis
 
 #### Scenario: German
 - **WHEN** a person who reads the client in German opens `/no/such/page`, once with and once without a valid session
-- **THEN** the page shows "Diese Seite gibt es nicht", "Prüfe die Adresse." and the link "Zu den Treffen" or "Zur Anmeldung"
+- **THEN** the page shows the German form of each text
+- **AND** the main heading is "This page does not exist", in German "Diese Seite gibt es nicht", and the text is "Check the address.", in German "Prüfe die Adresse."
+- **AND** the link is "To the gatherings", in German "Zu den Treffen", with a session and "To the sign-in", in German "Zur Anmeldung", without one
 
 #### Scenario: Title of the tab
 - **WHEN** the operator set no name and someone opens `/no/such/page`
