@@ -73,7 +73,7 @@ impl SessionRepository<PgConnection> for Tables {
         connection: &mut PgConnection,
         now: SystemTime,
     ) -> Result<(), Failure> {
-        sqlx::query("DELETE FROM access.sessions WHERE expires_at <= $1")
+        sqlx::query("DELETE FROM access.sessions WHERE id IN (SELECT id FROM access.sessions WHERE expires_at <= $1 FOR UPDATE SKIP LOCKED)")
             .bind(OffsetDateTime::from(now))
             .execute(connection)
             .await

@@ -155,7 +155,7 @@ impl SignInLinkRepository<PgConnection> for Tables {
         now: SystemTime,
     ) -> Result<(), Failure> {
         sqlx::query(
-            "DELETE FROM access.sign_in_links WHERE used_at IS NOT NULL OR expires_at <= $1",
+            "DELETE FROM access.sign_in_links WHERE id IN (SELECT id FROM access.sign_in_links WHERE used_at IS NOT NULL OR expires_at <= $1 FOR UPDATE SKIP LOCKED)",
         )
         .bind(OffsetDateTime::from(now))
         .execute(connection)
