@@ -2,10 +2,8 @@ import { useId, useRef, type ComponentProps } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { useSubmission } from '@/hooks/useSubmission'
-import { type Message, useTranslate } from '@/l10n/translate'
-
-const unexpected: Message = { id: 'error-unexpected' }
+import { type Outcome, useSubmission } from '@/hooks/useSubmission'
+import { useTranslate } from '@/l10n/translate'
 
 const wrappingLabel = 'h-auto min-h-11 max-w-full py-2 whitespace-normal'
 
@@ -14,7 +12,7 @@ type NewLinksQuestionProps = {
   count: number
   mail: string
   onCancel: () => void
-  onDecide: (newLinks: boolean) => Promise<boolean>
+  onDecide: (newLinks: boolean) => Promise<Outcome>
   onCloseAutoFocus: ComponentProps<typeof DialogContent>['onCloseAutoFocus']
 }
 
@@ -58,7 +56,7 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
             variant="outline"
             disabled={pending}
             className={wrappingLabel}
-            onClick={() => void submit(async () => (await onDecide(false)) || unexpected, `${id}-without`)}
+            onClick={() => void submit(() => onDecide(false), `${id}-without`)}
           >
             {translate('member-links-without')}
           </Button>
@@ -67,7 +65,7 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
             id={`${id}-send`}
             disabled={pending}
             className={wrappingLabel}
-            onClick={() => void submit(async () => (await onDecide(true)) || unexpected, `${id}-send`)}
+            onClick={() => void submit(() => onDecide(true), `${id}-send`)}
           >
             {translate('member-links-send')}
           </Button>

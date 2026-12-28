@@ -18,6 +18,7 @@ import {
 import type { DayOrTime, Gathering, GatheringInput } from '@/api/generated/model'
 import type { Locale } from '@/l10n/bundle'
 import { resultRendered } from '@/lib/resultRendered'
+import { refusal } from '@/testing/answers'
 import { renderApp, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -371,7 +372,7 @@ describe('times that cannot be saved', () => {
     enter(start(), '18:00')
     enter(end(), '21:30')
     await save()
-    await screen.findByText('Something went wrong. Try again.')
+    await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(requests).toEqual([])
   })
 
@@ -530,5 +531,29 @@ describe('times on the pages of a gathering', () => {
     await waitFor(() => expect(plain(strip.nextElementSibling?.textContent)).toBe(times))
     expect(strip.nextElementSibling?.classList.contains('text-muted-foreground')).toBe(muted)
     expect(strip.nextElementSibling?.nextElementSibling?.textContent).toBe('Part of Passion')
+  })
+})
+
+describe('refused times of a gathering', () => {
+  it('names an end that is not after the start with the text for one or for two time zones', async () => {
+    const { switchTo } = await openStored({ ...weekend, end: { dateTime: '2027-03-14T15:00:00+02:00', timeZone: helsinki } })
+    server.use(http.put('*/api/gatherings/1', () => refusal('end', 'notAfterStart')))
+    await save()
+    await waitFor(() => expect(document.activeElement).toBe(end()))
+    expect(errorOf(end())).toBe('With these time zones the end does not lie after the start. Check the times and the time zones.')
+    const field = end()
+    switchTo('de')
+    expect(errorOf(field)).toMatch(/^Mit diesen Zeitzonen/)
+  })
+
+  it('names the zone that the end follows in the language chosen afterwards', async () => {
+    const { switchTo } = await openNew()
+    enter(start(), '18:00')
+    enter(end(), '20:00')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Start or end in another time zone' }))
+    await choose('start', 'Athen', /Athens/)
+    const status = await screen.findByText('Time zone of the end set to Athens')
+    switchTo('de')
+    expect(status.textContent).toBe('Zeitzone des Endes auf Athen gesetzt')
   })
 })
