@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { boxOf, gathering, members, near, open, serve } from './organizer-area.ts'
 import { untilPressOutsideCloses } from './settled.ts'
 
-test.use({ locale: 'en-US', launchOptions: { args: ['--hide-scrollbars'] } })
+test.use({ locale: 'en-US' })
 
 const sidebarOf = (page: Page) => page.locator('[data-slot=sidebar]')
 const menuButtonOf = (page: Page) => page.getByRole('button', { name: 'Menu' })
@@ -21,6 +21,10 @@ async function enlargeText(page: Page, size = '200%'): Promise<void> {
 
 async function scrollsOnlyVertically(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+}
+
+async function roomOfScrollBar(page: Page): Promise<number> {
+  return page.evaluate(() => window.innerWidth - document.body.getBoundingClientRect().width)
 }
 
 async function violations(page: Page): Promise<string[]> {
@@ -61,6 +65,18 @@ async function animationsOf(page: Page): Promise<(rate: number) => Promise<void>
   }
 }
 
+async function pointerAt(page: Page, pointer: 'mouse' | 'finger', x: number, y: number): Promise<{ press: () => Promise<unknown>; release: () => Promise<unknown> }> {
+  if (pointer === 'mouse') {
+    await page.mouse.move(x, y)
+    return { press: () => page.mouse.down(), release: () => page.mouse.up() }
+  }
+  const session = await page.context().newCDPSession(page)
+  return {
+    press: () => session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }),
+    release: () => session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+  }
+}
+
 async function recordFocus(page: Page): Promise<() => Promise<string[]>> {
   await page.evaluate(() => {
     const focused: string[] = []
@@ -72,13 +88,15 @@ async function recordFocus(page: Page): Promise<() => Promise<string[]>> {
 
 test('sidebar and frame stand in the middle of the window at the same place on every page', async ({ page }) => {
   await serve(page)
+  await open(page, '/members')
+  const scrollBar = await roomOfScrollBar(page)
   for (const [width, sidebarLeft, headingLeft] of [
     [1280, 0, 272],
     [1440, 80, 352],
     [1920, 320, 592],
     [2560, 640, 912],
   ] as const) {
-    await page.setViewportSize({ width, height: 800 })
+    await page.setViewportSize({ width: width + scrollBar, height: 800 })
     for (const path of ['/members', '/members/100', '/projects/7']) {
       await open(page, path)
       const sidebar = await boxOf(sidebarOf(page))
@@ -94,11 +112,12 @@ test('sidebar and frame stand in the middle of the window at the same place on e
 
 test('width of the window in rem decides between sidebar and menu', async ({ page }) => {
   await serve(page)
-  await page.setViewportSize({ width: 992, height: 800 })
   await open(page, '/members')
+  const scrollBar = await roomOfScrollBar(page)
+  await page.setViewportSize({ width: 992 + scrollBar, height: 800 })
   await expect(sidebarOf(page)).toBeVisible()
   await expect(menuButtonOf(page)).toHaveCount(0)
-  await page.setViewportSize({ width: 991, height: 800 })
+  await page.setViewportSize({ width: 991 + scrollBar, height: 800 })
   await expect(menuButtonOf(page)).toBeVisible()
   await expect(sidebarOf(page)).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
@@ -397,6 +416,62 @@ test('menu opened again while the chosen page loads closes when that page arrive
   await expect(dialogOf(page)).toHaveCount(0)
 })
 
+test('menu opened again while the chosen page loads closes on a step back', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings')
+  await hold(page, '**/api/members')
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/members$/)
+  await openMenu(page)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/gatherings$/)
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(menuButtonOf(page)).toBeFocused()
+})
+
+test('menu opened again while the same page loads without its filter closes when that page arrives', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members?sections=1')
+  const release = await hold(page, '**/api/session')
+  await outdateSession(page)
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/members$/)
+  const dialog = await openMenu(page)
+  await expect(dialog).toBeVisible()
+  release()
+  await expect(dialog).toHaveCount(0)
+  await expect(menuButtonOf(page)).toBeFocused()
+})
+
+test('press on the open account menu chooses nothing while the menu around it slides out', async ({ page }) => {
+  await serve(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings')
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(headingOf(page, 'Members')).toBeFocused()
+  const signOuts: string[] = []
+  page.on('request', (request) => request.method() === 'DELETE' && signOuts.push(request.url()))
+  const setPlaybackRate = await animationsOf(page)
+  const dialog = await openMenu(page)
+  await accountOf(dialog).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+  const signOut = await boxOf(page.getByRole('menuitem', { name: 'Sign out' }))
+  await setPlaybackRate(0)
+  await page.goBack()
+  await expect.poll(() => dialog.evaluate((element) => element.getAnimations().length)).toBe(1)
+  await page.mouse.click(signOut.left + 20, signOut.top + 20)
+  await setPlaybackRate(1)
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(headingOf(page, 'Gatherings')).toBeFocused()
+  expect(signOuts).toEqual([])
+})
+
 test('a step back, the own member entry and the page already shown close the menu', async ({ page }) => {
   await serve(page)
   await page.route('**/api/members/1', (route) => route.fulfill({ json: members[0] }))
@@ -623,35 +698,41 @@ test('account menu stays inside a low window when the dialog scrolls under it', 
   }
 })
 
-test('click that opens the account menu over its trigger chooses no entry', async ({ page }) => {
-  await serve(page)
-  await page.setViewportSize({ width: 320, height: 256 })
-  await open(page, '/members')
-  await enlargeText(page)
-  const dialog = await openMenu(page)
-  await accountOf(dialog).focus()
-  await page.keyboard.press('Enter')
-  const menu = page.getByRole('menu')
-  await expect(menu).toBeVisible()
-  const trigger = await boxOf(accountOf(dialog))
-  const entries = await Promise.all((await page.locator('[role^=menuitem]').all()).map(boxOf))
-  const overlaps = entries.map((entry) => ({ top: Math.max(entry.top, trigger.top), bottom: Math.min(entry.bottom, trigger.bottom, 256) }))
-  const overlap = overlaps.find(({ top, bottom }) => bottom - top > 4)
-  expect(overlap, 'entry over the trigger').toBeDefined()
-  const [x, y] = [(trigger.left + trigger.right) / 2, (overlap!.top + overlap!.bottom) / 2]
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0)
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await expect(menu).toBeVisible()
-  const entryUnderPointer = () => page.evaluate(([left, top]) => document.elementFromPoint(left!, top!)?.closest('[role^=menuitem]')?.textContent, [x, y])
-  await expect.poll(entryUnderPointer, 'entry under the pointer').toBeTruthy()
-  await page.mouse.up()
-  await expect(menu).toBeVisible()
-  await expect(page).toHaveURL(/\/members$/)
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await page.getByRole('menuitem', { name: 'My member entry' }).click()
-  await expect(page).toHaveURL(/\/members\/1$/)
+test.describe('opening press', () => {
+  test.use({ hasTouch: true })
+  for (const pointer of ['mouse', 'finger'] as const) {
+    test(`${pointer} that opens the account menu over its trigger chooses no entry`, async ({ page }) => {
+      await serve(page)
+      await page.setViewportSize({ width: 320, height: 256 })
+      await open(page, '/members')
+      await enlargeText(page)
+      const dialog = await openMenu(page)
+      await accountOf(dialog).focus()
+      await page.keyboard.press('Enter')
+      const menu = page.getByRole('menu')
+      await expect(menu).toBeVisible()
+      const trigger = await boxOf(accountOf(dialog))
+      const entries = await Promise.all((await page.locator('[role^=menuitem]').all()).map(boxOf))
+      const overlaps = entries.map((entry) => ({ top: Math.max(entry.top, trigger.top), bottom: Math.min(entry.bottom, trigger.bottom, 256) }))
+      const overlap = overlaps.find(({ top, bottom }) => bottom - top > 4)
+      expect(overlap, 'entry over the trigger').toBeDefined()
+      const [x, y] = [(trigger.left + trigger.right) / 2, (overlap!.top + overlap!.bottom) / 2]
+      await page.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+      const { press, release } = await pointerAt(page, pointer, x, y)
+      await press()
+      await expect(menu).toBeVisible()
+      const entryUnderPointer = () => page.evaluate(([left, top]) => document.elementFromPoint(left!, top!)?.closest('[role^=menuitem]')?.textContent, [x, y])
+      await expect.poll(entryUnderPointer, 'entry under the pointer').toBeTruthy()
+      await release()
+      await expect(menu).toBeVisible()
+      await expect(page).toHaveURL(/\/members$/)
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+      const own = page.getByRole('menuitem', { name: 'My member entry' })
+      await (pointer === 'finger' ? own.tap() : own.click())
+      await expect(page).toHaveURL(/\/members\/1$/)
+    })
+  }
 })
 
 for (const [width, height] of [
