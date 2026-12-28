@@ -49,6 +49,7 @@ The [context map](05-building-block-view.md#white-box-server) fixes the directio
 - A domain event takes effect at once, in the transaction of the use case that raised it. A receiver can refuse, and then the whole action fails. The rule for the last organizer needs the refusal. A later delivery through a queue was rejected, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The building block view shows each event as an arrow of notification.
 - The context that raises a domain event defines a port for it in its application ring and names no receiver. An adapter of each notified context implements the port and calls a use case of its own context. The binary gives the port every such adapter. A refusal travels back through the port as an error of the domain. An event may carry a value that the raising context received from outside and hands on unread, such as the confirmation of a join, so it learns nothing about the receiver.
 - A list that shows data of two contexts is a query of the context that may use the other one. Its port answers for many entries in one call. A layer in the binary that joins the read models of two contexts was rejected, because it puts knowledge of two models outside every context.
+- The export of the data of one member is no such join. Each context reads its own data about the member and gives it its form. The binary only puts the parts side by side and reads all of them from one snapshot of the database, so they show the same moment. An export in one context was rejected, because that context would need the data of all others and the context map allows none of them that.
 
 ## Ownership of tables
 
@@ -230,7 +231,7 @@ Both periods can change while Adunata runs, so the timer reads the settings befo
 
 Deleting a member or a gathering touches several contexts. The context that owns the subject raises a domain event in its use case, and each receiver deletes its own data about it in the same transaction. A receiver may refuse. Mail loses its content once its delivery ends, see [mail delivery](#mail-delivery).
 
-A CSV file of the overview that an organizer downloads lies outside these periods, because Adunata cannot delete it. The overview says so next to the download link.
+A CSV file of the overview that an organizer downloads lies outside these periods, because Adunata cannot delete it. The overview says so next to the download link. The same holds for the exported file of one member, and the page of the member says so too.
 
 ## Background work
 

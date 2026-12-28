@@ -119,7 +119,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
-|Interface|Use cases to keep members and sections, to read them in an order that the caller names and to hold members against their deletion, and the domain events about a member who leaves, returns or gets another name or address. A port asks how many links of a member a new address stops, and the binary answers it with the numbers of Access and Participation.|
+|Interface|Use cases to keep members and sections, to read them in an order that the caller names, to read the stored data of one member and to hold members against their deletion, and the domain events about a member who leaves, returns or gets another name or address. A port asks how many links of a member a new address stops, and the binary answers it with the numbers of Access and Participation.|
 |Place in the source code|`server/roster/`|
 |Open points|None.|
 
@@ -137,7 +137,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Decides who is invited to which gathering and keeps their answers.|
-|Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, the number of links to gatherings and projects that a new address of a member stops, and the use cases that react to the events of Planning and Roster.|
+|Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, the stored data of one member and the number of links to gatherings and projects that a new address of a member stops, and the use cases that react to the events of Planning and Roster.|
 |Place in the source code|`server/participation/`|
 |Open points|None.|
 
@@ -146,7 +146,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Decides who may use organizer functions and keeps their sessions.|
-|Interface|Use cases to sign in, to sign out and to list, grant or revoke the role, the check of a session with which the binary issues the proof of each context, the number of unused sign-in links that a new address of a member stops, and the reaction to the events of Roster, which can refuse one.|
+|Interface|Use cases to sign in, to sign out, to list, grant or revoke the role and to read the stored data of one member, the check of a session with which the binary issues the proof of each context, the number of unused sign-in links that a new address of a member stops, and the reaction to the events of Roster, which can refuse one.|
 |Place in the source code|`server/access/`|
 |Open points|None.|
 
@@ -155,7 +155,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Brings a finished message to its recipient.|
-|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose, to withdraw them for one member only, to read how far the newest one per reference and member got and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
+|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose, to withdraw them for one member only, to read how far the newest one per reference and member got, to read the stored messages to one member and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
 |Place in the source code|`server/delivery/`|
 |Open points|None.|
 
@@ -190,9 +190,9 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 
 |Part|Content|
 |-|-|
-|Responsibility|Holds what belongs to no context, which is reading the configuration, storing the [settings that change while Adunata runs](08-cross-cutting-concepts.md#settings-that-change-while-adunata-runs), wiring adapters to ports, serving the client, health, the legal links, the timers for background work, the catalogs, the creation and hashing of secrets and the one place that handles a technical error of a request to the API.|
+|Responsibility|Holds what belongs to no context, which is reading the configuration, storing the [settings that change while Adunata runs](08-cross-cutting-concepts.md#settings-that-change-while-adunata-runs), wiring adapters to ports, serving the client, health, the legal links, the timers for background work, the catalogs, the creation and hashing of secrets, the export of the data of one member and the one place that handles a technical error of a request to the API.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists, and the routes of the API that belong to no context.|
-|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and texts, `participation.rs` gives Participation its suppliers, clock, secrets and texts, `delivery.rs` wires Delivery and holds the timer of its delivery, `settings.rs` reads and stores the settings that change while Adunata runs, `config_command.rs` holds the command `adunata config`, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, `localization.rs` holds the catalogs and `secret.rs` creates and hashes secrets.|
+|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and texts, `participation.rs` gives Participation its suppliers, clock, secrets and texts, `delivery.rs` wires Delivery and holds the timer of its delivery, `settings.rs` reads and stores the settings that change while Adunata runs, `config_command.rs` holds the command `adunata config`, `member_export.rs` puts the export of one member together, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, `localization.rs` holds the catalogs and `secret.rs` creates and hashes secrets.|
 |Open points|None.|
 
 ### White box client
