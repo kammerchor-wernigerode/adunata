@@ -40,6 +40,17 @@ The form SHALL mark a departure at or before the arrival as invalid with an edge
 - **WHEN** a member of a gathering from Friday to Sunday sets the arrival to Sunday while the departure is Saturday
 - **THEN** the departure moves to Sunday and a screen reader announces "Departure set to Sun, March 14", in German "Abreise auf So., 14. März gesetzt"
 
+### Requirement: Stored values the form keeps
+Opening and saving a form SHALL not change a stored arrival or departure that the person did not touch, except one on another day than the only day of a gathering of one day. A response with only one stored end SHALL open with "Only part of the time", in German "Nur zeitweise", and the missing end SHALL stay unstated until the person changes it.
+
+#### Scenario: Only an arrival
+- **WHEN** a response holds an arrival and no departure and the member saves it without touching the departure
+- **THEN** Adunata stores the same arrival and no departure
+
+#### Scenario: Late arrival without a departure
+- **WHEN** a response holds an arrival at 16:00 on the last day and no departure and the member saves it
+- **THEN** the form reports no wrong order, because an unstated departure means the end of the gathering, and Adunata stores the response
+
 ## ADDED Requirements
 
 ### Requirement: Days of a period checked on saving
@@ -65,7 +76,7 @@ An arrival outside the gathering SHALL not move the departure. While a day lies 
 - **THEN** the departure stays 13 March without a message and the preview disappears
 
 ### Requirement: Stored time on a gathering of one day
-The form of a gathering of one day has no field for the day. It SHALL drop a stored arrival or departure on another day, because the member is then there from the start or until the end.
+The form of a gathering of one day has no field for the day. It SHALL drop a stored arrival or departure on another day, because nobody could see or change that day there. The form then shows the period that it saves.
 
 #### Scenario: Stored period of a gathering shortened to one day
 - **WHEN** a member opens a stored response from 12 March at 18:00 to 13 March at 15:00 after the gathering was shortened to 13 March, and presses "Save response"

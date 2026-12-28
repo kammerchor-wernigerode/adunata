@@ -31,5 +31,5 @@ None.
 - Texts: two new entries in both catalogs of `server/locales/`.
 - Tests: the tests that use a select or a day, plus end-to-end tests on an emulated phone.
 - Documentation: `docs/arc42/08-cross-cutting-concepts.md`.
-- Issue #397: this change adds the checks of the day fields, which that issue lists as missing. Every other field and the shared way to turn a reason into a text stay in the issue.
+- Issue #397: this change adds the checks of the day fields, which that issue lists as missing, and of an empty title and missing places in the form of a gathering, so that one press of "Save" marks every empty field. Every other field and the shared way to turn a reason into a text stay in the issue.
 - No change to the API, the database or the dependencies. `Select` comes from `radix-ui`, which the client already uses.

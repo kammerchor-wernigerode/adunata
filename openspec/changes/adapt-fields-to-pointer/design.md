@@ -36,7 +36,7 @@ A prototype with the weekday inside the field and a draft of its own for typed d
 
 ### The forms check days on saving
 
-The checks run with the other checks of each form and show their message in the same way. `ResponseForm` adds the day outside the gathering to `incomplete()`. `GatheringForm` checks first and last day before it sends, next to the check of the deadline, and reuses the texts it has for the reasons of the server. The stored first day of a running gathering stays allowed, as on the server. The form of a gathering of one day shows no day, so a message about the day would leave nothing to change. It drops a stored end on another day when it opens instead.
+The checks run with the other checks of each form and show their message in the same way. `ResponseForm` adds the day outside the gathering to `incomplete()`. `GatheringForm` checks title, places, first and last day before it sends, next to the check of the deadline, and reuses the texts it has for the reasons of the server. The stored first day of a running gathering stays allowed, as on the server. The form of a gathering of one day shows no day, so a message about the day would leave nothing to change. It drops a stored end on another day when it opens instead.
 
 The day of the deadline is derived from the number. A day that is too late has no number, so the form keeps that day by itself, empties the number and refuses to save until the day changes. Going back to the previous day was rejected, because a press of "Save" would then store a deadline that nobody chose.
 

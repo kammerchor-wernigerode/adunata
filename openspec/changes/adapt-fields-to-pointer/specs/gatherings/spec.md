@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Days offered by the form of a gathering
-A calendar of the form SHALL enable only days that can be valid, and a native day field SHALL carry them as its limits. The form SHALL move the last day along with the first day.
+A calendar of the form SHALL enable only days that can be valid, and a native day field SHALL carry them as its limits. The limits of a native day field SHALL begin at the stored day when that lies earlier. The form SHALL move the last day along with the first day.
 
 #### Scenario: Calendar of the first day
 - **WHEN** an organizer opens the calendar of the first day
@@ -22,24 +22,24 @@ A calendar of the form SHALL enable only days that can be valid, and a native da
 - **THEN** the form shows 12 February as the last day
 
 #### Scenario: Nothing moves without both days
-- **WHEN** the last day is set, the first day is empty and the organizer chooses a first day
+- **WHEN** the last day is set, the form never had a first day since then and the organizer chooses one
 - **THEN** the last day stays as it was
 
 ### Requirement: Selectable days of the deadline calendar
-The calendar of the deadline SHALL enable only the days from today by the date of the browser up to two days before the first day. A native day field SHALL carry the same days as its limits. Both SHALL stay disabled without a first day.
+The calendar of the deadline SHALL enable only the days from today by the date of the browser up to two days before the first day. A native day field SHALL carry the same days as its limits. Both SHALL be disabled without a first day and when no such day is left, unless the native field still holds a refused day.
 
 #### Scenario: Enabled days
 - **WHEN** an organizer opens the calendar of the deadline
 - **THEN** only the days from today by the date of the browser up to two days before the first day are enabled
 
 #### Scenario: No first day
-- **WHEN** the form has no first day
+- **WHEN** the form has no first day or the first day is tomorrow
 - **THEN** the calendar of the deadline is disabled
 
 ## ADDED Requirements
 
-### Requirement: Days of a gathering checked on saving
-On saving, the form SHALL refuse a missing first or last day with "Fill in this field.", a changed first day before today with "The first day cannot lie in the past." and a last day before the first day with "The last day cannot lie before the first day." It SHALL then send nothing and move the focus to the first refused field.
+### Requirement: Values of a gathering checked on saving
+On saving, the form SHALL refuse a missing title, first or last day with "Fill in this field.", missing places with "Enter at least one place.", a changed first day before today with "The first day cannot lie in the past." and a last day before the first day with "The last day cannot lie before the first day." It SHALL then send nothing and move the focus to the first refused field.
 
 #### Scenario: Empty days
 - **WHEN** an organizer fills in title and place of a new gathering, leaves both days empty and presses "Save", on a phone or on a computer
@@ -67,6 +67,10 @@ A day later than two days before the first day that a native day field for the l
 #### Scenario: First day moves behind the day
 - **WHEN** the organizer changes the first day to 20 March 2027 while 13 March 2027 is refused as the last day to answer
 - **THEN** the message disappears and the number becomes 6
+
+#### Scenario: Earlier first day leaves no day
+- **WHEN** 13 March is refused as the last day to answer and the organizer changes the first day to tomorrow
+- **THEN** the field keeps 13 March and shows "No day to answer is left before the first day. Clear the field.", in German "Vor dem ersten Tag ist kein Tag für Antworten mehr frei. Leere das Feld."
 
 #### Scenario: Cleared deadline
 - **WHEN** an organizer clears the last day to answer on a phone
