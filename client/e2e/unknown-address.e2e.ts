@@ -40,3 +40,26 @@ for (const session of ['with', 'without'] as const) {
     }
   })
 }
+
+for (const path of ['/no/such/page', '/gatherings/5/no-such-page']) {
+  for (const width of [1280, 390]) {
+    test(`skip link leads back to the page and leaves address and history alone on ${path} at ${width} px`, async ({ page }) => {
+      await serve(page)
+      await page.setViewportSize({ width, height: 844 })
+      await open(page, path)
+      await expect(page.getByRole('heading', { level: 1, name: 'This page does not exist' })).toBeFocused()
+      const skipLink = page.getByRole('link', { name: 'Skip to main content' })
+      const main = page.getByRole('main')
+      await expect(skipLink).toHaveCount(1)
+      const history = () => page.evaluate(() => ({ href: window.location.href, length: window.history.length, state: window.history.state as unknown }))
+      const before = await history()
+      await skipLink.focus()
+      await page.keyboard.press('Enter')
+      await expect(main).toBeFocused()
+      expect(await history()).toEqual(before)
+      await page.keyboard.press('Tab')
+      await expect(main.getByRole('link', { name: 'To the gatherings' })).toBeFocused()
+      await expect(main).not.toHaveAttribute('tabindex')
+    })
+  }
+}
