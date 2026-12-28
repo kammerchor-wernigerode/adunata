@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -19,7 +19,7 @@ import type { Gathering, GatheringLineUpMember, InstanceSettings, OverviewRow } 
 import { createBundle, formatMessage, type Locale } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
 
@@ -185,6 +185,14 @@ describe('invitation page for organizers', () => {
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     await waitFor(() => expect(save.disabled).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
+  it('moves the focus to the first missing answer when the main area had it before "Save response"', async () => {
+    invitationPage()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Yes' }))
+    await pressSkipLink()
+    fireEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Overnight stay' }).contains(document.activeElement)).toBe(true))
   })
 
   it('enters a search for a ride for the member', async () => {
