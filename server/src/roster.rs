@@ -1,7 +1,5 @@
-use std::time::SystemTime;
-
 use access_adapters::RosterEvents;
-use access_application::SignInLinkRepository;
+use access_application::sign_in_links_to_old_address_in;
 use roster_adapters::MemberPorts;
 use roster_application::{
     Language, LinksToOldAddress, MemberEvent, MemberEvents, MemberId, Refused, SupportedLanguages,
@@ -70,9 +68,13 @@ impl LinksToOldAddress<PgConnection> for Receivers {
         connection: &mut PgConnection,
         member: MemberId,
     ) -> Result<usize, Failure> {
-        let to_sign_in = access_adapters::Tables
-            .count_unused_links_of(connection, member, SystemTime::now())
-            .await?;
+        let to_sign_in = sign_in_links_to_old_address_in(
+            &access_adapters::Tables,
+            &access::SystemClock,
+            connection,
+            member,
+        )
+        .await?;
         let participation = self.settings.roster_events_on(self.settings.today());
         Ok(to_sign_in + participation.count_of(connection, member).await?)
     }
