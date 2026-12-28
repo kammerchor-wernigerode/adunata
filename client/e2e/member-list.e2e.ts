@@ -79,12 +79,16 @@ const scrollBarWidth = 15
 test('member list beside the sidebar on a page 992 px wide shows the chips without a disclosure and its rows in columns', async ({ page }) => {
   await page.setViewportSize({ width: 992 + scrollBarWidth, height: 844 })
   await openMemberList(page)
+  expect(await page.evaluate(() => document.body.getBoundingClientRect().width)).toBe(992)
   await expect(page.locator('[data-slot=sidebar]')).toBeVisible()
   await expect(page.getByRole('toolbar', { name: 'Sections' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^More filters/ })).toHaveCount(0)
   const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Ada Member 1', exact: true }) })
   const [name, section] = [await row.getByRole('link').boundingBox(), await row.getByText(sections[0]!.name).boundingBox()]
   expect(section!.x, 'section in a column beside the name').toBeGreaterThanOrEqual(name!.x + name!.width)
+  const mail = page.getByText(organizer.mail, { exact: true })
+  const lineHeight = await mail.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))
+  expect((await mail.boundingBox())!.height, 'mail address on one line').toBeLessThan(2 * lineHeight)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 })
 

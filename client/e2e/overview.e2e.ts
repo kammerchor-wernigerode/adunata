@@ -125,6 +125,7 @@ test('overview beside the sidebar on a page 992 px wide shows staffing in column
   const sections = Array.from({ length: 13 }, (_, index) => ({ id: index + 1, name: `Section ${index + 1}` }))
   await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ json: { ...overview, sections } }))
   await page.reload()
+  expect(await page.evaluate(() => document.body.getBoundingClientRect().width)).toBe(992)
   await expect(page.locator('[data-slot=sidebar]')).toBeVisible()
   await expect(page.getByRole('toolbar', { name: 'Sections' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^(Staffing|More filters)/ })).toHaveCount(0)
