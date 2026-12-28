@@ -127,6 +127,13 @@ describe('steps of a page', () => {
     await waitFor(() => expect(breadcrumbs()).toEqual(steps))
   })
 
+  it('are complete when the address is typed with other capitals', async () => {
+    serve()
+    renderApp('/Settings/Contact')
+    await screen.findByRole('heading', { level: 1 })
+    await waitFor(() => expect(breadcrumbs()).toEqual([settings, ['Contact', null]]))
+  })
+
   it('are stated by every page of the organizer area that is no destination', () => {
     serve()
     const { router } = renderApp('/members')

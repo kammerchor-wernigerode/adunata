@@ -3,8 +3,8 @@ import { useRouter, useRouterState } from '@tanstack/react-router'
 import { useFrame } from '@/app/frame'
 import { useTranslate } from '@/l10n/translate'
 
-function withoutTrailingSlash(pathname: string | undefined) {
-  return pathname?.replace(/\/+$/, '')
+function comparablePath(pathname: string | undefined) {
+  return pathname?.replace(/\/+$/, '').toLowerCase()
 }
 
 function useOpenedPage() {
@@ -13,7 +13,7 @@ function useOpenedPage() {
   const shown = useRouterState({ select: (state) => state.matches.at(-1)?.pathname })
   const [, params, route] = router.getMatchedRoutes(pathname)
   const steps = '**' in params ? undefined : route?.options.staticData?.steps
-  return { steps: steps ?? [], params, isShown: withoutTrailingSlash(shown) === withoutTrailingSlash(pathname) }
+  return { steps: steps ?? [], params, isShown: comparablePath(shown) === comparablePath(pathname) }
 }
 
 export function useBreadcrumbs() {
