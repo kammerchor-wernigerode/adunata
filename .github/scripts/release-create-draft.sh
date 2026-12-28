@@ -34,6 +34,6 @@ elif [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] |
     echo "::warning::The release $TAG is public with another text of \"Before you update\" than its tag holds now. Edit the release by hand."
   fi
 else
-  echo "The release $TAG is published already, but its files differ from the checked archives. Fix the release by hand."
+  echo "The release $TAG is published already, but its files differ from the checked archives. Fix the mistake on main and publish a new version, as \"Correct a mistake\" in docs/maintenance/releases.md says."
   exit 1
 fi
