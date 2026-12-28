@@ -1,5 +1,8 @@
 /// <reference lib="dom" />
+import { readFile } from 'node:fs/promises'
+import { created, isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
+import { session } from './session.ts'
 import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
@@ -184,4 +187,45 @@ test('long name of a section wraps in button, chip, count and heading while its 
       expect(await checkMarkWidth(place), `width of the check mark in rem in the ${name} at ${at}`).toBeCloseTo(size, 2)
     }
   }
+})
+
+test.describe('download of the overview from the server', () => {
+  test.use({ storageState: session })
+
+  async function openGathering(page: Page, title: string, firstName: string): Promise<string> {
+    const day = isoDay(40)
+    const member = await created<{ id: number }>(
+      page.request.post('/api/members', { data: { firstName, lastName: 'Download', mail: `${firstName.toLowerCase()}-download@example.org`, language: 'en' } }),
+    )
+    const { id } = await created<{ id: number }>(
+      page.request.post('/api/gatherings', { data: { title, places: ['Wernigerode'], firstDay: day, lastDay: day, projectIds: [] } }),
+    )
+    expect((await page.request.post(`/api/gatherings/${id}/invitations`, { data: { memberIds: [member.id] } })).ok()).toBe(true)
+    await page.goto(`/gatherings/${id}`)
+    await expect(page.getByRole('link', { name: `${firstName} Download` })).toBeVisible()
+    return day
+  }
+
+  test('saves the file with its byte order mark under the name with an umlaut', async ({ page }) => {
+    const day = await openGathering(page, 'Probe Süd', 'Frieda')
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('link', { name: 'Download CSV' }).click()
+    const download = await downloading
+    expect(download.suggestedFilename()).toBe(`Probe Süd ${day}.csv`)
+    const content = await readFile(await download.path())
+    expect([...content.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+  })
+
+  test('keeps address and search and shows the alert after the session has ended', async ({ page, context }) => {
+    await openGathering(page, 'Probe Nord', 'Gerda')
+    const address = page.url()
+    const search = page.getByRole('searchbox', { name: 'Search name' })
+    await search.fill('Gerda')
+    await context.clearCookies()
+    await page.getByRole('link', { name: 'Download CSV' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: 'Something went wrong. Try again.' })).toBeVisible()
+    await expect(page).toHaveURL(address)
+    await expect(search).toHaveValue('Gerda')
+    await expect(page.getByRole('link', { name: 'Gerda Download' })).toBeVisible()
+  })
 })

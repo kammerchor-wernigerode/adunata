@@ -1310,6 +1310,46 @@ describe('deadline on the page of the gathering', () => {
   })
 })
 
+const downloadFailure = 'Something went wrong. Try again.'
+const csvFileName = 'Süd & Nord 2027-03-12.csv'
+
+function csvFile() {
+  return new HttpResponse('\uFEFFName\r\n', {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="S_d _ Nord 2027-03-12.csv"; filename*=UTF-8''${encodeURIComponent(csvFileName)}`,
+    },
+  })
+}
+
+function recordSavedFiles() {
+  const files: Blob[] = []
+  const savedNames: string[] = []
+  Object.assign(URL, {
+    createObjectURL: (file: Blob) => {
+      files.push(file)
+      return 'blob:overview'
+    },
+    revokeObjectURL: () => {},
+  })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    savedNames.push(this.download)
+  })
+  onTestFinished(() => click.mockRestore())
+  return { files, names: savedNames }
+}
+
+function answerDownload(answer: () => Response | Promise<Response>) {
+  const requests: string[] = []
+  server.use(
+    http.get('*/api/gatherings/5/overview.csv', ({ request }) => {
+      requests.push(request.url)
+      return answer()
+    }),
+  )
+  return requests
+}
+
 describe('download the overview', () => {
   const notice = 'The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.'
 
@@ -1340,6 +1380,86 @@ describe('download the overview', () => {
     organizerPage(gathering)
     expect(await screen.findByRole('link', { name: 'Download CSV' })).toBeTruthy()
     expect(screen.getByText(notice)).toBeTruthy()
+  })
+
+  it('saves the file with its byte order mark under the name with umlauts that the server gives', async () => {
+    const saved = recordSavedFiles()
+    organizerPage()
+    answerDownload(csvFile)
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+    expect([...new Uint8Array(await saved.files[0]!.arrayBuffer())].slice(0, 3)).toEqual([0xef, 0xbb, 0xbf])
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+  })
+
+  it('sends one request for two presses before the server answers', async () => {
+    const saved = recordSavedFiles()
+    organizerPage()
+    const gate: { open?: () => void } = {}
+    const opened = new Promise<void>((resolve) => {
+      gate.open = resolve
+    })
+    const requests = answerDownload(async () => {
+      await opened
+      return csvFile()
+    })
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await userEvent.click(link)
+    gate.open?.()
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+    expect(requests).toHaveLength(1)
+  })
+
+  it.each([
+    ['an expired session', () => new HttpResponse(null, { status: 401 })],
+    ['a deleted gathering', () => new HttpResponse(null, { status: 404 })],
+    ['a fault of the server', () => new HttpResponse(null, { status: 500 })],
+    ['a failed connection', () => HttpResponse.error()],
+    ['an answer without a file name', () => new HttpResponse('<h1>Sign in</h1>', { headers: { 'Content-Type': 'text/html' } })],
+  ])('keeps search and rows and shows the alert after %s', async (_, answer) => {
+    const saved = recordSavedFiles()
+    const { container, router } = organizerPage()
+    await rowOf('Anna Becker')
+    await userEvent.type(screen.getByRole('searchbox'), 'Anna')
+    const link = screen.getByRole('link', { name: 'Download CSV' })
+    const region = link.parentElement!.parentElement!.querySelector('[role="alert"]')!
+    expect(region.textContent).toBe('')
+    answerDownload(answer)
+    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    link.focus()
+    await userEvent.keyboard('{Enter}')
+    const message = await screen.findByText(downloadFailure)
+    expect(message.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+    expect(message.closest('[role="alert"]')).toBe(region)
+    expect(document.activeElement).toBe(link)
+    expect(saved.names).toEqual([])
+    expect(router.state.location.pathname).toBe('/gatherings/5')
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('Anna')
+    expect(names()).toEqual(['Anna Becker'])
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('removes the alert on the next press and saves the file once the server answers with it', async () => {
+    const saved = recordSavedFiles()
+    organizerPage()
+    answerDownload(() => new HttpResponse(null, { status: 500 }))
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await screen.findByText(downloadFailure)
+    const gate: { open?: () => void } = {}
+    const opened = new Promise<void>((resolve) => {
+      gate.open = resolve
+    })
+    answerDownload(async () => {
+      await opened
+      return csvFile()
+    })
+    await userEvent.click(link)
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+    gate.open?.()
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+    expect(screen.queryByText(downloadFailure)).toBeNull()
   })
 })
 
