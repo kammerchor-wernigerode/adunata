@@ -410,19 +410,27 @@ mod tests {
 
             let named = ["project/1", "invitation/1", "invitation/2"]
                 .map(|about| Reference(about.to_owned()));
-            let newest = |about: &str, member, progress| NewestMessage {
+            let queued: Vec<time::OffsetDateTime> = sqlx::query_scalar(
+                "SELECT created_at FROM delivery.messages WHERE id = ANY($1) ORDER BY id",
+            )
+            .bind([failed_first, failed_last, sent])
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            let newest = |about: &str, member, progress, finished: usize| NewestMessage {
                 reference: Reference(about.to_owned()),
                 member,
                 progress,
+                first_finished_queued_at: Some(queued[finished]),
             };
             assert_eq!(
                 newest_messages_in(&Tables, &mut *connection, &named)
                     .await
                     .unwrap(),
                 [
-                    newest("invitation/1", anna, Progress::Sent),
-                    newest("project/1", anna, Progress::Waiting),
-                    newest("project/1", ben, Progress::Failed),
+                    newest("invitation/1", anna, Progress::Sent, 2),
+                    newest("project/1", anna, Progress::Waiting, 0),
+                    newest("project/1", ben, Progress::Failed, 1),
                 ]
             );
         }

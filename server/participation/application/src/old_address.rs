@@ -4,7 +4,7 @@ use std::fmt;
 use participation_domain::{
     GatheringId, Invitation, LineUp, MailState, MemberId, ProjectLinksSent,
 };
-use time::Date;
+use time::{Date, OffsetDateTime};
 use use_case::Failure;
 
 use crate::invitations::resend;
@@ -152,9 +152,7 @@ async fn hold_links_sent<C: Send, S: Store<C>, P: Suppliers<C>>(
     let newest = suppliers.newest(connection, &about).await?;
     let newest_about = |about: MailSubject| {
         let mut mails = newest.iter();
-        mails
-            .find(|mail| mail.about == about && mail.member == member)
-            .map(|mail| mail.state)
+        mails.find(|mail| mail.about == about && mail.member == member)
     };
     let gatherings = suppliers
         .gatherings_by_first_day(connection, &gatherings, today)
@@ -166,17 +164,20 @@ async fn hold_links_sent<C: Send, S: Store<C>, P: Suppliers<C>>(
         invitations: invitations
             .into_iter()
             .filter(|invitation| {
-                let newest = invitation.id().map(MailSubject::Invitation);
+                let about = invitation.id().map(MailSubject::Invitation);
+                let newest = about.and_then(newest_about);
                 invitation.standing().link_went_out(
-                    is_cancelled(&gatherings, invitation.gathering()),
-                    newest.and_then(newest_about),
+                    cancelled_at(&gatherings, invitation.gathering()),
+                    newest.map(|mail| mail.state),
+                    newest.and_then(|mail| mail.first_left_queued_at),
                 )
             })
             .collect(),
         projects: line_ups
             .into_iter()
             .map(|line_up| {
-                let newest_mail = newest_about(MailSubject::Project(line_up.project()));
+                let newest_mail =
+                    newest_about(MailSubject::Project(line_up.project())).map(|mail| mail.state);
                 ProjectLinks {
                     newest_mail,
                     sent: line_up.links_that_went_out(member, newest_mail),
@@ -191,10 +192,9 @@ async fn hold_links_sent<C: Send, S: Store<C>, P: Suppliers<C>>(
     })
 }
 
-fn is_cancelled(gatherings: &[PlannedGathering], id: GatheringId) -> bool {
-    gatherings
-        .iter()
-        .any(|planned| planned.id() == id && planned.gathering.cancelled)
+fn cancelled_at(gatherings: &[PlannedGathering], id: GatheringId) -> Option<OffsetDateTime> {
+    let mut gatherings = gatherings.iter();
+    gatherings.find(|planned| planned.id() == id)?.cancelled_at
 }
 
 #[cfg(test)]
@@ -362,6 +362,15 @@ mod tests {
             assert!(!works(&ports, 1, 4));
             assert!(!sends_mail(&ports));
         }
+    }
+
+    #[test]
+    fn a_cancellation_mail_does_not_count_as_the_mail_of_a_link_that_never_went_out() {
+        let ports = Ports::with_members(&[4])
+            .with_gathering(cancelled(gathering(1, &[])))
+            .with_notified(1, 4)
+            .with_cancellation_mail(about(1), 4, MailState::Sent);
+        assert_eq!(count(&ports), 0);
     }
 
     #[test]

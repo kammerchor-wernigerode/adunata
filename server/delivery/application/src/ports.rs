@@ -69,6 +69,7 @@ pub struct NewestMessage {
     pub reference: Reference,
     pub member: MemberId,
     pub progress: Progress,
+    pub first_finished_queued_at: Option<OffsetDateTime>,
 }
 
 pub trait MessageQueries<C>: Sync {

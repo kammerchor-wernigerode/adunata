@@ -69,6 +69,7 @@ where
                     about: subject_of(&message.reference)?,
                     member: message.member,
                     state: state_of(message.progress),
+                    first_left_queued_at: message.first_finished_queued_at,
                 })
             })
             .collect())

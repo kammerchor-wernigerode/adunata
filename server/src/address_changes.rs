@@ -335,6 +335,9 @@ mod integration {
         let without_mail = instance.invitation_link(first, anna).await;
 
         instance.assert_asks(anna, 1).await;
+        instance.cancel(first).await;
+        instance.deliver().await;
+        instance.assert_asks(anna, 1).await;
         instance.change_address(anna, false).await;
         assert!(!instance.opens_project(&to_project).await);
         assert!(instance.opens(&without_mail).await);

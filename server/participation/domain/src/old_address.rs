@@ -1,4 +1,5 @@
 use kernel::MemberId;
+use time::OffsetDateTime;
 
 use crate::{LineUp, Standing};
 
@@ -17,8 +18,17 @@ impl MailState {
 
 impl Standing {
     #[must_use]
-    pub fn link_went_out(&self, cancelled: bool, newest_mail: Option<MailState>) -> bool {
-        self.link_active && newest_mail.is_some_and(|state| cancelled || state.left_the_outbox())
+    pub fn link_went_out(
+        &self,
+        cancelled_at: Option<OffsetDateTime>,
+        newest_mail: Option<MailState>,
+        first_left_queued_at: Option<OffsetDateTime>,
+    ) -> bool {
+        let invitation_mail_left = match cancelled_at {
+            Some(cancelled_at) => first_left_queued_at.is_some_and(|at| at < cancelled_at),
+            None => newest_mail.is_some_and(MailState::left_the_outbox),
+        };
+        self.link_active && invitation_mail_left
     }
 }
 
@@ -75,11 +85,15 @@ impl LineUp {
 
 #[cfg(test)]
 mod tests {
+    use time::macros::datetime;
+
     use super::*;
     use crate::testing::{hash, line_up, notified, placed};
     use crate::{GatheringId, OpenedProject};
 
     const ANNA: MemberId = MemberId(4);
+    const EARLIER: Option<OffsetDateTime> = Some(datetime!(2027-03-12 12:00 UTC));
+    const CANCELLED: Option<OffsetDateTime> = Some(datetime!(2027-03-13 12:00 UTC));
 
     fn sent(own: bool, old: usize) -> ProjectLinksSent {
         ProjectLinksSent { own, old }
@@ -99,24 +113,27 @@ mod tests {
     #[test]
     fn the_newest_mail_tells_whether_the_link_to_a_gathering_went_out() {
         let standing = notified(1, 4).standing();
-        assert!(standing.link_went_out(false, Some(MailState::Sent)));
-        assert!(standing.link_went_out(false, Some(MailState::Failed)));
-        assert!(!standing.link_went_out(false, Some(MailState::Waiting)));
-        assert!(!standing.link_went_out(false, None));
+        assert!(standing.link_went_out(None, Some(MailState::Sent), EARLIER));
+        assert!(standing.link_went_out(None, Some(MailState::Failed), EARLIER));
+        assert!(!standing.link_went_out(None, Some(MailState::Waiting), EARLIER));
+        assert!(!standing.link_went_out(None, None, None));
     }
 
     #[test]
-    fn a_waiting_cancellation_holds_no_link_that_could_stay() {
+    fn a_cancellation_neither_keeps_a_mailed_link_nor_counts_as_its_mail() {
         let standing = notified(1, 4).standing();
-        assert!(standing.link_went_out(true, Some(MailState::Waiting)));
-        assert!(!standing.link_went_out(true, None));
+        for newest in [MailState::Waiting, MailState::Sent] {
+            assert!(standing.link_went_out(CANCELLED, Some(newest), EARLIER));
+        }
+        assert!(!standing.link_went_out(CANCELLED, Some(MailState::Waiting), None));
+        assert!(!standing.link_went_out(CANCELLED, Some(MailState::Sent), CANCELLED));
     }
 
     #[test]
     fn a_revoked_link_to_a_gathering_stops_no_second_time() {
         let standing = placed(1, 4).standing();
-        assert!(!standing.link_went_out(false, Some(MailState::Sent)));
-        assert!(!standing.link_went_out(true, Some(MailState::Sent)));
+        assert!(!standing.link_went_out(None, Some(MailState::Sent), EARLIER));
+        assert!(!standing.link_went_out(CANCELLED, Some(MailState::Sent), EARLIER));
     }
 
     #[test]

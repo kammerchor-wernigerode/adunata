@@ -234,6 +234,7 @@ pub struct NewestMail {
     pub about: MailSubject,
     pub member: MemberId,
     pub state: MailState,
+    pub first_left_queued_at: Option<OffsetDateTime>,
 }
 
 pub trait Messages<C>: Sync {

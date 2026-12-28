@@ -12,7 +12,7 @@ use participation_domain::{
     ResponseStatus, SecretHash, Standing, TakenOut,
 };
 use time::macros::{date, datetime};
-use time::{Date, OffsetDateTime, PrimitiveDateTime};
+use time::{Date, Duration, OffsetDateTime, PrimitiveDateTime};
 use use_case::testing::{Connection, Journal, Recorder, Transaction};
 use use_case::{Failure, Transactions};
 
@@ -282,11 +282,27 @@ impl Ports {
         ports
     }
 
-    pub fn with_mail(mut self, about: MailSubject, member: i64, state: MailState) -> Self {
+    pub fn with_mail(self, about: MailSubject, member: i64, state: MailState) -> Self {
+        let queued_at = CANCELLED_AT - Duration::HOUR;
+        self.with_mail_queued_at(queued_at, about, member, state)
+    }
+
+    pub fn with_cancellation_mail(self, about: MailSubject, member: i64, state: MailState) -> Self {
+        self.with_mail_queued_at(CANCELLED_AT, about, member, state)
+    }
+
+    fn with_mail_queued_at(
+        mut self,
+        queued_at: OffsetDateTime,
+        about: MailSubject,
+        member: i64,
+        state: MailState,
+    ) -> Self {
         self.mails.push(NewestMail {
             about,
             member: MemberId(member),
             state,
+            first_left_queued_at: (state != MailState::Waiting).then_some(queued_at),
         });
         self
     }
