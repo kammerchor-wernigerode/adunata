@@ -24,7 +24,7 @@ export function OrganizerFrame({ children }: { children: (wide: boolean) => Reac
             <EnsembleName className="max-w-full flex-[1_1_8rem]" />
           </header>
         )}
-        <div className="@container/room flex min-w-0 flex-1 flex-col">{children(wide)}</div>
+        <div className={cn('flex min-w-0 flex-1 flex-col', wide && '@container/room')}>{children(wide)}</div>
       </div>
     </div>
   )

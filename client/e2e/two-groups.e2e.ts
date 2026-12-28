@@ -136,6 +136,27 @@ test('text at 200 % puts the groups below each other until both fit', async ({ p
   }
 })
 
+test('groups stand below each other in a window without the sidebar', async ({ page }) => {
+  for (const [width, textSize] of [
+    [928, '100%'],
+    [960, '100%'],
+    [991, '100%'],
+    [1920, '200%'],
+  ] as const) {
+    for (const path of fourPages) {
+      await show(page, path, width)
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size
+      }, textSize)
+      await untilSettled(page)
+      const at = `${path} at ${width} px with text at ${textSize}`
+      await expect(page.getByRole('button', { name: 'Menu' }), at).toBeVisible()
+      expect(await sideBySide(page), at).toBe(false)
+      expect(await scrollsOnlyVertically(page), at).toBe(true)
+    }
+  }
+})
+
 test('sections of an invitation and of a member keep a band of 8 px between the groups on a phone', async ({ page }) => {
   for (const [path, first, second, third] of [
     [invitation, null, 'Personal link', 'This gathering'],
@@ -289,7 +310,7 @@ test('tick, title and focus survive a change of the window', async ({ page }) =>
   const tick = page.getByRole('checkbox', { name: project.name })
   await tick.check()
   await titleField(page).fill('Concert')
-  for (const width of [1000, 1280]) {
+  for (const width of [1000, 960, 1280]) {
     await resize(page, width)
     expect(await sideBySide(page)).toBe(width === 1280)
     await expect(tick).toBeChecked()
