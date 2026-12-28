@@ -561,11 +561,11 @@ mod tests {
                 .with_gathering(4, 10, &[])
                 .on(TODAY + Duration::days(days_later));
             let view = run(gathering(&ports, &ports, &ports, ID)).unwrap().unwrap();
-            assert_eq!(view.last_day_to_answer, Some(TODAY + Duration::days(2)));
+            assert_eq!(view.last_day_to_answer, Some(TODAY + Duration::days(3)));
             (view.deadline_passed, view.begun, view.ended)
         };
-        assert_eq!(read(2), (false, false, false));
-        assert_eq!(read(3), (true, false, false));
+        assert_eq!(read(3), (false, false, false));
+        assert_eq!(read(4), (true, false, false));
         assert_eq!(read(10), (true, true, false));
         assert_eq!(read(11), (true, true, true));
     }

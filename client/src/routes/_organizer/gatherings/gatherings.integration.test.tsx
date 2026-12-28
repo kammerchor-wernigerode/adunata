@@ -627,13 +627,25 @@ describe('gathering form', () => {
     await pickDay('First day', '14')
     expect(screen.queryByText(/After that, members/)).toBeNull()
     await userEvent.type(screen.getByLabelText('Number of days or weeks'), '7')
-    expect(screen.getByText(/After that, members/).textContent).toBe('Last day to answer: Sat, March 6, 2027. After that, members can only decline.')
-    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sat, March 6, 2027')
+    expect(screen.getByText(/After that, members/).textContent).toBe('Last day to answer: Sun, March 7, 2027. After that, members can only decline.')
+    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sun, March 7, 2027')
     expect(deutsch('gathering-deadline-question')).toBe('Wie lange vor dem ersten Tag endet die Frist?')
     expect(deutsch('gathering-deadline-hint')).toBe('Leer heißt keine Frist.')
-    expect(deutsch('gathering-deadline-sentence', { day: 'Sa., 6. März 2027' })).toBe(
-      'Letzter Tag für Antworten: Sa., 6. März 2027. Danach können Mitglieder nur noch absagen.',
+    expect(deutsch('gathering-deadline-sentence', { day: 'So., 7. März 2027' })).toBe(
+      'Letzter Tag für Antworten: So., 7. März 2027. Danach können Mitglieder nur noch absagen.',
     )
+  })
+
+  it('promises no late decline when the gathering begins right after the last day to answer', async () => {
+    vi.setSystemTime(new Date(2027, 2, 1, 12))
+    signedIn()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('First day')
+    await pickDay('First day', '14')
+    await userEvent.type(screen.getByLabelText('Number of days or weeks'), '1')
+    expect(screen.getByText(/^Last day to answer:/).textContent).toBe('Last day to answer: Sat, March 13, 2027')
+    expect(screen.queryByText(/members can only decline/)).toBeNull()
+    expect(deutsch('gathering-deadline-ahead', { day: 'Sa., 13. März 2027' })).toBe('Letzter Tag für Antworten: Sa., 13. März 2027')
   })
 
   it('lists the gathering stored with save and add another', async () => {
@@ -721,19 +733,19 @@ describe('gathering form', () => {
     signedIn()
     renderApp('/gatherings/new')
     await screen.findByLabelText('First day')
-    await pickDay('First day', '11')
+    await pickDay('First day', '10')
     expect(screen.getByLabelText('Last day to answer').hasAttribute('disabled')).toBe(true)
-    await pickDay('First day', '12')
+    await pickDay('First day', '11')
     expect(screen.getByLabelText('Last day to answer').hasAttribute('disabled')).toBe(false)
   })
 
   it('begins the limits of a native last day to answer at a stored day in the past', async () => {
     emulateCoarsePointer()
     signedIn()
-    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-20', lastDay: '2027-03-21', responseDeadlineDays: 14, lastDayToAnswer: '2027-03-05' }))
+    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-20', lastDay: '2027-03-21', responseDeadlineDays: 14, lastDayToAnswer: '2027-03-06' }))
     renderApp('/gatherings/1/edit')
     const day = await screen.findByLabelText<HTMLInputElement>('Last day to answer')
-    expect([day.value, day.min, day.max]).toEqual(['2027-03-05', '2027-03-05', '2027-03-18'])
+    expect([day.value, day.min, day.max]).toEqual(['2027-03-06', '2027-03-06', '2027-03-19'])
   })
 
   it('keeps a refused last day to answer until it is cleared when an earlier first day leaves none', async () => {
@@ -743,9 +755,9 @@ describe('gathering form', () => {
     const firstDay = await screen.findByLabelText('First day')
     fireEvent.change(firstDay, { target: { value: '2027-03-14' } })
     const day = screen.getByLabelText<HTMLInputElement>('Last day to answer')
-    fireEvent.change(day, { target: { value: '2027-03-13' } })
-    fireEvent.change(firstDay, { target: { value: '2027-03-11' } })
-    expect([day.value, day.min]).toEqual(['2027-03-13', ''])
+    fireEvent.change(day, { target: { value: '2027-03-14' } })
+    fireEvent.change(firstDay, { target: { value: '2027-03-10' } })
+    expect([day.value, day.min]).toEqual(['2027-03-14', ''])
     expect(screen.getByText('No day to answer is left before the first day. Clear the field.')).toBeTruthy()
     fireEvent.change(day, { target: { value: '' } })
     expect(screen.queryByText(/^No day to answer is left/)).toBeNull()
@@ -841,13 +853,13 @@ describe('gathering form', () => {
     const firstDay = await screen.findByLabelText('First day')
     fireEvent.change(firstDay, { target: { value: '2027-03-14' } })
     const day = screen.getByLabelText<HTMLInputElement>('Last day to answer')
-    fireEvent.change(day, { target: { value: '2027-03-13' } })
+    fireEvent.change(day, { target: { value: '2027-03-14' } })
     fireEvent.change(firstDay, { target: { value: '2027-03-20' } })
-    expect([screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value, day.value]).toEqual(['6', '2027-03-13'])
+    expect([screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value, day.value]).toEqual(['6', '2027-03-14'])
     expect(screen.queryByText(/^Choose a day up to/)).toBeNull()
     for (const value of ['2027-04-14', '2027-03-10']) fireEvent.change(firstDay, { target: { value } })
-    expect([screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value, day.value]).toEqual(['', '2027-03-13'])
-    expect(screen.getByText('Choose a day up to March 8, 2027.')).toBeTruthy()
+    expect([screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value, day.value]).toEqual(['', '2027-03-14'])
+    expect(screen.getByText('Choose a day up to March 9, 2027.')).toBeTruthy()
   })
 
   it('refuses a native last day to answer that is too late and takes a cleared one as no deadline', async () => {
@@ -863,14 +875,14 @@ describe('gathering form', () => {
     const amount = screen.getByLabelText<HTMLInputElement>('Number of days or weeks')
     await userEvent.type(amount, '7')
     const day = screen.getByLabelText<HTMLInputElement>('Last day to answer')
-    expect([day.min, day.max]).toEqual(['2027-03-01', '2027-03-12'])
-    fireEvent.change(day, { target: { value: '2027-03-13' } })
-    expect(document.getElementById(day.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Choose a day up to March 12, 2027.')
+    expect([day.min, day.max]).toEqual(['2027-03-01', '2027-03-13'])
+    fireEvent.change(day, { target: { value: '2027-03-14' } })
+    expect(document.getElementById(day.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Choose a day up to March 13, 2027.')
     await userEvent.click(screen.getByRole('radio', { name: 'weeks' }))
-    expect([amount.value, day.value]).toEqual(['', '2027-03-13'])
+    expect([amount.value, day.value]).toEqual(['', '2027-03-14'])
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(document.activeElement).toBe(day))
-    expect(screen.getByText('Choose a day up to March 12, 2027.')).toBeTruthy()
+    expect(screen.getByText('Choose a day up to March 13, 2027.')).toBeTruthy()
     expect(stored).toEqual([])
     expect(amount.getAttribute('aria-invalid')).toBeNull()
     expect(await violations(container)).toEqual([])
@@ -880,7 +892,7 @@ describe('gathering form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
     await waitFor(() => expect(stored).toHaveLength(1))
     expect(stored[0]!.responseDeadlineDays).toBeNull()
-    expect(deutsch('error-deadline-too-late', { day: '12. März 2027' })).toBe('Wähle einen Tag bis 12. März 2027.')
+    expect(deutsch('error-deadline-too-late', { day: '13. März 2027' })).toBe('Wähle einen Tag bis 13. März 2027.')
   })
 
   it('offers no first day before today', async () => {
@@ -952,7 +964,7 @@ describe('gathering form', () => {
     await screen.findByLabelText('Title')
     await userEvent.type(screen.getByLabelText('Number of days or weeks'), '2')
     await userEvent.click(screen.getByRole('radio', { name: 'weeks' }))
-    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sat, February 27, 2027')
+    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sun, February 28, 2027')
     expect(await violations(container)).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent.responseDeadlineDays).toBe(14))
@@ -967,12 +979,12 @@ describe('gathering form', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'weeks' }))
     await userEvent.click(screen.getByLabelText('Last day to answer'))
     const grid = await screen.findByRole('grid', { name: 'Last day to answer' })
-    await userEvent.click(within(grid).getByRole('button', { name: /March 6th, 2027/ }))
+    await userEvent.click(within(grid).getByRole('button', { name: /March 7th, 2027/ }))
     expect(screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value).toBe('7')
     expect(screen.getByRole('radio', { name: 'days' }).getAttribute('aria-checked')).toBe('true')
   })
 
-  it('offers the last day to answer from today up to two days before the first day', async () => {
+  it('offers the last day to answer from today up to the day before the first day', async () => {
     vi.setSystemTime(new Date(2027, 2, 1, 12))
     signedIn()
     renderApp('/gatherings/new')
@@ -982,8 +994,8 @@ describe('gathering form', () => {
     await userEvent.click(screen.getByLabelText('Last day to answer'))
     const enabled = enabledDays(await screen.findByRole('grid', { name: 'Last day to answer' }))
     expect(enabled[0]).toMatch(/March 1st, 2027/)
-    expect(enabled.at(-1)).toMatch(/March 12th, 2027/)
-    expect(enabled.some((day) => /February 28th|March 13th/.test(day))).toBe(false)
+    expect(enabled.at(-1)).toMatch(/March 13th, 2027/)
+    expect(enabled.some((day) => /February 28th|March 14th/.test(day))).toBe(false)
   })
 
   it('moves the last day to answer with the first day', async () => {
@@ -992,10 +1004,10 @@ describe('gathering form', () => {
     await screen.findByLabelText('First day')
     await pickDay('First day', '14')
     await userEvent.type(screen.getByLabelText('Number of days or weeks'), '7')
-    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sat, March 6, 2027')
+    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sun, March 7, 2027')
     await pickDay('First day', '21')
     expect(screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value).toBe('7')
-    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sat, March 13, 2027')
+    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sun, March 14, 2027')
   })
 
   it('sends no deadline for an empty number', async () => {

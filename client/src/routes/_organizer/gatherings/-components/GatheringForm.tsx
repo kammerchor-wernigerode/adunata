@@ -485,10 +485,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     )
   }
 
-  function lastDaySentence(lastDay: string) {
+  function lastDaySentence(lastDay: string, days: number) {
     if (!lastDay) return null
     const marker = '\u0000'
-    const [before, after] = translate('gathering-deadline-sentence', { day: marker }).split(marker)
+    const [before, after] = translate(days === 1 ? 'gathering-deadline-ahead' : 'gathering-deadline-sentence', { day: marker }).split(marker)
     return (
       <p>
         {before}
@@ -560,7 +560,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           </div>
         </div>
         <FieldDescription id={`${id}-${name}-hint`}>{translate('gathering-deadline-hint')}</FieldDescription>
-        {chosenFirstDay && chosenDeadline ? lastDaySentence(lastDayToAnswer(chosenFirstDay, chosenDeadline)) : null}
+        {chosenFirstDay && chosenDeadline ? lastDaySentence(lastDayToAnswer(chosenFirstDay, chosenDeadline), chosenDeadline) : null}
         <FieldError id={`${id}-${name}-error`} errors={refused ? [{ message: refused }] : []} />
       </FieldSet>
     )
@@ -656,7 +656,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 }
 
 function daysBetween(day: string, firstDay: string) {
-  return String(differenceInCalendarDays(parseISO(firstDay), parseISO(day)) - 1)
+  return String(differenceInCalendarDays(parseISO(firstDay), parseISO(day)))
 }
 
 /** Whether the server refused the ticks because the outcome of the join changed since it was checked. */
