@@ -55,9 +55,13 @@ A refused revocation or deactivation never reaches the withdrawal. The withdrawa
 
 No record. The section [Concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) holds the order of locks.
 
-### The count of the links locks them
+### The count of the links locks the expired ones
 
-A save without a decision about new links counts the links and holds messages from then on. An unused link that has expired does not count, but the save deletes it later. A revocation at the same moment could hold that link and wait for a message, and each would wait for the other. The count therefore locks every unused link of the member, expired ones included, before Participation locks messages. Both paths then lock links before messages.
+A save without a decision about new links counts the links and holds messages from then on. An unused link that has expired does not count, but the save deletes it later. A revocation at the same moment could hold that link and wait for a message, and each would wait for the other. Access therefore locks the expired unused links of the member before Participation locks messages. Both paths then lock links before messages.
+
+The count of the links that still work takes no lock. A save that finds one ends with the question and deletes nothing, so it cannot block a revocation for good.
+
+Alternative: lock every unused link. A revocation would then wait behind a save that only asks, for as long as that save waits for the delivery of an invitation. Rejected.
 
 No record. The section [Concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) holds the order of locks.
 
@@ -79,15 +83,16 @@ No record. The table of notifications in [the building block view](../../../docs
 
 - Section 5: The table of notifications gains "a member who became inactive" for Access. The sentence on the three aggregates of Access says that the loss of the role also withdraws the waiting sign-in mail.
 - Section 6: The course without a refusal says that Access withdraws the waiting sign-in mail after Roster stored the member.
-- Section 8, Concurrency: The paragraph on the order of locks says that the event about a member who became inactive comes after the one about a new name or address, because its receiver locks only messages. The paragraph on a new address says that Access deletes its links first and withdraws its mail after Participation. It also says that the count locks the links.
+- Section 8, Concurrency: The paragraph on the order of locks says that the event about a member who became inactive comes after the one about a new name or address, because its receiver locks only messages. The paragraph on a new address says that Access deletes its links first and withdraws its mail after Participation. It also says that the count locks the expired links.
 - Section 8, Mail delivery: Says when Access withdraws a sign-in mail and why the reference names the member.
 - Section 10: The scenario "Order of locks" names the tests of the withdrawal.
 - Section 11: The risk about a silent mail server names the revocation.
 
 ## Risks / Trade-offs
 
-- [A revocation, a deactivation or a new address now waits for a delivery of the sign-in mail in progress, up to the time limit of two minutes] → The spec asks for it. The reference keeps the revocation from waiting for other mail.
+- [A revocation, a deactivation or a new address now waits for a delivery of the sign-in mail in progress, up to the time limit of two minutes] → The spec asks for it. The reference keeps the revocation from locking other mail.
 - [A sign-in mail that the earlier release queued has no reference and is not withdrawn] → It expires with its link at most one hour after the request. A migration for that hour is not worth it.
 - [After a return to the earlier release, its export shows `sign-in/<id>` too] → Harmless. No code of that release reads the reference.
 - [A revocation can wait behind an action that sends newer mail or changes the name, because such an action locks every waiting message of the member] → Accepted. The wait ends with that action. The revocation itself locks only the sign-in mail.
+- [A revocation can wait behind a save of a new address that holds an expired link of the member and waits for the delivery of an invitation, even when no sign-in mail waits] → Accepted. The save deletes that link later, so without the lock the two could block each other for good. Adunata deletes expired links once per hour, so the case is rare.
 - [While a revocation or a deactivation waits for the sign-in mail in delivery, it holds the locks on the organizer roles. The sessions of the member still work, requests for a sign-in link wait, and an aborted request leaves the role in place] → Accepted. The wait lasts two minutes at most and occurs only while this mail is in delivery. Taking the role first and deleting the mail in a second transaction was rejected, because a stop in between would leave the mail with its dead link.
