@@ -2,8 +2,8 @@
 
 ## 1. Reference of the sign-in mail
 
-- [ ] 1.1 Queue the sign-in mail with the reference `sign-in/<member id>`, built by one function in `server/access/adapters/src/sign_in_mail.rs`. Verify with a test that requests a link and finds `"about": "sign-in/<id>"` in the export of the member.
-- [ ] 1.2 Let the description of `about` in `server/delivery/adapters/src/export.rs` name `sign-in/<id>`, regenerate `client/openapi.json` and `client/src/api/generated` as `CONTRIBUTING.md` describes, and give the sign-in mail in `server/src/member_export/every_column.sql` its reference with the expected file in `server/src/member_export.rs`. Verify with `the_file_holds_every_stored_row_of_the_member`, `the_client_holds_the_current_document` and `pnpm run check:generated`.
+- [x] 1.1 Queue the sign-in mail with the reference `sign-in/<member id>`, built by one function in `server/access/adapters/src/sign_in_mail.rs`. Verify with a test that requests a link and finds `"about": "sign-in/<id>"` in the export of the member.
+- [x] 1.2 Let the description of `about` in `server/delivery/adapters/src/export.rs` name `sign-in/<id>`, regenerate `client/openapi.json` and `client/src/api/generated` as `CONTRIBUTING.md` describes, and give the sign-in mail in `server/src/member_export/every_column.sql` its reference with the expected file in `server/src/member_export.rs`. Verify with `the_file_holds_every_stored_row_of_the_member`, `the_client_holds_the_current_document` and `pnpm run check:generated`.
 
 ## 2. Revocation of the role
 

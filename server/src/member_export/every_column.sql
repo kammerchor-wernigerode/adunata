@@ -19,7 +19,7 @@ INSERT INTO access.organizers (member_id) VALUES (1200);
 INSERT INTO access.sign_in_links (member_id, secret_hash, created_at, expires_at, used_at) VALUES (1200, '\x04', '2027-01-01T08:00:00Z', '2027-01-01T08:15:00Z', '2027-01-01T08:05:00Z');
 INSERT INTO access.sessions (member_id, secret_hash, expires_at) VALUES (1200, '\x05', '2027-01-15T08:05:00Z');
 INSERT INTO delivery.messages (member_id, reference, recipient, recipient_name, subject, text_body, html_body, calendar, attempts, next_attempt_at, created_at, expires_at, sent_at, failed_at) VALUES
-    (1200, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, '2027-01-01T08:00:00Z', '2027-01-01T08:00:00Z', '2027-01-01T08:15:00Z', '2027-01-01T08:00:10Z', NULL),
+    (1200, 'sign-in/1200', NULL, NULL, NULL, NULL, NULL, NULL, 1, '2027-01-01T08:00:00Z', '2027-01-01T08:00:00Z', '2027-01-01T08:15:00Z', '2027-01-01T08:00:10Z', NULL),
     (1200, 'project/400', NULL, NULL, NULL, NULL, NULL, NULL, 2, '2027-01-10T10:01:00Z', '2027-01-10T10:00:00Z', NULL, '2027-01-10T10:01:05Z', NULL),
     (1200, 'invitation/501', NULL, NULL, NULL, NULL, NULL, NULL, 9, '2027-01-12T10:00:00Z', '2027-01-11T10:00:00Z', NULL, NULL, '2027-01-12T10:00:05Z'),
     (1200, 'invitation/500', 'anna@example.org', 'Anna Bergmann', 'Invitation', 'text', 'html', 'BEGIN:VCALENDAR', 0, '2027-02-01T10:00:00Z', '2027-02-01T10:00:00Z', NULL, NULL, NULL);
