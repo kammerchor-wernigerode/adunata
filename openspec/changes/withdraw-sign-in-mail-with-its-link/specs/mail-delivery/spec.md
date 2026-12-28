@@ -18,7 +18,7 @@ When Adunata withdraws the sign-in mail of a member, it SHALL delete only sign-i
 - **THEN** the sign-in mail to the other one still waits
 
 ### Requirement: Withdrawal of sign-in mail during a delivery
-A withdrawal of sign-in mail SHALL wait for a delivery of that mail in progress, as "Withdrawal during a delivery" says. A revocation of the organizer role SHALL itself lock no other mail and wait for the delivery of none. It MAY wait for another action that holds the sign-in mail or an expired sign-in link of the member, also while that action waits for a delivery.
+A withdrawal of sign-in mail SHALL wait for a delivery of that mail in progress, as "Withdrawal during a delivery" says. A revocation of the organizer role SHALL itself lock no other mail and wait for the delivery of none. It MAY wait for another action that holds the sign-in mail, a sign-in link of the member or the organizer roles, also while that action waits for a delivery.
 
 #### Scenario: Attempt succeeds
 - **WHEN** an organizer revokes the role of another organizer while Adunata delivers the sign-in mail to the other one and the mail server accepts that mail
@@ -29,11 +29,11 @@ A withdrawal of sign-in mail SHALL wait for a delivery of that mail in progress,
 - **THEN** the revocation ends after the attempt, and the outbox no longer holds the mail
 
 #### Scenario: Delivery of another mail
-- **WHEN** an organizer revokes the role of another organizer while Adunata delivers an invitation mail to the other one and no other action holds the sign-in mail to the other one or an expired sign-in link of the other one
+- **WHEN** an organizer revokes the role of another organizer while Adunata delivers an invitation mail to the other one and no other action holds the sign-in mail to the other one, a sign-in link of the other one or the organizer roles
 - **THEN** the revocation ends before the attempt does
 
 #### Scenario: Save that asks about a working link
-- **WHEN** an organizer has an unused sign-in link that works and whose mail was sent, a save of a new address for that organizer waits for the delivery of an invitation mail before it asks about new links, and another organizer revokes the role
+- **WHEN** the only unused sign-in link of an organizer works and its mail was sent, a save of a new address for that organizer waits for the delivery of an invitation mail before it asks about new links, and another organizer revokes the role
 - **THEN** the revocation ends before the attempt does
 
 ## MODIFIED Requirements
