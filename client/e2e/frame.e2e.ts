@@ -39,19 +39,23 @@ for (const width of [1280, 390]) {
   })
 }
 
-test('list fills the wide frame, forms the narrow column and a personal link the narrow frame in the middle', async ({ page }) => {
+test('list and form of a gathering fill the wide frame, other forms the narrow column and a personal link the narrow frame in the middle', async ({ page }) => {
   await serve(page)
   for (const width of [1280, 1920]) {
     await page.setViewportSize({ width, height: 844 })
     await open(page, '/members')
     const heading = await boxOf(mainHeading(page))
     if (width === 1920) near((await boxOf(firstSection(page))).width, 62 * 16, `list at ${width} px`)
-    for (const path of ['/members/100', '/settings/contact', '/settings/sections/1', '/gatherings/new', '/gatherings/5/invite', '/projects/new']) {
+    for (const path of ['/members/100', '/settings/contact', '/settings/sections/1', '/gatherings/5/invite', '/projects/new']) {
       await open(page, path)
       const section = await boxOf(firstSection(page))
       near(section.left, heading.left, `${path} at ${width} px, left edge`)
       near(section.width, 34 * 16, `${path} at ${width} px, width`)
     }
+    await open(page, '/gatherings/new')
+    const form = await boxOf(firstSection(page))
+    near(form.left, heading.left, `form of a gathering at ${width} px, left edge`)
+    near(form.width, Math.min(62 * 16, (await boxOf(page.getByRole('main'))).width - 32), `form of a gathering at ${width} px, width`)
     await open(page, '/invitation#unknown')
     const section = await boxOf(firstSection(page))
     const room = await page.evaluate(() => document.body.getBoundingClientRect().width)

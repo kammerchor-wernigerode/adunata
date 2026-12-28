@@ -24,6 +24,7 @@ import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
+import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
@@ -573,67 +574,79 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           <form noValidate onSubmit={submit(false)}>
             <fieldset disabled={isSubmitting} className="contents">
               <FieldGroup>
-                <div role="status" className={saved ? undefined : 'sr-only'}>
-                  {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
-                </div>
-                {((projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
-                  <Controller
-                    control={form.control}
-                    name="projectIds"
-                    render={({ field: { value, onChange } }) => (
-                      <ProjectsField
-                        id={`${id}-projectIds`}
-                        projects={projects ?? []}
-                        gathering={gathering}
-                        origin={origin}
-                        value={value ?? []}
-                        onChange={(projectIds) => {
-                          setTickChanged(true)
-                          onChange(projectIds)
-                        }}
-                        error={errors.projectIds?.message}
-                        preview={<ProjectsPreview ticked={value ?? []} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
+                <TwoGroups
+                  pair="insideCard"
+                  rightFirst
+                  right={
+                    <>
+                      <div role="status" className={saved ? undefined : 'sr-only'}>
+                        {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
+                      </div>
+                      {((projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
+                        <Controller
+                          control={form.control}
+                          name="projectIds"
+                          render={({ field: { value, onChange } }) => (
+                            <ProjectsField
+                              id={`${id}-projectIds`}
+                              projects={projects ?? []}
+                              gathering={gathering}
+                              origin={origin}
+                              value={value ?? []}
+                              onChange={(projectIds) => {
+                                setTickChanged(true)
+                                onChange(projectIds)
+                              }}
+                              error={errors.projectIds?.message}
+                              preview={<ProjectsPreview ticked={value ?? []} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
+                            />
+                          )}
+                        />
+                      )}
+                    </>
+                  }
+                  left={
+                    <>
+                      {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
+                      <Controller
+                        control={form.control}
+                        name="places"
+                        render={({ field: { value, onChange } }) => (
+                          <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={errors.places?.message} />
+                        )}
                       />
-                    )}
-                  />
-                )}
-                {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
-                <Controller
-                  control={form.control}
-                  name="places"
-                  render={({ field: { value, onChange } }) => (
-                    <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={errors.places?.message} />
-                  )}
+                      {field(
+                        'description',
+                        translate('gathering-description'),
+                        <Textarea rows={4} {...control('description')} />,
+                      )}
+                      <div className="grid gap-4 @field/field-group:grid-cols-2">
+                        {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
+                        {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
+                      </div>
+                      {chosenFirstDay && chosenLastDay && chosenLastDay >= chosenFirstDay && <DayStrip firstDay={chosenFirstDay} lastDay={chosenLastDay} />}
+                      {deadline()}
+                      <div className="flex flex-wrap gap-3">
+                        <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
+                          {translate('gathering-save')}
+                        </Button>
+                        {!gathering && (
+                          <Button id={`${id}-save-next`} type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
+                            {translate('gathering-save-next')}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => (returnTo ? navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } }) : navigate({ to: '/gatherings' }))}
+                        >
+                          {translate('member-cancel')}
+                        </Button>
+                      </div>
+                      <div role="alert">{refusal && <Alert variant="error">{refusal}</Alert>}</div>
+                    </>
+                  }
                 />
-                {field(
-                  'description',
-                  translate('gathering-description'),
-                  <Textarea rows={4} {...control('description')} />,
-                )}
-                <div className="grid gap-4 @field/field-group:grid-cols-2">
-                  {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
-                  {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
-                </div>
-                {chosenFirstDay && chosenLastDay && chosenLastDay >= chosenFirstDay && <DayStrip firstDay={chosenFirstDay} lastDay={chosenLastDay} />}
-                {deadline()}
-                <div className="flex flex-wrap gap-3">
-                  <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
-                    {translate('gathering-save')}
-                  </Button>
-                  {!gathering && (
-                    <Button id={`${id}-save-next`} type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
-                      {translate('gathering-save-next')}
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => (returnTo ? navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } }) : navigate({ to: '/gatherings' }))}
-                  >
-                    {translate('member-cancel')}
-                  </Button>
-                </div>
-                <div role="alert">{refusal && <Alert variant="error">{refusal}</Alert>}</div>
               </FieldGroup>
             </fieldset>
           </form>
