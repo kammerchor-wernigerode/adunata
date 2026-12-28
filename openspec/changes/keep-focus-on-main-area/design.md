@@ -29,6 +29,8 @@ See [proposal.md](proposal.md) for the motivation. `focusRestsOn` in `client/src
 
 When `busy` changes from false to true, `useFocusAfterSave` blurs the main area if it has the focus. The focus is then on the body, and the main area can only have it at the end if the person moved it there during the request. This covers the click in Safari. The `blur` handler of `SkipLink.tsx` removes the `tabindex` as it does after any other move, so "Main area after a press on the skip link" still holds.
 
+Some presses move the focus without a request. The form of a response refuses a missing answer before it is busy, and "Back to the form" in the step "Check the change" is never busy. The function `press` of the hook, which every form calls at the press, therefore blurs the main area too, and "Back to the form" calls it. Without that, a click in Safari would leave the focus on the main area in both cases, where today it moves to the missing answer and to "Save". The blur at the start of a request stays, because `useSubmission` and the save from the step do not call `press`.
+
 The alternative was to remember at the press whether the main area had the focus. Each form, `useSubmission` and the module state of `useRetry` would have to carry that value, also across a notice that mounts anew. It would also be wrong for a person who presses the skip link a second time during the request.
 
 The blur must not run when the hook mounts with `busy` already true. The cancellation of a gathering passes `!gathering.cancelled` and is busy from the start, and a blur there would take the focus from a person who pressed the skip link while the page loaded.

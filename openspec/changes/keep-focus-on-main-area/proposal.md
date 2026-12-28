@@ -21,5 +21,5 @@ None.
 
 ## Impact
 
-- Client: `client/src/hooks/useFocusAfterSave.ts`, whose check `useRetry` and `LoadFailed` share, and the integration tests of pages in the organizer area.
+- Client: `client/src/hooks/useFocusAfterSave.ts`, whose check `useRetry` and `LoadFailed` share, "Back to the form" in `GatheringForm.tsx`, and the integration tests of pages in the organizer area.
 - Server, API, catalogs, dependencies and architecture documentation do not change.
