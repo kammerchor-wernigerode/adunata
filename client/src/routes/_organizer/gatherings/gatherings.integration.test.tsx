@@ -845,6 +845,9 @@ describe('gathering form', () => {
     fireEvent.change(firstDay, { target: { value: '2027-03-20' } })
     expect([screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value, day.value]).toEqual(['6', '2027-03-13'])
     expect(screen.queryByText(/^Choose a day up to/)).toBeNull()
+    for (const value of ['2027-04-14', '2027-03-10']) fireEvent.change(firstDay, { target: { value } })
+    expect([screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value, day.value]).toEqual(['', '2027-03-13'])
+    expect(screen.getByText('Choose a day up to March 8, 2027.')).toBeTruthy()
   })
 
   it('refuses a native last day to answer that is too late and takes a cleared one as no deadline', async () => {
