@@ -209,8 +209,10 @@ test('invitation without a line-up shows the link alone at the right and a close
 })
 
 test('long title of a gathering neither parts the two groups nor scrolls the page sideways', async ({ page }) => {
-  await answer(page, 'gatherings/5', { ...inProject, title: 'W'.repeat(100) })
+  const title = 'W'.repeat(100)
+  await answer(page, 'gatherings/5', { ...inProject, title })
   await show(page, invitation, 1280)
+  await expect(page.getByRole('navigation', { name: 'Parent pages' }).getByRole('link', { name: title })).toBeVisible()
   expect(await sideBySide(page)).toBe(true)
   const daysLine = await boxOf(page.getByRole('main').getByText('Thu, March 12 – Sat, March 14, 2099'))
   expect(daysLine.bottom).toBeLessThanOrEqual(Math.min((await boxOf(groupOf(page, 'left'))).top, (await boxOf(groupOf(page, 'right'))).top))
