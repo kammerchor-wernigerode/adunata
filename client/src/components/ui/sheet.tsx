@@ -39,7 +39,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "absolute top-[calc(var(--scrolled)-8rem)] left-0 z-50 h-[calc(100dvh+16rem)] w-[min(var(--container-menu)+var(--safe-left),100%)] border-r border-input bg-card py-32 pl-(--safe-left) text-card-foreground outline-none upright-phone:w-full upright-phone:border-r-0",
+          "absolute top-(--scrolled) left-0 z-50 h-dvh w-[min(var(--container-menu)+var(--safe-left),100%)] border-r border-input bg-card pl-(--safe-left) text-card-foreground outline-none before:absolute before:-inset-y-32 before:-right-px before:left-0 before:-z-10 before:border-r before:border-input before:bg-card upright-phone:w-full upright-phone:border-r-0 upright-phone:before:right-0 upright-phone:before:border-r-0",
           leaving
             ? "pointer-events-none! animate-[sheet-out_180ms_var(--ease-in)_forwards] **:pointer-events-none!"
             : "animate-[sheet-in_240ms_var(--ease-out)]",

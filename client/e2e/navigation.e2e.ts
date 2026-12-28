@@ -93,6 +93,15 @@ async function haltedHalfway(page: Page) {
   })
 }
 
+async function surfaceOf(dialog: Locator) {
+  return dialog.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const { left, top, width, height } = getComputedStyle(element, '::before')
+    const start = { left: box.left + parseFloat(left), top: box.top + parseFloat(top) }
+    return { ...start, right: start.left + parseFloat(width), bottom: start.top + parseFloat(height) }
+  })
+}
+
 async function finishAnimations(page: Page): Promise<void> {
   await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
 }
@@ -530,7 +539,8 @@ test('menu stands at the left edge above a dimmed page in both colour schemes', 
     const dialog = await openMenu(page)
     const body = await boxOf(page.locator('body'))
     const right = width === 390 ? body.right : 288
-    expect(await boxOf(dialog)).toEqual({ left: 0, top: -128, width: right, right, bottom: 844 + 128 })
+    expect(await boxOf(dialog)).toEqual({ left: 0, top: 0, width: right, right, bottom: 844 })
+    expect(await surfaceOf(dialog)).toEqual({ left: 0, top: -128, right, bottom: 844 + 128 })
     expect(await boxOf(page.locator('[data-slot=sheet-overlay]')), 'backdrop').toEqual(body)
     for (const end of [dialog.getByRole('button', { name: 'Close' }), accountOf(dialog)]) await expect(end).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('link')).toHaveText(['Gatherings', 'Members', 'Settings'])
@@ -890,6 +900,7 @@ test('press on the open account menu chooses nothing while the menu around it sl
   await setPlaybackRate(0)
   await page.goBack()
   await expect.poll(() => dialog.evaluate((element) => element.getAnimations().length)).toBe(1)
+  expect(await boxOf(page.getByRole('menuitem', { name: 'Sign out' })), 'place of "Sign out" while the menu slides').toEqual(signOut)
   await page.getByRole('menuitem', { name: 'Sign out' }).focus()
   await page.keyboard.press('Enter')
   await page.mouse.click(signOut.left + 20, signOut.top + 20)
