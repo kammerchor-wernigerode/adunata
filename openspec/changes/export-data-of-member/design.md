@@ -56,7 +56,7 @@ The route begins one read-only transaction with repeatable read through `partici
 
 ### Proof of the organizer
 
-The route takes the extractor `SignedIn` of `access_adapters`, as `server/src/settings.rs` does. The binary issues the proofs of Roster and Participation, and Access takes its organizer. Delivery takes no proof, because none of its use cases knows an organizer. The existing test `every_organizer_operation_requires_a_session` covers the route once it is in the document. No record. Section 8, "Authentication and authorization", holds the rule.
+The route takes the extractor `SignedIn` of `access_adapters`, as `server/src/settings.rs` does. The binary issues the proofs of Roster and Participation, and Access takes its organizer. Delivery takes no proof, because none of its use cases knows an organizer. The existing test `every_organizer_operation_requires_a_session` covers the route once it is in the document. No record. Section 8, "Authentication and authorization", holds the rule and names Delivery as the exception.
 
 ### Names of gatherings and projects
 
@@ -88,7 +88,7 @@ The test lives in `own_schema`, because the tests also run on the schema of a ne
 |-|-|
 |3 Context and scope|The organizer also receives the data of one member as a JSON file.|
 |5 Building block view|The interfaces of Roster, Participation, Access and Delivery gain the read of the stored data of one member. The binary gains the export, with `member_export.rs` in its place in the source code.|
-|8 Cross-cutting concepts|"How contexts connect" says how the export puts parts side by side and why that is no join. "Retention of personal data" says that an exported file lies outside the periods, like the CSV file.|
+|8 Cross-cutting concepts|"How contexts connect" says how the export puts parts side by side and why that is no join. "Authentication and authorization" says why Delivery takes no proof. "Retention of personal data" says that an exported file lies outside the periods, like the CSV file.|
 
 No decision needs a record, because sections 5 and 8 hold every subject and no existing record changes.
 
