@@ -583,6 +583,38 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_join_during_the_change_leaves_no_old_link_behind() {
+        let instance = instance().await;
+        let clara = instance.member("Clara").await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let old = instance.mailed_invitation(advent, clara).await;
+        let delivery = instance.delivery().await;
+        let before = instance.stored(clara).await;
+        let form = json!({ "mail": NEW_ADDRESS, "newLinks": false });
+        let joining = [project];
+        let (joined, changed, ()) = tokio::join!(
+            instance.join_from_step(advent, &joining),
+            async {
+                until_requests_wait(&instance.pool, 1).await;
+                instance.change(clara, form).await
+            },
+            async {
+                until_requests_wait(&instance.pool, 2).await;
+                delivery.commit().await.unwrap();
+            }
+        );
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(changed.status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(instance.stored(clara).await, before);
+        assert!(instance.opens_project(&old).await);
+
+        instance.change_address(clara, false).await;
+        assert!(!instance.opens_project(&old).await);
+    }
+
+    #[tokio::test]
     async fn a_waiting_project_mail_keeps_its_link() {
         let instance = instance().await;
         let mia = instance.member("Mia").await;

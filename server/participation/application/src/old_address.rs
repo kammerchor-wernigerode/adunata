@@ -1,3 +1,6 @@
+use std::error::Error;
+use std::fmt;
+
 use participation_domain::{
     GatheringId, Invitation, LineUp, MailState, MemberId, ProjectLinksSent,
 };
@@ -5,9 +8,20 @@ use time::Date;
 use use_case::Failure;
 
 use crate::invitations::resend;
-use crate::placing::{hold_gatherings_around, members_as_held};
+use crate::placing::{hold_gatherings_around, members_as_held, without};
 use crate::projects::{ask, remind};
 use crate::{Clock, Instance, MailSubject, PlannedGathering, Store, Suppliers};
+
+#[derive(Debug)]
+struct ProjectOpenedMeanwhile;
+
+impl fmt::Display for ProjectOpenedMeanwhile {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a member got a link to a project while the mail address changed")
+    }
+}
+
+impl Error for ProjectOpenedMeanwhile {}
 
 struct ProjectLinks {
     line_up: LineUp,
@@ -120,6 +134,10 @@ async fn hold_links_sent<C: Send, S: Store<C>, P: Suppliers<C>>(
     let projects = suppliers.hold_projects(connection, &linked).await?;
     let gatherings =
         hold_gatherings_around(store, suppliers, connection, member, &projects, today).await?;
+    let linked_since = store.projects_with_link_of(connection, member).await?;
+    if !without(&linked_since, &linked).is_empty() {
+        return Err(Failure::new(ProjectOpenedMeanwhile));
+    }
     let invitations = store
         .load_for_change_at(connection, &gatherings, &[member])
         .await?;
