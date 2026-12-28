@@ -3,7 +3,7 @@ import { useSubmission } from '@/hooks/useSubmission'
 
 export function useDialogSubmission() {
   const [open, setOpen] = useState(false)
-  const { pending, failed, submit, reset } = useSubmission()
+  const { pending, failure, submit, reset } = useSubmission()
 
   function onOpenChange(next: boolean) {
     if (!next && pending) return
@@ -11,5 +11,5 @@ export function useDialogSubmission() {
     reset()
   }
 
-  return { open, setOpen, onOpenChange, pending, failed, submit }
+  return { open, setOpen, onOpenChange, pending, failure, submit }
 }

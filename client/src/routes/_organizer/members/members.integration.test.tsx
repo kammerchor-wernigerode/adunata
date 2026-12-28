@@ -796,7 +796,7 @@ describe('member form', () => {
       await confirmQuestion('Delete member')
       await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
       expect(await screen.findByText('Clara Schumann was deleted.')).toBeTruthy()
-      expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+      expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
     })
 
     it('keeps the question open when the member disappears from the list behind it', async () => {
@@ -2233,5 +2233,19 @@ describe('check of the form of a member before the request', () => {
     expect(required).toEqual(['First name', 'Last name', 'Mail address'].map((label) => [label, 'true', false, null]))
     expect(await screen.findByLabelText('Section')).toBeTruthy()
     expect(screen.queryByText(/\(optional\)/)).toBeNull()
+  })
+})
+
+describe('refused save of a member', () => {
+  it('keeps the refusal of the server at the role when the active member changes', async () => {
+    signedIn()
+    recordingSaves(() => refusedRole('lastOrganizer'))
+    renderApp('/members/1')
+    const role = await screen.findByRole('checkbox', { name: 'Organizer' })
+    await userEvent.click(role)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.'))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
+    expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.')
   })
 })

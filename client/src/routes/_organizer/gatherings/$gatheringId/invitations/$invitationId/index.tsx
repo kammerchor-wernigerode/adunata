@@ -21,13 +21,16 @@ import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { useSubmission } from '@/hooks/useSubmission'
 import { dataOf } from '@/lib/dataOf'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
+import { messageOfAnswer } from '@/lib/refusal'
 import { TakeOffGathering } from './-components/TakeOffGathering'
+
+const invitationTexts = { gone: 'error-invitation-gone' }
 
 const invitationStep: Step = {
   to: '/gatherings/$gatheringId/invitations/$invitationId',
@@ -58,8 +61,8 @@ function InvitationPage() {
   const { gatheringId, invitationId } = Route.useParams()
   const gathering = useGetGathering(Number(gatheringId))
   const overview = useOverview(Number(gatheringId))
-  const [notice, setNotice] = useState('')
-  const { pending, failed, submit } = useSubmission()
+  const [notice, setNotice] = useState<Message>()
+  const { pending, failure, submit } = useSubmission()
   const resendId = useId()
   const revokeId = useId()
   const gatheringData = dataOf(gathering.data)
@@ -69,17 +72,19 @@ function InvitationPage() {
   if (!gatheringData || !overviewData) return null
   const row = overviewData.rows.find((candidate) => String(candidate.invitationId) === invitationId)
   if (!row) return <Navigate to="/gatherings/$gatheringId" params={{ gatheringId }} />
+  const { invitationId: invitation, firstName } = row
   const { start, end, cancelled, ended } = gatheringData
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
   const name = `${row.firstName} ${row.lastName}`
   const refresh = () => queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(Number(gatheringId)) })
 
-  function act(action: () => Promise<boolean>, success: string, pressedId: string) {
-    setNotice('')
+  function act(send: typeof resend | typeof revoke, success: string, pressedId: string) {
+    setNotice(undefined)
     return submit(async () => {
-      if (!(await action())) return false
+      const result = await send(invitation)
+      if (result.status !== 204) return messageOfAnswer(result, invitationTexts)
       await refresh()
-      setNotice(success)
+      setNotice({ id: success, args: { name: firstName } })
       return true
     }, pressedId)
   }
@@ -136,7 +141,7 @@ function InvitationPage() {
                       variant="outline"
                       disabled={pending}
                       onClick={() =>
-                        act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }), resendId)
+                        act(resend, 'invitation-resent', resendId)
                       }
                     >
                       {translate('invitation-resend')}
@@ -147,7 +152,7 @@ function InvitationPage() {
                         variant="outline"
                         disabled={pending}
                         onClick={() =>
-                          act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }), revokeId)
+                          act(revoke, 'invitation-revoked', revokeId)
                         }
                       >
                         {translate('invitation-revoke')}
@@ -155,10 +160,10 @@ function InvitationPage() {
                     )}
                   </div>
                   <div role="status" className="mt-3 empty:mt-0">
-                    {notice && <Alert variant="success">{notice}</Alert>}
+                    {notice && <Alert variant="success">{translate(notice.id, notice.args)}</Alert>}
                   </div>
                   <div role="alert" className="mt-3 empty:mt-0">
-                    {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+                    {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
                   </div>
                 </Section>
               )}

@@ -12,6 +12,7 @@ import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { joinPlaces } from '@/l10n/places'
 import type { Translate } from '@/l10n/translate'
+import { failedText, failure } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { plain } from '@/testing/plain'
@@ -285,6 +286,13 @@ describe('response page', () => {
     expect(createObjectURL).toHaveBeenCalledOnce()
     expect(await violations(container)).toEqual([])
     click.mockRestore()
+  })
+
+  it('names the identifier when the calendar file fails inside Adunata', async () => {
+    server.use(http.get('*/api/invitation/calendar', failure))
+    openLink(() => HttpResponse.json({ ...page, calendar: true }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }))
+    expect(await screen.findByText(failedText)).toBeTruthy()
   })
 
   it('says when the calendar file could not be loaded', async () => {
@@ -1476,5 +1484,16 @@ describe('check of a response before the request', () => {
     await saveResponse()
     expect(await screen.findByText('State at most 20 beds.')).toBeTruthy()
     expect(sent).toEqual([])
+  })
+})
+
+describe('refused response and switch of the language', () => {
+  it('names every missing answer in the language chosen afterwards', async () => {
+    const { switchTo } = openLink(() => HttpResponse.json(page))
+    await accept()
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await screen.findByText('Choose whether you come by car.')
+    switchTo('de')
+    for (const id of ['response-error-car', 'response-error-beds']) expect(screen.getByText(deutsch(id))).toBeTruthy()
   })
 })

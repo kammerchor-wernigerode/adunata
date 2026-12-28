@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
 import { holdsCharacterRefusedInMailAddress, trimmed } from '@/lib/invisibleCharacter'
 import { parsedUrl } from '@/lib/parsedUrl'
+import { messageOfAnswer } from '@/lib/refusal'
 import { SignInSent } from './SignInSent'
 
 const mailboxName = /^[a-z\d.!#$%&'*+/=?^_`{|}~\u{80}-\u{10FFFF}-]+$/iu
@@ -42,7 +43,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
   const [sent, setSent] = useState(false)
   const [returned, setReturned] = useState(false)
   const section = useRef<HTMLElement>(null)
-  const { pending, failed, submit, reset } = useSubmission()
+  const { pending, failure, submit, reset } = useSubmission()
 
   useEffect(() => {
     if (sent) return
@@ -57,8 +58,8 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
     setProblem(found)
     if (found) return document.getElementById(`${id}-mail`)?.focus()
     return submit(async () => {
-      const result: { status: number } = await requestSignIn({ mail: address })
-      if (result.status !== 202) return false
+      const result: { status: number; data?: unknown } = await requestSignIn({ mail: address })
+      if (result.status !== 202) return messageOfAnswer(result)
       setSent(true)
       return true
     }, `${id}-send`)
@@ -104,9 +105,9 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
             {translate('sign-in-send')}
           </Button>
           <div role="alert" className="empty:-mt-4">
-            {failed && (
+            {failure && (
               <Alert variant="error">
-                <p>{translate('error-unexpected')}</p>
+                <p>{translate(failure.id, failure.args)}</p>
               </Alert>
             )}
           </div>

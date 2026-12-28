@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
 
 /** The confirmation of a sign-in link, which gives way to the expired link. The button has the focus from the start, so Enter signs in, and its description names the heading and the text a screen reader would skip. */
 export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequestNew: () => void }) {
@@ -18,7 +19,7 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
 
   const section = useRef<HTMLElement>(null)
   const confirmId = useId()
-  const { pending, failed, submit } = useSubmission()
+  const { pending, failure, submit } = useSubmission()
 
   useEffect(() => {
     if (invalid) section.current?.querySelector<HTMLElement>('h1')?.focus()
@@ -27,12 +28,12 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
 
   function confirm() {
     return submit(async () => {
-      const result: { status: number } = await signIn({ headers: { Authorization: `Bearer ${secret}` } })
+      const result: { status: number; data?: unknown } = await signIn({ headers: { Authorization: `Bearer ${secret}` } })
       if (result.status === 401) {
         setInvalid(true)
         return true
       }
-      if (result.status !== 201) return false
+      if (result.status !== 201) return messageOfAnswer(result)
       window.history.replaceState(null, '', window.location.pathname)
       queryClient.removeQueries({ type: 'inactive' })
       await queryClient.resetQueries({ queryKey: getCurrentSessionQueryKey() })
@@ -75,9 +76,9 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
         {translate('sign-in-confirm')}
       </Button>
       <div role="alert" className="mt-4 empty:mt-0">
-        {failed && (
+        {failure && (
           <Alert variant="error">
-            <p>{translate('error-unexpected')}</p>
+            <p>{translate(failure.id, failure.args)}</p>
           </Alert>
         )}
       </div>

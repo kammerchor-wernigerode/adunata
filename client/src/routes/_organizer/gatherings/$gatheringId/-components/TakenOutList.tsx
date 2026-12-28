@@ -4,8 +4,9 @@ import { changeLineUpAt, useListLineUpAt, useListSections } from '@/api/generate
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { messageOfAnswer } from '@/lib/refusal'
 
 /** The list "Taken out" of the section "At this gathering": every member of a line-up of the gathering who is taken out there, each with "Take back". After taking back, once the reloaded list shows, the focus moves to the heading of the list, or to the heading of the section once the list is empty. The notice names the member only when the server took the member back. */
 export function TakenOutList({ gatheringId }: { gatheringId: number }) {
@@ -14,9 +15,9 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
   const lineUp = dataOf(useListLineUpAt(gatheringId).data)
   const sections = dataOf(useListSections().data)
   const heading = useRef<HTMLHeadingElement>(null)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<Message>()
   const [refocus, setRefocus] = useState(0)
-  const { pending, failed, submit } = useSubmission()
+  const { pending, failure, submit } = useSubmission()
   const listId = useId()
   const takenOut = lineUp?.filter((member) => member.takenOut) ?? []
   const sectionNames = new Map(sections?.map((section) => [section.id, section.name]))
@@ -27,12 +28,12 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
   }, [refocus])
 
   function takeBack(invitationId: number, name: string) {
-    setNotice('')
+    setNotice(undefined)
     return submit(async () => {
       const result = await changeLineUpAt(gatheringId, { takeBack: [invitationId] })
-      if (result.status !== 200) return false
+      if (result.status !== 200) return messageOfAnswer(result, { gone: 'error-gathering-gone' })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-      if (result.data.takenBack > 0) setNotice(translate('taken-out-taken-back', { name }))
+      if (result.data.takenBack > 0) setNotice({ id: 'taken-out-taken-back', args: { name } })
       setRefocus((count) => count + 1)
       return true
     }, takeBackId(invitationId))
@@ -76,10 +77,10 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
         </div>
       )}
       <div role="status" className="mb-4 empty:hidden">
-        {notice && <Alert variant="success">{notice}</Alert>}
+        {notice && <Alert variant="success">{translate(notice.id, notice.args)}</Alert>}
       </div>
       <div role="alert" className="mb-4 empty:hidden">
-        {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
     </>
   )

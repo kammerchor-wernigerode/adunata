@@ -565,7 +565,7 @@ describe('field of the projects', () => {
     pending[0]!()
     await projectsSettled(queryClient)
     expect(requests.filter((request) => request === 'GET /api/projects')).toHaveLength(2)
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
@@ -573,7 +573,7 @@ describe('field of the projects', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(router.state.location.pathname).toBe('/gatherings/new')
     expect(requests).not.toContain('POST /api/gatherings')
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText(/went wrong|did not answer/)).toBeNull()
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
   })
 

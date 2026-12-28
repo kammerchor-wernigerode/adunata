@@ -11,7 +11,7 @@ import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { usePausedValue } from '@/hooks/usePausedValue'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { matchesName } from '@/roster/matchesName'
 import { applyPreselection, type GatheringOption } from './choice'
 import { MemberRow } from './MemberRow'
@@ -28,7 +28,7 @@ type ChoiceStepProps = {
   /** The members who keep a check box but whom no preselection ticks, such as asked members, by id. */
   reinvitable?: Set<string>
   /** The sentence about the given count of members of `reinvitable` that a preselection named but left unticked, which follows the sentence about the applied members, or nothing. */
-  skipped?: (count: number) => string
+  skipped?: (count: number) => Message | undefined
   sectionNames: Map<number, string>
   projects: ListedProject[]
   options: GatheringOption[]
@@ -44,7 +44,7 @@ const noMembers = new Set<string>()
 
 export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
-  const [applied, setApplied] = useState('')
+  const [applied, setApplied] = useState<Message[]>([])
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
   const [shownSelected, setShownSelected] = useState(choice.ticked)
@@ -73,7 +73,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const selection = term
     ? translate('invite-status-search', { selected: ticked.length, found: active.filter((member) => matchesName(member, term)).length, term })
     : translate('invite-status', { selected: ticked.length, total: active.length })
-  const line = applied ? `${applied} ${selection}` : selection
+  const line = [...applied.map(({ id, args }) => translate(id, args)), selection].join(' ')
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
@@ -92,7 +92,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   }, [])
 
   function clearNotices() {
-    setApplied('')
+    setApplied([])
     setPreselectionFailed(false)
     setNoneChosen(false)
   }
@@ -121,7 +121,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     setShownSelected((shown) => [...shown, ...result.ticked])
     setPreselectionFailed(false)
     const unticked = [...new Set(memberIds.map(String))].filter((id) => latestUnpreselected.current.has(id) && !result.ticked.includes(id)).length
-    setApplied([translate('invite-applied', { count: result.count, already: result.already }), skipped?.(unticked)].filter(Boolean).join(' '))
+    setApplied([{ id: 'invite-applied', args: { count: result.count, already: result.already } }, skipped?.(unticked)].filter((sentence) => sentence !== undefined))
   }
 
   async function applyLoaded(memberIds: Promise<number[] | undefined>) {
@@ -129,7 +129,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     const loaded = await memberIds.catch(() => undefined)
     if (!mounted.current || moves.current !== movesAtStart) return
     if (!loaded) {
-      setApplied('')
+      setApplied([])
       setPreselectionFailed(true)
       return
     }

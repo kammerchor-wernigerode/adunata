@@ -84,9 +84,9 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
           {translate('nav-menu')}
         </Button>
       </SheetTrigger>
-      {signOut.failed && !open && (
+      {signOut.failure && !open && (
         <p role="alert" className="order-last basis-full">
-          {translate('error-unexpected')}
+          {translate(signOut.failure.id, signOut.failure.args)}
         </p>
       )}
       <SheetContent ref={content} leaving={leaving} aria-describedby={undefined} onClick={closeAfterChoice} onCloseAutoFocus={placeFocus}>
