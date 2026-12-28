@@ -26,9 +26,10 @@ import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
-import { DownloadOverview } from './-components/DownloadOverview'
+import { forgetDownloads } from './-components/useOverviewDownload'
 
 const server = setupApiServer()
 
@@ -1374,11 +1375,11 @@ describe('deadline on the page of the gathering', () => {
 const downloadFailure = 'Something went wrong. Try again.'
 const csvFileName = 'Süd & Nord 2027-03-12.csv'
 
-function csvFile() {
+function csvFile(name = csvFileName) {
   return new HttpResponse('\uFEFFName\r\n', {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="S_d _ Nord 2027-03-12.csv"; filename*=UTF-8''${encodeURIComponent(csvFileName)}`,
+      'Content-Disposition': `attachment; filename="S_d _ Nord 2027-03-12.csv"; filename*=UTF-8''${encodeURIComponent(name)}`,
     },
   })
 }
@@ -1400,10 +1401,10 @@ function recordSavedFiles() {
   return { files, names: savedNames }
 }
 
-function answerDownload(answer: () => Response | Promise<Response>) {
+function answerDownload(answer: () => Response | Promise<Response>, gatheringId = 5) {
   const requests: string[] = []
   server.use(
-    http.get('*/api/gatherings/5/overview.csv', ({ request }) => {
+    http.get(`*/api/gatherings/${gatheringId}/overview.csv`, ({ request }) => {
       requests.push(request.url)
       return answer()
     }),
@@ -1422,7 +1423,52 @@ function recordPresses() {
   return taken
 }
 
+function recordDownloadAnswers() {
+  const fetched = vi.spyOn(globalThis, 'fetch')
+  onTestFinished(() => fetched.mockRestore())
+  return async () => {
+    const download = fetched.mock.calls.findIndex(([address]) => typeof address === 'string' && address.includes('/overview.csv'))
+    expect(download).toBeGreaterThanOrEqual(0)
+    await act(async () => {
+      await fetched.mock.results[download]!.value
+    })
+  }
+}
+
+function controlTimeLimit() {
+  const limits: AbortController[] = []
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+    const limit = new AbortController()
+    limits.push(limit)
+    return limit.signal
+  })
+  onTestFinished(() => timeout.mockRestore())
+  return { timeout, reach: () => limits.at(-1)!.abort(new DOMException('The limit is over', 'TimeoutError')) }
+}
+
+async function pageWithOtherGatheringInHistory() {
+  organizerHandlers()
+  server.use(http.get('*/api/gatherings/:id', ({ params }) => HttpResponse.json(params.id === '6' ? { ...weekend, id: 6, title: 'Concert' } : weekend)))
+  const { router } = renderApp('/gatherings/6')
+  await screen.findByRole('heading', { level: 1, name: 'Concert' })
+  await screen.findByRole('link', { name: 'Download CSV' })
+  await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+  await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+  return {
+    goToOther: async () => {
+      act(() => router.history.back())
+      await screen.findByRole('heading', { level: 1, name: 'Concert' })
+    },
+    returnToFirst: async () => {
+      act(() => router.history.forward())
+      await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    },
+  }
+}
+
 describe('download the overview', () => {
+  afterEach(forgetDownloads)
+
   const notice = 'The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.'
 
   it('offers the link with the notice next to it', async () => {
@@ -1433,13 +1479,9 @@ describe('download the overview', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('names the German language in the address', () => {
-    render(
-      <LocalizationContext.Provider value={{ locale: 'de', chosenLocale: 'de', translate: deutsch, setLocale: () => {} }}>
-        <DownloadOverview gatheringId={5} />
-      </LocalizationContext.Provider>,
-    )
-    expect(screen.getByRole('link', { name: 'CSV herunterladen' }).getAttribute('href')).toBe('/api/gatherings/5/overview.csv?language=de')
+  it('names the German language in the address', async () => {
+    germanPage(weekend)
+    expect((await screen.findByRole('link', { name: 'CSV herunterladen' })).getAttribute('href')).toBe('/api/gatherings/5/overview.csv?language=de')
     expect(
       screen.getByText('Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst.'),
     ).toBeTruthy()
@@ -1553,6 +1595,156 @@ describe('download the overview', () => {
     await userEvent.click(link)
     expect(screen.queryByText(downloadFailure)).toBeNull()
     gate.open?.()
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+  })
+
+  it('shows no alert of an earlier failure on another gathering', async () => {
+    const { goToOther } = await pageWithOtherGatheringInHistory()
+    answerDownload(() => new HttpResponse(null, { status: 500 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await screen.findByText(downloadFailure)
+    await goToOther()
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+  })
+
+  it('downloads the file of another gathering while the download of the first one runs', async () => {
+    const saved = recordSavedFiles()
+    const { goToOther } = await pageWithOtherGatheringInHistory()
+    const first = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(first.handler)
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await first.asked()
+    await goToOther()
+    const requests = answerDownload(() => csvFile('Concert.csv'), 6)
+    const answered = recordDownloadAnswers()
+    await userEvent.click(screen.getByRole('link', { name: 'Download CSV' }))
+    expect(vi.mocked(fetch).mock.calls.map(([address]) => address)).toContain('/api/gatherings/6/overview.csv?language=en')
+    await answered()
+    await waitFor(() => expect(saved.names).toEqual(['Concert.csv']))
+    expect(requests).toHaveLength(1)
+    first.answer(csvFile())
+    await waitFor(() => expect(saved.names).toEqual(['Concert.csv', csvFileName]))
+  })
+
+  it('shows the late failure of a download on its own gathering and not on another one', async () => {
+    const { goToOther, returnToFirst } = await pageWithOtherGatheringInHistory()
+    const first = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(first.handler)
+    const answered = recordDownloadAnswers()
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await first.asked()
+    await goToOther()
+    first.answer(new HttpResponse(null, { status: 500 }))
+    await answered()
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+    await returnToFirst()
+    await screen.findByText(downloadFailure)
+  })
+
+  it('announces no failure that shows from the opening of the overview, but the failure of the next press', async () => {
+    const { goToOther, returnToFirst } = await pageWithOtherGatheringInHistory()
+    answerDownload(() => new HttpResponse(null, { status: 500 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    expect((await screen.findByText(downloadFailure)).closest('[role="alert"]')).not.toBeNull()
+    await goToOther()
+    await returnToFirst()
+    expect((await screen.findByText(downloadFailure)).closest('[role="alert"]')).toBeNull()
+    const next = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(next.handler)
+    const link = screen.getByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await next.asked()
+    const region = link.parentElement!.parentElement!.querySelector('[role="alert"]')!
+    expect(region.textContent).toBe('')
+    next.answer(new HttpResponse(null, { status: 500 }))
+    expect((await screen.findByText(downloadFailure)).closest('[role="alert"]')).toBe(region)
+  })
+
+  it('shows no alert of an earlier failure to another organizer who signs in afterwards', async () => {
+    organizerPage()
+    answerDownload(() => new HttpResponse(null, { status: 500 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await screen.findByText(downloadFailure)
+    cleanup()
+    organizerHandlers()
+    server.use(getCurrentSessionMockHandler({ id: 10, firstName: 'Grace', lastName: 'Hopper' }))
+    renderApp('/gatherings/5')
+    await screen.findByRole('link', { name: 'Download CSV' })
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+  })
+
+  it('starts no second download after a return to the gathering whose download still runs', async () => {
+    const saved = recordSavedFiles()
+    const { goToOther, returnToFirst } = await pageWithOtherGatheringInHistory()
+    const first = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(first.handler)
+    const fetched = vi.spyOn(globalThis, 'fetch')
+    onTestFinished(() => fetched.mockRestore())
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await first.asked()
+    await goToOther()
+    await returnToFirst()
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    expect(fetched.mock.calls.filter(([address]) => address === '/api/gatherings/5/overview.csv?language=en')).toHaveLength(1)
+    first.answer(csvFile())
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+  })
+
+  it('saves the file of the first gathering on another one when it arrives late', async () => {
+    const saved = recordSavedFiles()
+    const { goToOther } = await pageWithOtherGatheringInHistory()
+    const first = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(first.handler)
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await first.asked()
+    await goToOther()
+    first.answer(csvFile())
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+  })
+
+  it('ends a download without an answer at the limit and downloads again on the next press', async () => {
+    const saved = recordSavedFiles()
+    const limit = controlTimeLimit()
+    organizerPage()
+    const stalled = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(stalled.handler)
+    await rowOf('Anna Becker')
+    await userEvent.type(screen.getByRole('searchbox'), 'Anna')
+    const link = screen.getByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await stalled.asked()
+    expect(limit.timeout.mock.calls).toEqual([[30_000]])
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+    limit.reach()
+    await screen.findByText(downloadFailure)
+    expect(saved.names).toEqual([])
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('Anna')
+    expect(names()).toEqual(['Anna Becker'])
+    const requests = answerDownload(csvFile)
+    await userEvent.click(link)
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+    expect(requests).toHaveLength(1)
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+  })
+
+  it('ends a download at the limit when the file stalls after its first bytes', async () => {
+    const saved = recordSavedFiles()
+    const limit = controlTimeLimit()
+    organizerPage()
+    const { headers } = csvFile()
+    answerDownload(() => new HttpResponse(new ReadableStream({ start: (body) => body.enqueue(new TextEncoder().encode('Name')) }), { headers }))
+    const answered = recordDownloadAnswers()
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await answered()
+    expect(limit.timeout.mock.calls).toEqual([[30_000]])
+    expect(screen.queryByText(downloadFailure)).toBeNull()
+    limit.reach()
+    await screen.findByText(downloadFailure)
+    expect(saved.names).toEqual([])
+    answerDownload(csvFile)
+    await userEvent.click(screen.getByRole('link', { name: 'Download CSV' }))
     await waitFor(() => expect(saved.names).toEqual([csvFileName]))
     expect(screen.queryByText(downloadFailure)).toBeNull()
   })

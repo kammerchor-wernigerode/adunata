@@ -38,5 +38,5 @@
 
 ## 7. Whole change
 
-- [ ] 7.1 Let CI run every check on the pull request. Verify that it passes.
+- [x] 7.1 Let CI run every check on the pull request. Verify that it passes.
 - [x] 7.2 Run `openspec validate check-form-values-in-client --strict`. Verify that it reports no issue.
