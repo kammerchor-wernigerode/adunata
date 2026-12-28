@@ -71,11 +71,11 @@ function fitToWindow(scroller: HTMLDivElement) {
   const observer = new ResizeObserver(fit)
   fit()
   observer.observe(surface, { box: "border-box" })
-  window.addEventListener("scroll", place)
+  window.addEventListener("scroll", place, true)
   window.addEventListener("resize", fit)
   return () => {
     observer.disconnect()
-    window.removeEventListener("scroll", place)
+    window.removeEventListener("scroll", place, true)
     window.removeEventListener("resize", fit)
   }
 }

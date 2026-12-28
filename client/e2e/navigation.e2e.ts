@@ -957,7 +957,7 @@ test('press on the open account menu chooses nothing while the menu around it sl
   await setPlaybackRate(0)
   await page.goBack()
   await expect.poll(() => dialog.evaluate((element) => element.getAnimations().length)).toBe(1)
-  expect(await boxOf(page.getByRole('menuitem', { name: 'Sign out' })), 'place of "Sign out" while the menu slides').toEqual(signOut)
+  await expect.poll(() => boxOf(page.getByRole('menuitem', { name: 'Sign out' })), 'place of "Sign out" while the menu slides').toEqual(signOut)
   await page.getByRole('menuitem', { name: 'Sign out' }).focus()
   await page.keyboard.press('Enter')
   await page.mouse.click(signOut.left + 20, signOut.top + 20)
@@ -965,6 +965,28 @@ test('press on the open account menu chooses nothing while the menu around it sl
   await expect(dialogOf(page)).toHaveCount(0)
   await expect(headingOf(page, 'Gatherings')).toBeFocused()
   expect(signOuts).toEqual([])
+})
+
+test('open account menu keeps its place when the page behind the menu scrolls', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  await accountOf(await openMenu(page)).click()
+  const signOut = page.getByRole('menuitem', { name: 'Sign out' })
+  await expect(signOut).toBeInViewport({ ratio: 1 })
+  const place = await boxOf(signOut)
+  const start = await page.evaluate(() => window.scrollY)
+  for (const top of [start + 800, start]) {
+    const reached = await page.evaluate(async (to) => {
+      const scrolled = new Promise((resolve) => window.addEventListener('scroll', resolve, { once: true }))
+      window.scrollTo(0, to)
+      await scrolled
+      for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
+      return window.scrollY
+    }, top)
+    expect(reached).toBe(top)
+    await expect.poll(() => boxOf(signOut), `place of "Sign out" with the page scrolled to ${top} px`).toEqual(place)
+  }
 })
 
 test('a step back, the own member entry and the page already shown close the menu', async ({ page }) => {
