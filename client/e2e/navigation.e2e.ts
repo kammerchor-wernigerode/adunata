@@ -11,6 +11,7 @@ const menuButtonOf = (page: Page) => page.getByRole('button', { name: 'Menu' })
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Menu' })
 const accountOf = (place: Locator | Page) => place.getByRole('button', { name: 'Account of Ada Lovelace' })
 const headingOf = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
+const skipLinkOf = (page: Page, name = 'Skip to main content') => page.getByRole('link', { name, exact: true })
 const failure = 'Something went wrong. Try again.'
 
 async function enlargeText(page: Page, size = '200%'): Promise<void> {
@@ -149,6 +150,7 @@ test('every entry of the sidebar comes into view with the focus in a low window'
   await serve(page)
   await page.setViewportSize({ width: 1280, height: 250 })
   await open(page, '/members')
+  await page.keyboard.press('Tab')
   for (const entry of [...['Gatherings', 'Members', 'Settings'].map((name) => sidebarOf(page).getByRole('link', { name })), accountOf(page)]) {
     await page.keyboard.press('Tab')
     await expect(entry).toBeFocused()
@@ -158,12 +160,12 @@ test('every entry of the sidebar comes into view with the focus in a low window'
   expect(account.top - last.bottom, 'account menu right after the last destination').toBeLessThan(40)
 })
 
-test('Tab reaches navigation, account menu and content in this order in both forms', async ({ page }) => {
+test('Tab reaches skip link, navigation, account menu and content in this order in both forms', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, '/members')
   const inMain = () => page.evaluate(() => document.activeElement!.closest('main') !== null)
-  for (const entry of [...['Gatherings', 'Members', 'Settings'].map((name) => page.getByRole('link', { name, exact: true })), accountOf(page)]) {
+  for (const entry of [skipLinkOf(page), ...['Gatherings', 'Members', 'Settings'].map((name) => page.getByRole('link', { name, exact: true })), accountOf(page)]) {
     await page.keyboard.press('Tab')
     await expect(entry).toBeFocused()
   }
@@ -172,9 +174,176 @@ test('Tab reaches navigation, account menu and content in this order in both for
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, '/members')
   await page.keyboard.press('Tab')
+  await expect(skipLinkOf(page)).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(menuButtonOf(page)).toBeFocused()
   await page.keyboard.press('Tab')
   expect(await inMain()).toBe(true)
+})
+
+for (const [path, width] of [
+  ['/members', 1280],
+  ['/members', 390],
+  ['/gatherings/5/edit', 1280],
+  ['/gatherings/5/edit', 390],
+] as const) {
+  test(`skip link leads past the navigation and leaves address and history alone on ${path} at ${width} px`, async ({ page }) => {
+    await serve(page)
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, path)
+    const main = page.getByRole('main')
+    await expect(skipLinkOf(page)).toHaveCount(1)
+    expect(await skipLinkOf(page).evaluate((link) => link.closest('header, nav, [data-slot=sidebar]')), 'landmark around the link').toBeNull()
+    await expect(skipLinkOf(page)).toHaveAttribute('href', `#${await main.getAttribute('id')}`)
+    const history = () => page.evaluate(() => ({ href: window.location.href, length: window.history.length, state: window.history.state as unknown }))
+    const before = await history()
+    await page.keyboard.press('Tab')
+    await expect(skipLinkOf(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(main).toBeFocused()
+    expect(await history()).toEqual(before)
+    for (const forcedColors of ['active', 'none'] as const) {
+      await page.emulateMedia({ forcedColors })
+      await expect(main).toHaveCSS('outline-style', 'none')
+    }
+    await page.keyboard.press('Tab')
+    await expect(main.locator(':focus')).toHaveCount(1)
+    await expect(main).not.toHaveAttribute('tabindex')
+  })
+}
+
+test('press on the skip link brings the start of the main area into view on a scrolled page', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await open(page, '/members')
+  const main = page.getByRole('main')
+  await skipLinkOf(page).focus()
+  await page.evaluate(() => window.scrollTo(0, 300))
+  expect((await boxOf(main)).top).toBeLessThan(-100)
+  await page.keyboard.press('Enter')
+  await expect(main).toBeFocused()
+  near((await boxOf(main)).top, 0, 'top of the main area')
+})
+
+test('main area keeps the focus from the skip link when the window loses it', async ({ page }) => {
+  await serve(page)
+  await open(page, '/members')
+  const main = page.getByRole('main')
+  await skipLinkOf(page).focus()
+  await page.keyboard.press('Enter')
+  await main.dispatchEvent('blur')
+  await expect(main).toHaveAttribute('tabindex', '-1')
+  await expect(main).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(main).not.toHaveAttribute('tabindex')
+})
+
+test('press on the skip link with a modifier key stays with the browser', async ({ page }) => {
+  await serve(page)
+  await open(page, '/members')
+  for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey']) {
+    const takenOver = await skipLinkOf(page).evaluate((link, key) => {
+      let prevented = false
+      const record = (event: Event) => {
+        prevented = event.defaultPrevented
+        event.preventDefault()
+      }
+      window.addEventListener('click', record, { once: true })
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, [key]: true }))
+      return prevented
+    }, modifier)
+    expect(takenOver, modifier).toBe(false)
+  }
+})
+
+test('notice about a deleted member still stands after a press on the skip link', async ({ page }) => {
+  await serve(page)
+  await open(page, '/members/100')
+  await page.getByRole('button', { name: 'Delete member' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: /^Delete/ }).click()
+  const notice = page.locator('main [data-slot=alert]', { hasText: 'was deleted' })
+  await expect(notice).toBeFocused()
+  await skipLinkOf(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(notice).toBeVisible()
+})
+
+test('skip link stands at the start of the block above the page and shifts nothing', async ({ page }) => {
+  await serve(page)
+  await open(page, '/members')
+  const scrollBar = await roomOfScrollBar(page)
+  const link = skipLinkOf(page)
+  for (const [width, left] of [
+    [390, 16],
+    [1280, 16],
+    [1440, 96],
+    [1920, 336],
+    [2560, 656],
+  ] as const) {
+    await page.setViewportSize({ width: width + scrollBar, height: 800 })
+    await open(page, '/members')
+    const placeOfPage = async () => [await boxOf(page.getByRole('banner')), await boxOf(page.getByRole('main'))]
+    const before = await placeOfPage()
+    expect((await boxOf(link)).width, `hidden link at ${width} px`).toBe(1)
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    const box = await boxOf(link)
+    near(box.left, left, `left edge at ${width} px`)
+    near(box.top, 16, `top edge at ${width} px`)
+    expect(box.bottom - box.top).toBeGreaterThanOrEqual(44)
+    const topmost = await link.evaluate((element, [x, y]) => document.elementFromPoint(x, y) === element, [(box.left + box.right) / 2, (box.top + box.bottom) / 2] as const)
+    expect(topmost, `topmost at ${width} px`).toBe(true)
+    expect(await placeOfPage(), `banner and main area at ${width} px`).toEqual(before)
+  }
+  await page.keyboard.press('Tab')
+  await page.evaluate(() => window.scrollTo(0, 300))
+  await link.focus()
+  near((await boxOf(link)).top, 16, 'top edge on a scrolled page')
+  expect(await page.evaluate(() => window.scrollY), 'place of the scrolled page').toBe(300)
+})
+
+for (const [locale, name] of [
+  ['en-US', 'Skip to main content'],
+  ['de-DE', 'Zum Hauptinhalt springen'],
+] as const) {
+  test.describe(`with ${locale}`, () => {
+    test.use({ locale })
+    test('skip link and its outline lie inside a small phone with enlarged text', async ({ page }) => {
+      await serve(page)
+      await page.setViewportSize({ width: 320, height: 640 })
+      await open(page, '/members')
+      await enlargeText(page)
+      const link = skipLinkOf(page, name)
+      await page.keyboard.press('Tab')
+      await expect(link).toBeFocused()
+      for (const forcedColors of ['none', 'active'] as const) {
+        await page.emulateMedia({ forcedColors })
+        await expect(link).toHaveCSS('outline-width', '2px')
+        await expect(link).toHaveCSS('outline-offset', '2px')
+        const box = await boxOf(link)
+        const windowWidth = await page.evaluate(() => document.documentElement.clientWidth)
+        expect(Math.min(box.left, box.top) - 4, 'outline at the start').toBeGreaterThanOrEqual(0)
+        expect(box.right + 4, 'outline at the right edge').toBeLessThanOrEqual(windowWidth)
+        expect(box.bottom + 4, 'outline at the lower edge').toBeLessThanOrEqual(640)
+        expect(await link.evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight), 'text not cut').toBe(true)
+      }
+    })
+  })
+}
+
+test('skip link is out of reach while the menu is open', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  const dialog = await openMenu(page)
+  await expect(skipLinkOf(page)).toHaveCount(0)
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let press = 0; press < 7; press++) {
+      await page.keyboard.press(key)
+      expect(await dialog.evaluate((element) => element.contains(document.activeElement)), `${key} ${press + 1}`).toBe(true)
+    }
+  }
 })
 
 test('Tab reaches the links of the breadcrumbs between account menu or "Menu" and the content', async ({ page }) => {
@@ -239,6 +408,7 @@ test('current destination stands out in both colour schemes and under forced col
   await page.emulateMedia({ colorScheme: 'light', forcedColors: 'active' })
   expect(await lookOf(current)).toMatchObject({ weight: '600', thickness: '2px', bar: ['3px', expect.any(String), expect.any(String)] })
   await page.emulateMedia({ forcedColors: 'none' })
+  await skipLinkOf(page).focus()
   await page.keyboard.press('Tab')
   const outlineInset = (link: Locator) => link.evaluate((element) => -parseFloat(getComputedStyle(element).outlineOffset) - parseFloat(getComputedStyle(element).outlineWidth))
   await expect(page.locator(':focus')).toHaveCSS('outline-width', '2px')

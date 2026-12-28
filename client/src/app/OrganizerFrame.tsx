@@ -3,6 +3,7 @@ import { EnsembleName } from '@/app/EnsembleName'
 import { blockWidth, wideFormFrom } from '@/app/frame'
 import { OrganizerMenu } from '@/app/OrganizerMenu'
 import { OrganizerSidebar } from '@/app/OrganizerSidebar'
+import { SkipLink } from '@/app/SkipLink'
 import { useSignOut } from '@/app/useSignOut'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { cn } from '@/lib/utils'
@@ -14,6 +15,7 @@ export function OrganizerFrame({ children }: { children: (wide: boolean) => Reac
   return (
     <div ref={measure}>
       <div className={cn('mx-auto min-h-dvh max-w-block', wide ? 'grid grid-cols-[var(--container-sidebar)_minmax(0,1fr)]' : 'flex flex-col')}>
+        <SkipLink />
         {wide ? (
           <OrganizerSidebar signOut={signOut} awayFromEdge={width > blockWidth} />
         ) : (

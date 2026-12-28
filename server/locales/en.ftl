@@ -120,6 +120,7 @@ sign-in-mail-button-ensemble = Sign in now
 sign-in-mail-ignore = If you did not ask to sign in, ignore this mail.
 
 nav-label = Main navigation
+nav-skip-to-main = Skip to main content
 nav-members = Members
 nav-settings = Settings
 nav-menu = Menu
