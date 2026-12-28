@@ -302,4 +302,17 @@ describe('page for an unknown address', () => {
     const heading = await unknownHeading()
     await waitFor(() => expect(document.activeElement).toBe(heading))
   })
+
+  it.each(['/no/such/page', '/gatherings/5/no-such-page', '/members/100/no-such-page', '/projects'])('marks no destination as current on %s', async (path) => {
+    wideContainers()
+    serve(signedIn)
+    renderApp(path)
+    await unknownHeading()
+    const destinations = within(screen.getByRole('navigation', { name: 'Main navigation' })).getAllByRole('link')
+    expect(destinations.map((link) => [link.textContent, link.getAttribute('aria-current')])).toEqual([
+      ['Gatherings', null],
+      ['Members', null],
+      ['Settings', null],
+    ])
+  })
 })
