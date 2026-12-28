@@ -3,6 +3,7 @@ import type { calendarFileResponse } from '@/api/generated/api'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
+import { saveFile } from '@/lib/saveFile'
 
 /** Saves the calendar file of a gathering as `gathering.ics`. `load` fetches the file through the route of the personal link, whose secret travels only in the `Authorization` header. */
 export function CalendarDownload({ load }: { load: () => Promise<calendarFileResponse> }) {
@@ -17,12 +18,7 @@ export function CalendarDownload({ load }: { load: () => Promise<calendarFileRes
       setFailed(true)
       return
     }
-    const url = URL.createObjectURL(new Blob([result.data], { type: 'text/calendar;charset=utf-8' }))
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = 'gathering.ics'
-    anchor.click()
-    URL.revokeObjectURL(url)
+    saveFile(new Blob([result.data], { type: 'text/calendar;charset=utf-8' }), 'gathering.ics')
   }
 
   return (
