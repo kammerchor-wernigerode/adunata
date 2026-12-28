@@ -265,7 +265,7 @@ fn answered<T>(
     responses(
         (status = 201, description = "Gathering created", body = Gathering),
         (status = 401, description = "No valid organizer session"),
-        (status = 422, description = "Gathering invalid or a project gone", body = web::ValidationErrors),
+        (status = 422, description = "Gathering invalid or a project gone, answered with `ValidationErrors`. A body without a required field or with a value of the wrong type gets a plain text answer instead", body = web::ValidationErrors),
     )
 )]
 async fn create_gathering<S: Wiring>(
@@ -334,7 +334,7 @@ async fn get_gathering<S: Wiring>(
         (status = 200, description = "Gathering changed", body = Gathering),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "Change invalid, a join refused, a project gone or the gathering has ended", body = web::ValidationErrors),
+        (status = 422, description = "Change invalid, a join refused, a project gone or the gathering has ended, answered with `ValidationErrors`. A body without a required field or with a value of the wrong type gets a plain text answer instead", body = web::ValidationErrors),
     )
 )]
 async fn change_gathering<S: Wiring>(

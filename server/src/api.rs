@@ -10,9 +10,7 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::configuration::{InstanceTimeZone, Network, PublicUrl};
 use crate::participation::Settings;
 use crate::settings::CurrentSettings;
-use crate::{
-    actions, health, legal, localization, member_export, serving, settings, unreadable_requests,
-};
+use crate::{actions, health, legal, localization, member_export, serving, settings};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -79,7 +77,6 @@ pub fn router(state: AppState) -> Router {
         .0
         .merge(with_settings)
         .layer(from_fn(actions::log_action))
-        .layer(from_fn(unreadable_requests::answer_without_text))
         .with_state(state);
     serving::without_caching(access_adapters::with_origin_check(api, public_url.origin()))
 }

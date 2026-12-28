@@ -87,7 +87,7 @@
             "description": "No valid organizer session"
           },
           "422": {
-            "description": "Gathering invalid or a project gone",
+            "description": "Gathering invalid or a project gone, answered with `ValidationErrors`. A body without a required field or with a value of the wrong type gets a plain text answer instead",
             "content": {
               "application/json": {
                 "schema": {
@@ -175,7 +175,7 @@
             "description": "No such gathering"
           },
           "422": {
-            "description": "Change invalid, a join refused, a project gone or the gathering has ended",
+            "description": "Change invalid, a join refused, a project gone or the gathering has ended, answered with `ValidationErrors`. A body without a required field or with a value of the wrong type gets a plain text answer instead",
             "content": {
               "application/json": {
                 "schema": {

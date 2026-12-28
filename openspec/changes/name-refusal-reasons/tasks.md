@@ -2,8 +2,8 @@
 
 ## 1. Answer of the API
 
-- [x] 1.1 Add a layer around the API that replaces the plain text body of an answer with a status from 400 to 499 by an empty list of errors and keeps the status. Remove the two notes on a plain text answer from the OpenAPI descriptions of a gathering and generate the document and the client again. Verify with integration tests of the server for the scenarios of the delta of `service-operation` and that the check of the generated code passes.
-- [x] 1.2 Describe this answer in the section "Validation and error handling" of `docs/arc42/08-cross-cutting-concepts.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [ ] 1.1 Add a layer around the API that replaces the plain text body of an answer with a status from 400 to 499 by an empty list of errors and keeps the status. Remove the two notes on a plain text answer from the OpenAPI descriptions of a gathering and generate the document and the client again. Verify with integration tests of the server for the scenarios of the delta of `service-operation` and that the check of the generated code passes.
+- [ ] 1.2 Describe this answer in the section "Validation and error handling" of `docs/arc42/08-cross-cutting-concepts.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
 
 ## 2. Reason to message
 
