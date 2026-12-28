@@ -30,6 +30,7 @@ jobs:
       packages: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      minor: ${{ steps.version.outputs.minor }}
       commit: ${{ steps.main.outputs.commit }}
       index: ${{ steps.run.outputs.index }}
     steps:
@@ -166,3 +167,28 @@ jobs:
         run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
       - name: Move latest to highest stable release
         run: .github/scripts/release-move-latest.sh
+
+  minor:
+    name: Move tag of minor version
+    needs: [check, publish]
+    if: ${{ !contains(needs.check.outputs.version, '-') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: release-minor-${{ needs.check.outputs.minor }}
+      cancel-in-progress: false
+    env:
+      MINOR: ${{ needs.check.outputs.minor }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out scripts of tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Sign in to registry
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+      - name: Move tag to highest stable release of minor version
+        run: .github/scripts/release-move-minor.sh

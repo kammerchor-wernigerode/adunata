@@ -1,5 +1,5 @@
 {
-  ".github/scripts/semver.mjs": 3,
+  ".github/scripts/semver.mjs": 1,
   "client/e2e/contrast.e2e.ts": 2,
   "client/e2e/fixtures.ts": 2,
   "client/e2e/foldTrigger.ts": 2,
