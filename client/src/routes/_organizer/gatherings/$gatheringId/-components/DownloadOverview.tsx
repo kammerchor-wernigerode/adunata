@@ -7,7 +7,7 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { saveFile } from '@/lib/saveFile'
 import { succeeded } from '@/lib/succeeded'
 
-/** The link that downloads the overview as CSV file, with the notice that the file holds personal data. The page fetches the file itself, so a failed download shows an alert and leaves the page as it is, even after the session has ended. */
+/** The link that downloads the overview as CSV file, with the notice that the file holds personal data. */
 export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
   const translate = useTranslate()
   const { locale } = useLocale()
