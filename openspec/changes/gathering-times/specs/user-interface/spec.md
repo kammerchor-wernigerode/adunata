@@ -145,7 +145,7 @@ The field SHALL show the offset at the time of its field, at noon of its day whi
 - **THEN** the button and the entry of the list show its city and no offset, and the form still works
 
 ### Requirement: List of time zones
-The list SHALL open with the focus in the search field "Search time zone", in German "Zeitzone suchen", and scrolled to the chosen zone. It SHALL name the time zone of the instance first with the note "Time zone of the instance", in German "Zeitzone der Instanz", and then every other zone by city. An entry SHALL show the city and below it, muted, the name of the zone and its offset. The list SHALL always hold the zone of the instance and the stored zone of the field.
+The list SHALL open with the focus in the search field "Search time zone", in German "Zeitzone suchen", and scrolled to the chosen zone. It SHALL name the time zone of the instance first with the note "Time zone of the instance", in German "Zeitzone der Instanz", and then every other zone by city. An entry SHALL show the city and below it, muted, the name of the zone and its offset. The list SHALL always hold the zone of the instance and the zones of both fields.
 
 #### Scenario: Entry
 - **WHEN** an organizer opens the list
@@ -161,11 +161,15 @@ The list SHALL open with the focus in the search field "Search time zone", in Ge
 - **AND** Escape instead closes the list without a change
 
 ### Requirement: Names left out of the list of time zones
-Of the zones that the browser names, the list SHALL offer only those that are named after a place. The zone of the instance and the stored zone of the field SHALL stay in the list whatever their names are.
+Of the zones that the browser names, the list SHALL offer only those in the form `Area/City`. The zone of the instance and the chosen and stored zones of both fields SHALL stay in the list. The list SHALL leave out another zone of the browser with the same city as one of them, because browsers keep old names such as `Asia/Calcutta`.
 
 #### Scenario: Name with a reversed sign
 - **WHEN** the browser names `Etc/GMT+2`, which lies two hours behind UTC
 - **THEN** the list does not offer it
+
+#### Scenario: Old name of the same city
+- **WHEN** the instance has the time zone Asia/Kolkata and the browser names Asia/Calcutta
+- **THEN** the list names Kolkata once, as the time zone of the instance
 
 ### Requirement: Search in the list of time zones
 The search SHALL find a zone by its city in the shown language, by the name of the zone and by its offset, and SHALL match only connected characters. Without a match the list SHALL read "No time zone matches “hel”. Try a larger city in the same country.", in German "Keine Zeitzone passt auf „hel“. Versuch es mit einer größeren Stadt im selben Land.", with the typed term.

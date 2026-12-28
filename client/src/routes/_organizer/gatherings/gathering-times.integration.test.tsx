@@ -405,8 +405,16 @@ describe('field for a time zone', () => {
     expect(screen.getByText('No time zone matches “xyz”. Try a larger city in the same country.')).toBeTruthy()
   })
 
+  it('names a city once although the browser knows it by an old name', async () => {
+    const browserZones = vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(['Asia/Calcutta', berlin, 'Europe/Kiev'])
+    await openStored({ ...weekend, start: { dateTime: '2027-03-12T18:00:00+02:00', timeZone: 'Europe/Kyiv' } }, 'Asia/Kolkata')
+    await userEvent.click(await screen.findByRole('button', { name: /^Time zone of the end/ }))
+    expect((await screen.findAllByRole('option')).map((entry) => entry.getAttribute('data-value'))).toEqual(['Asia/Kolkata', berlin, 'Europe/Kyiv'])
+    browserZones.mockRestore()
+  })
+
   it('leaves out names whose sign is the reverse of their offset', async () => {
-    const browserZones = vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue([berlin, helsinki, 'Etc/GMT+2', 'EST5EDT'])
+    const browserZones = vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue([berlin, helsinki, 'Etc/GMT+2', 'EST5EDT', 'US/Central'])
     await openStored({ ...weekend, end: { dateTime: '2027-03-14T15:00:00+02:00', timeZone: helsinki } })
     await userEvent.click(await screen.findByRole('button', { name: /^Time zone of the end/ }))
     expect((await screen.findAllByRole('option')).map((entry) => entry.getAttribute('data-value'))).toEqual([berlin, helsinki])
@@ -426,10 +434,10 @@ describe('field for a time zone', () => {
     expect(document.activeElement).toBe(button)
   })
 
-  it('always lists the zone of the instance and a stored one that the browser does not list', async () => {
+  it('always lists the zones of the instance and of both fields that the browser does not list', async () => {
     vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(['Europe/Rome'])
     await openList('UTC')
-    expect(entries()).toEqual(['UTCUTC, UTC+0Time zone of the instance', 'HelsinkiEurope/Helsinki, UTC+2', 'RomeEurope/Rome, UTC+1'])
+    expect(entries()).toEqual(['UTCUTC, UTC+0Time zone of the instance', 'BerlinEurope/Berlin, UTC+1', 'HelsinkiEurope/Helsinki, UTC+2', 'RomeEurope/Rome, UTC+1'])
     vi.restoreAllMocks()
   })
 })

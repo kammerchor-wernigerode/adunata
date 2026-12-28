@@ -23,6 +23,8 @@ export function TimeZoneChoice({ id, instanceTimeZone, otherZones, onOtherZones,
   const translate = useTranslate()
   const [moved, setMoved] = useState('')
 
+  const usedTimeZones = [start.value, end.value, start.stored, end.stored].filter((timeZone) => timeZone !== undefined)
+
   function chooseStart(timeZone: string) {
     const follows = start.value === end.value
     setMoved(follows ? translate('gathering-end-time-zone-moved', { zone: cityOf(timeZone, translate) }) : '')
@@ -34,7 +36,7 @@ export function TimeZoneChoice({ id, instanceTimeZone, otherZones, onOtherZones,
     onChange({ endZone: timeZone })
   }
 
-  function field(name: ZoneName, label: string, { value, stored, wallClock, error }: End, choose: (timeZone: string) => void) {
+  function field(name: ZoneName, label: string, { value, wallClock, error }: End, choose: (timeZone: string) => void) {
     return (
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel id={`${id}-${name}-label`} htmlFor={`${id}-${name}`}>
@@ -45,7 +47,7 @@ export function TimeZoneChoice({ id, instanceTimeZone, otherZones, onOtherZones,
           labelId={`${id}-${name}-label`}
           value={value}
           instanceTimeZone={instanceTimeZone}
-          storedTimeZone={stored}
+          usedTimeZones={usedTimeZones}
           wallClock={wallClock}
           onChange={choose}
           aria-invalid={error ? true : undefined}

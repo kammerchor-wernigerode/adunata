@@ -7,25 +7,26 @@ import { offsetTextAt } from './timeZoneOffset'
 const entryClassName =
   'min-h-11 whitespace-normal wrap-anywhere forced-colors:outline-none forced-colors:data-[selected=true]:outline-2 forced-colors:data-[selected=true]:outline-solid forced-colors:data-[selected=true]:outline-[Highlight]'
 
-function isNamedAfterPlace(timeZone: string) {
-  return timeZone.includes('/') && !timeZone.startsWith('Etc/')
-}
+const cityInArea = /^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//
 
 type Props = {
   value: string
   instanceTimeZone: string
-  storedTimeZone?: string
+  usedTimeZones: string[]
   wallClock: string
   onChoose: (timeZone: string) => void
 }
 
-export function TimeZoneList({ value, instanceTimeZone, storedTimeZone, wallClock, onChoose }: Props) {
+export function TimeZoneList({ value, instanceTimeZone, usedTimeZones, wallClock, onChoose }: Props) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const [term, setTerm] = useState('')
   const [marked, setMarked] = useState(value)
   const [entries] = useState(() => {
-    const others = new Set([...Intl.supportedValuesOf('timeZone').filter(isNamedAfterPlace), value, ...(storedTimeZone ? [storedTimeZone] : [])])
+    const kept = [instanceTimeZone, value, ...usedTimeZones]
+    const keptCities = new Set(kept.map((timeZone) => cityOf(timeZone, translate)))
+    const offered = Intl.supportedValuesOf('timeZone').filter((timeZone) => cityInArea.test(timeZone) && !keptCities.has(cityOf(timeZone, translate)))
+    const others = new Set([...kept, ...offered])
     others.delete(instanceTimeZone)
     const entry = (timeZone: string) => ({ timeZone, city: cityOf(timeZone, translate), detail: [timeZone, offsetTextAt(timeZone, wallClock)].filter(Boolean).join(', ') })
     const byCity = new Intl.Collator(locale)

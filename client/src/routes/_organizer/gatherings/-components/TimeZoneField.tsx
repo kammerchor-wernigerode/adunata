@@ -12,14 +12,14 @@ type Props = {
   labelId: string
   value: string
   instanceTimeZone: string
-  storedTimeZone?: string
+  usedTimeZones: string[]
   wallClock: string
   onChange: (timeZone: string) => void
   'aria-invalid'?: true
   'aria-describedby'?: string
 }
 
-export function TimeZoneField({ id, labelId, value, instanceTimeZone, storedTimeZone, wallClock, onChange, ...described }: Props) {
+export function TimeZoneField({ id, labelId, value, instanceTimeZone, usedTimeZones, wallClock, onChange, ...described }: Props) {
   const translate = useTranslate()
   const [open, setOpen] = useState(false)
   const offset = offsetTextAt(value, wallClock)
@@ -46,7 +46,7 @@ export function TimeZoneField({ id, labelId, value, instanceTimeZone, storedTime
         <TimeZoneList
           value={value}
           instanceTimeZone={instanceTimeZone}
-          storedTimeZone={storedTimeZone}
+          usedTimeZones={usedTimeZones}
           wallClock={wallClock}
           onChoose={(timeZone) => {
             setOpen(false)
