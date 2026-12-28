@@ -558,7 +558,7 @@ A page or a mail about one gathering SHALL show, in this order, the place of the
 - **THEN** the form shows no italic line of the place, and the day strip with three cells stands below the fields of the first and the last day
 
 ### Requirement: Project line on pages about a gathering
-A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip and muted in small text, the line "Part of {names}", in German "Teil von {names}". `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places. A gathering without a project SHALL show no line.
+A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip, or below the line of the times of a gathering with times, and muted in small text, the line "Part of {names}", in German "Teil von {names}". `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places. A gathering without a project SHALL show no line.
 
 #### Scenario: Response page of a gathering in a project
 - **WHEN** a member whose language is English opens the personal link of an open gathering with a description that lies in the project "Weihnachtsoratorium 2027"
@@ -588,6 +588,10 @@ A gathering that lies in one or more projects SHALL show on a page or in a mail 
 #### Scenario: Renamed project on the next load
 - **WHEN** an organizer renames the project "Passion 2028" to "Passion 2029" and then opens the overview of a gathering in it, and a member opens the personal link of that gathering
 - **THEN** both pages read "Part of Passion 2029", in German "Teil von Passion 2029"
+
+#### Scenario: Gathering with times in a project
+- **WHEN** a member opens the personal link of a gathering with times that lies in the project "Passion 2028"
+- **THEN** the line of the times stands directly below the day strip and "Part of Passion 2028", in German "Teil von Passion 2028", directly below that line
 
 ### Requirement: Project line in a mail about a gathering
 A mail SHALL show the line below the full date of its head, with the names as they were when Adunata stored the mail.
@@ -1337,7 +1341,7 @@ Above the main heading every page of the organizer area SHALL reserve a row of a
 - **AND** it starts 16 px below the edge of the window at 1280 px and at the lower edge of the header at 390 px, each within 1 px, and the main heading starts at its lower edge
 
 ### Requirement: Room of the scroll bar
-The page SHALL always keep the room of the scroll bar free, on a short page and while a dialog is open too. An open dialog SHALL dim that room like the page.
+The page SHALL always keep the room of the scroll bar free, on a short page and while a dialog is open too. An open dialog SHALL dim that room like the page. Where the dialog "Menu", in German "Menü", is as wide as the window, the room SHALL have the surface colour of the dialog instead.
 
 #### Scenario: Short and long page
 - **WHEN** an organizer moves from a page shorter than the window to a page taller than it, in a browser whose scroll bar takes room
@@ -1352,6 +1356,10 @@ The page SHALL always keep the room of the scroll bar free, on a short page and 
 - **WHEN** an organizer opens and closes the dialog "Menu", in German "Menü", at 768 px on a page taller than the window, in the same browser
 - **THEN** the main heading stays at the same place the whole time
 - **AND** while the dialog is open, the room of the scroll bar has the colour of the dimmed page beside it
+
+#### Scenario: Open menu as wide as the window
+- **WHEN** an organizer opens the dialog "Menu" at 390 by 844 px on a page taller than the window, in the same browser
+- **THEN** the room of the scroll bar has the surface colour of the dialog
 
 ### Requirement: Action bar and focus
 A bar that sticks to the bottom of the window SHALL never cover the field that has the focus. In a window lower than 30rem, measured with the text size of the page, the bar SHALL not stick and SHALL stand at the end of its form.
@@ -1409,7 +1417,7 @@ The organizer area SHALL have a wide form with a sidebar and a narrow form with 
 - **THEN** the page shows the sidebar and no button "Menu", in German "Menü", at 992 px, and the button and no sidebar at 991 px
 
 ### Requirement: Width that decides the form
-The width of the room that the organizer area stands in SHALL decide its form, never the width of the window. It SHALL be measured in rem, without the scroll bar and with the text size of the page. The area fills the window, so where a requirement of the organizer area names a width of the window, it SHALL mean the width of that room.
+The width of the room that the organizer area stands in SHALL decide its form, never the width of the window. It SHALL be measured in rem, without the scroll bar, without the safe area on the left and right and with the text size of the page. The area fills the rest of the window, so where a requirement of the organizer area names a width of the window, it SHALL mean the width of that room.
 
 #### Scenario: Enlarged text
 - **WHEN** an organizer views the list of members at 1280 px and the text grows to 200 %
@@ -1449,7 +1457,7 @@ A line of 1 px in the separator colour SHALL close the sidebar on the right, and
 - **THEN** it has an edge of 1 px on the right at both widths and one on the left only at 1920 px
 
 ### Requirement: Look of a destination
-A destination SHALL be a link over the whole width of the sidebar or of the dialog, at least 2.75rem high, with its text at the left. A line of 1 px in the separator colour SHALL separate two destinations. A destination that is not the current one SHALL have the weight 500, the text colour and an underline of 1 px in the colour of the edge of a control.
+A destination SHALL be a link over the whole width of the sidebar or of the dialog without the safe area on the left, at least 2.75rem high, with its text at the left. A line of 1 px in the separator colour SHALL separate two destinations. A destination that is not the current one SHALL have the weight 500, the text colour and an underline of 1 px in the colour of the edge of a control.
 
 #### Scenario: Other destinations
 - **WHEN** an organizer is on the list of members
@@ -1467,7 +1475,7 @@ The current destination SHALL have a bar of 3 px in the primary colour over its 
 - **THEN** the current destination still shows its bar, its weight and its thicker underline
 
 ### Requirement: Destination under the pointer and with the focus
-Under the pointer the underline of a destination that is not the current one SHALL take the text colour, and its surface SHALL stay as it is. A destination runs from edge to edge of the sidebar or of the dialog, so its outline of the focus SHALL lie inside it, in place of the gap outside the control that "Focus indicator" asks for. Between the outline and the bar of the current destination SHALL be 2 px.
+Under the pointer the underline of a destination that is not the current one SHALL take the text colour, and its surface SHALL stay as it is. A destination runs from edge to edge of the sidebar or of the dialog without the safe area on the left, so its outline of the focus SHALL lie inside it, in place of the gap outside the control that "Focus indicator" asks for. Between the outline and the bar of the current destination SHALL be 2 px.
 
 #### Scenario: Pointer over another destination
 - **WHEN** the pointer rests on "Settings", in German "Einstellungen", on the list of members
@@ -1485,30 +1493,53 @@ In the narrow form the header SHALL show the button "Menu", in German "Menü", w
 - **THEN** the header showed "Menu" and the name of the ensemble before and is out of view afterwards
 
 ### Requirement: Dialog "Menu"
-The button "Menu", in German "Menü", SHALL open a dialog of the same name at the left edge of the window. The dialog SHALL be 18rem wide, at most as wide as the window, and as high as the window, and SHALL scroll in itself when its content is higher. From top to bottom it SHALL hold the button "Close", in German "Schließen", with an icon and its text, the destinations and, at its lower end, the account menu.
+The button "Menu", in German "Menü", SHALL open a dialog of the same name at the left edge of the window. Its content SHALL be as high as the window and SHALL scroll in itself when it is higher. From top to bottom it SHALL hold the button "Close", in German "Schließen", with an icon and its text, the destinations and, at its lower end, the account menu.
 
 #### Scenario: Open on a phone
-- **WHEN** an organizer presses "Menu" at 390 px and at 768 px
-- **THEN** a dialog with the accessible name "Menu" of 288 px stands at the left edge with "Close", the three destinations and the account menu, and black at 50 % covers the page beside it
+- **WHEN** an organizer presses "Menu" at 390 by 844 px
+- **THEN** a dialog with the accessible name "Menu" as wide as the window stands at the left edge with "Close", the three destinations and the account menu
 
-#### Scenario: Enlarged text on a small phone
-- **WHEN** an organizer opens the dialog at 320 px with the text at 200 %
-- **THEN** the dialog is no wider than the window, scrolls only vertically and every entry can be reached
+#### Scenario: Open in a wider window
+- **WHEN** an organizer presses "Menu" at 768 by 844 px and at 844 by 390 px
+- **THEN** a dialog with the accessible name "Menu" of 288 px stands at the left edge with the same content, and black at 50 % covers the page beside it
 
 #### Scenario: Content Security Policy
 - **WHEN** an organizer opens the dialog, opens and closes the account menu in it and closes the dialog, on a page served with the policy of Adunata
 - **THEN** the page fires no `securitypolicyviolation` event
 
+### Requirement: Width of the dialog "Menu"
+In a window that is at least as high as wide and narrower than 30rem, and in every window narrower than 19rem, the dialog "Menu", in German "Menü", SHALL be as wide as the window. In every other window it SHALL be 18rem wide plus the safe area on the left, at most as wide as the window.
+
+#### Scenario: Limit of the full width
+- **WHEN** an organizer opens the dialog at 479 by 844 px, at 480 by 844 px, at 470 by 400 px and at 300 by 250 px
+- **THEN** it is as wide as the window at 479 px and at 300 px and 288 px wide in the other two windows
+
+#### Scenario: Enlarged text on a small phone
+- **WHEN** an organizer opens the dialog at 320 px with the text at 200 %
+- **THEN** the dialog is no wider than the window, scrolls only vertically and every entry can be reached
+
 ### Requirement: Look and motion of the dialog "Menu"
-The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdrop of "Backdrop of a dialog" and an edge of 1 px in the colour of the edge of a control on its right side only, because its other sides lie at the edge of the window. It SHALL slide in and out, and appear and go at once while the operating system asks for reduced motion. A navigation to or from an address that no page has MAY remove it without sliding out.
+The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdrop of "Backdrop of a dialog" and an edge of 1 px in the colour of the edge of a control on its right side only. Where it is as wide as the window, it SHALL have no edge. It SHALL slide in and out, and appear and go at once while the operating system asks for reduced motion. A navigation to or from an address that no page has MAY remove it without sliding out.
 
 #### Scenario: Edge and backdrop
-- **WHEN** an organizer opens the dialog at 390 px in the light and in the dark colour scheme
+- **WHEN** an organizer opens the dialog at 768 px in the light and in the dark colour scheme
 - **THEN** black at 50 % covers the page behind it, its right edge is 1 px wide in the colour of the edge of a field and its other sides have none
+
+#### Scenario: No edge at full width
+- **WHEN** an organizer opens the dialog at 390 by 844 px in the light and in the dark colour scheme
+- **THEN** none of its sides has an edge
+
+#### Scenario: Full width in a low window
+- **WHEN** the dialog is open at 320 by 256 px and fills the window because the text grows to 200 %, or because the browser reports a safe area of 59 px on the left
+- **THEN** none of its sides has an edge and the background of `html` and of `body` has the surface colour of the dialog
+
+#### Scenario: Slide
+- **WHEN** motion is on and an organizer opens and closes the dialog
+- **THEN** it slides in from the left edge in 240 ms and out to it in 180 ms through the CSS property `translate`, and its animation sets no `transform`
 
 #### Scenario: Reduced motion
 - **WHEN** the operating system asks for reduced motion and an organizer opens and closes the dialog
-- **THEN** no animation runs
+- **THEN** no animation and no transition runs, and dialog, backdrop and the colour around the page change at once
 
 #### Scenario: Choice on an unknown address
 - **WHEN** motion is on and an organizer chooses "Members", in German "Mitglieder", in the dialog on `/no/such/page` at 390 px
@@ -1712,7 +1743,7 @@ Each page below the first level SHALL show the steps that the scenarios of this 
 - **THEN** the breadcrumbs show "Gatherings › {gathering}" and the line "Part of Passion 2028" stays below the day strip
 
 ### Requirement: Steps stay with the page
-A step of a flow inside a page and the page a person came from SHALL not change the breadcrumbs. Links of a page, such as "Cancel", in German "Abbrechen", and the link to the gathering on the page of one invitation, SHALL keep their targets.
+A step of a flow inside a page and the page a person came from SHALL not change the breadcrumbs. Links of a page, such as "Cancel", in German "Abbrechen", SHALL keep their targets.
 
 #### Scenario: Check of an invitation
 - **WHEN** an organizer continues from the choice of members to the step "Check" on `/gatherings/<id>/invite` and on `/projects/<id>/invite`
@@ -1918,7 +1949,7 @@ The focus SHALL run through the whole left group first and then through the righ
 
 #### Scenario: Tab through the page of an invitation
 - **WHEN** an organizer presses Tab repeatedly from the main heading of the page of one invitation at 1280 px
-- **THEN** the focus passes the link to the gathering, every control of the response and only then the buttons of "Personal link"
+- **THEN** the focus passes every control of the response before the buttons of "Personal link"
 
 #### Scenario: Tab through the page of a project
 - **WHEN** an organizer presses Tab repeatedly from the main heading of the page of a project at 1920 px
@@ -2043,3 +2074,289 @@ Client and server SHALL count the length of a text in characters, which are the 
 #### Scenario: White space at the ends
 - **WHEN** an organizer saves a project whose name has 100 characters between two spaces
 - **THEN** the form sends the name without the spaces and the server stores it
+
+### Requirement: Whole product name in the header
+On a page without navigation the header SHALL show the name of the product on one line and SHALL not break it inside the word. Without the link "To the gatherings", in German "Zu den Treffen", the language select SHALL stand beside the name on the same row from a width of 320 px on, with the text at 100 % and in the typeface of the client. Where the word needs more room than the row has beside the select, the select SHALL move to the next row.
+
+#### Scenario: Product name on a narrow screen
+- **WHEN** the operator set no name and a person without a session opens the sign-in page in English or in German at 320 px and at 360 px
+- **THEN** the header shows "Adunata" on one line, the language select stands beside it on the same row and the page scrolls only vertically
+
+#### Scenario: Product name with the link to the gatherings
+- **WHEN** the operator set no name and a signed-in organizer opens a personal link in German on a phone at 412 px
+- **THEN** the header shows "Adunata" on one line and the page scrolls only vertically
+
+#### Scenario: Product name in wider letters
+- **WHEN** the operator set no name, the typeface of the client does not load, the browser shows a wider one and a person without a session opens the sign-in page at 320 px
+- **THEN** the header shows "Adunata" on one line, the whole language select stays in the window and the page scrolls only vertically
+
+### Requirement: Safe area of the screen
+Every page SHALL fill the whole screen of a phone, also beside the Dynamic Island and the rounded corners. Its content SHALL keep clear of the safe area on the left and right, which is the room at the edges that the browser reports as covered. The page colour SHALL cover at least the whole window. Where a requirement names an edge of the page or of the window for content, it SHALL mean the edge of the safe area.
+
+#### Scenario: Phone held sideways
+- **WHEN** someone opens the sign-in page, and an organizer the list of members, at 844 by 390 px in a browser that reports a safe area of 59 px on the left and right
+- **THEN** all content lies between 59 px and 785 px, the page colour reaches from 0 px to 844 px and the page scrolls only vertically
+
+#### Scenario: Dialog opens beside a safe area
+- **WHEN** an organizer opens and closes the question "Delete Anna Bergmann?" and the dialog "Menu", in German "Menü", in the same window
+- **THEN** the main heading stays at the same place the whole time
+
+#### Scenario: No safe area
+- **WHEN** someone opens a page in a browser that reports no safe area
+- **THEN** the content starts and ends where the other requirements place it
+
+### Requirement: Elements at an edge of the window
+The sidebar, the skip link, a bar that sticks to the bottom of the window and every dialog SHALL keep their content clear of the safe area at each side of the window where they stand. In a window or a card too small for the bar to stick, the bar SHALL gain no room from it. The links at the end of a page SHALL end above the safe area at the bottom once the page is scrolled to its end.
+
+#### Scenario: Sidebar and skip link
+- **WHEN** an organizer opens the list of members at 1180 by 820 px in a browser that reports a safe area of 20 px at the bottom and of 59 px on the left and right, and the skip link gets the focus
+- **THEN** the sidebar starts at 59 px, its account menu ends at least 20 px above the bottom of the window, and the skip link starts at 75 px and lies inside the safe area
+
+#### Scenario: Bar of a form
+- **WHEN** an organizer opens the form of a section with 40 members at 390 by 844 px in a browser that reports a safe area of 34 px at the bottom
+- **THEN** the bar reaches the bottom of the window, its buttons end at least 34 px above it, and each field that gets the focus with Tab stands fully above the bar
+
+#### Scenario: Bar in a low window
+- **WHEN** an organizer opens the same form at 844 by 390 px with a safe area of 21 px at the bottom
+- **THEN** the bar stands at the end of the form and has 0.75rem below its buttons
+
+#### Scenario: End of a page
+- **WHEN** someone scrolls a page with links to the privacy notice and the imprint to its end at 390 by 844 px in a browser that reports a safe area of 34 px at the bottom
+- **THEN** both links end at least 34 px above the bottom of the window
+
+#### Scenario: High dialog
+- **WHEN** an organizer opens a question whose text is higher than the window at 844 by 390 px with a safe area of 21 px at the bottom
+- **THEN** the dialog ends at least 21 px above the bottom of the window and scrolls in itself
+
+### Requirement: Surface of the dialog "Menu" under the bars
+The surface of the dialog "Menu", in German "Menü", SHALL reach the left edge of the screen and 8rem beyond the window at the top and at the bottom, so that it continues under the bars of the browser. Its content SHALL stay inside the window and clear of the safe area on the left and at the bottom, and the lines between the entries SHALL start at the safe area. The backdrop SHALL be as high as the page and reach both edges of the screen.
+
+#### Scenario: Extent of the surface
+- **WHEN** an organizer opens the dialog at 390 by 844 px and at 768 by 844 px
+- **THEN** its surface reaches from 128 px above the window to 128 px below it, "Close" and the account menu lie inside the window, and the backdrop covers the page from its top to its end
+
+#### Scenario: Phone held sideways
+- **WHEN** an organizer opens the dialog at 844 by 390 px in a browser that reports a safe area of 59 px on the left and right and 21 px at the bottom
+- **THEN** the surface reaches from 0 px to 347 px, the entries and the lines between them start at 59 px, the backdrop reaches from 0 px to 844 px, and the account menu can be scrolled to at least 21 px above the bottom of the window
+
+### Requirement: Place of the page behind the dialog "Menu"
+Opening and closing the dialog "Menu", in German "Menü", SHALL keep the scroll position of the page unless a navigation closes it. On a page that is not scrolled, "Close" SHALL stand where "Menu" stood. When the size of the window changes while the dialog is open, the dialog SHALL stay in the window.
+
+#### Scenario: Button in the same place
+- **WHEN** an organizer opens the dialog on a page that is not scrolled at 390 by 844 px, and at 844 by 390 px with a safe area of 59 px on the left
+- **THEN** the left and the top edge of "Close" are within 1 px of those that "Menu" had
+
+#### Scenario: Scrolled page
+- **WHEN** the list of members is scrolled by a part of the header, and once to its end, and the dialog opens and closes with Escape
+- **THEN** the scroll position is the same before, during and after, and "Close" stands inside the window while the dialog is open
+
+#### Scenario: Phone turned with the dialog open
+- **WHEN** the dialog is open on a scrolled page at 390 by 844 px and the window changes to 844 by 390 px and back
+- **THEN** each time "Close" stands 12 px below the top of the window, the dialog has the width for that window and the focus stays in it
+
+### Requirement: Colour around the page while a dialog opens and closes
+The colour around the page, which shows under the bars of the browser and in the room of the scroll bar, SHALL change in the time and with the easing of the backdrop of the dialog, on opening and on closing. It SHALL change to the dimmed page colour, or to the surface colour of the dialog "Menu", in German "Menü", where that is as wide as the window. It SHALL not fade when a page loads.
+
+#### Scenario: In step with the backdrop
+- **WHEN** motion is on and an organizer opens and closes the dialog "Menu" at 768 px and the question "Delete Anna Bergmann?"
+- **THEN** halfway through opening and through closing, the share of the way that the background of `html` and of `body` has gone to the dimmed colour differs from the opacity of the backdrop by at most 5 percentage points
+- **AND** the change takes 240 ms on opening and 180 ms on closing for "Menu" and 100 ms each way for the question
+
+#### Scenario: Dialog as wide as the window
+- **WHEN** an organizer opens the dialog "Menu" at 390 by 844 px in the light and in the dark colour scheme
+- **THEN** the background of `html` and of `body` ends in the surface colour of the dialog, and in the page colour once the dialog is gone
+
+#### Scenario: Page load
+- **WHEN** motion is on and a page loads
+- **THEN** no transition runs on `html` or `body`, and both have the page colour from the first paint
+
+### Requirement: Time of day in a text
+A time of day SHALL read as hours and minutes on a clock of 24 hours, such as 18:00, in every language and without a word for "o'clock". A page and a mail SHALL show the time as it holds in its own time zone and SHALL never convert it to the time zone of the reader.
+
+#### Scenario: Reader in another time zone
+- **WHEN** a member whose browser uses the time zone America/New_York opens a gathering that starts at 18:00 in Europe/Berlin
+- **THEN** the page names 18:00
+
+#### Scenario: English
+- **WHEN** a member reads the start of that gathering in English
+- **THEN** the page names 18:00 and not "6:00 PM"
+
+### Requirement: Compact form of start and end
+Where the days of a gathering stand visibly beside it, a start and an end with times SHALL read in the compact form: weekday and time of each end, joined by "to", in German "bis". A gathering of one day SHALL name only the two times. A gathering of 8 days or more SHALL also name day and month of each end, because its weekdays repeat.
+
+#### Scenario: Three days
+- **WHEN** a gathering starts on Friday 12 March 2027 at 18:00 and ends on Sunday 14 March 2027 at 15:00
+- **THEN** the compact form reads "Fri 18:00 to Sun 15:00", in German "Fr., 18:00 bis So., 15:00"
+
+#### Scenario: One day
+- **WHEN** a gathering starts and ends on 19 June 2027, at 10:00 and at 17:00
+- **THEN** the compact form reads "10:00 to 17:00", in German "10:00 bis 17:00"
+
+#### Scenario: Seven days
+- **WHEN** a gathering starts on Monday 5 July 2027 at 18:00 and ends on Sunday 11 July 2027 at 14:00
+- **THEN** the compact form reads "Mon 18:00 to Sun 14:00", in German "Mo., 18:00 bis So., 14:00"
+
+#### Scenario: Fourteen days
+- **WHEN** a gathering starts on Monday 5 July 2027 at 18:00 and ends on Sunday 18 July 2027 at 14:00
+- **THEN** the compact form reads "Mon, July 5, 18:00 to Sun, July 18, 14:00", in German "Mo., 5. Juli, 18:00 bis So., 18. Juli, 14:00"
+
+### Requirement: Short form of start and end
+In a line, a sentence or a subject that names a gathering without its days beside it, a start and an end with times SHALL read in the short form: short weekday, day, month and time of each end, with the year once at the last day. A gathering of one day SHALL name the day once and both times. A gathering across two years SHALL name the year at each end.
+
+#### Scenario: Several days in one year
+- **WHEN** a gathering starts on 12 March 2027 at 18:00 and ends on 14 March 2027 at 15:00
+- **THEN** the short form reads "Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00", in German "Fr., 12. März, 18:00 – So., 14. März 2027, 15:00"
+
+#### Scenario: One day
+- **WHEN** a gathering starts and ends on 19 June 2027, at 10:00 and at 17:00
+- **THEN** the short form reads "Sat, June 19, 2027, 10:00–17:00", in German "Sa., 19. Juni 2027, 10:00–17:00"
+
+#### Scenario: One day in two time zones
+- **WHEN** a gathering on 19 June 2027 starts at 10:00 in Europe/Berlin and ends at 17:00 in Europe/Helsinki
+- **THEN** the short form joins the times with "to", in German "bis", and reads "Sat, June 19, 2027, 10:00 (Berlin time) to 17:00 (Helsinki time)", in German "Sa., 19. Juni 2027, 10:00 (Ortszeit Berlin) bis 17:00 (Ortszeit Helsinki)"
+
+#### Scenario: Two years
+- **WHEN** a gathering starts on 30 December 2027 at 18:00 and ends on 2 January 2028 at 12:00
+- **THEN** the short form reads "Thu, December 30, 2027, 18:00 – Sun, January 2, 2028, 12:00", in German "Do., 30. Dezember 2027, 18:00 – So., 2. Januar 2028, 12:00"
+
+### Requirement: Full form of start and end
+Below the day strip of a mail and in an entry of a mail that names a gathering with its full date, a start and an end with times SHALL read in the full form: full weekday, day, month and time of each end, joined by "to", in German "bis", with the year as in the short form.
+
+#### Scenario: Several days in one year
+- **WHEN** a gathering starts on 12 March 2027 at 18:00 and ends on 14 March 2027 at 15:00
+- **THEN** the full form reads "Friday, March 12, 18:00 to Sunday, March 14, 2027, 15:00", in German "Freitag, 12. März, 18:00 bis Sonntag, 14. März 2027, 15:00"
+
+#### Scenario: One day
+- **WHEN** a gathering starts and ends on 19 June 2027, at 10:00 and at 17:00
+- **THEN** the full form reads "Saturday, June 19, 2027, 10:00 to 17:00", in German "Samstag, 19. Juni 2027, 10:00 bis 17:00"
+
+### Requirement: Gathering without times in a text
+A gathering without times SHALL read at every place as it does without this requirement. No form SHALL add a time, a word or a mark to it.
+
+#### Scenario: Whole days
+- **WHEN** a gathering from 12 to 14 March 2027 has no times
+- **THEN** the list of gatherings, the overview, the response page and the mails name its days and no time
+
+### Requirement: Time zone named in a text
+A text SHALL name no time zone while both times lie in the time zone of the instance. It SHALL name the zone once after both times while both lie in one other zone. It SHALL name the zone of each time directly after that time while start and end lie in two different zones, also when one of them is the zone of the instance. Two zones SHALL count as different when their names differ.
+
+#### Scenario: Zone of the instance
+- **WHEN** the instance has the time zone Europe/Berlin and both times of a gathering lie in Europe/Berlin
+- **THEN** the compact form reads "Fri 18:00 to Sun 15:00" and names no zone
+
+#### Scenario: One other zone for both
+- **WHEN** both times lie in Europe/Helsinki
+- **THEN** the compact form reads "Fri 18:00 to Sun 15:00 (both Helsinki time)", in German "Fr., 18:00 bis So., 15:00 (beides Ortszeit Helsinki)"
+
+#### Scenario: Two different zones
+- **WHEN** the start lies in Europe/Berlin and the end in Europe/Helsinki
+- **THEN** the compact form reads "Fri 18:00 (Berlin time) to Sun 15:00 (Helsinki time)", in German "Fr., 18:00 (Ortszeit Berlin) bis So., 15:00 (Ortszeit Helsinki)"
+
+#### Scenario: Other name with the same clock
+- **WHEN** the instance has the time zone Europe/Berlin and both times lie in Europe/Vienna
+- **THEN** the text names "(both Vienna time)", in German "(beides Ortszeit Wien)"
+
+### Requirement: City of a time zone
+A text of a page or of a mail SHALL name a time zone by its city and never by an abbreviation or an offset. Only the field and the list of time zones show an offset beside the city. The city SHALL be the last part of the name of the zone with each underscore as a space. The German catalog SHALL hold the German name of a city whose German name differs, both catalogs SHALL hold a name for a zone whose last part misleads, and every other city SHALL keep the name of the zone.
+
+#### Scenario: Name with an underscore
+- **WHEN** a text names the zone America/New_York
+- **THEN** it reads "New York time", in German "Ortszeit New York"
+
+#### Scenario: Name with three parts
+- **WHEN** a text names the zone America/North_Dakota/Center
+- **THEN** it reads "Center, North Dakota time", in German "Ortszeit Center, North Dakota", from the catalogs
+
+#### Scenario: City with a German name
+- **WHEN** a German text names the zone Europe/Prague
+- **THEN** it reads "Prague time", in German "Ortszeit Prag"
+
+#### Scenario: City without a German name
+- **WHEN** a German text names the zone Europe/Helsinki
+- **THEN** it reads "Helsinki time", in German "Ortszeit Helsinki"
+
+### Requirement: Same text of the times on a page and in a mail
+A page and a mail SHALL write the same form of the same gathering with the same characters. No line break SHALL fall between a short weekday and the time that follows it, between a day and its month or directly before a time. Where a line is narrower than such a unit, the text SHALL break and SHALL NOT be cut or widen the page.
+
+#### Scenario: Page and mail
+- **WHEN** a member reads the short form of a gathering in the subject of the invitation mail and in a line of a page, both in German
+- **THEN** both read "Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00", in German "Fr., 12. März, 18:00 – So., 14. März 2027, 15:00"
+
+#### Scenario: Narrow window
+- **WHEN** the compact form breaks into two lines at 390 px
+- **THEN** "Fri 18:00" stays on one line
+
+#### Scenario: Long form in a narrow window
+- **WHEN** the compact form of a gathering of 14 days breaks at 390 px
+- **THEN** "July 18", in German "18. Juli", stays on one line and no line starts with a time
+
+### Requirement: Field for a time zone
+A field for a time zone SHALL be a button that opens a list with a search field, on every device, also where the primary pointer is coarse. The button SHALL show city and offset of the chosen zone, such as "Helsinki (UTC+2)". Its accessible name SHALL be its label and that text. The field SHALL always hold a zone and offer no way to clear it.
+
+#### Scenario: Closed field
+- **WHEN** an organizer has chosen Europe/Helsinki for a time on 12 March 2027
+- **THEN** the button reads "Helsinki (UTC+2)" and a screen reader reads "Time zone of the end Helsinki (UTC+2)", in German "Zeitzone des Endes Helsinki (UTC+2)"
+
+#### Scenario: Phone
+- **WHEN** an organizer opens the field on a phone
+- **THEN** the list of Adunata with its search field opens and not a native select
+
+### Requirement: Offset in the field for a time zone
+The field SHALL show the offset at the time of its field, at noon of its day while the time is empty and of today without a day. For a zone that the browser does not know it SHALL show the city without an offset.
+
+#### Scenario: Offset in summer
+- **WHEN** the day of that time changes to 5 July 2027
+- **THEN** the button reads "Helsinki (UTC+3)"
+
+#### Scenario: Zone that the browser does not know
+- **WHEN** the field holds a zone that the browser does not know
+- **THEN** the button and the entry of the list show its city and no offset, and the form still works
+
+### Requirement: List of time zones
+The list SHALL open with the focus in the search field "Search time zone", in German "Zeitzone suchen", and scrolled to the chosen zone. It SHALL name the time zone of the instance first with the note "Time zone of the instance", in German "Zeitzone der Instanz", and then every other zone by city. An entry SHALL show the city and below it, muted, the name of the zone and its offset. The list SHALL always hold the zone of the instance and the zones of both fields.
+
+#### Scenario: Entry
+- **WHEN** an organizer opens the list
+- **THEN** the entry of Helsinki shows "Helsinki" and below it "Europe/Helsinki, UTC+2"
+
+#### Scenario: Zone that the browser does not list
+- **WHEN** the instance has the time zone UTC and the browser does not list UTC among its zones
+- **THEN** the list starts with UTC and the note "Time zone of the instance"
+
+#### Scenario: Keyboard
+- **WHEN** an organizer moves with the arrow keys to an entry and presses Enter
+- **THEN** the list closes, the field shows that zone and has the focus
+- **AND** Escape instead closes the list without a change
+
+### Requirement: Names left out of the list of time zones
+Of the zones that the browser names, the list SHALL offer only those in the form `Area/City`. The zone of the instance and the chosen and stored zones of both fields SHALL stay in the list. The list SHALL leave out another zone of the browser with the same city as one of them, because browsers keep old names such as `Asia/Calcutta`.
+
+#### Scenario: Name with a reversed sign
+- **WHEN** the browser names `Etc/GMT+2`, which lies two hours behind UTC
+- **THEN** the list does not offer it
+
+#### Scenario: Old name of the same city
+- **WHEN** the instance has the time zone Asia/Kolkata and the browser names Asia/Calcutta
+- **THEN** the list names Kolkata once, as the time zone of the instance
+
+### Requirement: Search in the list of time zones
+The search SHALL find a zone by its city in the shown language, by the name of the zone and by its offset, and SHALL match only connected characters. Without a match the list SHALL read "No time zone matches “hel”. Try a larger city in the same country.", in German "Keine Zeitzone passt auf „hel“. Versuch es mit einer größeren Stadt im selben Land.", with the typed term.
+
+#### Scenario: Three ways to one zone
+- **WHEN** an organizer types "hel", "Europe/Hel" or "UTC+2"
+- **THEN** each list holds Helsinki
+
+#### Scenario: German name
+- **WHEN** an organizer types "Prag" in the German interface
+- **THEN** the list holds the zone Europe/Prague as "Prague", in German "Prag"
+
+#### Scenario: No match
+- **WHEN** an organizer types "xyz"
+- **THEN** the list shows the sentence with "xyz" and no entry
+
+### Requirement: Size of the list of time zones
+The list SHALL be as wide as its field and at least 18rem, and never wider than the window. An entry SHALL be at least 44 px high and SHALL break its text instead of cutting it.
+
+#### Scenario: Narrow window with enlarged text
+- **WHEN** an organizer opens the list at 390 px with text at 200 %
+- **THEN** the list fits into the window, every entry shows its whole text and the page does not scroll sideways

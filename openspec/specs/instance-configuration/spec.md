@@ -99,11 +99,15 @@ Adunata SHALL build every link it sends by mail from the configured public base 
 - **THEN** the link starts with the configured public base URL
 
 ### Requirement: Time zone of the instance
-The operator SHALL set the time zone of the instance as an IANA name. Adunata SHALL refuse to start without it or with a name it does not know.
+The operator SHALL set the time zone of the instance as an IANA name. Adunata SHALL refuse to start without it, with a name it does not know or with a name that the capability `gatherings` does not accept for a time of a gathering.
 
 #### Scenario: Unknown time zone
 - **WHEN** an operator starts Adunata with the time zone `Europe/Wernigerode`
 - **THEN** Adunata names the setting as invalid among all other problems and exits before it touches the database
+
+#### Scenario: Time zone without a city
+- **WHEN** an operator starts Adunata with the time zone `CET`
+- **THEN** Adunata names the setting as invalid and exits before it touches the database
 
 ### Requirement: Trusted proxies
 The operator SHALL be able to name the networks of reverse proxies that Adunata trusts. Adunata SHALL take the network address of a request from the header `X-Forwarded-For` only when the request comes from such a network. Without the setting Adunata SHALL trust only the loopback addresses.

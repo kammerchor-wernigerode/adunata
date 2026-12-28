@@ -37,7 +37,7 @@ The requirement names it, because the device gives the page no signal. An organi
 
 ## Architecture documentation
 
-No section of `docs/arc42/` changes. The user interface section of the [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) already says when a select is native, and that stays true. No decision needs a record, because that section holds the subject of selects and no existing record changes.
+No section of `docs/arc42/` changes. The user interface section of the [cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) already says when a select is native, and that stays true. No decision needs a record, because that section holds the subject of selects and no existing record changes.
 
 ## Risks / Trade-offs
 

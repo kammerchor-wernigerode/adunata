@@ -115,19 +115,22 @@ Adunata SHALL invite each member at most once per gathering. Adunata SHALL refus
 - **THEN** only the new member gets a tick and only the new member is invited
 
 ### Requirement: Invitation mail
-The invitation mail SHALL name the gathering, its places joined as "Joined places" of `gatherings` describes, and its span and SHALL contain the member's personal link. Its subject SHALL name the title and the span of the gathering, separated by a comma. It SHALL be written in the member's language. It SHALL link the privacy notice and the imprint when the operator configured them, inside the surface after the content.
+The invitation mail SHALL name the gathering, its places joined as "Joined places" of `gatherings` describes, and its span and SHALL contain the member's personal link. It SHALL be written in the member's language. It SHALL link the privacy notice and the imprint when the operator configured them, inside the surface after the content.
 
 #### Scenario: Mail content
 - **WHEN** Adunata sends an invitation to a member whose language is German
 - **THEN** the mail is in German and contains the title, the joined places, span and personal link of the gathering
 
-#### Scenario: Subject names title and span
-- **WHEN** Adunata sends an invitation for the gathering "Probenwochenende" from 12 to 14 March 2027 to a member whose language is German
-- **THEN** the subject of the mail is `Invitation: Probenwochenende, March 12–14, 2027`, in German `Einladung: Probenwochenende, 12.–14. März 2027`
-
 #### Scenario: Two places in the head
 - **WHEN** Adunata invites a member whose language is German to a gathering at "Köln" and "Düsseldorf" in March 2027
 - **THEN** both parts open with the place line "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027"
+
+### Requirement: Subject of the invitation mail
+The subject of the invitation mail SHALL name the title and the span of a gathering without times, or the times of a gathering with times as "Times in the invitation mail and the reminder mail" says, separated by a comma.
+
+#### Scenario: Subject names title and span
+- **WHEN** Adunata sends an invitation for the gathering "Probenwochenende" without times from 12 to 14 March 2027 to a member whose language is German
+- **THEN** the subject of the mail is `Invitation: Probenwochenende, March 12–14, 2027`, in German `Einladung: Probenwochenende, 12.–14. März 2027`
 
 ### Requirement: HTML part of the invitation mail
 The HTML part of the invitation mail SHALL show, in this order, the head, the greeting, the request to answer with the last day, the button with the personal link, the note that the link is personal, a separator, the description if any and the sentence about the calendar file. Once the gathering has begun, the sentence for a begun gathering of "Last day to answer in mails" SHALL replace the request and the button SHALL offer to view the gathering.
@@ -179,7 +182,7 @@ For a gathering in one or more projects the head SHALL end below the full date w
 - **THEN** the HTML part holds no "Part of", in German "Teil von", and the greeting follows the full date
 
 ### Requirement: Plain text part of the invitation mail
-The plain text part of the invitation mail SHALL carry the same content in the same order, opening with the place line, the title and the full date on their own lines and showing the full personal link where the HTML part shows the button. For a gathering in one or more projects the line "Part of {names}", in German "Teil von {names}", SHALL follow the full date on a line of its own, before the empty line and the greeting.
+The plain text part of the invitation mail SHALL carry the same content in the same order, opening with the place line, the title and the full date, with the times of a gathering that has them, on their own lines and showing the full personal link where the HTML part shows the button. For a gathering in one or more projects the line "Part of {names}", in German "Teil von {names}", SHALL follow the full date on a line of its own, before the empty line and the greeting.
 
 #### Scenario: Plain text part
 - **WHEN** Adunata queues the invitation mail of the scenario "Head and button of the HTML part"
@@ -320,7 +323,7 @@ For a gathering without a project the recipients SHALL include invitations of de
 - **THEN** Adunata queues a reminder for that member
 
 ### Requirement: Language and subject of the reminder mail
-The reminder mail SHALL be written in the member's language. Its subject SHALL start with `Reminder:`, in German `Erinnerung:`, and then name the title and the span of the gathering, separated by a comma, as the invitation does.
+The reminder mail SHALL be written in the member's language. Its subject SHALL start with `Reminder:`, in German `Erinnerung:`, and then name the title and the span of a gathering without times, or the times of a gathering with times, separated by a comma, as the invitation does.
 
 #### Scenario: Subject of a German reminder
 - **WHEN** Adunata reminds a member whose language is German for the gathering "Probenwochenende" from 12 to 14 March 2027
@@ -972,3 +975,26 @@ When the organizer chose to send new links, Adunata SHALL send for each personal
 #### Scenario: Revoked link
 - **WHEN** the link of an invitation was revoked before the change
 - **THEN** it stays revoked and no mail about that invitation goes out
+
+### Requirement: Times in the invitation mail and the reminder mail
+The invitation mail and the reminder mail of a gathering with times SHALL name the times in the subject in the short form of `user-interface` in place of the span of days. Below the day strip they SHALL name them in the full form, in the HTML part and in the text part. The day strip SHALL stay as it is. The mail of a gathering without times SHALL read as it does without this requirement.
+
+#### Scenario: Subject of the invitation
+- **WHEN** an organizer invites a member to "Spring rehearsal weekend" from 12 March 2027 at 18:00 to 14 March 2027 at 15:00
+- **THEN** the subject reads "Invitation: Spring rehearsal weekend, Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00", in German "Einladung: Probenwochenende Frühjahr, Fr., 12. März, 18:00 – So., 14. März 2027, 15:00"
+
+#### Scenario: Subject of the reminder
+- **WHEN** an organizer reminds a member of "Sectional rehearsal" on 19 June 2027 from 10:00 to 17:00
+- **THEN** the subject reads "Reminder: Sectional rehearsal, Sat, June 19, 2027, 10:00–17:00", in German "Erinnerung: Stimmprobe, Sa., 19. Juni 2027, 10:00–17:00"
+
+#### Scenario: Head of the mail
+- **WHEN** a member reads the invitation to that weekend in German
+- **THEN** the line below the day strip reads "Friday, March 12, 18:00 to Sunday, March 14, 2027, 15:00", in German "Freitag, 12. März, 18:00 bis Sonntag, 14. März 2027, 15:00", and the text part holds the same line
+
+#### Scenario: Time zone in the mail
+- **WHEN** both times of the gathering lie in Europe/Helsinki and the instance has the time zone Europe/Berlin
+- **THEN** subject and line end with "(both Helsinki time)", in German "(beides Ortszeit Helsinki)"
+
+#### Scenario: Gathering without times
+- **WHEN** an organizer invites a member to a gathering without times
+- **THEN** subject and head name the days as before

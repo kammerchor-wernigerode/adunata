@@ -50,7 +50,7 @@ The answer SHALL name the file as attachment `member-<id>.json`. The name SHALL 
 - **THEN** the browser saves the file as `member-12.json`
 
 ### Requirement: Values in the export
-A key whose value is not stored SHALL be present with `null`. An instant SHALL be written in UTC as in RFC 3339, such as `2027-02-20T08:30:00Z`. Arrival and departure SHALL be the wall-clock time of the instance, such as `2027-03-14T18:00`. A gathering SHALL be written as an object with `id`, `title`, `firstDay` and `lastDay`, and a project as an object with `id` and `name`.
+A key whose value is not stored SHALL be present with `null`. An instant SHALL be written in UTC as in RFC 3339, such as `2027-02-20T08:30:00Z`. Arrival and departure SHALL be the wall-clock time at the place of the gathering, without a time zone, such as `2027-03-14T18:00`. A gathering SHALL be written as an object with `id`, `title`, `firstDay` and `lastDay`, and a project as an object with `id` and `name`.
 
 #### Scenario: Missing value
 - **WHEN** an organizer exports a member without a section

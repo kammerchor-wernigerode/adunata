@@ -29,10 +29,10 @@ An invitation SHALL have one of the statuses pending, accepted, tentative or dec
 - **THEN** the database refuses it
 
 ### Requirement: Period of presence
-A member who accepts or accepts tentatively SHALL be able to state when they arrive and when they leave, in steps of 30 minutes within the span of the gathering. The departure SHALL lie after the arrival. Without a stated period Adunata SHALL treat the member as present for the whole gathering. Adunata SHALL show these times in the time zone of the instance, which the operator configures.
+A member who accepts or accepts tentatively SHALL be able to state when they arrive and when they leave, in steps of 30 minutes within the span of the gathering. The departure SHALL lie after the arrival. Without a stated period Adunata SHALL treat the member as present for the whole gathering. These times SHALL be wall-clock times at the place of the gathering without a time zone, and Adunata SHALL show them unchanged.
 
-#### Scenario: Times in the time zone of the instance
-- **WHEN** the instance runs in the time zone Europe/Berlin and a member arrives on 14 March 2027 at 18:00 local time
+#### Scenario: Times shown unchanged
+- **WHEN** the instance runs in the time zone Europe/Berlin and a member states 14 March 2027 at 18:00 as the arrival at a gathering in the time zone Europe/Helsinki
 - **THEN** the form and the overview show 18:00, whatever time zone the browser or the server uses
 
 #### Scenario: Time between the steps
@@ -295,14 +295,14 @@ The response page SHALL offer the button "Add to calendar", in German "In Kalend
 - **THEN** it answers 404 and the response holds no data of a gathering
 
 ### Requirement: Content of the calendar file
-The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART;VALUE=DATE`, `DTEND;VALUE=DATE`, `SUMMARY`, `LOCATION`, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`. `LOCATION` SHALL hold every place in order, joined by a comma and a space, and escaped like every text of the file.
+The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION`, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`. `LOCATION` SHALL hold every place in order, joined by a comma and a space, and escaped like every text of the file.
 
 #### Scenario: Gathering over three days
-- **WHEN** a member downloads the file of "Rehearsal weekend" at the places "Music academy" and "Town hall Springfield" from 12 to 14 March 2027 with the description "Please bring your scores." and "We start with dinner." on two lines
+- **WHEN** a member downloads the file of "Rehearsal weekend" without times at the places "Music academy" and "Town hall Springfield" from 12 to 14 March 2027 with the description "Please bring your scores." and "We start with dinner." on two lines
 - **THEN** the file holds `DTSTART;VALUE=DATE:20270312`, `DTEND;VALUE=DATE:20270315`, `SUMMARY:Rehearsal weekend`, `LOCATION:Music academy\, Town hall Springfield`, `DESCRIPTION:Please bring your scores.\nWe start with dinner.`, `STATUS:CONFIRMED` and `TRANSP:OPAQUE`, each line ends with CRLF and the file holds no `METHOD`, `URL` or `ATTENDEE`
 
 #### Scenario: Gathering of one day
-- **WHEN** a gathering lasts only 12 March 2027
+- **WHEN** a gathering without times lasts only 12 March 2027
 - **THEN** the file holds `DTSTART;VALUE=DATE:20270312` and `DTEND;VALUE=DATE:20270313`
 
 #### Scenario: Gathering without description
@@ -390,7 +390,7 @@ The status cell of a member who is not notified yet and has no answer SHALL hold
 - **THEN** the row in English reads `Becker,Anna,Alto,not notified yet,,,,,,,` and in German `Becker,Anna,Alto,noch nicht benachrichtigt,,,,,,,`
 
 ### Requirement: Times and counts in the CSV file
-Arrival and departure SHALL be wall-clock times of the instance in the form `YYYY-MM-DD HH:MM` in every language, and empty when the member stated none. Beds needed and beds offered SHALL be whole numbers, and empty when the response neither needs nor offers beds. Seats needed SHALL hold `1` for a member who looks for a ride and be empty otherwise.
+Arrival and departure SHALL be wall-clock times at the place of the gathering, without a time zone, in the form `YYYY-MM-DD HH:MM` in every language, and empty when the member stated none. Beds needed and beds offered SHALL be whole numbers, and empty when the response neither needs nor offers beds. Seats needed SHALL hold `1` for a member who looks for a ride and be empty otherwise.
 
 #### Scenario: Member offers beds
 - **WHEN** a member accepted and offers 3 beds
@@ -617,7 +617,7 @@ A response form without a stored status SHALL open with no status chosen and SHA
 - **THEN** the form shows only the comment and "Save response", in German "Antwort speichern"
 
 ### Requirement: Whole gathering or a period
-The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise".
+The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise". For a gathering with times the second line of "The whole time" SHALL read as "The whole time of a gathering with times" says.
 
 #### Scenario: Whole gathering
 - **WHEN** a member of a gathering from Friday to Sunday keeps "The whole time", in German "Die ganze Zeit", and saves
@@ -628,7 +628,7 @@ The form SHALL ask "When are you there?", in German "Wann bist du da?", with the
 - **THEN** the second line of "The whole time", in German "Die ganze Zeit", names "5 to July 18", in German "5. bis 18. Juli"
 
 ### Requirement: Fields of a period
-"Only part of the time", in German "Nur zeitweise", SHALL show the labelled pairs "Arrival", in German "Anreise", and "Departure", in German "Abreise", each a date picker for the day and a field for the time, and a presence bar as preview. A calendar SHALL enable only the days of the gathering, and a native day field SHALL carry them as its limits.
+"Only part of the time", in German "Nur zeitweise", SHALL show the labelled pairs "Arrival", in German "Anreise", and "Departure", in German "Abreise", each a date picker for the day and a field for the time, and a presence bar as preview. A calendar SHALL enable only the days of the gathering, and a native day field SHALL carry them as its limits. For a gathering with times the first values SHALL follow "Period starts with the times of the gathering".
 
 #### Scenario: Defaults of a period
 - **WHEN** a member of a gathering of 3 days chooses "Only part of the time", in German "Nur zeitweise", for the first time
@@ -643,7 +643,7 @@ The form SHALL ask "When are you there?", in German "Wann bist du da?", with the
 - **THEN** it reads the group "Departure", in German "Abreise", together with the field
 
 ### Requirement: Time fields of a one-day gathering
-A gathering of one day SHALL show only the two time fields, labelled "Arrival", in German "Ankunft", and "Departure", in German "Abfahrt".
+A gathering of one day SHALL show only the two time fields, labelled "Arrival", in German "Ankunft", and "Departure", in German "Abfahrt". For a gathering with times the first values SHALL follow "Period starts with the times of the gathering".
 
 #### Scenario: One day
 - **WHEN** a member of a gathering of one day chooses "Only part of the time", in German "Nur zeitweise"
@@ -819,10 +819,10 @@ The route `GET /api/invitation/calendar` SHALL expect the secret of the personal
 - **THEN** it answers 404
 
 ### Requirement: Dates in the calendar file
-`DTSTART` SHALL be the first day and `DTEND` the day after the last day.
+For a gathering without times `DTSTART` SHALL be the first day and `DTEND` the day after the last day, both with `VALUE=DATE`.
 
 #### Scenario: Start and end of the entry
-- **WHEN** a member downloads the calendar file of a gathering
+- **WHEN** a member downloads the calendar file of a gathering without times
 - **THEN** `DTSTART` is the first day and `DTEND` is the day after the last day
 
 ### Requirement: Status in the calendar file
@@ -837,11 +837,15 @@ The route `GET /api/invitation/calendar` SHALL expect the secret of the personal
 - **THEN** `STATUS` is `CONFIRMED`
 
 ### Requirement: Properties left out of the calendar file
-The calendar file SHALL hold no `METHOD`, `ORGANIZER`, `ATTENDEE`, `URL`, `VALARM` or `VTIMEZONE`, and nothing of the member.
+The calendar file SHALL hold no `METHOD`, `ORGANIZER`, `ATTENDEE`, `URL` or `VALARM`, and nothing of the member. The file of a gathering without times SHALL hold no `VTIMEZONE`.
 
 #### Scenario: No excluded property
 - **WHEN** a member downloads the calendar file of a gathering
-- **THEN** the file holds no `METHOD`, `ORGANIZER`, `ATTENDEE`, `URL`, `VALARM` or `VTIMEZONE` and nothing of the member
+- **THEN** the file holds no `METHOD`, `ORGANIZER`, `ATTENDEE`, `URL` or `VALARM` and nothing of the member
+
+#### Scenario: Whole days need no time zone
+- **WHEN** a member downloads the calendar file of a gathering without times
+- **THEN** the file holds no `VTIMEZONE`
 
 ### Requirement: Line ends of the calendar file
 Every line of the calendar file SHALL end with CRLF.
@@ -1016,7 +1020,7 @@ The overview SHALL sort its rows by name or by arrival, with a select "Sort by",
 - **THEN** the rows follow the arrival, members with the same arrival follow by name and the member without an arrival comes last
 
 ### Requirement: Grouping of the overview
-The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Section", in German "Register", and "Nothing", in German "Nichts", and offer "Section" only while a section exists. Until the organizer chooses a grouping, "Section" SHALL be chosen while a section exists and "Status" otherwise. A choice SHALL hold while the page is open, also when the overview is fetched again. Adunata SHALL not remember it.
+The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Section", in German "Register", and "Nothing", in German "Nichts", and offer "Section" only while a section exists. Until the organizer chooses, "Section" SHALL be chosen while a section exists and "Status" otherwise. A choice SHALL hold while the page is open, also after a fetch, and Adunata SHALL not remember it. Picking the option already shown SHALL count too, except in a native select, which does not report it.
 
 #### Scenario: Opened with sections
 - **WHEN** an organizer opens the overview of a gathering that invited 3 members of "Alto" while the ensemble has the section "Alto"
@@ -1032,6 +1036,18 @@ The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Secti
 
 #### Scenario: Choice outlasts a fetch
 - **WHEN** a section exists, the organizer chooses "Status" and the overview is fetched again, for example after a reminder
+- **THEN** "Group by" still shows "Status" and the rows are grouped by status
+
+#### Scenario: Status chosen while already shown
+- **WHEN** the ensemble has no section, an organizer with a mouse or a keyboard opens the list of "Group by" and picks "Status", which it already shows, and the overview is fetched again after someone added the first section
+- **THEN** "Group by" still shows "Status", offers "Section", in German "Register", and the rows are grouped by status
+
+#### Scenario: First section appears without a choice
+- **WHEN** the ensemble has no section, the organizer leaves "Group by" alone or closes its list with Escape, and the overview is fetched again after someone added the first section
+- **THEN** "Group by" shows "Section", in German "Register", and the rows are grouped by section
+
+#### Scenario: Status chosen in a native select
+- **WHEN** the ensemble has no section, an organizer on a device with a coarse primary pointer chooses "Nothing", in German "Nichts", and then "Status" in "Group by", and the overview is fetched again after someone added the first section
 - **THEN** "Group by" still shows "Status" and the rows are grouped by status
 
 #### Scenario: Choice ends with the visit
@@ -2072,7 +2088,7 @@ The form of a gathering of one day has no field for the day. It SHALL drop a sto
 - **THEN** the form sends no arrival and 13 March at 15:00 as the departure
 
 ### Requirement: Page of one invitation in two groups
-From a window of 74rem the page of one invitation SHALL show the response at the left and the sections "Personal link", in German "Persönlicher Link", and "This gathering", in German "Dieses Treffen", below each other at the right, as "Pages with two groups" of `user-interface` describes. It SHALL do so only while at least one of these two sections shows. The link to the gathering and the status SHALL stay above both groups.
+From a window of 74rem the page of one invitation SHALL show the response at the left and the sections "Personal link", in German "Persönlicher Link", and "This gathering", in German "Dieses Treffen", below each other at the right, as "Pages with two groups" of `user-interface` describes. It SHALL do so only while at least one of these two sections shows. The days of the gathering and the status SHALL stay above both groups.
 
 #### Scenario: Both sides of the threshold
 - **WHEN** an organizer opens the page of the invitation of a member of the line-up at an upcoming gathering of a project at 1184 px and at 1183 px, in a browser whose scroll bar takes no room
@@ -2089,7 +2105,7 @@ From a window of 74rem the page of one invitation SHALL show the response at the
 
 #### Scenario: Long title of the gathering
 - **WHEN** the title of the gathering has 100 characters without a space and an organizer opens the page of an invitation at 1280 px
-- **THEN** the link to the gathering wraps and is no wider than the reading width
+- **THEN** the days stand above both groups, the groups stand side by side and the page does not scroll sideways
 
 ### Requirement: Alert after a failed download of the overview
 When the download of the CSV file fails, the overview SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", as an `Alert` of the kind error directly below the link and its notice. The next press that downloads the file SHALL remove the alert.
@@ -2230,3 +2246,151 @@ A download of the CSV file that the overview fetches itself and that has not fin
 #### Scenario: Next press after the limit
 - **WHEN** a download has ended at the limit, the organizer presses "Download CSV" again and the server answers with the file
 - **THEN** a second request goes out, the browser saves the file and the alert is gone
+
+### Requirement: Days of the gathering on the page of one invitation
+The page of one invitation SHALL show the days of the gathering as muted text without a link directly below its main heading, in the format of the page "Line-up at this gathering". It SHALL show them for every gathering, also for a cancelled and an ended one. The status and the note on who changed the response SHALL follow below the days. The main area SHALL hold no link to the gathering.
+
+#### Scenario: Gathering of several days
+- **WHEN** an organizer opens the page of an invitation at a gathering from 2027-03-12 to 2027-03-14
+- **THEN** "Fri, March 12 – Sun, March 14, 2027", in German "Fr., 12. – So., 14. März 2027", stands between the main heading and the status
+- **AND** the main area holds no link with the title of the gathering, and the breadcrumbs still link to the gathering
+
+#### Scenario: Gathering of one day
+- **WHEN** an organizer opens the page of an invitation at a gathering whose first and last day are 2027-03-12
+- **THEN** the line below the main heading reads "Fri, March 12, 2027", in German "Fr., 12. März 2027"
+
+#### Scenario: Closed gathering
+- **WHEN** an organizer opens the page of an invitation at a cancelled gathering and at an ended one
+- **THEN** both pages show the days of the gathering below the main heading
+
+### Requirement: Time of the last change as an instant
+The overview of a gathering in the API SHALL give the time of the last change to a response as an RFC 3339 string in UTC with `Z`. The page of one invitation SHALL show that time in the time zone of the instance, whatever time zone the browser uses. Without a time zone it can use, the page SHALL leave out the line of the last change and show everything else.
+
+#### Scenario: Form in the API
+- **WHEN** a member changed a response on 16 December 2026 at 18:04:00 in an instance with the time zone Europe/Berlin and an organizer reads the overview of the gathering in the API
+- **THEN** the time of the last change of that response is `2026-12-16T17:04:00Z`
+
+#### Scenario: Browser in another time zone
+- **WHEN** the time of the last change is `2026-12-16T17:04:00Z`, the instance has the time zone Europe/Berlin and an organizer whose browser uses the time zone America/New_York opens the page of the invitation in English
+- **THEN** the page names "Dec 16, 2026, 18:04" as the time of the last change
+
+#### Scenario: Change during daylight saving time
+- **WHEN** the time of the last change is `2027-07-01T16:30:00Z` and the instance has the time zone Europe/Berlin
+- **THEN** the page of the invitation names 18:30 on 1 July 2027
+
+#### Scenario: Settings that do not load
+- **WHEN** an organizer opens the page of an invitation and the request for the settings fails
+- **THEN** the page shows the response and its form and no line of the last change
+
+#### Scenario: Response without a change
+- **WHEN** an organizer reads the overview of a gathering with a member who has not answered
+- **THEN** the time of the last change of that member is `null`
+
+### Requirement: Times in the calendar file
+For a gathering with times `DTSTART` SHALL be the start and `DTEND` the end, each as the time on the wall with the parameter `TZID` that names its time zone, and without `VALUE=DATE`.
+
+#### Scenario: Start and end in one time zone
+- **WHEN** a member downloads the file of a gathering from 12 March 2027 at 18:00 to 14 March 2027 at 15:00, both in Europe/Berlin
+- **THEN** the file holds `DTSTART;TZID=Europe/Berlin:20270312T180000` and `DTEND;TZID=Europe/Berlin:20270314T150000`
+
+#### Scenario: Start and end in two time zones
+- **WHEN** a gathering starts on 12 March 2027 at 08:00 in Europe/Berlin and ends on 14 March 2027 at 21:00 in Europe/Lisbon
+- **THEN** the file holds `DTSTART;TZID=Europe/Berlin:20270312T080000` and `DTEND;TZID=Europe/Lisbon:20270314T210000`
+
+#### Scenario: Time that the clock skips
+- **WHEN** a gathering starts on 28 March 2027 at 02:30 in Europe/Berlin
+- **THEN** the file holds `DTSTART;TZID=Europe/Berlin:20270328T023000`
+
+### Requirement: Time zones in the calendar file
+A file with times SHALL hold one `VTIMEZONE` before the first `VEVENT` for each distinct time zone that its entries name, with that name as `TZID`.
+
+#### Scenario: One zone in winter
+- **WHEN** a member downloads the file of a gathering from 12 March 2027 at 18:00 to 14 March 2027 at 15:00, both in Europe/Berlin
+- **THEN** the file holds one `VTIMEZONE` with `TZID:Europe/Berlin` and a `STANDARD` part with `DTSTART:20261025T030000`, `TZOFFSETFROM:+0200` and `TZOFFSETTO:+0100` before a `DAYLIGHT` part with `DTSTART:20270328T020000`, `TZOFFSETFROM:+0100` and `TZOFFSETTO:+0200`
+
+### Requirement: Parts of a time zone in the calendar file
+A `VTIMEZONE` SHALL hold one `STANDARD` or `DAYLIGHT` part for each rule of the zone that holds at a time of an entry and for the rule that follows it, if any, with `DTSTART` as the local time at which the rule began, `TZOFFSETFROM` and `TZOFFSETTO`, and no `RRULE`. A time that the clock skips SHALL count for the rule before the change and the rule after it. A zone that never changed its offset SHALL get one `STANDARD` part with `DTSTART:19700101T000000`.
+
+#### Scenario: Gathering across the change of the clocks
+- **WHEN** a gathering starts on 27 March 2027 at 18:00 and ends on 28 March 2027 at 15:00, both in Europe/Berlin
+- **THEN** the `VTIMEZONE` holds the `STANDARD` part that starts `20261025T030000`, the `DAYLIGHT` part that starts `20270328T020000` and the `STANDARD` part that starts `20271031T030000`
+
+#### Scenario: Two zones
+- **WHEN** a gathering starts on 12 March 2027 in Europe/Berlin and ends on 14 March 2027 in Europe/Lisbon
+- **THEN** the file holds a `VTIMEZONE` for Europe/Berlin and one for Europe/Lisbon, and the `STANDARD` part of Europe/Lisbon holds `DTSTART:20261025T020000`, `TZOFFSETFROM:+0100` and `TZOFFSETTO:+0000`
+
+#### Scenario: Start in the gap of the clocks
+- **WHEN** a gathering starts on 28 March 2027 at 02:30 and ends on the same day at 15:00, both in Europe/Berlin
+- **THEN** the `VTIMEZONE` holds the `STANDARD` part that starts `20261025T030000`, the `DAYLIGHT` part that starts `20270328T020000` and the `STANDARD` part that starts `20271031T030000`
+
+#### Scenario: Zone without a change
+- **WHEN** a gathering has both times in the time zone UTC
+- **THEN** the file holds one `VTIMEZONE` with `TZID:UTC` and one `STANDARD` part with `DTSTART:19700101T000000`, `TZOFFSETFROM:+0000` and `TZOFFSETTO:+0000`
+
+#### Scenario: Cancelled gathering with times
+- **WHEN** a member downloads the file of a cancelled gathering with times
+- **THEN** the file holds the same `DTSTART`, `DTEND` and `VTIMEZONE` as before the cancellation and `STATUS:CANCELLED`
+
+### Requirement: Times of a gathering below its day strip
+The response page and the overview of a gathering SHALL show the times of a gathering with times in the compact form of `user-interface` in a line directly below the day strip and above the line that names its projects, which stands above the note of a cancelled gathering as before. The line SHALL have the size and colour of normal text and SHALL be muted for a cancelled gathering. The day strip and its name for screen readers SHALL stay as they are.
+
+#### Scenario: Response page
+- **WHEN** a member opens the personal link of a gathering from Friday 18:00 to Sunday 15:00
+- **THEN** the page shows "Fri 18:00 to Sun 15:00", in German "Fr., 18:00 bis So., 15:00", directly below the day strip
+
+#### Scenario: Overview with two time zones
+- **WHEN** an organizer opens the overview of a gathering that starts on Friday at 18:00 in Europe/Berlin and ends on Sunday at 15:00 in Europe/Helsinki
+- **THEN** the line reads "Fri 18:00 (Berlin time) to Sun 15:00 (Helsinki time)", in German "Fr., 18:00 (Ortszeit Berlin) bis So., 15:00 (Ortszeit Helsinki)"
+
+#### Scenario: Cancelled gathering
+- **WHEN** a member opens the personal link of a cancelled gathering with times
+- **THEN** the line is muted and only the days of the strip are struck through
+
+#### Scenario: Gathering without times
+- **WHEN** a member opens the personal link of a gathering without times
+- **THEN** the page shows no such line
+
+### Requirement: The whole time of a gathering with times
+For a gathering with times the second line of "The whole time", in German "Die ganze Zeit", SHALL be the compact form of `user-interface`.
+
+#### Scenario: Three days with times
+- **WHEN** a member opens the response form of a gathering from Friday 18:00 to Sunday 15:00
+- **THEN** the second line of "The whole time" reads "Fri 18:00 to Sun 15:00", in German "Fr., 18:00 bis So., 15:00"
+
+#### Scenario: Gathering without times
+- **WHEN** a member opens the response form of a gathering from Friday to Sunday without times
+- **THEN** the second line reads "Friday to Sunday", in German "Freitag bis Sonntag"
+
+### Requirement: Period starts with the times of the gathering
+For a gathering with times, "Only part of the time", in German "Nur zeitweise", chosen for the first time SHALL start with the first day at the start time as the arrival and the last day at the end time as the departure. The form SHALL take the digits of each time and not convert them between time zones. A stored arrival or departure SHALL stay.
+
+#### Scenario: Evening rehearsal
+- **WHEN** a member of a gathering of one day from 19:00 to 21:30 chooses "Only part of the time" for the first time
+- **THEN** the fields hold 19:00 and 21:30
+
+#### Scenario: Gathering without times
+- **WHEN** a member of a gathering of 3 days without times chooses "Only part of the time" for the first time
+- **THEN** arrival is the first day at 18:00 and departure the last day at 15:00
+
+#### Scenario: Stored period
+- **WHEN** a member opens a stored response with an arrival at 20:00 for a gathering that starts at 18:00
+- **THEN** the arrival stays 20:00
+
+### Requirement: Times of the gathering between the steps of a period
+A start time between two steps of 30 minutes SHALL become the step before it as the arrival, and an end time the step after it as the departure. An end time after 23:30 SHALL become 23:30. When the departure would then not lie after the arrival, the form SHALL start with the values of a gathering without times.
+
+#### Scenario: Times between the steps
+- **WHEN** a gathering starts on Friday at 18:15 and ends on Sunday at 14:45
+- **THEN** the arrival is Friday at 18:00 and the departure Sunday at 15:00
+
+#### Scenario: End close to midnight
+- **WHEN** a gathering ends at 23:45
+- **THEN** the departure is 23:30 on the last day
+
+#### Scenario: Digits in the wrong order
+- **WHEN** a gathering of one day starts at 18:00 in Europe/Berlin and ends at 17:30 in Europe/Lisbon and a member chooses "Only part of the time" for the first time
+- **THEN** the fields hold 10:00 and 18:00 and the form shows no message
+
+#### Scenario: Short gathering late in the evening
+- **WHEN** a gathering of one day lasts from 23:35 to 23:50
+- **THEN** the fields hold 10:00 and 18:00

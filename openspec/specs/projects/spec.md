@@ -1889,7 +1889,7 @@ The sentence about joining SHALL read "If you answer Yes or Maybe for a gatherin
 - **THEN** the HTML part shows "Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun." 20 px below the request
 
 ### Requirement: Rows of the gatherings in the mail of a project
-Each gathering SHALL be one row with 16 px between rows, showing the place line as `mail-place` forms it in muted italics, the title in 18 px inside a `strong`, the full date as `full-date-*` forms it and in muted text the line of its deadline. The titles SHALL be no headings.
+Each gathering SHALL be one row with 16 px between rows, showing the place line as `mail-place` forms it in muted italics, the title in 18 px inside a `strong`, the full date as `full-date-*` forms it, or the times as "Times of a gathering in the mails of a project" says, and in muted text the line of its deadline. The titles SHALL be no headings.
 
 #### Scenario: Titles are no headings
 - **WHEN** someone reads the HTML part of a mail of a project
@@ -1934,6 +1934,13 @@ Every mail of a project SHALL carry one calendar file with one `VEVENT` per name
 #### Scenario: One event per gathering
 - **WHEN** Adunata sends the mail of a project with three named gatherings
 - **THEN** its calendar file holds one `VCALENDAR` with three `VEVENT`, and each has the `UID` and `SEQUENCE` of the calendar file of its gathering
+
+### Requirement: Time zones in the calendar file of the mail of a project
+The calendar file of every mail of a project SHALL hold one `VTIMEZONE` for each distinct time zone of all its entries, before the first `VEVENT`, with one part for each rule that holds at a time of any entry and for the rule that follows it, ordered by the start of the rule.
+
+#### Scenario: Winter and summer gathering in one file
+- **WHEN** the mail of a project names a gathering on 12 March 2027 and one on 5 July 2027, both with times in Europe/Berlin
+- **THEN** the file holds one `VTIMEZONE` with `TZID:Europe/Berlin` before the first `VEVENT`, with the `STANDARD` part that starts `20261025T030000`, the `DAYLIGHT` part that starts `20270328T020000` and the `STANDARD` part that starts `20271031T030000`, each once
 
 ### Requirement: Name of the calendar file of the mail of a project
 The attachment SHALL be named `gathering.ics` as for every mail with a calendar file.
@@ -2185,7 +2192,7 @@ When the operator set the name of the ensemble and no contact mail address, the 
 - **THEN** the HTML part holds the hidden preheader "We are asking once more whether you take part.", the name of the project in the only `h1`, the request "we are asking once more whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come.", the sentence "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button. A reply to this mail does not arrive.", the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the named gatherings and the sentence about the calendar file, and no description of the project
 
 ### Requirement: Layout of the mail "Invite again"
-Everything else SHALL follow "HTML part of the mail of a project", "Plain text part of the mail of a project" and "Calendar file of the mail of a project", with no description, no place and no day strip in its head, one row per named gathering and one calendar file with one `VEVENT` per named gathering.
+Everything else SHALL follow "HTML part of the mail of a project", "Plain text part of the mail of a project", "Calendar file of the mail of a project" and "Time zones in the calendar file of the mail of a project", with no description, no place and no day strip in its head, one row per named gathering and one calendar file with one `VEVENT` per named gathering.
 
 #### Scenario: Rows and calendar file of the named gatherings
 - **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 with two named gatherings
@@ -2851,7 +2858,7 @@ The reminder SHALL never make a member asked. It SHALL be no mail of the project
 - **THEN** Ben has a working link to the project, stays in the line-up and is not listed in the section "Asked"
 
 ### Requirement: Gatherings the reminder of a project names
-The reminder SHALL name the open gatherings of its member and no other gathering, ordered by first day. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" describes. After the reminder is queued each invitation of the member at a named gathering SHALL be notified, as a mail of the project notifies, so "not notified yet" disappears there.
+The reminder SHALL name the open gatherings of its member and no other gathering, ordered by first day. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" and "Time zones in the calendar file of the mail of a project" describe. After the reminder is queued each invitation of the member at a named gathering SHALL be notified, as a mail of the project notifies, so "not notified yet" disappears there.
 
 #### Scenario: Only open gatherings
 - **WHEN** Ben stands at "Probe", without a response, at "Konzert", with the response Yes, and at "Stimmprobe", without a response but cancelled, and an organizer reminds the line-up
@@ -3552,3 +3559,33 @@ The form of a project SHALL refuse, before it sends anything, a control characte
 #### Scenario: Description of several lines
 - **WHEN** an organizer saves a project with a description of two lines
 - **THEN** the form sends the request
+
+### Requirement: Times of a gathering on the pages of a project
+The card of a gathering on the page of a project for members SHALL show the times of a gathering with times in the compact form of `user-interface` directly below its day strip. Every line of a page of a project that names a gathering by its span of days SHALL name a gathering with times in the short form in place of that span. The first and the last day of the project itself SHALL stay days.
+
+#### Scenario: Card of a gathering
+- **WHEN** a member opens the link to a project with a gathering from Friday 18:00 to Sunday 15:00
+- **THEN** the card of the gathering shows "Fri 18:00 to Sun 15:00", in German "Fr., 18:00 bis So., 15:00", below its day strip
+
+#### Scenario: Line with a gathering
+- **WHEN** a member opens the past gatherings on the page of a project that holds a gathering from 12 March 2027 at 18:00 to 14 March 2027 at 15:00
+- **THEN** its line names "Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00"
+
+#### Scenario: Span of the project
+- **WHEN** that gathering is the only one of the project
+- **THEN** the head of the project names 12 to 14 March 2027 and no time
+
+#### Scenario: Gathering without times
+- **WHEN** a project holds a gathering without times
+- **THEN** every line and card names its days as before
+
+### Requirement: Times of a gathering in the mails of a project
+A mail of a project that names a gathering with its full date SHALL name a gathering with times in the full form of `user-interface`. The span of the project in the mail SHALL stay days.
+
+#### Scenario: Entry of a gathering
+- **WHEN** a member reads the mail of a project with a gathering from 12 March 2027 at 18:00 to 14 March 2027 at 15:00 in German
+- **THEN** the entry of the gathering reads "Friday, March 12, 18:00 to Sunday, March 14, 2027, 15:00", in German "Freitag, 12. März, 18:00 bis Sonntag, 14. März 2027, 15:00"
+
+#### Scenario: Gathering without times
+- **WHEN** the project holds a gathering without times
+- **THEN** its entry names the full date as before
