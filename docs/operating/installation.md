@@ -8,7 +8,7 @@ There are three supported ways to install Adunata. The image and the release bin
 
 ## Requirements
 
-These requirements hold for every way to install Adunata.
+These requirements hold for every way to install Adunata. The GitHub CLI is the exception, because only the verification of the image and of the release binary needs it.
 
 ### PostgreSQL
 
@@ -25,6 +25,10 @@ Adunata supports the current versions of Firefox, Chrome, Safari and Edge, on de
 |Safari, also on iOS|16.4|
 
 The automated tests in a browser run in Chromium only.
+
+### GitHub CLI
+
+The commands under [Container](#container) and [Release binary](#release-binary) that verify a download need the [GitHub CLI](https://cli.github.com/) in version 2.102.0 or newer. Older versions do not compare the workflow and the branch of an attestation exactly. Sign in to GitHub with `gh auth login` before you run them.
 
 ## NixOS
 
@@ -96,7 +100,7 @@ The tag of a minor version gets no more fixes once a newer minor version is out,
 
 OCI annotations of the image name its source, the commit in `org.opencontainers.image.revision`, the license and, for a release, the version in `org.opencontainers.image.version`. `docker buildx imagetools inspect --raw <image>` shows them.
 
-Each image has a signed attestation that proves which workflow published it. The attestation belongs to the image of one architecture and not to a tag. To verify it, install the [GitHub CLI](https://cli.github.com/) in version 2.93.0 or newer and sign in to GitHub with `gh auth login`. Read the digest for your architecture first, here for `amd64`, and verify that digest:
+Each image has a signed attestation that proves which workflow published it. The attestation belongs to the image of one architecture and not to a tag. To verify it, set up the [GitHub CLI](#github-cli). Read the digest for your architecture first, here for `amd64`, and verify that digest:
 
 ```sh
 image=ghcr.io/kammerchor-wernigerode/adunata
@@ -203,7 +207,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 Continue only if it reports `OK` for the archive.
 
-The checksum shows that the download is complete. Three more checks need the [GitHub CLI](https://cli.github.com/) in version 2.93.0 or newer. Sign in to GitHub with `gh auth login` first. Then verify the signed attestation of the archive, which proves which workflow published it:
+The checksum shows that the download is complete. Three more checks need the [GitHub CLI](#github-cli). First verify the signed attestation of the archive, which proves which workflow published it:
 
 ```sh
 gh attestation verify adunata-x86_64-linux.tar.gz \
