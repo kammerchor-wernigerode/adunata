@@ -20,7 +20,8 @@ use crate::{
     Clock, InvitationMailKind, InvitationQueries, InvitationRepository, JoinObstacle, JoinRefusal,
     LineUpQueries, LineUpRepository, Mail, MailSubject, Mails, Member, MemberOrder, Members,
     Messages, NamedProject, NewestMail, OrganizerProof, PlannedGathering, PlannedProject,
-    ProjectMailKind, Revision, Schedule, Secret, Secrets, Section, SectionId,
+    ProjectMailKind, RecordQueries, Revision, Schedule, Secret, Secrets, Section, SectionId,
+    StoredInvitation, StoredProjectLink,
 };
 
 pub const TODAY: Date = date!(2027 - 03 - 14);
@@ -644,6 +645,53 @@ impl LineUpRepository<Connection> for Ports {
             "clear comments of declines at {}",
             gatherings_text(gatherings)
         ))
+    }
+}
+
+impl RecordQueries<Connection> for Ports {
+    async fn stored_invitations_of(
+        &self,
+        _: &mut Connection,
+        member: MemberId,
+    ) -> Result<Vec<StoredInvitation>, Failure> {
+        let found = self.selected(|known| known.member() == member);
+        let stored = found.iter().filter_map(|invitation| {
+            let standing = invitation.standing();
+            Some(StoredInvitation {
+                id: standing.id?,
+                gathering: standing.gathering,
+                created_at: NOW,
+                notified: standing.notified,
+                taken_out: standing.taken_out,
+                link_stored: standing.link_active,
+                answer: standing.answer,
+            })
+        });
+        Ok(stored.collect())
+    }
+
+    async fn stored_project_links_of(
+        &self,
+        _: &mut Connection,
+        member: MemberId,
+    ) -> Result<Vec<StoredProjectLink>, Failure> {
+        Ok(self.write(|stored| {
+            let line_ups = stored.line_ups.values();
+            line_ups
+                .filter_map(|line_up| {
+                    let link = line_up.links().get(&member)?;
+                    Some(StoredProjectLink {
+                        project: line_up.project(),
+                        asked: link.asked,
+                        link_stored: link.secret.is_some(),
+                        created_at: NOW,
+                        declines: link.declines.clone(),
+                        named: link.named.iter().copied().collect(),
+                        with_old_link: link.old_links.iter().map(|old| old.gathering).collect(),
+                    })
+                })
+                .collect()
+        }))
     }
 }
 

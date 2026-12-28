@@ -1,6 +1,7 @@
 mod answers;
 mod calendar_file;
 mod contexts;
+mod export;
 mod gathering_head;
 mod identifiers;
 mod invitation_letter;
@@ -19,6 +20,7 @@ mod overview_file;
 mod personal_link;
 mod planning_events;
 mod project_letter;
+mod record_store;
 mod representation;
 mod roster_events;
 mod schedule;
@@ -28,6 +30,7 @@ mod wiring;
 
 pub use calendar_file::calendar_with;
 pub use contexts::Contexts;
+pub use export::ExportedParticipation;
 pub use letters::Letters;
 pub use organizer::{Organizer, OrganizerCheck};
 pub use overview_file::csv;
