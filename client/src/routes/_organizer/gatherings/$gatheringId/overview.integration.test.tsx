@@ -1350,6 +1350,17 @@ function answerDownload(answer: () => Response | Promise<Response>) {
   return requests
 }
 
+function recordPresses() {
+  const taken: boolean[] = []
+  const record = (event: Event) => {
+    taken.push(event.defaultPrevented)
+    event.preventDefault()
+  }
+  window.addEventListener('click', record)
+  onTestFinished(() => window.removeEventListener('click', record))
+  return taken
+}
+
 describe('download the overview', () => {
   const notice = 'The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.'
 
@@ -1396,16 +1407,23 @@ describe('download the overview', () => {
     organizerPage()
     const requests = answerDownload(csvFile)
     const link = await screen.findByRole('link', { name: 'Download CSV' })
-    const taken: boolean[] = []
-    const record = (event: Event) => {
-      taken.push(event.defaultPrevented)
-      event.preventDefault()
-    }
-    window.addEventListener('click', record)
-    onTestFinished(() => window.removeEventListener('click', record))
+    const taken = recordPresses()
     fireEvent.click(link, { [key]: true })
     expect(taken).toEqual([false])
     expect(requests).toEqual([])
+  })
+
+  it('keeps the alert of an earlier failure on a press with a modifier key', async () => {
+    organizerPage()
+    const requests = answerDownload(() => new HttpResponse(null, { status: 500 }))
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await screen.findByText(downloadFailure)
+    const taken = recordPresses()
+    fireEvent.click(link, { ctrlKey: true })
+    expect(taken).toEqual([false])
+    expect(screen.getByText(downloadFailure)).toBeTruthy()
+    expect(requests).toHaveLength(1)
   })
 
   it('sends one request for two presses before the server answers', async () => {
