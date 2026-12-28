@@ -51,9 +51,9 @@ The steps from blob to saved file move from `CalendarDownload.tsx` into one func
 
 ## Architecture documentation
 
-The [building block view](../../../docs/arc42/05-building-block-view.md#important-interfaces) names the places where the client sends a request without the generated code. It names the download of the CSV file there instead of the link, because the link takes its address from the generated `getOverviewCsvUrl` and only the `fetch` is written by hand.
+The [building block view](../../../../docs/arc42/05-building-block-view.md#important-interfaces) names the places where the client sends a request without the generated code. It names the download of the CSV file there instead of the link, because the link takes its address from the generated `getOverviewCsvUrl` and only the `fetch` is written by hand.
 
-No other section changes. The user interface section of the [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) holds the subject of these decisions, and its rules stay true. Its sentence "Every other control calls it through `useSubmission`" speaks of the hook `useFocusAfterSave` and of controls that disable their pressed button while the request runs. This link is never disabled, so the sentence does not cover it. No decision needs a record, because that section holds the subject and no existing record changes.
+No other section changes. The user interface section of the [cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) holds the subject of these decisions, and its rules stay true. Its sentence "Every other control calls it through `useSubmission`" speaks of the hook `useFocusAfterSave` and of controls that disable their pressed button while the request runs. This link is never disabled, so the sentence does not cover it. No decision needs a record, because that section holds the subject and no existing record changes.
 
 ## Risks / Trade-offs
 

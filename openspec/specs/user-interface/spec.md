@@ -905,7 +905,7 @@ Each scenario below presses the button so that the focus lies on the body while 
 - **THEN** the alert and the page still stand and the pressed "Try again" is enabled and has the focus
 
 ### Requirement: Limits of the focus after a failed request
-The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control during the request. The requirements "Focus after a retry whose page was left" and "Focus after retries of several parts" are exceptions to it. A control that moves the focus to a notice, a title or a refused field after a failure SHALL keep that rule. After a request that succeeds, each control SHALL keep its own focus rule.
+The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control, or to the main area with the skip link, during the request. A main area that already had the focus when the person pressed the button SHALL not count as moved. The requirements "Focus after a retry whose page was left" and "Focus after retries of several parts" are exceptions to the rule. A control that moves the focus to a notice, a title or a refused field after a failure SHALL keep that rule, but a refused field SHALL not take the focus from a main area to which the person moved it during the request. After a request that succeeds, each control SHALL keep its own focus rule.
 
 #### Scenario: Focus moved during the request
 - **WHEN** an organizer presses "Resend" on the page of an invitation, moves the focus to another link of the page while the request runs and the request fails
@@ -914,6 +914,26 @@ The rule "Focus after a failed request" SHALL hold unless the person has moved t
 #### Scenario: Refusal keeps its own target
 - **WHEN** the server refuses a save of the form of a member with 422 for the field "Mail address"
 - **THEN** the focus is on the field "Mail address", not on "Save"
+
+#### Scenario: Skip link during a save that fails
+- **WHEN** an organizer presses "Save", in German "Speichern", in the form of a member, presses the skip link while the save runs and the save fails with status 500
+- **THEN** the form shows "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", "Save" is enabled and the main area has the focus
+
+#### Scenario: Skip link during a save that is refused
+- **WHEN** an organizer presses "Save" in the form of a member, presses the skip link while the save runs and the server refuses the save with 422 for the field "Mail address"
+- **THEN** the field "Mail address" shows its error and the main area has the focus
+
+#### Scenario: Skip link during a retry that fails
+- **WHEN** the list of members fails to load, an organizer presses "Try again", in German "Erneut versuchen", presses the skip link while the list loads and the load fails again
+- **THEN** the alert stands, "Try again" is enabled and the main area has the focus
+
+#### Scenario: Skip link during a retry that shows a new alert
+- **WHEN** the line-up and the asked members of a project fail to load, an organizer presses "Try again" in the section "Line-up", in German "Mitwirkende", presses the skip link while they load and only the asked members fail again
+- **THEN** the alert stands in the section "Asked", in German "Angefragt", and the main area has the focus
+
+#### Scenario: Main area had the focus before a save that fails
+- **WHEN** an organizer presses the skip link on the form of a member, "Save" is then pressed without taking the focus, as a click in Safari does, and the save fails with status 500
+- **THEN** "Save" is enabled and has the focus
 
 ### Requirement: Focus in menus and dialogs after a failed request
 For an item of a menu, which closes with the press, the rule "Focus after a failed request" SHALL put the focus on the trigger of the menu. In an open dialog the focus SHALL never leave the dialog. The question before a destructive action follows "Failure in the question".
@@ -1168,11 +1188,19 @@ When a part leaves the page after a successful "Try again", in German "Erneut ve
 - **THEN** the section "Asked" is gone and the main heading with the name of the project has the focus
 
 ### Requirement: Limits of the focus after a retry of a part
-The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page.
+The focus SHALL move to the heading only while it is still on "Try again", in German "Erneut versuchen", or on the body of the page, or on a main area that already had the focus when the person pressed "Try again". It SHALL stay on a main area to which the person moved it with the skip link during the load.
 
 #### Scenario: Focus moved during the load
 - **WHEN** an organizer presses "Try again" in the form of a section, moves the focus to "Save", in German "Speichern", while the members load and the load succeeds
 - **THEN** the list "Members", in German "Mitglieder", shows and "Save" still has the focus
+
+#### Scenario: Skip link during the load
+- **WHEN** the list of members fails to load, an organizer presses "Try again", presses the skip link while the list loads and the load succeeds
+- **THEN** the list shows and the main area has the focus
+
+#### Scenario: Main area had the focus before the retry
+- **WHEN** the list of members fails to load, an organizer presses the skip link, "Try again" is then pressed without taking the focus, as a click in Safari does, and the load succeeds
+- **THEN** the list shows and the main heading "Members", in German "Mitglieder", has the focus
 
 ### Requirement: Focus after a retry that fails again
 When the retry fails again, "Try again", in German "Erneut versuchen", SHALL have the focus, as "Focus after a failed request" describes. When that "Try again" has left the page, the one of the first alert that this retry made appear SHALL have it, and never the one of a part that had failed before or that this retry did not load. The requirement "Focus when the sections fail beside a retry of the settings" of the capability `instance-settings` is an exception to this limit.
@@ -1892,3 +1920,123 @@ The focus SHALL run through the whole left group first and then through the righ
 #### Scenario: Tab through the page of a project
 - **WHEN** an organizer presses Tab repeatedly from the main heading of the page of a project at 1920 px
 - **THEN** the focus passes every control of the section "Gatherings" before the first one of the section "Line-up"
+
+### Requirement: Check of a form before the request
+Every form SHALL check each value in the client before it sends a request. When the client refuses a value, the form SHALL send no request, keep every value, show a message at the field, give the field `aria-invalid="true"` and move the focus to the first refused field. The client SHALL refuse a value for the same reason as the server and show the message that the form shows when the server refuses the field with that reason.
+
+#### Scenario: Refused value
+- **WHEN** an organizer saves a new project whose name has 101 characters
+- **THEN** Adunata sends no request, the field "Name" has `aria-invalid="true"` and the focus, shows "This is too long.", in German "Das ist zu lang.", and still holds the 101 characters
+
+#### Scenario: Several refused values
+- **WHEN** an organizer saves a new member without a first name and without a last name
+- **THEN** both fields show their message and the focus is on the field "First name", in German "Vorname"
+
+#### Scenario: Value the server accepts
+- **WHEN** an organizer saves a new project whose name has 100 characters
+- **THEN** the form sends the request
+
+### Requirement: Rule that only the server knows
+A rule that needs stored data, such as a name that is taken, SHALL stay with the server. Its message SHALL appear at the same field and in the same place as a message of the client, and the form SHALL keep every value.
+
+#### Scenario: Taken name
+- **WHEN** an organizer saves a new project "weihnachtsoratorium" while a project "Weihnachtsoratorium" exists
+- **THEN** the form sends the request, and the field "Name" then shows the message of the server below the field, where the message for a name that is too long stands
+
+### Requirement: Moment of a field error
+A form SHALL show the first error of a field when a person submits the form. Before the first submit it SHALL show no error while a person types and none when a person leaves a field, unless a requirement of a capability names an earlier moment for that field. A required field that is still empty SHALL show no error before the submit.
+
+#### Scenario: Leaving an empty required field
+- **WHEN** an organizer opens the form of a new project, moves the focus into the field "Name" and out of it again
+- **THEN** the field shows no message and has no `aria-invalid`
+
+#### Scenario: Typing a value that is too long
+- **WHEN** an organizer types 101 characters into the field "Name" of a new project and has not pressed "Save", in German "Speichern"
+- **THEN** the field shows no message
+
+### Requirement: Field error after a correction
+After a refused submit the message of a field SHALL stay while the client still refuses its value and SHALL go away, together with `aria-invalid`, as soon as the value is one the client accepts. The message of a rule that only the server knows SHALL go away as soon as the value of its field changes.
+
+#### Scenario: Corrected value
+- **WHEN** the field "Name" of a project shows "This is too long." for 101 characters and the organizer deletes one character
+- **THEN** the message is gone and the field has no `aria-invalid`, before the organizer saves again
+
+#### Scenario: Value that is still refused
+- **WHEN** the field "Name" of a project shows "This is too long." for 105 characters and the organizer deletes one character
+- **THEN** the field still shows "This is too long."
+
+#### Scenario: Rule over two fields
+- **WHEN** the number of the deadline for responses shows the message for a last day to answer in the past and the organizer moves the first day so far that the last day to answer is no longer in the past
+- **THEN** the message at the number is gone and the field has no `aria-invalid`, before the organizer saves again
+
+#### Scenario: New refusal after a submit
+- **WHEN** a save of a project was refused and the organizer then types a 101st character into the field "Name"
+- **THEN** the field shows "This is too long.", in German "Das ist zu lang."
+
+#### Scenario: Changed value after a refusal of the server
+- **WHEN** the field "Name" of a project shows the message for a taken name and the organizer adds a character
+- **THEN** the message is gone
+
+### Requirement: Field error outside of the general rule
+In the settings and in the request for a sign-in link the message of a field SHALL go away with the next change of the field, also while its value is still refused. A field that appears after a refused submit SHALL show no error before the next submit. Each refused submit SHALL move the focus to the first refused field, also when the submit before was refused for the same field.
+
+#### Scenario: Sign-in link
+- **WHEN** the field of the mail address on the sign-in page shows the message for the incomplete address `ada` and the person types one more letter
+- **THEN** the message is gone
+
+#### Scenario: Question that appears after a refused save
+- **WHEN** a save of a response was refused because the question about beds was open and the member then chooses "I need a bed", in German "Ich brauche ein Bett"
+- **THEN** the field for the number of beds appears without a message and without `aria-invalid`
+
+#### Scenario: Second refused submit
+- **WHEN** a member presses "Save response", in German "Antwort speichern", twice while the question about beds is open
+- **THEN** the focus moves to the question about beds each time
+
+### Requirement: Required state of a field
+Every field that a form refuses when it is empty SHALL carry `aria-required="true"` and SHALL NOT carry the attribute `required`. A button that opens a calendar SHALL carry neither, because the role of a button allows no `aria-required`. The day and the time of an arrival or a departure may stay empty only together, so each of the two SHALL carry `aria-required="true"` while the other holds a value. An empty required field SHALL NOT be exposed as invalid before the first submit.
+
+#### Scenario: Required field
+- **WHEN** an organizer opens the form of a new member
+- **THEN** the fields "First name", "Last name" and the field of the mail address have `aria-required="true"`, no attribute `required` and no `aria-invalid`
+
+#### Scenario: Optional field
+- **WHEN** an organizer opens the form of a new project
+- **THEN** the field of the description has no `aria-required`
+
+### Requirement: Mark of an optional field
+In a form that refuses at least one empty field, the label of every field that the form accepts empty SHALL end in "(optional)", in German "(freiwillig)". The label of a required field SHALL carry no mark. A checkbox, a group of choices with a preselected value, a list with an entry for no choice and a day or time that starts with a value SHALL carry no mark. A form whose fields may all stay empty, such as the settings, SHALL carry no mark.
+
+#### Scenario: Optional field of a project
+- **WHEN** an organizer opens the form of a new project
+- **THEN** the label of the description reads "Description (optional)", in German "Beschreibung (freiwillig)", and the label of the name reads "Name"
+
+#### Scenario: Optional fields of a gathering
+- **WHEN** an organizer opens the form of a new gathering
+- **THEN** the label of the description and the label of the deadline for responses end in "(optional)", in German "(freiwillig)", and the labels of the title, the places and the days do not
+
+#### Scenario: List with an entry for no choice
+- **WHEN** an organizer opens the form of a member
+- **THEN** the label of the list of sections carries no "(optional)"
+
+#### Scenario: Form without a required field
+- **WHEN** an organizer opens the settings
+- **THEN** no label carries "(optional)"
+
+#### Scenario: Checkbox
+- **WHEN** an organizer opens the form of a member
+- **THEN** the label of the checkbox for an active member carries no "(optional)"
+
+### Requirement: Length of a text
+Client and server SHALL count the length of a text in characters, which are the code points of Unicode, after white space at both ends is dropped. A form SHALL send a text without the white space at its ends.
+
+#### Scenario: Characters outside the Basic Multilingual Plane at the limit
+- **WHEN** an organizer saves a project whose name is 100 times the character U+1D11E
+- **THEN** the form sends the request and the server stores the name
+
+#### Scenario: Characters outside the Basic Multilingual Plane above the limit
+- **WHEN** an organizer saves a project whose name is 101 times the character U+1D11E
+- **THEN** Adunata sends no request and the field "Name" shows "This is too long.", in German "Das ist zu lang."
+
+#### Scenario: White space at the ends
+- **WHEN** an organizer saves a project whose name has 100 characters between two spaces
+- **THEN** the form sends the name without the spaces and the server stores it

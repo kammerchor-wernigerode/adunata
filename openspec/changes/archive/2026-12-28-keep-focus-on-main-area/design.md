@@ -41,7 +41,7 @@ After a refusal with 422 the focus moves to the refused field through the same c
 
 ## Architecture documentation
 
-No section of arc42 changes. The [user interface section](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) of the cross-cutting concepts says that the focus returns to the pressed button unless the person has moved it elsewhere in the meantime. The code now does what that sentence says. No decision needs a record, because that section holds the subject and no existing record changes.
+No section of arc42 changes. The [user interface section](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) of the cross-cutting concepts says that the focus returns to the pressed button unless the person has moved it elsewhere in the meantime. The code now does what that sentence says. No decision needs a record, because that section holds the subject and no existing record changes.
 
 ## Risks / Trade-offs
 

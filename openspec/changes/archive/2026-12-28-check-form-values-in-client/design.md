@@ -111,14 +111,14 @@ Alternative: an asterisk at each required field with a legend. It marks most fie
 
 |Decision|Home|Record|
 |-|-|-|
-|Limits in the schema of the request types and the test against the domain|[Validation and error handling](../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling)|No. The section holds the subject, and the choice follows ADR 0008.|
+|Limits in the schema of the request types and the test against the domain|[Validation and error handling](../../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling)|No. The section holds the subject, and the choice follows ADR 0008.|
 |The forms check with the resolver for zod and the generated schema, and the settings and the sign-in double their rules by hand|Same section|No. ADR 0008 already names React Hook Form and the generated zod schemas for the forms.|
 |Length counts characters after trimming|Same section|No. The section holds the rules for text fields.|
 |Patterns for control characters in the document|Same section, in the paragraph on control characters|No. Same reason.|
 |Departure equal to arrival|The capability `responses`|No. It is a rule of the domain and no architecture.|
 |Required state and the mark of optional fields|The capability `user-interface`|No. It is a rule of the interface and no architecture.|
 
-The section [Validation and error handling](../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling) says today that the client checks the same input before the server. It gains where the client takes its rules from, which rules a form doubles by hand and how both sides count a length. The [white box of the client](../../../docs/arc42/05-building-block-view.md#white-box-client) stays, because the shared function is a helper of `lib`, which the white box already describes.
+The section [Validation and error handling](../../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling) says today that the client checks the same input before the server. It gains where the client takes its rules from, which rules a form doubles by hand and how both sides count a length. The [white box of the client](../../../../docs/arc42/05-building-block-view.md#white-box-client) stays, because the shared function is a helper of `lib`, which the white box already describes.
 
 ## Risks / Trade-offs
 

@@ -24,7 +24,7 @@ The change `keep-overview-on-failed-download` describes the alert and the single
 
 The hook `useOverviewDownload` next to `DownloadOverview.tsx` keeps one entry per organizer and gathering in a map in memory, which is `running` or `failed`. The component reads the entry of its gathering through `useSyncExternalStore`. Another gathering has an entry of its own, so it shows neither the alert nor the running download of the first one. A successful download removes its entry, and a failed one keeps the mark `failed` until the next press or until the client loads anew. `useInvitationSend.ts` keeps the running send of invitations in the same way.
 
-The user interface section of the [cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) asks for this place, because a second download must not start and the page can mount anew while the first one runs. After a return the page still knows the running download, and a failure in the meantime still shows.
+The user interface section of the [cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) asks for this place, because a second download must not start and the page can mount anew while the first one runs. After a return the page still knows the running download, and a failure in the meantime still shows.
 
 The id of the signed-in organizer is part of the key, because signing out does not load the client anew. Without it, the next organizer in the same tab would see an alert that they did not cause, or a press would do nothing. Clearing the map on signing out was the alternative, but a download that fails after that would write its entry again.
 
@@ -58,7 +58,7 @@ The tests replace `AbortSignal.timeout` with a spy that returns the signal of an
 
 ## Architecture documentation
 
-No section of `docs/arc42/` changes. The [building block view](../../../docs/arc42/05-building-block-view.md#important-interfaces) already names the download as a request that the client sends by hand, and that stays true. No decision needs a record. The user interface section of the cross-cutting concepts holds the subject of state and failures in the client, its rules stay true and no existing record changes.
+No section of `docs/arc42/` changes. The [building block view](../../../../docs/arc42/05-building-block-view.md#important-interfaces) already names the download as a request that the client sends by hand, and that stays true. No decision needs a record. The user interface section of the cross-cutting concepts holds the subject of state and failures in the client, its rules stay true and no existing record changes.
 
 ## Risks / Trade-offs
 

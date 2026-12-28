@@ -29,7 +29,7 @@ An invitation SHALL have one of the statuses pending, accepted, tentative or dec
 - **THEN** the database refuses it
 
 ### Requirement: Period of presence
-A member who accepts or accepts tentatively SHALL be able to state when they arrive and when they leave, in steps of 30 minutes within the span of the gathering. Without a stated period Adunata SHALL treat the member as present for the whole gathering. Adunata SHALL show these times in the time zone of the instance, which the operator configures.
+A member who accepts or accepts tentatively SHALL be able to state when they arrive and when they leave, in steps of 30 minutes within the span of the gathering. The departure SHALL lie after the arrival. Without a stated period Adunata SHALL treat the member as present for the whole gathering. Adunata SHALL show these times in the time zone of the instance, which the operator configures.
 
 #### Scenario: Times in the time zone of the instance
 - **WHEN** the instance runs in the time zone Europe/Berlin and a member arrives on 14 March 2027 at 18:00 local time
@@ -51,6 +51,18 @@ A member who accepts or accepts tentatively SHALL be able to state when they arr
 - **WHEN** a member enters a departure that lies before the arrival
 - **THEN** Adunata rejects the response and marks the departure as invalid
 
+#### Scenario: Leave at the time of arrival
+- **WHEN** a request states the arrival and the departure as 14 March 2027 at 18:00
+- **THEN** Adunata answers with status 422, names the field of the departure with the code `beforeArrival` and stores nothing
+
+#### Scenario: Stored response with equal times
+- **WHEN** a stored response has an arrival and a departure at the same time and the member opens the response page
+- **THEN** the page shows both times
+
+#### Scenario: Stored equal times saved again
+- **WHEN** a request saves a response whose stored arrival and departure are equal without changing either time
+- **THEN** Adunata answers with status 422, names the field of the departure with the code `beforeArrival` and keeps the stored response
+
 ### Requirement: Beds
 A member who accepts or accepts tentatively SHALL state whether they need beds, offer beds or need none. A member who needs or offers beds SHALL state how many, from 1 to 20. The response form SHALL mark the field for the number of beds and the field for free seats as required whenever it shows them.
 
@@ -64,7 +76,7 @@ A member who accepts or accepts tentatively SHALL state whether they need beds, 
 
 #### Scenario: Required number fields
 - **WHEN** a member chooses to offer beds and to come by car in the response form
-- **THEN** the field for the number of beds and the field for free seats both carry the attribute `required`, and leaving one empty shows the form's own message for that field
+- **THEN** the field for the number of beds and the field for free seats both carry `aria-required="true"` and no attribute `required`, and leaving one empty shows the form's own message for that field
 
 ### Requirement: Comment
 A member SHALL be able to add a comment of up to 2000 characters to a response with any status.
@@ -321,7 +333,7 @@ The `UID` SHALL be a UUID of version 5 per RFC 4122 in the namespace `81aa7074-4
 - **THEN** its `version` is 0 and its `changed_at` equals its `created_at`
 
 ### Requirement: Overview as a CSV file
-Adunata SHALL let an organizer download the overview of a gathering as a CSV file. The file SHALL hold a heading row and one row per invitation of the gathering, in the order of the overview, whatever status filter the page shows. It SHALL hold no row of totals. Without an organizer session the download SHALL fail with 401, and for an unknown gathering with 404.
+Adunata SHALL let an organizer download the overview of a gathering as a CSV file. The file SHALL hold a heading row and one row per invitation of the gathering, in the order of the overview, whatever status filter the page shows. It SHALL hold no row of totals. A failed download SHALL leave the page as it is. Without an organizer session the download SHALL fail with 401, and for an unknown gathering with 404.
 
 #### Scenario: Every invitation
 - **WHEN** an organizer filters the overview of a gathering with three invitations by pending and downloads the file
@@ -338,6 +350,14 @@ Adunata SHALL let an organizer download the overview of a gathering as a CSV fil
 #### Scenario: Unknown gathering
 - **WHEN** an organizer asks for the file of a gathering that does not exist
 - **THEN** Adunata answers 404
+
+#### Scenario: Session expired while the overview is open
+- **WHEN** an organizer searches the overview for "Anna", the session expires and the organizer presses "Download CSV"
+- **THEN** the browser saves no file, the address stays the same, and the overview still shows "Anna" in the search and the rows that match it
+
+#### Scenario: Gathering deleted while the overview is open
+- **WHEN** another organizer deletes the gathering while its overview is open and the organizer presses "Download CSV"
+- **THEN** the browser saves no file, the address stays the same, and the overview still shows its rows
 
 ### Requirement: Columns of the CSV file
 The file SHALL have the columns last name, first name, section, status, arrival, departure, beds needed, beds offered, free seats, seats needed and comment, in this order, also while the ensemble has no section. Each cell SHALL hold one plain value. The section cell SHALL hold the name of the section of the member and be empty for a member without one. Grouping on the page SHALL not change the order of the rows in the file.
@@ -2070,3 +2090,133 @@ From a window of 74rem the page of one invitation SHALL show the response at the
 #### Scenario: Long title of the gathering
 - **WHEN** the title of the gathering has 100 characters without a space and an organizer opens the page of an invitation at 1280 px
 - **THEN** the link to the gathering wraps and is no wider than the reading width
+
+### Requirement: Alert after a failed download of the overview
+When the download of the CSV file fails, the overview SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", as an `Alert` of the kind error directly below the link and its notice. An alert that appears while the overview is open SHALL stand in a region with `role="alert"` that exists before the failure. For an alert that shows from the moment the overview opens, the requirement "Announcement of a failure after a return" applies instead. Any answer other than the file and a missing answer SHALL count as a failure. The next press that downloads the file SHALL remove the alert.
+
+#### Scenario: Refused download
+- **WHEN** an organizer presses "Download CSV" and the server answers with 401, 404 or 500
+- **THEN** the region with `role="alert"` below the link shows "Something went wrong. Try again." as an `Alert` of the kind error
+
+#### Scenario: No connection
+- **WHEN** an organizer presses "Download CSV" and the request gets no answer
+- **THEN** the overview stays and shows the same alert
+
+#### Scenario: Answer without a file
+- **WHEN** an organizer presses "Download CSV" and the answer has status 200 but names no file, as the sign-in page of a proxy does
+- **THEN** the browser saves no file and the overview shows the same alert
+
+#### Scenario: Success after a failure
+- **WHEN** the overview shows the alert, the organizer presses "Download CSV" again and the server answers with the file
+- **THEN** the browser saves the file and the alert is gone
+
+#### Scenario: Failure with the keyboard
+- **WHEN** an organizer moves the focus to "Download CSV", presses Enter and the download fails
+- **THEN** the alert shows and the focus is still on "Download CSV"
+
+### Requirement: One download of the overview at a time
+A press on "Download CSV" while its download runs SHALL start no second download.
+
+#### Scenario: Second press while the download runs
+- **WHEN** an organizer presses "Download CSV" twice before the server answers
+- **THEN** exactly one request for the file goes out and the browser saves one file
+
+### Requirement: Press on the download link with a modifier key
+A press on "Download CSV" with Ctrl, Cmd or Shift SHALL do what the browser does with any other link. The overview SHALL then fetch no file itself and show no new alert. An alert of an earlier failure SHALL stay as it is.
+
+#### Scenario: New tab
+- **WHEN** an organizer presses "Download CSV" with the key that opens a link in a new tab
+- **THEN** the browser opens the address of the file in a new tab and the overview stays as it is
+
+#### Scenario: Modifier key after a failure
+- **WHEN** the overview shows the alert of a failed download and the organizer presses "Download CSV" with Ctrl, Cmd or Shift
+- **THEN** the alert still shows and the overview requests no file
+
+### Requirement: Check of the times of a response in the client
+The response form SHALL refuse an arrival or a departure whose minute is neither 00 nor 30 before it sends anything. The field SHALL then show the message that the form shows when the server refuses that time with the code `invalid`.
+
+#### Scenario: Time between the steps
+- **WHEN** a member enters the arrival 18:10 and presses "Save response", in German "Antwort speichern"
+- **THEN** Adunata sends no request, the field of the arrival has `aria-invalid="true"` and the focus and shows the message for an invalid arrival
+
+#### Scenario: Time on a step
+- **WHEN** a member enters the arrival 18:30 and every other answer is complete
+- **THEN** the form sends the response
+
+### Requirement: Check of the comment in the client
+The response form SHALL refuse a comment that holds a control character other than a line break or a tab before it sends anything. The field of the comment SHALL take no more than the server accepts.
+
+#### Scenario: Comment at the limit with characters outside the Basic Multilingual Plane
+- **WHEN** a member fills the comment with the character U+1D11E until the field takes no more and presses "Save response"
+- **THEN** the field holds 1000 of them, the form sends the response and the server stores the comment
+
+#### Scenario: Control character in the comment
+- **WHEN** a member pastes a comment that holds the character U+0007 and presses "Save response"
+- **THEN** Adunata sends no request and the field shows the message that the form shows when the server refuses the comment with the code `invalid`
+
+#### Scenario: Line break in the comment
+- **WHEN** a member enters a comment of two lines
+- **THEN** the form sends the response
+
+### Requirement: State of the overview download per gathering
+The alert of a failed download and a running download of the CSV file SHALL belong to one gathering. The overview of another gathering SHALL show no alert of that download and SHALL start its own download on a press, also when the organizer reaches it through the browser history.
+
+#### Scenario: Alert stays with its gathering
+- **WHEN** the download of one gathering has failed and the organizer goes through the browser history straight to the overview of another gathering whose data is already loaded
+- **THEN** the overview of the other gathering shows no alert "Something went wrong. Try again."
+
+#### Scenario: Press while the download of another gathering runs
+- **WHEN** the download of one gathering still runs, the organizer goes straight to the overview of another gathering and presses "Download CSV" there
+- **THEN** a request for the file of the other gathering goes out at once and the browser saves that file
+
+#### Scenario: Late failure of the gathering left behind
+- **WHEN** the download of one gathering still runs, the organizer goes straight to the overview of another gathering and the download then fails
+- **THEN** the overview of the other gathering shows no alert
+
+### Requirement: Overview download after leaving the overview
+A download of the CSV file SHALL go on after the organizer has left its overview, and the browser SHALL save its file. After a return while it runs, a press SHALL start no second download. After a failure, the overview of its gathering SHALL show the alert, also after a return, until the next press that downloads the file or until the client loads anew.
+
+#### Scenario: Late success of the gathering left behind
+- **WHEN** the download of one gathering still runs, the organizer goes straight to the overview of another gathering and the server then answers with the file
+- **THEN** the browser saves the file of the first gathering under its name and the overview of the other gathering shows no alert
+
+#### Scenario: Return while the download runs
+- **WHEN** the download of one gathering still runs, the organizer goes to the overview of another gathering, returns through the browser history and presses "Download CSV" again
+- **THEN** no second request goes out and the browser saves one file once the server answers
+
+#### Scenario: Return after a late failure
+- **WHEN** the download of one gathering has failed while the organizer was on the overview of another gathering and the organizer returns to the first one
+- **THEN** the overview of the first gathering shows "Something went wrong. Try again."
+
+### Requirement: Announcement of a failure after a return
+An alert of a failed download that shows from the moment the overview opens SHALL stand in no region with `role="alert"`. The next press that downloads the file SHALL bring the region back before that download can fail, so that a screen reader announces a new failure.
+
+#### Scenario: Alert on the opened overview
+- **WHEN** the download of a gathering has failed and the organizer leaves its overview and returns to it
+- **THEN** the overview shows the alert and it carries no live role
+
+#### Scenario: New failure after a return
+- **WHEN** the overview has opened with the alert, the organizer presses "Download CSV" and the download fails again
+- **THEN** the alert shows in a region with `role="alert"` that was there and empty while the download ran
+
+### Requirement: Overview download of another organizer
+The alert of a failed download and a running download SHALL belong to the organizer who started it. Another organizer who signs in afterwards without loading the client anew SHALL see no alert of it and SHALL start a download of their own on a press.
+
+#### Scenario: Another organizer signs in
+- **WHEN** the download of one organizer has failed, the organizer signs out and another one signs in and opens the overview of the same gathering
+- **THEN** the overview shows no alert
+
+### Requirement: Time limit of the overview download
+A download of the CSV file that the overview fetches itself and that has not finished 30 seconds after the press SHALL end and count as failed. The limit SHALL NOT apply to a press with Ctrl, Cmd or Shift, which the browser handles. The limit SHALL cover the wait for the answer and the transfer of the whole file. The overview SHALL then show the alert of a failed download and keep its search, filters and rows. The next press on "Download CSV" SHALL start a new download.
+
+#### Scenario: No answer within the limit
+- **WHEN** an organizer searches the overview for "Anna", presses "Download CSV" and the server sends no answer within 30 seconds
+- **THEN** the browser saves no file, the overview shows "Something went wrong. Try again." as after any other failed download, and it still shows "Anna" in the search and the rows that match it
+
+#### Scenario: File stalls on its way
+- **WHEN** an organizer presses "Download CSV", the server starts to send the file and the rest does not arrive within 30 seconds of the press
+- **THEN** the browser saves no file and the overview shows the same alert
+
+#### Scenario: Next press after the limit
+- **WHEN** a download has ended at the limit, the organizer presses "Download CSV" again and the server answers with the file
+- **THEN** a second request goes out, the browser saves the file and the alert is gone
