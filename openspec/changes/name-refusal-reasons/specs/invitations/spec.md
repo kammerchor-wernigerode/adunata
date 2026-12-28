@@ -34,7 +34,7 @@ An organizer SHALL invite members to an open gathering by choosing them on a pag
 - **THEN** the step "Check" stays with every tick and shows "This gathering belongs to a project now. Invite members through the project.", in German "Dieses Treffen gehört jetzt zu einem Projekt. Lade Mitglieder über das Projekt ein."
 
 ### Requirement: Failed send of an invitation after a jump
-When a send of invitations fails, the step "Check" of the invitation to that gathering or project SHALL show the text that "Text of a failed action" of `user-interface` gives as an error alert, or "The invitations were not sent. Try again." without an answer of the server, and "Send {count} invitations" enabled while its ticks are those of the failed send or those that the organizer changed them to while it ran, also when another page was open at the moment the server answered.
+When a send of invitations fails, the step "Check" of the invitation to that gathering or project SHALL show the text that "Text of a failed action" of `user-interface` gives as an error alert, or "The invitations were not sent. Try again." without a usable answer, and "Send {count} invitations" enabled while its ticks are those of the failed send or those that the organizer changed them to while it ran, also when another page was open at the moment the server answered.
 
 #### Scenario: Failure after coming back
 - **WHEN** an organizer jumps from the step "Check" to another invitation and back during a send and the server then answers with status 500

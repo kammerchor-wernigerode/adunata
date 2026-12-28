@@ -61,7 +61,7 @@ Each card SHALL save on its own with its own "Save response". Several cards SHAL
 - **THEN** every card stays with the comment on the first card and the live region shows "Adunata did not answer. Try again in a moment."
 
 ### Requirement: Sending the invitation to a project
-After "Send {count} invitations" the page of the project SHALL open with the success alert `invitations-sent`, such as "12 members invited.", in German "12 Mitglieder eingeladen.", which takes the focus through `data-arrival-focus`. When sending fails, the step "Check" SHALL stay with every tick and show the text that "Text of a failed action" of `user-interface` gives as an error alert in the region of the step. Without an answer of the server it SHALL show "The invitations were not sent. Try again." instead.
+After "Send {count} invitations" the page of the project SHALL open with the success alert `invitations-sent`, such as "12 members invited.", in German "12 Mitglieder eingeladen.", which takes the focus through `data-arrival-focus`. When sending fails, the step "Check" SHALL stay with every tick and show the text that "Text of a failed action" of `user-interface` gives as an error alert in the region of the step. Without a usable answer, as "Request without a usable answer" of `user-interface` describes it, it SHALL show "The invitations were not sent. Try again." instead.
 
 #### Scenario: Sent
 - **WHEN** an organizer sends the invitation to 2 chosen members
@@ -143,7 +143,7 @@ After the action "Add to the line-up" the page SHALL read the member again on ev
 - **THEN** "Add to the line-up" and "Stop asking" are enabled again without a reload
 
 ### Requirement: Failed "Stop asking"
-A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. After a failure the page SHALL read the member again. When that read answers with status 404, the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt." When that read shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
+A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. After a failure the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt." When that read shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
 
 #### Scenario: Stop asking fails
 - **WHEN** the server answers "Stop asking" with status 500
@@ -303,7 +303,7 @@ A failed removal SHALL show the text that "Text of a failed action" of `user-int
 - **THEN** the question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and Clara stays in the line-up
 
 ### Requirement: Section "Link to the project" on the page of one member
-For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the state of the link is `active` the section SHALL offer `invitation-revoke`. A revoked or expired link SHALL offer no `invitation-revoke`. A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives as an `Alert` of the kind error in a region with `role="alert"`.
+For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the state of the link is `active` the section SHALL offer `invitation-revoke`. A revoked or expired link SHALL offer no `invitation-revoke`. A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives as an `Alert` of the kind error in a region with `role="alert"`. After an action that the server answers with status 404 the page SHALL stay open with that text and SHALL not read the member again, because that read would open the page of the project before anyone reads the reason.
 
 #### Scenario: Member of the line-up who joined through the link
 - **WHEN** an organizer opens the page of Clara, who joined the line-up by answering Yes through her link, whose mail of the project was sent and who has answered every gathering that takes responses

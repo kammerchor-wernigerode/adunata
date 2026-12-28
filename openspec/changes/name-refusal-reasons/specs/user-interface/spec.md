@@ -30,7 +30,7 @@ Every form, dialog and button that sends a request SHALL show the reason that th
 - **THEN** the first form shows "This is too long." at the field "Title" and the second shows "This gathering has ended and can no longer change." in its alert region
 
 ### Requirement: Something that no longer exists
-When the server answers an action with status 404 because its subject no longer exists, the control SHALL say what no longer exists and SHALL NOT ask to try again. A control that opens another page or counts a deletion as done after this answer SHALL keep doing so.
+When the server answers an action with status 404 because its subject no longer exists, the control SHALL say what no longer exists and SHALL NOT ask to try again. A control that opens another page or counts a deletion as done after this answer SHALL keep doing so. The download of the calendar file SHALL ask to reload the page instead, because the page then says what became of the link.
 
 #### Scenario: Save of a deleted gathering
 - **WHEN** an organizer saves the form of a gathering that another organizer deleted meanwhile
@@ -57,15 +57,25 @@ When the server answers an action with status 404 because its subject no longer 
 - **THEN** the gathering list opens as after a deletion
 
 ### Requirement: Text of a failed action
-When the request of an action fails, the control SHALL show the text of the first of these requirements that fits: "Failure after the session ended", "Reason of a refusal", "Something that no longer exists", "Error inside Adunata", "Request without a usable answer", "Refusal without a reason". The control SHALL keep the rest of its behaviour, such as its ticks. A list or a page that fails to load SHALL show the text of "Request without a usable answer" for every status.
+When the request of an action fails, the control SHALL show the text of the first of these requirements that fits: "Failure after the session ended", "Reason of a refusal", "Something that no longer exists", "Refusal because of the address", "Error inside Adunata", "Request without a usable answer", "Refusal without a reason". The control SHALL keep the rest of its behaviour, such as its ticks.
 
 #### Scenario: Refused save of the line-up at a gathering
 - **WHEN** an organizer unticks a member on the line-up page of a gathering, presses "Save", in German "Speichern", and the server refuses it with the code `cancelled`
 - **THEN** the bar shows "This gathering was cancelled in the meantime.", every tick stays and ticking a row hides the alert
 
+### Requirement: Text of a failed load
+A list or a page that fails to load SHALL show the text of "Request without a usable answer" for every status.
+
 #### Scenario: List that fails to load
 - **WHEN** an organizer opens the member list and the server answers `GET /api/members` with status 500
 - **THEN** the page shows "Adunata did not answer. Try again in a moment."
+
+### Requirement: Unexpected failure of an action
+Only "Error inside Adunata" and "Request without a usable answer" SHALL count as an unexpected failure of an action. Every other answer SHALL count as a refusal, also one without a known reason.
+
+#### Scenario: Question refused without a known reason
+- **WHEN** an organizer confirms "Take off this gathering" and the server refuses it with a code that the open page does not know
+- **THEN** the question stays open with "Adunata did not accept this. Reload the page and try again." and "Back" has the focus
 
 ### Requirement: Error inside Adunata
 An answer with status 500 and an identifier SHALL show "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", with that identifier. The text SHALL show no other detail of the error.
@@ -95,6 +105,9 @@ A refusal without a known reason SHALL show "Adunata did not accept this. Reload
 #### Scenario: Reason the client does not know
 - **WHEN** the server refuses "Send reminders" with a code that the open page does not know yet
 - **THEN** the dialog shows "Adunata did not accept this. Reload the page and try again."
+
+### Requirement: Refusal because of the address
+An answer with status 403 SHALL show "Adunata accepts nothing from the address of this page. Tell the operator.", in German "Adunata nimmt von der Adresse dieser Seite nichts an. Sag dem Betreiber Bescheid." The text SHALL NOT ask to reload the page, because a reload keeps the address.
 
 #### Scenario: Wrong address of the instance
 - **WHEN** the server answers an action with status 403, because the page has another address than the one the operator set
