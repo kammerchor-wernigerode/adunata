@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from './fixtures.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -49,7 +50,7 @@ async function resize(page: Page, width: number, fontSize: string): Promise<void
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, fontSize)
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   for (const name of [/^Staffing/, /^More filters/]) {
     await expect(page.getByRole('button', { name })).toBeVisible({ visible: width < wide })
   }
@@ -114,6 +115,25 @@ test('long name of a section wraps inside its button in the staffing block and i
   const sentence = page.getByRole('listitem').filter({ has: button }).locator(':scope > span').first()
   const [buttonBox, sentenceBox] = [await button.boundingBox(), await sentence.boundingBox()]
   expect(buttonBox!.x + buttonBox!.width, 'button left of the sentence').toBeLessThanOrEqual(sentenceBox!.x)
+})
+
+const scrollBarWidth = 15
+
+test('overview beside the sidebar on a page 992 px wide shows staffing in columns and every filter without a disclosure', async ({ page }) => {
+  await page.setViewportSize({ width: 992 + scrollBarWidth, height: 844 })
+  await openOverview(page)
+  const sections = Array.from({ length: 13 }, (_, index) => ({ id: index + 1, name: `Section ${index + 1}` }))
+  await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ json: { ...overview, sections } }))
+  await page.reload()
+  await expect(page.locator('[data-slot=sidebar]')).toBeVisible()
+  await expect(page.getByRole('toolbar', { name: 'Sections' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(Staffing|More filters)/ })).toHaveCount(0)
+  const row = page.getByRole('region', { name: 'Staffing' }).getByRole('listitem').first()
+  const [name, sentence, boxes] = await Promise.all([row.getByRole('button').first(), row.locator(':scope > span').first(), row.locator('[data-slot=staffing-box]').first()].map((part) => part.boundingBox()))
+  expect(name!.x + name!.width, 'sentence beside the name').toBeLessThanOrEqual(sentence!.x)
+  expect(sentence!.x + sentence!.width, 'boxes beside the sentence').toBeLessThanOrEqual(boxes!.x)
+  expect(boxes!.y, 'boxes on the line of the sentence').toBeLessThan(sentence!.y + sentence!.height)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 })
 
 test('long name of a section wraps inside its chip in the filters', async ({ page }) => {

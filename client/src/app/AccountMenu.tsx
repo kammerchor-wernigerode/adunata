@@ -1,9 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router'
-import { ChevronDownIcon } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
-import { getCurrentSessionQueryKey, signOut } from '@/api/generated/api'
+import { Link, useMatchRoute } from '@tanstack/react-router'
+import { ChevronUpIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { SignedInOrganizer } from '@/api/generated/model'
+import { accountMenuPlacement } from '@/app/accountMenuPlacement'
+import type { SignOut } from '@/app/useSignOut'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -15,59 +15,63 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useSubmission } from '@/hooks/useSubmission'
 import { isLocale, supportedLocales } from '@/l10n/bundle'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
-type AccountMenuProps = { organizer: SignedInOrganizer }
+type AccountMenuProps = { organizer: SignedInOrganizer; signOut: SignOut }
 
-/** The signed-in organizer's menu with the own member entry, the language and sign-out. Names a failed sign-out next to its trigger, so the message outlasts the menu. */
-export function AccountMenu({ organizer }: AccountMenuProps) {
+/** The signed-in organizer's menu with the own member entry, the language and sign-out. Names a failed sign-out above its trigger, so the message outlasts the menu. */
+export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
   const translate = useTranslate()
   const languageLabelId = useId()
-  const triggerId = useId()
   const { locale, setLocale } = useLocale()
-  const navigate = useNavigate()
   const matchRoute = useMatchRoute()
-  const queryClient = useQueryClient()
-  const { pending, failed, submit } = useSubmission()
-  const [header, setHeader] = useState<HTMLDivElement | null>(null)
+  const [container, setContainer] = useState<HTMLDivElement | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const [placement, setPlacement] = useState<ReturnType<typeof accountMenuPlacement>>()
   const leavingPage = useRef(false)
   const name = `${organizer.firstName} ${organizer.lastName}`
   const ownEntry = { to: '/members/$memberId', params: { memberId: String(organizer.id) } } as const
 
-  function leave() {
-    return submit(async () => {
-      const result: { status: number } = await signOut()
-      if (result.status !== 204) return false
-      leavingPage.current = true
-      await navigate({ to: '/sign-in' })
-      await queryClient.resetQueries({ queryKey: getCurrentSessionQueryKey() })
-      queryClient.removeQueries({ type: 'inactive' })
-      return true
-    }, triggerId)
+  function changeOpen(next: boolean) {
+    if (next && trigger.current) {
+      trigger.current.scrollIntoView({ block: 'nearest' })
+      setPlacement(accountMenuPlacement(trigger.current))
+    }
+    setOpen(next)
   }
 
+  useEffect(() => {
+    if (!open) return undefined
+    const place = () => trigger.current && setPlacement(accountMenuPlacement(trigger.current))
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
+
   return (
-    <div ref={setHeader} className="flex min-w-0 flex-wrap items-center justify-end gap-y-2">
-      <span role="alert" className="mr-2 empty:mr-0">{failed ? translate('error-unexpected') : ''}</span>
-      <DropdownMenu modal={false}>
+    <div ref={setContainer}>
+      <p role="alert" className="mb-2 empty:mb-0">{signOut.failed ? translate('error-unexpected') : ''}</p>
+      <DropdownMenu modal={false} open={open} onOpenChange={changeOpen}>
         <DropdownMenuTrigger asChild>
           <Button
-            id={triggerId}
+            ref={trigger}
+            id={signOut.triggerId}
             variant="outline"
             aria-label={translate('account-menu-label', { name })}
-            className="max-w-full min-w-0 shrink"
+            className="h-auto min-h-11 w-full justify-between gap-1 px-3 py-1.5 text-left whitespace-normal"
           >
-            <span className="truncate">{name}</span>
-            <ChevronDownIcon aria-hidden />
+            <span className="min-w-0 hyphens-auto wrap-break-word">{name}</span>
+            <ChevronUpIcon aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          container={header}
-          aria-labelledby={triggerId}
-          align="end"
-          className="w-auto"
+          container={container}
+          aria-labelledby={signOut.triggerId}
+          side="top"
+          avoidCollisions={false}
+          {...placement}
+          className="overscroll-contain hyphens-auto wrap-break-word"
           onCloseAutoFocus={(event) => {
             if (leavingPage.current) event.preventDefault()
             leavingPage.current = false
@@ -87,7 +91,7 @@ export function AccountMenu({ organizer }: AccountMenuProps) {
             ))}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={pending} onSelect={leave}>
+          <DropdownMenuItem disabled={signOut.pending} onSelect={() => signOut.leave(() => (leavingPage.current = true))}>
             {translate('nav-sign-out')}
           </DropdownMenuItem>
         </DropdownMenuContent>

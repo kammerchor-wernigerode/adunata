@@ -16,5 +16,6 @@ if (typeof window !== 'undefined') {
   }
   window.scrollTo = () => {}
   Element.prototype.scrollIntoView = () => {}
+  Element.prototype.getAnimations = () => []
   HTMLCanvasElement.prototype.getContext = () => null
 }

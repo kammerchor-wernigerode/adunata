@@ -7,6 +7,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/ge
 import type { Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -284,6 +285,7 @@ describe('sign-in page', () => {
   })
 
   it('hides the organizer navigation after signing out', async () => {
+    wideContainers()
     let signedIn = true
     server.use(
       getLegalLinksMockHandler({}),
@@ -307,6 +309,7 @@ describe('sign-in page', () => {
   })
 
   it('signs in with a link and shows the organizer navigation', async () => {
+    wideContainers()
     let signedIn = false
     server.use(
       getLegalLinksMockHandler({}),

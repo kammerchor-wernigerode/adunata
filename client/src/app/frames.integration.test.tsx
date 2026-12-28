@@ -36,8 +36,15 @@ function serve(...handlers: Parameters<typeof server.use>) {
 
 async function expectFrame(width: 'max-w-frame' | 'max-w-reading') {
   const footer = await screen.findByRole('contentinfo')
-  const rows = [screen.getByRole('main'), screen.getByRole('banner').firstElementChild!, footer.firstElementChild!]
+  const rows: Element[] = [screen.getByRole('main'), footer]
+  if (width === 'max-w-reading') rows.push(screen.getByRole('banner').firstElementChild!)
   for (const row of rows) expect([...row.classList].filter((name) => name.startsWith('max-w-'))).toEqual([width])
+}
+
+function expectNoNavigation() {
+  expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Account of/ })).toBeNull()
 }
 
 function frameParts() {
@@ -76,13 +83,26 @@ describe('frame of an area', () => {
     await expectFrame('max-w-reading')
   })
 
-  it('is the narrow one on a personal link with a session and keeps the navigation', async () => {
+  it.each(['/invitation', '/project'])('is the narrow one on the personal link %s with a session and offers only the way to the gatherings', async (path) => {
     serve(signedIn, ...noInvitation)
-    renderApp('/invitation')
+    const { router } = renderApp(path)
     await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
     await expectFrame('max-w-reading')
     expect(headingInSection()).toBe(true)
-    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
+    expectNoNavigation()
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy()
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'To the gatherings' }))
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    expect(router.state.location.pathname).toBe('/gatherings')
+  })
+
+  it.each(['/invitation', '/project'])('offers only the language on the personal link %s without a session', async (path) => {
+    serve(signedOut, ...noInvitation)
+    renderApp(path)
+    await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    expectNoNavigation()
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy()
+    expect(within(screen.getByRole('banner')).queryAllByRole('link')).toEqual([])
   })
 
   it('keeps its elements while the next page of the organizer area loads', async () => {
@@ -129,7 +149,7 @@ describe('frame of the error page', () => {
     serve(http.get('*/api/session', () => (++requests === 1 ? HttpResponse.error() : HttpResponse.json(ada))))
     renderApp('/members')
     await screen.findByRole('heading', { level: 1, name: notLoading })
-    await screen.findByRole('navigation', { name: 'Main navigation' })
+    await screen.findByRole('link', { name: 'To the gatherings' })
     await expectFrame('max-w-reading')
     expect(headingInSection()).toBe(true)
   })
@@ -160,7 +180,7 @@ describe('frame of the error page', () => {
     frameParts().forEach((part, index) => expect(part).toBe(frameBeforeRetry[index]))
     await expectFrame('max-w-frame')
     expect(headingInSection()).toBe(false)
-    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy()
   })
 
   it('is the wide one with the section in the narrow column for an organizer', async () => {
@@ -191,14 +211,14 @@ describe('"Try again" on a personal link', () => {
     window.history.replaceState(null, '', `/#${'f'.repeat(64)}`)
     const { router, queryClient } = renderApp('/invitation')
     await screen.findByRole('heading', { level: 1, name: notLoading })
-    await screen.findByRole('navigation', { name: 'Main navigation' })
+    await screen.findByRole('link', { name: 'To the gatherings' })
     server.use(http.get('*/api/session', () => HttpResponse.error()))
     await act(() => queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey }))
-    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'To the gatherings' })).toBeTruthy()
     server.use(signedOut, ...noInvitation)
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
-    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'To the gatherings' })).toBeNull()
   })
 })
 

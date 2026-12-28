@@ -11,7 +11,7 @@ import { getCurrentSessionMockHandler, getGetGatheringCountsMockHandler, getGetG
 import type { Gathering, GatheringInput, LineUpMember, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { followDestination, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
@@ -519,7 +519,7 @@ describe('field of the projects', () => {
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
     await waitFor(() => expect(save().disabled).toBe(true))
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await followDestination('Gatherings')
     await waitFor(() => expect(gatherings).toHaveLength(1))
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await projectsSettled(queryClient)
@@ -552,7 +552,7 @@ describe('field of the projects', () => {
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
     await waitFor(() => expect(save().disabled).toBe(true))
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await followDestination('Gatherings')
     await waitFor(() => expect(gatherings).toHaveLength(1))
     pending[0]!()
     await projectsSettled(queryClient)

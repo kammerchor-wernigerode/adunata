@@ -84,6 +84,11 @@ export function focusedHeading(): string | undefined {
   return active?.matches(':is(h1, h2)[tabindex="-1"]') ? `${active.tagName} ${active.textContent}` : undefined
 }
 
+export async function followDestination(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+  await userEvent.click(within(await screen.findByRole('dialog', { name: 'Menu' })).getByRole('link', { name }))
+}
+
 export async function openQuestion(trigger: string) {
   await userEvent.click(await screen.findByRole('button', { name: trigger }))
   return screen.findByRole('alertdialog')

@@ -15,6 +15,7 @@ import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -119,7 +120,8 @@ function moveStatus(): HTMLElement {
 }
 
 describe('list of sections', () => {
-  it('opens from the page behind the settings entry of the header, which is current on every page of the settings', async () => {
+  it('opens from the page behind the settings entry of the sidebar, which is current on every page of the settings', async () => {
+    wideContainers()
     signedIn()
     const { router } = renderApp('/members')
     const navigation = await screen.findByRole('navigation', { name: 'Main navigation' })

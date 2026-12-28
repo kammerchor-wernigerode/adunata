@@ -19,7 +19,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/access/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -311,14 +311,11 @@ describe('member list', () => {
   })
 
   it('names the organizer pages in the navigation and marks the current one', async () => {
+    wideContainers()
     signedIn()
     renderApp('/members')
     const navigation = await screen.findByRole('navigation', { name: 'Main navigation' })
-    const current = within(navigation).getByRole('link', { name: 'Members' })
-    expect(current.getAttribute('aria-current')).toBe('page')
-    expect(current.className.split(' ')).toEqual(
-      expect.arrayContaining(['aria-[current=page]:font-semibold', 'aria-[current=page]:decoration-primary', 'aria-[current=page]:decoration-2']),
-    )
+    expect(within(navigation).getByRole('link', { name: 'Members' }).getAttribute('aria-current')).toBe('page')
     expect(within(navigation).getByRole('link', { name: 'Gatherings' }).getAttribute('aria-current')).toBeNull()
     expect(within(navigation).queryAllByRole('button')).toEqual([])
     expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Gatherings', 'Members', 'Settings'])
@@ -1217,10 +1214,6 @@ async function openMoreFilters() {
   if (!expanded()) await userEvent.click(moreFilters())
 }
 
-async function chooseInHeader(page: string) {
-  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: page }))
-}
-
 /** Holds the answer to the request for the gatherings until the test releases it. */
 function holdGatherings() {
   let release!: () => void
@@ -1615,7 +1608,7 @@ describe('section filter of the member list', () => {
     await screen.findByRole('link', { name: 'Member M001' })
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     try {
-      await chooseInHeader('Gatherings')
+      await followDestination('Gatherings')
       await gatherings.requested
       expect(router.state.location.pathname).toBe('/gatherings')
       expect(pressed()).toEqual(['Alto 30'])
@@ -1638,7 +1631,7 @@ describe('section filter of the member list', () => {
     await act(() => router.navigate({ to: '/members', state: { deleted: 'Anna Bergmann' } }))
     await screen.findByText('Anna Bergmann was deleted.')
     try {
-      await chooseInHeader('Gatherings')
+      await followDestination('Gatherings')
       await gatherings.requested
       expect(router.state.location.pathname).toBe('/gatherings')
       expect(screen.getByText('Anna Bergmann was deleted.')).toBeTruthy()
@@ -1649,7 +1642,7 @@ describe('section filter of the member list', () => {
     expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
   })
 
-  it('loads the members again on "Members" in the header', async () => {
+  it('loads the members again on "Members" in the menu', async () => {
     signedIn(sectioned, sectionList)
     const members = [...sectioned]
     const requests = counted(members, sectionList)
@@ -1657,19 +1650,19 @@ describe('section filter of the member list', () => {
     await screen.findByRole('link', { name: 'Anna Alt' })
     expect(requests.members).toBe(1)
     members.push({ ...ada, id: 27, firstName: 'Paula', lastName: 'Neu', mail: 'paula@example.org', sectionId: 3 })
-    await chooseInHeader('Members')
+    await followDestination('Members')
     expect(await screen.findByRole('link', { name: 'Paula Neu' })).toBeTruthy()
     await settled(app)
     expect(requests.members).toBe(2)
   })
 
-  it('drops the chips and loads the members again on "Members" in the header', async () => {
+  it('drops the chips and loads the members again on "Members" in the menu', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)
     const { router, queryClient } = renderApp('/members?sections=3')
     await screen.findByRole('link', { name: 'Anna Alt' })
     expect(requests.members).toBe(1)
-    await chooseInHeader('Members')
+    await followDestination('Members')
     await waitFor(() => expect(router.state.location.href).toBe('/members'))
     await waitFor(() => expect(requests.members).toBe(2))
     await settled({ router, queryClient })
@@ -1695,7 +1688,7 @@ describe('section filter of the member list', () => {
     expect(requests).toEqual({ members: 1, sections: 1 })
   })
 
-  it('adds no entry to the history on "Members" in the header after a chip on and off', async () => {
+  it('adds no entry to the history on "Members" in the menu after a chip on and off', async () => {
     signedIn(sectioned, sectionList)
     server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
     const requests = counted(sectioned, sectionList)
@@ -1708,7 +1701,7 @@ describe('section filter of the member list', () => {
     await userEvent.click(chip('Alto 3'))
     await waitFor(() => expect(router.state.location.href).toBe('/members'))
     await settled({ router, queryClient })
-    await chooseInHeader('Members')
+    await followDestination('Members')
     await waitFor(() => expect(requests.members).toBe(2))
     await settled({ router, queryClient })
     expect(requests.members).toBe(2)
@@ -1740,7 +1733,7 @@ describe('section filter of the member list', () => {
     try {
       await userEvent.click(chip('Alto 3'))
       await waitFor(() => expect(asked).toBe(true))
-      await chooseInHeader('Gatherings')
+      await followDestination('Gatherings')
       expect(router.state.location.pathname).toBe('/gatherings')
       expect(pressed()).toEqual(['Alto 3'])
       expect(names()).toEqual(['Anna Alt', 'Berta Alt', 'Hanna Alt'])
@@ -1765,7 +1758,7 @@ describe('section filter of the member list', () => {
     await waitFor(() => expect(requests.members).toBe(loaded + 1))
   })
 
-  it('loads the members again on "Members" in the header that supersedes the last chip off during the session check', async () => {
+  it('loads the members again on "Members" in the menu that supersedes the last chip off during the session check', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)
     const { router, queryClient } = renderApp('/members?sections=3')
@@ -1790,7 +1783,7 @@ describe('section filter of the member list', () => {
     try {
       await userEvent.click(chip('Alto 3'))
       await waitFor(() => expect(asked).toBe(true))
-      await chooseInHeader('Members')
+      await followDestination('Members')
     } finally {
       answer()
     }
@@ -1802,7 +1795,7 @@ describe('section filter of the member list', () => {
     expect(router.history.length).toBe(entries)
   })
 
-  it('loads the members again on a chip that supersedes "Members" in the header during the session check', async () => {
+  it('loads the members again on a chip that supersedes "Members" in the menu during the session check', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)
     const { router, queryClient } = renderApp('/members')
@@ -1825,7 +1818,7 @@ describe('section filter of the member list', () => {
     await queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' })
     const entries = router.history.length
     try {
-      await chooseInHeader('Members')
+      await followDestination('Members')
       await waitFor(() => expect(asked).toBe(true))
       await userEvent.click(chip('Alto 3'))
     } finally {
@@ -1858,7 +1851,7 @@ describe('section filter of the member list', () => {
     expect(router.history.length).toBe(entries)
     expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
-    await chooseInHeader('Members')
+    await followDestination('Members')
     await waitFor(() => expect(requests.members).toBe(2))
     await settled({ router, queryClient })
     expect(requests.members).toBe(2)
@@ -1881,7 +1874,7 @@ describe('section filter of the member list', () => {
     expect(router.history.length).toBe(entries)
   })
 
-  it('skips the reload on a chip chosen after the reload of "Members" in the header resolved and before its request answered', async () => {
+  it('skips the reload on a chip chosen after the reload of "Members" in the menu resolved and before its request answered', async () => {
     signedIn(sectioned, sectionList)
     let requests = 0
     let answer!: () => void
@@ -1901,7 +1894,7 @@ describe('section filter of the member list', () => {
     await openMoreFilters()
     const invalidations = vi.spyOn(queryClient, 'invalidateQueries')
     try {
-      await chooseInHeader('Members')
+      await followDestination('Members')
       await waitFor(() => expect(requests).toBe(2))
       await waitFor(() => expect(router.state.status).toBe('idle'))
       await userEvent.click(chip('Alto 3'))
@@ -1921,13 +1914,13 @@ describe('section filter of the member list', () => {
     expect(router.state.location.search).toEqual({ sections: '3' })
   })
 
-  it('loads nothing on chips after the reload of "Members" in the header settled', async () => {
+  it('loads nothing on chips after the reload of "Members" in the menu settled', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)
     const { router, queryClient } = renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
     await settled({ router, queryClient })
-    await chooseInHeader('Members')
+    await followDestination('Members')
     await settled({ router, queryClient })
     await openMoreFilters()
     await userEvent.click(chip('Alto 3'))
@@ -1947,7 +1940,7 @@ describe('section filter of the member list', () => {
     await settled({ router, queryClient })
     await openMoreFilters()
     try {
-      await chooseInHeader('Gatherings')
+      await followDestination('Gatherings')
       await gatherings.requested
       await userEvent.click(chip('Alto 3'))
       await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
@@ -1967,9 +1960,9 @@ describe('section filter of the member list', () => {
     server.use(getListGatheringsMockHandler(() => ({ upcoming: [], past: [], projects: [] })))
     const { router, queryClient } = renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
-    await chooseInHeader('Gatherings')
+    await followDestination('Gatherings')
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
-    await chooseInHeader('Members')
+    await followDestination('Members')
     await screen.findByRole('link', { name: 'Anna Alt' })
     await settled({ router, queryClient })
     const before = requests.members
@@ -2002,13 +1995,13 @@ describe('section filter of the member list', () => {
   it.each([
     ['an error status', () => new HttpResponse(null, { status: 500 })],
     ['no answer', () => HttpResponse.error()],
-  ])('loads the members once when the reload on "Members" in the header gets %s', async (_answer, failure) => {
+  ])('loads the members once when the reload on "Members" in the menu gets %s', async (_answer, failure) => {
     signedIn(sectioned, sectionList)
     const requests = failingReload(failure)
     const app = renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
     expect(requests.members).toBe(1)
-    await chooseInHeader('Members')
+    await followDestination('Members')
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await settled(app)
     expect(requests.members).toBe(2)

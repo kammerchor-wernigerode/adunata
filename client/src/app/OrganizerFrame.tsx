@@ -1,0 +1,29 @@
+import type { ReactNode } from 'react'
+import { EnsembleName } from '@/app/EnsembleName'
+import { blockWidth, wideFormFrom } from '@/app/frame'
+import { OrganizerMenu } from '@/app/OrganizerMenu'
+import { OrganizerSidebar } from '@/app/OrganizerSidebar'
+import { useSignOut } from '@/app/useSignOut'
+import { useWidthInRem } from '@/hooks/useWidthInRem'
+import { cn } from '@/lib/utils'
+
+export function OrganizerFrame({ children }: { children: (wide: boolean) => ReactNode }) {
+  const [measure, width] = useWidthInRem()
+  const signOut = useSignOut()
+  const wide = width >= wideFormFrom
+  return (
+    <div ref={measure}>
+      <div className={cn('mx-auto min-h-dvh max-w-block', wide ? 'grid grid-cols-[var(--container-sidebar)_minmax(0,1fr)]' : 'flex flex-col')}>
+        {wide ? (
+          <OrganizerSidebar signOut={signOut} awayFromEdge={width > blockWidth} />
+        ) : (
+          <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-1">
+            <OrganizerMenu signOut={signOut} />
+            <EnsembleName className="max-w-full flex-[1_1_8rem]" />
+          </header>
+        )}
+        {children(wide)}
+      </div>
+    </div>
+  )
+}

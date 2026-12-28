@@ -11,8 +11,8 @@ export function LegalFooter({ width }: { width: string }) {
   ].filter((entry): entry is { id: string; url: string; label: string } => Boolean(entry.url))
   if (entries.length === 0) return null
   return (
-    <footer className="border-t border-border">
-      <ul className={cn('mx-auto flex flex-wrap gap-6 px-4 py-4 text-sm', width)}>
+    <footer className={cn('mx-auto w-full px-4', width)}>
+      <ul className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border py-4 text-sm">
         {entries.map((entry) => (
           <li key={entry.id}>
             <a href={entry.url}>

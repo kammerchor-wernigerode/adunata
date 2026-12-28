@@ -7,6 +7,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/ge
 import type { Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -51,6 +52,7 @@ describe('page that does not load', () => {
   })
 
   it('leaves the focus on a link the person moved to while the retry ran', async () => {
+    wideContainers()
     silenceProvokedErrors('fetch failed')
     const answers: ((response: Response) => void)[] = []
     let holding = false
@@ -72,6 +74,7 @@ describe('page that does not load', () => {
   })
 
   it('shows its heading above the section on a page of an organizer', async () => {
+    wideContainers()
     silenceProvokedErrors('fetch failed')
     server.use(
       getLegalLinksMockHandler({}),

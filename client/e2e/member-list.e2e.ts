@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
+import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -28,12 +29,13 @@ async function layoutAt(page: Page, width: number, fontSize: string) {
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, fontSize)
+  await untilSettled(page)
   const moreFilters = page.getByRole('button', { name: /^More filters/ })
   await expect(moreFilters).toBeVisible()
   if ((await moreFilters.getAttribute('aria-expanded')) !== 'true') await moreFilters.click()
   const toolbar = page.getByRole('toolbar', { name: 'Sections' })
   await expect(toolbar).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   return toolbar.evaluate((group) => {
     const viewport = document.documentElement.clientWidth
     const chips = [...group.querySelectorAll('button')]
@@ -72,12 +74,26 @@ test('wide member list never paints the disclosure "More filters"', async ({ pag
   expect(await page.evaluate(() => (window as unknown as { framesWithMoreFilters: number }).framesWithMoreFilters)).toBe(0)
 })
 
+const scrollBarWidth = 15
+
+test('member list beside the sidebar on a page 992 px wide shows the chips without a disclosure and its rows in columns', async ({ page }) => {
+  await page.setViewportSize({ width: 992 + scrollBarWidth, height: 844 })
+  await openMemberList(page)
+  await expect(page.locator('[data-slot=sidebar]')).toBeVisible()
+  await expect(page.getByRole('toolbar', { name: 'Sections' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^More filters/ })).toHaveCount(0)
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Ada Member 1', exact: true }) })
+  const [name, section] = [await row.getByRole('link').boundingBox(), await row.getByText(sections[0]!.name).boundingBox()]
+  expect(section!.x, 'section in a column beside the name').toBeGreaterThanOrEqual(name!.x + name!.width)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+})
+
 test('label of the group "Sections" stays beside the first line of wrapped chips', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 })
   await openMemberList(page)
   const toolbar = page.getByRole('toolbar', { name: 'Sections' })
   await expect(toolbar).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
+  await untilSettled(page)
   const { first, last, box } = await toolbar.evaluate((group) => {
     const chips = group.querySelectorAll('button')
     return {
