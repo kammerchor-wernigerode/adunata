@@ -5,7 +5,7 @@ import { session } from './session.ts'
 
 const phone = { width: 390, height: 844 }
 
-test.use({ locale: 'en-US', storageState: session })
+test.use({ locale: 'en-US', timezoneId: 'Europe/Berlin', storageState: session })
 
 async function violations(page: Page) {
   return (await new AxeBuilder({ page }).analyze()).violations.map(({ id, help }) => `${id}: ${help}`)
