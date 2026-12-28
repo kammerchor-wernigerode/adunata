@@ -1,9 +1,10 @@
 use participation_application::{
     Instance, OutcomeChanged, Suppliers, gathering_about_to_be_deleted_in, gathering_cancelled_in,
-    project_about_to_be_deleted_in, projects_of_gathering_changed_in,
+    hold_recipients_of_cancellation_in, project_about_to_be_deleted_in,
+    projects_of_gathering_changed_in,
 };
 use planning_application::{PlanningEvent, Refused};
-use sqlx::PgConnection;
+use sqlx::{Acquire, PgConnection};
 use use_case::Failure;
 
 use crate::Tables;
@@ -34,6 +35,21 @@ where
     ) -> Result<Result<(), Refused>, Failure> {
         let (suppliers, instance) = (&self.suppliers, &self.instance);
         match event {
+            PlanningEvent::GatheringAboutToBeCancelled(gathering) => loop {
+                let mut savepoint = connection.begin().await?;
+                if hold_recipients_of_cancellation_in(
+                    &Tables,
+                    suppliers,
+                    &mut *savepoint,
+                    gathering,
+                )
+                .await?
+                {
+                    savepoint.commit().await?;
+                    break;
+                }
+                savepoint.rollback().await?;
+            },
             PlanningEvent::GatheringCancelled(gathering) => {
                 gathering_cancelled_in(&Tables, suppliers, instance, connection, gathering).await?;
             }

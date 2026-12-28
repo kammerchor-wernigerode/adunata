@@ -218,6 +218,33 @@ mod integration {
                 change.await;
             }
         }
+
+        async fn change_address_during_the_end_of(&self, method: &str, path: &str) {
+            let anna = self.member("Anna").await;
+            let weekend = self.weekend().await;
+            self.mailed_invitation(weekend, anna).await;
+            let mut holder = self.pool.begin().await.unwrap();
+            sqlx::query("SELECT id FROM planning.gatherings FOR UPDATE")
+                .execute(&mut *holder)
+                .await
+                .unwrap();
+            let path = path.replace("{id}", &weekend.to_string());
+            let (ended, (), ()) = tokio::join!(
+                self.as_organizer(method, &path, &Value::Null),
+                async {
+                    until_requests_wait(&self.pool, 1).await;
+                    self.change_address(anna, false).await;
+                },
+                async {
+                    until_requests_wait(&self.pool, 2).await;
+                    holder.rollback().await.unwrap();
+                }
+            );
+            assert!(ended.status.is_success(), "{}", ended.text);
+            let mail = self.only_waiting_mail().await;
+            assert!(mail.subject.starts_with("Abgesagt"), "{}", mail.subject);
+            assert_eq!(mail.recipient, NEW_ADDRESS);
+        }
     }
 
     #[tokio::test]
@@ -511,6 +538,22 @@ mod integration {
         let waiting = instance.waiting().await;
         let recipients: Vec<&str> = waiting.iter().map(|mail| mail.recipient.as_str()).collect();
         assert_eq!(recipients, [NEW_ADDRESS, NEW_ADDRESS]);
+    }
+
+    #[tokio::test]
+    async fn a_change_during_a_cancellation_ends_without_a_deadlock() {
+        instance()
+            .await
+            .change_address_during_the_end_of("POST", "/api/gatherings/{id}/cancellation")
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_change_during_a_deletion_ends_without_a_deadlock() {
+        instance()
+            .await
+            .change_address_during_the_end_of("DELETE", "/api/gatherings/{id}")
+            .await;
     }
 
     #[tokio::test]

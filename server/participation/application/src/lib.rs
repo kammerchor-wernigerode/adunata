@@ -18,8 +18,8 @@ mod testing;
 pub use answers::{AnswerRefusal, answer_for_member, answer_in_project, answer_invitation};
 pub use events::{
     OutcomeChanged, gathering_about_to_be_deleted_in, gathering_cancelled_in,
-    member_about_to_be_deleted_in, member_became_active_in, project_about_to_be_deleted_in,
-    projects_of_gathering_changed_in,
+    hold_recipients_of_cancellation_in, member_about_to_be_deleted_in, member_became_active_in,
+    project_about_to_be_deleted_in, projects_of_gathering_changed_in,
 };
 pub use invitations::{
     GatheringLineUpChange, GatheringLineUpChanged, GatheringLineUpMember, InvitationEntry,
