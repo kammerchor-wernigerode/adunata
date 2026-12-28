@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, Navigate, redirect } from '@tanstack/react-router'
+import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import {
   answerForMember,
@@ -19,7 +19,7 @@ import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { formatDateTime } from '@/l10n/dates'
+import { formatDateTime, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { useSubmission } from '@/hooks/useSubmission'
 import { dataOf } from '@/lib/dataOf'
@@ -78,23 +78,16 @@ function InvitationPage() {
 
   return (
     <>
-      <PageTitle title={translate('invitation-page-title', { name })} />
+      <PageTitle title={translate('invitation-page-title', { name })} subtitle={formatSpan(firstDay, lastDay, locale)} />
       <NarrowColumn>
-        <div className="-mt-3 max-w-reading">
-          <p className="mb-2">
-            <Link to="/gatherings/$gatheringId" params={{ gatheringId }} className="wrap-anywhere">
-              {gatheringData.title}
-            </Link>
-          </p>
-          <p className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={row.status} />
-            {row.changedBy && row.changedAt && (
-              <span className="text-sm text-muted-foreground">
-                {translate(`invitation-changed-by-${row.changedBy}`, { at: formatDateTime(row.changedAt, locale) })}
-              </span>
-            )}
-          </p>
-        </div>
+        <p className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
+          <StatusBadge status={row.status} />
+          {row.changedBy && row.changedAt && (
+            <span className="text-sm text-muted-foreground">
+              {translate(`invitation-changed-by-${row.changedBy}`, { at: formatDateTime(row.changedAt, locale) })}
+            </span>
+          )}
+        </p>
         <TwoGroups
           pair="cards"
           left={
