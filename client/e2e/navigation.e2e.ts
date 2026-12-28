@@ -383,6 +383,20 @@ for (const answer of ['before', 'after'] as const) {
 test('a step back, the own member entry and the page already shown close the menu', async ({ page }) => {
   await serve(page)
   await page.route('**/api/members/1', (route) => route.fulfill({ json: members[0] }))
+test('menu opened again while the chosen page loads closes when that page arrives', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/gatherings')
+  const release = await hold(page, '**/api/members')
+  await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+  await openMenu(page)
+  await expect(headingOf(page, 'Members')).toHaveCount(0)
+  release()
+  await expect(headingOf(page, 'Members')).toBeFocused()
+  await expect(dialogOf(page)).toHaveCount(0)
+})
+
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, '/gatherings')
   await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()

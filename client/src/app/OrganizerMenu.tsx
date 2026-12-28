@@ -31,11 +31,15 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
 
   useEffect(() => {
     if (!open) return undefined
-    return router.subscribe('onBeforeNavigate', ({ pathChanged, hrefChanged }) => {
-      if (!hrefChanged) return
+    function leaveFor({ pathChanged }: { pathChanged: boolean }) {
       if (pathChanged) changesPage.current = true
       setLeaving(true)
-    })
+    }
+    const unsubscribes = [
+      router.subscribe('onBeforeNavigate', (change) => change.hrefChanged && leaveFor(change)),
+      router.subscribe('onResolved', (change) => change.pathChanged && leaveFor(change)),
+    ]
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
   }, [open, router])
 
   useEffect(() => {
