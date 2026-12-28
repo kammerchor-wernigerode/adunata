@@ -11,7 +11,7 @@ import { formatDay } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
 
-type DatePickerProps = Pick<ComponentProps<typeof Button>, 'className' | 'disabled' | 'aria-invalid' | 'aria-describedby'> & {
+type DatePickerProps = Pick<ComponentProps<typeof Button>, 'className' | 'disabled' | 'aria-invalid' | 'aria-describedby' | 'aria-required'> & {
   ref?: RefCallback<HTMLElement>
   id: string
   labelId: string
@@ -38,6 +38,7 @@ export function DatePicker({
   lastDay,
   storedDay,
   className,
+  'aria-required': required,
   ...control
 }: DatePickerProps) {
   const translate = useTranslate()
@@ -63,6 +64,7 @@ export function DatePicker({
           max={lastDay || '9999-12-31'}
           onChange={(event) => onChange(event.target.value)}
           className="appearance-none pr-9 text-left [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-9 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-date-and-time-value]:text-left"
+          aria-required={required}
           {...control}
         />
         <CalendarDays aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" />

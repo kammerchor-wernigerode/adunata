@@ -544,7 +544,7 @@ describe('response page', () => {
     await userEvent.type(screen.getByLabelText('How many beds?'), '2.5')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     const count = screen.getByLabelText('How many beds?')
-    expect(count).toHaveProperty('required', true)
+    expect(count).toHaveProperty('ariaRequired', 'true')
     expect(count.getAttribute('aria-invalid')).toBe('true')
     await waitFor(() => expect(document.activeElement).toBe(count))
   })
@@ -603,7 +603,7 @@ describe('response page', () => {
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '9')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     const seats = screen.getByLabelText('How many seats are free, not counting you?')
-    expect(seats).toHaveProperty('required', true)
+    expect(seats).toHaveProperty('ariaRequired', 'true')
     expect(seats.getAttribute('aria-invalid')).toBe('true')
   })
 
@@ -1240,3 +1240,161 @@ describe('switching links in one tab', () => {
   })
 })
 
+
+async function openForm(answer: () => Response = () => new HttpResponse(null, { status: 500 })) {
+  const sent: ResponseValues[] = []
+  openLink(() => HttpResponse.json(page))
+  server.use(
+    http.put('*/api/invitation/response', async ({ request }) => {
+      sent.push((await request.json()) as ResponseValues)
+      return answer()
+    }),
+  )
+  await accept()
+  await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+  await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+  return sent
+}
+
+async function saveResponse() {
+  await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+}
+
+describe('check of a response before the request', () => {
+  const wrongTime = 'Choose a time within the days of the gathering in steps of 30 minutes.'
+
+  it('refuses a time between the steps until it lies on one', async () => {
+    const sent = await openForm()
+    await userEvent.click(screen.getByRole('radio', { name: /^Only part/ }))
+    const time = screen.getByLabelText('Time of arrival')
+    fireEvent.change(time, { target: { value: '18:10' } })
+    expect(screen.queryByText(wrongTime)).toBeNull()
+    await saveResponse()
+    expect(await screen.findByText(wrongTime)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(time))
+    expect(time.getAttribute('aria-invalid')).toBe('true')
+    expect(sent).toEqual([])
+    fireEvent.change(time, { target: { value: '18:30' } })
+    expect(screen.queryByText(wrongTime)).toBeNull()
+    await saveResponse()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.arrival).toBe('2027-03-12T18:30')
+  })
+
+  it('refuses a control character in the comment', async () => {
+    const sent = await openForm()
+    const comment = screen.getByLabelText('Comment (optional)')
+    fireEvent.change(comment, { target: { value: 'See\u0007you' } })
+    await saveResponse()
+    await waitFor(() => expect(document.activeElement).toBe(comment))
+    expect(document.getElementById(comment.getAttribute('aria-describedby')!)?.textContent).toBe('This value is not valid.')
+    expect(sent).toEqual([])
+    fireEvent.change(comment, { target: { value: ' See\n\tyou ' } })
+    await saveResponse()
+    await waitFor(() => expect(sent.map((values) => values.comment)).toEqual(['See\n\tyou']))
+  })
+
+  it('takes no more characters outside the Basic Multilingual Plane than the server', async () => {
+    const sent = await openForm()
+    const comment = screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)')
+    await userEvent.click(comment)
+    await userEvent.paste('\u{1d11e}'.repeat(1001))
+    expect(comment.value).toBe('\u{1d11e}'.repeat(1000))
+    await saveResponse()
+    await waitFor(() => expect(sent.map((values) => values.comment)).toEqual(['\u{1d11e}'.repeat(1000)]))
+  })
+
+  it('drops the refusal of the server once the value changes', async () => {
+    await openForm(() => HttpResponse.json({ errors: [{ field: 'comment', code: 'tooLong' }] }, { status: 422 }))
+    const comment = screen.getByLabelText('Comment (optional)')
+    fireEvent.change(comment, { target: { value: 'Late' } })
+    await saveResponse()
+    expect(await screen.findByText('The comment can have at most 2000 characters.')).toBeTruthy()
+    fireEvent.change(comment, { target: { value: 'Later' } })
+    expect(comment.getAttribute('aria-invalid')).toBeNull()
+  })
+
+  it.each([
+    ['I need a bed', 'How many beds?', '0', 'State how many beds, from 1 to 20.'],
+    ['Yes, by car', 'How many seats are free, not counting you?', '9', 'State the free seats, from 0 to 8.'],
+  ])('keeps its own message for a number after "%s"', async (choice, label, value, text) => {
+    const sent = await openForm()
+    await userEvent.click(screen.getByRole('radio', { name: choice }))
+    const count = screen.getByLabelText(label)
+    fireEvent.change(count, { target: { value } })
+    await saveResponse()
+    expect(await screen.findByText(text)).toBeTruthy()
+    expect(sent).toEqual([])
+  })
+
+  it('tells which questions are required', async () => {
+    await openForm()
+    expect(screen.getByRole('radiogroup', { name: 'Do you come by car?' }).ariaRequired).toBe('true')
+    expect(screen.getByLabelText('Comment (optional)').ariaRequired).toBeNull()
+  })
+
+  it('moves the focus to the refused question on every save and leaves it alone after that', async () => {
+    openLink(() => HttpResponse.json(page))
+    await accept()
+    for (const _ of [1, 2, 3]) {
+      await saveResponse()
+      await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Overnight stay' }).contains(document.activeElement)).toBe(true))
+    }
+    const comment = screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)')
+    await userEvent.type(comment, 'hello')
+    expect(comment.value).toBe('hello')
+    expect(document.activeElement).toBe(comment)
+  })
+
+  it('shows no error at a question that appears after the refused save', async () => {
+    openLink(() => HttpResponse.json(page))
+    await accept()
+    await saveResponse()
+    expect(await screen.findByText('Choose whether you need or offer beds.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('radio', { name: 'I need a bed' }))
+    expect(screen.getByLabelText('How many beds?').getAttribute('aria-invalid')).toBeNull()
+    expect(screen.queryByText('State how many beds, from 1 to 20.')).toBeNull()
+  })
+
+  it('shows no error at questions that appear after a failed save', async () => {
+    openLink(() => HttpResponse.json(page))
+    server.use(http.put('*/api/invitation/response', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await saveResponse()
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await accept()
+    expect(screen.queryByText('Choose whether you come by car.')).toBeNull()
+  })
+
+  it('moves the focus to an empty time and marks it as required next to its day', async () => {
+    await openForm()
+    await userEvent.click(screen.getByRole('radio', { name: /^Only part/ }))
+    const time = screen.getByLabelText('Time of arrival')
+    expect(time.ariaRequired).toBe('true')
+    fireEvent.change(time, { target: { value: '' } })
+    await saveResponse()
+    expect(await screen.findByText('Choose both a day and a time.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(time))
+  })
+
+  it('names only the step at a departure that also lies before the arrival', async () => {
+    openLink(() => HttpResponse.json(gatheringOf('2027-03-12', '2027-03-12')))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /^Only part/ }))
+    fireEvent.change(screen.getByLabelText('Time of arrival'), { target: { value: '18:00' } })
+    const departure = screen.getByLabelText('Time of departure')
+    fireEvent.change(departure, { target: { value: '17:45' } })
+    await saveResponse()
+    await waitFor(() => expect(document.getElementById(departure.getAttribute('aria-describedby') ?? '')?.textContent).toBe(wrongTime))
+    expect(screen.queryByText(/^Departure lies before arrival/)).toBeNull()
+  })
+
+  it('names the maximum for too many beds as the server does', async () => {
+    const sent = await openForm()
+    await userEvent.click(screen.getByRole('radio', { name: 'I need a bed' }))
+    fireEvent.change(screen.getByLabelText('How many beds?'), { target: { value: '21' } })
+    await saveResponse()
+    expect(await screen.findByText('State at most 20 beds.')).toBeTruthy()
+    expect(sent).toEqual([])
+  })
+})

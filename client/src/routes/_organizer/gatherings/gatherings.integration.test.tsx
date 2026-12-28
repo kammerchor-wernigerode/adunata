@@ -278,10 +278,14 @@ function savedLine() {
   return screen.getAllByRole('status')[0]!
 }
 
+function fieldOf(name: string) {
+  return name === 'Places' ? placesInput() : screen.getByLabelText(name)
+}
+
 async function fillNew() {
   await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
   await userEvent.type(placesInput(), 'Wernigerode')
-  await userEvent.type(screen.getByLabelText('Description'), 'We rehearse.')
+  await userEvent.type(screen.getByLabelText('Description (optional)'), 'We rehearse.')
   await pickDay('First day', '12')
   await pickDay('Last day', '14')
 }
@@ -343,7 +347,7 @@ describe('gathering form', () => {
     expect((title as HTMLInputElement).value).toBe('Rehearsal weekend')
     expect(screen.getByRole('button', { name: 'Change Wernigerode' })).toBeTruthy()
     expect(placesInput().value).toBe('')
-    expect(screen.getByLabelText<HTMLInputElement>('Description').value).toBe('We rehearse.')
+    expect(screen.getByLabelText<HTMLInputElement>('Description (optional)').value).toBe('We rehearse.')
     expect(screen.getByLabelText('First day').textContent).not.toMatch(/2027/)
     expect(screen.getByLabelText('Last day').textContent).not.toMatch(/2027/)
     await waitFor(() => expect(document.activeElement).toBe(title))
@@ -677,6 +681,102 @@ describe('gathering form', () => {
     )
     expect(await violations(container)).toEqual([])
     expect(stored).toEqual([])
+  })
+
+  it('drops the refusal of the deadline once the first day leaves room for it', async () => {
+    signedIn()
+    renderApp('/gatherings/new')
+    await fillNew()
+    const amount = screen.getByLabelText('Number of days or weeks')
+    await userEvent.type(amount, '5')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('The last day to answer cannot lie in the past.')).toBeTruthy()
+    await pickDay('First day', '19')
+    await waitFor(() => expect(amount.getAttribute('aria-invalid')).toBeNull())
+  })
+
+  it.each([
+    ['Title', 'x'.repeat(201), 'This is too long.'],
+    ['Title', 'Rehearsal\tweekend', 'This value is not valid.'],
+    ['Description (optional)', 'x'.repeat(5001), 'This is too long.'],
+    ['Description (optional)', 'We\u0007rehearse', 'This value is not valid.'],
+    ['Places', 'x'.repeat(201), 'A place has at most 200 characters.'],
+    ['Places', Array.from({ length: 21 }, (_, index) => `Hall ${index}`).join(', '), 'A gathering has at most 20 places.'],
+    ['Places', 'Drübeck\u0007Abbey', 'This value is not valid.'],
+    ['First day', '', 'Fill in this field.'],
+  ])('refuses the field "%s" before sending', async (label, value, text) => {
+    emulateCoarsePointer()
+    signedIn()
+    const stored = storing()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('Title')
+    const entered = { Title: 'Rehearsal weekend', Places: 'Wernigerode', 'First day': '2027-03-12', 'Last day': '2027-03-14', [label]: value }
+    for (const [name, content] of Object.entries(entered)) fireEvent.change(fieldOf(name), { target: { value: content } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(text)).toBeTruthy()
+    const refused = fieldOf(label)
+    await waitFor(() => expect(document.activeElement).toBe(refused))
+    expect(refused.getAttribute('aria-invalid')).toBe('true')
+    expect(stored).toEqual([])
+  })
+
+  it('sends texts at their limits', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    const stored = storing()
+    renderApp('/gatherings/new')
+    const places = Array.from({ length: 20 }, (_, index) => String(index).padStart(200, 'x'))
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'x'.repeat(200) } })
+    fireEvent.change(placesInput(), { target: { value: places.join(',') } })
+    fireEvent.change(screen.getByLabelText('Description (optional)'), { target: { value: `x\n${'x'.repeat(4998)}` } })
+    fireEvent.change(screen.getByLabelText('First day'), { target: { value: '2027-03-12' } })
+    fireEvent.change(screen.getByLabelText('Last day'), { target: { value: '2027-03-14' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await waitFor(() => expect(stored).toHaveLength(1))
+    expect(stored[0]!.places).toEqual(places)
+  })
+
+  it('checks an opened place with the text in the field', async () => {
+    signedIn()
+    renderApp('/gatherings/new')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
+    fireEvent.change(placesInput(), { target: { value: 'x'.repeat(201) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const tooLong = 'A place has at most 200 characters.'
+    expect(await screen.findByText(tooLong)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /^Change x/ }))
+    expect(screen.getByText(tooLong)).toBeTruthy()
+    await userEvent.type(placesInput(), '{Backspace}')
+    await waitFor(() => expect(placesInput().getAttribute('aria-invalid')).toBeNull())
+    expect(screen.queryByText('Enter at least one place.')).toBeNull()
+  })
+
+  it('keeps the refusal of a deadline until the number is one the client accepts', async () => {
+    signedIn()
+    renderApp('/gatherings/new')
+    await fillNew()
+    const amount = screen.getByLabelText('Number of days or weeks')
+    await userEvent.type(amount, '50')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('The last day to answer cannot lie in the past.')).toBeTruthy()
+    fireEvent.change(amount, { target: { value: '40' } })
+    await act(async () => undefined)
+    expect(amount.getAttribute('aria-invalid')).toBe('true')
+    fireEvent.change(amount, { target: { value: '1' } })
+    await waitFor(() => expect(amount.getAttribute('aria-invalid')).toBeNull())
+  })
+
+  it('tells which fields are required and marks the optional ones', async () => {
+    emulateCoarsePointer()
+    signedIn()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('Title')
+    for (const field of [screen.getByLabelText<HTMLInputElement>('Title'), placesInput(), screen.getByLabelText<HTMLInputElement>('First day'), screen.getByLabelText<HTMLInputElement>('Last day')]) {
+      expect([field.ariaRequired, field.required, field.ariaInvalid]).toEqual(['true', false, null])
+    }
+    expect(screen.getByLabelText('Description (optional)').ariaRequired).toBeNull()
+    expect(screen.getByRole('group', { name: 'Deadline for responses (optional)' })).toBeTruthy()
+    expect(deutsch('gathering-deadline')).toBe('Frist für Antworten (freiwillig)')
   })
 
   it('marks a first day in the past', async () => {
@@ -1083,6 +1183,7 @@ describe('gathering form', () => {
     ['0', 'Enter a whole number of at least 1.'],
     ['5', 'The last day to answer cannot lie in the past.'],
     ['300000000', 'The last day to answer cannot lie in the past.'],
+    ['99999999999999999999', 'The last day to answer cannot lie in the past.'],
   ])('refuses the number %s before sending', async (amount, text) => {
     signedIn()
     let requests = 0

@@ -295,6 +295,7 @@ describe('form of a table', () => {
     const start = 'The period starts after the last day of a gathering.'
     expect((await field('Days until comments are deleted')).value).toBe('')
     expect(screen.getByRole('textbox', { name: 'Days until comments are deleted', description: `${start} Without a value: 30 days.` })).toBeTruthy()
+    expect(screen.queryByText(/\(optional\)/)).toBeNull()
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Days until responses are deleted', description: `${start} Without a value: 365 days.` }).value).toBe('90')
     expect(await violations(container)).toEqual([])
     expect(formatMessage([german], 'settings-default-days', { days: 30 })).toBe('Ohne Angabe: 30 Tage.')

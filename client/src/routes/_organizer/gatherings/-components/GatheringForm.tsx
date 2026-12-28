@@ -2,7 +2,7 @@ import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
-import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form'
+import { Controller, useForm, useWatch, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form'
 import {
   changeGathering,
   checkJoin,
@@ -37,14 +37,15 @@ import { formatDay, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
 import { invitationCount } from '@/participation/invitationCount'
+import { schemaResolver } from '@/lib/schemaCheck'
 import { finished, orFallback } from '@/lib/succeeded'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
 import { ProjectsPreview } from './ProjectsPreview'
 import { message } from './fieldMessage'
-import { gatheringProblems } from './gatheringProblems'
-import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
+import { gatheringSchema } from './gatheringSchema'
+import { deadlineDays, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
 const fields = ['projectIds', 'title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
 
@@ -84,7 +85,20 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
   const origin = settledOrigin?.project
   const returnTo = settledOrigin ? origin : project
+  const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [enteredAmount, setEnteredAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
+  const [enteredUnit, setEnteredUnit] = useState<DeadlineUnit>('days')
+  const [lateDay, setLateDay] = useState('')
+  const checkValues = schemaResolver<GatheringInput>(gatheringSchema(today, gathering), (error) => message(translate, error))
+  const checkForm: Resolver<GatheringInput> = (values, context, options) => {
+    const { amount, unit } = deadlineBefore(values.firstDay)
+    const days = deadlineDays(amount, unit)
+    const responseDeadlineDays = days === null ? null : Math.min(days ?? 0, Number.MAX_SAFE_INTEGER)
+    return checkValues({ ...values, places: places.current?.entered() ?? values.places, responseDeadlineDays }, context, options)
+  }
   const form = useForm<GatheringInput>({
+    resolver: checkForm,
+    shouldFocusError: false,
     defaultValues: gathering
       ? {
           title: gathering.title,
@@ -102,14 +116,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const chosenLastDay = useWatch({ control: form.control, name: 'lastDay' })
   const [tickChanged, setTickChanged] = useState(false)
   if (tickChanged && invited === undefined) setTickChanged(false)
-  const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
-  const [enteredAmount, setEnteredAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
-  const [enteredUnit, setEnteredUnit] = useState<DeadlineUnit>('days')
-  const [lateDay, setLateDay] = useState('')
-  const lateDayFits = lateDay !== '' && chosenFirstDay !== '' && lateDay <= lastDayToAnswer(chosenFirstDay, 1)
-  const deadlineAmount = lateDayFits ? daysBetween(lateDay, chosenFirstDay) : enteredAmount
-  const deadlineUnit = lateDayFits ? 'days' : enteredUnit
-  const refusedDay = lateDayFits ? '' : lateDay
+  const { amount: deadlineAmount, unit: deadlineUnit, refusedDay } = deadlineBefore(chosenFirstDay)
+  const recheckDeadline = useRef(false)
   const clearedFirstDay = useRef('')
   const chosenDeadline = deadlineDays(deadlineAmount, deadlineUnit)
   const originApplied = useRef(gathering !== undefined || origin !== undefined)
@@ -119,6 +127,12 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     originApplied.current = true
     form.setValue('projectIds', [origin])
   }, [origin, form])
+
+  useEffect(() => {
+    if (!recheckDeadline.current) return
+    recheckDeadline.current = false
+    void form.trigger('responseDeadlineDays')
+  })
 
   useEffect(() => {
     formPath.current = router.latestLocation.pathname
@@ -139,24 +153,27 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   function saveOrRefuse(addAnother: boolean) {
     return async (values: GatheringInput) => {
       setSaved(undefined)
-      const responseDeadlineDays = deadlineDays(deadlineAmount, deadlineUnit)
-      const problems = gatheringProblems(values, today, gathering?.firstDay)
-      const deadlineCode = responseDeadlineDays === undefined ? 'invalid' : deadlineProblem(responseDeadlineDays, values.firstDay, today, gathering?.lastDayToAnswer)
-      if (deadlineCode) problems.push({ field: 'responseDeadlineDays', code: deadlineCode })
-      if (responseDeadlineDays === undefined || refusedDay || problems.length > 0) {
-        if (problems.length > 0) refuseFields(values, problems)
-        else focusAfterSave.focus(`${id}-responseDeadlineDays-day`)
-        return
-      }
-      if (!(await finished(() => saveWithTicks(values, responseDeadlineDays, addAnother)))) refuseUnexpectedly()
+      if (refusedDay) focusAfterSave.focus(`${id}-responseDeadlineDays-day`)
+      else if (!(await finished(() => saveWithTicks(values, addAnother)))) refuseUnexpectedly()
     }
   }
 
-  async function saveWithTicks(values: GatheringInput, responseDeadlineDays: GatheringInput['responseDeadlineDays'], addAnother: boolean) {
+  function focusFirstRefused(refused: FieldErrors<GatheringInput>) {
+    setSaved(undefined)
+    const first = fields.find((name) => refused[name])
+    if (first) focusAfterSave.focus(`${id}-${first}`)
+  }
+
+  function deadlineBefore(firstDay: string): { amount: string; unit: DeadlineUnit; refusedDay: string } {
+    const lateDayFits = lateDay !== '' && firstDay !== '' && lateDay <= lastDayToAnswer(firstDay, 1)
+    return lateDayFits ? { amount: daysBetween(lateDay, firstDay), unit: 'days', refusedDay: '' } : { amount: enteredAmount, unit: enteredUnit, refusedDay: lateDay }
+  }
+
+  async function saveWithTicks(values: GatheringInput, addAnother: boolean) {
     const projectIds = await ticksToSend(values.projectIds ?? [])
     if (projectIds === undefined) return
     const invitations = await invitationsBeforeSave()
-    if (invitations !== undefined) await save({ ...values, projectIds, responseDeadlineDays }, addAnother, invitations > 0)
+    if (invitations !== undefined) await save({ ...values, projectIds }, addAnother, invitations > 0)
   }
 
   /** The ticks to save. A new gathering from a project waits for a list of projects that still loads and adds the project of origin when that list holds it. Undefined when the form was left, when the session ended or when no usable list came, which names the failure and loads the list again. */
@@ -199,9 +216,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       if (wasLeft()) return event?.preventDefault()
       focusAfterSave.press(addAnother ? `${id}-save-next` : `${id}-save`)
       setRefusal('')
-      form.clearErrors('responseDeadlineDays')
       places.current?.commit()
-      return form.handleSubmit(saveOrRefuse(addAnother))(event)
+      return form.handleSubmit(saveOrRefuse(addAnother), focusFirstRefused)(event)
     }
   }
 
@@ -430,7 +446,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     setEnteredAmount(amount)
     setEnteredUnit(unit)
     setLateDay('')
-    form.clearErrors('responseDeadlineDays')
+    recheckDeadline.current = form.formState.isSubmitted
   }
 
   function chooseLastDayToAnswer(chosen: string) {
@@ -458,8 +474,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       <Controller
         control={form.control}
         name={name}
+        rules={name === 'firstDay' ? { deps: ['lastDay', 'responseDeadlineDays'] } : undefined}
         render={({ field: { ref, value, onChange } }) => (
           <DatePicker
+            aria-required="true"
             ref={ref}
             id={`${id}-${name}`}
             labelId={`${id}-${name}-label`}
@@ -467,7 +485,6 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
             onChange={(chosen) => {
               if (name === 'firstDay') {
                 moveLastDay(chosen)
-                form.clearErrors('responseDeadlineDays')
               } else {
                 clearedFirstDay.current = ''
               }
@@ -607,7 +624,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                   }
                   left={
                     <>
-                      {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
+                      {field('title', translate('gathering-title'), <Input autoComplete="off" aria-required="true" {...control('title')} />)}
                       <Controller
                         control={form.control}
                         name="places"

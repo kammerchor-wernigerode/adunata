@@ -3,6 +3,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { setNonce } from 'get-nonce'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { config } from 'zod/v4/core'
 import { TooltipProvider } from './components/ui/tooltip'
 import './index.css'
 import { LocalizationProvider } from './l10n/LocalizationProvider'
@@ -11,6 +12,7 @@ import { createAppRouter } from './router'
 
 const cspNonce = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce
 if (cspNonce) setNonce(cspNonce)
+config({ jitless: true })
 
 const queryClient = createQueryClient()
 const router = createAppRouter(queryClient)

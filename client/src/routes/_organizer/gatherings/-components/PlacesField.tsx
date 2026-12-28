@@ -5,8 +5,8 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
 import { commit, endsPlace, open, remove, type PlaceEntries } from './placeEntries'
 
-/** Lets the form turn typed text into an entry before it saves. */
-export type PlacesFieldHandle = { commit: () => string[] }
+/** Lets the form turn typed text into an entry before it saves and read the places with the typed text among them. */
+export type PlacesFieldHandle = { commit: () => string[]; entered: () => string[] }
 
 type Props = {
   id: string
@@ -57,7 +57,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
     return entries
   }
 
-  useImperativeHandle(ref, () => ({ commit: () => commitTyped().places }))
+  useImperativeHandle(ref, () => ({ commit: () => commitTyped().places, entered: () => commit(latest.current).entries.places }))
 
   useEffect(() => {
     const down = () => (pointer.current.down = true)
@@ -172,6 +172,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
             latest.current = entries
             setTyped(entries.typed)
             if (endsPlace(entries)) commitTyped()
+            else if (error) onChange(entries.places)
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing && typed.trim()) {

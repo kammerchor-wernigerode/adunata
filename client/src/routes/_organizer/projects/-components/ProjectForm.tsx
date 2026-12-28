@@ -2,8 +2,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { BaseSyntheticEvent, ReactElement } from 'react'
 import { useId, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, type FieldErrors } from 'react-hook-form'
 import { changeProject, createProject, getGetProjectQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
+import { CreateProjectBody } from '@/api/generated/api.zod'
 import type { Project, ProjectChange, FieldError as ServerFieldError } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -16,6 +17,7 @@ import type { Translate } from '@/l10n/translate'
 import { useTranslate } from '@/l10n/translate'
 import { statusOf } from '@/lib/dataOf'
 import { trimmed } from '@/lib/invisibleCharacter'
+import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
 import { DeleteProject } from './DeleteProject'
 
@@ -51,13 +53,23 @@ export function ProjectForm({ project }: { project?: Project }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
-  const form = useForm<Values>({ defaultValues: { name: project?.name ?? '', description: project?.description ?? '' } })
+  const form = useForm<Values>({
+    defaultValues: { name: project?.name ?? '', description: project?.description ?? '' },
+    resolver: schemaResolver(CreateProjectBody, (error, values) => errorMessage(translate, error, values)),
+    shouldFocusError: false,
+  })
   const { errors, isSubmitting } = form.formState
   const focusAfterSave = useFocusAfterSave(isSubmitting)
 
   function submit(event: BaseSyntheticEvent) {
     focusAfterSave.press(`${id}-save`)
-    return form.handleSubmit(saveOrRefuse)(event)
+    return form.handleSubmit(saveOrRefuse, focusFirstRefused)(event)
+  }
+
+  function focusFirstRefused(refused: FieldErrors<Values>) {
+    setRefusal('')
+    const first = fields.find((field) => refused[field])
+    if (first) focusAfterSave.focus(`${id}-${first}`)
   }
 
   async function saveOrRefuse(values: Values) {
@@ -137,7 +149,7 @@ export function ProjectForm({ project }: { project?: Project }) {
               <div role="alert" className="empty:hidden">
                 {refusal && <Alert variant="error">{refusal}</Alert>}
               </div>
-              {labelled('name', translate('section-name'), <Input autoComplete="off" {...inputProps('name')} />)}
+              {labelled('name', translate('section-name'), <Input autoComplete="off" aria-required="true" {...inputProps('name')} />)}
               {labelled('description', translate('gathering-description'), <Textarea rows={6} {...inputProps('description')} />)}
               <div className="flex flex-wrap gap-3">
                 <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
