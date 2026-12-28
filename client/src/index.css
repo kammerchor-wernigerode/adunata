@@ -129,6 +129,9 @@
     --input: #7c8a93;
     --ring: var(--foreground);
     --radius: 0.5rem;
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
     --bar-window: 30rem;
     --bar-room: calc((100vh - var(--bar-window) + 0.5px) * 1000);
 }
@@ -157,8 +160,16 @@
   * {
     @apply border-border outline-ring;
   }
+  html, body {
+    @apply bg-background;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+  }
+  #root {
+    min-height: 100dvh;
+    padding-inline: var(--safe-left) var(--safe-right);
+    background-color: var(--background);
   }
   html {
     @apply font-sans;

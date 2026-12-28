@@ -66,6 +66,15 @@ export async function open(page: Page, path: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready)
 }
 
+export async function reportSafeArea(page: Page, { side = 0, bottom = 0 }: { side?: number; bottom?: number }): Promise<void> {
+  await page.evaluate(
+    (insets) => {
+      for (const [property, inset] of Object.entries(insets)) document.documentElement.style.setProperty(property, `${inset}px`)
+    },
+    { '--safe-left': side, '--safe-right': side, '--safe-bottom': bottom },
+  )
+}
+
 export async function boxOf(locator: Locator) {
   const box = await locator.boundingBox()
   if (!box) throw new Error('The element is not visible')

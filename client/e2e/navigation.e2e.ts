@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
-import { boxOf, gathering, members, near, open, roomOfScrollBar, serve } from './organizer-area.ts'
+import { boxOf, gathering, members, near, open, reportSafeArea, roomOfScrollBar, serve } from './organizer-area.ts'
 import { untilPressOutsideCloses } from './settled.ts'
 
 test.use({ locale: 'en-US' })
@@ -313,6 +313,21 @@ test('skip link stands at the start of the block above the page and shifts nothi
   await link.focus()
   near((await boxOf(link)).top, 16, 'top edge on a scrolled page')
   expect(await page.evaluate(() => window.scrollY), 'place of the scrolled page').toBe(300)
+})
+
+test('sidebar and skip link keep clear of the safe area', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await open(page, '/members')
+  await reportSafeArea(page, { side: 59, bottom: 20 })
+  near((await boxOf(sidebarOf(page))).left, 59, 'left edge of the sidebar')
+  expect((await boxOf(accountOf(page))).bottom, 'lower edge of the account menu').toBeLessThanOrEqual(820 - 20)
+  await page.keyboard.press('Tab')
+  await expect(skipLinkOf(page)).toBeFocused()
+  near((await boxOf(skipLinkOf(page))).left, 75, 'left edge of the skip link')
+  await enlargeText(page, '400%')
+  await expect(skipLinkOf(page)).toBeFocused()
+  expect((await boxOf(skipLinkOf(page))).right, 'right edge of the skip link').toBeLessThanOrEqual(1180 - 59)
 })
 
 for (const [locale, name] of [

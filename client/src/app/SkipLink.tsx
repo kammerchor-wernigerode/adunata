@@ -9,7 +9,7 @@ export function SkipLink() {
     <Button
       asChild
       variant="outline"
-      className="fixed top-4 z-60 mx-4 h-auto min-h-11 py-2 text-center whitespace-normal not-focus:not-active:sr-only not-focus:not-active:min-h-0"
+      className="fixed top-4 z-60 mr-[calc(1rem+var(--safe-right))] ml-4 h-auto min-h-11 py-2 text-center whitespace-normal not-focus:not-active:sr-only not-focus:not-active:min-h-0"
     >
       <a href={`#${mainId}`} onClick={focusMain}>
         {translate('nav-skip-to-main')}

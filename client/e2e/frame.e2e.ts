@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
+import { tokenColour } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
-import { boxOf, gathering, near, open, project, serve, totals } from './organizer-area.ts'
+import { boxOf, gathering, near, open, project, reportSafeArea, roomOfScrollBar, serve, totals } from './organizer-area.ts'
 
 test.use({ locale: 'en-US', launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--disable-features=OverlayScrollbar'] } })
 
@@ -216,6 +217,90 @@ test('menu of a narrow window keeps the place of the page and dims the room of t
   expect(await boxOf(mainHeading(page))).toEqual(before)
 })
 
+test('content of a phone held sideways keeps clear of the safe area and the page colour fills the window', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 844, height: 390 })
+  for (const path of ['/members', '/sign-in']) {
+    if (path === '/sign-in') await page.route('**/api/session', (route) => route.fulfill({ status: 401 }))
+    await open(page, path)
+    await reportSafeArea(page, { side: 59 })
+    const room = await roomOfScrollBar(page)
+    const outside = await page.evaluate((right) => {
+      const reaches = (element: Element) => {
+        const box = element.getBoundingClientRect()
+        return box.width > 1 && box.height > 1 && (box.left < 59 || box.right > right)
+      }
+      return [...document.querySelectorAll('#root *')].filter(reaches).map((element) => element.outerHTML.slice(0, 80))
+    }, 844 - room - 59)
+    expect(outside, path).toEqual([])
+    const colours = await page.evaluate(() => ['html', 'body', '#root'].map((name) => getComputedStyle(document.querySelector(name)!).backgroundColor))
+    expect(new Set(colours), `colours of ${path}`).toEqual(new Set([await tokenColour(page, '--background')]))
+    const root = await boxOf(page.locator('#root'))
+    expect([root.left, root.right], `page of ${path}`).toEqual([0, 844 - room])
+    expect(root.bottom).toBeGreaterThanOrEqual(390)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), path).toBe(true)
+  }
+})
+
+test('main heading keeps its place beside a safe area while a dialog opens and closes', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await open(page, '/members/100')
+  await reportSafeArea(page, { side: 59 })
+  const heading = page.locator('main h1')
+  const { left } = await boxOf(heading)
+  for (const [button, role] of [
+    ['Menu', 'dialog'],
+    ['Delete member', 'alertdialog'],
+  ] as const) {
+    await page.getByRole('button', { name: button }).click()
+    await expect(page.getByRole(role)).toBeVisible()
+    await expect(page.locator('body')).toHaveAttribute('data-scroll-locked')
+    expect((await boxOf(heading)).left, `${button} open`).toBe(left)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole(role)).toHaveCount(0)
+    await expect(page.locator('body')).not.toHaveAttribute('data-scroll-locked')
+    expect((await boxOf(heading)).left, `${button} closed`).toBe(left)
+  }
+})
+
+test('bar of a form keeps its buttons above the safe area only where it sticks', async ({ page }) => {
+  await serve(page)
+  const bar = page.locator('[data-slot=action-bar]')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/settings/sections/1')
+  await reportSafeArea(page, { bottom: 34 })
+  near((await boxOf(bar)).bottom, 844, 'lower edge of the bar')
+  expect((await boxOf(bar.getByRole('button').last())).bottom).toBeLessThanOrEqual(810)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await reportSafeArea(page, { bottom: 21 })
+  await expect(bar).toHaveCSS('padding-bottom', '12px')
+  expect((await boxOf(bar)).top, 'bar at the end of the form').toBeGreaterThan(390)
+})
+
+test('dialog higher than the window ends above the safe area and scrolls in itself', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 844, height: 390 })
+  for (const [path, button, role] of [
+    ['/members/100', 'Delete member', 'alertdialog'],
+    ['/projects/7', /^Remind /, 'dialog'],
+  ] as const) {
+    await open(page, path)
+    await reportSafeArea(page, { side: 59, bottom: 21 })
+    await page.evaluate(() => (document.documentElement.style.fontSize = '250%'))
+    await page.getByRole('button', { name: button }).click()
+    const dialog = page.getByRole(role)
+    await expect(dialog).toBeVisible()
+    const box = await boxOf(dialog)
+    expect(box.bottom, path).toBeLessThanOrEqual(390 - 21)
+    expect(box.top, path).toBeGreaterThanOrEqual(0)
+    expect(box.left, path).toBeGreaterThanOrEqual(59)
+    expect(await dialog.evaluate((element) => element.scrollHeight > element.clientHeight), path).toBe(true)
+    await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+    await expect(dialog.getByRole('button').last()).toBeInViewport({ ratio: 1 })
+  }
+})
+
 test('bar has the edges of its section or of the card it ends', async ({ page }) => {
   await serve(page)
   for (const path of ['/projects/7/line-up', '/settings/sections/1']) {
@@ -232,15 +317,17 @@ test('bar has the edges of its section or of the card it ends', async ({ page })
   }
 })
 
-for (const [width, height] of [
-  [1280, 800],
-  [390, 844],
+for (const [width, height, bottom] of [
+  [1280, 800, 0],
+  [390, 844, 0],
+  [390, 844, 34],
 ] as const) {
-  test(`focused field stands above the bar at ${width} by ${height} px`, async ({ page }) => {
+  test(`focused field stands above the bar at ${width} by ${height} px with a safe area of ${bottom} px`, async ({ page }) => {
     await serve(page)
     await page.setViewportSize({ width, height })
     for (const path of ['/settings/sections/1', '/settings/contact']) {
       await open(page, path)
+      await reportSafeArea(page, { bottom })
       const fields = page.locator('form').locator('input:not([aria-hidden=true]), textarea, [role=checkbox], [role=radio]')
       await fields.first().focus()
       const last = fields.last()
