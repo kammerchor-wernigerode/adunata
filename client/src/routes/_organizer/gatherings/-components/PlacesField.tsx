@@ -162,7 +162,6 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
           id={id}
           autoComplete="off"
           enterKeyHint="enter"
-          aria-required="true"
           aria-invalid={error ? true : undefined}
           aria-describedby={described}
           value={typed}

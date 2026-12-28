@@ -3035,8 +3035,7 @@
               "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
             },
             "description": "Texts in order, each different and without a comma.",
-            "maxItems": 20,
-            "minItems": 1
+            "maxItems": 20
           },
           "description": {
             "type": [

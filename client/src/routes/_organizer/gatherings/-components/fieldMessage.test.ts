@@ -20,6 +20,10 @@ describe('fieldMessage', () => {
     expect(message(translate, { field: 'places', code: 'invalid' })).toBe('error-invalid')
   })
 
+  it('gives the general text for an empty entry of the places', () => {
+    expect(message(translate, { field: 'places', code: 'required' })).toBe('error-field-required')
+  })
+
   it('looks up the places per code', () => {
     expect(message(translate, { field: 'places', code: 'comma' })).toBe('error-places-comma')
   })

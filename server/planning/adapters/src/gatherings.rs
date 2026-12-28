@@ -122,7 +122,7 @@ impl From<GatheringView> for Gathering {
 pub struct GatheringInput {
     #[schema(schema_with = web::required_line::<{ Title::MAX_LENGTH }>)]
     pub title: String,
-    #[schema(schema_with = web::required_lines::<{ Places::MAX_COUNT }, { Places::MAX_PLACE_LENGTH }>)]
+    #[schema(schema_with = web::distinct_lines::<{ Places::MAX_COUNT }, { Places::MAX_PLACE_LENGTH }>)]
     pub places: Vec<String>,
     #[serde(default)]
     #[schema(schema_with = web::optional_lines::<{ GatheringDescription::MAX_LENGTH }>)]

@@ -278,7 +278,7 @@ function storing() {
 }
 
 function placesInput() {
-  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Places' })
+  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Places (optional)' })
 }
 
 /** The line that names the gathering stored with save and add another. It comes before the announcements of the places. */
@@ -287,7 +287,7 @@ function savedLine() {
 }
 
 function fieldOf(name: string) {
-  return name === 'Places' ? placesInput() : screen.getByLabelText(name)
+  return name === 'Places (optional)' ? placesInput() : screen.getByLabelText(name)
 }
 
 async function fillNew() {
@@ -708,9 +708,9 @@ describe('gathering form', () => {
     ['Title', 'Rehearsal\tweekend', 'This value is not valid.'],
     ['Description (optional)', 'x'.repeat(5001), 'This is too long.'],
     ['Description (optional)', 'We\u0007rehearse', 'This value is not valid.'],
-    ['Places', 'x'.repeat(201), 'A place has at most 200 characters.'],
-    ['Places', Array.from({ length: 21 }, (_, index) => `Hall ${index}`).join(', '), 'A gathering has at most 20 places.'],
-    ['Places', 'Drübeck\u0007Abbey', 'This value is not valid.'],
+    ['Places (optional)', 'x'.repeat(201), 'A place has at most 200 characters.'],
+    ['Places (optional)', Array.from({ length: 21 }, (_, index) => `Hall ${index}`).join(', '), 'A gathering has at most 20 places.'],
+    ['Places (optional)', 'Drübeck\u0007Abbey', 'This value is not valid.'],
     ['First day', '', 'Fill in this field.'],
   ])('refuses the field "%s" before sending', async (label, value, text) => {
     emulateCoarsePointer()
@@ -718,7 +718,7 @@ describe('gathering form', () => {
     const stored = storing()
     renderApp('/gatherings/new')
     await screen.findByLabelText('Title')
-    const entered = { Title: 'Rehearsal weekend', Places: 'Wernigerode', 'First day': '2027-03-12', 'Last day': '2027-03-14', [label]: value }
+    const entered = { Title: 'Rehearsal weekend', 'Places (optional)': 'Wernigerode', 'First day': '2027-03-12', 'Last day': '2027-03-14', [label]: value }
     for (const [name, content] of Object.entries(entered)) fireEvent.change(fieldOf(name), { target: { value: content } })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(text)).toBeTruthy()
@@ -756,20 +756,6 @@ describe('gathering form', () => {
     expect(screen.getByText(tooLong)).toBeTruthy()
     await userEvent.type(placesInput(), '{Backspace}')
     await waitFor(() => expect(placesInput().getAttribute('aria-invalid')).toBeNull())
-    expect(screen.queryByText('Enter at least one place.')).toBeNull()
-  })
-
-  it('names missing places again once the typed text is gone', async () => {
-    signedIn()
-    renderApp('/gatherings/new')
-    await screen.findByLabelText('Title')
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    const missing = 'Enter at least one place.'
-    expect(await screen.findByText(missing)).toBeTruthy()
-    await userEvent.type(placesInput(), 'W')
-    await waitFor(() => expect(screen.queryByText(missing)).toBeNull())
-    await userEvent.type(placesInput(), '{Backspace}')
-    expect(await screen.findByText(missing)).toBeTruthy()
   })
 
   it('keeps the refusal of a deadline until the number is one the client accepts', async () => {
@@ -792,9 +778,11 @@ describe('gathering form', () => {
     signedIn()
     renderApp('/gatherings/new')
     await screen.findByLabelText('Title')
-    for (const field of [screen.getByLabelText<HTMLInputElement>('Title'), placesInput(), screen.getByLabelText<HTMLInputElement>('First day'), screen.getByLabelText<HTMLInputElement>('Last day')]) {
+    for (const field of [screen.getByLabelText<HTMLInputElement>('Title'), screen.getByLabelText<HTMLInputElement>('First day'), screen.getByLabelText<HTMLInputElement>('Last day')]) {
       expect([field.ariaRequired, field.required, field.ariaInvalid]).toEqual(['true', false, null])
     }
+    expect(placesInput().ariaRequired).toBeNull()
+    expect(deutsch('gathering-places')).toBe('Orte (freiwillig)')
     expect(screen.getByLabelText('Description (optional)').ariaRequired).toBeNull()
     expect(screen.getByRole('group', { name: 'Deadline for responses (optional)' })).toBeTruthy()
     expect(deutsch('gathering-deadline')).toBe('Frist für Antworten (freiwillig)')

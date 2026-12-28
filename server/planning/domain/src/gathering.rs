@@ -443,7 +443,7 @@ mod tests {
         let yesterday = fixed_day() - Duration::days(1);
         let proposal = GatheringProposal {
             title: " ".to_owned(),
-            places: vec![],
+            places: vec![" ".to_owned()],
             description: Some("a\0b".to_owned()),
             response_deadline_days: Some(0),
             projects: ids(&[9, 8, 9]),
@@ -480,8 +480,8 @@ mod tests {
     }
 
     #[test]
-    fn refuses_empty_places() {
-        assert_eq!(places_error_of(&[]), Some(PlacesRefusal::Required));
+    fn accepts_no_place_but_refuses_an_empty_entry() {
+        assert_eq!(places_error_of(&[]), None);
         assert_eq!(
             places_error_of(&["Köln", "  "]),
             Some(PlacesRefusal::Required)

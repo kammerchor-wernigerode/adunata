@@ -115,10 +115,9 @@ pub fn optional_lines<const MAX_LENGTH: usize>() -> Object {
 }
 
 #[must_use]
-pub fn required_lines<const MAX_ITEMS: usize, const MAX_LENGTH: usize>() -> Array {
+pub fn distinct_lines<const MAX_ITEMS: usize, const MAX_LENGTH: usize>() -> Array {
     ArrayBuilder::new()
         .items(required_line::<MAX_LENGTH>())
-        .min_items(Some(1))
         .max_items(Some(MAX_ITEMS))
         .description(Some("Texts in order, each different and without a comma."))
         .build()

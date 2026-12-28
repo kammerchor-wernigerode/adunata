@@ -14,7 +14,6 @@ export interface GatheringInput {
   title: string;
   /**
      * Texts in order, each different and without a comma.
-     * @minItems 1
      * @maxItems 20
      * @items.minLength 1
      * @items.maxLength 200

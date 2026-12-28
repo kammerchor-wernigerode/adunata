@@ -112,7 +112,6 @@ export const createGatheringBodyPlacesItemMax = 200;
 
 
 export const createGatheringBodyPlacesItemRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
-export const createGatheringBodyPlacesMin = 1;
 export const createGatheringBodyPlacesMax = 20;
 
 export const createGatheringBodyDescriptionMax = 5000;
@@ -125,7 +124,7 @@ export const createGatheringBodyResponseDeadlineDaysMin = 1;
 
 export const CreateGatheringBody = zod.object({
   "title": zod.string().min(createGatheringBodyTitleMin).max(createGatheringBodyTitleMax).regex(createGatheringBodyTitleRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
-  "places": zod.array(zod.string().min(createGatheringBodyPlacesItemMin).max(createGatheringBodyPlacesItemMax).regex(createGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).min(createGatheringBodyPlacesMin).max(createGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
+  "places": zod.array(zod.string().min(createGatheringBodyPlacesItemMin).max(createGatheringBodyPlacesItemMax).regex(createGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).max(createGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
   "description": zod.string().max(createGatheringBodyDescriptionMax).regex(createGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
   "start": zod.object({
   "date": zod.iso.date().optional(),
@@ -222,7 +221,6 @@ export const changeGatheringBodyPlacesItemMax = 200;
 
 
 export const changeGatheringBodyPlacesItemRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
-export const changeGatheringBodyPlacesMin = 1;
 export const changeGatheringBodyPlacesMax = 20;
 
 export const changeGatheringBodyDescriptionMax = 5000;
@@ -235,7 +233,7 @@ export const changeGatheringBodyResponseDeadlineDaysMin = 1;
 
 export const ChangeGatheringBody = zod.object({
   "title": zod.string().min(changeGatheringBodyTitleMin).max(changeGatheringBodyTitleMax).regex(changeGatheringBodyTitleRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
-  "places": zod.array(zod.string().min(changeGatheringBodyPlacesItemMin).max(changeGatheringBodyPlacesItemMax).regex(changeGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).min(changeGatheringBodyPlacesMin).max(changeGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
+  "places": zod.array(zod.string().min(changeGatheringBodyPlacesItemMin).max(changeGatheringBodyPlacesItemMax).regex(changeGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).max(changeGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
   "description": zod.string().max(changeGatheringBodyDescriptionMax).regex(changeGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
   "start": zod.object({
   "date": zod.iso.date().optional(),

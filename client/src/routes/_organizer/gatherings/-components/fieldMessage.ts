@@ -2,7 +2,6 @@ import type { GatheringProblem } from './gatheringProblems'
 import type { Translate } from '@/l10n/translate'
 
 const placeMessages: Partial<Record<GatheringProblem['code'], string>> = {
-  required: 'error-places-required',
   tooLong: 'error-places-too-long',
   comma: 'error-places-comma',
   duplicate: 'error-places-duplicate',
