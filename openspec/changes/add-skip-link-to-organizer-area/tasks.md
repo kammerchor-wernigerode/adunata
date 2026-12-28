@@ -12,6 +12,8 @@
 - [x] 2.3 Add an end-to-end test that deletes a member, returns to the skip link and presses Enter, and verify that the notice still stands
 - [x] 2.4 Add an end-to-end test of the place: the five widths of the spec, topmost at its centre, no shift of banner and `main`, and link and ring inside the window at 320 px with text at 200 % in both languages, with and without forced colours
 - [x] 2.5 Cover that the sign-in page and a personal link with a session have no skip link, in `client/src/app/frames.integration.test.tsx`, and that Tab and Shift+Tab never leave the open dialog "Menu" for it, in `client/e2e/navigation.e2e.ts`
+- [x] 2.6 Let the test of the flow also run on the form of a gathering, and verify that the focus skips the breadcrumbs there
+- [x] 2.7 Add end-to-end tests of a press on a scrolled page, of a window that loses the focus and of a press with a modifier key, and verify that each fails on an assertion without its line in the handler
 
 ## 3. Final check
 

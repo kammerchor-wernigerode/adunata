@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Landmarks and order of the focus
-A page of the organizer area SHALL have one banner, one main area and, with a legal link, one footer. In the wide form the banner SHALL be the whole sidebar with the navigation "Main navigation", in German "Hauptnavigation", in it. In the narrow form that navigation SHALL be in the dialog. The destinations SHALL be links in a list. Tab SHALL reach the skip link, the destinations, the account menu and then the content in the wide form, and the skip link, "Menu", in German "Menü", and then the content in the narrow form.
+A page of the organizer area SHALL have one banner, one main area and, with a legal link, one footer. In the wide form the banner SHALL be the whole sidebar with the navigation "Main navigation", in German "Hauptnavigation", in it. In the narrow form that navigation SHALL be in the dialog. The destinations SHALL be links in a list. Breadcrumbs SHALL be a navigation of their own with the name "Parent pages", in German "Übergeordnete Seiten", that holds an ordered list and stands before the main area. A page without breadcrumbs SHALL have no such navigation. Tab SHALL reach the skip link, the destinations, the account menu, the breadcrumbs and then the content in the wide form, and the skip link, "Menu", in German "Menü", the breadcrumbs and then the content in the narrow form.
 
 #### Scenario: Wide form
 - **WHEN** an organizer presses Tab repeatedly from the start of the list of members at 1280 px
@@ -11,8 +11,12 @@ A page of the organizer area SHALL have one banner, one main area and, with a le
 - **WHEN** an organizer presses Tab repeatedly from the start of the list of members at 390 px
 - **THEN** the focus goes to "Skip to main content", "Menu" and then to the first control of the main area
 
+#### Scenario: Page with breadcrumbs
+- **WHEN** an organizer presses Tab repeatedly from the start of the form of the gathering "Rehearsal weekend" at 1280 px and at 390 px
+- **THEN** after the trigger of the account menu the focus goes to "Gatherings" and "Rehearsal weekend" of the breadcrumbs at 1280 px, and after "Menu" it goes to "Rehearsal weekend" at 390 px, and then to the first control of the main area
+
 #### Scenario: Automatic check
-- **WHEN** axe checks the list of members at 1280 px, at 390 px and at 390 px with the dialog open
+- **WHEN** axe checks the list of members and the form of a gathering, each at 1280 px, at 390 px and at 390 px with the dialog open
 - **THEN** it reports no violation
 
 ## ADDED Requirements
@@ -33,11 +37,24 @@ A page in the frame of the organizer area SHALL have exactly one skip link, "Ski
 - **THEN** the focus stays in the dialog and never reaches the skip link
 
 ### Requirement: Press on the skip link
-A press on the skip link SHALL move the focus to the main area and SHALL leave the address, the history and the state of the history entry unchanged. The main area SHALL show no outline. It SHALL be focusable only from the press until it loses the focus.
+A press on the skip link SHALL move the focus to the main area and SHALL leave the address, the history and the state of the history entry unchanged. The main area SHALL show no outline. It SHALL be focusable only from the press until the focus moves to another element. When the window loses the focus, the main area SHALL keep it for the return. A main area that starts above the top of the window SHALL scroll to its start. A press with Ctrl, Cmd or Shift SHALL do what the browser does with every link.
 
 #### Scenario: Jump over the navigation
-- **WHEN** an organizer loads the list of members at 1280 px and at 390 px and presses Tab, Enter and Tab
+- **WHEN** an organizer loads the list of members and the form of a gathering, each at 1280 px and at 390 px, and presses Tab, Enter and Tab
 - **THEN** the first Tab focuses the skip link, Enter focuses the main area, whose computed `outline-style` is `none`, and the second Tab focuses an element inside the main area, which has no `tabindex` any more
+- **AND** on the form of the gathering the focus skips the breadcrumbs too
+
+#### Scenario: Scrolled page
+- **WHEN** an organizer scrolls the list of members down until the main area starts above the window and presses Enter on the skip link
+- **THEN** the main area has the focus and starts at the top of the window
+
+#### Scenario: Change of the window
+- **WHEN** an organizer presses Enter on the skip link, goes to another window and comes back
+- **THEN** the main area still has the focus, and the next Tab focuses an element inside it
+
+#### Scenario: Press with a modifier key
+- **WHEN** an organizer presses Enter on the skip link with Ctrl, Cmd or Shift held
+- **THEN** the page leaves the press to the browser and the focus does not move to the main area
 
 #### Scenario: Address and history
 - **WHEN** an organizer presses Enter on the skip link
