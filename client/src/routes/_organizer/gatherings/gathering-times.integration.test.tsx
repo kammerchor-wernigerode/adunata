@@ -299,6 +299,20 @@ describe('times that cannot be saved', () => {
     expect(await screen.findByText(text)).toBeTruthy()
   })
 
+  it('a message that came up while typing goes away with the other time', async () => {
+    await openNew()
+    await userEvent.clear(screen.getByLabelText('Title'))
+    await save()
+    await waitFor(() => expect(screen.getByLabelText('Title').ariaInvalid).toBe('true'))
+    enter(start(), '18:00')
+    await screen.findByRole('checkbox')
+    enter(end(), '15:00')
+    const text = 'The end must lie after the start. Choose a later time or a later day.'
+    await screen.findByText(text)
+    enter(start(), '12:00')
+    await waitFor(() => expect(screen.queryByText(text)).toBeNull())
+  })
+
   it('a start entered after a refused title leaves the empty end without a message', async () => {
     await openNew()
     await userEvent.clear(screen.getByLabelText('Title'))

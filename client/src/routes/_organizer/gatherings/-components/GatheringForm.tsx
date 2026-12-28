@@ -486,8 +486,12 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     )
   }
 
+  function isRefused(name: GatheringField) {
+    return refusedOnSave.includes(name) || errors[name] !== undefined
+  }
+
   function recheckRefused(...names: GatheringField[]) {
-    const refused = names.filter((name) => refusedOnSave.includes(name))
+    const refused = names.filter(isRefused)
     if (refused.length > 0) void form.trigger(refused)
   }
 
@@ -544,7 +548,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
         instanceTimeZone={instance.timeZone}
         otherZones={usesOtherZones(instance.timeZone)}
         onOtherZones={(otherZones) => {
-          if (refusedOnSave.includes('endTime')) recheck.current.push('endTime')
+          if (isRefused('endTime')) recheck.current.push('endTime')
           setChosenOtherZones(otherZones)
         }}
         start={{ value: startZone || instance.timeZone, stored: storedZones?.start, wallClock: `${chosenFirstDay || today}T${startTime || '12:00'}`, error: errors.startZone?.message }}
