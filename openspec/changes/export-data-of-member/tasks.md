@@ -24,7 +24,7 @@ Every scenario of the delta spec is an acceptance criterion. Tests go where the 
 
 ## 4. Documentation
 
-- [ ] 4.1 Rewrite "Answer a request for access" in `docs/operating/personal-data.md`. The export on the page of the member comes first. Say what the file leaves out, that arrival and departure are in the time zone of the instance and that the organizer reads the file before handing it out. Say that Article 15 also asks for purposes, recipients and periods, link the sections "Recipients" and "Periods" and say that the ensemble names the purposes itself.
-- [ ] 4.2 Keep in that section the steps by hand for free text in gatherings, projects, sections and comments of other members, and name the settings, the browser, logs and backups as places that the export does not reach. Keep the way to the role for an operator. Remove the steps and the list of data that the export replaces.
-- [ ] 4.3 Name exported files next to the CSV files under "Answer a request for deletion" and under "Recipients" in the same guide.
+- [x] 4.1 Rewrite "Answer a request for access" in `docs/operating/personal-data.md`. The export on the page of the member comes first. Say what the file leaves out, that arrival and departure are in the time zone of the instance and that the organizer reads the file before handing it out. Say that Article 15 also asks for purposes, recipients and periods, link the sections "Recipients" and "Periods" and say that the ensemble names the purposes itself.
+- [x] 4.2 Keep in that section the steps by hand for free text in gatherings, projects, sections and comments of other members, and name the settings, the browser, logs and backups as places that the export does not reach. Keep the way to the role for an operator. Remove the steps and the list of data that the export replaces.
+- [x] 4.3 Name exported files next to the CSV files under "Answer a request for deletion" and under "Recipients" in the same guide.
 - [ ] 4.4 Update the sections 3, 5 and 8 of `docs/arc42/` as design.md says. Verify with `python3 dev/markdown_links.py`, which prints nothing.

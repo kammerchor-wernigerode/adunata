@@ -109,7 +109,7 @@ The concept of [retention](../arc42/08-cross-cutting-concepts.md#retention-of-pe
 |-|-|
 |The configured mail server and through it the mail provider of the recipient|Name and address of the recipient, subject, content with the personal link or the sign-in link and the calendar file of each mail|
 |Whoever runs the host, the database, the reverse proxy or the backups|Possibly all stored data and all traffic, depending on their access|
-|Organizers|The records of all members and all invitations, responses, comments, line-ups and stored declines. They can download the responses to a gathering as a CSV file with name, section, status, arrival, departure, beds, seats and comment.|
+|Organizers|The records of all members and all invitations, responses, comments, line-ups and stored declines. They can download the responses to a gathering as a CSV file with name, section, status, arrival, departure, beds, seats and comment and the data of one member as a JSON file.|
 |Members with a personal link to a gathering|The names of those who answered yes or maybe and only the number of those who declined or have not answered, until the gathering ends or is cancelled|
 |Members in the line-up of a project|The same for each gathering that the link to the project shows them|
 |Asked members of a project|No names of other members and no numbers|
@@ -121,28 +121,34 @@ Adunata sends data to no other party. The server connects only to the database a
 
 ## Answer a request for access
 
-An organizer collects the data of a person from the pages. An operator without the role asks an organizer or gets the role with the [command `grant-organizer`](installation.md#recover-organizer-access).
+An organizer downloads the data that Adunata stores about a member as one JSON file.
+
+1. Open "Members" and search by name or mail address. Open the member.
+2. Choose "Download JSON" under "Export data". This also works for an inactive member.
+3. Read the file before you hand it out. A comment of the person can name other people.
+4. Look for the name in the places that the file does not cover and add what you find.
+
+Times of arrival and departure in the file are in the time zone of the instance. All other times are in UTC.
+
+The file leaves out this data:
+
+- hashes of links and sessions. The file only says that a link or a session is stored and holds the times that Adunata keeps about it.
+- the content of a waiting mail, because it can hold a link that still works. The file holds the recipient, the subject and the calendar file of that mail.
+- free text elsewhere that names the person, which means titles, places and descriptions of gatherings, names and descriptions of projects, names of sections and comments of other members
+
+The export does not reach these places, so check them yourself:
+
+- the settings in the table [`bootstrap`](configuration.md#settings) and the settings [`contact.mail`](configuration.md#settings) and [`mail.sender`](configuration.md#settings), which can name the person
+- the [browser](#browser) of the person
+- the [logs](#logs) of the reverse proxy, the mail server and the host
+- [backups](backup.md) of the database
+- files that organizers downloaded and mail that was already delivered
+
+Article 15 of the GDPR also asks for the purposes, the recipients and the periods. The sections [Recipients](#recipients) and [Periods](#periods) hold the last two. The ensemble names the purposes itself.
+
+An operator without the role asks an organizer or gets the role with the [command `grant-organizer`](installation.md#recover-organizer-access).
 
 The command has a lasting effect. It makes the member with the given address an active organizer who can read the data of all members, and it creates a member record with the given name and address if no member has the address. Nothing takes the role back by itself. Undo this once the request is answered. Open the member under "Members" and untick "Organizer", and also "Active" if the member was inactive before. If the command created the member, choose "Delete member" instead. Adunata refuses each of these steps for the only active organizer.
-
-These steps collect the data:
-
-1. Open "Members" and search by name or mail address. Open the member. The form shows first name, last name, mail address, language of mail, section and whether the member is active and an organizer. It lists neither gatherings nor projects.
-2. Open "Gatherings" and then each gathering, also the past ones. Enter only the last name under "Search name" and pick the person by first name, because this search compares the first name and the last name separately and finds nothing for a full name. The row shows the response with its comment. The name opens the page of the invitation, which also says when the response changed last and whether the member or an organizer changed it.
-3. Choose the order "By project" under "Gatherings", because only this order links the projects. Open each project, also the past ones. Look for the name under "Line-up" and "Asked". The name opens the page of the member in the project. It shows the gatherings of the member, also those the member was taken out of, or the stored declines of an asked member with their comments, and the state of the link to the project.
-4. Look for the name in the titles, places and descriptions of gatherings, in the names and descriptions of projects and in the names of sections.
-
-"Download CSV" on the page of a gathering holds the responses of everyone, so remove the rows of other people before you hand it out.
-
-No page shows the following data. Only the database holds it:
-
-- the time of creation of the member, of an invitation and of a link to a project
-- the time of a stored decline
-- sign-in links and sessions
-- the gatherings that mails of a project named and the hashes of links
-- the record left after "Stop asking" or "Remove from the line-up"
-- the invitation to a gathering that a member was taken out of, once no line-up of a project of that gathering holds the member
-- the content of a waiting mail and the delivery records with their times and attempts. The pages show at most whether the newest mail about an invitation or a project waits, was sent or failed.
 
 ## Answer a request for deletion
 
@@ -158,7 +164,7 @@ Deactivating is no deletion. For an organizer, untick "Organizer" together with 
 This data stays after a deletion, so check each place yourself:
 
 - free text that names the person in gatherings, projects, sections and comments of other members
-- CSV files that organizers downloaded
+- CSV files and exported JSON files that organizers downloaded
 - mail that was already delivered
 - [backups](backup.md) of the database, which bring the member back when you restore one
 - the [old database](backup.md#5-finish-the-restore) that a restore keeps under another name until you delete it
