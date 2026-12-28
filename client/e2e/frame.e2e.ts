@@ -217,6 +217,17 @@ test('menu of a narrow window keeps the place of the page and dims the room of t
   expect(await boxOf(mainHeading(page))).toEqual(before)
 })
 
+test('menu as wide as the window gives its surface colour to the room of the scroll bar', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/members')
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true)
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible()
+  const [room, surface] = [await colourAt(page, 388, 600), await colourAt(page, 360, 600)]
+  room.forEach((channel, index) => near(channel, surface[index]!, 'colour of the room'))
+})
+
 test('content of a phone held sideways keeps clear of the safe area and the page colour fills the window', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 844, height: 390 })

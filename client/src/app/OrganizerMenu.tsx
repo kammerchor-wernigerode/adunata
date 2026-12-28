@@ -70,8 +70,9 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
     if (changesPage.current) {
       event.preventDefault()
       if (router.state.resolvedLocation?.pathname === router.state.location.pathname) focusArrival()
-    } else if (focusCurrentDestination()) {
+    } else {
       event.preventDefault()
+      if (!focusCurrentDestination()) trigger.current?.focus({ preventScroll: true })
     }
   }
 

@@ -7,6 +7,8 @@
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+@custom-variant upright-phone (@media (orientation: portrait) and (width < 30rem));
+
 @custom-variant edge-to-edge {
   @container page (width < theme(--container-reading)) {
     @slot;
@@ -156,15 +158,28 @@
   }
 }
 
+@keyframes sheet-in {
+  from {
+    translate: -100% 0;
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    translate: -100% 0;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
   }
   html, body {
-    @apply bg-background;
+    background-color: var(--around-page, var(--background));
+    transition: var(--around-page-transition, none);
   }
   body {
-    @apply text-foreground;
+    @apply relative text-foreground;
   }
   #root {
     min-height: 100dvh;
@@ -179,8 +194,23 @@
     html body[data-scroll-locked] {
       margin-right: 0 !important;
     }
-    html:has(:is([data-slot$='dialog-overlay'], [data-slot='sheet-overlay'])) {
-      background: color-mix(in srgb, var(--background) 50%, black);
+  }
+  html:has(:is([data-slot$='dialog-overlay']:not([data-state='closed']), [data-slot='sheet-overlay']:not([data-leaving]))) {
+    --around-page: color-mix(in srgb, var(--background) 50%, black);
+  }
+  html:has([data-slot$='dialog-overlay']) {
+    --around-page-transition: background-color 100ms ease;
+  }
+  html:has([data-slot='sheet-overlay']) {
+    --around-page-transition: background-color 240ms var(--ease-out);
+    scroll-padding: 0 !important;
+  }
+  html:has([data-slot='sheet-overlay'][data-leaving]) {
+    --around-page-transition: background-color 180ms var(--ease-in);
+  }
+  @variant upright-phone {
+    html:has([data-slot='sheet-overlay']:not([data-leaving])) {
+      --around-page: var(--card);
     }
   }
   h1, h2, h3 {

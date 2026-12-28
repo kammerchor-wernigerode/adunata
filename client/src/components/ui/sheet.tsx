@@ -28,8 +28,9 @@ function SheetContent({
     <SheetPrimitive.Portal data-slot="sheet-portal">
       <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
+        data-leaving={leaving || undefined}
         className={cn(
-          "fixed inset-0 z-50 bg-black/50",
+          "absolute inset-0 z-50 bg-black/50",
           leaving
             ? "animate-out fade-out-0 fill-mode-forwards duration-180 ease-in"
             : "animate-in fade-in-0 duration-240 ease-out"
@@ -38,19 +39,37 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed top-0 left-0 z-50 h-dvh w-menu max-w-full overflow-y-auto overscroll-contain border-r border-input bg-card text-card-foreground outline-none",
+          "absolute top-[calc(var(--scrolled)-8rem)] left-0 z-50 h-[calc(100dvh+16rem)] w-[min(var(--container-menu)+var(--safe-left),100%)] border-r border-input bg-card py-32 pl-(--safe-left) text-card-foreground outline-none upright-phone:w-full upright-phone:border-r-0",
           leaving
-            ? "pointer-events-none! animate-out slide-out-to-left fill-mode-forwards duration-180 ease-in **:pointer-events-none!"
-            : "animate-in slide-in-from-left duration-240 ease-out",
+            ? "pointer-events-none! animate-[sheet-out_180ms_var(--ease-in)_forwards] **:pointer-events-none!"
+            : "animate-[sheet-in_240ms_var(--ease-out)]",
           className
         )}
         onClickCapture={leaving ? ignoreClick : undefined}
         {...props}
       >
-        <div className="flex min-h-full flex-col pt-3 pb-4">{children}</div>
+        <div
+          ref={keepInWindow}
+          data-slot="sheet-scroller"
+          className="h-dvh overflow-y-auto overscroll-contain pb-(--safe-bottom)"
+        >
+          <div className="flex min-h-full flex-col pt-3 pb-4">{children}</div>
+        </div>
       </SheetPrimitive.Content>
     </SheetPrimitive.Portal>
   )
+}
+
+function keepInWindow(scroller: HTMLDivElement) {
+  const surface = scroller.parentElement
+  const place = () => surface?.style.setProperty("--scrolled", `${window.scrollY}px`)
+  place()
+  window.addEventListener("scroll", place)
+  window.addEventListener("resize", place)
+  return () => {
+    window.removeEventListener("scroll", place)
+    window.removeEventListener("resize", place)
+  }
 }
 
 function ignoreClick(event: React.MouseEvent) {

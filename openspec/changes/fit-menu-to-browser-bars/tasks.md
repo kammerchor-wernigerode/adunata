@@ -11,15 +11,15 @@ Before the first task, read the brief for the navigation in the folder of the re
 
 ## 2. Dialog "Menu"
 
-- [ ] 2.1 Make overlay and content of `client/src/components/ui/sheet.tsx` absolute, with the surface beyond the window, the inner element that scrolls and the scroll position that follows `scroll` and `resize`. Verify with end-to-end tests of "Surface of the dialog "Menu" under the bars" and "Place of the page behind the dialog "Menu"" in `client/e2e/navigation.e2e.ts`.
-- [ ] 2.2 Give the dialog the width of the window without an edge in a window higher than wide and narrower than 30rem, and 18rem plus the safe area elsewhere. Adapt the existing tests in `client/e2e/navigation.e2e.ts` that expect 288 px, a backdrop beside the dialog or an edge at 390 px, that press beside it there, or that measure or scroll the content element. Verify that they pass at the limits the specification names.
-- [ ] 2.3 Slide the dialog with keyframes on `translate`. Verify with an end-to-end test that reads the keyframes of the running animation and finds `translate` and no `transform`, on opening and on closing, and that no animation runs with reduced motion.
+- [x] 2.1 Make overlay and content of `client/src/components/ui/sheet.tsx` absolute, with the surface beyond the window, the inner element that scrolls and the scroll position that follows `scroll` and `resize`. Verify with end-to-end tests of "Surface of the dialog "Menu" under the bars" and "Place of the page behind the dialog "Menu"" in `client/e2e/navigation.e2e.ts`.
+- [x] 2.2 Give the dialog the width of the window without an edge in a window higher than wide and narrower than 30rem, and 18rem plus the safe area elsewhere. Adapt the existing tests in `client/e2e/navigation.e2e.ts` that expect 288 px, a backdrop beside the dialog or an edge at 390 px, that press beside it there, or that measure or scroll the content element. Verify that they pass at the limits the specification names.
+- [x] 2.3 Slide the dialog with keyframes on `translate`. Verify with an end-to-end test that reads the keyframes of the running animation and finds `translate` and no `transform`, on opening and on closing, and that no animation runs with reduced motion.
 
 ## 3. Colour around the page
 
-- [ ] 3.1 Replace the rule for `html` in `client/src/index.css` with the shared rule for `html` and `body` and mark the leaving overlay in `sheet.tsx`. Verify with end-to-end tests of "Colour around the page while a dialog opens and closes" for the dialog "Menu" and one question, and of the room of the scroll bar at 390 px and 768 px in `client/e2e/frame.e2e.ts`.
+- [x] 3.1 Replace the rule for `html` in `client/src/index.css` with the shared rule for `html` and `body` and mark the leaving overlay in `sheet.tsx`. Verify with end-to-end tests of "Colour around the page while a dialog opens and closes" for the dialog "Menu" and one question, and of the room of the scroll bar at 390 px and 768 px in `client/e2e/frame.e2e.ts`.
 
 ## 4. Whole change
 
-- [ ] 4.1 Run the whole end-to-end suite where the services of the worktree allow it, with `client/e2e/overlays.e2e.ts` for the Content Security Policy, and view the dialog, a form, a list and another dialog at 390 by 844 px and at 844 by 390 px beside the prototype. Verify that no test fails and that no difference to the prototype remains unexplained.
-- [ ] 4.2 Name the open checks in the report from which the pull request is written: a real iPhone, upright and sideways, with the dialog "Menu" and one page each with a form, a list and another dialog, and the scaling of the other dialogs in Chrome 133. Verify that the report names both.
+- [x] 4.1 Run the whole end-to-end suite where the services of the worktree allow it, with `client/e2e/overlays.e2e.ts` for the Content Security Policy, and view the dialog, a form, a list and another dialog at 390 by 844 px and at 844 by 390 px beside the prototype. Verify that no test fails and that no difference to the prototype remains unexplained.
+- [x] 4.2 Name the open checks in the report from which the pull request is written: a real iPhone, upright and sideways, with the dialog "Menu" and one page each with a form, a list and another dialog, and the scaling of the other dialogs in Chrome 133. Verify that the report names both.
