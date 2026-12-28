@@ -9,10 +9,10 @@
 
 ## 2. Guides
 
-- [ ] 2.1 Extend the table of tags under "Container" in `docs/operating/installation.md` with the tag of a minor version and the purpose of each tag, and say that this tag gets no more fixes once a newer minor version is out. Verify against the scenarios of "Documented choice of an image tag".
-- [ ] 2.2 Tell the tag of a full version and the tag of a minor version apart under "Updates" in the same guide, in the paragraph on `latest` under "What a version promises" and in the steps for the container. Verify against the scenario "Update of the container" and that no sentence still says that every version tag has to be changed for an update.
-- [ ] 2.3 Name the job `minor` in the table of jobs in `docs/maintenance/releases.md` and the new tag wherever the text says that a pre-release leaves `latest` alone. Verify against the scenario "Read which tags a release moves".
-- [ ] 2.4 Say under "Choose the version" in the same guide that a fix of the runtime is a patch release, made by a pull request that updates `flake.lock`, unless `main` holds the update already, and raises the version. Say in the table that "a newer glibc" means the one that the archive needs from the host. Verify against the scenario "Read how to publish a fix of the runtime".
+- [x] 2.1 Extend the table of tags under "Container" in `docs/operating/installation.md` with the tag of a minor version and the purpose of each tag, and say that this tag gets no more fixes once a newer minor version is out. Verify against the scenarios of "Documented choice of an image tag".
+- [x] 2.2 Tell the tag of a full version and the tag of a minor version apart under "Updates" in the same guide, in the paragraph on `latest` under "What a version promises" and in the steps for the container. Verify against the scenario "Update of the container" and that no sentence still says that every version tag has to be changed for an update.
+- [x] 2.3 Name the job `minor` in the table of jobs in `docs/maintenance/releases.md` and the new tag wherever the text says that a pre-release leaves `latest` alone. Verify against the scenario "Read which tags a release moves".
+- [x] 2.4 Say under "Choose the version" in the same guide that a fix of the runtime is a patch release, made by a pull request that updates `flake.lock`, unless `main` holds the update already, and raises the version. Say in the table that "a newer glibc" means the one that the archive needs from the host. Verify against the scenario "Read how to publish a fix of the runtime".
 
 ## 3. Decision record and architecture documentation
 

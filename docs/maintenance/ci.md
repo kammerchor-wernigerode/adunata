@@ -7,7 +7,7 @@ The workflows live in [`.github/workflows/`](../../.github/workflows/). A workfl
 |[`CI`](#workflow-ci)|Pull request, push to `main`, by hand|The check `Verdict` and, for server or client, a release archive and an image|
 |[`review`](#workflow-review)|Pull request|Comments of Claude|
 |[`publish`](#workflow-publish)|After `CI` on `main`|The image of the commit and the tag `nightly`|
-|[`release`](releases.md)|Tag `v*`|A release on GitHub, the image of the version and the tag `latest`|
+|[`release`](releases.md)|Tag `v*`|A release on GitHub, the image of the version, the tag of its minor version and the tag `latest`|
 |[`site`](#workflow-site)|Push to `main` that changes the product site, after `release` for a tag|The product site on GitHub Pages|
 |[`client-dependencies`](#workflow-client-dependencies)|Pull request that changes the lock file of the client|The hash of the client dependencies for Dependabot|
 |[`advisories`](#workflow-advisories)|Daily, pull request that changes a lock file|A failure for advisories of crates, for severe ones of npm packages and for obsolete overrides and exclusions from the release age|
