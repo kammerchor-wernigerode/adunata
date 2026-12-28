@@ -8,7 +8,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/ge
 import type { Member } from '@/api/generated/model'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { setupApiServer } from '@/testing/server'
+import { recordRequests, setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -56,6 +56,10 @@ function frameParts() {
 
 function headingInSection() {
   return screen.getByRole('heading', { level: 1 }).closest('section') !== null
+}
+
+function linkInMain(name: string) {
+  return within(screen.getByRole('main')).getByRole('link', { name })
 }
 
 describe('frame of an area', () => {
@@ -221,7 +225,14 @@ describe('"Try again" on a personal link', () => {
   })
 })
 
-describe('frame of an unknown address', () => {
+describe('page for an unknown address', () => {
+  const unknown = 'This page does not exist'
+  const unknownPaths = ['/no/such/page', '/gatherings/5/no-such-page', '/sign-in/no-such-page']
+
+  async function unknownHeading() {
+    return screen.findByRole('heading', { level: 1, name: unknown })
+  }
+
   it('stands still and asks for the session no more than twice when the session does not load', async () => {
     silenceProvokedErrors('fetch failed')
     let requests = 0
@@ -232,17 +243,81 @@ describe('frame of an unknown address', () => {
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
     expect(requests).toBe(2)
     expect(screen.getByRole('main')).toBe(main)
+    await unknownHeading()
+    expect(linkInMain('To the sign-in')).toBeTruthy()
     await expectFrame('max-w-reading')
   })
 
+  it.each(unknownPaths)('shows %s in the frame of the organizer area with a session and leads to the gatherings', async (path) => {
+    serve(signedIn)
+    const requests = recordRequests(server)
+    const { router } = renderApp(path)
+    const heading = await unknownHeading()
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    await expectFrame('max-w-frame')
+    expect(headingInSection()).toBe(false)
+    expect(router.state.location.pathname).toBe(path)
+    expect(document.title).toBe(`${unknown} · Adunata`)
+    const link = linkInMain('To the gatherings')
+    expect(link.getAttribute('aria-current')).toBeNull()
+    expect(link.closest('[data-column=narrow] section')?.textContent).toContain('Check the address.')
+    expect(requests.filter((request) => request.includes('/api/gatherings'))).toEqual([])
+    await userEvent.click(link)
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    expect(router.state.location.pathname).toBe('/gatherings')
+  })
+
+  it.each(unknownPaths)('shows %s in the narrow frame without a session and leads to the sign-in', async (path) => {
+    serve(signedOut)
+    const requests = recordRequests(server)
+    const { router } = renderApp(path)
+    const heading = await unknownHeading()
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    await expectFrame('max-w-reading')
+    expect(headingInSection()).toBe(true)
+    expectNoNavigation()
+    expect(router.state.location.pathname).toBe(path)
+    expect(requests.filter((request) => request.includes('/api/gatherings'))).toEqual([])
+    const link = linkInMain('To the sign-in')
+    expect(link.getAttribute('aria-current')).toBeNull()
+    await userEvent.click(link)
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    expect(router.state.location.pathname).toBe('/sign-in')
+  })
+
   it.each([
-    ['the wide one with a session', signedIn, '/no/such/page', 'max-w-frame'],
-    ['the wide one with a session below the address of a gathering', signedIn, '/gatherings/1/nothing', 'max-w-frame'],
-    ['the narrow one without a session', signedOut, '/no/such/page', 'max-w-reading'],
-  ] as const)('is %s', async (_name, session, path, width) => {
-    serve(session, http.get('*/api/gatherings/1', () => HttpResponse.json({ id: 1, title: 'Rehearsal', projects: [] })))
+    ['with', signedIn, 'Zu den Treffen'],
+    ['without', signedOut, 'Zur Anmeldung'],
+  ])('is German for a person who reads German %s a session', async (_name, session, link) => {
+    serve(session)
+    renderApp('/no/such/page', 'de')
+    await screen.findByRole('heading', { level: 1, name: 'Diese Seite gibt es nicht' })
+    expect(screen.getByText('Prüfe die Adresse.')).toBeTruthy()
+    expect(linkInMain(link)).toBeTruthy()
+  })
+
+  it('gets the focus on its heading when an organizer comes back to it', async () => {
+    serve(signedIn)
+    const { router } = renderApp('/no/such/page')
+    await unknownHeading()
+    act(() => void router.navigate({ to: '/members' }))
+    const members = await screen.findByRole('heading', { level: 1, name: 'Members' })
+    await waitFor(() => expect(document.activeElement).toBe(members))
+    act(() => router.history.back())
+    const heading = await unknownHeading()
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
+  it.each(['/no/such/page', '/gatherings/5/no-such-page', '/members/100/no-such-page', '/projects'])('marks no destination as current on %s', async (path) => {
+    wideContainers()
+    serve(signedIn)
     renderApp(path)
-    expect(within(await screen.findByRole('main')).getByText('Not Found')).toBeTruthy()
-    await expectFrame(width)
+    await unknownHeading()
+    const destinations = within(screen.getByRole('navigation', { name: 'Main navigation' })).getAllByRole('link')
+    expect(destinations.map((link) => [link.textContent, link.getAttribute('aria-current')])).toEqual([
+      ['Gatherings', null],
+      ['Members', null],
+      ['Settings', null],
+    ])
   })
 })

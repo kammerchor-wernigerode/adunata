@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
-import { useRouter, useRouterState } from '@tanstack/react-router'
+import { useRouterState } from '@tanstack/react-router'
 import { useFrame } from '@/app/frame'
+import { useOpenedRoute } from '@/app/useOpenedRoute'
 import { useTranslate } from '@/l10n/translate'
 
 function comparablePath(pathname: string | undefined) {
@@ -8,12 +9,13 @@ function comparablePath(pathname: string | undefined) {
 }
 
 function useOpenedPage() {
-  const router = useRouter()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const opened = useOpenedRoute()
   const shown = useRouterState({ select: (state) => state.matches.at(-1)?.pathname })
-  const [, params, route] = router.getMatchedRoutes(pathname)
-  const steps = '**' in params ? undefined : route?.options.staticData?.steps
-  return { steps: steps ?? [], params, isShown: comparablePath(shown) === comparablePath(pathname) }
+  return {
+    steps: opened?.route.options.staticData?.steps ?? [],
+    params: opened?.params ?? {},
+    isShown: comparablePath(shown) === comparablePath(opened?.pathname),
+  }
 }
 
 export function useBreadcrumbs() {

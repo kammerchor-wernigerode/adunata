@@ -8,7 +8,7 @@ import { routeTree } from './routeTree.gen'
 export type RouterContext = { queryClient: QueryClient }
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
-  const router = createRouter({ routeTree, history, context: { queryClient }, defaultErrorComponent: RouteError, defaultNotFoundComponent: NotFound })
+  const router = createRouter({ routeTree, history, context: { queryClient }, defaultErrorComponent: RouteError, defaultNotFoundComponent: NotFound, notFoundMode: 'root' })
   onExpiredSession(queryClient, () => {
     if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })
   })

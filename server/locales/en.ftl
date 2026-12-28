@@ -1049,6 +1049,9 @@ error-unexpected = Something went wrong. Try again.
 error-page-title = The page is not loading right now
 error-page-text = Adunata did not answer. Try again in a moment.
 error-retry = Try again
+not-found-title = This page does not exist
+not-found-text = Check the address.
+not-found-to-sign-in = To the sign-in
 
 language-name-de = Deutsch
 language-name-en = English

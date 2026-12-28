@@ -1055,6 +1055,9 @@ error-unexpected = Etwas ist schiefgegangen. Versuch es noch einmal.
 error-page-title = Die Seite lädt gerade nicht
 error-page-text = Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.
 error-retry = Erneut versuchen
+not-found-title = Diese Seite gibt es nicht
+not-found-text = Prüfe die Adresse.
+not-found-to-sign-in = Zur Anmeldung
 
 language-name-de = Deutsch
 language-name-en = English
