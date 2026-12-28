@@ -172,7 +172,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
             latest.current = entries
             setTyped(entries.typed)
             if (endsPlace(entries)) commitTyped()
-            else if (error) onChange(entries.places)
+            else onChange(entries.places)
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing && typed.trim()) {

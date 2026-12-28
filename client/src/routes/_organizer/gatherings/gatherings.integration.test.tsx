@@ -751,6 +751,19 @@ describe('gathering form', () => {
     expect(screen.queryByText('Enter at least one place.')).toBeNull()
   })
 
+  it('names missing places again once the typed text is gone', async () => {
+    signedIn()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('Title')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const missing = 'Enter at least one place.'
+    expect(await screen.findByText(missing)).toBeTruthy()
+    await userEvent.type(placesInput(), 'W')
+    await waitFor(() => expect(screen.queryByText(missing)).toBeNull())
+    await userEvent.type(placesInput(), '{Backspace}')
+    expect(await screen.findByText(missing)).toBeTruthy()
+  })
+
   it('keeps the refusal of a deadline until the number is one the client accepts', async () => {
     signedIn()
     renderApp('/gatherings/new')
