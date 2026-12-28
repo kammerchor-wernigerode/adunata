@@ -66,7 +66,7 @@ A job of CI with a service container was the alternative. It would compile the t
 
 ### The oldest version rises with a minor release
 
-Support for a version ends on the day the PostgreSQL project ends it, and the installation guide names that day for the oldest version. The first minor release of Adunata after that day raises the oldest version in the guide and in the check. A patch release never raises it, because it needs no action from an operator. For version 15 that day is 2027-11-11. The release notes name the raise under "Before you update". `docs/maintenance/releases.md` holds this rule and the places to change and links to the installation guide for the version and the date. The pull request that raises the version adds an OpenSpec change with a delta, and the main spec follows when that change is archived.
+Support for a version ends on the day the PostgreSQL project ends it, and the installation guide names that day for the oldest version. The first minor release of Adunata after that day raises the oldest version in the guide and in the check. A patch release never raises it, because it needs no action from an operator. For version 15 that day is 2027-11-11. The release notes name the raise under "Before you update". `docs/maintenance/releases.md` holds this rule and the places to change and links to the installation guide for the version and the date. No check reminds a maintainer of the raise, so the steps to publish a release name it too and link to the rule. The pull request that raises the version adds an OpenSpec change with a delta, and the main spec follows when that change is archived.
 
 ### A change to `SECURITY.md` alone starts only the quick checks
 
@@ -74,7 +74,7 @@ No build reads the file, so it joins `pathsWithoutBuild`. The existing tests of 
 
 ### Architecture documentation
 
-Section 8, "Versions", changes its sentence about fixes, links to the installation guide for the release that brings a fix and gains the rules for the oldest PostgreSQL and for browsers with their reasons. It links to the installation guide for the numbers. Section 8, "Testing", says that the level "Server integration" and the level "Adapter" also run on the oldest supported version of PostgreSQL. No other section changes.
+Section 8, "Versions", changes its sentence about fixes, links to the installation guide for the release that brings a fix and gains the rules for the oldest PostgreSQL and for browsers with their reasons and rejected alternatives. It links to the installation guide for the numbers. Section 8, "Testing", says that the level "Server integration" and the level "Adapter" also run on the oldest supported version of PostgreSQL. No other section changes.
 
 No decision needs a record. Support of versions has its place in section 8, and ADR 0004 stays as it is, because PostgreSQL remains the only database. The check of the flake is tooling for tests.
 

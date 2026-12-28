@@ -19,12 +19,12 @@
 
 ## 4. Guides for maintainers
 
-- [x] 4.1 Say under "Choose the version" in `docs/maintenance/releases.md` when the oldest supported version of PostgreSQL rises and which places to change, which are the installation guide, the check and the package in `flake.nix` and the requirements of `service-operation` through the delta of an OpenSpec change. Link to the installation guide for the version and the date. Verify against the scenario "Read when the version rises".
+- [x] 4.1 Say under "Choose the version" in `docs/maintenance/releases.md` when the oldest supported version of PostgreSQL rises and which places to change, which are the installation guide, the check and the package in `flake.nix` and the requirements of `service-operation` through the delta of an OpenSpec change. Link to the installation guide for the version and the date. Name the raise in the steps under "Publish a release" too, with a link to the rule. Verify against the scenario "Read when the version rises".
 - [x] 4.2 Say in `docs/maintenance/dependency-updates.md` that a new major version of Vite or Tailwind CSS can raise the oldest browsers, that an update of another library in the bundle can do so too and that the numbers in the installation guide follow. Verify that the text links to the section "Requirements".
 
 ## 5. Architecture documentation
 
-- [x] 5.1 Update "Versions" in `docs/arc42/08-cross-cutting-concepts.md` with the releases that get fixes and the rules for PostgreSQL and browsers with their reasons, and link to the installation guide for the numbers. Verify that no sentence there still says that only the newest release gets fixes.
+- [x] 5.1 Update "Versions" in `docs/arc42/08-cross-cutting-concepts.md` with the releases that get fixes and the rules for PostgreSQL and browsers with their reasons and rejected alternatives, and link to the installation guide for the numbers. Verify that no sentence there still says that only the newest release gets fixes.
 - [x] 5.2 Say in the table of "Testing" in the same file that the levels "Adapter" and "Server integration" also run on the oldest supported version of PostgreSQL. Verify that the text names no command and no job.
 
 ## 6. Browsers that the guide names

@@ -33,7 +33,7 @@ Adunata SHALL support PostgreSQL 15 and every newer version that the PostgreSQL 
 - **THEN** it says that an older version may work but is neither tested nor supported
 
 #### Scenario: Change that the oldest version does not support
-- **WHEN** a change brings a query or a migration that works with PostgreSQL 17 and fails with PostgreSQL 15 in an integration test of the server
+- **WHEN** a change brings a query or a migration that works with a newer version of PostgreSQL and fails with PostgreSQL 15 in an integration test of the server
 - **THEN** the checks of the change fail
 
 ### Requirement: Rise of the oldest supported PostgreSQL
