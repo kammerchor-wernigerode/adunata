@@ -2464,7 +2464,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Days before the first day at which responses close, or null without a deadline."
+            "description": "Days from the last day to answer to the first day, or null without a deadline."
           },
           "lastDayToAnswer": {
             "type": [
@@ -2472,7 +2472,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The first day minus the deadline minus one day, or null without a deadline."
+            "description": "The first day minus the deadline, or null without a deadline."
           },
           "deadlinePassed": {
             "type": "boolean",
@@ -2545,7 +2545,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Days before the first day at which responses close. Null or absent means no deadline.",
+            "description": "Days from the last day to answer to the first day. Null or absent means no deadline.",
             "minimum": 1
           },
           "projectIds": {

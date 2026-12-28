@@ -181,7 +181,7 @@ impl ResponseDeadline {
 
     #[must_use]
     pub fn last_day_to_answer(&self, first_day: Date) -> Option<Date> {
-        first_day.checked_sub(Duration::days(i64::from(self.0) + 1))
+        first_day.checked_sub(Duration::days(i64::from(self.0)))
     }
 
     #[must_use]
