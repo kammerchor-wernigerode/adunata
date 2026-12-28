@@ -1397,6 +1397,7 @@ describe('check of a response before the request', () => {
     fireEvent.change(screen.getByLabelText('Time of arrival'), { target: { value: '18:00' } })
     const departure = screen.getByLabelText('Time of departure')
     fireEvent.change(departure, { target: { value: '17:45' } })
+    expect(document.getElementById(departure.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Departure lies before arrival. Choose a later time.')
     await saveResponse()
     await waitFor(() => expect(document.getElementById(departure.getAttribute('aria-describedby') ?? '')?.textContent).toBe(wrongTime))
     expect(screen.queryByText(/^Departure lies before arrival/)).toBeNull()

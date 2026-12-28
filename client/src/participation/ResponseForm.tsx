@@ -204,7 +204,8 @@ export function ResponseForm({
   const arrival = stated.arrival ? combined(stated.arrival) : null
   const departure = stated.departure ? combined(stated.departure) : null
   const endsTooEarly = coming && partial && !anyOutside && arrival !== null && departure !== null && departure <= arrival
-  const wrongOrder = endsTooEarly && liesOnAStep(shown('departure'))
+  const showsWrongStep = checked.includes('departure') && !liesOnAStep(shown('departure'))
+  const wrongOrder = endsTooEarly && !showsWrongStep
 
   useEffect(() => {
     if (focusQuestion) document.getElementById(`${id}-question`)?.focus()
