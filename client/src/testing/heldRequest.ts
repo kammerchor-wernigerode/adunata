@@ -7,6 +7,9 @@ export function heldRequest(path: string) {
   return {
     handler: http.get(path, () => new Promise<Response>((resolve) => (release = resolve))),
     asked: () => waitFor(() => expect(release).toBeDefined()),
-    answer: (response: Response) => release?.(response),
+    answer: (response: Response) => {
+      if (!release) throw new Error(`No request for ${path} has arrived yet`)
+      release(response)
+    },
   }
 }
