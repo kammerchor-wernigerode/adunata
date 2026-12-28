@@ -9,6 +9,7 @@ The repository expects these settings, which no file holds:
 |Private vulnerability reporting, which the form in the [security policy](../../SECURITY.md) needs|Settings, Advanced Security|
 |Ruleset for `main` that requires the check `Verdict`, with a bypass for admins|Settings, Rules|
 |Ruleset for tags `v*` that restricts creation, update and deletion, with a bypass for admins|Settings, Rules|
+|Immutable releases, which lock [a published release](releases.md#correct-a-mistake)|Settings, General, Releases|
 |GitHub App `adunata-client-dependencies` with the repository permission Contents read and write, installed on this repository only|Settings of the organization, Developer settings, GitHub Apps|
 |Secrets `CLIENT_DEPENDENCIES_APP_CLIENT_ID` and `CLIENT_DEPENDENCIES_APP_PRIVATE_KEY` with the client ID and a private key of that App, stored twice, as Dependabot secrets for runs that Dependabot starts and as Actions secrets for runs that a person starts by pushing to its branch|Settings, Secrets and variables, Dependabot and Actions|
 |GitHub App [Claude](https://github.com/apps/claude) installed on this repository|Settings of the organization, GitHub Apps|
