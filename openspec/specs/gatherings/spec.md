@@ -40,7 +40,7 @@ A new first day SHALL NOT be before today in the time zone of the instance. When
 - **THEN** Adunata stores the change
 
 ### Requirement: Days offered by the form of a gathering
-The form SHALL offer only days that can be valid and SHALL move the last day along with the first day.
+A calendar of the form SHALL enable only days that can be valid, and a native day field SHALL carry them as its limits. The limits of a native day field SHALL begin at the stored day when that lies earlier. The form SHALL move the last day along with the first day.
 
 #### Scenario: Calendar of the first day
 - **WHEN** an organizer opens the calendar of the first day
@@ -54,8 +54,12 @@ The form SHALL offer only days that can be valid and SHALL move the last day alo
 - **WHEN** the first day is 12 March, the last day is 14 March and the organizer changes the first day to 15 March
 - **THEN** the form shows 17 March as the last day
 
+#### Scenario: First day typed digit by digit
+- **WHEN** the first day is 14 March, the last day is 16 March and typing a new first day empties the native day field for a moment before it holds 10 February
+- **THEN** the form shows 12 February as the last day
+
 #### Scenario: Nothing moves without both days
-- **WHEN** the last day is set, the first day is empty and the organizer chooses a first day
+- **WHEN** the last day is set, the form never had a first day since then and the organizer chooses one
 - **THEN** the last day stays as it was
 
 ### Requirement: Edit gatherings
@@ -151,7 +155,7 @@ The invitation links of a cancelled gathering SHALL show that it is cancelled an
 - **THEN** Adunata shows that the gathering is cancelled and offers no form
 
 ### Requirement: Gathering list
-Adunata SHALL show organizers the gathering list in the order "By project" or "By date", as the choice "Order" holds. Without a project the list SHALL stand by date. By date, Adunata SHALL show upcoming gatherings first, ordered by first day, and past gatherings separately.
+Adunata SHALL show organizers the gathering list in the order "By project" or "By date", as the choice "Order" holds. Without a project the list SHALL stand by date. By date, Adunata SHALL show the current projects as "Current projects in the list by date" describes, then upcoming gatherings, ordered by first day, and then past gatherings separately.
 
 #### Scenario: Gathering has ended
 - **WHEN** the last day of a gathering has passed
@@ -163,7 +167,7 @@ Adunata SHALL show organizers the gathering list in the order "By project" or "B
 
 #### Scenario: No project
 - **WHEN** an organizer opens the gathering list while no project exists, also on a device that remembers "By date" or "By project"
-- **THEN** the page shows no choice "Order" and shows "Upcoming" and "Past" as the list by date
+- **THEN** the page shows no choice "Order" and no section "Current projects" and shows "Upcoming" and "Past" as the list by date
 
 ### Requirement: Past years of the gathering list
 Adunata SHALL group past gatherings by the year of their first day, latest year first and latest gathering first within a year. Each year SHALL show its number of gatherings and SHALL open and close on its own.
@@ -343,15 +347,15 @@ The form for a new gathering SHALL offer a second button "Save & add another", i
 - **THEN** the list shows the stored gathering among the upcoming gatherings
 
 ### Requirement: Deadline for responses
-A gathering SHALL have an optional deadline for responses, stored as a whole number of days before the first day of at least 1. Without a value the gathering SHALL have no deadline. The last day to answer SHALL be the first day minus the number of days minus one day, so it moves with the first day. The deadline SHALL pass when the day after the last day to answer begins in the time zone of the instance.
+A gathering SHALL have an optional deadline for responses, stored as a whole number of days before the first day of at least 1. Without a value the gathering SHALL have no deadline. The last day to answer SHALL be the first day minus the number of days, so it moves with the first day. The deadline SHALL pass when the day after the last day to answer begins in the time zone of the instance.
 
 #### Scenario: Last day to answer
 - **WHEN** an organizer creates a gathering with the first day 14 March 2027 and a deadline of 7 days
-- **THEN** Adunata stores `responseDeadlineDays` 7 and reports `lastDayToAnswer` `2027-03-06`
+- **THEN** Adunata stores `responseDeadlineDays` 7 and reports `lastDayToAnswer` `2027-03-07`
 
 #### Scenario: Smallest deadline
 - **WHEN** an organizer creates a gathering with the first day 14 March 2027 and a deadline of 1 day
-- **THEN** Adunata reports `lastDayToAnswer` `2027-03-12`
+- **THEN** Adunata reports `lastDayToAnswer` `2027-03-13`
 
 #### Scenario: No deadline
 - **WHEN** an organizer creates a gathering without `responseDeadlineDays`
@@ -366,11 +370,11 @@ A gathering SHALL have an optional deadline for responses, stored as a whole num
 - **THEN** Adunata answers with status 422 and the error code `invalid` on `responseDeadlineDays`
 
 #### Scenario: Last day to answer is today
-- **WHEN** today is 6 March 2027 in the time zone of the instance and an organizer creates a gathering with the first day 14 March 2027 and a deadline of 7 days
+- **WHEN** today is 7 March 2027 in the time zone of the instance and an organizer creates a gathering with the first day 14 March 2027 and a deadline of 7 days
 - **THEN** Adunata stores it and reports `deadlinePassed` false
 
 #### Scenario: Last day to answer in the past
-- **WHEN** today is 7 March 2027 in the time zone of the instance and an organizer creates a gathering with the first day 14 March 2027 and a deadline of 7 days
+- **WHEN** today is 8 March 2027 in the time zone of the instance and an organizer creates a gathering with the first day 14 March 2027 and a deadline of 7 days
 - **THEN** Adunata answers with status 422 and the error code `deadlineInPast` on `responseDeadlineDays`
 
 #### Scenario: Huge number of days
@@ -378,7 +382,7 @@ A gathering SHALL have an optional deadline for responses, stored as a whole num
 - **THEN** Adunata answers with status 422 and the error code `deadlineInPast` on `responseDeadlineDays`
 
 #### Scenario: Deadline has passed
-- **WHEN** today is 7 March 2027 in the time zone of the instance and a stored gathering has the first day 14 March 2027 and a deadline of 7 days
+- **WHEN** today is 8 March 2027 in the time zone of the instance and a stored gathering has the first day 14 March 2027 and a deadline of 7 days
 - **THEN** the gathering reports `deadlinePassed` true and `begun` false
 
 #### Scenario: Other change after the deadline
@@ -386,11 +390,11 @@ A gathering SHALL have an optional deadline for responses, stored as a whole num
 - **THEN** Adunata stores the change
 
 #### Scenario: Moved first day after the deadline
-- **WHEN** today is 7 March 2027, a gathering has the first day 14 March 2027 and a deadline of 7 days and an organizer moves the first day to 21 March 2027 with the same deadline
-- **THEN** Adunata stores the change, reports `lastDayToAnswer` `2027-03-13` and `deadlinePassed` false
+- **WHEN** today is 8 March 2027, a gathering has the first day 14 March 2027 and a deadline of 7 days and an organizer moves the first day to 21 March 2027 with the same deadline
+- **THEN** Adunata stores the change, reports `lastDayToAnswer` `2027-03-14` and `deadlinePassed` false
 
 #### Scenario: Moving the deadline into the past
-- **WHEN** today is 7 March 2027, a gathering has the first day 21 March 2027 and a deadline of 7 days and an organizer changes the deadline to 14 days
+- **WHEN** today is 8 March 2027, a gathering has the first day 21 March 2027 and a deadline of 7 days and an organizer changes the deadline to 14 days
 - **THEN** Adunata answers with status 422 and the error code `deadlineInPast` on `responseDeadlineDays` and keeps the gathering as it was
 
 #### Scenario: Removing a passed deadline
@@ -399,19 +403,19 @@ A gathering SHALL have an optional deadline for responses, stored as a whole num
 
 #### Scenario: Weeks in the form
 - **WHEN** an organizer has chosen 14 March 2027 as the first day, enters 2 and chooses the unit weeks
-- **THEN** the calendar shows 27 February 2027 and the form sends `responseDeadlineDays` 14
+- **THEN** the calendar shows 28 February 2027 and the form sends `responseDeadlineDays` 14
 
 #### Scenario: Day in the calendar
-- **WHEN** an organizer has chosen 14 March 2027 as the first day and picks 6 March 2027 in the calendar of the deadline
+- **WHEN** an organizer has chosen 14 March 2027 as the first day and picks 7 March 2027 in the calendar of the deadline
 - **THEN** the number shows 7 with the unit days and the form sends `responseDeadlineDays` 7
 
 #### Scenario: Calendar of the deadline
 - **WHEN** today is 1 March 2027 by the date of the browser, the first day is 14 March 2027 and an organizer opens the calendar of the deadline
-- **THEN** 1 March and 12 March are enabled and 28 February and 13 March are disabled
+- **THEN** 1 March and 13 March are enabled and 28 February and 14 March are disabled
 
 #### Scenario: First day moves
 - **WHEN** the first day is 14 March 2027 with a deadline of 7 days and the organizer changes the first day to 21 March 2027
-- **THEN** the number stays 7 and the calendar shows 13 March 2027
+- **THEN** the number stays 7 and the calendar shows 14 March 2027
 
 #### Scenario: Empty number
 - **WHEN** an organizer leaves the number of the deadline empty and saves
@@ -501,7 +505,7 @@ Removing the deadline SHALL always be valid.
 - **THEN** Adunata accepts the change
 
 ### Requirement: Deadline in the form
-The form of the gathering SHALL offer the deadline as an optional number with the unit days or weeks and, next to it, a calendar for the last day to answer. A number in weeks SHALL count 7 days per week. Choosing a day in the calendar SHALL set the number in days. Changing the number or the unit SHALL move the day in the calendar. An empty number SHALL mean no deadline.
+The form of the gathering SHALL offer the deadline as an optional number with the unit days or weeks and, next to it, a calendar for the last day to answer. A number in weeks SHALL count 7 days per week. Choosing a day in the calendar SHALL set the number in days. Changing the number or the unit SHALL move the day in the calendar. An empty number SHALL mean no deadline. While a native day field holds a refused day, the empty number SHALL block the save instead and a change of the unit SHALL leave that day.
 
 #### Scenario: Number, unit and calendar
 - **WHEN** an organizer opens the form of a gathering
@@ -520,18 +524,18 @@ The form of the gathering SHALL offer the deadline as an optional number with th
 - **THEN** the calendar moves to the matching day
 
 #### Scenario: Empty number means no deadline
-- **WHEN** the number is empty
+- **WHEN** the number is empty and no refused day stands beside it
 - **THEN** the gathering has no deadline
 
 ### Requirement: Selectable days of the deadline calendar
-The calendar of the deadline SHALL enable only the days from today by the date of the browser up to two days before the first day, and SHALL stay disabled without a first day.
+The calendar of the deadline SHALL enable only the days from today by the date of the browser up to the day before the first day. A native day field SHALL carry the same days as its limits, which begin at the stored day when that lies earlier. Both SHALL be disabled without a first day. They SHALL also be disabled when no such day is left, except a native field that still holds a refused day, which then has no limits.
 
 #### Scenario: Enabled days
 - **WHEN** an organizer opens the calendar of the deadline
-- **THEN** only the days from today by the date of the browser up to two days before the first day are enabled
+- **THEN** only the days from today by the date of the browser up to the day before the first day are enabled
 
 #### Scenario: No first day
-- **WHEN** the form has no first day
+- **WHEN** the form has no first day or the first day is today
 - **THEN** the calendar of the deadline is disabled
 
 ### Requirement: Messages for deadline errors
@@ -758,11 +762,15 @@ The deadline of the form SHALL carry the legend "Deadline for responses", in Ger
 - **THEN** the fields of the deadline wrap and the page does not scroll sideways
 
 ### Requirement: Sentence about the last day to answer in the form
-While the form has a first day and a number, a sentence SHALL name the last day to answer computed from the days in the form, followed by "After that, members can only decline.", in German "Danach können Mitglieder nur noch absagen." The calendar for the last day to answer SHALL stay.
+While the form has a first day and a number, a sentence SHALL name the last day to answer computed from the days in the form, followed by "After that, members can only decline.", in German "Danach können Mitglieder nur noch absagen." With a deadline of 1 day the sentence SHALL name only the last day to answer, because the gathering begins right after it and then takes no decline. The calendar for the last day to answer SHALL stay.
 
 #### Scenario: Sentence from the form
 - **WHEN** an organizer enters 14 March 2027 as first day and 7 days as deadline
-- **THEN** the form says "Last day to answer: Sat, March 6, 2027. After that, members can only decline.", in German "Letzter Tag für Antworten: Sa., 6. März 2027. Danach können Mitglieder nur noch absagen.", and the calendar shows 6 March 2027
+- **THEN** the form says "Last day to answer: Sun, March 7, 2027. After that, members can only decline.", in German "Letzter Tag für Antworten: So., 7. März 2027. Danach können Mitglieder nur noch absagen.", and the calendar shows 7 March 2027
+
+#### Scenario: Deadline of 1 day
+- **WHEN** an organizer enters 14 March 2027 as first day and 1 day as deadline
+- **THEN** the form says "Last day to answer: Sat, March 13, 2027", in German "Letzter Tag für Antworten: Sa., 13. März 2027", and says nothing about declining
 
 #### Scenario: No number
 - **WHEN** the number of the deadline is empty
@@ -952,8 +960,8 @@ As soon as one project exists, the gathering list SHALL show the choice "Order",
 - **THEN** the choice "Order" shows "By project" chosen and the page shows the sections "Current projects", "Without project" and "Past projects"
 
 #### Scenario: Remembered order
-- **WHEN** an organizer chooses "By date" and reloads the page
-- **THEN** the choice shows "By date" chosen and the page shows "Upcoming" and "Past"
+- **WHEN** an organizer chooses "By date" while a current project exists and reloads the page
+- **THEN** the choice shows "By date" chosen and the page shows "Current projects", "Upcoming" and "Past"
 
 #### Scenario: Back through the header
 - **WHEN** an organizer chose "By date", opens the page of a project and chooses the entry "Gatherings" of the header
@@ -1421,3 +1429,145 @@ When the cancellation of a gathering queues a cancellation mail to a member with
 #### Scenario: Member asked through a project
 - **WHEN** a mail of a project that names the gathering to the asked member Clara still waits, she has no invitation there and an organizer cancels the gathering
 - **THEN** the outbox holds the cancellation mail to Clara and still holds the mail of the project
+
+### Requirement: Current projects in the list by date
+By date, the gathering list SHALL start with the section "Current projects", in German "Aktuelle Projekte", as long as a current project exists. The section SHALL show one row per current project in the order of current projects and no gathering. Without a current project the section SHALL be left out.
+
+#### Scenario: Sections by date
+- **WHEN** an organizer opens the gathering list by date with a current project
+- **THEN** the page shows the sections "Current projects", "Upcoming" and "Past" in this order
+
+#### Scenario: Rows in the order of current projects
+- **WHEN** project A was created before project B and both have no gathering, project C has its next gathering in two weeks and project D in one week, and an organizer opens the gathering list by date
+- **THEN** "Current projects" shows the four rows B, A, D and C in this order and no row of a gathering
+
+#### Scenario: Only past projects
+- **WHEN** every project is past and an organizer opens the gathering list by date
+- **THEN** the page shows the choice "Order" and the sections "Upcoming" and "Past", and neither "Current projects" nor the name of a past project as a link
+
+#### Scenario: Current and past projects
+- **WHEN** a current project and a past project exist and an organizer opens the gathering list by date
+- **THEN** "Current projects" shows only the current project
+
+### Requirement: Row of a current project in the list by date
+A row SHALL hold the name of the project as its only link, to the page of the project, and, muted in small text, the span of the project as the head of its group by project writes it, or "No gatherings yet", in German "Noch keine Treffen". A name SHALL wrap and never be cut. In a wide list the spans SHALL stand in one column next to the names. In a narrow one a span that does not fit next to the name SHALL stand below it.
+
+#### Scenario: Row with a span
+- **WHEN** a current project has gatherings from 4 to 20 December 2026 and an organizer opens the gathering list by date
+- **THEN** its row shows the name as a link to `/projects/<id>` and "Fri, December 4 – Sun, December 20, 2026" muted in small text
+
+#### Scenario: Row of a project without a gathering
+- **WHEN** a project has no gathering and an organizer opens the gathering list by date
+- **THEN** its row shows the name as a link and "No gatherings yet", in German "Noch keine Treffen"
+
+#### Scenario: Spans on a wide screen
+- **WHEN** the list by date shows a project with a short name and a project with a name of 100 characters without spaces at 1280 px
+- **THEN** both spans start at the same left edge to the right of the names, and the long name is visible in full over several lines
+
+#### Scenario: Long name on a narrow screen
+- **WHEN** the list by date shows a project with a name of 100 characters without spaces at 320 px, at 390 px and at 390 px with text at 200 %
+- **THEN** the whole name is visible, the span stands below it and the page has no horizontal scrollbar
+
+### Requirement: Values of a gathering checked on saving
+On saving, the form SHALL refuse a missing title, first or last day with "Fill in this field.", missing places with "Enter at least one place.", a changed first day before today with "The first day cannot lie in the past." and a last day before the first day with "The last day cannot lie before the first day." It SHALL then send nothing and move the focus to the first refused field.
+
+#### Scenario: Empty days
+- **WHEN** an organizer fills in title and place of a new gathering, leaves both days empty and presses "Save", on a phone or on a computer
+- **THEN** both days show "Fill in this field." and nothing is sent
+
+#### Scenario: First day in the past
+- **WHEN** an organizer chooses yesterday as the first day in a native day field whose picker offers that day and presses "Save"
+- **THEN** the first day shows "The first day cannot lie in the past." and nothing is sent
+
+#### Scenario: Running gathering
+- **WHEN** an organizer changes the title of a running gathering whose stored first day lies before today and presses "Save"
+- **THEN** the form saves the gathering
+
+### Requirement: Last day to answer in a native day field
+A day later than the day before the first day that a native day field for the last day to answer hands over SHALL stay in the field, empty the number and show "Choose a day up to March 13, 2027.", in German "Wähle einen Tag bis 13. März 2027.", with the latest possible day. The form SHALL send nothing while that day stands there and move the focus to it on saving. Clearing the field SHALL mean no deadline.
+
+#### Scenario: Day too close to the gathering
+- **WHEN** the first day is 14 March 2027, the deadline is 7 days and an organizer chooses 14 March 2027 in a native day field whose picker offers that day
+- **THEN** the message shows, the number becomes empty and the field keeps 14 March 2027
+
+#### Scenario: Save with a day too close to the gathering
+- **WHEN** the organizer presses "Save" while the message shows
+- **THEN** nothing is sent and the last day to answer has the focus
+
+#### Scenario: First day moves behind the day
+- **WHEN** the organizer changes the first day to 20 March 2027 while 14 March 2027 is refused as the last day to answer
+- **THEN** the message disappears and the number becomes 6
+
+#### Scenario: Earlier first day leaves no day
+- **WHEN** 14 March is refused as the last day to answer and the organizer changes the first day to today
+- **THEN** the field keeps 14 March and shows "No day to answer is left before the first day. Clear the field.", in German "Vor dem ersten Tag ist kein Tag für Antworten mehr frei. Leere das Feld."
+
+#### Scenario: Cleared deadline
+- **WHEN** an organizer clears the last day to answer on a phone
+- **THEN** the number becomes empty and the form saves the gathering without a deadline
+
+### Requirement: Form of a gathering in two groups
+From a window of 74rem the form of a gathering SHALL show its data at the left and the field "Projects", in German "Projekte", with its preview at the right, as "Pages with two groups" of `user-interface` describes. It SHALL do so only while it shows the field. The form SHALL stay one card with a line of 1 px in the separator colour in the middle between the groups. The fields at the left SHALL be as wide as in the form with one group.
+
+#### Scenario: Both sides of the threshold
+- **WHEN** an organizer opens the form of a new gathering in an instance with a current project at 1184 px and at 1183 px, in a browser whose scroll bar takes no room
+- **THEN** at 1184 px "Projects" stands right of "Title" in the same card, both names start at the same height within 1 px, and one line of 1 px stands between the groups
+- **AND** at 1183 px "Projects" stands above "Title" in a card 34rem wide without that line
+- **AND** the field "Title" has the same left edge and the same width at both widths within 1 px
+
+#### Scenario: Card on a wide screen
+- **WHEN** an organizer opens the form of an existing gathering in an instance with a current project at 1920 px
+- **THEN** its card is 62rem wide and starts at the left edge of the main heading
+
+#### Scenario: No project
+- **WHEN** an organizer opens the form of a new gathering at 1920 px, once in an instance without projects and once in an instance with only past projects
+- **THEN** the form is a card 34rem wide that starts with "Title", with no line and nothing beside it
+
+#### Scenario: Long list of projects
+- **WHEN** an organizer opens "More projects (8)", in German "Weitere Projekte (8)", at 1280 px
+- **THEN** no field at the left changes its place
+
+#### Scenario: Window changes while the form is in use
+- **WHEN** an organizer ticks a project and enters a title at 1280 px, and the window narrows to 1000 px and widens again
+- **THEN** the tick, the title and the focus stay
+
+### Requirement: Buttons and messages of the form in two groups
+While the form of a gathering shows two groups, its buttons SHALL stand at the left below the data and the message of a refused save below the buttons. The notice after saving SHALL stand at the right above the field "Projects", in German "Projekte". With one group the notice SHALL stand above the first field.
+
+#### Scenario: Save and add another in a wide window
+- **WHEN** an organizer chooses "Save & add another", in German "Speichern & Weiter", at 1280 px in an instance with a current project
+- **THEN** the notice stands at the right above "Projects", and "Title" keeps its place in the card
+
+#### Scenario: Long word in the title
+- **WHEN** an organizer chooses "Save & add another" for a gathering with the title "Jahreshauptversammlungsprobenwochenende" at 1184 px
+- **THEN** the title breaks inside the notice, and the page does not scroll sideways
+
+#### Scenario: Save and add another in a narrow window
+- **WHEN** an organizer chooses "Save & add another" at 390 px in an instance with a current project
+- **THEN** the notice stands above "Projects", and "Projects" stands above "Title"
+
+#### Scenario: Unexpected failure
+- **WHEN** saving fails with status 500 at 1280 px
+- **THEN** the message stands at the left below the buttons
+
+### Requirement: One group in the step "Check the change"
+The step "Check the change", in German "Änderung prüfen", SHALL show one group in the narrow column at every width.
+
+#### Scenario: Step on a wide screen
+- **WHEN** saving a gathering opens the step "Check the change" at 1920 px
+- **THEN** its card is 34rem wide and has nothing beside it
+
+### Requirement: Order of the focus in the form of a gathering
+In two groups too the focus SHALL run through the whole field "Projects", in German "Projekte", at the right first and then through the data at the left from "Title" on. This order SHALL hold only while the right group holds nothing to fill in but the whole field "Projects" and both groups can be filled in any order. A change that adds a field at the right or makes one group depend on the other SHALL decide the order anew.
+
+#### Scenario: Tab through the form
+- **WHEN** an organizer presses Tab repeatedly from the main heading of the form of a new gathering, in an instance with two current projects, at 1280 px and at 390 px
+- **THEN** at both widths the focus goes to both checkboxes of "Projects" and then to "Title"
+
+#### Scenario: Content of the right group
+- **WHEN** someone looks for controls in the right group of the form of a gathering before anything is saved
+- **THEN** all of them belong to the `fieldset` with the `legend` "Projects", and no element of the form has a `tabindex` above 0
+
+#### Scenario: Data before projects
+- **WHEN** an organizer fills in the data at 1280 px, then ticks a project and saves, and does so once more with the tick first
+- **THEN** both times the gathering is stored with the same data and the ticked project

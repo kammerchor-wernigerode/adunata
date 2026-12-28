@@ -901,8 +901,9 @@ The operating documentation SHALL give the steps of an update for each supported
 #### Scenario: Update of the container
 - **WHEN** an operator with the container reads that section
 - **THEN** it gives the commands that pull the image and recreate the container of Adunata
-- **AND** it says that an operator who runs a version tag first changes `image` in the Compose file
-- **AND** it says that an update by the tag `latest` does not verify the image, and links to the steps that verify a digest
+- **AND** it says that an operator who runs the tag of a full version first changes `image` in the Compose file
+- **AND** it says that the commands alone bring the newest patch release to an operator who runs the tag of a minor version, and that this operator changes `image` to move to another minor version
+- **AND** it says that an update by a tag that moves, such as `latest` or the tag of a minor version, does not verify the image, and links to the steps that verify a digest
 - **AND** it says how to update a container that runs without Compose
 
 #### Scenario: Change from a commit on `main` to a release
@@ -1124,7 +1125,8 @@ The operating documentation SHALL say what each part of a version `YEAR.MINOR.PA
 
 #### Scenario: Read which releases get fixes
 - **WHEN** an operator reads that section
-- **THEN** it says that only the newest release gets fixes, also for vulnerabilities, and that a fix can therefore arrive with a minor release
+- **THEN** it says that only the newest minor version gets fixes, also for vulnerabilities, and that a fix arrives as a patch release
+- **AND** it says that a fix arrives with the next minor release when the project already holds a change that a patch release may not bring
 
 #### Scenario: Read what the tag latest follows
 - **WHEN** an operator with the container reads that section
@@ -1345,3 +1347,131 @@ The release notes of a minor release, also of a pre-release with the patch versi
 #### Scenario: Second attempt after a draft
 - **WHEN** a run left a draft of the release and a maintainer pushes the tag again with another text
 - **THEN** the published release holds the text of the tag that was pushed last
+
+### Requirement: Private report of a vulnerability
+The repository SHALL hold a security policy in `SECURITY.md`. It SHALL name a private way to report a vulnerability and the releases that get a fix.
+
+#### Scenario: Report a vulnerability
+- **WHEN** a person who found a vulnerability reads `SECURITY.md`
+- **THEN** it links to the form for a private report on GitHub and asks not to open a public issue
+
+#### Scenario: Read which releases get a fix for a vulnerability
+- **WHEN** an operator reads `SECURITY.md`
+- **THEN** it says that only the newest minor version gets a fix
+- **AND** it links to the part of the installation guide that says with which release a fix arrives
+
+### Requirement: Supported versions of PostgreSQL
+Adunata SHALL support PostgreSQL 15 and every newer version that the PostgreSQL project supports. The installation guide SHALL name these versions before the first way to install.
+
+#### Scenario: Read the supported versions
+- **WHEN** an operator reads the requirements in the installation guide
+- **THEN** it names PostgreSQL 15 and newer as supported
+- **AND** it says that Adunata does not support a version that the PostgreSQL project no longer supports
+- **AND** it says that support for PostgreSQL 15 ends on 2027-11-11, also before a release of Adunata raises the oldest version
+
+#### Scenario: Read about the local database on NixOS
+- **WHEN** an operator reads in the installation guide that the NixOS module creates a local database
+- **THEN** it says that NixOS derives the version of PostgreSQL from `system.stateVersion`, which can lead to a version that Adunata does not support
+- **AND** it says how to set a supported version and that existing data has to move first
+
+#### Scenario: Read about an older version
+- **WHEN** an operator with PostgreSQL 14 reads the requirements in the installation guide
+- **THEN** it says that an older version may work but is neither tested nor supported
+
+#### Scenario: Change that the oldest version does not support
+- **WHEN** a change brings a query or a migration that works with a newer version of PostgreSQL and fails with PostgreSQL 15 in an integration test of the server
+- **THEN** the checks of the change fail
+
+### Requirement: Rise of the oldest supported PostgreSQL
+The oldest supported version of PostgreSQL SHALL rise with the first minor release after the PostgreSQL project ended its support for that version. A patch release SHALL NOT raise it.
+
+#### Scenario: Read when the version rises
+- **WHEN** a maintainer reads how to choose a version in the guide to releases
+- **THEN** it says that the first minor release after the end of support raises the oldest version and that a patch release never does
+- **AND** it links to the requirements in the installation guide for the oldest version and the date on which its support ends
+- **AND** it names the places to change and says that the release notes name the raise under "Before you update"
+
+### Requirement: Supported browsers
+Adunata SHALL support the current versions of Firefox, Chrome, Safari and Edge on desktop and on phones. The installation guide SHALL name them before the first way to install.
+
+#### Scenario: Read the supported browsers
+- **WHEN** an operator reads the requirements in the installation guide
+- **THEN** it names the current versions of the four browsers on desktop and on phones
+- **AND** it names the rule "Baseline Widely Available" that the build of the client follows
+
+#### Scenario: Read the oldest versions
+- **WHEN** a dependency of the client needs a newer version of a browser than the target of the build
+- **THEN** the guide names the newer version as the oldest one that the client is built for
+
+#### Scenario: Save an address of a legal page in the oldest versions
+- **WHEN** an organizer saves an address for the privacy policy or the imprint on the settings page in Chrome 111, Edge 111 or Safari 16.4, which lack `URL.canParse`
+- **THEN** the page checks the address and saves it, as in a current browser
+
+#### Scenario: Sign in with an international domain in the oldest versions
+- **WHEN** a person asks for a sign-in link in Chrome 111, Edge 111 or Safari 16.4 with an address whose domain holds letters outside ASCII
+- **THEN** the page checks the address and sends the request, as in a current browser
+
+#### Scenario: Read what the tests cover
+- **WHEN** an operator reads about browsers in the installation guide
+- **THEN** it does not claim that a test covers each browser and says that the automated tests run in Chromium
+
+### Requirement: Tag of a minor version
+The image tag `<year>.<minor>` SHALL name the release with the highest version among the public releases of that minor version without a pre-release part. The first such release SHALL create it. No image tag SHALL name the year alone.
+
+#### Scenario: First stable release of a minor version
+- **WHEN** the release `2027.1.0` is published and no tag `2027.1` exists
+- **THEN** `2027.1` names the index of `2027.1.0` with the same digest
+- **AND** `2027.0` stays where it was
+
+#### Scenario: Patch release
+- **WHEN** `2027.0` names `2027.0.0` and the release `2027.0.1` is published
+- **THEN** `2027.0` names `2027.0.1`
+- **AND** the tag `2027.0.0` still names the same digest as before
+
+#### Scenario: Patch release of an older minor version
+- **WHEN** `latest` and `2027.1` name `2027.1.0` and the release `2027.0.2` is published
+- **THEN** `2027.0` names `2027.0.2`
+- **AND** `2027.1` and `latest` still name `2027.1.0`
+
+#### Scenario: Lower patch release published late
+- **WHEN** `2027.0` names `2027.0.2` and the release workflow runs for `2027.0.1`, for the first time or again
+- **THEN** `2027.0` still names `2027.0.2` and the workflow says that the tag stays there
+
+#### Scenario: Minor versions with the same first digit
+- **WHEN** `2027.10.0` is public and the release `2027.1.1` is published
+- **THEN** `2027.1` names `2027.1.1` and `2027.10` still names `2027.10.0`
+
+#### Scenario: Pre-release
+- **WHEN** the release `2027.1.0-rc.1` is published and no stable release of that minor version exists
+- **THEN** no tag `2027.1` exists
+
+#### Scenario: Releases of two minor versions at the same time
+- **WHEN** the release workflow runs for `2027.0.2` and for `2027.1.0` at the same time
+- **THEN** neither run cancels the move of the other one's tag
+
+### Requirement: Documented choice of an image tag
+The installation guide SHALL say which image tag an operator follows for which purpose.
+
+#### Scenario: Compare the tags
+- **WHEN** an operator reads the table of image tags in the installation guide
+- **THEN** it says that the tag of a full version never moves
+- **AND** it says that the tag of a minor version, such as `2027.0`, brings each patch release, which needs no action, and no minor release
+- **AND** it says that `latest` also brings minor releases, which may need an action
+- **AND** it says that `nightly` suits test instances and not production
+
+#### Scenario: Read what the tag of a minor version misses
+- **WHEN** an operator reads in the installation guide about the tag of a minor version
+- **THEN** it says that the tag gets no more fixes once a newer minor version is out and that the operator then reads "Before you update" and changes the tag
+
+### Requirement: Documented fix of the runtime
+The guide to releases SHALL say that a fix of a package of the runtime in the image is a patch release with a version of its own.
+
+#### Scenario: Read how to publish a fix of the runtime
+- **WHEN** a maintainer reads in the guide to releases how to publish a fix of glibc or of the CA certificates in the image
+- **THEN** it says that a new commit updates `flake.lock` and raises the patch version, and that nobody publishes another image under an existing version
+- **AND** it says that a newer glibc inside the image needs no minor release, unlike a newer glibc that the release archive needs from the host
+
+#### Scenario: Read which tags a release moves
+- **WHEN** a maintainer reads the table of jobs in the guide to releases
+- **THEN** it names the job that moves the tag of the minor version
+- **AND** the guide says that a pre-release leaves this tag and `latest` alone

@@ -372,11 +372,11 @@ When the operator set the name of the ensemble and no contact mail address, the 
 Adunata SHALL refuse to remind pending members once the deadline for responses of the gathering has passed, with status 422 and the error code `deadlinePassed` on the field `gathering`. It SHALL then change no link and queue no mail. A cancelled or ended gathering SHALL keep its error code, and a gathering that has begun SHALL keep the code `begun`. Inviting members and resending an invitation SHALL stay possible after the deadline until the gathering has ended.
 
 #### Scenario: Remind after the deadline
-- **WHEN** today is 7 March 2027, a gathering has the first day 14 March 2027 and a deadline of 7 days and an organizer reminds its pending members
+- **WHEN** today is 8 March 2027, a gathering has the first day 14 March 2027 and a deadline of 7 days and an organizer reminds its pending members
 - **THEN** Adunata answers with status 422 and `{"errors":[{"field":"gathering","code":"deadlinePassed"}]}`, changes no link and queues no mail
 
 #### Scenario: Remind on the last day to answer
-- **WHEN** today is 6 March 2027 for the same gathering and an organizer reminds its pending members
+- **WHEN** today is 7 March 2027 for the same gathering and an organizer reminds its pending members
 - **THEN** Adunata queues a reminder for each of them
 
 #### Scenario: Invite and resend after the deadline
@@ -387,12 +387,12 @@ Adunata SHALL refuse to remind pending members once the deadline for responses o
 When the gathering has a deadline, the invitation and reminder mails SHALL name the last day to answer as one date in the member's language, the last day included. An invitation sent after the deadline SHALL instead say that it passed and that the member can still decline through the link. Without a deadline both mails SHALL name no last day. An invitation composed once the gathering has begun SHALL instead say that the member can no longer respond, which wins over a passed deadline.
 
 #### Scenario: Invitation with a deadline
-- **WHEN** Adunata invites a member whose language is German to a gathering with the first day 14 March 2027 and a deadline of 7 days before 7 March 2027
-- **THEN** both parts of the mail read "Please answer by the end of March 6, 2027.", in German "Bitte antworte bis einschließlich 6. März 2027.", and no German part reads "bis zum"
+- **WHEN** Adunata invites a member whose language is German to a gathering with the first day 14 March 2027 and a deadline of 7 days before 8 March 2027
+- **THEN** both parts of the mail read "Please answer by the end of March 7, 2027.", in German "Bitte antworte bis einschließlich 7. März 2027.", and no German part reads "bis zum"
 
 #### Scenario: Reminder with a deadline
 - **WHEN** Adunata reminds a member whose language is English for the same gathering
-- **THEN** the mail names `March 6, 2027` as the last day to answer with "by the end of"
+- **THEN** the mail names `March 7, 2027` as the last day to answer with "by the end of"
 
 #### Scenario: Invitation after the deadline
 - **WHEN** Adunata invites a member to a gathering whose deadline has passed and which has not begun
@@ -911,3 +911,64 @@ Adunata SHALL refuse to resend a cancellation with status 422 and an error at th
 #### Scenario: Resend of the invitation stays refused
 - **WHEN** an organizer sends `POST /api/invitations/{id}/resend` for an invitation to a cancelled gathering
 - **THEN** the answer has status 422 with the code `cancelled` at the field `gathering`, the link stays as it is and the outbox holds no new mail
+
+### Requirement: Personal link after a change of the mail address
+A change of the mail address of a member SHALL stop every personal link to a gathering whose mail was sent or failed, as a revocation does. This SHALL hold for a gathering that is open, has ended or is cancelled and for an invitation that is taken out. The invitation SHALL stay notified and keep its response.
+
+#### Scenario: Link in the old mailbox
+- **WHEN** an invitation mail reached the old address, an organizer changes the address without sending new links and somebody opens the link
+- **THEN** the page of an invalid link opens, a response through the link is refused and the overview still shows the earlier response of the member
+
+#### Scenario: Ended gathering
+- **WHEN** the gathering of a mailed link ended last week and the address of its member changes
+- **THEN** the link opens the page of an invalid link
+
+#### Scenario: Another member
+- **WHEN** the address of Anna changes and Ben has a link to the same gathering
+- **THEN** the link of Ben still works
+
+### Requirement: Personal link that did not go to the old address
+A change of the mail address SHALL keep a personal link whose mail still waits, because that mail goes to the new address, and a personal link that no mail carried. Neither SHALL count as a link that stops and neither SHALL cause a new mail. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide. A cancellation mail SHALL not count as a mail that carried a link. While it waits, it SHALL keep no link.
+
+#### Scenario: Invitation mail waits
+- **WHEN** the mail server is unreachable, the invitation mail to a member waits and an organizer changes the address of the member
+- **THEN** no dialog opens, the outbox holds that one mail with the new address and its link opens the response form
+
+#### Scenario: Delivery in progress
+- **WHEN** the mail server accepts the invitation mail while the change of the address waits for that delivery
+- **THEN** the link of that mail counts as a link that stops
+
+#### Scenario: Link without a mail
+- **WHEN** the mail of a project notified a member at three gatherings, no mail about a single gathering went to the member and the address changes
+- **THEN** of these links only the link to the project counts and stops
+
+#### Scenario: Cancellation of a gathering without a mail about its link
+- **WHEN** only the mail of a project notified a member at a gathering, the gathering is cancelled, the cancellation mail was sent and the address changes
+- **THEN** the link of the member to the gathering does not count
+
+#### Scenario: Cancellation that waited for the sender
+- **WHEN** the cancellation of a gathering waits for an action that sends an invitation mail, that mail reaches the old address and the address changes
+- **THEN** the link of that mail counts and stops working
+
+#### Scenario: Cancellation waits
+- **WHEN** an invitation mail reached the old address, the gathering was cancelled, the cancellation mail waits and the address changes
+- **THEN** the link of the invitation mail stops working
+
+### Requirement: New personal link after a change of the mail address
+When the organizer chose to send new links, Adunata SHALL send for each personal link to a gathering that stopped the mail that "Resend" sends, with a new link, to the new address. It SHALL send none for a gathering that is cancelled or has ended, for a taken out invitation and for an inactive member. Those links SHALL stop all the same.
+
+#### Scenario: New link
+- **WHEN** an organizer changes the address of a member with a mailed link to an upcoming gathering and chooses "Save and send new links"
+- **THEN** the outbox holds one invitation mail to the new address, its link opens the response form with the earlier response and the old link opens the page of an invalid link
+
+#### Scenario: Cancelled gathering
+- **WHEN** the same change concerns a member whose only mailed link belongs to a cancelled gathering
+- **THEN** the link stops working and the outbox holds no new mail
+
+#### Scenario: Inactive member
+- **WHEN** an organizer changes the address of a member and unticks "Active" in the same save and chooses "Save and send new links"
+- **THEN** the links stop working and the outbox holds no new mail
+
+#### Scenario: Revoked link
+- **WHEN** the link of an invitation was revoked before the change
+- **THEN** it stays revoked and no mail about that invitation goes out

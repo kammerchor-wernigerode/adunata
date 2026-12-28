@@ -81,7 +81,7 @@ From top it SHALL show the heading "Create project", in German "Projekt anlegen"
 - **THEN** the page shows the heading "Create project", the fields "Name" and "Description", "Save" and "Cancel" and no section "Delete project"
 
 ### Requirement: Address of the form of a project
-The form SHALL live at `/projects/new` for a new project and at `/projects/<id>/edit` for an existing one, in reading width. The form of a deleted or unknown project SHALL redirect to the gathering list, also when the project is deleted while its form is open and the organizer saves it.
+The form SHALL live at `/projects/new` for a new project and at `/projects/<id>/edit` for an existing one, in the narrow column. The form of a deleted or unknown project SHALL redirect to the gathering list, also when the project is deleted while its form is open and the organizer saves it.
 
 #### Scenario: Unknown project
 - **WHEN** an organizer opens `/projects/<id>/edit` for an id that no project has
@@ -202,7 +202,7 @@ For a project with several gatherings the sentence of consequence SHALL then rea
 - **THEN** the section "Delete project" reads "This also removes the line-up, the asked members and the links to the project. The 4 gatherings stay with everyone who stands at them.", then "This also removes the line-up, the asked members and the links to the project. The gathering stays with everyone who stands at it." and then "This also removes the line-up, the asked members and the links to the project."
 
 ### Requirement: Page of a project
-The page SHALL live at `/projects/<id>` in listing width and SHALL have no tiles and no key figures. Its head SHALL show the name as `h1` and directly below it, muted, the span and the number of gatherings as one block with the name, such as "Fri, December 4 – Sun, December 20, 2026, 4 gatherings", in German "Fr., 4. – So., 20. Dezember 2026, 4 Treffen", with the span as `gathering-saved` writes it and the number as `gatherings-count` writes it.
+The page SHALL live at `/projects/<id>` in the whole frame, beyond which only its two groups reach, and SHALL have no tiles and no key figures. Its head SHALL show the name as `h1` and directly below it, muted, the span and the number of gatherings as one block with the name, such as "Fri, December 4 – Sun, December 20, 2026, 4 gatherings", in German "Fr., 4. – So., 20. Dezember 2026, 4 Treffen", with the span as `gathering-saved` writes it and the number as `gatherings-count` writes it.
 
 #### Scenario: Span and number in the head
 - **WHEN** an organizer opens the page of a project with 4 gatherings from 4 to 20 December 2026
@@ -641,15 +641,15 @@ In a wide container the groups SHALL stand side by side in columns of at least 1
 - **THEN** the groups stand side by side
 
 ### Requirement: Page "Edit line-up"
-The page SHALL live at `/projects/<id>/line-up` in listing width. It SHALL add members to the line-up and take members out of it. Its browser tab and its heading `h1` SHALL read "Line-up of {name}", in German "Mitwirkende von {name}". A deleted or unknown project SHALL redirect to the gathering list, and a failed load SHALL show the error of the route.
+The page SHALL live at `/projects/<id>/line-up` in the whole frame. It SHALL add members to the line-up and take members out of it. Its browser tab and its heading `h1` SHALL read "Line-up of {name}", in German "Mitwirkende von {name}". A deleted or unknown project SHALL redirect to the gathering list, and a failed load SHALL show the error of the route.
 
 #### Scenario: Open the page
 - **WHEN** an organizer chooses "Edit line-up" on the page of the project Weihnachtsoratorium
 - **THEN** the page "Line-up of Weihnachtsoratorium" opens with the browser tab of the same name, the search field, the choice "Show" with "All" chosen, every member of the line-up ticked and no other row ticked
 
 #### Scenario: Width on a wide screen
-- **WHEN** an organizer opens the page "Edit line-up" on a screen 1280 px wide
-- **THEN** the content and the header share the listing width
+- **WHEN** an organizer opens the page "Edit line-up" on a screen 1920 px wide
+- **THEN** the content uses the whole frame of the organizer area
 
 #### Scenario: Unknown project
 - **WHEN** an organizer opens `/projects/<id>/line-up` for an id that no project has
@@ -747,7 +747,7 @@ The search SHALL filter the rows by name. A search without a match SHALL show "N
 - **THEN** the page first shows "No member matches the search." with "Reset search", then every row again with the focus on the search field
 
 ### Requirement: Bar of the page "Edit line-up"
-A bar at the bottom edge SHALL hold "Save", in German "Speichern", as `primary` and "Cancel", in German "Abbrechen", with a region with `role="alert"` above the buttons. The bar SHALL stick to the bottom of the window and SHALL not stick below a card width of 14 rem. It SHALL never cover the focused checkbox, also with an error in it, because the bottom scroll padding of the page follows its height.
+A bar at the bottom edge SHALL hold "Save", in German "Speichern", as `primary` and "Cancel", in German "Abbrechen", with a region with `role="alert"` above the buttons. The bar SHALL stick to the bottom of the window and SHALL not stick below a card width of 14 rem or in a window lower than 30rem. It SHALL never cover the focused checkbox, also with an error in it, because the bottom scroll padding of the page follows its height.
 
 #### Scenario: Focused checkbox above the bar
 - **WHEN** an organizer moves the focus with Tab to the checkbox of the last row while the region of the bar shows an error
@@ -1025,11 +1025,15 @@ An asked member SHALL never see the names of other members, how many answered, h
 - **THEN** the data holds the name and status of that member and neither the car, the free seats nor the comment
 
 ### Requirement: Page behind a link to a project
-The page SHALL live at `/project` in reading width. Its header SHALL show the name of the ensemble and the choice of language and no navigation. The browser tab SHALL name the project. The page SHALL say "Maybe" and "take part" and never "tentative".
+The page SHALL live at `/project` in the narrow frame. Its header SHALL show the name of the ensemble and the choice of language and no navigation. With a session it SHALL also show the link of "Link to the gatherings outside the organizer area" of `user-interface`. The browser tab SHALL name the project. The page SHALL say "Maybe" and "take part" and never "tentative".
 
 #### Scenario: Open the link
 - **WHEN** an asked member opens the link to the project Weihnachtsoratorium
-- **THEN** the page has the reading width, its header has no navigation and the browser tab starts with "Weihnachtsoratorium"
+- **THEN** the page stands in the narrow frame, its header has no navigation and the browser tab starts with "Weihnachtsoratorium"
+
+#### Scenario: Open the link with a session
+- **WHEN** a signed-in organizer opens a link to the project Weihnachtsoratorium
+- **THEN** the header shows the name of the ensemble, "To the gatherings", in German "Zu den Treffen", and the choice of language, and no navigation
 
 ### Requirement: Head of the page of a project
 The first section SHALL show the name of the project as `h1`, below it muted "{span}, {count} gatherings", in German "{span}, {count} Treffen", for the gatherings the page shows, a live region for notices, the paragraph of the member, the description and the status line. Without a gathering the muted line SHALL be missing. The live region for notices SHALL hold the notice of "Arrival through the old link" when the page was opened through such a link.
@@ -1501,15 +1505,15 @@ Taking out of the line-up SHALL need an organizer session. Without one Adunata S
 - **THEN** Adunata answers with status 404 and changes nothing
 
 ### Requirement: Page of one member in a project
-The page SHALL live at `/projects/<id>/members/<memberId>` in listing width. Its heading `h1` and its browser tab SHALL read "{name} in {project}", in German "{name} in {project}". The sections "Gatherings", "Link to the project" and "Line-up" SHALL follow in this order.
+The page SHALL live at `/projects/<id>/members/<memberId>` in the whole frame. Its heading `h1` and its browser tab SHALL read "{name} in {project}", in German "{name} in {project}". The sections "Gatherings", "Link to the project" and "Line-up" SHALL follow in this order.
 
 #### Scenario: Open the page
 - **WHEN** an organizer opens the page of the active member Clara Grün in the project Weihnachtsoratorium
 - **THEN** the `h1` and the browser tab read "Clara Grün in Weihnachtsoratorium", the line below reads "in the line-up", and the sections "Gatherings", "Link to the project" and "Line-up" follow
 
 #### Scenario: Width on a wide screen
-- **WHEN** an organizer opens the page of Clara Grün in Weihnachtsoratorium on a screen 1280 px wide
-- **THEN** the content and the header share the listing width
+- **WHEN** an organizer opens the page of Clara Grün in Weihnachtsoratorium on a screen 1920 px wide
+- **THEN** the content uses the whole frame of the organizer area
 
 ### Requirement: Status line on the page of one member
 Below the heading the page SHALL show, muted, "in the line-up", in German "wirkt mit", or for an inactive member "in the line-up, inactive", in German "wirkt mit, inaktiv", and for an asked member "asked", in German "angefragt", or for an inactive asked member "asked, inactive", in German "angefragt, inaktiv".
@@ -3409,3 +3413,116 @@ Once the question is confirmed, Adunata SHALL end the asked state of the member,
 #### Scenario: Request with an empty list
 - **WHEN** an organizer sends `POST /api/projects/{id}/invitations` with the body `{"memberIds":[]}` while Mia is active and neither asked nor in the line-up
 - **THEN** Adunata answers with status 422 and `{"errors":[{"field":"memberIds","code":"required"}]}`, Mia is not asked and the outbox of mails holds no new mail
+
+### Requirement: Link to a project after a change of the mail address
+A change of the mail address of a member SHALL stop every link of the member to a project whose mail was sent or failed, as a revocation does, and every old link to a gathering that opens a project. The member SHALL stay asked or in the line-up, and stored declines SHALL stay. A link to a project that has ended SHALL stop too, so a gathering that joins the project later does not bring it back.
+
+#### Scenario: Member of the line-up
+- **WHEN** a mail of a project reached the old address of Clara, who is in the line-up, and an organizer changes her address without sending new links
+- **THEN** the link opens the page of an invalid link, Clara stays in the line-up with her responses and the section "Link to the project" of her page reads "link revoked" followed by the state of the newest mail
+
+#### Scenario: Old link to a gathering
+- **WHEN** Clara became asked through the join of "Adventssingen" and her address changes
+- **THEN** her old link to "Adventssingen" opens the page of an invalid link
+
+#### Scenario: Ended project that grows
+- **WHEN** the project of a mailed link ended yesterday, the address of its member changes and a gathering of next month then joins the project
+- **THEN** the link opens the page of an invalid link
+
+### Requirement: Gathering that joins a project during a change of the mail address
+When a gathering joins a project while the mail address of a member changes and the change can therefore not stop the old link of the member to that gathering, the change SHALL fail and store nothing.
+
+#### Scenario: Gathering that joins a project during the change
+- **WHEN** Clara has a mailed link to "Adventssingen", an organizer changes her address while "Adventssingen" joins a project and the join ends first
+- **THEN** the change fails as an unexpected error and her address stays, and a second save stops her old link to "Adventssingen"
+
+### Requirement: Link to a project that did not go to the old address
+A change of the mail address SHALL keep a link to a project whose mail still waits, because that mail goes to the new address, unless a new link to the project replaces it. The kept link SHALL not count as a link that stops and SHALL by itself cause no new mail. Old links to gatherings SHALL stop also then. When a delivery of the mail is in progress, the change SHALL wait until that attempt ends and then decide.
+
+#### Scenario: Mail of the project waits
+- **WHEN** the first mail of a project to Mia still waits in the outbox and an organizer changes her address
+- **THEN** the outbox holds that one mail with the new address and its link opens the project
+
+### Requirement: New link to a project after a change of the mail address
+When the organizer chose to send new links, Adunata SHALL send for each project with a link that stopped the mail with a new link that it can send today. An active asked member SHALL get the mail of "Invite again" and a member of the line-up who is a recipient of the reminder of the project SHALL get that reminder. The new mail SHALL replace a waiting mail of the project and its link. Where neither can go out, no mail SHALL go out and the link SHALL stop all the same.
+
+#### Scenario: Asked member
+- **WHEN** Mia is asked for a project with a gathering that takes responses and an organizer changes her address and chooses "Save and send new links"
+- **THEN** the outbox holds one mail "Invite again" to the new address, its link opens the project and the old link opens the page of an invalid link
+
+#### Scenario: Member of the line-up with an open gathering
+- **WHEN** the same change concerns Clara, who is in the line-up and has no response at a gathering that takes responses
+- **THEN** the outbox holds one reminder of the project to the new address and its link opens the project
+
+#### Scenario: Waiting mail from before "Stop asking"
+- **WHEN** a mail of the project to Mia still waits, an organizer stopped asking her, "Adventssingen" with her mailed link then joined the project and an organizer changes her address and chooses "Save and send new links"
+- **THEN** the outbox holds one mail of the project to the new address, its link opens the project and her old link to "Adventssingen" opens the page of an invalid link
+
+#### Scenario: Everything answered
+- **WHEN** the same change concerns a member of the line-up who answered every gathering that takes responses
+- **THEN** the link stops working and no mail of the project goes out
+
+### Requirement: Two groups on the page of a project
+From a window of 108rem the page of a project SHALL show the section "Gatherings" at the left and the sections "Line-up" and "Asked" below each other at the right, 2rem apart, as "Pages with two groups" of `user-interface` describes. Notice and description SHALL stay above both groups. The right group SHALL reach beyond the frame of the organizer area, and the heading row and the footer SHALL end at its right edge.
+
+#### Scenario: Both sides of the threshold
+- **WHEN** an organizer opens the page of a project at 1728 px and at 1727 px, in a browser whose scroll bar takes no room
+- **THEN** at 1728 px "Line-up" stands right of "Gatherings" with its heading at the same height
+- **AND** at 1727 px "Line-up" stands below "Gatherings" and the footer is 62rem wide
+
+#### Scenario: Place on a wide screen
+- **WHEN** an organizer opens the page of a project at 1920 px and at 2560 px, in the same browser
+- **THEN** the content reaches from 592 px to 1808 px and from 912 px to 2128 px, and the right edges of "Edit project", in German "Projekt bearbeiten", of the right group and of the footer are the same, each within 1 px
+- **AND** the page does not scroll sideways
+
+#### Scenario: Forms of the lists
+- **WHEN** an organizer opens the page of a project with an upcoming gathering and a line-up of 41 members in two sections at 1728 px
+- **THEN** the counts of the gathering stand in a column at the right of its row, and the two groups of the line-up stand side by side without a fold
+
+#### Scenario: Project without content
+- **WHEN** an organizer opens the page of a project without a gathering and without a line-up at 1920 px
+- **THEN** the text about no gatherings stands at the left and the section "Line-up" with its text and its actions at the right
+
+### Requirement: Gatherings of a project stay in view
+While the page of a project shows two groups, the left group SHALL stay in view 1rem below the top of the window while the page scrolls, as long as it fits the window with 1rem above and below. A higher group SHALL scroll with the page. When opening a fold makes the group too high, the pressed fold SHALL keep its place in the window. Below each other, no group SHALL stay in view.
+
+#### Scenario: Group that fits
+- **WHEN** an organizer scrolls the page of a project with one gathering and a line-up much higher than the window by 600 px, at 1920 by 1080 px
+- **THEN** the left group stands 16 px below the top of the window, within 1 px
+
+#### Scenario: Group that is too high
+- **WHEN** the same page is open at 1920 px in a window lower than the left group and 2rem, and the organizer scrolls to its end
+- **THEN** the left group has scrolled out of view with the page
+
+#### Scenario: Window grows
+- **WHEN** that window then grows to a height of 1080 px while the page is scrolled
+- **THEN** the left group stays in view again without a reload
+
+#### Scenario: Fold makes the group too high
+- **WHEN** an organizer has scrolled the page of a project with 30 past or cancelled gatherings and a line-up much higher than the window by 600 px, at 1920 by 1080 px, and opens "Past and cancelled (30)", in German "Vergangen und abgesagt (30)"
+- **THEN** the pressed fold stands at the same place in the window as before, within 1 px, and the gatherings it opened follow below it
+- **AND** the group scrolls with the page from then on
+
+#### Scenario: Fold beside a short line-up
+- **WHEN** the left group is higher than the right one and fits the window, the organizer has scrolled its top edge out of the window and opens "Past and cancelled (30)"
+- **THEN** the pressed fold stands at the same place in the window as before, within 1 px
+
+#### Scenario: Group grows without a press
+- **WHEN** the left group becomes too high while the organizer reads the line-up, without a press in the group, and the focus is still on a control in it
+- **THEN** the page does not scroll
+
+#### Scenario: Groups below each other
+- **WHEN** an organizer scrolls the same page by 1000 px at 1280 px
+- **THEN** the section "Gatherings" scrolls out of view
+
+### Requirement: Page of one member in two groups
+From a window of 74rem the page of one member in a project SHALL show the section "Gatherings" at the left and the sections "Link to the project" and "Line-up" below each other at the right, as "Pages with two groups" of `user-interface` describes. The same SHALL hold for an asked member with the declines at the left. The notice after an action SHALL stay above both groups.
+
+#### Scenario: Both sides of the threshold
+- **WHEN** an organizer opens the page of a member of the line-up and the page of an asked member at 1184 px and at 1183 px, in a browser whose scroll bar takes no room
+- **THEN** at 1184 px "Link to the project" stands right of "Gatherings" with its top edge at the same height, and "Line-up" stands 1rem below it
+- **AND** at 1183 px the three sections stand below each other and use the whole frame
+
+#### Scenario: Notice after an action
+- **WHEN** an organizer presses "Revoke link", in German "Link widerrufen", at 1280 px
+- **THEN** the notice stands below the heading row and above both groups, and it is no wider than the reading width
