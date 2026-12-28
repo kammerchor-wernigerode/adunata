@@ -3,7 +3,16 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCurrentSessionMockHandler, getGetGatheringCountsMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
+import {
+  getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
+  getGetGatheringMockHandler,
+  getLegalLinksMockHandler,
+  getListInvitationsMockHandler,
+  getListMembersMockHandler,
+  getListProjectsMockHandler,
+  getOverviewMockHandler,
+} from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
@@ -27,6 +36,8 @@ const twoPlaces: Gathering = {
   projects: [],
 }
 
+const emptyOverview = { rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }
+
 function signedIn() {
   server.use(
     getLegalLinksMockHandler({}),
@@ -39,12 +50,14 @@ function signedIn() {
 /** Answers each save with the stored gathering and returns what the form sent. */
 function storing() {
   const sent: GatheringInput[] = []
-  const answer = async ({ request }: { request: Request }) => {
-    const body = (await request.json()) as GatheringInput
-    sent.push(body)
-    return HttpResponse.json({ ...twoPlaces, ...body, id: 20 }, { status: 201 })
-  }
-  server.use(http.post('*/api/gatherings', answer), http.put('*/api/gatherings/1', answer))
+  const answer =
+    (id: number, status: number) =>
+    async ({ request }: { request: Request }) => {
+      const body = (await request.json()) as GatheringInput
+      sent.push(body)
+      return HttpResponse.json({ ...twoPlaces, ...body, id }, { status })
+    }
+  server.use(http.post('*/api/gatherings', answer(20, 201)), http.put('*/api/gatherings/1', answer(1, 200)))
   return sent
 }
 
@@ -216,11 +229,15 @@ describe('field of the places', () => {
 
   it('saves a stored gathering that loses its last place', async () => {
     const sent = storing()
-    await editTwoPlaces()
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), getOverviewMockHandler(emptyOverview))
+    const { router } = await editTwoPlaces()
     await userEvent.click(screen.getByRole('button', { name: 'Remove Köln' }))
     await userEvent.click(screen.getByRole('button', { name: 'Remove Düsseldorf' }))
+    server.use(getGetGatheringMockHandler({ ...twoPlaces, places: [] }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(sent.map(({ places }) => places)).toEqual([[]]))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/gatherings/1')
+    expect(sent.map(({ places }) => places)).toEqual([[]])
   })
 
   it('keeps the places after save and add another', async () => {
