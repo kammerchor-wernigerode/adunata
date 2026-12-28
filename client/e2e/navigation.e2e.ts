@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
-import { boxOf, gathering, members, near, open, serve } from './organizer-area.ts'
+import { boxOf, gathering, members, near, open, roomOfScrollBar, serve } from './organizer-area.ts'
 import { untilPressOutsideCloses } from './settled.ts'
 
 test.use({ locale: 'en-US' })
@@ -22,10 +22,6 @@ async function enlargeText(page: Page, size = '200%'): Promise<void> {
 
 async function scrollsOnlyVertically(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
-}
-
-async function roomOfScrollBar(page: Page): Promise<number> {
-  return page.evaluate(() => window.innerWidth - document.body.getBoundingClientRect().width)
 }
 
 async function violations(page: Page): Promise<string[]> {

@@ -1,9 +1,9 @@
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from './fixtures.ts'
-import { boxOf, gathering, near, open, project, serve, totals } from './organizer-area.ts'
+import { boxOf, gathering, near, open, project, roomOfScrollBar, serve, totals } from './organizer-area.ts'
 import { untilSettled } from './settled.ts'
 
-test.use({ locale: 'en-US', launchOptions: { args: ['--enable-features=OverlayScrollbar'] } })
+test.use({ locale: 'en-US' })
 
 const days = { firstDay: '2099-03-12', lastDay: '2099-03-14' }
 const inProject = { ...gathering, projectIds: [7], projects: [{ id: 7, name: project.name }] }
@@ -67,14 +67,14 @@ async function serveGroups(page: Page): Promise<void> {
 }
 
 async function resize(page: Page, width: number, height = 900): Promise<void> {
-  await page.setViewportSize({ width, height })
+  await page.setViewportSize({ width: width + (await roomOfScrollBar(page)), height })
   await untilSettled(page)
 }
 
 async function show(page: Page, path: string, width: number, height = 900): Promise<void> {
   await page.setViewportSize({ width, height })
   await open(page, path)
-  await untilSettled(page)
+  await resize(page, width, height)
 }
 
 async function scrollsOnlyVertically(page: Page): Promise<boolean> {
@@ -451,10 +451,10 @@ test('gatherings of a project stay in view while they fit the window', async ({ 
   await page.evaluate(() => window.scrollTo(0, 600))
   await expect.poll(async () => Math.round((await boxOf(left)).top)).toBe(16)
   const { top, bottom } = await boxOf(left)
-  await page.setViewportSize({ width: 1920, height: Math.floor(bottom - top + 31) })
+  await resize(page, 1920, Math.floor(bottom - top + 31))
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect.poll(async () => (await boxOf(left)).bottom).toBeLessThan(0)
-  await page.setViewportSize({ width: 1920, height: 1080 })
+  await resize(page, 1920, 1080)
   await expect.poll(async () => Math.round((await boxOf(left)).top)).toBe(16)
   await show(page, projectPage, 1280)
   await page.evaluate(() => window.scrollTo(0, 1000))
