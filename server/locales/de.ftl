@@ -120,6 +120,7 @@ sign-in-mail-button-ensemble = Jetzt anmelden
 sign-in-mail-ignore = Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.
 
 nav-label = Hauptnavigation
+nav-skip-to-main = Zum Hauptinhalt springen
 nav-members = Mitglieder
 nav-settings = Einstellungen
 nav-menu = Menü

@@ -8,6 +8,8 @@ export const wideFormFrom = 62
 
 export const blockWidth = 80
 
+export const mainId = 'main-content'
+
 export const FrameContext = createContext<FrameKind | undefined>(undefined)
 
 export function useFrame() {
