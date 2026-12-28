@@ -16,6 +16,7 @@ mod joins;
 mod legal;
 mod line_ups;
 mod localization;
+mod member_export;
 mod members;
 #[cfg(test)]
 mod migration_patterns;

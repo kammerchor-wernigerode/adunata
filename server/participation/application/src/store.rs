@@ -4,6 +4,8 @@ use participation_domain::{
 };
 use use_case::Failure;
 
+use crate::{StoredInvitation, StoredProjectLink};
+
 pub trait InvitationRepository<C>: Sync {
     fn load_for_change(
         &self,
@@ -160,6 +162,20 @@ pub trait LineUpQueries<C>: Sync {
         &self,
         connection: &mut C,
     ) -> impl Future<Output = Result<Vec<(ProjectId, MemberId)>, Failure>> + Send;
+}
+
+pub trait RecordQueries<C>: Sync {
+    fn stored_invitations_of(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<Vec<StoredInvitation>, Failure>> + Send;
+
+    fn stored_project_links_of(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<Vec<StoredProjectLink>, Failure>> + Send;
 }
 
 pub trait Store<C>:

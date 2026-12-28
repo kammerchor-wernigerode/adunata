@@ -10,9 +10,11 @@ delivery-application.workspace = true
 roster-application.workspace = true
 use-case.workspace = true
 lettre.workspace = true
+serde.workspace = true
 sqlx.workspace = true
 time.workspace = true
 tokio.workspace = true
+utoipa.workspace = true
 
 [lints]
 workspace = true

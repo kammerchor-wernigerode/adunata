@@ -72,12 +72,34 @@ pub struct NewestMessage {
     pub first_finished_queued_at: Option<OffsetDateTime>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MessageRecord {
+    pub progress: Progress,
+    pub reference: Option<Reference>,
+    pub queued_at: OffsetDateTime,
+    pub attempts: i32,
+    pub planned_attempt_at: OffsetDateTime,
+    pub sent_at: Option<OffsetDateTime>,
+    pub failed_at: Option<OffsetDateTime>,
+    pub link_expires_at: Option<OffsetDateTime>,
+    pub recipient_name: Option<String>,
+    pub recipient_address: Option<String>,
+    pub subject: Option<String>,
+    pub calendar: Option<String>,
+}
+
 pub trait MessageQueries<C>: Sync {
     fn newest_messages(
         &self,
         connection: &mut C,
         references: &[Reference],
     ) -> impl Future<Output = Result<Vec<NewestMessage>, Failure>> + Send;
+
+    fn records_of_member(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<Vec<MessageRecord>, Failure>> + Send;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,3 +1,4 @@
+mod export;
 mod member_routes;
 mod member_store;
 mod members;
@@ -6,6 +7,7 @@ mod postgres;
 mod section_store;
 mod sections;
 
+pub use export::ExportedMember;
 pub use member_routes::{Member, MemberChange, MemberPorts, NewMember};
 pub use members::{MemberInput, applicant, mail_address, member_details, refusal_code};
 pub use organizer::{Organizer, OrganizerCheck};

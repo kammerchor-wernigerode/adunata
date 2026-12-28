@@ -4,7 +4,7 @@ use roster_domain::{
 };
 use use_case::Failure;
 
-use crate::{MemberView, SectionView};
+use crate::{MemberRecord, MemberView, SectionView};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MemberConflict {
@@ -107,6 +107,12 @@ pub trait MemberQueries<C>: Sync {
         connection: &mut C,
         mail: &str,
     ) -> impl Future<Output = Result<Option<MemberView>, Failure>> + Send;
+
+    fn record_of_member(
+        &self,
+        connection: &mut C,
+        id: MemberId,
+    ) -> impl Future<Output = Result<Option<MemberRecord>, Failure>> + Send;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

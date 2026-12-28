@@ -46,6 +46,7 @@ import type {
   ListedProject,
   Member,
   MemberChange,
+  MemberExport,
   Move,
   NewMember,
   Overview,
@@ -3478,6 +3479,132 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       > => {
       return useMutation(getDeleteMemberMutationOptions(options), queryClient);
     }
+
+export type exportMemberResponse200 = {
+  data: MemberExport
+  status: 200
+}
+
+export type exportMemberResponse401 = {
+  data: void
+  status: 401
+}
+
+export type exportMemberResponse404 = {
+  data: void
+  status: 404
+}
+
+export type exportMemberResponseSuccess = (exportMemberResponse200) & {
+  headers: Headers;
+};
+export type exportMemberResponseError = (exportMemberResponse401 | exportMemberResponse404) & {
+  headers: Headers;
+};
+
+export type exportMemberResponse = (exportMemberResponseSuccess | exportMemberResponseError)
+
+export const getExportMemberUrl = (id: number,) => {
+
+
+
+
+  return `/api/members/${id}/export`
+}
+
+export const exportMember = async (id: number, options?: RequestInit): Promise<exportMemberResponse> => {
+
+  const res = await fetch(getExportMemberUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: exportMemberResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as exportMemberResponse
+}
+
+
+
+
+
+export const getExportMemberQueryKey = (id: number,) => {
+    const queryKey = [
+    `/api/members/${id}/export`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof exportMember>>, void>;
+    }
+
+
+export const getExportMemberQueryOptions = <TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportMemberQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMember>>> = ({ signal }) => exportMember(id, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
+}
+
+export type ExportMemberQueryResult = NonNullable<Awaited<ReturnType<typeof exportMember>>>
+export type ExportMemberQueryError = void
+
+
+export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportMember>>,
+          TError,
+          Awaited<ReturnType<typeof exportMember>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
+export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportMember>>,
+          TError,
+          Awaited<ReturnType<typeof exportMember>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
+export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
+export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> } {
+
+  const queryOptions = getExportMemberQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type listOrganizersResponse200 = {
   data: number[]
