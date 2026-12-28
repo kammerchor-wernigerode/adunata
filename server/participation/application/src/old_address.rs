@@ -1,11 +1,11 @@
 use participation_domain::{
-    GatheringId, Invitation, LineUp, MailState, MemberId, ProjectId, ProjectLinksSent,
+    GatheringId, Invitation, LineUp, MailState, MemberId, ProjectLinksSent,
 };
 use time::Date;
 use use_case::Failure;
 
 use crate::invitations::resend;
-use crate::placing::{distinct, members_as_held};
+use crate::placing::{hold_gatherings_around, members_as_held};
 use crate::projects::{ask, remind};
 use crate::{Clock, Instance, MailSubject, PlannedGathering, Store, Suppliers};
 
@@ -119,7 +119,7 @@ async fn hold_links_sent<C: Send, S: Store<C>, P: Suppliers<C>>(
     let linked = store.projects_with_link_of(connection, member).await?;
     let projects = suppliers.hold_projects(connection, &linked).await?;
     let gatherings =
-        hold_gatherings(store, suppliers, connection, member, &projects, today).await?;
+        hold_gatherings_around(store, suppliers, connection, member, &projects, today).await?;
     let invitations = store
         .load_for_change_at(connection, &gatherings, &[member])
         .await?;
@@ -179,33 +179,9 @@ fn is_cancelled(gatherings: &[PlannedGathering], id: GatheringId) -> bool {
         .any(|planned| planned.id() == id && planned.gathering.cancelled)
 }
 
-async fn hold_gatherings<C: Send, S: Store<C>, P: Suppliers<C>>(
-    store: &S,
-    suppliers: &P,
-    connection: &mut C,
-    member: MemberId,
-    projects: &[ProjectId],
-    today: Date,
-) -> Result<Vec<GatheringId>, Failure> {
-    let standings = store.standings_of(connection, member).await?;
-    let mut ids: Vec<GatheringId> = standings.iter().map(|known| known.gathering).collect();
-    for project in projects {
-        let planned = suppliers
-            .gatherings_of_project_by_first_day(connection, *project, today)
-            .await?;
-        let unended = planned.iter().filter(|known| !known.gathering.has_ended());
-        ids.extend(unended.map(PlannedGathering::id));
-    }
-    let ids = distinct(ids);
-    for id in &ids {
-        suppliers.hold_gathering(connection, *id).await?;
-    }
-    Ok(ids)
-}
-
 #[cfg(test)]
 mod tests {
-    use participation_domain::{InvitationId, LinkStatus, Phase, SecretHash, TakenOut};
+    use participation_domain::{InvitationId, LinkStatus, Phase, ProjectId, SecretHash, TakenOut};
     use use_case::testing::{Journal, run};
 
     use super::*;

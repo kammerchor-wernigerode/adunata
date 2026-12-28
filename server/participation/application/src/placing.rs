@@ -76,6 +76,30 @@ pub async fn invitations_for_change<C: Send, S: Store<C>, P: Suppliers<C>>(
     Ok((held, invitations))
 }
 
+pub async fn hold_gatherings_around<C: Send, S: Store<C>, P: Suppliers<C>>(
+    store: &S,
+    suppliers: &P,
+    connection: &mut C,
+    member: MemberId,
+    projects: &[ProjectId],
+    today: Date,
+) -> Result<Vec<GatheringId>, Failure> {
+    let standings = store.standings_of(connection, member).await?;
+    let mut ids: Vec<GatheringId> = standings.iter().map(|known| known.gathering).collect();
+    for project in projects {
+        let planned = suppliers
+            .gatherings_of_project_by_first_day(connection, *project, today)
+            .await?;
+        let unended = planned.iter().filter(|known| !known.gathering.has_ended());
+        ids.extend(unended.map(PlannedGathering::id));
+    }
+    let ids = distinct(ids);
+    for id in &ids {
+        suppliers.hold_gathering(connection, *id).await?;
+    }
+    Ok(ids)
+}
+
 pub async fn members_as_held<C: Send, P: Suppliers<C>>(
     suppliers: &P,
     connection: &mut C,
