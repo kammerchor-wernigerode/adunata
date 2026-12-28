@@ -37,6 +37,20 @@ test('organizer changes the name of a member and grants the role in one save', a
   await expect(row.getByText('Organizer', { exact: true })).toBeVisible()
 })
 
+test('a select stays closed while its form saves', async ({ page }) => {
+  await page.route('**/api/members', async (route) => {
+    if (route.request().method() === 'POST') return
+    await route.fallback()
+  })
+  await page.goto('/members/new')
+  await page.getByRole('button', { name: 'Save' }).click()
+  const language = page.getByRole('combobox', { name: 'Language of mail' })
+  await expect(language).toBeDisabled()
+  const { x, y, width, height } = (await language.boundingBox())!
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await expect(language).toHaveAttribute('aria-expanded', 'false')
+})
+
 test('new links go to the new address and the link in the old mailbox stops', async ({ page }) => {
   const id = await invitedMember(page, 'fanny-old@example.org')
   const oldLink = await linkInNewMail('invitation', 'fanny-old@example.org', new Set())

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCurrentSessionMockHandler, getGetGatheringCountsMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
+import { chooseToday } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 
@@ -41,7 +42,6 @@ function storing() {
   const answer = async ({ request }: { request: Request }) => {
     const body = (await request.json()) as GatheringInput
     sent.push(body)
-    if (!body.firstDay) return HttpResponse.json({ errors: [{ field: 'firstDay', code: 'required' }] }, { status: 422 })
     return HttpResponse.json({ ...twoPlaces, ...body, id: 20 }, { status: 201 })
   }
   server.use(http.post('*/api/gatherings', answer))
@@ -66,7 +66,6 @@ async function pickDay(label: string, dayOfMonth: string) {
   await userEvent.click(screen.getByLabelText(label))
   const grid = await screen.findByRole('grid', { name: label })
   await userEvent.click(within(grid).getByText(dayOfMonth))
-  await userEvent.keyboard('{Escape}')
 }
 
 async function editTwoPlaces() {
@@ -123,9 +122,17 @@ describe('field of the places', () => {
   })
 
   it.each(['Save', 'Save & add another'])('keeps typed text as the last place on %s', async (button) => {
-    const sent = storing()
+    const sent: GatheringInput[] = []
+    server.use(
+      http.post('*/api/gatherings', async ({ request }) => {
+        sent.push((await request.json()) as GatheringInput)
+        return HttpResponse.json({ errors: [{ field: 'title', code: 'invalid' }] }, { status: 422 })
+      }),
+    )
     await newGathering()
     await userEvent.type(input(), 'Halle')
+    await chooseToday('First day')
+    await chooseToday('Last day')
     await userEvent.click(screen.getByRole('button', { name: button }))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]!.places.at(-1)).toBe('Halle')
@@ -213,6 +220,8 @@ describe('errors of the field of the places', () => {
     server.use(http.post('*/api/gatherings', () => HttpResponse.json({ errors: [{ field: 'places', code: 'required' }] }, { status: 422 })))
     const { container } = renderApp('/gatherings/new')
     await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
+    await chooseToday('First day')
+    await chooseToday('Last day')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(input().getAttribute('aria-invalid')).toBe('true'))
     expect(document.activeElement).toBe(input())

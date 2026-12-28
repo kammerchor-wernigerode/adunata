@@ -5,12 +5,12 @@ import { Controller, useForm, type FieldPath } from 'react-hook-form'
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member, MemberChange } from '@/api/generated/model'
 import { Section } from '@/components/Section'
+import { SelectField } from '@/components/SelectField'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -128,7 +128,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
 
   function described(field: FieldPath<MemberValues>) {
     return {
-      'aria-invalid': errors[field] ? true : undefined,
+      'aria-invalid': errors[field] ? (true as const) : undefined,
       'aria-describedby': errors[field] ? `${id}-${field}-error` : undefined,
     }
   }
@@ -181,31 +181,42 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
               </Field>
               <Field>
                 <FieldLabel htmlFor={`${id}-language`}>{translate('member-language')}</FieldLabel>
-                <NativeSelect id={`${id}-language`} {...form.register('language')}>
-                  <NativeSelectOption value="de" lang="de">
-                    {translate('language-name-de')}
-                  </NativeSelectOption>
-                  <NativeSelectOption value="en" lang="en">
-                    {translate('language-name-en')}
-                  </NativeSelectOption>
-                </NativeSelect>
+                <Controller
+                  control={form.control}
+                  name="language"
+                  render={({ field: { ref, value, onChange } }) => (
+                    <SelectField
+                      ref={ref}
+                      id={`${id}-language`}
+                      label={translate('member-language')}
+                      value={value}
+                      onChange={onChange}
+                      options={[
+                        { value: 'de', label: translate('language-name-de'), lang: 'de' },
+                        { value: 'en', label: translate('language-name-en'), lang: 'en' },
+                      ]}
+                    />
+                  )}
+                />
               </Field>
               {(sections.length > 0 || errors.sectionId) && (
                 <Field data-invalid={errors.sectionId ? true : undefined}>
                   <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>
-                  <NativeSelect
-                    id={`${id}-sectionId`}
-                    aria-invalid={errors.sectionId ? true : undefined}
-                    aria-describedby={errors.sectionId ? `${id}-sectionId-error` : undefined}
-                    {...form.register('sectionId', { setValueAs: (value) => (value === '' || value === null ? null : Number(value)) })}
-                  >
-                    <NativeSelectOption value="">{translate('member-section-none')}</NativeSelectOption>
-                    {sections.map((section) => (
-                      <NativeSelectOption key={section.id} value={section.id}>
-                        {section.name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                  <Controller
+                    control={form.control}
+                    name="sectionId"
+                    render={({ field: { ref, value, onChange } }) => (
+                      <SelectField
+                        ref={ref}
+                        id={`${id}-sectionId`}
+                        label={translate('member-section')}
+                        value={String(value ?? '')}
+                        onChange={(chosen) => onChange(chosen === '' ? null : Number(chosen))}
+                        options={[{ value: '', label: translate('member-section-none') }, ...sections.map((section) => ({ value: String(section.id), label: section.name }))]}
+                        {...described('sectionId')}
+                      />
+                    )}
+                  />
                   {errorOf('sectionId')}
                 </Field>
               )}

@@ -20,6 +20,7 @@ import { sessionQueryOptions } from '@/access/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -437,13 +438,14 @@ describe('member form', () => {
       const body = saved()
       const { container } = renderApp('/members/2')
       const select = await screen.findByLabelText('Section')
-      const options = within(select).getAllByRole('option').map((option) => option.textContent)
+      const options = (await openSelect(select)).getAllByRole('option').map((option) => option.textContent)
+      await userEvent.keyboard('{Escape}')
       expect(options).toEqual(['No section', 'Soprano', 'Alto', 'Tenor', 'Bass'])
       const language = screen.getByLabelText('Language of mail')
       expect(language.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(select.hasAttribute('aria-describedby')).toBe(false)
       expect(await violations(container)).toEqual([])
-      await userEvent.selectOptions(select, 'Alto')
+      await chooseOption(select, 'Alto')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect((await body).sectionId).toBe(12)
       expect([deutsch('member-section'), deutsch('member-section-none')]).toEqual(['Register', 'Kein Register'])
@@ -453,8 +455,21 @@ describe('member form', () => {
       signedIn([{ ...clara, sectionId: 12 }], voices)
       const body = saved()
       renderApp('/members/2')
+      const select = await screen.findByLabelText('Section')
+      await waitFor(() => expect(select.textContent).toBe('Alto'))
+      await chooseOption(select, 'No section')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect((await body).sectionId).toBeNull()
+    })
+
+    it('removes the section in the native select of a coarse pointer', async () => {
+      emulateCoarsePointer()
+      signedIn([{ ...clara, sectionId: 12 }], voices)
+      const body = saved()
+      renderApp('/members/2')
       const select = await screen.findByLabelText<HTMLSelectElement>('Section')
-      await waitFor(() => expect(select.value).toBe('12'))
+      expect(select.tagName).toBe('SELECT')
+      expect(select.value).toBe('12')
       await userEvent.selectOptions(select, 'No section')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect((await body).sectionId).toBeNull()
@@ -472,7 +487,7 @@ describe('member form', () => {
       }),
     )
     renderApp('/members/2')
-    await userEvent.selectOptions(await screen.findByLabelText('Section'), 'Alto')
+    await chooseOption(await screen.findByLabelText('Section'), 'Alto')
     server.use(getListSectionsMockHandler([]))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('This section no longer exists. Choose another one.')).toBeTruthy()
@@ -492,15 +507,16 @@ describe('member form', () => {
       server.use(http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })))
       renderApp('/members/2')
       const select = await screen.findByLabelText('Section')
-      await userEvent.selectOptions(select, 'Alto')
+      await chooseOption(select, 'Alto')
       server.use(getListSectionsMockHandler(voices.filter((section) => section.name !== 'Alto')))
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(select.getAttribute('aria-invalid')).toBe('true'))
       expect(document.getElementById(select.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
         'This section no longer exists. Choose another one.',
       )
-      await waitFor(() => expect(within(select).queryByRole('option', { name: 'Alto' })).toBeNull())
-      expect((select as HTMLSelectElement).value).toBe('')
+      expect(select.textContent).toBe('No section')
+      await waitFor(() => expect(document.querySelector('select[aria-hidden] option[value="12"]')).toBeNull())
+      expect((await openSelect(select)).queryByRole('option', { name: 'Alto' })).toBeNull()
       expect(deutsch('error-section-gone')).toBe('Dieses Register gibt es nicht mehr. Wähle ein anderes.')
     })
   })

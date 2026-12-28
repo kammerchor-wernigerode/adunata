@@ -4,9 +4,9 @@ import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey, useOverview } from '@/api/generated/api'
 import type { Gathering, Section } from '@/api/generated/model'
 import { SearchField } from '@/components/SearchField'
+import { SelectField } from '@/components/SelectField'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { DownloadOverview } from './DownloadOverview'
@@ -119,18 +119,32 @@ export function Overview({ gathering }: { gathering: Gathering }) {
         <Label htmlFor={`${id}-sort`}>
           {translate('overview-sort')}
         </Label>
-        <NativeSelect id={`${id}-sort`} className="*:data-[slot=native-select]:bg-background" value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-          <NativeSelectOption value="name">{translate('overview-sort-name')}</NativeSelectOption>
-          <NativeSelectOption value="arrival">{translate('overview-sort-arrival')}</NativeSelectOption>
-        </NativeSelect>
+        <SelectField
+          id={`${id}-sort`}
+          onPage
+          label={translate('overview-sort')}
+          value={sort}
+          onChange={(value) => setSort(value as Sort)}
+          options={[
+            { value: 'name', label: translate('overview-sort-name') },
+            { value: 'arrival', label: translate('overview-sort-arrival') },
+          ]}
+        />
         <Label htmlFor={`${id}-group`}>
           {translate('overview-group-by')}
         </Label>
-        <NativeSelect id={`${id}-group`} className="*:data-[slot=native-select]:bg-background" value={grouping} onChange={(event) => setGrouping(event.target.value as Grouping)}>
-          <NativeSelectOption value="status">{translate('overview-group-status')}</NativeSelectOption>
-          {sections.length > 0 && <NativeSelectOption value="section">{translate('overview-group-section')}</NativeSelectOption>}
-          <NativeSelectOption value="none">{translate('overview-group-none')}</NativeSelectOption>
-        </NativeSelect>
+        <SelectField
+          id={`${id}-group`}
+          onPage
+          label={translate('overview-group-by')}
+          value={grouping}
+          onChange={(value) => setGrouping(value as Grouping)}
+          options={[
+            { value: 'status', label: translate('overview-group-status') },
+            ...(sections.length > 0 ? [{ value: 'section', label: translate('overview-group-section') }] : []),
+            { value: 'none', label: translate('overview-group-none') },
+          ]}
+        />
       </div>
       <p ref={countLine} tabIndex={-1} role="status" className="max-w-reading text-sm wrap-anywhere text-muted-foreground">
         {names.length === 0

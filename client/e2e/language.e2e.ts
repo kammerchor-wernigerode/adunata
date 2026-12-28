@@ -8,7 +8,8 @@ test('switches the language and stays accessible', async ({ page }) => {
   await expect(page.getByLabel('Language')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 
-  await page.getByLabel('Language').selectOption('de')
+  await page.getByLabel('Language').click()
+  await page.getByRole('option', { name: 'Deutsch' }).click()
   await expect(page.getByLabel('Sprache')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'de')
 
@@ -19,35 +20,43 @@ test('switches the language and stays accessible', async ({ page }) => {
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
 })
 
-for (const { locale, label, name } of [
-  { locale: 'de', label: 'Sprache', name: 'Deutsch' },
-  { locale: 'en', label: 'Language', name: 'English' },
-]) {
-  test(`language select of the sign-in page keeps ${name} whole at 390 px and 200 %`, async ({ page }) => {
-    await page.addInitScript((chosen) => localStorage.setItem('adunata.locale', chosen), locale)
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/sign-in')
-    const select = page.getByLabel(label)
-    await expect(select).toHaveValue(locale)
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '200%'
-    })
-    await page.evaluate(() => document.fonts.ready)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically').toBe(true)
-    const room = await select.evaluate((element: HTMLSelectElement) => {
-      const style = getComputedStyle(element)
-      const context = document.createElement('canvas').getContext('2d')!
-      context.font = style.font
-      const text = context.measureText(element.selectedOptions[0]!.text).width
-      return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - text
-    })
-    expect(room, `room left for ${name} in the select`).toBeGreaterThanOrEqual(0)
-    const overhang = await select.evaluate((element) => {
-      const content = element.closest('header > div')!
-      const edge = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
-      return element.getBoundingClientRect().right - edge
-    })
-    expect(overhang, `${name} select past the content edge of the header`).toBeLessThanOrEqual(0)
+for (const touch of [false, true]) {
+  test.describe(touch ? 'on a phone' : 'on a computer', () => {
+    test.use({ hasTouch: touch, isMobile: touch })
+
+    for (const { locale, label, name } of [
+      { locale: 'de', label: 'Sprache', name: 'Deutsch' },
+      { locale: 'en', label: 'Language', name: 'English' },
+    ]) {
+      test(`language select of the sign-in page keeps ${name} whole at 390 px and 200 %`, async ({ page }) => {
+        await page.addInitScript((chosen) => localStorage.setItem('adunata.locale', chosen), locale)
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.goto('/sign-in')
+        const select = page.getByLabel(label)
+        if (touch) await expect(select).toHaveValue(locale)
+        else await expect(select).toHaveText(name)
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%'
+        })
+        await page.evaluate(() => document.fonts.ready)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically').toBe(true)
+        const room = await select.evaluate((element, text) => {
+          const value = element.querySelector('[data-slot="select-value"]')
+          if (value) return value.clientWidth - value.scrollWidth
+          const style = getComputedStyle(element)
+          const context = document.createElement('canvas').getContext('2d')!
+          context.font = style.font
+          return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - context.measureText(text).width
+        }, name)
+        expect(room, `room left for ${name} in the select`).toBeGreaterThanOrEqual(0)
+        const overhang = await select.evaluate((element) => {
+          const content = element.closest('header > div')!
+          const edge = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
+          return element.getBoundingClientRect().right - edge
+        })
+        expect(overhang, `${name} select past the content edge of the header`).toBeLessThanOrEqual(0)
+      })
+    }
   })
 }
 
