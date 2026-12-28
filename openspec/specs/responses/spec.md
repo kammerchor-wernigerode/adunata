@@ -2154,7 +2154,7 @@ The response form SHALL refuse an arrival or a departure whose minute is neither
 - **THEN** the form sends the response
 
 ### Requirement: Check of the comment in the client
-The response form SHALL refuse a comment that holds a control character other than a line break or a tab before it sends anything. The field of the comment SHALL take no more than the server accepts.
+The response form SHALL refuse a comment that holds a control character other than a line break or a tab before it sends anything. The field of the comment SHALL take no more than the server accepts. It SHALL take at most 2000 UTF-16 code units, so a character outside the Basic Multilingual Plane counts as two.
 
 #### Scenario: Comment at the limit with characters outside the Basic Multilingual Plane
 - **WHEN** a member fills the comment with the character U+1D11E until the field takes no more and presses "Save response"

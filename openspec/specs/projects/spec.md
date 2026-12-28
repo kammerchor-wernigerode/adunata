@@ -3528,7 +3528,7 @@ From a window of 74rem the page of one member in a project SHALL show the sectio
 - **THEN** the notice stands below the heading row and above both groups, and it is no wider than the reading width
 
 ### Requirement: Check of the form of a project in the client
-The form of a project SHALL refuse, before it sends anything, an empty name, a name of more than 100 characters, a description of more than 2000 characters and a control character in either field. In the description a line break and a tab SHALL stay allowed. Each refusal SHALL show the message that "Errors in the form of a project" and "Error for a description that is too long" name for it.
+The form of a project SHALL refuse, before it sends anything, an empty name, a name of more than 100 characters and a description of more than 2000 characters. Each refusal SHALL show the message that "Errors in the form of a project" and "Error for a description that is too long" name for it.
 
 #### Scenario: Empty name
 - **WHEN** an organizer saves a new project with a name of three spaces
@@ -3541,6 +3541,9 @@ The form of a project SHALL refuse, before it sends anything, an empty name, a n
 #### Scenario: Count follows the description
 - **WHEN** the field of the description shows the message for 2010 characters and the organizer deletes 5 characters
 - **THEN** the field shows "The description has 2005 characters. At most 2,000 are allowed.", in German "Die Beschreibung hat 2005 Zeichen. Erlaubt sind höchstens 2000."
+
+### Requirement: Check for control characters in the form of a project
+The form of a project SHALL refuse, before it sends anything, a control character in the name or the description and show "This value is not valid.", in German "Dieser Wert ist ungültig.", at the field. In the description a line break and a tab SHALL stay allowed.
 
 #### Scenario: Control character in the name
 - **WHEN** an organizer saves a project whose name holds a tab between two words

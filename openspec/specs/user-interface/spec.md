@@ -905,7 +905,7 @@ Each scenario below presses the button so that the focus lies on the body while 
 - **THEN** the alert and the page still stand and the pressed "Try again" is enabled and has the focus
 
 ### Requirement: Limits of the focus after a failed request
-The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control, or to the main area with the skip link, during the request. A main area that already had the focus when the person pressed the button SHALL not count as moved. The requirements "Focus after a retry whose page was left" and "Focus after retries of several parts" are exceptions to the rule. After a request that succeeds, each control SHALL keep its own focus rule.
+The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control, or to the main area with the skip link, during the request. A main area that already had the focus when the person pressed the button SHALL not count as moved. The requirements "Own focus rule of a control", "Focus after a retry whose page was left" and "Focus after retries of several parts" are exceptions to the rule.
 
 #### Scenario: Focus moved during the request
 - **WHEN** an organizer presses "Resend" on the page of an invitation, moves the focus to another link of the page while the request runs and the request fails
@@ -927,8 +927,8 @@ The rule "Focus after a failed request" SHALL hold unless the person has moved t
 - **WHEN** an organizer presses the skip link on the form of a member, "Save" is then pressed without taking the focus, as a click in Safari does, and the save fails with status 500
 - **THEN** "Save" is enabled and has the focus
 
-### Requirement: Own target of the focus after a failure
-A control that moves the focus to a notice, a title or a refused field after a failure SHALL keep that rule instead of the rule "Focus after a failed request". A refused field SHALL not take the focus from a main area to which the person moved it during the request.
+### Requirement: Own focus rule of a control
+A control that moves the focus to a notice, a title or a refused field after a failure SHALL keep that rule instead of the rule "Focus after a failed request". A refused field SHALL not take the focus from a main area to which the person moved it during the request. After a request that succeeds, each control SHALL keep its own focus rule.
 
 #### Scenario: Refusal keeps its own target
 - **WHEN** the server refuses a save of the form of a member with 422 for the field "Mail address"
@@ -1958,7 +1958,7 @@ A form SHALL show the first error of a field when a person submits the form. Bef
 - **THEN** the field shows no message
 
 ### Requirement: Field error after a correction
-After a refused submit the message of a field SHALL stay while the client still refuses its value and SHALL go away, together with `aria-invalid`, as soon as the value is one the client accepts. The message of a rule that only the server knows SHALL go away as soon as the value of its field changes.
+After a refused submit the message of a field SHALL stay while the client still refuses its value and SHALL go away, together with `aria-invalid`, as soon as the value is one the client accepts. The message of a rule that only the server knows SHALL go away as soon as the value of its field changes. The requirement "Field error outside of the general rule" names the exceptions.
 
 #### Scenario: Corrected value
 - **WHEN** the field "Name" of a project shows "This is too long." for 101 characters and the organizer deletes one character
@@ -2030,7 +2030,7 @@ In a form that refuses at least one empty field, the label of every field that t
 - **THEN** the label of the checkbox for an active member carries no "(optional)"
 
 ### Requirement: Length of a text
-Client and server SHALL count the length of a text in characters, which are the code points of Unicode, after white space at both ends is dropped. A form SHALL send a text without the white space at its ends.
+Client and server SHALL count the length of a text in characters, which are the code points of Unicode, after white space at both ends is dropped. A form SHALL send a text without the white space at its ends. The field for the comment of a response is an exception, as the requirement "Check of the comment in the client" of the capability `responses` describes.
 
 #### Scenario: Characters outside the Basic Multilingual Plane at the limit
 - **WHEN** an organizer saves a project whose name is 100 times the character U+1D11E
