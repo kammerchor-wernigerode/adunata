@@ -107,6 +107,8 @@ The workflow stops with a message when the tag is not on `main`, when the tag do
 
 The repository uses [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). Once a release is published, GitHub locks its tag and its files. As long as the release exists, nobody can move or delete the tag. Nobody can add, replace or delete a file. The title, the notes and the marks as pre-release and as latest stay editable. A draft is not locked. The workflow therefore attaches all files to a draft and publishes it afterwards.
 
+Before the release is published, first cancel the run of `Release` for the tag or wait until it ends. Otherwise it can still tag the image or publish the release while you clean up. Then check whether the release is public, because the last two rows apply in that case.
+
 What to do depends on where the mistake is:
 
 |Mistake|What to do|
