@@ -7,6 +7,7 @@ import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { countMembers } from '@/roster/sectionFilter'
+import { messageOfAnswer, noAnswer } from '@/lib/refusal'
 
 type DeleteSectionProps = {
   section: EnsembleSection
@@ -29,9 +30,9 @@ export function DeleteSection({ section, locked, unsaved, onDeleted, onQuestionC
   const consequence = count === undefined ? undefined : translate('section-delete-consequence', { name: section.name, count })
 
   async function remove() {
-    if (count === undefined) return false
+    if (count === undefined) return noAnswer
     const result = await deleteSection(section.id)
-    if (result.status !== 204 && result.status !== 404) return false
+    if (result.status !== 204 && result.status !== 404) return messageOfAnswer(result)
     await onDeleted(count)
     return true
   }

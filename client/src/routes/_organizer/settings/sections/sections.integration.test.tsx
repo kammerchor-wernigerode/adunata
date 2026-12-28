@@ -13,6 +13,7 @@ import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
+import { gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
@@ -186,7 +187,7 @@ describe('list of sections', () => {
     server.use(http.post('*/api/sections/:id/move', () => new HttpResponse(null, { status: 500 })))
     renderApp('/settings/sections')
     await userEvent.click(await screen.findByRole('button', { name: 'Move Alto up' }))
-    const alert = await screen.findByText('Something went wrong. Try again.')
+    const alert = await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
     expect(names()).toEqual(['Soprano', 'Alto', 'Tenor', 'Bass'])
   })
@@ -1130,5 +1131,28 @@ describe('check of the name of a section before the request', () => {
     expect(name.getAttribute('aria-invalid')).toBe('true')
     expect(document.getElementById(name.getAttribute('aria-describedby')!)?.textContent).toBe(text)
     expect(requests).toEqual([])
+  })
+})
+
+describe('refusals and notices of sections', () => {
+  it('says that a moved section no longer exists and follows a switch of the language', async () => {
+    signedIn()
+    const { switchTo } = renderApp('/settings/sections')
+    const down = await screen.findByRole('button', { name: 'Move Alto down' })
+    server.use(http.post('*/api/sections/:id/move', gone), http.get('*/api/sections', () => HttpResponse.json(choir().filter(({ name }) => name !== 'Alto'))))
+    await userEvent.click(down)
+    expect((await screen.findByText('This section no longer exists.')).closest('[role="alert"]')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
+    switchTo('de')
+    expect(screen.getByText('Dieses Register gibt es nicht mehr.')).toBeTruthy()
+  })
+
+  it('states a move in the language chosen afterwards', async () => {
+    signedIn()
+    const { switchTo } = renderApp('/settings/sections')
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Alto down' }))
+    const status = await screen.findByText(/^Alto .*3.*4/)
+    switchTo('de')
+    expect(status.textContent).toBe(deutsch('sections-moved', { name: 'Alto', place: 3, total: 4 }))
   })
 })

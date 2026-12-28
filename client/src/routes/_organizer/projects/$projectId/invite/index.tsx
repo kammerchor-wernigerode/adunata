@@ -51,6 +51,10 @@ function flowOf(state: ParsedLocation['state']) {
   return state.inviteFlow ?? state.key
 }
 
+function skipped(count: number) {
+  return count > 0 ? { id: 'project-invite-skipped', args: { count } } : undefined
+}
+
 /** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
   const titleId = useId()
@@ -63,7 +67,7 @@ function InvitePage() {
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
   const flowWasSent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
-  const { pending, answered, failedWith, start, followTicks } = useInvitationSend(`projects/${id}`)
+  const { pending, answered, failureWith, start, followTicks } = useInvitationSend(`projects/${id}`)
   const { isCurrentPage, leaving, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: followTicks, holdStep: answered })
   const sent = isCurrentPage && flowWasSent
   const choice = sent ? emptyChoice : shownChoice
@@ -143,10 +147,6 @@ function InvitePage() {
     void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: undefined }) })
   }
 
-  function skipped(count: number) {
-    return count > 0 ? translate('project-invite-skipped', { count }) : ''
-  }
-
   function checkCount(name: string, gatheringCount: number) {
     const reinvited = chosen.filter((member) => askedIds.has(String(member.id))).length
     return [
@@ -163,6 +163,7 @@ function InvitePage() {
     return start({
       ticked: choice.ticked,
       pressedId,
+      gone: 'error-project-gone',
       request: () => inviteToProject(id, { memberIds: chosen.map((member) => member.id) }),
       openNextPage: async (invited) => {
         await finished(() => openProject(invited, sending))
@@ -255,7 +256,7 @@ function InvitePage() {
             chosen={chosen}
             sections={sectionList}
             pending={pending || leaving}
-            failed={failedWith(choice.ticked)}
+            failure={failureWith(choice.ticked)}
             onSend={(pressedId) => void send(pressedId)}
             onBack={back}
           />

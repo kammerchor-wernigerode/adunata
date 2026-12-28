@@ -63,7 +63,7 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
 
   return (
     <div ref={setContainer}>
-      <p role="alert" className="mb-2 empty:mb-0">{signOut.failed ? translate('error-unexpected') : ''}</p>
+      <p role="alert" className="mb-2 empty:mb-0">{signOut.failure ? translate(signOut.failure.id, signOut.failure.args) : ''}</p>
       <DropdownMenu modal={false} open={open} onOpenChange={changeOpen}>
         <DropdownMenuTrigger asChild>
           <Button

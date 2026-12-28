@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-export function useFocusAfterSave(busy: boolean) {
+export function useFocusAfterSave(busy: boolean, fallbackId?: string) {
   const pressed = useRef<string>(undefined)
   const target = useRef<string>(undefined)
   const formIsFree = useRef(true)
@@ -13,7 +13,7 @@ export function useFocusAfterSave(busy: boolean) {
 
   useEffect(() => {
     if (busy || target.current === undefined) return
-    const element = byId(target.current) ?? byId(pressed.current)
+    const element = byId(target.current) ?? byId(pressed.current) ?? byId(fallbackId)
     if (element && (focusRestsOn(element) || (formIsFree.current && focusIsInFormOf(element)))) element.focus()
     target.current = undefined
     formIsFree.current = true

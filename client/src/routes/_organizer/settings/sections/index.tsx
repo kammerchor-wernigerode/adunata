@@ -3,6 +3,7 @@ import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
+  getCurrentSessionQueryKey,
   getListMembersQueryOptions,
   getListSectionsQueryKey,
   getListSectionsQueryOptions,
@@ -18,10 +19,13 @@ import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/l10n/translate'
+import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { countMembers } from '@/roster/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
+import { focusRestsOn } from '@/hooks/useFocusAfterSave'
+import { resultRendered } from '@/lib/resultRendered'
+import { messageOfAnswer, noAnswer } from '@/lib/refusal'
 
 export const Route = createFileRoute('/_organizer/settings/sections/')({
   staticData: { steps: [destinationSteps.settings, sectionsStep] },
@@ -39,8 +43,8 @@ function SectionListPage() {
   const deletedMembers = useRouterState({ select: (state) => state.location.state.deletedMembers })
   const sections = useListSections()
   const members = useListMembers()
-  const [moved, setMoved] = useState('')
-  const [moveFailed, setMoveFailed] = useState(false)
+  const [moved, setMoved] = useState<Message>()
+  const [failure, setFailure] = useState<Message>()
   const moving = useRef(false)
   const focusAfterMove = useRef<string>(undefined)
 
@@ -67,12 +71,16 @@ function SectionListPage() {
   async function shift(section: EnsembleSection, direction: Direction) {
     if (moving.current) return
     moving.current = true
-    setMoveFailed(false)
+    setFailure(undefined)
     const result = await orFallback(() => moveSection(section.id, { direction }), undefined)
     moving.current = false
     if (result?.status !== 200) {
-      setMoveFailed(true)
+      setFailure(result ? messageOfAnswer(result, { gone: 'error-section-deleted' }) : noAnswer)
+      void queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey() })
       await queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
+      await resultRendered()
+      const title = document.getElementById(`${id}-title`)
+      if (title && !document.getElementById(buttonId(section, direction)) && focusRestsOn(title)) title.focus()
       return
     }
     const order = result.data
@@ -80,7 +88,7 @@ function SectionListPage() {
     const blocked = direction === 'up' ? place === 0 : place === order.length - 1
     const other = direction === 'up' ? 'down' : 'up'
     focusAfterMove.current = buttonId(section, blocked ? other : direction)
-    setMoved(translate('sections-moved', { name: section.name, place: place + 1, total: order.length }))
+    setMoved({ id: 'sections-moved', args: { name: section.name, place: place + 1, total: order.length } })
     await queryClient.cancelQueries({ queryKey: getListSectionsQueryKey() })
     queryClient.setQueryData(getListSectionsQueryKey(), result)
   }
@@ -106,10 +114,10 @@ function SectionListPage() {
         </Alert>
       )}
       <p role="status" className="sr-only">
-        {moved}
+        {moved && translate(moved.id, moved.args)}
       </p>
       <div role="alert" className="empty:hidden">
-        {moveFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
       {failed && <LoadFailed retry={retry} focusAfterwards={`${id}-title`} />}
       {sectionList && sectionList.length === 0 && (

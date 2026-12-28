@@ -17,16 +17,18 @@ export function renderApp(at: string | RouterHistory, locale: Locale = 'en') {
   const queryClient = createQueryClient({ retry: false })
   renderedClients.push(queryClient)
   const router = createAppRouter(queryClient, typeof at === 'string' ? createMemoryHistory({ initialEntries: [at] }) : at)
-  const rendered = render(
+  const appIn = (language: Locale) => (
     <QueryClientProvider client={queryClient}>
-      <TestLocalization locale={locale}>
+      <TestLocalization locale={language}>
         <TooltipProvider>
           <RouterProvider router={router} />
         </TooltipProvider>
       </TestLocalization>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
-  return { ...rendered, router, queryClient }
+  const rendered = render(appIn(locale))
+  const switchTo = (language: Locale) => rendered.rerender(appIn(language))
+  return { ...rendered, router, queryClient, switchTo }
 }
 
 /** Cancels and clears the queries of every client rendered since the last call, so no request outlives its test. */
@@ -115,7 +117,7 @@ export async function expectFailureInQuestion(trigger: string, label = trigger) 
   const question = await openQuestion(trigger)
   const confirming = within(question).getByRole<HTMLButtonElement>('button', { name: label })
   await userEvent.click(confirming)
-  const error = await within(question).findByText('Something went wrong. Try again.')
+  const error = await within(question).findByText('Adunata did not answer. Try again in a moment.')
   expect(error.closest('[role="alert"]')).toBeTruthy()
   expect(confirming.disabled).toBe(false)
   await waitFor(() => expect(document.activeElement).toBe(confirming))

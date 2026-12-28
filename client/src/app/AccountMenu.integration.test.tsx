@@ -130,7 +130,7 @@ describe('account menu', () => {
     const { router } = renderApp('/members')
     await openMenu()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
     expect(screen.queryByRole('menu')).toBeNull()
     expect(router.state.location.pathname).toBe('/members')
   })
@@ -146,7 +146,7 @@ describe('account menu', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     act(() => (document.activeElement as HTMLElement | null)?.blur())
     answers[0]!(new HttpResponse(null, { status: 500 }))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Account of Ada Lovelace' })))
   })
 

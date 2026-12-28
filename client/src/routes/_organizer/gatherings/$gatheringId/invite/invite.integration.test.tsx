@@ -24,6 +24,7 @@ import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject,
 import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
+import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
@@ -511,8 +512,24 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(5))).toMatchObject({ data: { pending: 1 } }))
   })
 
-  it.each([500, 422])('keeps the check with every tick when sending answers %i', async (status) => {
-    recordInvite(status)
+  it.each([
+    ['a cancelled gathering', () => refusal('gathering', 'cancelled'), 'This gathering was cancelled in the meantime.'],
+    ['a gathering that joined a project', () => refusal('gathering', 'inProject'), 'This gathering belongs to a project now. Invite members through the project.'],
+    ['a deleted gathering', gone, 'This gathering no longer exists.'],
+    ['an error with its identifier', failure, failedText],
+  ])('keeps the check with every tick and names %s', async (_, answer, text) => {
+    openChoice()
+    server.use(http.post('*/api/gatherings/5/invitations', answer))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    expect((await screen.findByText(text)).closest('[role="alert"]')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
+    expect(screen.getByText(/Ada Lovelace/)).toBeTruthy()
+  })
+
+  it('keeps the check with every tick when the server sends no usable answer', async () => {
+    recordInvite(500)
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await continueToCheck()

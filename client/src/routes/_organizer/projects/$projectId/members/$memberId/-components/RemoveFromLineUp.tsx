@@ -6,6 +6,7 @@ import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
+import { messageOfAnswer } from '@/lib/refusal'
 
 type RemoveFromLineUpProps = {
   projectId: number
@@ -35,7 +36,7 @@ export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveF
       await navigate({ to: '/gatherings' })
       return true
     }
-    if (result.status !== 201) return false
+    if (result.status !== 201) return messageOfAnswer(result)
     await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
     await navigate({ to: '/projects/$projectId', params: { projectId: String(projectId) }, state: result.data.removed > 0 ? { lineUpRemoved: name } : {} })
     return true
