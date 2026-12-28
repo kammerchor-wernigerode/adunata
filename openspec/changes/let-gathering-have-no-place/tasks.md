@@ -15,7 +15,7 @@
 
 ## 3. Form of a gathering
 
-- [x] 3.1 Remove the check for missing places from `gatheringProblems.ts`, the entry `required` from `fieldMessage.ts` and the key `error-places-required` from both catalogs. Verify with the unit tests of `gatheringProblems.ts` and with integration tests that a new gathering without a place is sent with `places` `[]`, and that a stored gathering can lose its last place. Replace the tests that expect "Enter at least one place.". The test of the focus on a refusal by the server uses the code `duplicate` instead.
+- [x] 3.1 Remove the check for missing places from `gatheringProblems.ts`, the entry `places.required` from `gatheringTexts.ts` and the key `error-places-required` from both catalogs. Verify with the unit tests of `gatheringProblems.ts` and with integration tests that a new gathering without a place is sent with `places` `[]`, and that a stored gathering can lose its last place. Replace the tests that expect "Enter at least one place.". The test of the focus on a refusal by the server uses the code `duplicate` instead.
 - [x] 3.2 Change `gathering-places` to "Places (optional)", in German "Orte (freiwillig)", and remove `aria-required` from the input in `PlacesField.tsx`. Change the tests that look for the exact name "Places". Verify that they pass and that one of them checks that the input has no `aria-required`.
 
 ## 4. Pages

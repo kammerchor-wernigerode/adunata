@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Invitation mail
-The invitation mail SHALL name the gathering, its places joined as "Joined places" of `gatherings` describes, and its span and SHALL contain the member's personal link. It SHALL be written in the member's language. It SHALL link the privacy notice and the imprint when the operator configured them, inside the surface after the content.
+The invitation mail SHALL name the gathering, its places joined as "Joined places" of `gatherings` describes, and its span and SHALL contain the member's personal link. For a gathering without a place it SHALL show the text of "Place that follows" of `gatherings` in place of the joined places. It SHALL be written in the member's language. It SHALL link the privacy notice and the imprint when the operator configured them, inside the surface after the content.
 
 #### Scenario: Mail content
 - **WHEN** Adunata sends an invitation to a member whose language is German
