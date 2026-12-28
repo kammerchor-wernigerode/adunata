@@ -636,6 +636,18 @@ describe('gathering form', () => {
     )
   })
 
+  it('promises no late decline when the gathering begins right after the last day to answer', async () => {
+    vi.setSystemTime(new Date(2027, 2, 1, 12))
+    signedIn()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('First day')
+    await pickDay('First day', '14')
+    await userEvent.type(screen.getByLabelText('Number of days or weeks'), '1')
+    expect(screen.getByText(/^Last day to answer:/).textContent).toBe('Last day to answer: Sat, March 13, 2027')
+    expect(screen.queryByText(/members can only decline/)).toBeNull()
+    expect(deutsch('gathering-deadline-ahead', { day: 'Sa., 13. März 2027' })).toBe('Letzter Tag für Antworten: Sa., 13. März 2027')
+  })
+
   it('lists the gathering stored with save and add another', async () => {
     signedIn()
     storing()
