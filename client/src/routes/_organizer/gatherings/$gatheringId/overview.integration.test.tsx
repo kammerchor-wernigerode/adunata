@@ -1392,6 +1392,22 @@ describe('download the overview', () => {
     expect(screen.queryByText(downloadFailure)).toBeNull()
   })
 
+  it.each(['ctrlKey', 'metaKey', 'shiftKey'])('leaves a press with %s to the browser, which opens the link in a new tab or window', async (key) => {
+    organizerPage()
+    const requests = answerDownload(csvFile)
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    const taken: boolean[] = []
+    const record = (event: Event) => {
+      taken.push(event.defaultPrevented)
+      event.preventDefault()
+    }
+    window.addEventListener('click', record)
+    onTestFinished(() => window.removeEventListener('click', record))
+    fireEvent.click(link, { [key]: true })
+    expect(taken).toEqual([false])
+    expect(requests).toEqual([])
+  })
+
   it('sends one request for two presses before the server answers', async () => {
     const saved = recordSavedFiles()
     organizerPage()

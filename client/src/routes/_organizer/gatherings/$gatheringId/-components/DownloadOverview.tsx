@@ -16,6 +16,7 @@ export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
   const address = getOverviewCsvUrl(gatheringId, { language: locale })
 
   async function download(event: MouseEvent) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return
     event.preventDefault()
     if (running.current) return
     running.current = true
