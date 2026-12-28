@@ -851,6 +851,8 @@ describe('sections of the overview', () => {
 
   it('shows the section between name and status, and nothing for a member without one', async () => {
     organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    await chooseOption(screen.getByRole('combobox', { name: 'Group by' }), 'Status')
     const anna = await rowOf('Anna Becker')
     expect([...anna.children].map((child) => child.textContent)).toContain('Alto')
     const alto = [...anna.children].find((child) => child.textContent === 'Alto')!
@@ -859,11 +861,34 @@ describe('sections of the overview', () => {
     expect(within(paul).queryByText(/Alto|Bass|Tenor/)).toBeNull()
   })
 
+  it('opens grouped by section while a section exists', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    expect(screen.getByRole('combobox', { name: 'Group by' }).textContent).toBe('Section')
+    expect(headings()).toEqual(['Alto (3)', 'Bass (2)', 'No section (1)'])
+  })
+
+  it('keeps a chosen grouping when the overview loads again and forgets it with the page', async () => {
+    const { queryClient } = organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    const choices = await openSelect(screen.getByRole('combobox', { name: 'Group by' }))
+    expect(choices.getAllByRole('option').map((option) => option.textContent)).toEqual(['Status', 'Section', 'Nothing'])
+    await userEvent.click(choices.getByRole('option', { name: 'Status' }))
+    expect(headings()).toEqual(['Accepted (3)', 'Declined (1)', 'Pending (2)'])
+    server.use(getOverviewMockHandler({ ...overviewOf(sectioned.slice(0, 5)), sections }))
+    await queryClient.invalidateQueries()
+    await waitFor(() => expect(headings()).toEqual(['Accepted (3)', 'Declined (1)', 'Pending (1)']))
+    expect(screen.getByRole('combobox', { name: 'Group by' }).textContent).toBe('Status')
+    cleanup()
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    expect(screen.getByRole('combobox', { name: 'Group by' }).textContent).toBe('Section')
+  })
+
   it('groups by section in their order, without a section in the rows and without an empty section', async () => {
     const { container } = organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
     await openFilters()
-    await chooseOption(screen.getByRole('combobox', { name: 'Group by' }), 'Section')
     expect(headings()).toEqual(['Alto (3)', 'Bass (2)', 'No section (1)'])
     expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
     const anna = await rowOf('Anna Becker')
@@ -875,7 +900,6 @@ describe('sections of the overview', () => {
   it('counts the shown rows of a section while filtered', async () => {
     organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
-    await chooseOption(screen.getByRole('combobox', { name: 'Group by' }), 'Section')
     await userEvent.click(screen.getByRole('radio', { name: 'Accepted 3' }))
     expect(headings()).toEqual(['Alto (2)', 'Bass (1)'])
   })
@@ -884,9 +908,7 @@ describe('sections of the overview', () => {
     const { queryClient } = organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
     const groupBy = screen.getByRole('combobox', { name: 'Group by' })
-    const choices = await openSelect(groupBy)
-    expect(choices.getAllByRole('option').map((option) => option.textContent)).toEqual(['Status', 'Section', 'Nothing'])
-    await userEvent.click(choices.getByRole('option', { name: 'Section' }))
+    expect(groupBy.textContent).toBe('Section')
     await openFilters()
     expect(screen.getByText('Sections')).toBeTruthy()
     server.use(getOverviewMockHandler(overview))

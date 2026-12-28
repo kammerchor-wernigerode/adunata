@@ -286,6 +286,8 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
       .locator('main li:not([aria-hidden="true"])')
       .filter({ has: page.getByRole('link', { name: /^(Ada Lovelace|Grace Hopper|Singer \d+)$/ }) })
     await expect(rows.first()).toBeVisible()
+    await page.getByRole('combobox', { name: 'Group by' }).click()
+    await page.getByRole('option', { name: 'Status' }).click()
     const first = rows.first()
     const [name, section, status] = await Promise.all([
       first.getByRole('link').first().boundingBox(),
