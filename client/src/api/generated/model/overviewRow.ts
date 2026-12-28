@@ -32,7 +32,7 @@ export interface OverviewRow {
   comment?: string | null;
   changedBy?: ChangedBy | null;
   /**
-     * When the response changed last, as wall-clock time of the instance.
+     * When the response changed last, as an instant in UTC.
      * @nullable
      */
   changedAt?: string | null;

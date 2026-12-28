@@ -18,7 +18,7 @@ We will resolve time zones with the crate `jiff` and its feature `tzdb-bundle-al
 
 ## Status
 
-Accepted
+Accepted. [ADR 0036](0036-instants-as-rfc-3339-in-the-api.md) supersedes the sentence that every instant that goes into the API passes through the conversion function and the sentence that the client never converts a time.
 
 ## Consequences
 

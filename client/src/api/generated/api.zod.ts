@@ -352,7 +352,7 @@ export const OverviewResponse = zod.object({
   "freeSeats": zod.int().nullish(),
   "comment": zod.string().nullish(),
   "changedBy": zod.union([zod.enum(['member', 'organizer']),zod.null()]).optional(),
-  "changedAt": zod.string().nullish().describe('When the response changed last, as wall-clock time of the instance.'),
+  "changedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the response changed last, as an instant in UTC.'),
   "outsideSpan": zod.boolean().describe('Whether the stated period lies partly or wholly outside the days of the gathering, after organizers changed them.'),
   "linkActive": zod.boolean(),
   "notified": zod.boolean().describe('Whether the member was notified, by a mail about the gathering or by answering it through a link to a project.'),

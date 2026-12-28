@@ -5,7 +5,8 @@ use axum::response::{IntoResponse, Response};
 use participation_application as application;
 use participation_application::{Answer, GatheringId, OrganizerProof};
 use serde::{Deserialize, Serialize};
-use time::PrimitiveDateTime;
+use time::serde::rfc3339;
+use time::{OffsetDateTime, PrimitiveDateTime};
 use use_case::Failure;
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
@@ -64,10 +65,10 @@ pub struct OverviewRow {
     pub free_seats: Option<i16>,
     pub comment: Option<String>,
     pub changed_by: Option<ChangedBy>,
-    /// When the response changed last, as wall-clock time of the instance.
-    #[serde(with = "wall_clock::option")]
-    #[schema(value_type = Option<String>, example = "2027-02-20T09:30")]
-    pub changed_at: Option<PrimitiveDateTime>,
+    /// When the response changed last, as an instant in UTC.
+    #[serde(with = "rfc3339::option")]
+    #[schema(value_type = Option<String>, format = DateTime, example = "2027-02-20T08:30:00Z")]
+    pub changed_at: Option<OffsetDateTime>,
     /// Whether the stated period lies partly or wholly outside the days of the gathering, after organizers changed them.
     pub outside_span: bool,
     pub link_active: bool,
@@ -103,7 +104,10 @@ impl From<application::OverviewRow> for OverviewRow {
                 .answer
                 .as_ref()
                 .map(|Answer { changed_by, .. }| (*changed_by).into()),
-            changed_at: row.changed_at,
+            changed_at: standing
+                .answer
+                .as_ref()
+                .map(|Answer { changed_at, .. }| *changed_at),
             outside_span: row.outside_span,
             link_active: standing.link_active,
             notified: standing.notified,

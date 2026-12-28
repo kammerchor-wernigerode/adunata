@@ -1,7 +1,7 @@
 use participation_domain::{
     Gathering, GatheringId, InvitationId, MailState, MemberId, ProjectId, SecretHash,
 };
-use time::{Date, OffsetDateTime, PrimitiveDateTime};
+use time::{Date, OffsetDateTime};
 use use_case::Failure;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -340,8 +340,6 @@ pub trait Clock: Sync {
     fn today(&self) -> Date;
 
     fn now(&self) -> OffsetDateTime;
-
-    fn wall_clock(&self, instant: OffsetDateTime) -> PrimitiveDateTime;
 }
 
 pub trait Instance: Secrets + Clock {}

@@ -5,6 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { getReadSettingsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -12,11 +13,14 @@ import {
   getListInvitationsMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
+  getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringLineUpMember, OverviewRow } from '@/api/generated/model'
+import type { Gathering, GatheringLineUpMember, InstanceSettings, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage, type Locale } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { resultRendered } from '@/lib/resultRendered'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -43,6 +47,8 @@ const sophie: OverviewRow = {
   mail: 'failed',
 }
 
+const settingsWith = (timeZone: string): InstanceSettings => ({ settings: [{ key: 'localization.time-zone', value: timeZone, source: 'operator' }], mailPasswordSet: true })
+
 function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow; locale?: Locale; gathering?: Partial<Gathering> } = {}) {
   server.use(
     getLegalLinksMockHandler({}),
@@ -68,19 +74,55 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
       cancellationMails: 0,
       totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
     }),
+    getReadSettingsMockHandler(settingsWith('Asia/Kathmandu')),
   )
   return renderApp('/gatherings/5/invitations/40', locale)
 }
 
+const declinedByMember: OverviewRow = { ...sophie, status: 'declined', changedBy: 'member', changedAt: '2026-12-16T17:04:00Z' }
+
 describe('invitation page for organizers', () => {
   it.each([
-    ['member', 'en', 'changed by the member on Dec 16, 2026, 18:04'],
-    ['organizer', 'en', 'changed by an organizer on Dec 16, 2026, 18:04'],
-    ['member', 'de', 'vom Mitglied geändert am 16.12.2026, 18:04'],
-  ] as const)('formats the moment of a change by the %s in the language "%s"', async (changedBy, locale, text) => {
-    invitationPage({ row: { ...sophie, status: 'declined', changedBy, changedAt: '2026-12-16T18:04' }, locale })
+    ['member', 'en', 'changed by the member on Dec 16, 2026, 22:49'],
+    ['organizer', 'en', 'changed by an organizer on Dec 16, 2026, 22:49'],
+    ['member', 'de', 'vom Mitglied geändert am 16.12.2026, 22:49'],
+  ] as const)('shows a change by the %s in the time zone of the instance in the language "%s"', async (changedBy, locale, text) => {
+    invitationPage({ row: { ...declinedByMember, changedBy }, locale })
     const change = await screen.findByText(/changed by|geändert/)
     expect(change.textContent).toBe(text)
+  })
+
+  it.each([
+    ['when the settings do not load', new HttpResponse(null, { status: 500 })],
+    ['in a time zone that the browser does not know', HttpResponse.json(settingsWith('Europe/Atlantis'))],
+  ])('leaves out the last change %s', async (_, settings) => {
+    const { queryClient } = invitationPage({ row: declinedByMember })
+    server.use(http.get('*/api/settings', () => settings.clone()))
+    expect((await screen.findByRole('radio', { name: 'No' })).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(queryClient.getQueryData(getReadSettingsQueryKey())).toBeDefined())
+    await act(resultRendered)
+    expect(screen.getByRole('button', { name: 'Save response' })).toBeTruthy()
+    expect(screen.queryByText(/changed by/)).toBeNull()
+  })
+
+  it('shows the response before the settings arrive and adds the last change after them', async () => {
+    const settings = heldRequest('*/api/settings')
+    invitationPage({ row: declinedByMember })
+    server.use(settings.handler)
+    expect(await screen.findByRole('radio', { name: 'No' })).toBeTruthy()
+    expect(screen.queryByText(/changed by/)).toBeNull()
+    await settings.asked()
+    settings.answer(HttpResponse.json(settingsWith('Asia/Kathmandu')))
+    expect(await screen.findByText(/changed by the member/)).toBeTruthy()
+  })
+
+  it('keeps the last change when a later request for the settings fails', async () => {
+    const { queryClient } = invitationPage({ row: declinedByMember })
+    await screen.findByText(/changed by the member/)
+    server.use(http.get('*/api/settings', () => HttpResponse.error()))
+    await act(() => queryClient.refetchQueries({ queryKey: getReadSettingsQueryKey() }))
+    expect(queryClient.getQueryState(getReadSettingsQueryKey())?.status).toBe('error')
+    expect(screen.getByText(/changed by the member/)).toBeTruthy()
   })
 
   it.each([
@@ -319,6 +361,7 @@ describe('section "This gathering"', () => {
       getGetGatheringMockHandler(gathering),
       getListInvitationsMockHandler([]),
       getListSectionsMockHandler([]),
+      getReadSettingsMockHandler(settingsWith('Asia/Kathmandu')),
       http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: taken ? [] : [row], sections: [], totals: taken ? { ...totals, accepted: 0 } : totals })),
       http.get('*/api/gatherings/5/line-up', () => HttpResponse.json(taken ? lineUp.map((member) => ({ ...member, takenOut: true, status: 'pending' })) : lineUp)),
       http.post('*/api/gatherings/5/line-up', async ({ request }) => {
