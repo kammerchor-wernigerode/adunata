@@ -350,7 +350,7 @@ pub struct ResponseValues {
     #[schema(minimum = 0, maximum = 8)]
     pub free_seats: Option<i16>,
     #[serde(default)]
-    #[schema(max_length = 2000)]
+    #[schema(schema_with = web::optional_lines::<{ application::Response::MAX_COMMENT_LENGTH }>)]
     pub comment: Option<String>,
 }
 

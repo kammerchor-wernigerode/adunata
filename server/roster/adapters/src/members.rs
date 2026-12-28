@@ -4,8 +4,6 @@ use roster_application::{
 };
 use web::{ErrorCode, FieldError, field_error};
 
-const MAX_MAIL_LENGTH: usize = 254;
-
 #[must_use]
 pub fn refusal_code(refusal: Refusal) -> ErrorCode {
     match refusal {
@@ -20,7 +18,7 @@ pub fn mail_address(input: &str) -> Result<MailAddress, ErrorCode> {
     if input.is_empty() {
         return Err(ErrorCode::Required);
     }
-    if input.chars().count() > MAX_MAIL_LENGTH {
+    if input.chars().count() > MailAddress::MAX_LENGTH {
         return Err(ErrorCode::TooLong);
     }
     if input.parse::<lettre::Address>().is_err() {

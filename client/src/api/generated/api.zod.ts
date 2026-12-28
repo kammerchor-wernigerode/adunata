@@ -82,14 +82,31 @@ export const ListGatheringsResponse = zod.object({
 }).describe('Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first. Every project follows in the order of the projects, so each id a gathering names stands among them.')
 
 
+export const createGatheringBodyTitleMin = 1;
+export const createGatheringBodyTitleMax = 200;
+
+
+export const createGatheringBodyTitleRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const createGatheringBodyPlacesItemMin = 1;
+export const createGatheringBodyPlacesItemMax = 200;
+
+
+export const createGatheringBodyPlacesItemRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const createGatheringBodyPlacesMin = 1;
+export const createGatheringBodyPlacesMax = 20;
+
+export const createGatheringBodyDescriptionMax = 5000;
+
+
+export const createGatheringBodyDescriptionRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
 export const createGatheringBodyResponseDeadlineDaysMin = 1;
 
 
 
 export const CreateGatheringBody = zod.object({
-  "title": zod.string(),
-  "places": zod.array(zod.string()).describe('The places in order. Each is trimmed and holds no comma.'),
-  "description": zod.string().nullish(),
+  "title": zod.string().min(createGatheringBodyTitleMin).max(createGatheringBodyTitleMax).regex(createGatheringBodyTitleRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
+  "places": zod.array(zod.string().min(createGatheringBodyPlacesItemMin).max(createGatheringBodyPlacesItemMax).regex(createGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).min(createGatheringBodyPlacesMin).max(createGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
+  "description": zod.string().max(createGatheringBodyDescriptionMax).regex(createGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
   "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
@@ -147,14 +164,31 @@ export const ChangeGatheringParams = zod.object({
   "id": zod.int().describe('Id of the gathering')
 })
 
+export const changeGatheringBodyTitleMin = 1;
+export const changeGatheringBodyTitleMax = 200;
+
+
+export const changeGatheringBodyTitleRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const changeGatheringBodyPlacesItemMin = 1;
+export const changeGatheringBodyPlacesItemMax = 200;
+
+
+export const changeGatheringBodyPlacesItemRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const changeGatheringBodyPlacesMin = 1;
+export const changeGatheringBodyPlacesMax = 20;
+
+export const changeGatheringBodyDescriptionMax = 5000;
+
+
+export const changeGatheringBodyDescriptionRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
 export const changeGatheringBodyResponseDeadlineDaysMin = 1;
 
 
 
 export const ChangeGatheringBody = zod.object({
-  "title": zod.string(),
-  "places": zod.array(zod.string()).describe('The places in order. Each is trimmed and holds no comma.'),
-  "description": zod.string().nullish(),
+  "title": zod.string().min(changeGatheringBodyTitleMin).max(changeGatheringBodyTitleMax).regex(changeGatheringBodyTitleRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
+  "places": zod.array(zod.string().min(changeGatheringBodyPlacesItemMin).max(changeGatheringBodyPlacesItemMax).regex(changeGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).min(changeGatheringBodyPlacesMin).max(changeGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
+  "description": zod.string().max(changeGatheringBodyDescriptionMax).regex(changeGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
   "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
@@ -420,6 +454,8 @@ export const invitationPageResponseResponseOneFreeSeatsMax = 8;
 export const invitationPageResponseResponseOneCommentMax = 2000;
 
 
+export const invitationPageResponseResponseOneCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const InvitationPageResponse = zod.object({
   "firstName": zod.string(),
@@ -441,7 +477,7 @@ export const InvitationPageResponse = zod.object({
   "bedCount": zod.int().min(invitationPageResponseResponseOneBedCountMin).max(invitationPageResponseResponseOneBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(invitationPageResponseResponseOneFreeSeatsMin).max(invitationPageResponseResponseOneFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(invitationPageResponseResponseOneCommentMax).nullish()
+  "comment": zod.string().max(invitationPageResponseResponseOneCommentMax).regex(invitationPageResponseResponseOneCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.'),zod.null()]).optional(),
   "attendees": zod.union([zod.object({
   "coming": zod.array(zod.object({
@@ -473,6 +509,8 @@ export const answerBodyFreeSeatsMax = 8;
 export const answerBodyCommentMax = 2000;
 
 
+export const answerBodyCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const AnswerBody = zod.object({
   "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
@@ -482,7 +520,7 @@ export const AnswerBody = zod.object({
   "bedCount": zod.int().min(answerBodyBedCountMin).max(answerBodyBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerBodyFreeSeatsMin).max(answerBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(answerBodyCommentMax).nullish()
+  "comment": zod.string().max(answerBodyCommentMax).regex(answerBodyCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
 
 export const answerResponseBedCountMin = 1;
@@ -494,6 +532,8 @@ export const answerResponseFreeSeatsMax = 8;
 export const answerResponseCommentMax = 2000;
 
 
+export const answerResponseCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const AnswerResponse = zod.object({
   "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
@@ -503,7 +543,7 @@ export const AnswerResponse = zod.object({
   "bedCount": zod.int().min(answerResponseBedCountMin).max(answerResponseBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerResponseFreeSeatsMin).max(answerResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(answerResponseCommentMax).nullish()
+  "comment": zod.string().max(answerResponseCommentMax).regex(answerResponseCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
 
 
@@ -534,6 +574,8 @@ export const answerForMemberBodyFreeSeatsMax = 8;
 export const answerForMemberBodyCommentMax = 2000;
 
 
+export const answerForMemberBodyCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const AnswerForMemberBody = zod.object({
   "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
@@ -543,7 +585,7 @@ export const AnswerForMemberBody = zod.object({
   "bedCount": zod.int().min(answerForMemberBodyBedCountMin).max(answerForMemberBodyBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerForMemberBodyFreeSeatsMin).max(answerForMemberBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(answerForMemberBodyCommentMax).nullish()
+  "comment": zod.string().max(answerForMemberBodyCommentMax).regex(answerForMemberBodyCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
 
 export const answerForMemberResponseBedCountMin = 1;
@@ -555,6 +597,8 @@ export const answerForMemberResponseFreeSeatsMax = 8;
 export const answerForMemberResponseCommentMax = 2000;
 
 
+export const answerForMemberResponseCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const AnswerForMemberResponse = zod.object({
   "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
@@ -564,7 +608,7 @@ export const AnswerForMemberResponse = zod.object({
   "bedCount": zod.int().min(answerForMemberResponseBedCountMin).max(answerForMemberResponseBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerForMemberResponseFreeSeatsMin).max(answerForMemberResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(answerForMemberResponseCommentMax).nullish()
+  "comment": zod.string().max(answerForMemberResponseCommentMax).regex(answerForMemberResponseCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
 
 
@@ -595,10 +639,27 @@ export const ListMembersResponseItem = zod.object({
 export const ListMembersResponse = zod.array(ListMembersResponseItem)
 
 
+export const addMemberBodyFirstNameMin = 1;
+export const addMemberBodyFirstNameMax = 100;
+
+
+export const addMemberBodyFirstNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const addMemberBodyLastNameMin = 1;
+export const addMemberBodyLastNameMax = 100;
+
+
+export const addMemberBodyLastNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const addMemberBodyMailMin = 1;
+export const addMemberBodyMailMax = 254;
+
+
+export const addMemberBodyMailRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+
+
 export const AddMemberBody = zod.object({
-  "firstName": zod.string(),
-  "lastName": zod.string(),
-  "mail": zod.string(),
+  "firstName": zod.string().min(addMemberBodyFirstNameMin).max(addMemberBodyFirstNameMax).regex(addMemberBodyFirstNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
+  "lastName": zod.string().min(addMemberBodyLastNameMin).max(addMemberBodyLastNameMax).regex(addMemberBodyLastNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
+  "mail": zod.string().min(addMemberBodyMailMin).max(addMemberBodyMailMax).regex(addMemberBodyMailRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "language": zod.string(),
   "sectionId": zod.int().nullish()
 }).describe('What an organizer enters for a new member. A new member is active.')
@@ -618,10 +679,27 @@ export const ChangeMemberParams = zod.object({
   "id": zod.int().describe('Id of the member')
 })
 
+export const changeMemberBodyFirstNameMin = 1;
+export const changeMemberBodyFirstNameMax = 100;
+
+
+export const changeMemberBodyFirstNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const changeMemberBodyLastNameMin = 1;
+export const changeMemberBodyLastNameMax = 100;
+
+
+export const changeMemberBodyLastNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const changeMemberBodyMailMin = 1;
+export const changeMemberBodyMailMax = 254;
+
+
+export const changeMemberBodyMailRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+
+
 export const ChangeMemberBody = zod.object({
-  "firstName": zod.string(),
-  "lastName": zod.string(),
-  "mail": zod.string(),
+  "firstName": zod.string().min(changeMemberBodyFirstNameMin).max(changeMemberBodyFirstNameMax).regex(changeMemberBodyFirstNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
+  "lastName": zod.string().min(changeMemberBodyLastNameMin).max(changeMemberBodyLastNameMax).regex(changeMemberBodyLastNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
+  "mail": zod.string().min(changeMemberBodyMailMin).max(changeMemberBodyMailMax).regex(changeMemberBodyMailRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "language": zod.string(),
   "active": zod.boolean(),
   "sectionId": zod.int().nullish(),
@@ -659,6 +737,8 @@ export const exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMax = 
 export const exportMemberResponseOneInvitationsItemResponseOneOneCommentMax = 2000;
 
 
+export const exportMemberResponseOneInvitationsItemResponseOneOneCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const ExportMemberResponse = zod.object({
   "invitations": zod.array(zod.object({
@@ -681,7 +761,7 @@ export const ExportMemberResponse = zod.object({
   "bedCount": zod.int().min(exportMemberResponseOneInvitationsItemResponseOneOneBedCountMin).max(exportMemberResponseOneInvitationsItemResponseOneOneBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMin).max(exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(exportMemberResponseOneInvitationsItemResponseOneOneCommentMax).nullish()
+  "comment": zod.string().max(exportMemberResponseOneInvitationsItemResponseOneOneCommentMax).regex(exportMemberResponseOneInvitationsItemResponseOneOneCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.').and(zod.object({
   "changedAt": zod.iso.datetime({"offset":true}),
   "changedBy": zod.enum(['member', 'organizer'])
@@ -793,6 +873,8 @@ export const projectPageResponseGatheringsItemResponseOneFreeSeatsMax = 8;
 export const projectPageResponseGatheringsItemResponseOneCommentMax = 2000;
 
 
+export const projectPageResponseGatheringsItemResponseOneCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const ProjectPageResponse = zod.object({
   "name": zod.string(),
@@ -816,7 +898,7 @@ export const ProjectPageResponse = zod.object({
   "bedCount": zod.int().min(projectPageResponseGatheringsItemResponseOneBedCountMin).max(projectPageResponseGatheringsItemResponseOneBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(projectPageResponseGatheringsItemResponseOneFreeSeatsMin).max(projectPageResponseGatheringsItemResponseOneFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(projectPageResponseGatheringsItemResponseOneCommentMax).nullish()
+  "comment": zod.string().max(projectPageResponseGatheringsItemResponseOneCommentMax).regex(projectPageResponseGatheringsItemResponseOneCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The member\'s own answer: the response at the gathering or, for an asked member, the stored decline.'),zod.null()]).optional(),
   "attendees": zod.union([zod.object({
   "coming": zod.array(zod.object({
@@ -858,6 +940,8 @@ export const answerInProjectBodyFreeSeatsMax = 8;
 export const answerInProjectBodyCommentMax = 2000;
 
 
+export const answerInProjectBodyCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const AnswerInProjectBody = zod.object({
   "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
@@ -867,7 +951,7 @@ export const AnswerInProjectBody = zod.object({
   "bedCount": zod.int().min(answerInProjectBodyBedCountMin).max(answerInProjectBodyBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerInProjectBodyFreeSeatsMin).max(answerInProjectBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(answerInProjectBodyCommentMax).nullish()
+  "comment": zod.string().max(answerInProjectBodyCommentMax).regex(answerInProjectBodyCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
 
 export const answerInProjectResponseBedCountMin = 1;
@@ -879,6 +963,8 @@ export const answerInProjectResponseFreeSeatsMax = 8;
 export const answerInProjectResponseCommentMax = 2000;
 
 
+export const answerInProjectResponseCommentRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
 
 export const AnswerInProjectResponse = zod.object({
   "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
@@ -888,7 +974,7 @@ export const AnswerInProjectResponse = zod.object({
   "bedCount": zod.int().min(answerInProjectResponseBedCountMin).max(answerInProjectResponseBedCountMax).nullish(),
   "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerInProjectResponseFreeSeatsMin).max(answerInProjectResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
-  "comment": zod.string().max(answerInProjectResponseCommentMax).nullish()
+  "comment": zod.string().max(answerInProjectResponseCommentMax).regex(answerInProjectResponseCommentRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
 
 
@@ -906,9 +992,20 @@ export const ListProjectsResponseItem = zod.object({
 export const ListProjectsResponse = zod.array(ListProjectsResponseItem)
 
 
+export const createProjectBodyNameMin = 1;
+export const createProjectBodyNameMax = 100;
+
+
+export const createProjectBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const createProjectBodyDescriptionMax = 2000;
+
+
+export const createProjectBodyDescriptionRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
+
 export const CreateProjectBody = zod.object({
-  "name": zod.string(),
-  "description": zod.string().nullish()
+  "name": zod.string().min(createProjectBodyNameMin).max(createProjectBodyNameMax).regex(createProjectBodyNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
+  "description": zod.string().max(createProjectBodyDescriptionMax).regex(createProjectBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 })
 
 export const CreateProjectResponse = zod.object({
@@ -941,9 +1038,20 @@ export const ChangeProjectParams = zod.object({
   "id": zod.int().describe('Id of the project')
 })
 
+export const changeProjectBodyNameMin = 1;
+export const changeProjectBodyNameMax = 100;
+
+
+export const changeProjectBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+export const changeProjectBodyDescriptionMax = 2000;
+
+
+export const changeProjectBodyDescriptionRegExp = new RegExp('^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*$');
+
+
 export const ChangeProjectBody = zod.object({
-  "name": zod.string(),
-  "description": zod.string().nullish()
+  "name": zod.string().min(changeProjectBodyNameMin).max(changeProjectBodyNameMax).regex(changeProjectBodyNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
+  "description": zod.string().max(changeProjectBodyDescriptionMax).regex(changeProjectBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.')
 })
 
 export const ChangeProjectResponse = zod.object({
@@ -1190,8 +1298,15 @@ export const ListSectionsResponseItem = zod.object({
 export const ListSectionsResponse = zod.array(ListSectionsResponseItem)
 
 
+export const addSectionBodyNameMin = 1;
+export const addSectionBodyNameMax = 100;
+
+
+export const addSectionBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+
+
 export const AddSectionBody = zod.object({
-  "name": zod.string(),
+  "name": zod.string().min(addSectionBodyNameMin).max(addSectionBodyNameMax).regex(addSectionBodyNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "memberIds": zod.array(zod.int()).optional(),
   "removedMemberIds": zod.array(zod.int()).optional()
 }).describe('What an organizer enters for a section, with the members to put into it and those to take out of it.')
@@ -1206,8 +1321,15 @@ export const ChangeSectionParams = zod.object({
   "id": zod.int().describe('Id of the section')
 })
 
+export const changeSectionBodyNameMin = 1;
+export const changeSectionBodyNameMax = 100;
+
+
+export const changeSectionBodyNameRegExp = new RegExp('^[^\\x00-\\x1F\\x7F-\\x9F]*$');
+
+
 export const ChangeSectionBody = zod.object({
-  "name": zod.string(),
+  "name": zod.string().min(changeSectionBodyNameMin).max(changeSectionBodyNameMax).regex(changeSectionBodyNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "memberIds": zod.array(zod.int()).optional(),
   "removedMemberIds": zod.array(zod.int()).optional()
 }).describe('What an organizer enters for a section, with the members to put into it and those to take out of it.')

@@ -7,6 +7,7 @@ use axum::http::request::Parts;
 use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+use utoipa::openapi::schema::{Array, ArrayBuilder, Object, ObjectBuilder, SchemaType, Type};
 
 /// Why a field was rejected. The client turns each code into a message from the catalog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -72,6 +73,47 @@ impl<S: Clone + Send + Sync> FromRequestParts<S> for Wired<S> {
     ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
         std::future::ready(Ok(Self(state.clone())))
     }
+}
+
+const LINE: &str = r"^[^\x00-\x1F\x7F-\x9F]*$";
+const LINES: &str = r"^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$";
+
+fn text(max_length: usize, pattern: &str, content: &str) -> ObjectBuilder {
+    ObjectBuilder::new()
+        .schema_type(Type::String)
+        .max_length(Some(max_length))
+        .pattern(Some(pattern))
+        .description(Some(format!(
+            "{content} The server drops white space at both ends before it counts the length."
+        )))
+}
+
+#[must_use]
+pub fn required_line<const MAX_LENGTH: usize>() -> Object {
+    text(MAX_LENGTH, LINE, "One line without control characters.")
+        .min_length(Some(1))
+        .build()
+}
+
+#[must_use]
+pub fn optional_lines<const MAX_LENGTH: usize>() -> Object {
+    text(
+        MAX_LENGTH,
+        LINES,
+        "Several lines without control characters other than line breaks and tabs.",
+    )
+    .schema_type(SchemaType::from_iter([Type::String, Type::Null]))
+    .build()
+}
+
+#[must_use]
+pub fn required_lines<const MAX_ITEMS: usize, const MAX_LENGTH: usize>() -> Array {
+    ArrayBuilder::new()
+        .items(required_line::<MAX_LENGTH>())
+        .min_items(Some(1))
+        .max_items(Some(MAX_ITEMS))
+        .description(Some("Texts in order, each different and without a comma."))
+        .build()
 }
 
 #[must_use]

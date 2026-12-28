@@ -60,8 +60,10 @@ impl From<ProjectView> for Project {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectChange {
+    #[schema(schema_with = web::required_line::<{ ProjectName::MAX_LENGTH }>)]
     pub name: String,
     #[serde(default)]
+    #[schema(schema_with = web::optional_lines::<{ ProjectDescription::MAX_LENGTH }>)]
     pub description: Option<String>,
 }
 

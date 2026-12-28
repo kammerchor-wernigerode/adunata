@@ -35,6 +35,7 @@ impl From<SectionView> for Section {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SectionChange {
+    #[schema(schema_with = web::required_line::<{ SectionName::MAX_LENGTH }>)]
     pub name: String,
     #[serde(default)]
     pub member_ids: Vec<i64>,

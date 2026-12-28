@@ -7,8 +7,26 @@
  * What an organizer enters for a new member. A new member is active.
  */
 export interface NewMember {
+  /**
+     * One line without control characters. The server drops white space at both ends before it counts the length.
+     * @minLength 1
+     * @maxLength 100
+     * @pattern ^[^\x00-\x1F\x7F-\x9F]*$
+     */
   firstName: string;
+  /**
+     * One line without control characters. The server drops white space at both ends before it counts the length.
+     * @minLength 1
+     * @maxLength 100
+     * @pattern ^[^\x00-\x1F\x7F-\x9F]*$
+     */
   lastName: string;
+  /**
+     * One line without control characters. The server drops white space at both ends before it counts the length.
+     * @minLength 1
+     * @maxLength 254
+     * @pattern ^[^\x00-\x1F\x7F-\x9F]*$
+     */
   mail: string;
   language: string;
   /** @nullable */

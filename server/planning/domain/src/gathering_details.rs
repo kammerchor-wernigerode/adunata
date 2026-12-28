@@ -5,11 +5,6 @@ use time::{Date, Duration};
 
 use crate::text::{Refusal, holds_control_character, line_of_text, optional_lines_of_text};
 
-const MAX_TITLE_LENGTH: usize = 200;
-const MAX_PLACE_LENGTH: usize = 200;
-const MAX_PLACES: usize = 20;
-const MAX_DESCRIPTION_LENGTH: usize = 5000;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlacesRefusal {
     Required,
@@ -40,13 +35,15 @@ pub enum GatheringRefusal {
 pub struct Title(String);
 
 impl Title {
+    pub const MAX_LENGTH: usize = 200;
+
     #[must_use]
     pub fn restored(stored: &str) -> Self {
         Self(stored.to_owned())
     }
 
     pub fn new(value: &str) -> Result<Self, Refusal> {
-        line_of_text(value, MAX_TITLE_LENGTH).map(Self)
+        line_of_text(value, Self::MAX_LENGTH).map(Self)
     }
 
     #[must_use]
@@ -59,6 +56,9 @@ impl Title {
 pub struct Places(Vec<String>);
 
 impl Places {
+    pub const MAX_COUNT: usize = 20;
+    pub const MAX_PLACE_LENGTH: usize = 200;
+
     #[must_use]
     pub fn restored(stored: Vec<String>) -> Self {
         Self(stored)
@@ -70,10 +70,10 @@ impl Places {
         if places.is_empty() || any(&str::is_empty) {
             return Err(PlacesRefusal::Required);
         }
-        if places.len() > MAX_PLACES {
+        if places.len() > Self::MAX_COUNT {
             return Err(PlacesRefusal::TooMany);
         }
-        if any(&|place| place.chars().count() > MAX_PLACE_LENGTH) {
+        if any(&|place| place.chars().count() > Self::MAX_PLACE_LENGTH) {
             return Err(PlacesRefusal::TooLong);
         }
         if any(&holds_control_character) {
@@ -99,13 +99,15 @@ impl Places {
 pub struct GatheringDescription(String);
 
 impl GatheringDescription {
+    pub const MAX_LENGTH: usize = 5000;
+
     #[must_use]
     pub fn restored(stored: &str) -> Self {
         Self(stored.to_owned())
     }
 
     pub fn new(value: &str) -> Result<Option<Self>, Refusal> {
-        optional_lines_of_text(value, MAX_DESCRIPTION_LENGTH).map(|text| text.map(Self))
+        optional_lines_of_text(value, Self::MAX_LENGTH).map(|text| text.map(Self))
     }
 
     #[must_use]

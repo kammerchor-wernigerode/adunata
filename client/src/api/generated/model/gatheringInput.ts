@@ -4,10 +4,28 @@
  */
 
 export interface GatheringInput {
+  /**
+     * One line without control characters. The server drops white space at both ends before it counts the length.
+     * @minLength 1
+     * @maxLength 200
+     * @pattern ^[^\x00-\x1F\x7F-\x9F]*$
+     */
   title: string;
-  /** The places in order. Each is trimmed and holds no comma. */
+  /**
+     * Texts in order, each different and without a comma.
+     * @minItems 1
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 200
+     * @items.pattern ^[^\x00-\x1F\x7F-\x9F]*$
+     */
   places: string[];
-  /** @nullable */
+  /**
+     * Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.
+     * @maxLength 5000
+     * @nullable
+     * @pattern ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+     */
   description?: string | null;
   firstDay: string;
   lastDay: string;

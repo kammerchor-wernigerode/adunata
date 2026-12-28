@@ -134,6 +134,98 @@ pub mod testing {
 }
 
 #[cfg(test)]
+mod tests {
+    use participation_application::{Beds, Car, Response, ResponseProposal, ResponseStatus};
+    use planning_application::{
+        GatheringDescription, Places, ProjectDescription, ProjectName, Title,
+    };
+    use regex::Regex;
+    use roster_application::{PersonName, SectionName};
+    use serde_json::{Value, json};
+    use time::macros::date;
+
+    use super::document;
+
+    fn property(schema: &str, name: &str) -> Value {
+        let document = serde_json::to_value(document()).unwrap();
+        document["components"]["schemas"][schema]["properties"][name].clone()
+    }
+
+    fn comment(value: &str) -> bool {
+        let day = date!(2027 - 03 - 14);
+        let proposal = ResponseProposal {
+            status: ResponseStatus::Declined,
+            arrival: None,
+            departure: None,
+            beds: None,
+            bed_count: None,
+            car: None,
+            free_seats: None,
+            comment: Some(value.to_owned()),
+        };
+        Response::new(&proposal, day, day).is_ok()
+    }
+
+    #[test]
+    fn ranges_of_the_document_are_those_of_the_domain() {
+        for (name, minimum, maximum) in [
+            ("bedCount", Beds::MIN_COUNT, Beds::MAX_COUNT),
+            ("freeSeats", Car::MIN_FREE_SEATS, Car::MAX_FREE_SEATS),
+        ] {
+            let range = property("ResponseValues", name);
+            assert_eq!(range["minimum"], json!(minimum), "{name}");
+            assert_eq!(range["maximum"], json!(maximum), "{name}");
+        }
+    }
+
+    #[test]
+    fn patterns_of_the_document_refuse_the_control_characters_that_the_domains_refuse() {
+        type Accepts = fn(&str) -> bool;
+        let place = property("GatheringInput", "places")["items"].clone();
+        let texts: [(&str, Value, Accepts); 9] = [
+            ("title", property("GatheringInput", "title"), |text| {
+                Title::new(text).is_ok()
+            }),
+            ("place", place, |text| {
+                Places::new(&[text.to_owned()]).is_ok()
+            }),
+            (
+                "gathering description",
+                property("GatheringInput", "description"),
+                |text| GatheringDescription::new(text).is_ok(),
+            ),
+            ("project", property("ProjectChange", "name"), |text| {
+                ProjectName::new(text).is_ok()
+            }),
+            (
+                "project description",
+                property("ProjectChange", "description"),
+                |text| ProjectDescription::new(text).is_ok(),
+            ),
+            ("first name", property("NewMember", "firstName"), |text| {
+                PersonName::new(text).is_ok()
+            }),
+            ("last name", property("MemberChange", "lastName"), |text| {
+                PersonName::new(text).is_ok()
+            }),
+            ("section", property("SectionChange", "name"), |text| {
+                SectionName::new(text).is_ok()
+            }),
+            ("comment", property("ResponseValues", "comment"), comment),
+        ];
+        for (name, schema, accepts) in texts {
+            let pattern = Regex::new(schema["pattern"].as_str().unwrap()).unwrap();
+            for character in '\0'..='\u{a0}' {
+                let text = format!("a{character}b");
+                if character != ',' {
+                    assert_eq!(pattern.is_match(&text), accepts(&text), "{name} {text:?}");
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
 mod integration {
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode, header};
