@@ -1,7 +1,9 @@
 use std::net::IpAddr;
 use std::time::SystemTime;
 
-use access_adapters::{RosterMembers, SignInLimiter, SignInMails, Tables, Texts, Wiring};
+use access_adapters::{
+    RosterMembers, SignInLimiter, SignInMails, Tables, Texts, WaitingSignInMails, Wiring,
+};
 use access_application::{
     Applicant, Clock, FirstOrganizer, LimitPerAddress, NotAdmitted, Person, Secret, Secrets,
 };
@@ -75,6 +77,14 @@ impl Texts for Catalogs {
 
 type Mails = SignInMails<delivery_adapters::Tables, Catalogs>;
 
+type WaitingMails = WaitingSignInMails<delivery_adapters::Tables>;
+
+pub fn waiting_mails() -> WaitingMails {
+    WaitingSignInMails {
+        messages: delivery_adapters::Tables,
+    }
+}
+
 fn sign_in_link(public_url: &PublicUrl, secret: &str) -> String {
     public_url.link(&format!("/sign-in#{secret}"))
 }
@@ -83,6 +93,7 @@ impl Wiring for AppState {
     type Transactions = Database;
     type Members = Members;
     type Mails = Mails;
+    type WaitingMails = WaitingMails;
     type Secrets = SystemSecrets;
     type Clock = SystemClock;
 
@@ -105,6 +116,10 @@ impl Wiring for AppState {
             ensemble_name: changeable.ensemble_name,
             local_mode: self.local_mode,
         }
+    }
+
+    fn waiting_mails(&self) -> WaitingMails {
+        waiting_mails()
     }
 
     fn secrets(&self) -> SystemSecrets {

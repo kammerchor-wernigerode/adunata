@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use access_application::{Clock, LimitPerAddress, Members, Secrets, SignInMail};
+use access_application::{Clock, LimitPerAddress, Members, Secrets, SignInMail, WaitingSignInMail};
 use sqlx::PgConnection;
 use use_case::Transactions;
 
@@ -14,6 +14,7 @@ pub trait Wiring: Clone + Send + Sync + 'static {
     type Transactions: Transactions<Connection = PgConnection> + Send;
     type Members: Members<PgConnection> + Send;
     type Mails: SignInMail<PgConnection> + Send;
+    type WaitingMails: WaitingSignInMail<PgConnection> + Send;
     type Secrets: Secrets + Send;
     type Clock: Clock + Send;
 
@@ -22,6 +23,8 @@ pub trait Wiring: Clone + Send + Sync + 'static {
     fn members(&self) -> Self::Members;
 
     fn mails(&self) -> Self::Mails;
+
+    fn waiting_mails(&self) -> Self::WaitingMails;
 
     fn secrets(&self) -> Self::Secrets;
 

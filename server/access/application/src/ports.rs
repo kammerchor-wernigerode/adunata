@@ -210,7 +210,9 @@ pub trait SignInMail<C>: Sync {
         secret: &str,
         link_ends_at: SystemTime,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
+}
 
+pub trait WaitingSignInMail<C>: Sync {
     fn withdraw(
         &self,
         connection: &mut C,

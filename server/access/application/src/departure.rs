@@ -1,7 +1,7 @@
 use access_domain::{LastOrganizer, MemberId, may_lose_role};
 use use_case::Failure;
 
-use crate::{Members, RoleRepository, SessionRepository, SignInLinkRepository};
+use crate::{Members, RoleRepository, SessionRepository, SignInLinkRepository, WaitingSignInMail};
 
 pub async fn take_role_in<C, S, M>(
     store: &S,
@@ -56,6 +56,14 @@ where
     store.delete_links_of(connection, member).await?;
     store.delete_sessions_of(connection, member).await?;
     Ok(Ok(()))
+}
+
+pub async fn withdraw_sign_in_mail_in<C: Send>(
+    mails: &impl WaitingSignInMail<C>,
+    connection: &mut C,
+    member: MemberId,
+) -> Result<(), Failure> {
+    mails.withdraw(connection, member).await
 }
 
 #[cfg(test)]

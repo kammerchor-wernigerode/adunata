@@ -58,7 +58,7 @@ impl MemberEvents<PgConnection> for Receivers {
         if let Err(refused) = participation.announce(connection, event.clone()).await? {
             return Ok(Err(refused));
         }
-        let sign_in_mail = SignInMailWithdrawal::new(delivery_adapters::Tables);
+        let sign_in_mail = SignInMailWithdrawal::new(access::waiting_mails());
         if let Err(refused) = sign_in_mail.announce(connection, event.clone()).await? {
             return Ok(Err(refused));
         }

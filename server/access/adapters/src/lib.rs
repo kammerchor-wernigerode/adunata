@@ -21,7 +21,7 @@ pub use member_events::{LAST_ORGANIZER, RosterEvents, SignInMailWithdrawal};
 pub use members::RosterMembers;
 pub use origin::with_origin_check;
 pub use sign_in::{SignInRequest, SignedInOrganizer};
-pub use sign_in_mail::SignInMails;
+pub use sign_in_mail::{SignInMails, WaitingSignInMails};
 pub use wiring::{Texts, Wiring};
 
 use utoipa_axum::router::OpenApiRouter;

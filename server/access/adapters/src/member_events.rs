@@ -1,13 +1,11 @@
 use access_application::{
     LastOrganizer, Members, RoleRepository, SessionRepository, SignInLinkRepository,
-    forget_member_in, stop_sign_in_links_to_old_address_in, take_role_in,
+    WaitingSignInMail, forget_member_in, stop_sign_in_links_to_old_address_in, take_role_in,
+    withdraw_sign_in_mail_in,
 };
-use delivery_application::MessageRepository;
 use roster_application::{MemberEvent, MemberEvents, Refused};
 use sqlx::PgConnection;
 use use_case::Failure;
-
-use crate::sign_in_mail::withdraw_sign_in_mail_in;
 
 pub const LAST_ORGANIZER: Refused = Refused("last organizer");
 
@@ -53,17 +51,17 @@ where
     }
 }
 
-pub struct SignInMailWithdrawal<S> {
-    messages: S,
+pub struct SignInMailWithdrawal<D> {
+    mails: D,
 }
 
-impl<S> SignInMailWithdrawal<S> {
-    pub fn new(messages: S) -> Self {
-        Self { messages }
+impl<D> SignInMailWithdrawal<D> {
+    pub fn new(mails: D) -> Self {
+        Self { mails }
     }
 }
 
-impl<S: MessageRepository<PgConnection>> MemberEvents<PgConnection> for SignInMailWithdrawal<S> {
+impl<D: WaitingSignInMail<PgConnection>> MemberEvents<PgConnection> for SignInMailWithdrawal<D> {
     async fn announce(
         &self,
         connection: &mut PgConnection,
@@ -71,7 +69,7 @@ impl<S: MessageRepository<PgConnection>> MemberEvents<PgConnection> for SignInMa
     ) -> Result<Result<(), Refused>, Failure> {
         match event {
             MemberEvent::AddressChanged { member, .. } | MemberEvent::BecameInactive(member) => {
-                withdraw_sign_in_mail_in(&self.messages, connection, member).await?;
+                withdraw_sign_in_mail_in(&self.mails, connection, member).await?;
             }
             MemberEvent::AboutToBeDeactivated(_)
             | MemberEvent::AboutToBeDeleted(_)

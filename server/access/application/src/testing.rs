@@ -13,7 +13,7 @@ use use_case::{Failure, Transactions};
 
 use crate::{
     Applicant, Clock, Members, NotAdmitted, Person, RoleRepository, Secret, Secrets,
-    SessionRepository, SignInLinkRepository, SignInMail,
+    SessionRepository, SignInLinkRepository, SignInMail, WaitingSignInMail,
 };
 
 pub const MOMENT: Duration = Duration::from_millis(1);
@@ -490,7 +490,9 @@ impl SignInMail<Connection> for Ports {
         stored.link_ends_in_mails.push(link_ends_at);
         Ok(())
     }
+}
 
+impl WaitingSignInMail<Connection> for Ports {
     async fn withdraw(&self, connection: &mut Connection, member: MemberId) -> Result<(), Failure> {
         connection.write(format!("withdraw sign-in mail of {}", member.0))
     }

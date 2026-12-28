@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use access_application::{MemberId, Person, SignInMail};
+use access_application::{MemberId, Person, SignInMail, WaitingSignInMail};
 use delivery_application::{
     Frame, MessageRepository, NewMessage, Recipient, Reference, button, escape_html, heading,
     legal_footer, muted, queue_message_in, withdraw_messages_in,
@@ -24,12 +24,18 @@ fn reference_of(member: MemberId) -> Reference {
     Reference(format!("sign-in/{}", member.0))
 }
 
-pub async fn withdraw_sign_in_mail_in<S: MessageRepository<PgConnection>>(
-    messages: &S,
-    connection: &mut PgConnection,
-    member: MemberId,
-) -> Result<(), Failure> {
-    withdraw_messages_in(messages, connection, &[reference_of(member)]).await
+pub struct WaitingSignInMails<S> {
+    pub messages: S,
+}
+
+impl<S: MessageRepository<PgConnection>> WaitingSignInMail<PgConnection> for WaitingSignInMails<S> {
+    async fn withdraw(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<(), Failure> {
+        withdraw_messages_in(&self.messages, connection, &[reference_of(member)]).await
+    }
 }
 
 impl<S, T> SignInMail<PgConnection> for SignInMails<S, T>
@@ -54,14 +60,6 @@ where
             tracing::info!(link, "sign-in link for local mode");
         }
         Ok(())
-    }
-
-    async fn withdraw(
-        &self,
-        connection: &mut PgConnection,
-        member: MemberId,
-    ) -> Result<(), Failure> {
-        withdraw_sign_in_mail_in(&self.messages, connection, member).await
     }
 }
 

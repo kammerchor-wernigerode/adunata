@@ -107,7 +107,7 @@ async fn revoke_role<S: Wiring>(
                 &state.transactions(),
                 &Tables,
                 &state.members(),
-                &state.mails(),
+                &state.waiting_mails(),
                 &organizer,
                 MemberId(member),
             )

@@ -2,8 +2,8 @@ use access_domain::{InactiveMember, LastOrganizer, MemberId, OrganizerRole};
 use use_case::{Failure, Transactions, finish};
 
 use crate::{
-    Members, Organizer, RoleRepository, SessionRepository, SignInLinkRepository, SignInMail,
-    take_role_in,
+    Members, Organizer, RoleRepository, SessionRepository, SignInLinkRepository, WaitingSignInMail,
+    take_role_in, withdraw_sign_in_mail_in,
 };
 
 pub async fn organizers<T, S>(
@@ -74,12 +74,12 @@ where
         + SignInLinkRepository<T::Connection>
         + SessionRepository<T::Connection>,
     M: Members<T::Connection>,
-    D: SignInMail<T::Connection>,
+    D: WaitingSignInMail<T::Connection>,
 {
     let mut transaction = transactions.begin().await?;
     let outcome = take_role_in(store, members, &mut *transaction, member).await?;
     if outcome.is_ok() {
-        mails.withdraw(&mut *transaction, member).await?;
+        withdraw_sign_in_mail_in(mails, &mut *transaction, member).await?;
     }
     finish(transactions, transaction, outcome).await
 }
