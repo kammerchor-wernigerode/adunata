@@ -383,9 +383,6 @@ for (const answer of ['before', 'after'] as const) {
   })
 }
 
-test('a step back, the own member entry and the page already shown close the menu', async ({ page }) => {
-  await serve(page)
-  await page.route('**/api/members/1', (route) => route.fulfill({ json: members[0] }))
 test('menu opened again while the chosen page loads closes when that page arrives', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -400,6 +397,9 @@ test('menu opened again while the chosen page loads closes when that page arrive
   await expect(dialogOf(page)).toHaveCount(0)
 })
 
+test('a step back, the own member entry and the page already shown close the menu', async ({ page }) => {
+  await serve(page)
+  await page.route('**/api/members/1', (route) => route.fulfill({ json: members[0] }))
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, '/gatherings')
   await (await openMenu(page)).getByRole('link', { name: 'Members' }).click()
@@ -613,7 +613,7 @@ test('account menu stays inside a low window when the dialog scrolls under it', 
   await expect(menu).toBeVisible()
   const inside = async () => {
     const box = await boxOf(menu)
-    return box.top >= 0 && box.bottom <= 256
+    return box.top >= 0 && box.bottom <= 256 && box.left >= 0 && box.right <= 320
   }
   expect(await inside()).toBe(true)
   for (const scrolled of [80, 0]) {
@@ -623,23 +623,6 @@ test('account menu stays inside a low window when the dialog scrolls under it', 
   }
 })
 
-for (const [width, height] of [
-  [1280, 500],
-  [844, 390],
-  [320, 568],
-  [320, 256],
-] as const) {
-  test(`account menu lies inside the window at ${width} by ${height} px with enlarged text`, async ({ page }) => {
-    await serve(page)
-    await page.setViewportSize({ width, height })
-    await open(page, '/members')
-    await enlargeText(page)
-    const dialog = await openMenu(page)
-    await accountOf(dialog).focus()
-    await page.keyboard.press('Enter')
-    const menu = page.getByRole('menu')
-    await expect(menu).toBeVisible()
-    const box = await boxOf(menu)
 test('click that opens the account menu over its trigger chooses no entry', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 320, height: 256 })
@@ -671,6 +654,23 @@ test('click that opens the account menu over its trigger chooses no entry', asyn
   await expect(page).toHaveURL(/\/members\/1$/)
 })
 
+for (const [width, height] of [
+  [1280, 500],
+  [844, 390],
+  [320, 568],
+  [320, 256],
+] as const) {
+  test(`account menu lies inside the window at ${width} by ${height} px with enlarged text`, async ({ page }) => {
+    await serve(page)
+    await page.setViewportSize({ width, height })
+    await open(page, '/members')
+    await enlargeText(page)
+    const dialog = await openMenu(page)
+    await accountOf(dialog).focus()
+    await page.keyboard.press('Enter')
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    const box = await boxOf(menu)
     expect(Math.min(box.left, box.top), 'left and upper edge').toBeGreaterThanOrEqual(0)
     expect(box.right, 'right edge').toBeLessThanOrEqual(width)
     expect(box.bottom, 'lower edge').toBeLessThanOrEqual(height)
