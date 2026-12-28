@@ -280,7 +280,7 @@ Every text that people read comes from a Fluent catalog per language in [`server
 
 English is the fallback. When a catalog lacks a text, the English text appears instead of a key. The client loads the English catalog next to the chosen one for this purpose.
 
-The client starts in the language the browser prefers among German and English. A signed-in organizer changes it in the account menu, everyone else in a select in the header. The choice stays on the device. The document language follows the choice, so screen readers pronounce text correctly.
+The client starts in the language the browser prefers among German and English. In the organizer area the choice stands in the account menu, on every other page in a select in the header. The choice stays on the device. The document language follows the choice, so screen readers pronounce text correctly.
 
 Mail goes out in the language stored for the member who receives it. The default language of the instance applies to the first organizer and to members that `grant-organizer` creates. The client formats dates with the browser's own date formatting. The server spells out date ranges, full dates and weekday names in mail through the catalog, because Fluent in Rust has no date formatting.
 
@@ -309,7 +309,8 @@ The client holds no logic of the domain except the doubled check of input, see [
 |The client follows the color scheme of the operating system.|People keep the scheme they chose.|
 |Sizes are in `rem`. Mails state their sizes in `px`.|The interface scales with the text size of the browser. Mail clients handle `rem` unreliably.|
 |The colors for error, warning and success appear only on an alert, on a sign, on the edge of an invalid field and on a control whose meaning needs it, such as the confirming button of a question before a destructive action.|A color that marks a problem keeps that meaning everywhere.|
-|The area decides the width of a page, never the page. Inside the wide frame of the organizer area, forms, running text and messages keep to a narrow column at its left edge.|Header and heading stay in place from page to page. Lists get room for their columns, and lines of text stay readable.|
+|The area decides the width of a page, never the page. In the organizer area the sidebar stands beside the wide frame. Inside the frame, forms, running text and messages keep to a narrow column at its left edge.|Navigation and heading stay in place from page to page. Lists get room for their columns, and lines of text stay readable.|
+|The width of the window, measured in the text size, picks one of two forms of the navigation. A wide window shows it in the sidebar, a narrow one in a dialog that a button in the header opens. Both forms read one list of destinations.|A destination added to the list appears in both forms, and enlarged text gets the form that leaves room for the page.|
 |Layout follows the width of its container and never the width of the screen.|Enlarged text and narrow containers get the layout that fits them.|
 |Every layout that follows its container gets the width from the hook `useWidthInRem`. It measures the container before the first paint and again when the container or the root font size changes.|Content does not jump. The capability `user-interface` holds what each layout shows.|
 |The header shows the name of the ensemble as it was entered. Without one it shows the name of the product in small letters like the wordmark. The icon of the client belongs to the product and stays the same in every instance.|An instance looks like that of its ensemble, and the product stays recognizable where no ensemble is named.|

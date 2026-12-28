@@ -48,7 +48,9 @@
 |Mail confinement|Delivery|The state in which Adunata sends every mail to one redirect address instead of its recipient. Two settings turn it on, and only `adunata serve --dev` accepts them.|
 |Day strip|client|The row of cells that shows the days of a gathering, one cell per day or, for a long gathering, its first day, its number of days and its last day.|
 |Presence bar|client|The line divided into the days of a gathering on which a member's period of presence shows, filled when firm and hatched when tentative.|
-|Wide frame|client|The frame of the organizer area, which gives header, content and footer one width with room for the columns of a list.|
+|Wide frame|client|The frame of the organizer area, which gives content and footer one width with room for the columns of a list.|
+|Sidebar|client|The column beside the wide frame that shows the name of the ensemble, the destinations and the account menu in a wide window.|
+|Destination|client|An entry of the navigation in the organizer area that leads to one of its parts, such as the gatherings. All destinations stand in one list.|
 |Narrow frame|client|The frame of every page outside the organizer area and of every page without a session, such as the response page and the sign-in page.|
 |Narrow column|client|The column at the left edge of the wide frame that holds the forms and other pages without a list. It is as wide as the reading width.|
 |Reading width|client|The largest width of running text and messages, which keeps lines readable.|
