@@ -137,7 +137,6 @@ async function pickDay(label: string, dayOfMonth: string) {
   await userEvent.click(screen.getByLabelText(label))
   const grid = await screen.findByRole('grid', { name: label })
   await userEvent.click(within(grid).getByText(dayOfMonth))
-  await userEvent.keyboard('{Escape}')
 }
 
 /** Ticks the projects by name and chooses "Save". */

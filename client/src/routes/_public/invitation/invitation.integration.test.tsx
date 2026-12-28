@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
@@ -13,6 +13,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { joinPlaces } from '@/l10n/places'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { emulateCoarsePointer } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -859,6 +860,135 @@ describe('stored responses on the response page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     await waitFor(() => expect(region.querySelector('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error'))
     expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Krank')
+  })
+})
+
+async function changeResponse(answer: InvitationPage) {
+  const sent: unknown[] = []
+  const rendered = openLink(() => HttpResponse.json(answer))
+  server.use(
+    http.put('*/api/invitation/response', async ({ request }) => {
+      const values = (await request.json()) as ResponseValues
+      sent.push(values)
+      return HttpResponse.json(values)
+    }),
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+  return { ...rendered, sent }
+}
+
+describe('days of the period', () => {
+  const stay: ResponseValues = { status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-13T15:00', beds: 'none', bedCount: null, car: 'none', freeSeats: null, comment: null }
+  const outside = 'Choose a day from March 12 to March 14.'
+
+  it('refuses a day after the gathering on saving and leaves the departure as it was', async () => {
+    emulateCoarsePointer()
+    const { container, sent } = await changeResponse({ ...page, response: stay })
+    const arrival = await screen.findByLabelText<HTMLInputElement>('Day of arrival')
+    const departure = screen.getByLabelText<HTMLInputElement>('Day of departure')
+    expect([arrival.type, arrival.min, arrival.max]).toEqual(['date', '2027-03-12', '2027-03-14'])
+    fireEvent.change(arrival, { target: { value: '2027-03-20' } })
+    expect(screen.queryByText(outside)).toBeNull()
+    expect(screen.queryByText(/^Departure lies before arrival/)).toBeNull()
+    expect([departure.value, departure.min]).toEqual(['2027-03-13', '2027-03-12'])
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(document.getElementById(arrival.getAttribute('aria-describedby') ?? '')?.textContent).toBe(outside)
+    await waitFor(() => expect(document.activeElement).toBe(arrival))
+    expect(await violations(container)).toEqual([])
+    expect(sent).toEqual([])
+  })
+
+  it('names a stored day outside a shortened gathering only on saving', async () => {
+    const { sent } = await changeResponse({ ...page, response: { ...stay, arrival: '2027-03-10T18:00' } })
+    await screen.findByRole('button', { name: /^Day of arrival Wed, March 10/ })
+    expect(screen.queryByText(outside)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByText(outside)).toBeTruthy()
+    expect(sent).toEqual([])
+  })
+
+  it('asks for the day of a cleared arrival', async () => {
+    emulateCoarsePointer()
+    const { sent } = await changeResponse({ ...page, response: stay })
+    fireEvent.change(await screen.findByLabelText('Day of arrival'), { target: { value: '' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByText('Choose both a day and a time.')).toBeTruthy()
+    expect(sent).toEqual([])
+  })
+
+  it.each([
+    ['drops an arrival before the only day of a shortened gathering', stay, { arrival: null, departure: '2027-03-13T15:00' }],
+    ['takes a stay around the only day of a shortened gathering as the whole time', { ...stay, departure: '2027-03-14T15:00' }, { arrival: null, departure: null }],
+  ])('%s', async (_, response, expected) => {
+    const { sent } = await changeResponse({ ...gatheringOf('2027-03-13', '2027-03-13'), response })
+    await userEvent.click(await screen.findByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject(expected)
+  })
+
+  it('takes the defaults of the new days for times that nobody entered', async () => {
+    let current = page
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    current = gatheringOf('2027-03-12', '2027-03-12')
+    await act(() => queryClient.invalidateQueries())
+    expect(await screen.findByRole('img', { name: 'Present from Fri 10:00 to Fri 18:00' })).toBeTruthy()
+    expect(screen.queryByText(/^Departure lies before arrival/)).toBeNull()
+  })
+
+  it('keeps typed times when a gathering of one day moves while the form is open', async () => {
+    let current = gatheringOf('2027-03-13', '2027-03-13')
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    fireEvent.change(screen.getByLabelText('Time of arrival'), { target: { value: '12:00' } })
+    fireEvent.change(screen.getByLabelText('Time of departure'), { target: { value: '14:00' } })
+    current = gatheringOf('2027-03-20', '2027-03-20')
+    await act(() => queryClient.invalidateQueries())
+    await screen.findByRole('radio', { name: /^The whole time.*Saturday/ })
+    expect(screen.getByRole('img', { name: 'Present from Sat 12:00 to Sat 14:00' })).toBeTruthy()
+    let sent: unknown
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(sent as ResponseValues)
+      }),
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toMatchObject({ arrival: '2027-03-20T12:00', departure: '2027-03-20T14:00' }))
+  })
+
+  it('follows the days of the gathering while the form is open', async () => {
+    let current: InvitationPage = { ...page, response: stay }
+    const sent: unknown[] = []
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        sent.push(values)
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    await screen.findByRole('button', { name: /^Day of arrival Fri, March 12/ })
+    current = { ...gatheringOf('2027-03-14', '2027-03-14'), response: stay }
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^The whole time/ }).getAttribute('aria-checked')).toBe('true'))
+    current = { ...page, response: stay }
+    await act(() => queryClient.invalidateQueries())
+    expect(await screen.findByRole('button', { name: /^Day of arrival Fri, March 12/ })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ arrival: stay.arrival, departure: stay.departure })
+  })
+
+  it('names the days in German within one month and across two', () => {
+    const days = { firstNumber: '12', firstDay: '12. März', lastDay: '14. März' }
+    expect(deutsch('response-error-day-outside', { ...days, span: 'sameMonth' })).toBe('Wähle einen Tag vom 12. bis 14. März.')
+    expect(deutsch('response-error-day-outside', { ...days, span: 'other', firstDay: '28. Februar' })).toBe('Wähle einen Tag vom 28. Februar bis 14. März.')
   })
 })
 
