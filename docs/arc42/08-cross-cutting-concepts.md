@@ -149,9 +149,9 @@ A minor release removes or renames a setting, an option of the NixOS module, a c
 
 Only the newest minor version gets fixes, also for vulnerabilities, because releases come from `main`. Fixes for the previous minor version were rejected together with release branches. The [installation guide](../operating/installation.md#what-a-version-promises) says with which release a fix arrives.
 
-Adunata supports the versions of PostgreSQL from an oldest one on, as long as the PostgreSQL project supports them. A version without fixes from that project would put the data of members at risk. The oldest version rises only with a minor release, because an operator then has to update the database. Adunata does not refuse an older version, which may work.
+Adunata supports the versions of PostgreSQL from an oldest one on, as long as the PostgreSQL project supports them. A version without fixes from that project would put the data of members at risk. The oldest version rises only with a minor release. Raising it with a patch release was rejected, because an operator then has to update the database. Adunata does not refuse an older version, which may work.
 
-Adunata supports the current versions of the common browsers on desktop and on phones. The client is built for the features that these browsers have had for some time, so an older browser may work too. Where a library of the client needs a newer browser, its limit counts. The [installation guide](../operating/installation.md#requirements) names the versions of PostgreSQL and the browsers.
+Adunata supports the current versions of the common browsers on desktop and on phones. The client is built for the features that these browsers have had for some time, so an older browser may work too. This baseline is the default of the build, so the project maintains no list of browsers of its own. A Browserslist configuration was rejected, because nothing in the build would read it. Where a library of the client needs a newer browser, its limit counts. Raising the oldest browsers for a single function that has an equal replacement was rejected, because it would shut out browsers without need. The [installation guide](../operating/installation.md#requirements) names the versions of PostgreSQL and the browsers.
 
 ## Validation and error handling
 
