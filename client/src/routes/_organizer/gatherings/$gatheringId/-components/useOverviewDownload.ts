@@ -1,16 +1,17 @@
 import { useSyncExternalStore } from 'react'
+import { useOrganizer } from '@/access/useOrganizer'
 import { saveFile } from '@/lib/saveFile'
 import { succeeded } from '@/lib/succeeded'
 
 type Download = 'running' | 'failed'
 
 const timeLimitInMilliseconds = 30_000
-const downloads = new Map<number, Download>()
+const downloads = new Map<string, Download>()
 const listeners = new Set<() => void>()
 
-function keepDownload(gatheringId: number, download: Download | undefined) {
-  if (download) downloads.set(gatheringId, download)
-  else downloads.delete(gatheringId)
+function keepDownload(key: string, download: Download | undefined) {
+  if (download) downloads.set(key, download)
+  else downloads.delete(key)
   for (const listener of listeners) listener()
 }
 
@@ -26,13 +27,14 @@ export function forgetDownloads() {
 }
 
 export function useOverviewDownload(gatheringId: number) {
-  const download = useSyncExternalStore(subscribeDownloads, () => downloads.get(gatheringId))
+  const key = `${useOrganizer()?.id}/${gatheringId}`
+  const download = useSyncExternalStore(subscribeDownloads, () => downloads.get(key))
 
   async function start(address: string) {
-    if (downloads.get(gatheringId) === 'running') return
-    keepDownload(gatheringId, 'running')
+    if (downloads.get(key) === 'running') return
+    keepDownload(key, 'running')
     const saved = await succeeded(() => saveFrom(address))
-    keepDownload(gatheringId, saved ? undefined : 'failed')
+    keepDownload(key, saved ? undefined : 'failed')
   }
 
   return { failed: download === 'failed', start }

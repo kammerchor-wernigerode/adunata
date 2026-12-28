@@ -29,7 +29,6 @@ import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
-import { DownloadOverview } from './-components/DownloadOverview'
 import { forgetDownloads } from './-components/useOverviewDownload'
 
 const server = setupApiServer()
@@ -1480,13 +1479,9 @@ describe('download the overview', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('names the German language in the address', () => {
-    render(
-      <LocalizationContext.Provider value={{ locale: 'de', chosenLocale: 'de', translate: deutsch, setLocale: () => {} }}>
-        <DownloadOverview gatheringId={5} />
-      </LocalizationContext.Provider>,
-    )
-    expect(screen.getByRole('link', { name: 'CSV herunterladen' }).getAttribute('href')).toBe('/api/gatherings/5/overview.csv?language=de')
+  it('names the German language in the address', async () => {
+    germanPage(weekend)
+    expect((await screen.findByRole('link', { name: 'CSV herunterladen' })).getAttribute('href')).toBe('/api/gatherings/5/overview.csv?language=de')
     expect(
       screen.getByText('Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst.'),
     ).toBeTruthy()
@@ -1628,6 +1623,8 @@ describe('download the overview', () => {
     await answered()
     await waitFor(() => expect(saved.names).toEqual(['Concert.csv']))
     expect(requests).toHaveLength(1)
+    first.answer(csvFile())
+    await waitFor(() => expect(saved.names).toEqual(['Concert.csv', csvFileName]))
   })
 
   it('shows the late failure of a download on its own gathering and not on another one', async () => {
@@ -1643,6 +1640,19 @@ describe('download the overview', () => {
     expect(screen.queryByText(downloadFailure)).toBeNull()
     await returnToFirst()
     await screen.findByText(downloadFailure)
+  })
+
+  it('shows no alert of an earlier failure to another organizer who signs in afterwards', async () => {
+    organizerPage()
+    answerDownload(() => new HttpResponse(null, { status: 500 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Download CSV' }))
+    await screen.findByText(downloadFailure)
+    cleanup()
+    organizerHandlers()
+    server.use(getCurrentSessionMockHandler({ id: 10, firstName: 'Grace', lastName: 'Hopper' }))
+    renderApp('/gatherings/5')
+    await screen.findByRole('link', { name: 'Download CSV' })
+    expect(screen.queryByText(downloadFailure)).toBeNull()
   })
 
   it('starts no second download after a return to the gathering whose download still runs', async () => {
