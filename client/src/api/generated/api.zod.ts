@@ -646,6 +646,123 @@ export const DeleteMemberParams = zod.object({
 export const DeleteMemberResponse = zod.void()
 
 
+export const ExportMemberParams = zod.object({
+  "id": zod.int().describe('Id of the member')
+})
+
+export const exportMemberResponseOneInvitationsItemResponseOneOneBedCountMin = 1;
+export const exportMemberResponseOneInvitationsItemResponseOneOneBedCountMax = 20;
+
+export const exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMin = 0;
+export const exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMax = 8;
+
+export const exportMemberResponseOneInvitationsItemResponseOneOneCommentMax = 2000;
+
+
+
+export const ExportMemberResponse = zod.object({
+  "invitations": zod.array(zod.object({
+  "id": zod.int(),
+  "gathering": zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date()
+}),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "notified": zod.boolean(),
+  "takenOut": zod.union([zod.enum(['gathering', 'lineUp']).describe('Whether an organizer took the member off the gathering or the member left it with a line-up.'),zod.null()]).optional(),
+  "linkStored": zod.boolean().describe('Whether the hash of a personal link is stored.'),
+  "response": zod.union([zod.object({
+  "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
+  "arrival": zod.string().nullish(),
+  "departure": zod.string().nullish(),
+  "beds": zod.union([zod.enum(['need', 'offer', 'none']),zod.null()]).optional(),
+  "bedCount": zod.int().min(exportMemberResponseOneInvitationsItemResponseOneOneBedCountMin).max(exportMemberResponseOneInvitationsItemResponseOneOneBedCountMax).nullish(),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
+  "freeSeats": zod.int().min(exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMin).max(exportMemberResponseOneInvitationsItemResponseOneOneFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
+  "comment": zod.string().max(exportMemberResponseOneInvitationsItemResponseOneOneCommentMax).nullish()
+}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.').and(zod.object({
+  "changedAt": zod.iso.datetime({"offset":true}),
+  "changedBy": zod.enum(['member', 'organizer'])
+})),zod.null()]).optional()
+})).describe('Every stored invitation, by the first day of its gathering.'),
+  "projects": zod.array(zod.object({
+  "project": zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}),
+  "inLineUp": zod.boolean(),
+  "link": zod.union([zod.object({
+  "asked": zod.boolean(),
+  "linkStored": zod.boolean().describe('Whether the hash of a personal link is stored.'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "declines": zod.array(zod.object({
+  "gathering": zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date()
+}),
+  "comment": zod.string().nullish(),
+  "changedAt": zod.iso.datetime({"offset":true})
+})),
+  "gatheringsNamedInMail": zod.array(zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date()
+})),
+  "gatheringsWithOldLink": zod.array(zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date()
+}))
+}),zod.null()]).optional()
+}).describe('A project whose line-up holds the member or that has a record of a link for the member.')).describe('The projects by name.')
+}).and(zod.object({
+  "member": zod.object({
+  "id": zod.int(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "mail": zod.string(),
+  "language": zod.string(),
+  "active": zod.boolean(),
+  "section": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A voice or instrument group of the ensemble.'),zod.null()]).optional(),
+  "createdAt": zod.iso.datetime({"offset":true})
+}).describe('The stored record of a member.'),
+  "mails": zod.array(zod.object({
+  "state": zod.enum(['waiting', 'sent', 'failed']),
+  "about": zod.string().nullish().describe('What the mail is about, `invitation/<id>` or `project/<id>`, or null for a sign-in mail.'),
+  "queuedAt": zod.iso.datetime({"offset":true}),
+  "attempts": zod.int(),
+  "plannedAttemptAt": zod.iso.datetime({"offset":true}),
+  "sentAt": zod.iso.datetime({"offset":true}).nullish(),
+  "failedAt": zod.iso.datetime({"offset":true}).nullish(),
+  "linkExpiresAt": zod.iso.datetime({"offset":true}).nullish(),
+  "recipientName": zod.string().nullish(),
+  "recipientAddress": zod.string().nullish(),
+  "subject": zod.string().nullish(),
+  "calendar": zod.string().nullish()
+}).describe('A mail to the member without its text. Once it is sent or failed, recipient, subject and calendar file are null.')).describe('Every stored mail to the member, by the time it was queued.'),
+  "organizer": zod.object({
+  "role": zod.boolean(),
+  "signInLinks": zod.array(zod.object({
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}),
+  "usedAt": zod.iso.datetime({"offset":true}).nullish()
+})),
+  "sessions": zod.array(zod.object({
+  "expiresAt": zod.iso.datetime({"offset":true})
+}))
+}).describe('What Adunata stores about the member as an organizer. Links and sessions come without their secrets.')
+})).describe('Everything Adunata stores about one member, without hashes of secrets and without the text of a mail.')
+
+
 export const ListOrganizersResponseItem = zod.int()
 export const ListOrganizersResponse = zod.array(ListOrganizersResponseItem)
 

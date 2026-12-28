@@ -11,6 +11,8 @@ import {
   Car,
   Cause,
   ChangedBy,
+  ExportedMailState,
+  ExportedRemoval,
   InvitationStatus,
   LinkState,
   MailState,
@@ -22,6 +24,8 @@ import {
 import type {
   AskedMember,
   Attendees,
+  ExportedProjectLink,
+  ExportedResponse,
   Gathering,
   GatheringLineUpChanged,
   GatheringLineUpMember,
@@ -38,6 +42,7 @@ import type {
   LineUpSaved,
   ListedProject,
   Member,
+  MemberExport,
   Overview,
   Project,
   ProjectGatherings,
@@ -101,6 +106,14 @@ export const getListMembersResponseMock = (overrideResponse?: Member[]): Member[
 export const getAddMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
 
 export const getChangeMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
+
+export const getExportMemberResponseExportedResponseMock = (overrideResponse: Partial<ExportedResponse> = {}): ExportedResponse => ({...{...{status: faker.helpers.arrayElement(Object.values(ResponseStatus)), arrival: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), departure: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), beds: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Beds)),null,]), bedCount: faker.helpers.arrayElement([faker.number.int({min: 1, max: 20}), null]), car: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Car)),null,]), freeSeats: faker.helpers.arrayElement([faker.number.int({min: 0, max: 8}), null]), comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 2000}}), null])},...{changedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', changedBy: faker.helpers.arrayElement(Object.values(ChangedBy))},}, ...overrideResponse});
+
+export const getExportMemberResponseExportedProjectLinkMock = (overrideResponse: Partial<ExportedProjectLink> = {}): ExportedProjectLink => ({...{asked: faker.datatype.boolean(), linkStored: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', declines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({gathering: {id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10)}, comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), changedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), gatheringsNamedInMail: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10)})), gatheringsWithOldLink: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10)}))}, ...overrideResponse});
+
+export const getExportMemberResponseSectionMock = (overrideResponse: Partial<Section> = {}): Section => ({...{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse});
+
+export const getExportMemberResponseMock = (): MemberExport => ({...{invitations: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), gathering: {id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10)}, createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', notified: faker.datatype.boolean(), takenOut: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(ExportedRemoval)),null,]), linkStored: faker.datatype.boolean(), response: faker.helpers.arrayElement([{...getExportMemberResponseExportedResponseMock()},null,])})), projects: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({project: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, inLineUp: faker.datatype.boolean(), link: faker.helpers.arrayElement([{...getExportMemberResponseExportedProjectLinkMock()},null,])}))},...{member: {id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), section: faker.helpers.arrayElement([{...getExportMemberResponseSectionMock()},null,]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, mails: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({state: faker.helpers.arrayElement(Object.values(ExportedMailState)), about: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), queuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', attempts: faker.number.int(), plannedAttemptAt: faker.date.past().toISOString().slice(0, 19) + 'Z', sentAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), failedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), linkExpiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), recipientName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), recipientAddress: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), subject: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), calendar: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), organizer: {role: faker.datatype.boolean(), signInLinks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', usedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])})), sessions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}))}},})
 
 export const getListOrganizersResponseMock = (overrideResponse?: number[]): number[] => (overrideResponse ?? Array.from({length: faker.number.int({min: 1, max: 10})}, () => faker.number.int()))
 
