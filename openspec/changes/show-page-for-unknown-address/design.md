@@ -48,13 +48,13 @@ The link to the gatherings uses the existing text `nav-to-gatherings`.
 
 ### Focus on every opening
 
-Most people reach an unknown address through the address bar or a broken link, so it is the first page that the browser loads. The issue asks for the focus on the heading after the page opens and names no exception. The content of `NotFound` therefore calls `focusArrival` once when it mounts, which is after the session is known. `RootLayout` keeps its rule for all other pages and still moves the focus between two unknown addresses.
+Most people reach an unknown address through the address bar or a broken link, so it is the first page that the browser loads. The issue asks for the focus on the heading after the page opens and names no exception. `NotFound` therefore calls `focusArrival` when its frame appears, which is after the session is known, and again if a later answer for the session changes the frame, because the heading is then a new element. `RootLayout` keeps its rule for all other pages and still moves the focus between two unknown addresses.
 
 Rejected: letting `RootLayout` focus the first page too. That would change every page.
 
 ### Unknown addresses have no current destination
 
-The navigation and the breadcrumbs share one lookup of the route that has the opened address. It returns nothing when `getMatchedRoutes` finds no route or leaves a rest in the parameter `**`. `OrganizerNavigation` marks a destination only when the lookup finds a route. The focus after a change between the two forms of the organizer area already falls back to the first destination.
+The navigation and the breadcrumbs share one lookup of the route that has the opened address. It returns nothing when `getMatchedRoutes` finds no route or leaves a rest in the parameter `**`. `OrganizerNavigation` marks a destination only when the lookup finds a route. The link of the router marks itself with `aria-current` on every address below its own, so the links of the destinations match only their exact address and leave the rest to the lookup. The focus after a change between the two forms of the organizer area already falls back to the first destination.
 
 ### Documentation
 
