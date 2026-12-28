@@ -113,7 +113,7 @@ The image listens on port 8080 and runs as an unprivileged user. It sets `ADNT_H
 services:
   adunata:
     image: ghcr.io/kammerchor-wernigerode/adunata:latest
-    restart: on-failure
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
     networks:
@@ -136,6 +136,7 @@ services:
 
   postgres:
     image: postgres:17
+    restart: unless-stopped
     environment:
       POSTGRES_USER: adunata
       POSTGRES_DB: adunata
@@ -164,7 +165,7 @@ volumes:
 
 The reverse proxy on the host reaches Adunata through the published port. Docker forwards these connections from the gateway of the network `adunata`, so `ADNT_HTTP_TRUSTED_PROXIES` names that gateway. A proxy that runs as a container in the same network needs its own address there instead.
 
-With `restart: on-failure` Docker restarts the container after every failure, also after status 65 or 78, because it cannot leave out single statuses. Read the log if the container keeps restarting.
+With `restart: unless-stopped` Docker starts both containers again after a restart of the host or of the Docker daemon, unless you stopped them. It also restarts a container that exits. For Adunata that includes an exit with status 65 or 78, because Docker cannot leave out single statuses. Read the log if the container keeps restarting.
 
 The image declares no healthcheck, so the example adds one that runs [`adunata healthcheck`](#check-readiness). With Podman, pass `--health-cmd '["adunata","healthcheck"]'` to `podman run`. Both use the exec form, because the image has no shell to run a command given as a string. The start period covers the database migrations at start. Pick interval and start period with care, because some tools act on the result. Traefik routes only to healthy containers, and Docker Swarm replaces unhealthy ones. A healthcheck runs without the arguments of the main command, so a container that passes `--config` needs `ADNT_CONFIG_FILE` instead for the healthcheck to find the file.
 
