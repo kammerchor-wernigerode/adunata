@@ -357,6 +357,8 @@ test('page stays locked and out of reach until the menu has slid out', async ({ 
     await page.keyboard.press('Tab')
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
   }
+  await dialog.getByRole('link', { name: 'Gatherings' }).focus()
+  await page.keyboard.press('Enter')
   const destination = await boxOf(dialog.getByRole('link', { name: 'Gatherings' }))
   await page.mouse.click(destination.left + 20, destination.top + 20)
   await expect(page).toHaveURL(/\/members$/)
@@ -465,6 +467,8 @@ test('press on the open account menu chooses nothing while the menu around it sl
   await setPlaybackRate(0)
   await page.goBack()
   await expect.poll(() => dialog.evaluate((element) => element.getAnimations().length)).toBe(1)
+  await page.getByRole('menuitem', { name: 'Sign out' }).focus()
+  await page.keyboard.press('Enter')
   await page.mouse.click(signOut.left + 20, signOut.top + 20)
   await setPlaybackRate(1)
   await expect(dialogOf(page)).toHaveCount(0)

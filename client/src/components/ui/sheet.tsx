@@ -44,12 +44,18 @@ function SheetContent({
             : "animate-in slide-in-from-left duration-240 ease-out",
           className
         )}
+        onClickCapture={leaving ? ignoreClick : undefined}
         {...props}
       >
         <div className="flex min-h-full flex-col pt-3 pb-4">{children}</div>
       </SheetPrimitive.Content>
     </SheetPrimitive.Portal>
   )
+}
+
+function ignoreClick(event: React.MouseEvent) {
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 function SheetTitle({
