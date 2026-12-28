@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import { holdsValidSession, useOrganizer } from '@/access/useOrganizer'
+import { holdsSession, sessionQueryOptions, useOrganizer } from '@/access/useOrganizer'
 import { type FrameKind, useFrame } from '@/app/frame'
 import { PageFrame } from '@/app/PageFrame'
 import { NarrowColumn } from '@/components/NarrowColumn'
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { hasFailed } from '@/lib/dataOf'
+import { finished } from '@/lib/succeeded'
 
 export function RouteError() {
   const translate = useTranslate()
@@ -23,7 +24,9 @@ export function RouteError() {
   const { pending, retry } = useRetry(id)
 
   async function reload() {
-    await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) && !holdsValidSession(query) })
+    const sessionChecked = await finished(() => queryClient.query(sessionQueryOptions()))
+    if (!sessionChecked && surrounding !== 'narrow') return false
+    await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) && !holdsSession(query) })
     await router.invalidate()
     return !router.state.matches.some((match) => match.status === 'error')
   }

@@ -153,9 +153,11 @@ describe('frame of the error page', () => {
     act(() => void router.navigate({ to: '/members' }))
     await screen.findByRole('heading', { level: 1, name: notLoading })
     const beforeRetry = checks
+    const frameBeforeRetry = frameParts()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(checks).toBeGreaterThan(beforeRetry))
     await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    frameParts().forEach((part, index) => expect(part).toBe(frameBeforeRetry[index]))
     await expectFrame('max-w-frame')
     expect(headingInSection()).toBe(false)
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
@@ -179,6 +181,24 @@ describe('frame of the error page', () => {
     await screen.findByRole('heading', { level: 1, name: notLoading })
     await expectFrame('max-w-reading')
     expect(headingInSection()).toBe(true)
+  })
+})
+
+describe('"Try again" on a personal link', () => {
+  it('leads to the sign-in page when the session ended while the server was down', async () => {
+    silenceProvokedErrors('fetch failed')
+    serve(signedIn, http.get('*/api/invitation', () => HttpResponse.error()))
+    window.history.replaceState(null, '', `/#${'f'.repeat(64)}`)
+    const { router, queryClient } = renderApp('/invitation')
+    await screen.findByRole('heading', { level: 1, name: notLoading })
+    await screen.findByRole('navigation', { name: 'Main navigation' })
+    server.use(http.get('*/api/session', () => HttpResponse.error()))
+    await act(() => queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey }))
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
+    server.use(signedOut, ...noInvitation)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
   })
 })
 

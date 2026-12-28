@@ -1,6 +1,6 @@
 import { hashKey, type Query } from '@tanstack/react-query'
 import { currentSession, getCurrentSessionQueryKey, getCurrentSessionQueryOptions, useCurrentSession } from '@/api/generated/api'
-import { dataOf, statusOf } from '@/lib/dataOf'
+import { dataOf } from '@/lib/dataOf'
 
 const sessionQuery = { query: { queryFn: loadSession, retry: false, staleTime: 60_000 } }
 
@@ -14,8 +14,8 @@ export function sessionQueryOptions() {
   return getCurrentSessionQueryOptions(sessionQuery)
 }
 
-export function holdsValidSession(query: Query) {
-  return query.queryHash === hashKey(getCurrentSessionQueryKey()) && statusOf(query.state.data) === 200
+export function holdsSession(query: Query) {
+  return query.queryHash === hashKey(getCurrentSessionQueryKey())
 }
 
 /** The signed-in organizer, `null` without a valid session and `undefined` before the first answer. */
