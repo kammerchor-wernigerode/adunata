@@ -17,7 +17,7 @@ export interface Gathering {
   firstDay: string;
   lastDay: string;
   /**
-     * Days before the first day at which responses close, or null without a deadline.
+     * Days from the last day to answer to the first day, or null without a deadline.
      * @nullable
      */
   responseDeadlineDays?: number | null;

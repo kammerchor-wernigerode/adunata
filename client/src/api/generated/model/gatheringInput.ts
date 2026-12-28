@@ -12,7 +12,7 @@ export interface GatheringInput {
   firstDay: string;
   lastDay: string;
   /**
-     * Days before the first day at which responses close. Null or absent means no deadline.
+     * Days from the last day to answer to the first day. Null or absent means no deadline.
      * @minimum 1
      * @nullable
      */
