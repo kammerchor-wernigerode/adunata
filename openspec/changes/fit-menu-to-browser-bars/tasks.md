@@ -7,7 +7,7 @@ Before the first task, read the brief for the navigation in the folder of the re
 - [x] 1.1 Set `viewport-fit=cover` in `client/index.html`, define the custom properties of the safe area and give `#root` its padding, page colour and height in `client/src/index.css`. Verify with an end-to-end test of "Safe area of the screen" in `client/e2e/frame.e2e.ts`, including the main heading that stays in place while a dialog opens.
 - [x] 1.2 Keep `Sidebar`, `SkipLink`, `ActionBar` and `LegalFooter` clear of the safe area. Verify with end-to-end tests of the scenarios for the end of a page, sidebar, skip link, bar of a form and bar in a low window, and with the existing tests of the three elements unchanged.
 - [x] 1.3 Limit width and height of `DialogContent` and `AlertDialogContent` by the safe area and move the limit of the height and the vertical scrolling there from `RemindLineUp.tsx`, `NewLinksQuestion.tsx` and `NotifyMembers.tsx`. Verify with an end-to-end test of "High dialog", and that `100dvh-2rem` stands in no file outside `client/src/components/ui/`.
-- [x] 1.4 Add the rule on the safe area and on the dialog "Menu" under the bars, and the exception for the width of that dialog, to the table of "User interface" in `docs/arc42/08-cross-cutting-concepts.md`, as the design words it. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 1.4 Add the rule on the safe area and on the dialog "Menu" under the bars, and the exceptions to the rule that layout follows its container, to the table of "User interface" in `docs/arc42/08-cross-cutting-concepts.md`, as the design words it. Verify that `python3 dev/markdown_links.py` prints nothing.
 
 ## 2. Dialog "Menu"
 

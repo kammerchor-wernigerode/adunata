@@ -49,7 +49,7 @@ A pseudo-element of the content element draws the surface and its edge 8rem beyo
 
 ### Width of the dialog
 
-The media query `((orientation: portrait) and (width < 30rem)) or (width < 19rem)` gives the dialog the full width without an edge. A square window counts as upright. The second part covers a low window with enlarged text, where 18rem and a scroll bar leave no page to see beside the dialog. Everywhere else the width is `min(18rem + var(--safe-left), 100%)`. A media query fits here although layouts otherwise follow their container, because the reason is the shape of the screen and the bars around it. Section 8 of arc42 names this exception.
+The media query `((orientation: portrait) and (width < 30rem)) or (width < 19rem)` gives the dialog the full width without an edge. A square window counts as upright. The second part covers a low window with enlarged text, where 18rem and a scroll bar leave no page to see beside the dialog. Everywhere else the width is `min(18rem + var(--safe-left), 100%)`. A media query fits here although the layout of a page follows its container, because the reason is the shape of the screen and the bars around it. Section 8 of arc42 names this exception.
 
 The limit of 100% also makes the dialog fill a window that the media query does not match, for example with text that the page enlarges or beside a large safe area. So the edge and the colour around the page follow the measured width and not the media query. `sheet.tsx` compares the width of the dialog with that of `body` before the first paint, and again when the size of the dialog or of the window changes, and marks the dialog with a data attribute. A second media query was rejected, because it knows neither the safe area nor the text size of the page.
 
@@ -72,7 +72,7 @@ The browser interpolates towards `color-mix()` in another colour space than the 
 
 ### Documentation of the decisions
 
-Section 8 of arc42, "User interface", gets one rule: the page fills the whole screen, the root element alone keeps the content clear of the safe area, and an element fixed to an edge of the window or at the end of the page keeps clear of it itself. The same row says that the dialog "Menu" and its backdrop continue under the bars of the browser and are not fixed, while the other dialogs and their backdrops are. The rule that layout follows its container names the width of the dialog "Menu" as its exception, with the reason. No other section changes. No decision needs a record, because section 8 holds the rules of the user interface and no existing record changes.
+Section 8 of arc42, "User interface", gets one rule: the page fills the whole screen, the root element alone keeps the content clear of the safe area, and an element fixed to an edge of the window or at the end of the page keeps clear of it itself. The same row says that the dialog "Menu" and its backdrop continue under the bars of the browser and are not fixed, while the other dialogs and their backdrops are. The rule that layout follows its container names dialogs and the calendar of a day field as exceptions, because they follow the window already. It says when the dialog "Menu" fills the window, also because of enlarged text or the safe area, and gives the reason. No other section changes. No decision needs a record, because section 8 holds the rules of the user interface and no existing record changes.
 
 ## Risks / Trade-offs
 
