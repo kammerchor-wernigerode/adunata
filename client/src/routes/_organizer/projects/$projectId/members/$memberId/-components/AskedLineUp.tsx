@@ -64,7 +64,7 @@ export function AskedLineUp({ projectId, entry, onDone, onQuestionChange }: Aske
     const result = await stopAsking(projectId, entry.memberId)
     if (result.status !== 204) {
       const left = await orFallback(async () => (await getLineUpEntry(projectId, entry.memberId)).status === 404, false)
-      if (left) return messageOfAnswer(result, { gone })
+      if (left) return gone
       await onDone()
       await resultRendered()
       return joinedByNow() || messageOfAnswer(result, { gone })

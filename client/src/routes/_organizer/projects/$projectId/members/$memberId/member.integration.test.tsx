@@ -18,7 +18,7 @@ import {
 import type { Gathering, LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { gone } from '@/testing/answers'
+import { failure, gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
@@ -560,11 +560,14 @@ describe('page of an asked member in a project', () => {
     expect(screen.getByText('Mia Zander wirkt jetzt mit.')).toBeTruthy()
   })
 
-  it('says in the question that the member no longer belongs to the project', async () => {
+  it.each([
+    ['a status 404', gone],
+    ['a failure of the server', failure],
+  ])('says in the question after %s that the member no longer belongs to the project', async (_, answer) => {
     serveAsked()
     renderApp('/projects/7/members/4')
     const question = await openQuestion('Stop asking')
-    server.use(http.delete('*/api/projects/7/asked/4', gone), http.get('*/api/projects/7/line-up/4', gone))
+    server.use(http.delete('*/api/projects/7/asked/4', answer), http.get('*/api/projects/7/line-up/4', gone))
     await userEvent.click(within(question).getByRole('button', { name: 'Stop asking' }))
     expect(await within(question).findByText('Mia Zander no longer belongs to this project.')).toBeTruthy()
   })
