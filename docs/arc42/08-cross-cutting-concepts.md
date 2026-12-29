@@ -379,6 +379,10 @@ Each kind of state has one place.
 
 Every action has the same place because some actions outlive their page and because all of them show the same lock and sign on their button. The mutations of TanStack Query do not fit. They pause while the browser reports no connection, and they count every answer as a success, also one with status 500.
 
+An action belongs to its component and ends with it. An action that outlives its page has a shared key, and every component with that key shows it.
+
+The sign of an action stays for a minimum time once it has appeared. So the query client holds an answer back until that time has passed, because a loaded list would otherwise replace its button at once. It wraps every query through the option `persister` of TanStack Query. That option changes the default network mode, so the query client sets the mode itself.
+
 |Rule|Reason|
 |-|-|
 |Names, mail addresses and search terms go neither into the address nor into the local storage.|They are personal data. An address ends up in the history of the browser and in links, and the local storage outlives the session.|
