@@ -24,7 +24,7 @@ describe('values of a gathering that cannot be saved', () => {
     expect(gatheringProblems(values, today, undefined)).toEqual([])
   })
 
-  it('misses a blank title and no places', () => {
+  it('refuses a blank title but not a missing place', () => {
     const values = { ...emptyValues([]), title: ' ', firstDay: today, lastDay: today }
     expect(gatheringProblems(values, today, undefined).map(({ field, code }) => `${field} ${code}`)).toEqual(['title required'])
   })
