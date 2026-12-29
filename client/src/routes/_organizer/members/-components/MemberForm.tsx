@@ -5,18 +5,20 @@ import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hoo
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { SelectField } from '@/components/SelectField'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { availableData } from '@/lib/source'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
@@ -54,8 +56,11 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const [question, setQuestion] = useState<{ count: number; values: MemberValues }>()
   const [asking, setAsking] = useState(false)
   const focusAfterQuestion = useRef<string>(undefined)
+  const failedToLoad = useFailedToLoad()
   const sectionsQuery = useListSections()
-  const sections = loadedData(sectionsQuery) ?? []
+  const loadedSections = availableData(sectionsQuery)
+  const sections = loadedSections ?? []
+  const sectionsMissing = !loadedSections && failedToLoad(sectionsQuery)
   const form = useForm<MemberValues>({
     defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
     resolver: schemaResolver(memberSchema),
@@ -225,7 +230,15 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                 />
                 {errorOf('language')}
               </Field>
-              {(sections.length > 0 || errors.sectionId) && (
+              <div role="alert" className="empty:hidden">
+                {sectionsMissing && (
+                  <Field aria-labelledby={`${id}-sections-missing`}>
+                    <FieldTitle id={`${id}-sections-missing`}>{translate('member-section')}</FieldTitle>
+                    <LoadFailed retry={sectionsQuery.refetch} focusAfterwards={`${id}-sectionId`} />
+                  </Field>
+                )}
+              </div>
+              {!sectionsMissing && (sections.length > 0 || errors.sectionId) && (
                 <Field data-invalid={errors.sectionId ? true : undefined}>
                   <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>
                   <Controller

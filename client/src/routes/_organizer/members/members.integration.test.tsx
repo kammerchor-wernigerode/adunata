@@ -595,11 +595,31 @@ describe('member form', () => {
     server.use(http.put('*/api/members/2', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members/2')
     const save = await screen.findByRole('button', { name: 'Save' })
-    const region = save.closest('form')!.querySelector('[role="alert"]')!
+    const region = save.parentElement!.nextElementSibling!
+    expect(region.getAttribute('role')).toBe('alert')
     expect(region.textContent).toBe('')
     await userEvent.click(save)
     const alert = await within(region as HTMLElement).findByText('Adunata did not answer. Try again in a moment.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+  })
+
+  it('keeps the typed name when the sections fail and offers them after "Try again"', async () => {
+    signedIn()
+    const sections = heldRequest('*/api/sections')
+    server.use(sections.handler)
+    const { container } = renderApp('/members/new')
+    const firstName = await screen.findByLabelText<HTMLInputElement>('First name')
+    await userEvent.type(firstName, 'Augusta')
+    await sections.asked()
+    sections.answer(new HttpResponse(null, { status: 500 }))
+    const missing = await screen.findByRole('group', { name: 'Section' })
+    expect(firstName.isConnected).toBe(true)
+    expect(firstName.value).toBe('Augusta')
+    expect(await violations(container)).toEqual([])
+    server.use(getListSectionsMockHandler(voices))
+    await userEvent.click(within(missing).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Section')))
+    expect(firstName.value).toBe('Augusta')
   })
 
   it('returns the focus to "Save" after a failed save of a new member', async () => {

@@ -76,13 +76,6 @@ describe('request for data that fails', () => {
     await waitFor(() => expect(screen.queryByText(noAnswer)).toBeNull())
   })
 
-  it('fails the form of a member that has never had the sections it offers', async () => {
-    silenceProvokedErrors('The API answered with status 500')
-    serve(http.get('*/api/sections', failure))
-    renderApp('/members/1')
-    expect(await screen.findByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
-  })
-
   it('replaces a list that shows by its alert', async () => {
     serve()
     const { queryClient } = renderApp('/members')
@@ -180,19 +173,19 @@ describe('request of a link before the press', () => {
 describe('another attempt at a page that did not load', () => {
   it('keeps the notice through a second press after the first one failed', async () => {
     silenceProvokedErrors('The API answered with status 500')
-    serve(http.get('*/api/sections', failure))
+    serve(http.get('*/api/members', failure))
     renderApp('/members/1')
     const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
     await userEvent.click(retry)
     await waitFor(() => expect(isLocked(retry)).toBe(false))
-    const sections = heldRequest('*/api/sections')
-    server.use(sections.handler)
+    const members = heldRequest('*/api/members')
+    server.use(members.handler)
     await userEvent.click(retry)
-    await sections.asked()
+    await members.asked()
     await act(resultRendered)
     expect(retry.isConnected && isLocked(retry)).toBe(true)
     expect(screen.getByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
-    sections.answer(HttpResponse.json([]))
+    members.answer(HttpResponse.json([ada]))
     expect(await screen.findByLabelText('Last name')).toBeTruthy()
   })
 
