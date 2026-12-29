@@ -1,7 +1,7 @@
 import { RadioGroup } from '@/components/ui/radio-group'
 import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useTranslate } from '@/l10n/translate'
-import type { Order } from './orderStorage'
+import type { Order } from './orderStore'
 
 export function GatheringOrder({ order, onChange }: { order: Order; onChange: (order: Order) => void }) {
   const translate = useTranslate()

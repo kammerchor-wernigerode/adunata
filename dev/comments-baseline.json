@@ -118,7 +118,6 @@
   "client/src/routes/_organizer/gatherings/-components/ProjectsPreview.tsx": 3,
   "client/src/routes/_organizer/gatherings/-components/YearBox.tsx": 1,
   "client/src/routes/_organizer/gatherings/-components/deadline.ts": 3,
-  "client/src/routes/_organizer/gatherings/-components/orderStorage.ts": 2,
   "client/src/routes/_organizer/gatherings/-components/pastYearsStorage.ts": 6,
   "client/src/routes/_organizer/gatherings/-components/placeEntries.ts": 5,
   "client/src/routes/_organizer/gatherings/-components/projectGroups.ts": 4,

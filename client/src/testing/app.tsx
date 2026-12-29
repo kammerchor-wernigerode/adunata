@@ -9,11 +9,13 @@ import type { Locale } from '@/l10n/bundle'
 import { TestLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
+import { reloadStores } from './stores'
 
 const renderedClients: QueryClient[] = []
 
 /** Renders the whole client at a path or on a history, in English unless the test names a language, and against the API mocks of the test. Rendering again on the same history acts as a reload. */
 export function renderApp(at: string | RouterHistory, locale: Locale = 'en') {
+  reloadStores()
   const queryClient = createQueryClient({ retry: false })
   renderedClients.push(queryClient)
   const router = createAppRouter(queryClient, typeof at === 'string' ? createMemoryHistory({ initialEntries: [at] }) : at)
