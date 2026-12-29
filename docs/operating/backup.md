@@ -6,6 +6,22 @@ A backup holds [personal data](personal-data.md). It also holds the content of m
 
 The commands on this page assume that the database and its user are both named `adunata`, as in the [installation guide](installation.md). Run them as root on NixOS and with the release binary and in the directory of the Compose file with the container. If PostgreSQL runs on another host, run the commands for the database there as root, in the form for NixOS and the release binary. This also holds if Adunata runs in a container. The commands that stop and start Adunata stay on the host of Adunata. Where a block begins with such a command, run that line first without the `&&` at its end, and then the rest of the block for NixOS on the host of PostgreSQL.
 
+For [Podman with systemd](installation.md#podman-with-systemd), run the commands for the container as root with these replacements. They work in every directory:
+
+|Compose|Podman with systemd|
+|-|-|
+|`docker compose exec -T postgres`|`podman exec --interactive adunata-postgres`|
+|`docker compose stop adunata`|`systemctl stop adunata`|
+|`docker compose up --detach adunata`|`systemctl start adunata`|
+|`docker compose up --detach postgres`|`systemctl start adunata-postgres`|
+|`docker compose logs postgres`|`journalctl -u adunata-postgres`|
+|Set `image` in the Compose file|Set `Image` in `/etc/containers/systemd/adunata.container` and run `systemctl daemon-reload`|
+|`docker save` and `docker load`|`podman save` and `podman load`|
+|`"sha256:$(docker compose images --quiet adunata)"`|`"$(podman inspect adunata --format '{{.Image}}')"`, while Adunata runs, or else the image that `Image` in `adunata.container` names|
+|The command that prints the image with its digest|`podman inspect adunata --format '{{.ImageName}} {{.ImageDigest}}'`, while Adunata runs|
+
+On a new host, put the files back, create each secret from its saved value, such as `podman secret create adunata-database-password <file>`, and run `systemctl daemon-reload`. Do this before you start PostgreSQL. Delete the files with the values afterwards.
+
 ## Back up
 
 ### Settings and secrets
@@ -16,6 +32,7 @@ Copy the settings and the secrets whenever they change.
 |-|-|-|
 |[NixOS](installation.md#nixos)|The configuration of the system with its `flake.lock` and every file outside it that it names, such as the [configuration file](configuration.md#configuration-file) in `services.adunata.configFile`, an environment file or the certificate of an authority in `sslrootcert`|The files that `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` name. If a secret manager such as sops-nix or agenix creates them from encrypted files, also the key that decrypts these files, often the SSH host key|
 |[Container](installation.md#container)|The Compose file with its override files, `.env`, every file under `env_file` and every file it mounts, such as a [configuration file](configuration.md#configuration-file) or the certificate of an authority|The files under `secrets` in the Compose file, such as `database-password`|
+|[Podman with systemd](installation.md#podman-with-systemd)|The files in `/etc/containers/systemd`, `/etc/adunata/adunata.env` and every file that they mount|The value of every secret that the files name under `Secret`. `podman secret inspect --showsecret --format '{{.SecretData}}' adunata-database-password` prints the one of the database|
 |[Release binary](installation.md#release-binary)|`/etc/adunata/adunata.env`, the unit `/etc/systemd/system/adunata.service`, the directory `/etc/systemd/system/adunata.service.d` with the changes from `systemctl edit` and every file that the settings name|`/etc/adunata/database-password` and `/etc/adunata/smtp-password`|
 
 Settings can hold a secret as a plain value, see [Secrets](configuration.md#secrets). Protect such settings like a secret.
@@ -48,7 +65,7 @@ Each run writes to a temporary file of its own and replaces an existing `adunata
 
 Note the release of Adunata with each backup, because a restore needs that release or a newer one:
 
-- On NixOS it is the revision of the input `adunata` in `flake.lock`. This is the running release only if the running system was built after the last change of `flake.lock`. It is not if the rebuild is missing or failed, if `nixos-rebuild boot` still waits for a reboot or if the host is back on an older generation after a rollback or a reboot. Then note the revision from the `flake.lock` that the running system was built from, for example from its version history.
+- On NixOS it is the revision of the input `adunata` in `flake.lock`. This is the running release only if the running system was built after the last change of `flake.lock`. It is not if the rebuild is missing or failed, if `nixos-rebuild boot` still waits for a reboot or if the host is back on an older generation after a rollback or a reboot. Then note the revision from the `flake.lock` that the running system was built from, for example from its version history. With the [release binary on NixOS](installation.md#release-binary-on-nixos), also note the `version` in its package, because that is the release that runs.
 - With the container it is the digest of the image that runs. The tag is not enough, because tags such as `latest` move on. This command prints the image with its digest:
 
   ```sh
@@ -110,6 +127,8 @@ If the host runs another release than the one you want, select that release befo
   ```sh
   nix flake update adunata --override-input adunata github:kammerchor-wernigerode/adunata/<revision>
   ```
+
+  With the [release binary on NixOS](installation.md#release-binary-on-nixos), this revision selects only the module. Before you rebuild, also set `version` and the hash in its package to the release that you noted.
 
   The rebuild can start Adunata on the current database, so stop it afterwards with `systemctl stop adunata`. A newer release may then have migrated that database already, so that the previous release may no longer start on it. An older release stops by itself with status 65, but only if the current database no longer supports it.
 - With the container, set `image` in the Compose file to the image with the digest that you noted with the backup. If you kept a copy of the image instead, load it with `docker load` and set `image` to the ID or the tag that the command prints. Do not start Adunata yet.
