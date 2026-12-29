@@ -1104,6 +1104,19 @@ describe('stored choice at the end of the session', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
   })
 
+  it.each([
+    ['gathering', /Summer concert/, http.get('*/api/gatherings/6/invitations', expired)],
+    ['project', /Passion 2028/, http.get('*/api/projects/:id/line-up', expired)],
+  ])('stores no choice any more after a preselection of a %s that shows the end of the session', async (_, preselection, refusedList) => {
+    openChoice({ projects: [project(1, 'Passion 2028', 1)] })
+    await tickTwo()
+    server.use(refusedList)
+    await applyPreselection(preselection)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(storedInSession()).not.toContain('ticked')
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+  })
+
   it('ticks nobody through a preselection that was still loading when the choices were cleared', async () => {
     openChoice({ projects: [project(1, 'Passion 2028', 1)], lineUp: [hannah] })
     const pending: (() => void)[] = []

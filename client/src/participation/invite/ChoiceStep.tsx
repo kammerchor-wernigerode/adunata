@@ -16,7 +16,7 @@ import { matchesName } from '@/roster/matchesName'
 import { applyPreselection, type GatheringOption } from './choice'
 import { MemberRow } from './MemberRow'
 import { Preselection } from './Preselection'
-import { choiceClearings } from './storedChoices'
+import { choiceClearings, clearStoredChoices } from './storedChoices'
 
 export type Choice = NonNullable<HistoryState['invite']>
 
@@ -125,25 +125,27 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     setApplied([{ id: 'invite-applied', args: { count: result.count, already: result.already } }, skipped?.(unticked)].filter((sentence) => sentence !== undefined))
   }
 
-  async function applyLoaded(memberIds: Promise<number[] | undefined>) {
+  async function applyLoaded<Answer extends { status: number }>(request: Promise<Answer>, memberIdsOf: (answer: Answer) => number[] | undefined) {
     const movesAtStart = moves.current
     const clearingsAtStart = choiceClearings()
-    const loaded = await memberIds.catch(() => undefined)
-    if (!mounted.current || moves.current !== movesAtStart || choiceClearings() !== clearingsAtStart) return
+    const answer = await request.catch(() => undefined)
+    if (answer?.status === 401) clearStoredChoices()
+    if (!mounted.current || moves.current !== movesAtStart) return
+    const loaded = answer && memberIdsOf(answer)
     if (!loaded) {
       setApplied([])
       setPreselectionFailed(true)
       return
     }
-    apply(loaded)
+    if (choiceClearings() === clearingsAtStart) apply(loaded)
   }
 
   function applyGathering(id: number) {
-    return applyLoaded(listInvitations(id).then((answer) => (answer.status === 200 ? answer.data.map((invitation) => invitation.memberId) : undefined)))
+    return applyLoaded(listInvitations(id), (answer) => (answer.status === 200 ? answer.data.map((invitation) => invitation.memberId) : undefined))
   }
 
   function applyProject(id: number) {
-    return applyLoaded(listLineUp(id).then((answer) => (answer.status === 200 ? answer.data.filter((member) => member.active).map((member) => member.memberId) : undefined)))
+    return applyLoaded(listLineUp(id), (answer) => (answer.status === 200 ? answer.data.filter((member) => member.active).map((member) => member.memberId) : undefined))
   }
 
   function clear() {
