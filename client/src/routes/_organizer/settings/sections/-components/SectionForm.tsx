@@ -17,6 +17,7 @@ import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
+import { sessionHasEnded } from '@/lib/session'
 import { finished } from '@/lib/succeeded'
 import { cn } from '@/lib/utils'
 import { DeleteSection } from './DeleteSection'
@@ -93,7 +94,10 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
         return focusAfterSave.focus(`${id}-name`)
       }
     }
-    if (result.status === 401) return navigate({ to: '/sign-in' })
+    if (result.status === 401) {
+      void sessionHasEnded(queryClient)
+      return navigate({ to: '/sign-in' })
+    }
     return refuse(messageOfAnswer(result, texts))
   }
 

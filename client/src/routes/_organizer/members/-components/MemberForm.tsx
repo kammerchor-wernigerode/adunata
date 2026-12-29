@@ -17,6 +17,7 @@ import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
+import { sessionHasEnded } from '@/lib/session'
 import { finished } from '@/lib/succeeded'
 import { DeleteMember } from './DeleteMember'
 import { ExportMember } from './ExportMember'
@@ -98,7 +99,10 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     const result = await (chosen ? grantRole(memberId) : revokeRole(memberId))
     if (result.status === 204) return done()
     if (result.status === 422 && namesField(result.data.errors)) return report(result.data.errors)
-    if (result.status === 401) return navigate({ to: '/sign-in' })
+    if (result.status === 401) {
+      void sessionHasEnded(queryClient)
+      return navigate({ to: '/sign-in' })
+    }
     return refuse(messageOfAnswer(result, memberTexts))
   }
 
@@ -107,8 +111,10 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     const result = member ? await changeMember(member.id, { ...change, newLinks }) : await addMember(change)
     if (result.status === 409) ask({ count: result.data.count, values })
     else if (result.status === 422 && namesField(result.data.errors)) report(result.data.errors)
-    else if (result.status === 401) await navigate({ to: '/sign-in' })
-    else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
+    else if (result.status === 401) {
+      void sessionHasEnded(queryClient)
+      await navigate({ to: '/sign-in' })
+    } else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
     else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) refuse(noAnswer)
     return true
   }

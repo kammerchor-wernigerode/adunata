@@ -1073,6 +1073,20 @@ describe('stored choice at the end of the session', () => {
     await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
   })
 
+  it.each([
+    ['member', '/members/new', '*/api/members', ['First name', 'Last name', 'Mail address']],
+    ['project', '/projects/new', '*/api/projects', ['Name']],
+    ['section', '/settings/sections/new', '*/api/sections', ['Name']],
+  ])('stores no choice any more after a refused save of a %s shows that the session expired', async (_, path, api, labels) => {
+    const { router } = await tickTwoAndSearch()
+    await act(() => router.navigate({ to: path }))
+    for (const label of labels) await userEvent.type(await screen.findByRole('textbox', { name: label }), 'new@example.org')
+    server.use(http.get('*/api/session', expired), http.post(api, expired))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
+  })
+
   it('keeps the ticks after a failed sign-out', async () => {
     openChoice()
     await tickTwo()
