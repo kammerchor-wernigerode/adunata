@@ -12,6 +12,7 @@ An ensemble that plans a year often knows the title and the days of a gathering 
 - The sentence of the cancellation mail leaves the place out.
 - The gathering list, the page of a project and the overview of a gathering leave the places out, without a text in their stead.
 - The calendar file holds no `LOCATION` for a gathering without a place.
+- The CSV file of the overview stays as it is. It has no column for places, so the empty cell that the issue asks for has no counterpart.
 - The other rules for places stay as they are.
 
 ## Capabilities
@@ -22,7 +23,7 @@ None.
 
 ### Modified Capabilities
 
-- `gatherings`: an empty list of places is valid, the field of the places is optional, rows leave out missing places, and pages and mails of a member say that the place follows.
+- `gatherings`: an empty list of places is valid, the field of the places is optional, rows leave out missing places, the rule on the same text everywhere covers lists with a place, and pages and mails of a member say that the place follows.
 - `invitations`: the invitation mail and the reminder of a gathering without a place.
 - `projects`: the row, the card and the entry in the mail of a gathering without a place.
 - `responses`: the head of the overview and the calendar file without a place.

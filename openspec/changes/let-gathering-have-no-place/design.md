@@ -16,6 +16,7 @@ Every mail except the sentence of the cancellation mail takes its place line fro
 
 - No notice to members about a place that is added later. #497 covers it.
 - No reminder for an organizer.
+- No column for the places in the CSV file of the overview.
 - No change to the limits of 20 places and 200 characters or to the refusal of empty entries, commas, control characters and duplicates.
 
 ## Decisions
@@ -34,7 +35,7 @@ These decisions come from the issue: an empty list is valid everywhere, mails an
 
 **The code `required` stays for an empty entry and loses its own message.** The form never sends an empty entry, so "Enter at least one place." would be a text nobody sees, and it would be wrong. The code falls back to the general "Fill in this field.".
 
-**The CSV file needs no change.** The issue asks for an empty cell of the places, but the file has no column for places, as "Columns of the CSV file" of `responses` lists them. It holds one row per member. A new column is not what the issue asks for.
+**The CSV file stays as it is, so one decision of the issue is not built.** The issue asks that the CSV file of the overview leaves the cell of the places empty. It assumes that the file names the places, but the file has no column for them, as "Columns of the CSV file" of `responses` lists the columns. It holds one row per member, and a place would repeat in every row. There is no cell to leave empty, and a new column only to hold an empty cell would change the file for every gathering, which the issue does not ask for. The file of a gathering without a place therefore looks like any other.
 
 **One migration drops the constraint and ends the support of older releases.** `CONTRIBUTING.md` allows one migration for both steps until the first stable release and lets it raise the oldest version to its own number. An older release would show ", March 2027" to members and write an empty `LOCATION`, so it must not run on such data. An expand migration and a waiting contract migration would delay the feature by one release and protect no stable release.
 

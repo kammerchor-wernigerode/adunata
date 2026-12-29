@@ -73,7 +73,7 @@ Each row SHALL show a date block, the title as a link, the location if the gathe
 - **THEN** its row reads "Nobody invited yet.", in German "Noch niemand eingeladen.", and shows no tally bar
 
 #### Scenario: Row without a place
-- **WHEN** the list holds a gathering without a place that lies in a project
+- **WHEN** the list by date holds a gathering without a place that lies in a project
 - **THEN** its row shows no line for the location, neither empty nor with a text in its stead, and the line that names the project stands directly below the title, or below the times of a gathering with times
 
 ### Requirement: Validation of the places
@@ -143,3 +143,14 @@ On saving, the form SHALL refuse a missing title, first or last day with "Fill i
 #### Scenario: Places removed again
 - **WHEN** an organizer removes every place of a stored gathering and presses "Save"
 - **THEN** the form saves the gathering without a place
+
+### Requirement: Where places are joined
+Pages and mails SHALL give the same text for the same list of at least one place and the same language. The gathering list, the overview of a gathering, the response page and the place line and cancellation sentence of the mails are such places. Text of a place SHALL stay escaped in the HTML of mails. What stands in their stead for a gathering without a place follows "Place that follows", "Cancellation mail without a place" and "Rows of the gathering list", and "Head of the overview" of `responses`.
+
+#### Scenario: Response page
+- **WHEN** a member whose language is German opens the personal link of a gathering at "Köln" and "Düsseldorf" in March 2027
+- **THEN** the italic line reads "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027"
+
+#### Scenario: Cancellation mail
+- **WHEN** an organizer cancels "Probenwochenende" at "Köln" and "Düsseldorf" from 12 to 14 March 2027 and a member's language is German
+- **THEN** both parts read "Probenwochenende in Köln and Düsseldorf, March 12–14, 2027, does not take place. There is nothing more for you to do.", in German "Probenwochenende in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
