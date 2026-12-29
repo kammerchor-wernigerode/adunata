@@ -764,6 +764,8 @@ The output of the command goes to the log, which `journalctl -u adunata` shows. 
 
 ## Updates
 
+To learn of a new release, also of one with a security fix, watch the releases of the [repository](https://github.com/kammerchor-wernigerode/adunata) on GitHub. Choose "Watch", then "Custom" and "Releases". GitHub then notifies you of every release, also of a pre-release. The release notes name each known vulnerability that the release fixes. Between releases, you can [check the SBOM](#sbom) of your version for vulnerabilities that became known after it.
+
 An update keeps the settings and the secrets of the instance and needs no backup. If you want one anyway, follow the guide to [backup and restore](backup.md). Before you update, read "Before you update" in the [release notes](https://github.com/kammerchor-wernigerode/adunata/releases) of each minor release that the update reaches or skips. A patch release needs no such step. An update may skip any number of releases and leaves the same data as one update per release.
 
 ### What a version promises
@@ -877,3 +879,19 @@ The SBOM leaves out two parts that the [license notices](#license-notices) cover
 The packages of the client carry no license in the SBOM, so a license scanner reports their license as unknown. [`licenses.txt`](#license-notices) names the license of each package that reaches the browser.
 
 The scope of a client package tells whether it reaches the browser. A package with the scope `required` is part of the client that browsers load. A package with the scope `excluded` is not, for example because only build and test use it. A scanner that ignores the scope reports vulnerabilities of these packages too.
+
+To check your version for known vulnerabilities, run a scanner that reads CycloneDX on its SBOM, for example [`osv-scanner`](https://google.github.io/osv-scanner/). It needs a network. Run this command in the directory of the file, here with the SBOM of the archive for `x86_64`:
+
+```sh
+osv-scanner scan source --lockfile adunata-x86_64-linux.cdx.json
+```
+
+The command exits with status 0 if it finds nothing and with status 1 if it finds a vulnerability. It recognizes the format by the name of the file, so a copy has to keep the ending `.cdx.json`.
+
+Use the SBOM of the version that runs and not the one of the newest release. Where it is depends on how you installed Adunata:
+
+- With the release binary, also [on NixOS](#release-binary-on-nixos), take the file next to the archive in the release of your version or `sbom.cdx.json` from the archive.
+- With the container, copy `sbom.cdx.json` out of the image with the commands under [Container](#container). They name the tag `latest`, so put in the tag or the digest of the image that runs.
+- The NixOS module builds Adunata from source and installs no SBOM. Take the file from the release whose tag the flake input names. It lists the same crates and client packages, because both builds use the same lock files. An input without a tag may follow a commit that no release holds.
+
+A scan of the host does not replace this check, because it does not see the crates and npm packages inside the binary. In the SBOM of the image, `osv-scanner` skips the system packages, such as glibc. A result without a finding therefore says nothing about them. Their fixes arrive with a release.
