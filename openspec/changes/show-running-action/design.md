@@ -54,7 +54,7 @@ The disabled `fieldset` holds only fields. The row with the buttons stands outsi
 
 `client/src/components/` gets one component on top of the `Button` of shadcn. It takes the state from `useSubmission`, its own id, the key of its running text and an optional icon. It derives everything else. The button whose id the state names is locked with `aria-disabled`. The others that share the state are disabled. Its status region stands right after it and is always there.
 
-- Label and running text share one grid cell, so the wider one gives the width. The part that does not show is transparent and hidden from a screen reader, except for the label under a spinner, which stays the accessible name.
+- Label and running text share one grid cell, also in the button of the preselection and beside the arrows, so the wider one gives the width. The part that does not show is transparent and hidden from a screen reader, except for the label under a spinner, which stays the accessible name.
 - Under reduced motion an `aria-label` gives way to the running text.
 - The download is a link and the arrows show only an icon. Both take the same parts of the component and not a copy of its logic.
 - A trigger of a dialog passes the state only while the dialog is closed. It keeps its colours, so its classes for a grey look while `aria-disabled` go.
@@ -66,11 +66,11 @@ The disabled `fieldset` holds only fields. The row with the buttons stands outsi
 
 The store offers one function that waits until no spinner is within its first 500 milliseconds. It is used in three places.
 
-- `useSubmission` waits before it ends an action.
+- `useSubmission` waits before it ends an action, and only for the spinner of that action. So a spinner elsewhere delays no failure.
 - An action waits after its request and before the first visible effect of its own, such as closing a dialog, writing into the query cache, saving a file or opening a page.
 - The query client waits before an answer reaches the cache, through the default option `persister`, which wraps every query function. Without this, the loaded list would replace "Try again" at once, and a page that loads right after a save would cut the spinner short.
 
-The cost is that an unrelated load can wait up to 500 milliseconds if it ends right after a spinner appeared. Holding back only the queries of a retry was rejected, because the retry of a route loads through its loader and does not know them.
+The cost is that an unrelated load can wait up to 500 milliseconds if it ends right after a spinner appeared. While an answer is held back, the store lets no further spinner appear. Otherwise an action whose answer has arrived would start its own spinner while it waits for another one. The store does not know to which action a held answer belongs, so the spinner of an action that still runs can come up to 500 milliseconds late in that case. Passing the key of the action through every request was rejected, because the query client does not know it. Holding back only the queries of a retry was rejected, because the retry of a route loads through its loader and does not know them.
 
 ### Focus
 
@@ -80,7 +80,7 @@ The other rules of `user-interface` for the focus after a failure, a refusal and
 
 ### Failure of "Add to the line-up"
 
-An action ends once the page shows its result. For "Add to the line-up" that is after the page has read the member again, and that read can replace the view that holds the button. So the section "Line-up" of the page of a member holds the action and the region with its failure, and both views stand inside it. The text then stays next to the new view until a question opens. Showing the text before the read, as `projects` described it, was rejected, because the new view would remove it before anyone reads it.
+An action ends once the page shows its result. For "Add to the line-up" that is after the page has read the member again, and that read can replace the view that holds the button. So the section "Line-up" of the page of a member holds the action and the region with its failure, and both views stand inside it. The text then stays next to the new view until a question opens. The new view can appear before the action ends, so "Remove from the line-up" is disabled until then. Showing the text before the read, as `projects` described it, was rejected, because the new view would remove it before anyone reads it.
 
 ### Wording "disabled" in other specifications
 
@@ -93,7 +93,8 @@ Several requirements in `projects`, `responses`, `invitations`, `gatherings` and
 - A resent cancellation carries no link, so "New link resent to {name}." would be wrong there. It gets the new text "Cancellation resent to {name}.", in German "Absage erneut an {name} gesendet."
 - "Take back" already moves the focus to "At this gathering" when the list is gone, as "Focus after taking back" of `responses` requires. This change keeps it and adds no requirement.
 - The calendar entry keeps its state only while its page is open. The person reaches the page through a personal link and has no other page of Adunata to come back from.
-- The key of a preselection names the entry of the history. An answer for another entry changes nothing there today, so its lock must not follow either.
+- The card of a gathering on the page of a project shows "Add to calendar" in one of two places. So the card holds the action and the id of the button, and not the button itself.
+- The key of a preselection counts the moves in the history. An answer that arrives after any move changes nothing today, also after a return to the same entry, so its lock must not follow either.
 
 ### Tests
 

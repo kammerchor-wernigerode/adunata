@@ -31,6 +31,13 @@ A request that ends within 1 second of the press SHALL show no sign beyond the l
 - **WHEN** the server answers a request 1100 milliseconds after the press, once for a save that fails, once for "Send reminders" and once for "Try again" of a list
 - **THEN** the spinner stays until 1500 milliseconds after the press, and only then the error alert shows, the dialog closes or the list replaces its alert
 
+### Requirement: Spinners of two actions
+A spinner of one action SHALL not start the spinner of another action whose answer has arrived. While an answer is held back for a spinner that shows, no further spinner SHALL appear, so the spinner of an action that still runs can appear up to 500 milliseconds later.
+
+#### Scenario: Fast answer beside a spinner
+- **WHEN** an organizer presses "Download CSV", presses "Resend" in a row 200 milliseconds later, the server refuses the resend 900 milliseconds after its press and the download still runs
+- **THEN** the row shows the error at once and "Resend" shows no spinner
+
 ### Requirement: Place of the spinner
 The spinner SHALL take the place of the icon of the button. In a button without an icon it SHALL stand in the middle in place of the label. The label SHALL stay the accessible name of the button, and the spinner SHALL be hidden from a screen reader.
 
