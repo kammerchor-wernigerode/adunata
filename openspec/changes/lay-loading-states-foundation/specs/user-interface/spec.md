@@ -71,7 +71,7 @@ A skeleton that has appeared SHALL stay for at least 500 milliseconds. The conte
 - **THEN** the skeleton stays until 500 milliseconds after it appeared and the responses then replace it
 
 ### Requirement: Data of a link before the press
-The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. A failure of such a request before the press SHALL show nothing, and the open page SHALL keep its content, its input and its alerts. An answer with status 401 before the press SHALL not lead to the sign-in page. A value that was saved while such a request ran SHALL stay, also when the request answers after the save. When the page behind the link holds a form, the form SHALL open with the values that the press loaded.
+The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. When the page behind the link holds a form, the form SHALL open with the values that the press loaded.
 
 #### Scenario: Pointer rests on a link
 - **WHEN** an organizer rests the pointer on a gathering in the gathering list without a press
@@ -80,6 +80,9 @@ The client SHALL request the data of the page behind a link of the client when t
 #### Scenario: Press while the data load
 - **WHEN** the organizer then presses the link, the gathering has answered and the responses arrive before 1 second after the press
 - **THEN** the page appears in one step with its responses, and no request went out twice
+
+### Requirement: Open page before the press
+A request that went out for a link before its press SHALL leave the open page as it is. Its failure SHALL show nothing, and the open page SHALL keep its content, its input and its alerts. An answer with status 401 before the press SHALL not lead to the sign-in page. A value that was saved while such a request ran SHALL stay, also when the request answers after the save.
 
 #### Scenario: Request before the press failed
 - **WHEN** the request that went out before the press failed and the organizer then presses the link
@@ -130,7 +133,7 @@ When data that already show load again and that load ends without an answer or w
 
 #### Scenario: Retry of a list
 - **WHEN** the organizer presses "Try again" in that alert and the request has no answer yet
-- **THEN** the alert stays and its button is disabled
+- **THEN** the alert stays and its button is locked
 
 ### Requirement: Shape of a skeleton
 A skeleton SHALL have the shape of the content it stands for: the same cards, and each bar with the line height of the text it stands for. On a visit after the first on a device, the cards that lie in the window SHALL not move when the data arrive.
@@ -191,7 +194,7 @@ A failed area SHALL show in its place the text "Adunata did not answer. Try agai
 
 #### Scenario: Retry runs
 - **WHEN** an organizer presses "Try again" in a failed area and the request has no answer after 1 second
-- **THEN** the failure still stands, "Try again" is disabled and no skeleton shows
+- **THEN** the failure still stands, "Try again" is locked and no skeleton shows
 
 #### Scenario: Retry works
 - **WHEN** that request then succeeds
