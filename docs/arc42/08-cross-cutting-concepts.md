@@ -372,7 +372,7 @@ Each kind of state has one place.
 |Input of a form|React Hook Form|
 |State that only one page needs while it is open|`useState`|
 |State that outlives the page|Zustand, in memory or in the session storage|
-|Preference for this device|Zustand with its middleware `persist`, in the local storage|
+|Preference for this device|Zustand with its middleware `persist`, in the local storage. The language is the exception. It is a single value that `client/src/l10n/bundle.ts` reads before React renders.|
 
 [ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives. The table does not cover whether a request runs, failed or was refused.
 
