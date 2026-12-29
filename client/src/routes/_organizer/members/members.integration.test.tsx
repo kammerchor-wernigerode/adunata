@@ -324,6 +324,20 @@ describe('member list', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false)
   })
 
+  it('shows no error while a page that opens after a failed load still loads the list', async () => {
+    silenceProvokedErrors('fetch failed')
+    signedIn()
+    const reload = heldRequest('*/api/members')
+    server.use(http.get('*/api/members', () => HttpResponse.error(), { once: true }), reload.handler)
+    renderApp('/members')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
+    await reload.asked()
+    await act(resultRendered)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    reload.answer(HttpResponse.json([clara]))
+    expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+  })
+
   it('leaves the focus on the main area when the list fails to load again after a press on the skip link', async () => {
     const answer = await retryHeldList()
     await pressSkipLink()
