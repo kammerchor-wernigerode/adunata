@@ -79,11 +79,9 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
       <p className="mb-3 max-w-reading text-sm text-muted-foreground">{state}</p>
       {entry.remindable && <p className="mb-3 max-w-reading">{translate('project-link-resend-hint')}</p>}
       {invitable && !gatherings && failedToLoad(gatheringsQuery) && (
-        <div className="mb-3">
-          <LoadFailed retry={gatheringsQuery.refetch} focusAfterwards="project-link-heading" />
-        </div>
+        <LoadFailed retry={gatheringsQuery.refetch} focusAfterwards="project-link-heading" />
       )}
-      <div className="flex flex-wrap gap-3 empty:hidden">
+      <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
         {invitable && open && (
           <ActionButton id={inviteAgainId} action={action} runningText="running-send" variant="outline" onClick={() => void inviteAgain()}>
             {translate('asked-invite-again')}
