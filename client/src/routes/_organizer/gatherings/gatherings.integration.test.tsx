@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryHistory } from '@tanstack/react-router'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -1382,6 +1382,13 @@ const passion = projectNamed(8, 'Passion', { firstDay: '2027-03-12', lastDay: '2
 const inBoth: Gathering = { ...march, projectIds: [7, 8] }
 const inOratorio: Gathering = { ...april, projectIds: [7] }
 
+function refuseToStore() {
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('refused')
+  })
+  onTestFinished(() => setItem.mockRestore())
+}
+
 describe('gathering list by project', () => {
   it('stands by project without a remembered order', async () => {
     byProject([inBoth, inOratorio], [autumn], [oratorio, passion])
@@ -1425,7 +1432,11 @@ describe('gathering list by project', () => {
     expect(chip('By date').getAttribute('aria-checked')).toBe('true')
   })
 
-  it('opens by date again on the way back from a project through the menu', async () => {
+  it.each([
+    ['', () => {}],
+    [' while the browser refuses to store the order', refuseToStore],
+  ])('opens by date again on the way back from a project through the menu%s', async (_, prepare) => {
+    prepare()
     byProject([march], [], [oratorio])
     server.use(
       getGetProjectMockHandler(oratorio),
