@@ -43,7 +43,7 @@ A record such as the open years is wrapped in a field, for example `{ choices }`
 `storeChoice` still tells `useChoice.ts` whether the browser took the choice, and the fallback to the history entry stays as it is. The adapter reports a refusal through `onRefusal`, and the store records it in its own state. The store must also hold these two rules:
 
 - After a refused write the session storage must not hold the older choice of that entry, because a reload would prefer it to the newer one in the history entry. The browser keeps the old value when `setItem` throws, so the store removes the key first.
-- The stored choices of the other entries survive a refusal because of a full storage. After the removal the store writes again without the refused entry. `browserStorage` ignores a refusal inside `onRefusal`, so this cannot loop. An entry counts as stored again once a later write of it succeeds.
+- The stored choices of the other entries survive a refusal because of a full storage. After the removal the store writes again without the refused entry. `browserStorage` ignores a refusal inside `onRefusal`, so this cannot loop. An entry counts as stored again once a later write of it succeeds. A storage that refuses every write but allows a removal also loses the stored choices of the other entries on a reload, because all entries share one key. No common browser is known to do that, so the store does not handle it.
 
 `useChoice.ts` selects the choice of its entry from the store and drops `useSyncExternalStore`.
 
@@ -53,14 +53,18 @@ A record such as the open years is wrapped in a field, for example `{ choices }`
 
 ### Clearing at the end of the session
 
-`storedChoices.ts` exports one function that empties the store and removes its key and the keys of the old form. Two places call it:
+`storedChoices.ts` exports one function that empties the store and removes its key and the keys of the old form. It is called in three places:
 
 - `useSignOut.ts` after status 204. A failed sign-out clears nothing.
 - `expiredSession.ts` for every answer with status 401 that it sees, also for the first answer of the session after a load. The redirect keeps its present condition. Without the first answer, a reload after an unnoticed end would leave the choices in the session storage for the next person.
 
-A form whose save answers 401 calls `sessionHasEnded` of `client/src/lib/session.ts` before it opens the sign-in page, as the response of an invitation already does. That loads the session again, and its answer 401 reaches the subscription.
+- Each of the five forms when its save answers 401, before it opens the sign-in page.
 
-This adds no detection, because the subscription and `sessionHasEnded` exist already. `client/src/app/` may import from `client/src/participation/`, as the levels in `client/scripts/structure.mjs` say. A registry for stores to clear was rejected, because one store needs it.
+The forms clear directly instead of checking the session again. A check that fails would leave the choices, although the form opens the sign-in page. A check that answers 401 would send an organizer who left the form for a gathering during the save to the sign-in page and discard new input. The next answer 401 that the subscription sees leads there anyway.
+
+The store counts its clearings. A preselection of the step "Choice" compares the count from its start with the one at its answer and ticks nobody when they differ. Otherwise an answer that arrives between the clearing and the change of the page would store ticks again.
+
+This adds no detection, because the client sees each of these answers already. `client/src/app/` may import from `client/src/participation/`, as the levels in `client/scripts/structure.mjs` say. A registry for stores to clear was rejected, because one store needs it.
 
 ### Tests
 
@@ -84,4 +88,5 @@ No decision needs a record. The section "State of the client" holds the subject,
 - [The history still holds ticks and search after the session ended. "Continue" always copies the choice into the entry of the step "Check", also while the session storage works, and a page cannot change other entries of its history] → Out of scope by decision of the issue. The entry in the risks names it.
 - [While the browser refuses to write to the session storage, the entry of the step "Choice" holds the latest choice in the browser history and shows it again after a new sign-in] → Out of scope by the same decision. The entry in the risks and the delta for `invitations` name it.
 - [Another organizer signs in in the same tab while the old session still works, so the client never sees an end] → Accepted. A comparison of the organizers would be a detection of its own.
-- [The page stays visible for a moment until the sign-in page has loaded, and a tick in that time is stored again] → Accepted. The check of the session that follows a 401 clears once more.
+- [A sign-out in one tab does not reach the other tabs. Each of them clears once a request there shows that the session has ended, and keeps its choice when another organizer signs in before that] → Accepted. A message between tabs would be a detection of its own, which #714 decides. The operator documentation and the risks name it.
+- [The page stays visible for a moment until the sign-in page has loaded, and a tick in that time is stored again] → Accepted. The check of the session that follows a sign-out or a query with status 401 clears once more when it answers 401.
