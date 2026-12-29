@@ -6,7 +6,7 @@ import Layout from '../layouts/Layout.astro'
 <Layout
   title="Adunata selbst hosten | Open Source unter der AGPL 3.0"
   search={{
-    description: 'Adunata selbst betreiben auf einem Linux-Server mit PostgreSQL, Reverse Proxy und Mailserver. Installation als NixOS-Modul, Container-Image oder Binary.',
+    description: 'Adunata selbst betreiben auf einem Linux-Server mit PostgreSQL und Mailserver. Installation als NixOS-Modul, Container-Image oder Binary.',
     keywords: ['selbst betreiben', 'selbst hosten', 'Open Source', 'AGPL', 'Linux', 'PostgreSQL', 'NixOS', 'Container'],
   }}
   link={{ href: '/', text: 'Startseite' }}
@@ -21,12 +21,12 @@ import Layout from '../layouts/Layout.astro'
       <li>Linux-Server mit <code>x86_64</code> oder <code>aarch64</code></li>
       <li>PostgreSQL</li>
       <li>Webadresse, unter der Eingeladene Adunata erreichen</li>
-      <li>Reverse Proxy mit HTTPS, zum Beispiel Caddy oder nginx</li>
       <li>Mailserver für den Versand</li>
     </ul>
   </section>
 
   <div class="installation">
+    <p>Empfohlen ist ein Reverse Proxy mit HTTPS davor, zum Beispiel Caddy oder nginx.</p>
     <p>Adunata lässt sich als NixOS-Modul, als Container-Image oder als Release-Binary mit systemd-Unit installieren.</p>
     {!hasStableRelease && <p class="development-notice">Adunata ist noch in Entwicklung. Ein stabiles Release-Binary gibt es noch nicht. Bis zum ersten stabilen Release kann sich das Datenbankschema inkompatibel ändern, sodass ein Update vorhandene Daten nicht übernimmt. Das Container-Image <code>nightly</code> eignet sich für Testinstanzen, nicht für den Produktivbetrieb.</p>}
     <p>Die Software ist Open Source unter der AGPL 3.0. Fragen und Fehler gehören in die <a href="https://github.com/kammerchor-wernigerode/adunata/issues">Issues des Repositorys auf GitHub</a>.</p>

@@ -13,7 +13,7 @@ Einrichtung, Betrieb und Wartung übernimmt die Gruppe selbst. Die Software ist 
 ${hasStableRelease ? '' : developmentNotice}## Seiten
 
 - [Probenwochenende planen in Projektchor und Projektorchester](https://adunata.kammerchor-wernigerode.de/): Adunata zeigt, wer wann beim Probenwochenende da ist und wie viele Schlafplätze fehlen. Eingeladene antworten ohne App und ohne Konto.
-- [Adunata selbst hosten](https://adunata.kammerchor-wernigerode.de/selbst-betreiben): Adunata selbst betreiben auf einem Linux-Server mit PostgreSQL, Reverse Proxy und Mailserver. Installation als NixOS-Modul, Container-Image oder Binary.
+- [Adunata selbst hosten](https://adunata.kammerchor-wernigerode.de/selbst-betreiben): Adunata selbst betreiben auf einem Linux-Server mit PostgreSQL und Mailserver. Installation als NixOS-Modul, Container-Image oder Binary.
 
 ## Dokumentation auf Englisch
 
