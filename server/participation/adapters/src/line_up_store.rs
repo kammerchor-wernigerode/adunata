@@ -8,6 +8,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use use_case::Failure;
 
+use crate::deletion::delete_rows;
 use crate::{Tables, identifiers};
 
 type Members = BTreeMap<ProjectId, BTreeSet<MemberId>>;
@@ -335,21 +336,31 @@ impl LineUpRepository<PgConnection> for Tables {
         store_old_links(connection, project, &changes).await
     }
 
-    async fn delete_line_ups(
+    async fn lock_links_to(
         &self,
         connection: &mut PgConnection,
         projects: &[ProjectId],
     ) -> Result<(), Failure> {
-        for statement in [
+        sqlx::query("SELECT 1 FROM participation.project_links WHERE project_id = ANY($1) ORDER BY project_id, member_id FOR UPDATE")
+            .bind(identifiers::projects(projects))
+            .execute(connection)
+            .await?;
+        Ok(())
+    }
+
+    async fn delete_line_ups(
+        &self,
+        connection: &mut PgConnection,
+        projects: &[ProjectId],
+    ) -> Result<u64, Failure> {
+        let statements = [
+            "DELETE FROM participation.asked_declines WHERE project_id = ANY($1)",
+            "DELETE FROM participation.project_mail_gatherings WHERE project_id = ANY($1)",
+            "DELETE FROM participation.project_link_old_links WHERE project_id = ANY($1)",
             "DELETE FROM participation.project_links WHERE project_id = ANY($1)",
             "DELETE FROM participation.line_ups WHERE project_id = ANY($1)",
-        ] {
-            sqlx::query(statement)
-                .bind(identifiers::projects(projects))
-                .execute(&mut *connection)
-                .await?;
-        }
-        Ok(())
+        ];
+        delete_rows(connection, &statements, &identifiers::projects(projects)).await
     }
 
     async fn delete_from_line_ups(
@@ -373,30 +384,30 @@ impl LineUpRepository<PgConnection> for Tables {
         &self,
         connection: &mut PgConnection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
-        for statement in [
+    ) -> Result<u64, Failure> {
+        let statements = [
             "DELETE FROM participation.asked_declines WHERE gathering_id = ANY($1)",
             "DELETE FROM participation.project_mail_gatherings WHERE gathering_id = ANY($1)",
             "DELETE FROM participation.project_link_old_links WHERE gathering_id = ANY($1)",
-        ] {
-            sqlx::query(statement)
-                .bind(identifiers::gatherings(gatherings))
-                .execute(&mut *connection)
-                .await?;
-        }
-        Ok(())
+        ];
+        delete_rows(
+            connection,
+            &statements,
+            &identifiers::gatherings(gatherings),
+        )
+        .await
     }
 
     async fn clear_comments_of_declines_at(
         &self,
         connection: &mut PgConnection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
-        sqlx::query("UPDATE participation.asked_declines SET comment = NULL WHERE comment IS NOT NULL AND gathering_id = ANY($1)")
+    ) -> Result<u64, Failure> {
+        let cleared = sqlx::query("UPDATE participation.asked_declines SET comment = NULL WHERE comment IS NOT NULL AND gathering_id = ANY($1)")
             .bind(identifiers::gatherings(gatherings))
             .execute(connection)
             .await?;
-        Ok(())
+        Ok(cleared.rows_affected())
     }
 }
 

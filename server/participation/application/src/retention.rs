@@ -11,6 +11,15 @@ pub struct RetentionPeriods {
     pub days_of_responses: Option<u32>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DeletedRows {
+    pub comments: u64,
+    pub invitations_and_responses: u64,
+    pub pending_changes: u64,
+    pub line_ups_and_links: u64,
+    pub mails: u64,
+}
+
 fn kept_since(days: Option<u32>, today: Date) -> Option<Date> {
     today
         .checked_sub(Duration::days(i64::from(days?)))
@@ -23,7 +32,7 @@ pub async fn delete_expired<T, S, P>(
     suppliers: &P,
     clock: &impl Clock,
     periods: RetentionPeriods,
-) -> Result<(), Failure>
+) -> Result<DeletedRows, Failure>
 where
     T: Transactions,
     S: Store<T::Connection>,
@@ -37,6 +46,7 @@ where
         Some(day) => hold_expired_projects(store, suppliers, connection, day).await?,
         None => Vec::new(),
     };
+    let mut deleted = DeletedRows::default();
     let mut about = Vec::new();
     if let Some(day) = responses_kept_since {
         let ended = suppliers.gatherings_ended_before(connection, day).await?;
@@ -45,26 +55,29 @@ where
             .into_iter()
             .chain(projects.iter().copied().map(MailSubject::Project))
             .collect();
-        store.delete_invitations(connection, &invitations).await?;
-        store.delete_line_ups(connection, &projects).await?;
-        store
-            .delete_traces_of_gatherings(connection, &ended)
-            .await?;
-        store.delete_changes_at(connection, &ended).await?;
+        store.lock_links_to(connection, &projects).await?;
+        deleted.invitations_and_responses =
+            store.delete_invitations(connection, &invitations).await?
+                + store
+                    .delete_traces_of_gatherings(connection, &ended)
+                    .await?;
+        deleted.line_ups_and_links = store.delete_line_ups(connection, &projects).await?;
+        deleted.pending_changes = store.delete_changes_at(connection, &ended).await?;
     }
     if let Some(day) = kept_since(periods.days_of_comments, today) {
         let ended = suppliers.gatherings_ended_before(connection, day).await?;
-        store
+        deleted.comments = store
             .clear_comments_of_responses_at(connection, &ended)
-            .await?;
-        store
-            .clear_comments_of_declines_at(connection, &ended)
-            .await?;
+            .await?
+            + store
+                .clear_comments_of_declines_at(connection, &ended)
+                .await?;
     }
     if !about.is_empty() {
-        suppliers.remove(connection, &about).await?;
+        deleted.mails = suppliers.remove(connection, &about).await?;
     }
-    transactions.commit(transaction).await
+    transactions.commit(transaction).await?;
+    Ok(deleted)
 }
 
 async fn hold_expired_projects<C: Send, S: Store<C>, P: Suppliers<C>>(
@@ -106,7 +119,7 @@ mod tests {
         days_of_responses: Some(10),
     };
 
-    fn expire(ports: &Ports, periods: RetentionPeriods) -> Result<(), Failure> {
+    fn expire(ports: &Ports, periods: RetentionPeriods) -> Result<DeletedRows, Failure> {
         run(delete_expired(ports, ports, ports, ports, periods))
     }
 
@@ -136,9 +149,10 @@ mod tests {
             Journal::of(&[
                 "hold projects 6,7",
                 "lock invitations at 1",
+                "lock links to 6,7",
                 "delete invitations 104",
-                "delete line-ups 6,7",
                 "delete traces of 1",
+                "delete line-ups 6,7",
                 "delete changes of 1",
                 "clear comments of responses at 1",
                 "clear comments of declines at 1",

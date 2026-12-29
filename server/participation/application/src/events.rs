@@ -131,7 +131,8 @@ pub async fn gathering_about_to_be_deleted_in<C: Send, S: Store<C>, P: Suppliers
     if !cancelled_by_deletion && let Some(cancelled_at) = planned.cancelled_at {
         suppliers.release(connection, &about, cancelled_at).await?;
     }
-    suppliers.remove(connection, &about).await
+    suppliers.remove(connection, &about).await?;
+    Ok(())
 }
 
 pub async fn projects_of_gathering_changed_in<C, S, P, I>(
@@ -252,10 +253,12 @@ pub async fn project_about_to_be_deleted_in<C: Send, S: Store<C>, P: Suppliers<C
     connection: &mut C,
     project: ProjectId,
 ) -> Result<(), Failure> {
+    store.lock_links_to(connection, &[project]).await?;
     store.delete_line_ups(connection, &[project]).await?;
     suppliers
         .remove(connection, &[MailSubject::Project(project)])
-        .await
+        .await?;
+    Ok(())
 }
 
 pub async fn member_about_to_be_deleted_in<C: Send, S: Store<C>>(
@@ -534,7 +537,11 @@ mod tests {
         .unwrap();
         assert_eq!(
             ports.journal(),
-            Journal::of(&["delete line-ups 7", "remove mails about project 7"])
+            Journal::of(&[
+                "lock links to 7",
+                "delete line-ups 7",
+                "remove mails about project 7"
+            ])
         );
     }
 

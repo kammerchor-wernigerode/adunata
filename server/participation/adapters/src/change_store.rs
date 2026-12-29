@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 use time::{Date, OffsetDateTime, Time};
 use use_case::Failure;
 
+use crate::deletion::delete_rows;
 use crate::{Tables, identifiers};
 
 #[derive(sqlx::FromRow)]
@@ -130,17 +131,17 @@ impl ChangeRepository<PgConnection> for Tables {
         &self,
         connection: &mut PgConnection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
-        for statement in [
+    ) -> Result<u64, Failure> {
+        let statements = [
             "DELETE FROM participation.waiting_change_mails WHERE gathering_id = ANY($1)",
             "DELETE FROM participation.heard_schedules WHERE gathering_id = ANY($1)",
-        ] {
-            sqlx::query(statement)
-                .bind(identifiers::gatherings(gatherings))
-                .execute(&mut *connection)
-                .await?;
-        }
-        Ok(())
+        ];
+        delete_rows(
+            connection,
+            &statements,
+            &identifiers::gatherings(gatherings),
+        )
+        .await
     }
 
     async fn members_with_waiting_mail(
