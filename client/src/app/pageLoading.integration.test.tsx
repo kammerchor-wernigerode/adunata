@@ -128,6 +128,24 @@ describe('request of a link before the press', () => {
 })
 
 describe('another attempt at a page that did not load', () => {
+  it('keeps the notice through a second press after the first one failed', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    serve(http.get('*/api/sections', failure))
+    renderApp('/members/1')
+    const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
+    await userEvent.click(retry)
+    await waitFor(() => expect(retry.disabled).toBe(false))
+    const sections = heldRequest('*/api/sections')
+    server.use(sections.handler)
+    await userEvent.click(retry)
+    await sections.asked()
+    await act(resultRendered)
+    expect(retry.isConnected && retry.disabled).toBe(true)
+    expect(screen.getByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
+    sections.answer(HttpResponse.json([]))
+    expect(await screen.findByLabelText('Last name')).toBeTruthy()
+  })
+
   it('keeps good data whose last reload failed', async () => {
     silenceProvokedErrors('The API answered with status 500')
     let failing = true

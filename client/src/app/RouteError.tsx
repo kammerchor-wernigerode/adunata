@@ -1,6 +1,6 @@
 import { type Query, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { holdsSession, sessionQueryOptions, useOrganizer } from '@/access/useOrganizer'
 import { type FrameKind, useFrame } from '@/app/frame'
 import { loadBehindNotice } from '@/app/loadBehindNotice'
@@ -28,16 +28,22 @@ export function RouteError({ error }: { error?: unknown }) {
   const { action, retry } = useRetry(id)
   useClearedLoadingAnnouncement()
 
-  function failsPage(query: Query) {
-    return hasFailed(query.state) && !holdsSession(query) && (query.state.status === 'success' || query.state.error === error)
+  const failing = useRef(new Set<string>())
+
+  useEffect(() => {
+    for (const query of queryClient.getQueryCache().findAll({ predicate: (candidate) => failsPage(candidate, error) })) failing.current.add(query.queryHash)
+  }, [queryClient, error])
+
+  function isMissing({ queryHash, state }: Query) {
+    return failing.current.has(queryHash) && (state.data === undefined || hasFailed(state))
   }
 
   async function reload() {
     startPageClock()
     const sessionChecked = await finished(() => queryClient.query(sessionQueryOptions()))
     if (!sessionChecked && surrounding !== 'narrow') return false
-    const failed = queryClient.getQueryCache().findAll({ predicate: failsPage })
-    if (!(await finished(() => Promise.all(failed.map((query) => query.fetch()))))) return false
+    const missing = queryClient.getQueryCache().findAll({ predicate: isMissing })
+    if (!(await finished(() => Promise.all(missing.map((query) => query.fetch()))))) return false
     await loadBehindNotice(router)
     return !router.state.matches.some((match) => match.status === 'error')
   }
@@ -66,4 +72,8 @@ export function RouteError({ error }: { error?: unknown }) {
     section
   )
   return surrounding ? content : <PageFrame kind={frame}>{content}</PageFrame>
+}
+
+function failsPage(query: Query, error: unknown) {
+  return hasFailed(query.state) && !holdsSession(query) && (query.state.status === 'success' || query.state.error === error)
 }
