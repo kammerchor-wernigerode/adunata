@@ -327,8 +327,6 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         pool,
         public_url: configuration.public_url,
         current,
-        trusted_proxies: configuration.trusted_proxies,
-        sign_in_limiter: access_adapters::SignInLimiter::default(),
         time_zone: configuration.time_zone,
         local_mode,
     };

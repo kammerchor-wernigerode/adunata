@@ -45,10 +45,6 @@ The settings `organizer-mail`, `organizer-first-name` and `organizer-last-name` 
 |State of the entries in the browser history|For organizers, the same data of a selection of members to invite, as a step of the invitation started with it. When the browser refuses to write to the session storage, later changes go here too.|
 |History of visited pages|For organizers, titles and addresses of pages. The title of the page of a member, of an invitation and of a member in a project holds the name, and the address holds an identifier.|
 
-### Network addresses
-
-Adunata keeps the network address of a client that requests a sign-in link in memory, because it limits these requests per hour. It never writes the address to the database or the log. An entry older than an hour goes with the next request for a sign-in link, and all entries go when Adunata stops.
-
 ### Logs
 
 The log of Adunata holds names of actions, their outcomes and technical identifiers, but no personal data and no secrets, as the concept of [logging](../arc42/08-cross-cutting-concepts.md#logging) describes. Only [local mode](installation.md#local-mode) writes sign-in links to the log. It is not meant for an instance that people use. The reverse proxy, the mail server and the host keep logs of their own, which can hold network and mail addresses. Adunata does not control them.

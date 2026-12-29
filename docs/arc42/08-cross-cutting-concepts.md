@@ -217,7 +217,7 @@ Local mode for debug runs weakens these rules on `localhost` only, see [ADR 0023
 
 A test of the HTTP adapters calls every operation of the OpenAPI document without a session and expects status 401. Only health, catalogs, the legal links, sign-in and sign-out and the routes behind a link to a gathering or to a project are exempt.
 
-Access limits sign-in requests per mail address and per network address. [ADR 0010](../decisions/0010-sign-in-by-mail-link.md) records both limits. Behind a trusted proxy the network address is the rightmost entry of `X-Forwarded-For` that is no trusted proxy.
+Access limits the sign-in links per organizer, see [ADR 0010](../decisions/0010-sign-in-by-mail-link.md). It never reads the network address of a client and leaves a limit for each network address to a reverse proxy, see [ADR 0040](../decisions/0040-tasks-of-a-gateway-left-to-the-operator.md). The session cookie follows the scheme of the public URL. With HTTPS the browser sends it only over HTTPS. With HTTP it works on every host. Its name then holds the port.
 
 ## Personal links
 
@@ -393,7 +393,7 @@ The sign of an action stays for a minimum time once it has appeared. So the quer
 
 ## Process model
 
-An instance is one process that holds every context, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The delivery of mail and the retention timer run as [background work](#background-work) inside it. The limit of sign-in requests per network address lives in its memory, and so do the last values of the [settings that change while Adunata runs](#settings-that-change-while-adunata-runs). The start reads those again, so a restart loses only the limit. Everything else is in PostgreSQL.
+An instance is one process that holds every context, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The delivery of mail and the retention timer run as [background work](#background-work) inside it. The last values of the [settings that change while Adunata runs](#settings-that-change-while-adunata-runs) live in its memory. The start reads them again. Everything else is in PostgreSQL.
 
 ## Mail delivery
 

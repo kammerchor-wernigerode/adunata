@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use access_application::{Organizer, Session, SignInRefused};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -12,7 +10,6 @@ use web::{Wired, action, bearer_secret};
 
 use crate::check::{SignedIn, failed};
 use crate::cookie::{session_cookie, session_secret};
-use crate::limiter::ClientAddress;
 use crate::{Tables, Wiring};
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
@@ -55,16 +52,12 @@ pub fn sign_in_router<S: Wiring>() -> OpenApiRouter<S> {
 )]
 async fn request_sign_in<S: Wiring>(
     Wired(state): Wired<S>,
-    ClientAddress(client): ClientAddress,
     Json(request): Json<SignInRequest>,
 ) -> Response {
-    let within_limit = client.is_none_or(|client| state.limiter().allow(client, Instant::now()));
-    let response = if within_limit {
-        send_sign_in_link(&state, &request.mail).await
-    } else {
-        StatusCode::ACCEPTED.into_response()
-    };
-    action("request a sign-in link", response)
+    action(
+        "request a sign-in link",
+        send_sign_in_link(&state, &request.mail).await,
+    )
 }
 
 async fn send_sign_in_link<S: Wiring>(state: &S, mail: &str) -> Response {

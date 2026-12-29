@@ -1,6 +1,6 @@
 # Installation
 
-Adunata runs as one service next to PostgreSQL and a mail server. Put a [reverse proxy](#reverse-proxy) with HTTPS in front of it and point `ADNT_HTTP_PUBLIC_URL` at the address the proxy serves. The database user of Adunata needs the right to create schemas in its database, which the owner of the database has, because Adunata keeps the data of each part in a schema of its own, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The [configuration reference](configuration.md) lists every setting. Adunata checks the certificate of the mail server against the trust store of the host. With `sslmode=verify-ca` or `verify-full` it checks the certificate of the database there too. The host therefore needs a trust store with the authorities of both servers, see [certificate authorities](configuration.md#certificate-authorities).
+Adunata runs as one service next to PostgreSQL and a mail server. A [reverse proxy](#reverse-proxy) with HTTPS in front of it is recommended, but Adunata also runs [without one](#without-a-reverse-proxy). Set `ADNT_HTTP_PUBLIC_URL` to the address that people open in the browser. The database user of Adunata needs the right to create schemas in its database, which the owner of the database has, because Adunata keeps the data of each part in a schema of its own, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The [configuration reference](configuration.md) lists every setting. Adunata checks the certificate of the mail server against the trust store of the host. With `sslmode=verify-ca` or `verify-full` it checks the certificate of the database there too. The host therefore needs a trust store with the authorities of both servers, see [certificate authorities](configuration.md#certificate-authorities).
 
 Connect Adunata directly to PostgreSQL. It keeps at most 20 connections open, so it gains nothing from a connection pooler. If you need one, it has to keep one session of PostgreSQL for each connection of a client. A pooler in transaction or statement mode does not work, because `serve` holds a lock of its session while it migrates and such a pooler hands the next transaction to another session. No pooler is tested.
 
@@ -13,6 +13,14 @@ These requirements hold for every way to install Adunata. The GitHub CLI is the 
 ### PostgreSQL
 
 Adunata supports PostgreSQL 15 and newer. It does not support a version that the PostgreSQL project [no longer supports](https://www.postgresql.org/support/versioning/). Support for PostgreSQL 15 therefore ends on 2027-11-11, also before a release of Adunata raises the oldest version. An older version may work, but it is neither tested nor supported.
+
+### Mail server
+
+Adunata sends every mail through a mail server that you name in its settings. Organizers sign in with a link from a mail, so nobody can sign in without a working mail server.
+
+### Reverse proxy as a recommendation
+
+A reverse proxy with HTTPS is recommended and not required. The section [Reverse proxy](#reverse-proxy) names the tasks that Adunata leaves to it.
 
 ### Browsers
 
@@ -48,10 +56,7 @@ Add Adunata to the inputs of your system flake and import its module. Replace `v
         {
           services.adunata = {
             enable = true;
-            http = {
-              publicUrl = "https://adunata.example.org";
-              trustedProxies = [ "127.0.0.1/32" "::1/128" ];
-            };
+            http.publicUrl = "https://adunata.example.org";
             localization.timeZone = "Europe/Berlin";
             mail.sender = "Adunata <adunata@example.org>";
             smtp = {
@@ -73,7 +78,7 @@ By default the module creates a local PostgreSQL database named `adunata` and co
 
 Set `services.adunata.ensemble.name` to show the name of your ensemble in place of "Adunata" on pages and in mails. The name is public.
 
-Set `services.adunata.configFile` to the path of a [configuration file](configuration.md#configuration-file) to take settings from it. An option of the module wins over the same key in the file, even when the option only has its default. So these keys have no effect in the file: `public-url`, `listen-address` and `trusted-proxies` in `http`, `url` in `database`, `host`, `port` and `encryption` in `smtp`, `sender` and `retry-hours` in `mail` and `time-zone` in `localization`. The options for the [settings that can change while Adunata runs](configuration.md#settings-in-the-database) have no default. So the file, the page and `adunata config` can set them unless you set the option. An option with an empty value would lose against the file, so NixOS refuses to build a configuration that has such an option next to the file. The module passes the file as a systemd credential too, so it may belong to root with mode `0600`. Write the path of a file with a secret as a string, such as `"/etc/adunata/adunata.toml"`. A path without quotes copies the file into the Nix store, where every local user can read it. Name password files in `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` and not in the file, because the service user may not be able to read a path that the file names. After a change to the file, run `systemctl restart adunata`, because NixOS does not notice the change. A message in the log that names `/run/credentials/adunata.service/configuration` means this file.
+Set `services.adunata.configFile` to the path of a [configuration file](configuration.md#configuration-file) to take settings from it. An option of the module wins over the same key in the file, even when the option only has its default. So these keys have no effect in the file: `public-url` and `listen-address` in `http`, `url` in `database`, `host`, `port` and `encryption` in `smtp`, `sender` and `retry-hours` in `mail` and `time-zone` in `localization`. The options for the [settings that can change while Adunata runs](configuration.md#settings-in-the-database) have no default. So the file, the page and `adunata config` can set them unless you set the option. An option with an empty value would lose against the file, so NixOS refuses to build a configuration that has such an option next to the file. The module passes the file as a systemd credential too, so it may belong to root with mode `0600`. Write the path of a file with a secret as a string, such as `"/etc/adunata/adunata.toml"`. A path without quotes copies the file into the Nix store, where every local user can read it. Name password files in `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` and not in the file, because the service user may not be able to read a path that the file names. After a change to the file, run `systemctl restart adunata`, because NixOS does not notice the change. A message in the log that names `/run/credentials/adunata.service/configuration` means this file.
 
 The service runs as a dynamic user with a hardened sandbox. `systemctl status adunata` shows its state and `journalctl -u adunata` its logs.
 
@@ -172,8 +177,6 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
-    networks:
-      - adunata
     environment:
       ADNT_HTTP_PUBLIC_URL: https://adunata.example.org
       ADNT_DATABASE_URL: postgres://adunata@postgres/adunata
@@ -181,7 +184,6 @@ services:
       ADNT_SMTP_HOST: mail.example.org
       ADNT_MAIL_SENDER: Adunata <adunata@example.org>
       ADNT_LOCALIZATION_TIME_ZONE: Europe/Berlin
-      ADNT_HTTP_TRUSTED_PROXIES: 172.30.0.1/32
     healthcheck:
       test: ["CMD", "adunata", "healthcheck"]
       start_period: 60s
@@ -199,17 +201,8 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/database-password
     secrets:
       - database-password
-    networks:
-      - adunata
     volumes:
       - postgres:/var/lib/postgresql/data
-
-networks:
-  adunata:
-    ipam:
-      config:
-        - subnet: 172.30.0.0/24
-          gateway: 172.30.0.1
 
 secrets:
   database-password:
@@ -219,7 +212,7 @@ volumes:
   postgres:
 ```
 
-The reverse proxy on the host reaches Adunata through the published port. Docker forwards these connections from the gateway of the network `adunata`, so `ADNT_HTTP_TRUSTED_PROXIES` names that gateway. A proxy that runs as a container in the same network needs its own address there instead.
+The reverse proxy on the host reaches Adunata through the published port. A proxy that runs as a container in the same Compose file reaches it at `adunata:8080` and needs no published port of Adunata.
 
 With `restart: unless-stopped` Docker starts both containers again after a restart of the host or of the Docker daemon, unless you stopped them. It also restarts a container that exits. For Adunata that includes an exit with status 65 or 78, because Docker cannot leave out single statuses. [Podman with systemd](#podman-with-systemd) can. Read the log if the container keeps restarting.
 
@@ -253,8 +246,6 @@ Write the network to `/etc/containers/systemd/adunata.network`:
 ```ini
 [Network]
 NetworkName=adunata
-Subnet=172.30.0.0/24
-Gateway=172.30.0.1
 ```
 
 Write PostgreSQL to `/etc/containers/systemd/adunata-postgres.container`:
@@ -324,7 +315,6 @@ Write the settings to `/etc/adunata/adunata.env` with mode `0600`. Podman takes 
 
 ```sh
 ADNT_HTTP_PUBLIC_URL=https://adunata.example.org
-ADNT_HTTP_TRUSTED_PROXIES=172.30.0.1/32
 ADNT_DATABASE_URL=postgres://adunata@adunata-postgres/adunata
 ADNT_DATABASE_PASSWORD_FILE=/run/secrets/adunata-database-password
 ADNT_SMTP_HOST=mail.example.org
@@ -340,7 +330,7 @@ systemctl daemon-reload
 systemctl start adunata
 ```
 
-The section `[Install]` starts both services at boot, so they need no `systemctl enable`. Podman forwards connections to the published port from the gateway of the network, so `ADNT_HTTP_TRUSTED_PROXIES` names that gateway.
+The section `[Install]` starts both services at boot, so they need no `systemctl enable`.
 
 With `Notify=healthy` systemd counts the service as started once `adunata healthcheck` succeeds. A unit with `After=adunata.service` therefore waits until Adunata can serve requests. The start has a limit of its own in `TimeoutStartSec`, because it includes the pull of the image, the migrations and the first healthcheck. 30 minutes are enough for a slow device. When the limit ends, systemd stops the container and starts it again. Podman runs each healthcheck as a transient systemd unit that writes to the journal. The example therefore checks every 5 seconds only during the start and every 10 minutes afterwards.
 
@@ -453,7 +443,17 @@ RestartPreventExitStatus=78
 
 ## Reverse proxy
 
-Adunata listens on plain HTTP and needs a proxy that serves HTTPS. This is a complete `Caddyfile` for [Caddy](https://caddyserver.com/) on the same host:
+Adunata serves plain HTTP. A reverse proxy with HTTPS in front of it is recommended but not required. These tasks are left to the proxy, because Adunata does none of them:
+
+- HTTPS with its certificate
+- the redirect from HTTP to HTTPS
+- the header `Strict-Transport-Security`
+- compression of the responses
+- an access log
+- limits for slow and idle connections
+- a [rate limit](#rate-limit) for each network address
+
+This is a complete `Caddyfile` for [Caddy](https://caddyserver.com/) on the same host:
 
 ```
 adunata.example.org {
@@ -462,15 +462,13 @@ adunata.example.org {
 }
 ```
 
-Caddy gets the certificate and redirects HTTP to HTTPS by itself. For the certificate and for the clients, the ports 80 and 443 have to be reachable from outside. On NixOS, enable `services.caddy`, put the two inner lines into `services.caddy.virtualHosts."adunata.example.org".extraConfig` and open the firewall with `networking.firewall.allowedTCPPorts = [ 80 443 ];`.
+Caddy gets the certificate and redirects HTTP to HTTPS by itself. The directives `encode` and `log` add compression and an access log. For the certificate and for the clients, the ports 80 and 443 have to be reachable from outside. On NixOS, enable `services.caddy`, put the two inner lines into `services.caddy.virtualHosts."adunata.example.org".extraConfig` and open the firewall with `networking.firewall.allowedTCPPorts = [ 80 443 ];`.
 
-Adunata does not set `Strict-Transport-Security`, so the proxy has to. With the value above, a browser that has opened the instance refuses plain HTTP for this host for a year.
-
-The proxy has to pass the network address of the client in `X-Forwarded-For`, and [`ADNT_HTTP_TRUSTED_PROXIES`](configuration.md#settings) has to name the address of the proxy. If one of the two is missing, all clients share the limit of 20 sign-in requests per hour. Adunata then sends no sign-in links once they have used it up. Caddy sets the header by itself and drops the value that a client sends, so no client can pose as another one. Another proxy has to do the same, as the example for [nginx](#nginx) does. The default of the setting covers a proxy on the same host, except for the [container](#container), which sees another address.
+Adunata does not set `Strict-Transport-Security`, so the example does. With its value, a browser that has opened the instance refuses plain HTTP for this host for a year.
 
 ### nginx
 
-nginx gets no certificate and does not redirect HTTP to HTTPS by itself. This example for nginx on the same host does both parts with two servers. Put it into a file that nginx includes in its `http` block, such as `/etc/nginx/conf.d/adunata.conf`, and set the paths of your certificate and its key:
+nginx gets no certificate and does not redirect HTTP to HTTPS by itself. This example for nginx on the same host does both parts with two servers. nginx writes an access log by default and compresses once you set `gzip`. Put it into a file that nginx includes in its `http` block, such as `/etc/nginx/conf.d/adunata.conf`, and set the paths of your certificate and its key:
 
 ```nginx
 server {
@@ -490,14 +488,11 @@ server {
 
   location / {
     proxy_pass http://127.0.0.1:8080;
-    proxy_set_header X-Forwarded-For $remote_addr;
   }
 }
 ```
 
-`$remote_addr` replaces the value that a client sends. Many guides use `$proxy_add_x_forwarded_for` instead. That variable appends the address to the value of the client, so a client can write entries of its own into the header.
-
-On NixOS, `services.nginx.recommendedProxySettings` sets the header with `$proxy_add_x_forwarded_for` for every host. Turn it off for the location of Adunata, because a second `proxy_set_header` beside it sends the header twice. This module does so and gets the certificate from Let's Encrypt. Replace the mail address, which Let's Encrypt uses to contact you:
+On NixOS, this module does the same and gets the certificate from Let's Encrypt. Replace the mail address, which Let's Encrypt uses to contact you:
 
 ```nix
 {
@@ -517,17 +512,54 @@ On NixOS, `services.nginx.recommendedProxySettings` sets the header with `$proxy
       extraConfig = ''
         add_header Strict-Transport-Security "max-age=31536000" always;
       '';
-      locations."/" = {
-        proxyPass = "http://127.0.0.1:8080";
-        recommendedProxySettings = false;
-        extraConfig = ''
-          proxy_set_header X-Forwarded-For $remote_addr;
-        '';
-      };
+      locations."/".proxyPass = "http://127.0.0.1:8080";
     };
   };
 }
 ```
+
+### Rate limit
+
+Adunata sends at most three sign-in links per hour to one organizer. It does not limit how many requests come from one network address. A limit in the proxy is optional. It keeps one sender from causing load with many requests. It also slows down a sender who tries to find out which addresses belong to organizers or members, because the time that an answer takes can differ between them and other addresses. The limit counts each address, so it does not hold back a sender who keeps changing the IPv6 address.
+
+For the plain configuration of nginx, put this line above the two servers of the [example](#nginx):
+
+```nginx
+limit_req_zone $binary_remote_addr zone=adunata_sign_in:1m rate=1r/m;
+```
+
+Then put this block into the server with HTTPS, next to `location /`:
+
+```nginx
+location = /api/sign-in-requests {
+  limit_req zone=adunata_sign_in burst=19 nodelay;
+  limit_req_status 429;
+  proxy_pass http://127.0.0.1:8080;
+}
+```
+
+Each network address can then send 20 requests at once and one more per minute. nginx answers any further request with status 429 and does not pass it on. The sign-in page then shows an error message in place of the usual confirmation. People behind one internet connection often share a network address, so choose a limit that fits all of them.
+
+The NixOS module of nginx takes the line in `services.nginx.commonHttpConfig`. The location `"= /api/sign-in-requests"` of the virtual host takes the address in `proxyPass` and the two lines with `limit_req` in `extraConfig`.
+
+Caddy needs an additional module for such a limit, so its standard build cannot set one.
+
+### Without a reverse proxy
+
+Without a proxy, browsers connect to Adunata itself. By default it accepts only connections from its own host, so open it for other hosts. Nothing then limits slow and idle connections, so one client can hold so many of them that others get no answer.
+
+|Way to install|Change|
+|-|-|
+|[NixOS](#nixos)|Set `services.adunata.http.listenAddress` to `[::]:8080` and add 8080 to `networking.firewall.allowedTCPPorts`.|
+|[Container](#container)|Publish the port as `8080:8080` in place of `127.0.0.1:8080:8080`.|
+|[Podman with systemd](#podman-with-systemd)|Set `PublishPort=8080:8080`.|
+|[Release binary](#release-binary)|Set `ADNT_HTTP_LISTEN_ADDRESS` to `[::]:8080` and open port 8080 in the firewall of the host.|
+
+The address `[::]:8080` accepts IPv6 and, with the default of Linux, IPv4 too. On a host without IPv6 use `0.0.0.0:8080`.
+
+Docker lets connections to a published port pass before the rules of a firewall such as ufw apply. To open the port on one address of the host only, name it, such as `192.168.1.10:8080:8080`.
+
+The service on NixOS and the example unit run without the privilege to listen on a port below 1024. The image listens on 8080. So the public URL holds the port, such as `http://adunata.example.org:8080`. A container runtime can publish port 80 with `80:8080`. The public URL then needs no port.
 
 ### HTTP instead of HTTPS
 
@@ -544,7 +576,7 @@ Let all organizers sign out before you move an instance to HTTPS. A session that
 
 ### Headers of the entry page
 
-Adunata serves its entry page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. For these paths the proxy must not replace the `Content-Security-Policy` and must not add one that restricts `style-src-elem`, `style-src` or `default-src`, because the dialogs of the client otherwise lose their scroll lock, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.
+Adunata sets a `Content-Security-Policy` on every response. The policy of its entry page changes with each response. Adunata serves this page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. If the proxy replaces the policy there or adds one that restricts `style-src-elem`, `style-src` or `default-src`, the page behind an open dialog scrolls, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.
 
 ## First organizer
 
@@ -721,7 +753,7 @@ The output of the command goes to the log, which `journalctl -u adunata` shows. 
 
 ### Local mode
 
-`adunata serve --local` is meant for a debug run on your own machine, not for an instance that others use. It starts only when `ADNT_HTTP_PUBLIC_URL` is on `localhost` and `ADNT_HTTP_LISTEN_ADDRESS` is a loopback address such as the default `127.0.0.1:8080`, and exits with status 78 otherwise. If the instance has no active organizer, it creates the first organizer from the bootstrap settings or, without them, `organizer@example.org` named Ada Lovelace. Before it accepts requests it writes a sign-in link for the oldest active organizer to the log, with the message `sign-in link for local mode` and the link in the field `link`. While the mode is on, every sign-in link that Adunata sends by mail also goes to the log, and the limit of links per address does not apply. The limit of 20 requests per network address and hour still applies. Anyone who can read the log can therefore sign in as an organizer.
+`adunata serve --local` is meant for a debug run on your own machine, not for an instance that others use. It starts only when `ADNT_HTTP_PUBLIC_URL` is on `localhost` and `ADNT_HTTP_LISTEN_ADDRESS` is a loopback address such as the default `127.0.0.1:8080`, and exits with status 78 otherwise. If the instance has no active organizer, it creates the first organizer from the bootstrap settings or, without them, `organizer@example.org` named Ada Lovelace. Before it accepts requests it writes a sign-in link for the oldest active organizer to the log, with the message `sign-in link for local mode` and the link in the field `link`. While the mode is on, every sign-in link that Adunata sends by mail also goes to the log, and the limit of links per address does not apply. Anyone who can read the log can therefore sign in as an organizer.
 
 ### Mail confinement
 

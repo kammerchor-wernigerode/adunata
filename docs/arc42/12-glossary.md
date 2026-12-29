@@ -14,7 +14,6 @@
 |Invitation|Participation|The request to one member to attend one gathering. An invitation gets its own personal link with its first mail, with a mail of a project that names its gathering or with the first answer of its member through a link to a project. Until then it is not notified yet.|
 |Organizer session|Access|The signed-in state of an organizer in one browser. It ends after 14 days, on sign-out or when the member loses the role or is deactivated.|
 |Sign-in link|Access|The single-use link that Adunata mails to an organizer who wants to sign in. It works once within one hour and only after the organizer presses a button.|
-|Trusted proxy|all|A reverse proxy whose network the operator names in `ADNT_HTTP_TRUSTED_PROXIES`. Adunata takes the network address of a client from its `X-Forwarded-For` header.|
 |Personal link|Participation|A secret link that lets a member answer without an account. A link to a gathering opens one invitation, a link to a project opens the gatherings of a project.|
 |Period of presence|Participation|When a member who comes arrives and leaves, as wall-clock times at the place of the gathering without a time zone, in steps of 30 minutes within the days of a gathering. Without a stated period the member is present for the whole gathering.|
 |Tentative|Participation|The status of a member who will probably come but cannot promise it yet. Tentative attendees count separately from those who accepted.|

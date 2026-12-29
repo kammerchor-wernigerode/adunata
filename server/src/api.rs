@@ -1,4 +1,3 @@
-use access_adapters::SignInLimiter;
 use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::{from_fn, from_fn_with_state};
@@ -7,7 +6,7 @@ use utoipa::OpenApi;
 use utoipa::openapi::OpenApi as Document;
 use utoipa_axum::router::OpenApiRouter;
 
-use crate::configuration::{InstanceTimeZone, Network, PublicUrl};
+use crate::configuration::{InstanceTimeZone, PublicUrl};
 use crate::participation::Settings;
 use crate::settings::CurrentSettings;
 use crate::{
@@ -19,8 +18,6 @@ pub struct AppState {
     pub pool: PgPool,
     pub public_url: PublicUrl,
     pub current: CurrentSettings,
-    pub trusted_proxies: Vec<Network>,
-    pub sign_in_limiter: SignInLimiter,
     pub time_zone: InstanceTimeZone,
     pub local_mode: bool,
 }
@@ -94,10 +91,9 @@ pub mod testing {
     use time::{Date, Duration};
 
     use super::AppState;
-    use crate::configuration::{GivenSettings, InstanceTimeZone, LegalLinks, Network, PublicUrl};
+    use crate::configuration::{GivenSettings, InstanceTimeZone, LegalLinks, PublicUrl};
     use crate::participation::Settings;
     use crate::settings::testing::current;
-    use access_adapters::SignInLimiter;
 
     pub const PUBLIC_URL: &str = "https://adunata.example.org";
 
@@ -106,8 +102,6 @@ pub mod testing {
             pool,
             public_url: PublicUrl::parse(PUBLIC_URL).expect("test URL must be valid"),
             current: current(GivenSettings::default(), &[]),
-            trusted_proxies: vec![Network::parse("127.0.0.1/32").expect("loopback is a network")],
-            sign_in_limiter: SignInLimiter::default(),
             time_zone: time_zone(),
             local_mode: false,
         }

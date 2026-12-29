@@ -1,7 +1,6 @@
 mod check;
 mod cookie;
 mod export;
-mod limiter;
 mod member_events;
 mod members;
 mod organizers;
@@ -16,7 +15,6 @@ mod wiring;
 
 pub use check::{SignedIn, check, failed};
 pub use export::ExportedOrganizer;
-pub use limiter::SignInLimiter;
 pub use member_events::{LAST_ORGANIZER, RosterEvents, SignInMailWithdrawal};
 pub use members::RosterMembers;
 pub use origin::with_origin_check;
