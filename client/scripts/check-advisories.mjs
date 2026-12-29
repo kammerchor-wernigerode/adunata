@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const exceptionsFile = new URL("../audit-exceptions.json", import.meta.url);
 const severities = new Set(["info", "low", "moderate", "high", "critical"]);
@@ -45,7 +46,7 @@ function malformedExceptions(exceptions) {
     .map((exception) => `exception for ${exception.id} needs a reason and an expiry date as YYYY-MM-DD`);
 }
 
-export function problems(found, exceptions, today) {
+function problems(found, exceptions, today) {
   const excepted = new Map(exceptions.map((exception) => [exception.id, exception]));
   const unexcepted = found
     .filter((advisory) => failingSeverities.has(advisory.severity) && !excepted.has(advisory.id))
@@ -63,17 +64,20 @@ function staleExceptions(found, exceptions) {
     .map((exception) => `exception for ${exception.id} matches no advisory, remove it from audit-exceptions.json`);
 }
 
-export function matchingExceptions(found, exceptions) {
+function matchingExceptions(found, exceptions) {
   const ids = new Set(found.map((advisory) => advisory.id));
   return exceptions.filter((exception) => ids.has(exception.id));
+}
+
+export function judge(found, listed, today, mode) {
+  const exceptions = mode === "--release" ? matchingExceptions(found, listed) : listed;
+  return { failures: problems(found, exceptions, today), stale: staleExceptions(found, exceptions) };
 }
 
 function check(path, mode) {
   const found = advisories(readReport(path));
   const listed = JSON.parse(readFileSync(exceptionsFile, "utf8"));
-  const exceptions = mode === "--release" ? matchingExceptions(found, listed) : listed;
-  const failures = problems(found, exceptions, new Date().toISOString().slice(0, 10));
-  const stale = staleExceptions(found, exceptions);
+  const { failures, stale } = judge(found, listed, new Date().toISOString().slice(0, 10), mode);
 
   for (const advisory of found.filter((candidate) => !failingSeverities.has(candidate.severity))) {
     console.log(`${advisory.id} (${advisory.severity}) in ${[...advisory.packages].join(", ")}: ${advisory.title}`);
@@ -91,6 +95,6 @@ function check(path, mode) {
   console.log("advisories ok");
 }
 
-if (import.meta.main) {
+if (realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
   check(process.argv[2], process.argv[3]);
 }
