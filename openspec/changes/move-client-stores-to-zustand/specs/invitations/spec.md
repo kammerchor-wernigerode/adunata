@@ -29,6 +29,10 @@ When the session of the organizer ends, by signing out or because it expired, th
 - **WHEN** an organizer ticks two members for a gathering, saves a change of a gathering, opens another page before the answer, and the server then answers the save with status 401
 - **THEN** the organizer stays on the other page, and the session storage holds neither the ticked members nor the search
 
+#### Scenario: Preselection shows that the session expired
+- **WHEN** an organizer ticks two members for a gathering, the session expires and the server answers the request of a preselection with status 401
+- **THEN** the step "Choice" shows without a tick and with an error notice, and the session storage does not hold the ticked members
+
 #### Scenario: Preselection still loads when the choice is removed
 - **WHEN** an organizer applies a preselection in the step "Choice" and the client removes the stored choices before the members of the preselection have loaded
 - **THEN** the preselection ticks nobody once its members have loaded
