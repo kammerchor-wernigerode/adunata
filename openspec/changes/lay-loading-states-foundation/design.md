@@ -56,7 +56,7 @@ A page that showed the error page after a reload with status 500 now keeps its c
 |-|-|-|
 |`defaultPreload`|`'intent'`|Pointer and finger, as the issue asks|
 |`defaultPreloadStaleTime`|0|The query library alone decides whether data are fresh|
-|`defaultPreloadGcTime`|0|A finished preload would otherwise count as a loaded match, and the page would appear before its loader waited for the secondary data|
+|`defaultPreloadGcTime`|0|The router keeps no page that nobody opened, because the query library holds the data|
 |`defaultGcTime`|0|A later visit would otherwise render nothing|
 |`defaultPendingMs`|1030|Slightly above the wait of the loader, so no skeleton flashes|
 |`defaultPendingMinMs`|500|Shortest time of a skeleton|
@@ -65,7 +65,7 @@ A page that showed the error page after a reload with status 500 now keeps its c
 
 A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. A preload does not touch the clock.
 
-One function starts all requests of a page at once, waits for the critical ones, rejects with the first critical failure and then waits for the secondary ones until 1 second on the clock. A secondary failure never rejects. During a preload it only starts the requests and returns. The loader of the press then joins the running requests through the query cache and waits by its own clock.
+One function starts all requests of a page at once, waits for the critical ones, rejects with the first critical failure and then waits for the secondary ones until 1 second on the clock. A secondary failure never rejects. During a preload it only starts the requests and returns. The loader of the press then joins the running requests through the query cache and waits by its own clock. The router counts a finished preload as a loaded match, whatever `defaultPreloadGcTime` says, and would show the page while its loader still runs behind it. The loader of a page with secondary data therefore sets `staleReloadMode` to `'blocking'`. A default for all routes was rejected, because a filter of the member list would then wait for the reload of the list.
 
 The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock.
 
@@ -124,7 +124,7 @@ The focus on the main area reuses the function behind the skip link, which also 
 
 ### Retry on the error page
 
-`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that. The loader may then still wait for secondary data for longer than `defaultPendingMs`, so no skeleton may show during this load. It is allowed again as soon as the person opens another page.
+`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that. The failed match is invalid already, so it counts as valid again before the load. The loader may then still wait for secondary data for longer than `defaultPendingMs`, so no skeleton may show during this load. It is allowed again as soon as the person opens another page.
 
 ### Remembered shape
 
@@ -150,5 +150,6 @@ No decision needs a record, because section 8 holds the subject and no existing 
 - [A pointer that crosses a list sends requests] → The router waits 50 milliseconds, and data stay fresh for 10 seconds.
 - [Tests look for the only element with `role="status"`] → The new region is always there. These tests have to name the region they mean.
 - [The cards still move when failed mails or the button to notify members add a line to the summary] → The skeleton reserves only the line of "Remind members" for a gathering that takes reminders. The scenario covers this common case.
+- [The cards move on a phone when the sentences about beds, cars and rides need another number of lines than the skeleton reserves] → Their length depends on the answers. The skeleton reserves two lines for beds and one line each for cars and rides. Texts whose words are known take their exact room in every language.
 - [A request without an end keeps its skeleton] → Accepted by the issue.
 - [Content that failed to reload shows without a word until #711] → It replaces an error page that threw away the content and the input of a form.
