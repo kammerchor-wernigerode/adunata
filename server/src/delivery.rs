@@ -993,9 +993,12 @@ mod tests {
                 stream.read_line(&mut command).await.unwrap();
                 command
             };
-            let (command, _) =
-                tokio::join!(first_command, delivery.mailer.transport.test_connection());
-            command
+            tokio::select! {
+                command = first_command => command,
+                result = delivery.mailer.transport.test_connection() => {
+                    panic!("the client gave up before it sent a command: {result:?}")
+                }
+            }
         }
 
         #[tokio::test]
