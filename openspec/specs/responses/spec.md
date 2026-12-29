@@ -1032,7 +1032,7 @@ The overview SHALL sort its rows by name or by arrival, with a select "Sort by",
 - **THEN** "Sort by" shows "Name" and the rows follow the name
 
 ### Requirement: Grouping of the overview
-The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Section", in German "Register", and "Nothing", in German "Nichts", and offer "Section" only while a section exists. Until the organizer chooses, "Section" SHALL be chosen while a section exists and "Status" otherwise. A choice SHALL hold while the page is open, also after a fetch, and after a return as "Return to the overview" describes. Beyond that Adunata SHALL not remember it. Picking the option already shown SHALL count too, except in a native select, which does not report it.
+The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Section", in German "Register", and "Nothing", in German "Nichts", and offer "Section" only while a section exists. Until the organizer chooses, "Section" SHALL be chosen while a section exists and "Status" otherwise.
 
 #### Scenario: Opened with sections
 - **WHEN** an organizer opens the overview of a gathering that invited 3 members of "Alto" while the ensemble has the section "Alto"
@@ -1046,24 +1046,8 @@ The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Secti
 - **WHEN** the organizer chooses "Nothing", in German "Nichts", in "Group by"
 - **THEN** the list shows every row in one list without headings
 
-#### Scenario: Choice outlasts a fetch
-- **WHEN** a section exists, the organizer chooses "Status" and the overview is fetched again, for example after a reminder
-- **THEN** "Group by" still shows "Status" and the rows are grouped by status
-
-#### Scenario: Status chosen while already shown
-- **WHEN** the ensemble has no section, an organizer with a mouse or a keyboard opens the list of "Group by" and picks "Status", which it already shows, and the overview is fetched again after someone added the first section
-- **THEN** "Group by" still shows "Status", offers "Section", in German "Register", and the rows are grouped by status
-
 #### Scenario: First section appears without a choice
 - **WHEN** the ensemble has no section, the organizer leaves "Group by" alone or closes its list with Escape, and the overview is fetched again after someone added the first section
-- **THEN** "Group by" shows "Section", in German "Register", and the rows are grouped by section
-
-#### Scenario: Status chosen in a native select
-- **WHEN** the ensemble has no section, an organizer on a device with a coarse primary pointer chooses "Nothing", in German "Nichts", and then "Status" in "Group by", and the overview is fetched again after someone added the first section
-- **THEN** "Group by" still shows "Status" and the rows are grouped by status
-
-#### Scenario: Choice ends with the visit
-- **WHEN** a section exists, the organizer chooses "Status" and then reloads the page, or opens the gathering list and opens the gathering from there
 - **THEN** "Group by" shows "Section", in German "Register", and the rows are grouped by section
 
 #### Scenario: No section exists
@@ -1073,6 +1057,25 @@ The select "Group by", in German "Gruppieren nach", SHALL offer "Status", "Secti
 #### Scenario: Last section disappears
 - **WHEN** "Section" is chosen and the overview is fetched again after the last section was deleted
 - **THEN** "Group by" shows "Status" and the rows are grouped by status
+
+### Requirement: Chosen grouping of the overview
+A choice in "Group by" SHALL hold while the page is open, also after a fetch, and after a return as "Return to the overview" describes. Beyond that Adunata SHALL not remember it. Picking the option already shown SHALL count too, except in a native select, which does not report it.
+
+#### Scenario: Choice outlasts a fetch
+- **WHEN** a section exists, the organizer chooses "Status" and the overview is fetched again, for example after a reminder
+- **THEN** "Group by" still shows "Status" and the rows are grouped by status
+
+#### Scenario: Status chosen while already shown
+- **WHEN** the ensemble has no section, an organizer with a mouse or a keyboard opens the list of "Group by" and picks "Status", which it already shows, and the overview is fetched again after someone added the first section
+- **THEN** "Group by" still shows "Status", offers "Section", in German "Register", and the rows are grouped by status
+
+#### Scenario: Status chosen in a native select
+- **WHEN** the ensemble has no section, an organizer on a device with a coarse primary pointer chooses "Nothing", in German "Nichts", and then "Status" in "Group by", and the overview is fetched again after someone added the first section
+- **THEN** "Group by" still shows "Status" and the rows are grouped by status
+
+#### Scenario: Choice ends with the visit
+- **WHEN** a section exists, the organizer chooses "Status" and then reloads the page, or opens the gathering list and opens the gathering from there
+- **THEN** "Group by" shows "Section", in German "Register", and the rows are grouped by section
 
 ### Requirement: Count of the overview list
 Above the list the overview SHALL name, in a live region, how many rows it shows and which filters and search apply, chosen sections included. Without filter and search it SHALL read "14 invitations", in German "14 Einladungen". With them it SHALL read, for example, "3 of 14 invitations: Accepted, Needs beds, search “Ann”", in German "3 von 14 Einladungen: Zusagen, Braucht Betten, Suche „Ann“". Resetting the filters SHALL clear the chosen sections too.
