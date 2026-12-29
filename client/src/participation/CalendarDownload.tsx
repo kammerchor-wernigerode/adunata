@@ -3,16 +3,21 @@ import type { calendarFileResponse } from '@/api/generated/api'
 import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
 import { shownLongEnough } from '@/hooks/actionStore'
-import { type Outcome, useSubmission } from '@/hooks/useSubmission'
+import type { Outcome, useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 import { saveFile } from '@/lib/saveFile'
 
+type CalendarDownloadProps = {
+  id: string
+  submission: ReturnType<typeof useSubmission>
+  load: () => Promise<calendarFileResponse>
+}
+
 /** Saves the calendar file of a gathering as `gathering.ics`. `load` fetches the file through the route of the personal link, whose secret travels only in the `Authorization` header. */
-export function CalendarDownload({ load }: { load: () => Promise<calendarFileResponse> }) {
+export function CalendarDownload({ id, submission, load }: CalendarDownloadProps) {
   const translate = useTranslate()
-  const { action, failure, submit } = useSubmission()
-  const buttonId = useId()
+  const { action, failure, submit } = submission
   const hintId = useId()
 
   async function save(): Promise<Outcome> {
@@ -25,7 +30,7 @@ export function CalendarDownload({ load }: { load: () => Promise<calendarFileRes
 
   return (
     <div>
-      <ActionButton id={buttonId} type="button" variant="outline" action={action} runningText="running-download" aria-describedby={hintId} onClick={() => void submit(save, buttonId)}>
+      <ActionButton id={id} type="button" variant="outline" action={action} runningText="running-download" aria-describedby={hintId} onClick={() => void submit(save, id)}>
         {translate('response-calendar')}
       </ActionButton>
       <p id={hintId} className="mt-2 text-sm text-muted-foreground">{translate('response-calendar-hint')}</p>

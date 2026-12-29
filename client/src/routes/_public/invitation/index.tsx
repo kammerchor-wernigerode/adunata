@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO, subDays } from 'date-fns'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { answer, calendarFile } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
 import { CalendarDownload } from '@/participation/CalendarDownload'
@@ -11,6 +11,7 @@ import { InvalidLink } from '@/participation/InvalidLink'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
+import { useSubmission } from '@/hooks/useSubmission'
 import { useProjectPage } from '@/participation/useProjectPage'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
@@ -38,6 +39,8 @@ function ResponsePage() {
   const { locale } = useLocale()
   const queryClient = useQueryClient()
   const secret = usePersonalLinkSecret()
+  const calendarId = useId()
+  const calendarSubmission = useSubmission()
   const page = useInvitationPage(secret)
   const moved = useProjectPage(page.data?.status === 404 ? secret : '')
   const [chosen, setChosen] = useState<{ secret: string; view: View } | null>(null)
@@ -171,7 +174,7 @@ function ResponsePage() {
       {state === 'takenOut' && closed('taken-out')}
       {calendar && (
         <Section>
-          <CalendarDownload load={() => calendarFile(authorization(secret))} />
+          <CalendarDownload id={calendarId} submission={calendarSubmission} load={() => calendarFile(authorization(secret))} />
         </Section>
       )}
       {attendees && <Attendees attendees={attendees} />}

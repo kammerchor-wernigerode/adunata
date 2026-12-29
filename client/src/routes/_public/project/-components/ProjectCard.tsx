@@ -11,6 +11,7 @@ import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useSubmission } from '@/hooks/useSubmission'
 import { projectQueryKey } from '@/participation/useProjectPage'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
@@ -32,6 +33,8 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: {
   const { locale } = useLocale()
   const queryClient = useQueryClient()
   const titleId = useId()
+  const calendarId = useId()
+  const calendarSubmission = useSubmission()
   const summary = useRef<HTMLParagraphElement>(null)
   const joining = useRef(false)
   const [view, setView] = useState<View | null>(null)
@@ -73,7 +76,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: {
   }
 
   function calendarDownload() {
-    return <CalendarDownload load={() => projectCalendarFile(id, authorization(secret))} />
+    return <CalendarDownload id={calendarId} submission={calendarSubmission} load={() => projectCalendarFile(id, authorization(secret))} />
   }
 
   function form() {
