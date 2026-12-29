@@ -104,6 +104,7 @@ where
                     .position(|change| change.gathering == gathering.id())?;
                 Some((gathering.clone(), heard.swap_remove(place)))
             })
+            .filter(|(gathering, change)| change.heard != gathering.schedule())
             .collect(),
         projects: projects
             .into_iter()

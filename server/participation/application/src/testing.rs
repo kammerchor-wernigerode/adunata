@@ -192,6 +192,13 @@ impl Ports {
         self
     }
 
+    pub fn with_places(mut self, id: i64, places: &[&str]) -> Self {
+        let mut gatherings = self.gatherings.iter_mut();
+        let changed = gatherings.find(|known| known.id().0 == id).unwrap();
+        changed.places = places.iter().map(|&place| place.to_owned()).collect();
+        self
+    }
+
     pub fn with_project(self, id: i64, line_up: &[i64]) -> Self {
         self.with_project_that_is(false, id, line_up)
     }
@@ -284,6 +291,16 @@ impl Ports {
             invitation.respond(response, ChangedBy::Member, NOW);
         });
         ports
+    }
+
+    pub fn answering_anew(self, gathering: i64, member: i64, response: Response) -> Self {
+        let place = (GatheringId(gathering), MemberId(member));
+        self.write(|stored| {
+            let mut invitations = stored.invitations.iter_mut();
+            let own = invitations.find(|known| (known.gathering(), known.member()) == place);
+            own.unwrap().respond(response, ChangedBy::Member, NOW);
+        });
+        self
     }
 
     pub fn with_taken_out(self, gathering: i64, member: i64, reason: TakenOut) -> Self {
@@ -841,14 +858,18 @@ impl ChangeRepository<Connection> for Ports {
         }))
     }
 
-    async fn let_every_mail_wait(
+    async fn let_mails_wait_unless_heard(
         &self,
         _: &mut Connection,
         gathering: GatheringId,
+        current: &HeardSchedule,
     ) -> Result<(), Failure> {
         self.write(|stored| {
-            let heard = stored.heard.keys().filter(|place| place.0 == gathering);
-            stored.waiting.extend(heard.copied());
+            let behind = |(place, heard): &(&(GatheringId, MemberId), &HeardSchedule)| {
+                place.0 == gathering && *heard != current
+            };
+            let waiting = stored.heard.iter().filter(behind);
+            stored.waiting.extend(waiting.map(|(place, _)| *place));
         });
         Ok(())
     }

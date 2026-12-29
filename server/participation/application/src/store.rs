@@ -238,10 +238,11 @@ pub trait ChangeRepository<C>: Sync {
         gathering: GatheringId,
     ) -> impl Future<Output = Result<Vec<MemberId>, Failure>> + Send;
 
-    fn let_every_mail_wait(
+    fn let_mails_wait_unless_heard(
         &self,
         connection: &mut C,
         gathering: GatheringId,
+        current: &HeardSchedule,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 
     fn plan_change_mails(

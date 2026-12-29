@@ -548,10 +548,11 @@ async fn change_at<C: Send, S: Store<C>, P: Suppliers<C>>(
     }))
 }
 
-pub async fn invitations_of_gathering<T, S, P>(
+pub async fn invitations_of_gathering<T, S, P, I>(
     transactions: &T,
     store: &S,
     suppliers: &P,
+    clock: &I,
     _: &OrganizerProof,
     id: GatheringId,
 ) -> Result<Vec<InvitationEntry>, Failure>
@@ -559,10 +560,15 @@ where
     T: Transactions,
     S: Store<T::Connection>,
     P: Suppliers<T::Connection>,
+    I: crate::Clock,
 {
     let mut transaction = transactions.begin().await?;
-    let standings = store.standings_at(&mut *transaction, &[id]).await?;
-    let entries = entries_of(store, suppliers, &mut *transaction, id, &standings).await?;
+    let connection = &mut *transaction;
+    let Some(planned) = suppliers.gathering(connection, id, clock.today()).await? else {
+        return Ok(Vec::new());
+    };
+    let standings = store.standings_at(connection, &[id]).await?;
+    let entries = entries_of(store, suppliers, connection, &planned, &standings).await?;
     transactions.commit(transaction).await?;
     Ok(entries)
 }
@@ -571,7 +577,7 @@ pub async fn entries_of<C: Send, S: Store<C>, P: Suppliers<C>>(
     store: &S,
     suppliers: &P,
     connection: &mut C,
-    gathering: GatheringId,
+    planned: &PlannedGathering,
     standings: &[Standing],
 ) -> Result<Vec<InvitationEntry>, Failure> {
     let here = || standings.iter().filter(|standing| standing.stands());
@@ -583,7 +589,7 @@ pub async fn entries_of<C: Send, S: Store<C>, P: Suppliers<C>>(
     let newest = suppliers
         .newest(connection, &about_invitations(&invitations))
         .await?;
-    let waiting = members_with_waiting_change_mail(store, connection, gathering).await?;
+    let waiting = members_with_waiting_change_mail(store, connection, planned).await?;
     let mail_about = |standing: &Standing| {
         let about = MailSubject::Invitation(standing.id?);
         let mail = newest.iter().find(|mail| mail.about == about);

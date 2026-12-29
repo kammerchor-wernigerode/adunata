@@ -225,6 +225,10 @@ A further save that counts as a change of the schedule SHALL start the 5 minutes
 - **WHEN** an organizer moves a gathering of Anna and Ben with a mail, a reminder tells Ben the new day, and the organizer then changes the place with `notifyMembers` false
 - **THEN** Anna gets one change mail with the new day and the new place, and Ben gets none
 
+#### Scenario: State of one member restored for a while
+- **WHEN** Anna heard the place A and Ben the place Z, an organizer saves the place B with a mail, then A and then C without a mail, all within 5 minutes
+- **THEN** Anna and Ben each get one change mail with the place C, and Anna's names A as the earlier place
+
 ### Requirement: No mail for a restored state
 When the gathering has the state again that a member heard last at the moment the change mails are composed, that member SHALL get no change mail.
 

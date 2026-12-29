@@ -146,36 +146,49 @@ pub async fn schedule_of_gathering_changed_in<C: Send, S: Store<C>, P: Suppliers
             .keep_heard_schedule(connection, gathering, &held, before)
             .await?;
     }
-    let up_to_date: Vec<(GatheringId, MemberId)> = audience
-        .heard
-        .iter()
-        .filter(|(_, known)| **known == current)
-        .map(|(member, _)| (gathering, *member))
-        .collect();
-    told_current_state(store, connection, up_to_date).await?;
     let audience = Audience::at(store, connection, gathering).await?;
     let told = audience.into_told(&planned);
     let sends = told.iter().any(|told| notify_members || told.waits);
     if !sends || !planned.gathering.takes_members() {
-        return store.drop_change_mails(connection, gathering).await;
+        return end_wait(store, connection, &planned).await;
     }
     let due_at = clock.now() + WAITING_TIME;
     store
         .plan_change_mails(connection, gathering, due_at)
         .await?;
     if notify_members {
-        store.let_every_mail_wait(connection, gathering).await?;
+        store
+            .let_mails_wait_unless_heard(connection, gathering, &current)
+            .await?;
     }
     Ok(())
+}
+
+async fn end_wait<C: Send, S: Store<C>>(
+    store: &S,
+    connection: &mut C,
+    planned: &PlannedGathering,
+) -> Result<(), Failure> {
+    let current = planned.schedule();
+    let heard = store.heard_schedules_at(connection, planned.id()).await?;
+    let up_to_date = heard
+        .into_iter()
+        .filter(|(_, known)| *known == current)
+        .map(|(member, _)| (planned.id(), member))
+        .collect();
+    told_current_state(store, connection, up_to_date).await?;
+    store.drop_change_mails(connection, planned.id()).await
 }
 
 pub async fn members_with_waiting_change_mail<C: Send, S: Store<C>>(
     store: &S,
     connection: &mut C,
-    gathering: GatheringId,
+    planned: &PlannedGathering,
 ) -> Result<Vec<MemberId>, Failure> {
-    let audience = Audience::at(store, connection, gathering).await?;
-    Ok(audience.members_with_waiting_mail())
+    let audience = Audience::at(store, connection, planned.id()).await?;
+    let mut told = audience.into_told(planned);
+    told.retain(|told| told.waits);
+    Ok(told.into_iter().map(|told| told.member).collect())
 }
 
 pub async fn send_due_change_mails<T, S, P, I>(
@@ -283,7 +296,7 @@ async fn send_to_held<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         let mails = mails_about(suppliers, instance, &planned, &invitations, &members, told)?;
         queue(store, suppliers, connection, gathering, mails).await?;
     }
-    store.drop_change_mails(connection, gathering).await?;
+    end_wait(store, connection, &planned).await?;
     Ok(Sent::Yes)
 }
 
@@ -835,11 +848,177 @@ mod tests {
         assert!(asked.heard(1, 2).is_some());
     }
 
+    #[derive(Clone, Copy, Debug)]
+    enum Step {
+        Save {
+            place: &'static str,
+            notify_members: bool,
+        },
+        Remind(i64),
+        Decline(i64),
+        Accept(i64),
+    }
+
+    #[derive(Clone, Default)]
+    struct Expected {
+        place: &'static str,
+        heard: BTreeMap<i64, &'static str>,
+        waiting: BTreeSet<i64>,
+        declined: BTreeSet<i64>,
+    }
+
+    impl Expected {
+        fn to_tell(&self) -> BTreeSet<i64> {
+            let told =
+                |member: &i64| self.heard[member] != self.place && !self.declined.contains(member);
+            self.waiting.iter().copied().filter(told).collect()
+        }
+
+        fn after(&mut self, step: Step) {
+            match step {
+                Step::Save {
+                    place,
+                    notify_members,
+                } => {
+                    if place == self.place && !notify_members {
+                        return;
+                    }
+                    self.place = place;
+                    if notify_members {
+                        let behind = self.heard.iter().filter(|(_, heard)| **heard != place);
+                        self.waiting.extend(behind.map(|(member, _)| *member));
+                    }
+                    if self.to_tell().is_empty() {
+                        self.waiting.clear();
+                    }
+                }
+                Step::Remind(member) => {
+                    self.heard.insert(member, self.place);
+                    self.waiting.remove(&member);
+                }
+                Step::Decline(member) => {
+                    self.declined.insert(member);
+                }
+                Step::Accept(member) => {
+                    self.declined.remove(&member);
+                }
+            }
+        }
+    }
+
+    fn carried_out(ports: Ports, step: Step) -> Ports {
+        match step {
+            Step::Save {
+                place,
+                notify_members,
+            } => {
+                let connection = &mut *ports.connection();
+                let before = run(announced(&ports, connection, WEEKEND, TODAY)).unwrap();
+                let ports = ports.with_places(1, &[place]);
+                if notify_members || before.places != [place] {
+                    changed(&ports, &before, notify_members);
+                }
+                ports
+            }
+            Step::Remind(member) => {
+                let told = vec![(WEEKEND, MemberId(member))];
+                run(told_current_state(&ports, &mut *ports.connection(), told)).unwrap();
+                ports
+            }
+            Step::Decline(member) => ports.answering_anew(1, member, declined("ill")),
+            Step::Accept(member) => ports.answering_anew(1, member, accepted()),
+        }
+    }
+
+    fn sequences_of(steps: &[Step], length: usize) -> Vec<Vec<Step>> {
+        (0..length).fold(vec![vec![]], |sequences, _| {
+            let longer = |sequence: Vec<Step>| {
+                steps
+                    .iter()
+                    .map(move |step| [sequence.as_slice(), &[*step]].concat())
+            };
+            sequences.into_iter().flat_map(longer).collect()
+        })
+    }
+
+    #[test]
+    fn every_order_of_saves_reminders_and_answers_mails_whoever_waits_and_is_behind() {
+        let saves = ["A", "B", "C"].into_iter().flat_map(|place| {
+            [true, false].map(|notify_members| Step::Save {
+                place,
+                notify_members,
+            })
+        });
+        let steps: Vec<Step> = saves
+            .chain([
+                Step::Remind(1),
+                Step::Remind(2),
+                Step::Decline(1),
+                Step::Accept(1),
+            ])
+            .collect();
+        for sequence in sequences_of(&steps, 4) {
+            let earlier = PlannedGathering {
+                places: vec!["B".to_owned()],
+                ..gathering(1, &[])
+            };
+            let mut ports = Ports::with_members(&[1, 2])
+                .with_gathering(gathering(1, &[]))
+                .with_places(1, &["A"])
+                .with_answer(1, 1, accepted())
+                .with_answer(1, 2, accepted())
+                .with_heard(2, &earlier);
+            let mut expected = Expected {
+                place: "A",
+                heard: BTreeMap::from([(1, "A"), (2, "B")]),
+                ..Expected::default()
+            };
+            for step in &sequence {
+                if let Step::Save { place, .. } = *step
+                    && place != expected.place
+                {
+                    let mut without_a_mail = expected.clone();
+                    without_a_mail.after(Step::Save {
+                        place,
+                        notify_members: false,
+                    });
+                    let still_goes_out = !without_a_mail.to_tell().is_empty();
+                    ports = ports.with_places(1, &[place]);
+                    assert_eq!(question(&ports).1, still_goes_out, "{sequence:?}");
+                    ports = ports.with_places(1, &[expected.place]);
+                }
+                ports = carried_out(ports, *step);
+                expected.after(*step);
+            }
+            if ports.change_mails_due_at(1).is_some() {
+                ports = ports.with_time_of_change_mails(1, NOW);
+            }
+            assert_eq!(sent(&ports), []);
+            let journal = ports.journal();
+            let mailed = |member: &i64| {
+                ["secret-1", "secret-2"].iter().any(|secret| {
+                    journal.holds(&format!(
+                        "queue change of 1 about 10{member} in Places answered with {secret} for {member}"
+                    ))
+                })
+            };
+            let mailed: BTreeSet<i64> = [1, 2].into_iter().filter(mailed).collect();
+            assert_eq!(mailed, expected.to_tell(), "{sequence:?}");
+        }
+    }
+
     #[test]
     fn a_mail_waits_for_a_member_to_tell_while_the_change_mails_wait() {
         let states = |ports: &Ports| {
             let id = WEEKEND;
-            let entries = run(invitations_of_gathering(ports, ports, ports, &proof(), id));
+            let entries = run(invitations_of_gathering(
+                ports,
+                ports,
+                ports,
+                ports,
+                &proof(),
+                id,
+            ));
             let mut states: Vec<_> = entries
                 .unwrap()
                 .into_iter()
