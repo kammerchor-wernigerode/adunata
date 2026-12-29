@@ -168,11 +168,11 @@ Alternative: an extractor of our own for each handler. A new handler could forge
 
 |Decision|Home|Record|
 |-|-|-|
-|One mapping from a reason to a text, and a control keeps the reason|[Validation and error handling](../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling)|No. The section holds the subject and says already that the client turns a code into a message.|
-|A component keeps the id of a message and translates while it renders|[Localization](../../../docs/arc42/08-cross-cutting-concepts.md#localization)|No. The section holds how the client shows texts.|
-|JSON for a request that the API cannot read|[Validation and error handling](../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling)|No. The section holds the answers to errors.|
+|One mapping from a reason to a text, and a control keeps the reason|[Validation and error handling](../../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling)|No. The section holds the subject and says already that the client turns a code into a message.|
+|A component keeps the id of a message and translates while it renders|[Localization](../../../../docs/arc42/08-cross-cutting-concepts.md#localization)|No. The section holds how the client shows texts.|
+|JSON for a request that the API cannot read|[Validation and error handling](../../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling)|No. The section holds the answers to errors.|
 
-The first section gains what the client shows for a reason, for something deleted, for the identifier of a technical error and for a request without a usable answer, and that the binary turns a refusal of the web framework into an empty list of errors. The second gains the rule on the state of a component. The [white box of the client](../../../docs/arc42/05-building-block-view.md#white-box-client) stays, because `lib` and `l10n` keep their responsibility.
+The first section gains what the client shows for a reason, for something deleted, for the identifier of a technical error and for a request without a usable answer, and that the binary turns a refusal of the web framework into an empty list of errors. The second gains the rule on the state of a component. The [white box of the client](../../../../docs/arc42/05-building-block-view.md#white-box-client) stays, because `lib` and `l10n` keep their responsibility.
 
 ## Risks / Trade-offs
 

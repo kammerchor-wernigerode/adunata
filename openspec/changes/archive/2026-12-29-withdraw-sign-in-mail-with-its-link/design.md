@@ -7,9 +7,9 @@ See proposal.md for the motivation. These facts shape the approach:
 - `take_role_in` in `server/access/application/src/departure.rs` deletes the role, the unused links and the sessions. The revocation (`revoke_role` in `roles.rs`), the event `AboutToBeDeactivated` and, through `forget_member_in`, the event `AboutToBeDeleted` use it. `stop_sign_in_links_to_old_address_in` in `old_address.rs` deletes the unused links after `AddressChanged`.
 - `SignInMails` in `server/access/adapters/src/sign_in_mail.rs` queues the mail with `reference: None`.
 - Delivery offers `withdraw_messages_in`, which locks the waiting messages with the given references, waits for a delivery in progress and deletes what still waits.
-- A message comes last in the order of locks, as [Concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) says. Once a use case holds one, it takes no lock of another kind.
+- A message comes last in the order of locks, as [Concurrency](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) says. Once a use case holds one, it takes no lock of another kind.
 - `Receivers` in `server/src/roster.rs` hands each event of Roster to Access, then to Participation and then to Delivery. One save can raise `AboutToBeDeactivated`, `AddressChanged` and `ContactChanged` in this order. Participation locks projects, gatherings and invitations at `AddressChanged`.
-- An action that mails members about a gathering or a project first holds them with a share lock, as [ADR 0038](../../../docs/decisions/0038-share-lock-on-members-before-mail-is-queued.md) says. The request for a sign-in link holds its member in the same way. A save of a member waits for each of them before it takes any other lock. A revocation takes no lock on the member.
+- An action that mails members about a gathering or a project first holds them with a share lock, as [ADR 0038](../../../../docs/decisions/0038-share-lock-on-members-before-mail-is-queued.md) says. The request for a sign-in link holds its member in the same way. A save of a member waits for each of them before it takes any other lock. A revocation takes no lock on the member.
 
 ## Goals / Non-Goals
 
@@ -36,7 +36,7 @@ Alternative: the constant `sign-in` with `withdraw_messages_of_member_in`. That 
 
 Alternative: one reference per link. Access would have to read the ids before it deletes the links, for the same result. Rejected.
 
-No record. The section [Mail delivery](../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) holds the subject. ADR 0031 already gives each message one reference that its sender chooses. ADR 0034 names a reference only as a cost of an alternative for the expiry, and its decision stays.
+No record. The section [Mail delivery](../../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) holds the subject. ADR 0031 already gives each message one reference that its sender chooses. ADR 0034 names a reference only as a cost of an alternative for the expiry, and its decision stays.
 
 ### The withdrawal is a step of its own after all other locks
 
@@ -54,7 +54,7 @@ The port is separate from `SignInMail`, because the receiver needs only the stor
 
 A refused revocation or deactivation never reaches the withdrawal. The withdrawal does not ask whether the member held the role, because it finds nothing otherwise.
 
-No record. The section [Concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) holds the order of locks.
+No record. The section [Concurrency](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) holds the order of locks.
 
 ### The count of the links locks the expired ones
 
@@ -64,7 +64,7 @@ The count of the links that still work takes no lock. A save that finds one ends
 
 Alternative: lock every unused link. A revocation would then wait behind a save that only asks, for as long as that save waits for the delivery of an invitation. Rejected.
 
-No record. The section [Concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) holds the order of locks.
+No record. The section [Concurrency](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) holds the order of locks.
 
 ### The hourly run skips rows that another action holds
 
@@ -72,7 +72,7 @@ A save can hold expired links, and a revocation can hold sessions, while each wa
 
 Alternative: delete the links before the sessions. The run would still wait for up to two minutes. Rejected.
 
-No record. The section [Retention of personal data](../../../docs/arc42/08-cross-cutting-concepts.md#retention-of-personal-data) holds the behaviour of the run.
+No record. The section [Retention of personal data](../../../../docs/arc42/08-cross-cutting-concepts.md#retention-of-personal-data) holds the behaviour of the run.
 
 ### Roster announces `BecameInactive` last
 
@@ -82,7 +82,7 @@ Alternative: withdraw at `AboutToBeDeactivated` and break the rule that a messag
 
 Alternative: withdraw at `ContactChanged`. It comes last, but it is missing in a plain deactivation and also comes with a new name, which must keep the mail. Rejected.
 
-No record. The table of notifications in [the building block view](../../../docs/arc42/05-building-block-view.md) holds the events.
+No record. The table of notifications in [the building block view](../../../../docs/arc42/05-building-block-view.md) holds the events.
 
 ### The export shows the reference
 

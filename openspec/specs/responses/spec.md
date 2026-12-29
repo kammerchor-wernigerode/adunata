@@ -295,7 +295,7 @@ The response page SHALL offer the button "Add to calendar", in German "In Kalend
 - **THEN** it answers 404 and the response holds no data of a gathering
 
 ### Requirement: Content of the calendar file
-The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION`, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`. `LOCATION` SHALL hold every place in order, joined by a comma and a space, and escaped like every text of the file.
+The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION` only when the gathering has a place, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`. `LOCATION` SHALL hold every place in order, joined by a comma and a space, and escaped like every text of the file.
 
 #### Scenario: Gathering over three days
 - **WHEN** a member downloads the file of "Rehearsal weekend" without times at the places "Music academy" and "Town hall Springfield" from 12 to 14 March 2027 with the description "Please bring your scores." and "We start with dinner." on two lines
@@ -312,6 +312,10 @@ The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-/
 #### Scenario: Long title with umlauts
 - **WHEN** a title of 200 characters with umlauts is written
 - **THEN** no line of the file exceeds 75 octets before its CRLF, each continuation line starts with one space, every line is valid UTF-8 and unfolding gives the escaped title back
+
+#### Scenario: Gathering without a place
+- **WHEN** a gathering has no place
+- **THEN** the file holds no line `LOCATION`, whether a member downloads it or a mail carries it
 
 ### Requirement: Identity and updates of the calendar entry
 The `UID` SHALL be a UUID of version 5 per RFC 4122 in the namespace `81aa7074-4fe3-41aa-8af7-5d34430bdd9d` with the name `gathering:<id>:<created>`, where `<id>` is the id of the gathering and `<created>` is its creation time as microseconds since the Unix epoch in decimal digits. It SHALL be the same for every member and every download of a gathering.
@@ -959,11 +963,15 @@ A response stored before this change SHALL have no statement about a car, and it
 - **THEN** the response has no statement about a car and the form opens with the question unanswered
 
 ### Requirement: Head of the overview
-The overview SHALL show on the page colour, in this order, the place in italics with month and year, the title as main heading with the action "Edit gathering", in German "Treffen bearbeiten", while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description. A cancelled gathering SHALL show its day strip with a dashed edge and the line "Cancelled", in German "Abgesagt".
+The overview SHALL show on the page colour, in this order, the place in italics with month and year, or only month and year in italics for a gathering without a place, the title as main heading with the action "Edit gathering", in German "Treffen bearbeiten", while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description. A cancelled gathering SHALL show its day strip with a dashed edge and the line "Cancelled", in German "Abgesagt".
 
 #### Scenario: Open gathering
 - **WHEN** an organizer opens the overview of a gathering at Kloster Drübeck in March 2027
 - **THEN** the page shows "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", in italics, then the title as `h1`, then the day strip, and no section surrounds them
+
+#### Scenario: Gathering without a place
+- **WHEN** an organizer opens the overview of a gathering without a place in March 2027
+- **THEN** the italic line above the title reads "March 2027", in German "März 2027", without a comma before it and without "Place to follow", in German "Ort folgt"
 
 ### Requirement: Head of an ended gathering
 An ended gathering SHALL show the line "This gathering is over.", in German "Das Treffen ist vorbei."
@@ -1430,15 +1438,19 @@ On opening the dialog of "Notify members" the focus SHALL lie on "Back", so that
 - **THEN** the dialog closes, the focus is on "Notify 4 members" and no mail is queued
 
 ### Requirement: Outcome of "Notify members"
-After the server accepts, the dialog SHALL close, the overview SHALL reload and the success alert "4 members notified.", in German "4 Mitglieder benachrichtigt.", or "One member notified.", in German "Ein Mitglied benachrichtigt.", SHALL stand in the summary and take the focus. When the server refuses or fails, the dialog SHALL stay open and show the text of `error-unexpected` in a region with `role="alert"` inside it, and nothing SHALL be sent.
+After the server accepts, the dialog SHALL close, the overview SHALL reload and the success alert "4 members notified.", in German "4 Mitglieder benachrichtigt.", or "One member notified.", in German "Ein Mitglied benachrichtigt.", SHALL stand in the summary and take the focus. When the server refuses or fails, the dialog SHALL stay open and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"` inside it, and nothing SHALL be sent.
 
 #### Scenario: Server accepts
 - **WHEN** an organizer confirms with "Notify" and the server reports a count of 4
 - **THEN** the dialog closes, the rows no longer read "not notified yet", the button to notify is gone and the focus is on "4 members notified."
 
 #### Scenario: Server refuses
-- **WHEN** an organizer confirms with "Notify" and the server answers with status 422 or 500
-- **THEN** the dialog stays open and shows the text of `error-unexpected`
+- **WHEN** an organizer confirms with "Notify" and the server answers with status 422 and the code `cancelled`
+- **THEN** the dialog stays open and shows "This gathering was cancelled in the meantime.", in German "Dieses Treffen wurde inzwischen abgesagt."
+
+#### Scenario: Server fails
+- **WHEN** an organizer confirms with "Notify" and the server answers with status 500
+- **THEN** the dialog stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
 
 ### Requirement: Row that is not notified
 A row of an invitation that is not notified SHALL show its status, "Pending", in German "Offen", while nobody answered, and below it, muted, "not notified yet", in German "noch nicht benachrichtigt", without a sign and without colour. It SHALL show neither "link revoked" nor "Resend".
@@ -1735,7 +1747,7 @@ While a gathering in a project is neither cancelled nor ended and a member whom 
 - **THEN** the section shows no list "Taken out"
 
 ### Requirement: Taking back on the overview
-After "Take back" the row SHALL disappear and, when the server took the member back, "{name} stands at this gathering again, not notified yet.", in German "{name} steht wieder an diesem Treffen, noch nicht benachrichtigt.", SHALL stand in a region with `role="status"`. A failed "Take back" SHALL keep the row and show the text of `error-unexpected` in a region with `role="alert"`.
+After "Take back" the row SHALL disappear and, when the server took the member back, "{name} stands at this gathering again, not notified yet.", in German "{name} steht wieder an diesem Treffen, noch nicht benachrichtigt.", SHALL stand in a region with `role="status"`. A failed "Take back" SHALL keep the row and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"`.
 
 #### Scenario: Take back one of two
 - **WHEN** an organizer chooses "Take back" for Clara Grün while Ben is taken out too
@@ -1743,7 +1755,7 @@ After "Take back" the row SHALL disappear and, when the server took the member b
 
 #### Scenario: Take back fails
 - **WHEN** the server answers "Take back" with status 500
-- **THEN** the row stays and the section shows the text of `error-unexpected` in its region with `role="alert"`
+- **THEN** the row stays and the section shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`
 
 ### Requirement: Take back of a member who left the line-up
 When the server took nobody back, because no line-up of the gathering holds the member any more, the list SHALL reload without the notice that the member stands at this gathering again.
@@ -1871,11 +1883,11 @@ The search SHALL filter the rows by name. A search without a match SHALL show "N
 - **THEN** the overview opens and nobody is taken out
 
 ### Requirement: Failed save of the line-up at a gathering
-A failed save SHALL show the text of `error-unexpected` in the region of the bar, SHALL keep every tick and SHALL hide the error at the next change of a tick.
+A failed save SHALL show the text that "Text of a failed action" of `user-interface` gives in the region of the bar, SHALL keep every tick and SHALL hide the error at the next change of a tick.
 
 #### Scenario: Failed save
 - **WHEN** the server answers "Save" with status 500
-- **THEN** the region of the bar shows the text of `error-unexpected`, every tick stays, and ticking a row hides the error
+- **THEN** the region of the bar shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", every tick stays, and ticking a row hides the error
 
 ### Requirement: Narrow parts of taking out at a gathering
 The section "This gathering", the list "Taken out" and the page "Line-up at this gathering" SHALL hold at 320 px, at 390 px with text at 200 % and in a wide container, in light and dark and with forced colours. A name or title of 100 characters SHALL break and never be cut, and the page SHALL scroll only vertically. The bar SHALL never cover the focused checkbox.
@@ -1946,7 +1958,7 @@ While the send runs, Escape, "Back" and a click outside the dialog "Remind membe
 
 #### Scenario: Failed send after a close attempt
 - **WHEN** an organizer presses "Send reminders", then Escape before the server answers, and the server answers with status 500
-- **THEN** the dialog is still open and shows "Something went wrong. Try again." in its region with `role="alert"`, and "Back" then closes it
+- **THEN** the dialog is still open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it
 
 ### Requirement: Closing the dialog "Notify members?" during the send
 While the send runs, Escape, "Back" and a click outside the dialog "Notify members?" SHALL leave it open, and "Back" SHALL be disabled like "Notify". The dialog SHALL close on its own only after a successful send. After a failed send, "Back", Escape and a click outside SHALL close it again.
@@ -1965,22 +1977,22 @@ While the send runs, Escape, "Back" and a click outside the dialog "Notify membe
 
 #### Scenario: Failed send after a close attempt
 - **WHEN** an organizer presses "Notify", then Escape before the server answers, and the server answers with status 500
-- **THEN** the dialog is still open and shows "Something went wrong. Try again." in its region with `role="alert"`, and "Back" then closes it and returns the focus to "Notify 4 members"
+- **THEN** the dialog is still open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it and returns the focus to "Notify 4 members"
 
 ### Requirement: Focus after a failed save of a response
-After a save of the response form that ends with "Something went wrong. Try again.", in its alert region, the focus SHALL lie on the save button the person pressed, "Save response", in German "Antwort speichern", or "Save decline", in German "Absage speichern", once it is enabled again, unless the person has moved the focus out of the form during the save. The focus SHALL never lie on the body. A refusal with 422 for a field SHALL still move the focus to the first refused field.
+After a save of the response form that fails and shows its text in its alert region, the focus SHALL lie on the save button the person pressed, "Save response", in German "Antwort speichern", or "Save decline", in German "Absage speichern", once it is enabled again, unless the person has moved the focus out of the form during the save. The focus SHALL never lie on the body. A refusal with 422 for a field SHALL still move the focus to the first refused field.
 
 #### Scenario: Failed save
 - **WHEN** a member chooses "No", in German "Nein", on the page of a personal link, presses "Save response" and the server answers `PUT /api/invitation/response` with status 500
-- **THEN** the alert region shows "Something went wrong. Try again." and "Save response" is enabled and has the focus
+- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save response" is enabled and has the focus
 
 #### Scenario: Failed save of a decline
 - **WHEN** the deadline has passed, a member presses "I decline", in German "Ich sage ab", then "Save decline", and the server answers `PUT /api/invitation/response` with status 500
-- **THEN** the alert region shows "Something went wrong. Try again." and "Save decline" is enabled and has the focus
+- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save decline" is enabled and has the focus
 
 #### Scenario: Failed save on a member's behalf
 - **WHEN** an organizer chooses "No" in the form of the page of one invitation, presses "Save response" and the server answers `PUT /api/invitations/{id}/response` with status 500
-- **THEN** the alert region shows "Something went wrong. Try again." and "Save response" is enabled and has the focus
+- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save response" is enabled and has the focus
 
 #### Scenario: Refused field keeps the focus
 - **WHEN** a member chooses "Yes", in German "Ja", fills in the form, presses "Save response" and the server refuses the save with 422 for the field of the free seats
@@ -1988,7 +2000,7 @@ After a save of the response form that ends with "Something went wrong. Try agai
 
 #### Scenario: Focus moved on during the save
 - **WHEN** a member presses "Save response" on the card of one gathering on the page of a project, moves the focus into the comment of another card while the save runs, and the server answers with status 500
-- **THEN** the first card shows "Something went wrong. Try again." and the focus stays in the comment of the other card
+- **THEN** the first card shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the focus stays in the comment of the other card
 
 ### Requirement: Question before taking off a gathering
 "Take off this gathering", in German "Von diesem Treffen nehmen", SHALL open the question "Take {name} off this gathering?", in German "{name} von diesem Treffen nehmen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence of the section "This gathering" as its description.
@@ -2002,7 +2014,7 @@ After a save of the response form that ends with "Something went wrong. Try agai
 - **THEN** no request goes out and Clara stays at the gathering
 
 ### Requirement: Outcome of a confirmed taking off a gathering
-After the confirmation of the question, Adunata SHALL take the member off the gathering and open its overview with "{name} was taken off this gathering.", in German "{name} ist von diesem Treffen genommen.", as an `Alert` of the kind success with `data-arrival-focus`. A failed removal SHALL show the text of `error-unexpected` in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay at the gathering.
+After the confirmation of the question, Adunata SHALL take the member off the gathering and open its overview with "{name} was taken off this gathering.", in German "{name} ist von diesem Treffen genommen.", as an `Alert` of the kind success with `data-arrival-focus`. A failed removal SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay at the gathering.
 
 #### Scenario: Confirm
 - **WHEN** an organizer presses "Take off this gathering" for Clara Grün and confirms the question
@@ -2010,7 +2022,7 @@ After the confirmation of the question, Adunata SHALL take the member off the ga
 
 #### Scenario: Removal fails
 - **WHEN** the server answers the removal with status 500
-- **THEN** the question stays open, shows the text of `error-unexpected` inside the dialog and Clara stays at the gathering
+- **THEN** the question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and Clara stays at the gathering
 
 ### Requirement: Long section names in the overview
 The overview SHALL show a section name of 100 characters without a space whole wherever it names the section, and the name SHALL wrap inside its place. That covers the button in the staffing block, the chip of the group "Sections", in German "Register", the count above the list, the heading of a group and the row of a member. At 320 px, at 390 px with text at 200 % and at 1280 px the page SHALL scroll only vertically.
@@ -2108,11 +2120,11 @@ From a window of 74rem the page of one invitation SHALL show the response at the
 - **THEN** the days stand above both groups, the groups stand side by side and the page does not scroll sideways
 
 ### Requirement: Alert after a failed download of the overview
-When the download of the CSV file fails, the overview SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", as an `Alert` of the kind error directly below the link and its notice. The next press that downloads the file SHALL remove the alert.
+When the download of the CSV file fails, the overview SHALL show the text that "Text of a failed action" of `user-interface` gives, as an `Alert` of the kind error directly below the link and its notice. The next press that downloads the file SHALL remove the alert.
 
 #### Scenario: Refused download
-- **WHEN** an organizer presses "Download CSV" and the server answers with 401, 404 or 500
-- **THEN** the region with `role="alert"` below the link shows "Something went wrong. Try again." as an `Alert` of the kind error
+- **WHEN** an organizer presses "Download CSV" and the server answers with 500
+- **THEN** the region with `role="alert"` below the link shows "Adunata could not do this. If it happens again, tell the operator the error {id}." as an `Alert` of the kind error
 
 #### Scenario: Success after a failure
 - **WHEN** the overview shows the alert, the organizer presses "Download CSV" again and the server answers with the file
@@ -2121,6 +2133,14 @@ When the download of the CSV file fails, the overview SHALL show "Something went
 #### Scenario: Failure with the keyboard
 - **WHEN** an organizer moves the focus to "Download CSV", presses Enter and the download fails
 - **THEN** the alert shows and the focus is still on "Download CSV"
+
+#### Scenario: Download for a deleted gathering
+- **WHEN** an organizer presses "Download CSV" and the server answers with 404
+- **THEN** the region with `role="alert"` below the link shows "This gathering no longer exists.", in German "Dieses Treffen gibt es nicht mehr.", as an `Alert` of the kind error
+
+#### Scenario: Download after the session ended
+- **WHEN** an organizer presses "Download CSV" and the server answers with 401
+- **THEN** the region with `role="alert"` below the link shows "You are signed out. Sign in again.", in German "Du bist abgemeldet. Melde dich neu an.", as an `Alert` of the kind error, and the sign-in page opens
 
 ### Requirement: Answers that count as a failed download of the overview
 Any answer other than the file and a missing answer SHALL count as a failure of the download of the CSV file.
@@ -2189,7 +2209,7 @@ The alert of a failed download and a running download of the CSV file SHALL belo
 
 #### Scenario: Alert stays with its gathering
 - **WHEN** the download of one gathering has failed and the organizer goes through the browser history straight to the overview of another gathering whose data is already loaded
-- **THEN** the overview of the other gathering shows no alert "Something went wrong. Try again."
+- **THEN** the overview of the other gathering shows no alert
 
 #### Scenario: Press while the download of another gathering runs
 - **WHEN** the download of one gathering still runs, the organizer goes straight to the overview of another gathering and presses "Download CSV" there
@@ -2200,7 +2220,7 @@ The alert of a failed download and a running download of the CSV file SHALL belo
 - **THEN** the overview of the other gathering shows no alert
 
 ### Requirement: Overview download after leaving the overview
-A download of the CSV file SHALL go on after the organizer has left its overview, and the browser SHALL save its file. After a return while it runs, a press SHALL start no second download. After a failure, the overview of its gathering SHALL show the alert, also after a return, until the next press that downloads the file or until the client loads anew.
+A download of the CSV file SHALL go on after the organizer has left its overview, and the browser SHALL save its file. After a return while it runs, a press SHALL start no second download. After a failure, the overview of its gathering SHALL show the alert, also after a return, until the next press that downloads the file or until the client loads anew. The alert of a status 401 SHALL go away once the check of the session has answered with 401.
 
 #### Scenario: Late success of the gathering left behind
 - **WHEN** the download of one gathering still runs, the organizer goes straight to the overview of another gathering and the server then answers with the file
@@ -2211,8 +2231,8 @@ A download of the CSV file SHALL go on after the organizer has left its overview
 - **THEN** no second request goes out and the browser saves one file once the server answers
 
 #### Scenario: Return after a late failure
-- **WHEN** the download of one gathering has failed while the organizer was on the overview of another gathering and the organizer returns to the first one
-- **THEN** the overview of the first gathering shows "Something went wrong. Try again."
+- **WHEN** the download of one gathering has failed with status 500 while the organizer was on the overview of another gathering and the organizer returns to the first one
+- **THEN** the overview of the first gathering shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
 
 ### Requirement: Announcement of a failure after a return
 An alert of a failed download that shows from the moment the overview opens SHALL stand in no region with `role="alert"`. The next press that downloads the file SHALL bring the region back before that download can fail, so that a screen reader announces a new failure.
@@ -2237,7 +2257,7 @@ A download of the CSV file that the overview fetches itself and that has not fin
 
 #### Scenario: No answer within the limit
 - **WHEN** an organizer searches the overview for "Anna", presses "Download CSV" and the server sends no answer within 30 seconds
-- **THEN** the browser saves no file, the overview shows "Something went wrong. Try again." as after any other failed download, and it still shows "Anna" in the search and the rows that match it
+- **THEN** the browser saves no file, the overview shows "Adunata did not answer. Try again in a moment." as after any other download without an answer, and it still shows "Anna" in the search and the rows that match it
 
 #### Scenario: File stalls on its way
 - **WHEN** an organizer presses "Download CSV", the server starts to send the file and the rest does not arrive within 30 seconds of the press
@@ -2394,3 +2414,32 @@ A start time between two steps of 30 minutes SHALL become the step before it as 
 #### Scenario: Short gathering late in the evening
 - **WHEN** a gathering of one day lasts from 23:35 to 23:50
 - **THEN** the fields hold 10:00 and 18:00
+
+### Requirement: Response through a link that no longer opens the gathering
+When a member saves a response and the server answers with status 404, the form SHALL keep every value and SHALL show in its alert region "You can no longer answer for this gathering through this link. Look for a newer mail. If you find none, ask the people who plan the gathering.", in German "Über diesen Link kannst du für dieses Treffen nicht mehr antworten. Such nach einer neueren Mail. Findest du keine, frag die Leute, die das Treffen planen."
+
+#### Scenario: Personal link replaced meanwhile
+- **WHEN** a member saves a response on the page of a personal link that was replaced after the page opened
+- **THEN** the form shows the text and keeps every value
+
+#### Scenario: Taken off one gathering meanwhile
+- **WHEN** a member of the line-up saves a response on a card of the page of a project after an organizer took the member off that gathering
+- **THEN** the card shows the text and keeps every value, and the other cards still save
+
+#### Scenario: Response on behalf of a member taken out
+- **WHEN** an organizer saves a response for a member who was taken out at the gathering meanwhile
+- **THEN** the form shows "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen."
+
+### Requirement: Late response of an asked member on a card
+When an asked member saves a card after the deadline, the card SHALL show "The deadline for responses has passed in the meantime.", in German "Die Frist für Antworten ist inzwischen abgelaufen.", because only a member of the line-up can still decline.
+
+#### Scenario: Asked member after the deadline
+- **WHEN** an asked member saves "Yes" on a card and the server refuses it with the code `deadlinePassed`
+- **THEN** the card shows that text and does not offer a decline
+
+### Requirement: Failed download of the calendar file
+When the calendar file fails to load, the page SHALL show the text that "Text of a failed action" of `user-interface` gives. For a status 404 it SHALL show "The calendar file could not be loaded. Reload the page and try again.", in German "Die Kalenderdatei ließ sich nicht laden. Lade die Seite neu und versuche es noch einmal."
+
+#### Scenario: Error inside Adunata
+- **WHEN** a member presses "Add to calendar", in German "In Kalender eintragen", and the server answers with status 500 and an identifier
+- **THEN** the page shows "Adunata could not do this. If it happens again, tell the operator the error {id}."

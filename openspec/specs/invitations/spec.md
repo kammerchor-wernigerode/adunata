@@ -25,8 +25,16 @@ An organizer SHALL invite members to an open gathering by choosing them on a pag
 - **THEN** the client sends `POST /api/gatherings/{id}/invitations` with exactly those two `memberIds`, Adunata creates invitations and queues mail for those two members only, and the overview opens with the success alert "2 members invited.", in German "2 Mitglieder eingeladen.", which has the focus
 
 #### Scenario: Sending fails
-- **WHEN** the server answers the invitation with an error, including 422 for a gathering closed in the meantime
-- **THEN** the step "Check" stays with every tick and shows the error alert "The invitations were not sent. Try again.", in German "Die Einladungen sind nicht verschickt. Versuch es noch einmal."
+- **WHEN** the server answers the invitation with status 500
+- **THEN** the step "Check" stays with every tick and shows the error alert "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}."
+
+#### Scenario: Gathering cancelled meanwhile
+- **WHEN** another organizer cancelled the gathering after the step "Check" opened and an organizer presses "Send {count} invitations"
+- **THEN** the step "Check" stays with every tick and shows the error alert "This gathering was cancelled in the meantime.", in German "Dieses Treffen wurde inzwischen abgesagt."
+
+#### Scenario: Gathering joined a project meanwhile
+- **WHEN** the server answers the invitation with status 422 and the code `inProject`
+- **THEN** the step "Check" stays with every tick and shows "This gathering belongs to a project now. Invite members through the project.", in German "Dieses Treffen gehört jetzt zu einem Projekt. Lade Mitglieder über das Projekt ein."
 
 ### Requirement: Invited members in the choice
 A member who is invited to the gathering already SHALL carry "invited", in German "eingeladen", and have no check box.
@@ -115,7 +123,7 @@ Adunata SHALL invite each member at most once per gathering. Adunata SHALL refus
 - **THEN** only the new member gets a tick and only the new member is invited
 
 ### Requirement: Invitation mail
-The invitation mail SHALL name the gathering, its places joined as "Joined places" of `gatherings` describes, and its span and SHALL contain the member's personal link. It SHALL be written in the member's language. It SHALL link the privacy notice and the imprint when the operator configured them, inside the surface after the content.
+The invitation mail SHALL name the gathering, its places joined as "Joined places" of `gatherings` describes, and its span and SHALL contain the member's personal link. For a gathering without a place it SHALL show the text of "Place that follows" of `gatherings` in place of the joined places. It SHALL be written in the member's language. It SHALL link the privacy notice and the imprint when the operator configured them, inside the surface after the content.
 
 #### Scenario: Mail content
 - **WHEN** Adunata sends an invitation to a member whose language is German
@@ -124,6 +132,10 @@ The invitation mail SHALL name the gathering, its places joined as "Joined place
 #### Scenario: Two places in the head
 - **WHEN** Adunata invites a member whose language is German to a gathering at "Köln" and "Düsseldorf" in March 2027
 - **THEN** both parts open with the place line "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027"
+
+#### Scenario: No place yet
+- **WHEN** Adunata invites or reminds a member about a gathering without a place in March 2027
+- **THEN** both parts of the mail open with the place line "Place to follow, March 2027", in German "Ort folgt, März 2027", as "Place that follows" of `gatherings` says
 
 ### Requirement: Subject of the invitation mail
 The subject of the invitation mail SHALL name the title and the span of a gathering without times, or the times of a gathering with times as "Times in the invitation mail and the reminder mail" says, separated by a comma.
@@ -796,19 +808,19 @@ The invitation to a gathering SHALL treat the members of a successful send as in
 - **THEN** the page shows the step "Choice" with the invited member without a check box, and no "Send invitation"
 
 ### Requirement: Failed send of an invitation after a jump
-When a send of invitations fails, the step "Check" of the invitation to that gathering or project SHALL show the error alert "The invitations were not sent. Try again." and "Send {count} invitations" enabled while its ticks are those of the failed send or those that the organizer changed them to while it ran, also when another page was open at the moment the server answered.
+When a send of invitations fails, the step "Check" of the invitation to that gathering or project SHALL show the text that "Text of a failed action" of `user-interface` gives as an error alert, or "The invitations were not sent. Try again." without a usable answer, and "Send {count} invitations" enabled while its ticks are those of the failed send or those that the organizer changed them to while it ran, also when another page was open at the moment the server answered.
 
 #### Scenario: Failure after coming back
 - **WHEN** an organizer jumps from the step "Check" to another invitation and back during a send and the server then answers with status 500
-- **THEN** the step "Check" shows "The invitations were not sent. Try again." and "Send invitation" enabled
+- **THEN** the step "Check" shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Send invitation" enabled
 
 #### Scenario: Failure while another page is open
 - **WHEN** an organizer jumps from the step "Check" to another invitation during a send, the server answers with status 500 and the organizer then jumps back
-- **THEN** the other invitation shows no alert, and the step "Check" of the first one shows "The invitations were not sent. Try again." and "Send invitation" enabled
+- **THEN** the other invitation shows no alert, and the step "Check" of the first one shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Send invitation" enabled
 
 #### Scenario: Changed ticks during a send that fails
 - **WHEN** an organizer goes back with the browser during a send to a gathering or a project, ticks one more member and presses "Continue", and the server then answers with status 500
-- **THEN** the step "Check" shows "The invitations were not sent. Try again." and the button to send enabled
+- **THEN** the step "Check" shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the button to send enabled
 
 #### Scenario: Selection begun anew during a send that fails
 - **WHEN** an organizer goes back with the browser during a send to a gathering or a project, removes every tick, leaves the page, opens the invitation again, ticks another member and presses "Continue", and the server then answers with status 500
