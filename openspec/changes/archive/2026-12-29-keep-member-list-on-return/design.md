@@ -5,7 +5,7 @@
 - `client/src/routes/_organizer/members/index.tsx` holds search, filter and page in `useState`. The chips come from the search parameter `sections`. The page returns to 1 when `chosenKey`, the sorted chips, changes.
 - `MemberForm.tsx` navigates to plain `/members` on "Cancel" and in `done`, which "Save" and the deletion share. `$memberId/index.tsx` goes there too when the member does not exist, once in `loader` and once with `<Navigate>`.
 - The breadcrumb "Members" of both forms comes from `destinationSteps.members` in `client/src/app/steps.ts`, and `client/src/app/Breadcrumbs.tsx` renders it as a link without search parameters. "Members" in the header is a link in `client/src/app/OrganizerNavigation.tsx`, which sidebar and dialog share.
-- The [state of the client](../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) puts state that outlives a page into Zustand, keeps search terms out of address and local storage and ends personal data in memory with the session.
+- The [state of the client](../../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) puts state that outlives a page into Zustand, keeps search terms out of address and local storage and ends personal data in memory with the session.
 
 ## Goals / Non-Goals
 
@@ -71,7 +71,7 @@ The list shows the smaller of the kept page and the number of pages, and turning
 
 ### Architecture documentation and records
 
-No section of arc42 changes. [Section 8](../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) already names the place for this state and its end, and [section 5](../../../docs/arc42/05-building-block-view.md#white-box-client) already describes `roster` as the place for code that several parts of the client share. No decision needs a record, because section 8 and ADR 0039 hold the subject and this change only applies them.
+No section of arc42 changes. [Section 8](../../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) already names the place for this state and its end, and [section 5](../../../../docs/arc42/05-building-block-view.md#white-box-client) already describes `roster` as the place for code that several parts of the client share. No decision needs a record, because section 8 and ADR 0039 hold the subject and this change only applies them.
 
 ## Risks / Trade-offs
 

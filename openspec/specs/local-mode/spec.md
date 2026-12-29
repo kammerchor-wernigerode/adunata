@@ -27,6 +27,10 @@ Adunata SHALL refuse to start in local mode unless the host of the public base U
 - **WHEN** an operator runs `adunata serve --local` with the public base URL `http://localhost:8080` and the listen address `0.0.0.0:8080`
 - **THEN** Adunata exits with a non-zero status before it opens a port or touches the database and names the listen address as the reason
 
+#### Scenario: Public URL with HTTP on another host
+- **WHEN** an operator runs `adunata serve --local` with the public base URL `http://adunata.example.org:8080` and a loopback listen address
+- **THEN** Adunata exits with a non-zero status before it opens a port or touches the database and names the public base URL as the reason
+
 ### Requirement: Default first organizer
 In local mode Adunata SHALL use the member with the mail address `organizer@example.org`, the first name `Ada` and the last name `Lovelace` as the first organizer if the bootstrap settings name no first organizer.
 
@@ -73,7 +77,7 @@ In local mode Adunata SHALL write the link of every sign-in link it sends by mai
 - **THEN** Adunata sends the mail and writes no link to its log
 
 ### Requirement: No limit per address in local mode
-In local mode Adunata SHALL send a sign-in link for every request for an active organizer, however many links it created for that address within the period. The limit per network address SHALL still apply.
+In local mode Adunata SHALL send a sign-in link for every request for an active organizer, however many links it created for that address within the period.
 
 #### Scenario: Request after several restarts
 - **WHEN** Adunata in local mode created more sign-in links for an organizer within one hour than the limit per address allows

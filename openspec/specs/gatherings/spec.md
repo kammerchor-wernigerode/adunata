@@ -67,11 +67,15 @@ A calendar of the form SHALL enable only days that can be valid, and a native da
 - **THEN** the last day stays as it was
 
 ### Requirement: Edit gatherings
-An organizer SHALL be able to change every field of a gathering that has not ended. Existing responses SHALL keep their values when the span changes.
+An organizer SHALL be able to change every field of a gathering that has not ended. Existing responses SHALL keep their values when the span changes. A save that changes the days, the times or the places of a gathering SHALL ask the organizer about a mail to the members first, as the capability `gathering-changes` describes.
 
 #### Scenario: Shorten a gathering
 - **WHEN** an organizer moves the first day of a gathering one day later
 - **THEN** Adunata keeps existing responses and marks each response whose period lies partly or wholly outside the new span
+
+#### Scenario: New day for a gathering with a member to tell
+- **WHEN** an organizer moves the first day of a gathering at which a notified member accepted and the save holds no decision about the mail
+- **THEN** Adunata stores nothing and answers with status 409, as "Question before the save" of `gathering-changes` describes
 
 ### Requirement: Cancel gatherings
 An organizer SHALL be able to cancel a gathering that has not ended. A cancelled gathering SHALL stay visible to organizers as cancelled until an organizer deletes it. Adunata SHALL inform by mail every member who has a notified invitation at the gathering and every member to whom a mail of a project named the gathering, also an inactive one, once per member, and no member who is taken out there. A member who is neither notified nor named SHALL get no mail.
@@ -2047,3 +2051,25 @@ The database SHALL accept a gathering with an empty list of places. An upgrade S
 #### Scenario: Upgrade
 - **WHEN** an instance with a gathering at "Köln" and "Düsseldorf" is upgraded
 - **THEN** the gathering still has these two places in this order, and an organizer can remove both and save
+
+### Requirement: Cancel in the form of a stored gathering
+"Cancel", in German "Abbrechen", in the form that changes a stored gathering SHALL open the page of that gathering and store nothing. The target SHALL NOT depend on the history of the browser.
+
+#### Scenario: Cancel returns to the gathering
+- **WHEN** an organizer chooses "Edit gathering" on the page of the gathering with the id 1, changes the title and presses "Cancel"
+- **THEN** the address `/gatherings/1` opens and the gathering keeps its stored title
+
+#### Scenario: Cancel after opening the address of the form
+- **WHEN** an organizer opens the address `/gatherings/1/edit` directly and presses "Cancel"
+- **THEN** the address `/gatherings/1` opens
+
+### Requirement: Open years across tabs and without storage
+When an organizer opens or closes a year in one tab and the browser stores it, the same section of the gathering list in every other open tab of the same browser SHALL follow without a reload. When the browser refuses to store it, Adunata SHALL keep the choice until the page reloads or another tab stores a choice for that section, also while the organizer visits other pages.
+
+#### Scenario: Year closed in another tab
+- **WHEN** the gathering list by date is open in two tabs with 2025 open and an organizer closes 2025 in one of them
+- **THEN** 2025 is closed in the other tab too
+
+#### Scenario: Refused year lasts across pages
+- **WHEN** the browser refuses to write to the storage of the device and an organizer closes 2025 in the list by date, opens another page and returns to the gathering list
+- **THEN** 2025 is still closed

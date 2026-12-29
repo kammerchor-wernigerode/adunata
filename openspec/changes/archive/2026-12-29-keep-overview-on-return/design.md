@@ -5,7 +5,7 @@
 - `client/src/routes/_organizer/gatherings/$gatheringId/-components/Overview.tsx` holds the criteria (search, status, sections, beds, cars), the state of "More filters", "Sort by" and "Group by" in four `useState`. They end when the page unmounts. The component has no `key`, so they also survive a direct step from one gathering to another in the history.
 - The member list keeps its state in `client/src/roster/memberListStore.ts`, a store of Zustand in memory. `client/src/router.ts` resets it on `onResolved` once a page outside the members is shown.
 - The pages that lead away lie below `/gatherings/$gatheringId/`, except the line-up of a project. `AddMember.tsx` opens that one as `/projects/$projectId/line-up?gathering=<id>`, and the page returns to the gathering in this search parameter. No other link sets the parameter.
-- The [state of the client](../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) puts state that outlives a page into Zustand, keeps search terms out of address and local storage and ends personal data in memory with the session.
+- The [state of the client](../../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) puts state that outlives a page into Zustand, keeps search terms out of address and local storage and ends personal data in memory with the session.
 
 ## Goals / Non-Goals
 
@@ -58,7 +58,7 @@ The ways back need no change. They already open `/gatherings/$gatheringId`, and 
 
 ### Architecture documentation and records
 
-No section of arc42 changes. [Section 8](../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) already names the place for this state and its end, and [section 5](../../../docs/arc42/05-building-block-view.md#white-box-client) already describes `participation` as the place for code that several parts of the client share. No decision needs a record, because section 8 and ADR 0039 hold the subject and this change only applies them.
+No section of arc42 changes. [Section 8](../../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) already names the place for this state and its end, and [section 5](../../../../docs/arc42/05-building-block-view.md#white-box-client) already describes `participation` as the place for code that several parts of the client share. No decision needs a record, because section 8 and ADR 0039 hold the subject and this change only applies them.
 
 ## Risks / Trade-offs
 
