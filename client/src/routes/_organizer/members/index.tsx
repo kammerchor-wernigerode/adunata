@@ -25,6 +25,7 @@ import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
 
@@ -77,12 +78,10 @@ export const Route = createFileRoute('/_organizer/members/')({
   component: MemberListPage,
 })
 
-type Filter = 'all' | 'active' | 'inactive'
-
 const pageSize = 25
 const searchPause = 500
 
-function matches(member: Member, search: string, filter: Filter, sections: SectionFilter[]): boolean {
+function matches(member: Member, search: string, filter: StatusFilter, sections: SectionFilter[]): boolean {
   const needle = search.trim().toLocaleLowerCase()
   const text = `${member.firstName} ${member.lastName} ${member.mail}`.toLocaleLowerCase()
   const status = filter === 'all' || (filter === 'active') === member.active
@@ -98,18 +97,24 @@ function emptyMessage(translate: Translate, search: string, filtered: boolean): 
   return translate('members-empty')
 }
 
+function changeSearch(search: string) {
+  changeMemberList({ search, page: 1 })
+}
+
+function changeFilter(filter: StatusFilter) {
+  changeMemberList({ filter, page: 1 })
+}
+
 function MemberListPage() {
   const titleId = useId()
   const translate = useTranslate()
-  const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
+  const { search, filter, page: keptPage, sections: keptSections } = useMemberList()
   const count = useRef<HTMLParagraphElement>(null)
   const address = useMemberListAddress()
   const deleted = address.state.deleted
   const router = useRouter()
   const navigate = Route.useNavigate()
   const sectionsInAddress = sectionsInSearch(address.search).sections
-  const [page, setPage] = useState(1)
   const members = useListMembers()
   const organizers = useListOrganizers()
   const sections = useListSections()
@@ -131,15 +136,12 @@ function MemberListPage() {
   const sectionList = (failed ? undefined : dataOf(sections.data)) ?? []
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
-  const chosenKey = chosen.toSorted().join(',')
-  const [pagedSections, setPagedSections] = useState(chosenKey)
-  if (list && pagedSections !== chosenKey) {
-    setPagedSections(chosenKey)
-    setPage(1)
-  }
+  const loaded = list !== undefined && dataOf(sections.data) !== undefined
+  const chipsChanged = loaded && chosen.toSorted().join(',') !== keptSections.toSorted().join(',')
   const filtered = filter !== 'all' || chosen.length > 0
   const found = list?.filter((member) => matches(member, search, filter, chosen)) ?? []
   const pages = Math.max(1, Math.ceil(found.length / pageSize))
+  const page = chipsChanged ? 1 : Math.min(keptPage, pages)
   const first = (page - 1) * pageSize
   const shown = found.slice(first, first + pageSize)
   const range =
@@ -160,27 +162,18 @@ function MemberListPage() {
     return () => clearTimeout(timer)
   }, [range, search])
 
-  function changeSearch(value: string) {
-    setSearch(value)
-    setPage(1)
-  }
-
-  function changeFilter(value: Filter) {
-    setFilter(value)
-    setPage(1)
-  }
+  useEffect(() => {
+    if (chipsChanged) changeMemberList({ sections: chosen, page: 1 })
+  })
 
   function changeSections(next: SectionFilter[]) {
-    const chosenSearch = next.length > 0 ? { sections: next.join(',') } : {}
     chipNavigation.chosen = true
-    void navigate({ search: chosenSearch, replace: true, state: true, resetScroll: false })
-    setPage(1)
+    void navigate({ search: sectionsSearch(next), replace: true, state: true, resetScroll: false })
+    changeMemberList({ page: 1 })
   }
 
   function reset() {
-    setSearch('')
-    setFilter('all')
-    setPage(1)
+    changeMemberList({ search: '', filter: 'all', page: 1 })
     if (sectionsInAddress !== undefined) changeSections([])
   }
 
@@ -193,7 +186,7 @@ function MemberListPage() {
   }
 
   function turn(next: number) {
-    setPage(next)
+    changeMemberList({ page: next })
     window.scrollTo(0, 0)
     count.current?.focus()
   }
@@ -214,7 +207,7 @@ function MemberListPage() {
         <RadioGroup
           variant="chip"
           value={filter}
-          onValueChange={(value) => changeFilter(value as Filter)}
+          onValueChange={(value) => changeFilter(value as StatusFilter)}
           aria-label={translate('members-filter')}
         >
           {(['all', 'active', 'inactive'] as const).map((option) => (
