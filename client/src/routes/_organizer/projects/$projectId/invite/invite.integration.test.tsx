@@ -27,7 +27,6 @@ import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
 import { setupApiServer } from '@/testing/server'
-import { forgetSentInMemory } from '@/participation/invite/sentInvitations'
 
 const server = setupApiServer()
 afterEach(forgetSends)
@@ -607,7 +606,6 @@ describe('selection of members for a project', () => {
     release()
     await screen.findByText('2 members invited.')
     unmount()
-    forgetSentInMemory()
     const reloaded = renderApp(router.history).router
     await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
     reloaded.history.back()
@@ -629,7 +627,6 @@ describe('selection of members for a project', () => {
     release()
     await screen.findByText('2 members invited.')
     handlers({ asked: [ben, mia] })
-    forgetSentInMemory()
     const { router } = reloadInBrowser(rendered)
     await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
     router.history.go(-2)

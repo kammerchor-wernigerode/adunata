@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, type ParsedLocation, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef } from 'react'
 import {
   getListProjectGatheringsQueryOptions,
   inviteToProject,
@@ -28,7 +28,7 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
-import { recordSent, subscribeSent, wasSent } from '@/participation/invite/sentInvitations'
+import { recordSent, useSentInvitations } from '@/participation/invite/sentInvitations'
 
 type InviteSearch = { step?: 'check' }
 
@@ -66,7 +66,7 @@ function InvitePage() {
   const router = useRouter()
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
-  const flowWasSent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
+  const flowWasSent = useSentInvitations(({ flows }) => flow !== undefined && flows.includes(flow))
   const { pending, answered, failureWith, start, followTicks } = useInvitationSend(`projects/${id}`)
   const { isCurrentPage, leaving, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: followTicks, holdStep: answered })
   const sent = isCurrentPage && flowWasSent

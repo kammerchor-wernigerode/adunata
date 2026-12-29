@@ -1,5 +1,6 @@
 import type { StoreApi } from 'zustand'
 import type { PersistStorage } from 'zustand/middleware'
+import { useSentInvitations } from '@/participation/invite/sentInvitations'
 import { useStaffing } from '@/routes/_organizer/gatherings/$gatheringId/-components/staffingStorage'
 import { useOrder } from '@/routes/_organizer/gatherings/-components/orderStore'
 import { pastProjectYears, pastYears, withoutProjectYears } from '@/routes/_organizer/gatherings/-components/pastYearsStorage'
@@ -30,4 +31,5 @@ export function reloadStores() {
   reload(pastProjectYears)
   reload(useStaffing)
   reload(useLineUpGroups)
+  reload(useSentInvitations)
 }
