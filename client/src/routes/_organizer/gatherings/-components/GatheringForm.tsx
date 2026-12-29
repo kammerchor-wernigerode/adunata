@@ -296,7 +296,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   function askAboutMail(values: GatheringInput, mail: MembersToTell, originId: string, proceed: (answer: changeGatheringResponse) => Promise<unknown>) {
-    if (gathering && !wasLeft()) ask({ gatheringId: gathering.id, values, mail, originId, proceed })
+    if (!gathering || wasLeft()) return
+    const lockedAfterRefusal = (answer: changeGatheringResponse) =>
+      answer.status === 422 ? run(() => proceed(answer).then(() => true as const), originId) : proceed(answer)
+    ask({ gatheringId: gathering.id, values, mail, originId, proceed: lockedAfterRefusal })
   }
 
   async function refusingWithoutAnswer(act: () => Promise<unknown>) {

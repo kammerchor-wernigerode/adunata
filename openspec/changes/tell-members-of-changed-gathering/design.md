@@ -68,7 +68,7 @@ A version number per member with a history of schedules in Planning was consider
 
 ### 4. The waiting time lives in Participation, not in the outbox
 
-A second new table holds one row per gathering whose change mails wait, with the time they are due. A save with the decision to send sets the time to 5 minutes from now. A save with either decision moves the time of an existing row, and a save that leaves nobody to tell deletes it. A use case of Participation takes each due row, composes the mails from the state at that moment, queues them and deletes the row.
+A second new table holds one row per gathering whose change mails wait, with the time they are due. A save with the decision to send sets the time to 5 minutes from now and marks every row of decision 3 at the gathering, so each row knows whether a mail waits for its member. A save without a mail marks none, and only marked members get the mail. A save with either decision moves the time of an existing row, and a save that leaves nobody to tell deletes it. A use case of Participation takes each due row, composes the mails from the state at that moment, queues them and deletes the row.
 
 Holding the finished mail back in the outbox was the first idea and was rejected for four reasons.
 
@@ -150,6 +150,7 @@ The guide `docs/operating/personal-data.md` is no part of arc42. It gets a row f
 - [A mail counts as heard once it is queued. When it then fails for good, a later change mail names no earlier value for the change that the failed mail carried] → The overview shows the failed mail, and "Resend" sends the current state.
 - [The mail leaves up to one interval of the timer after the 5 minutes, and then waits for the next run of Delivery] → Both intervals are 2 seconds, which the dialog's "in 5 minutes" covers.
 - [A mail of a project that names the old day waits for its next attempt during an outage, and the change mail leaves before it] → The outbox sends by the next planned attempt. The mails share no reference, so nothing withdraws the older one. The member then finds the change mail with the later time of queueing.
+- [A change mail without a button waits during an outage, and a cancellation or a newer change mail leaves before it] → It carries no reference, so nothing withdraws it. The cancellation mails for a deleted gathering have the same limit. A reference of its own kind would solve it and is left out until an outage shows the need.
 - [An organizer leaves the page before the answer with status 409 arrives, and the change is not stored] → The step "Check the change" already behaves so. A notice on the next page would need a mechanism that no page has.
 - [After a lost answer to a decision for a mail, a second decision against it does not stop the mail] → A decision without a mail never stops a waiting one, as the dialog says.
 - [The server is down when the rows are due] → The rows stay, and the mails go out after the start, later than the dialog said.

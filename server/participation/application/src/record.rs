@@ -31,6 +31,13 @@ pub struct StoredProjectLink {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoredChange {
+    pub gathering: GatheringId,
+    pub heard: HeardSchedule,
+    pub mail_waits: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InvitationRecord {
     pub gathering: PlannedGathering,
     pub invitation: StoredInvitation,
@@ -57,7 +64,7 @@ pub struct ProjectRecord {
 pub struct ParticipationRecord {
     pub invitations: Vec<InvitationRecord>,
     pub projects: Vec<ProjectRecord>,
-    pub changes_to_hear: Vec<(PlannedGathering, HeardSchedule)>,
+    pub changes_to_hear: Vec<(PlannedGathering, StoredChange)>,
 }
 
 pub async fn record_of_member_in<C, Q, S>(
@@ -92,8 +99,10 @@ where
         changes_to_hear: gatherings
             .iter()
             .filter_map(|gathering| {
-                let place = heard.iter().position(|(id, _)| *id == gathering.id())?;
-                Some((gathering.clone(), heard.swap_remove(place).1))
+                let place = heard
+                    .iter()
+                    .position(|change| change.gathering == gathering.id())?;
+                Some((gathering.clone(), heard.swap_remove(place)))
             })
             .collect(),
         projects: projects
@@ -113,7 +122,7 @@ where
 fn gatherings_in(
     invitations: &[StoredInvitation],
     links: &[StoredProjectLink],
-    heard: &[(GatheringId, HeardSchedule)],
+    heard: &[StoredChange],
 ) -> Vec<GatheringId> {
     let invited = invitations.iter().map(|invitation| invitation.gathering);
     let behind_links = links.iter().flat_map(|link| {
@@ -121,7 +130,7 @@ fn gatherings_in(
         let named = link.named.iter().chain(&link.with_old_link).copied();
         declined.chain(named)
     });
-    let changed = heard.iter().map(|(gathering, _)| *gathering);
+    let changed = heard.iter().map(|change| change.gathering);
     without_repetition(invited.chain(behind_links).chain(changed).collect())
 }
 

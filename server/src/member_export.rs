@@ -232,6 +232,7 @@ mod integration {
                     "end": { "time": "13:00", "timeZone": "Europe/Lisbon" },
                     "places": ["Community hall"],
                 },
+                "mailWaits": true,
             }],
             "mails": [
                 sign_in_mail,
@@ -579,7 +580,7 @@ mod integration {
 
         use super::*;
 
-        const EXPORTED: [(&str, &str); 57] = [
+        const EXPORTED: [(&str, &str); 58] = [
             ("roster.members.id", "/member/id"),
             ("roster.members.first_name", "/member/firstName"),
             ("roster.members.last_name", "/member/lastName"),
@@ -744,6 +745,10 @@ mod integration {
             (
                 "participation.heard_schedules.places",
                 "/changesToHear/0/heard/places/0",
+            ),
+            (
+                "participation.heard_schedules.mail_waits",
+                "/changesToHear/0/mailWaits",
             ),
         ];
 

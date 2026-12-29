@@ -7,7 +7,7 @@ use participation_domain::{
 use time::OffsetDateTime;
 use use_case::Failure;
 
-use crate::{StoredInvitation, StoredProjectLink};
+use crate::{StoredChange, StoredInvitation, StoredProjectLink};
 
 pub trait InvitationRepository<C>: Sync {
     fn load_for_change(
@@ -196,7 +196,7 @@ pub trait RecordQueries<C>: Sync {
         &self,
         connection: &mut C,
         member: MemberId,
-    ) -> impl Future<Output = Result<Vec<(GatheringId, HeardSchedule)>, Failure>> + Send;
+    ) -> impl Future<Output = Result<Vec<StoredChange>, Failure>> + Send;
 }
 
 pub trait ChangeRepository<C>: Sync {
@@ -232,11 +232,17 @@ pub trait ChangeRepository<C>: Sync {
         gatherings: &[GatheringId],
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 
-    fn change_mails_wait(
+    fn members_with_waiting_mail(
         &self,
         connection: &mut C,
         gathering: GatheringId,
-    ) -> impl Future<Output = Result<bool, Failure>> + Send;
+    ) -> impl Future<Output = Result<Vec<MemberId>, Failure>> + Send;
+
+    fn let_every_mail_wait(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
 
     fn plan_change_mails(
         &self,

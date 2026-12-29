@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use participation_application::{
-    ChangeRepository, GatheringId, HeardSchedule, HeardTime, HeardTimes, MemberId,
+    ChangeRepository, GatheringId, HeardSchedule, HeardTime, HeardTimes, MemberId, StoredChange,
 };
 use sqlx::PgConnection;
 use time::{Date, OffsetDateTime, Time};
@@ -20,6 +20,7 @@ pub struct HeardRow {
     end_time: Option<Time>,
     end_zone: Option<String>,
     places: Vec<String>,
+    mail_waits: bool,
 }
 
 fn heard_time(time: Option<Time>, zone: Option<String>) -> Option<HeardTime> {
@@ -28,12 +29,18 @@ fn heard_time(time: Option<Time>, zone: Option<String>) -> Option<HeardTime> {
 }
 
 impl HeardRow {
-    pub fn gathering(&self) -> GatheringId {
-        GatheringId(self.gathering_id)
-    }
-
     fn member(&self) -> MemberId {
         MemberId(self.member_id)
+    }
+}
+
+impl From<HeardRow> for StoredChange {
+    fn from(row: HeardRow) -> Self {
+        Self {
+            gathering: GatheringId(row.gathering_id),
+            mail_waits: row.mail_waits,
+            heard: row.into(),
+        }
     }
 }
 
@@ -56,7 +63,7 @@ impl ChangeRepository<PgConnection> for Tables {
         connection: &mut PgConnection,
         gathering: GatheringId,
     ) -> Result<BTreeMap<MemberId, HeardSchedule>, Failure> {
-        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places FROM participation.heard_schedules WHERE gathering_id = $1")
+        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places, mail_waits FROM participation.heard_schedules WHERE gathering_id = $1")
             .bind(gathering.0)
             .fetch_all(connection)
             .await?;
@@ -136,18 +143,30 @@ impl ChangeRepository<PgConnection> for Tables {
         Ok(())
     }
 
-    async fn change_mails_wait(
+    async fn members_with_waiting_mail(
         &self,
         connection: &mut PgConnection,
         gathering: GatheringId,
-    ) -> Result<bool, Failure> {
-        let waits = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM participation.waiting_change_mails WHERE gathering_id = $1)",
+    ) -> Result<Vec<MemberId>, Failure> {
+        let found: Vec<i64> = sqlx::query_scalar("SELECT member_id FROM participation.heard_schedules JOIN participation.waiting_change_mails USING (gathering_id) WHERE gathering_id = $1 AND mail_waits")
+            .bind(gathering.0)
+            .fetch_all(connection)
+            .await?;
+        Ok(found.into_iter().map(MemberId).collect())
+    }
+
+    async fn let_every_mail_wait(
+        &self,
+        connection: &mut PgConnection,
+        gathering: GatheringId,
+    ) -> Result<(), Failure> {
+        sqlx::query(
+            "UPDATE participation.heard_schedules SET mail_waits = true WHERE gathering_id = $1",
         )
         .bind(gathering.0)
-        .fetch_one(connection)
+        .execute(connection)
         .await?;
-        Ok(waits)
+        Ok(())
     }
 
     async fn plan_change_mails(
@@ -183,10 +202,15 @@ impl ChangeRepository<PgConnection> for Tables {
         connection: &mut PgConnection,
         gathering: GatheringId,
     ) -> Result<(), Failure> {
-        sqlx::query("DELETE FROM participation.waiting_change_mails WHERE gathering_id = $1")
-            .bind(gathering.0)
-            .execute(connection)
-            .await?;
+        for statement in [
+            "DELETE FROM participation.waiting_change_mails WHERE gathering_id = $1",
+            "UPDATE participation.heard_schedules SET mail_waits = false WHERE gathering_id = $1 AND mail_waits",
+        ] {
+            sqlx::query(statement)
+                .bind(gathering.0)
+                .execute(&mut *connection)
+                .await?;
+        }
         Ok(())
     }
 

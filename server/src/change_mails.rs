@@ -704,6 +704,33 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_member_with_an_old_link_is_told_only_while_it_opens_the_project() {
+        let instance = instance().await;
+        let ben = member(&instance.pool, "Ben", "en").await;
+        let project = named_by_project_mail(&instance.pool, instance.weekend, ben).await;
+        for statement in [
+            "DELETE FROM participation.project_mail_gatherings WHERE project_id = $1",
+            "UPDATE participation.project_links SET secret_hash = 'link' WHERE project_id = $1",
+            "INSERT INTO participation.project_link_old_links (project_id, gathering_id, member_id, secret_hash, link_hash) SELECT project_id, (SELECT gathering_id FROM planning.gathering_projects), member_id, 'old', 'link' FROM participation.project_links WHERE project_id = $1",
+        ] {
+            sqlx::query(statement)
+                .bind(project)
+                .execute(&instance.pool)
+                .await
+                .unwrap();
+        }
+        let further = json!({ "projectIds": [project] });
+        let (status, body) = instance.save(27, further.clone()).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["count"], 1);
+        let path = format!("/api/projects/{project}/asked/{ben}");
+        let (status, _) = instance.send("DELETE", &path, &Value::Null).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, _) = instance.save(27, further).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
     async fn a_member_and_a_gathering_with_something_to_hear_can_be_deleted() {
         let instance = instance().await;
         let anna = instance.invited("Anna", true).await;

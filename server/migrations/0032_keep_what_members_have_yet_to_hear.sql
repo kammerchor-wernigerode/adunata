@@ -8,6 +8,7 @@ CREATE TABLE participation.heard_schedules (
     end_time TIME,
     end_zone TEXT,
     places TEXT[] NOT NULL,
+    mail_waits BOOLEAN NOT NULL DEFAULT false,
     PRIMARY KEY (gathering_id, member_id),
     CONSTRAINT heard_schedules_times_all_or_none CHECK (num_nonnulls(start_time, start_zone, end_time, end_zone) IN (0, 4))
 );

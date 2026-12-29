@@ -1,7 +1,7 @@
 use participation_application as application;
 use participation_application::{
     Answer, HeardSchedule, HeardTime, InvitationRecord, ParticipationRecord, PlannedGathering,
-    PlannedProject, ProjectLinkRecord, ProjectRecord, TakenOut,
+    PlannedProject, ProjectLinkRecord, ProjectRecord, StoredChange, TakenOut,
 };
 use serde::Serialize;
 use time::serde::rfc3339;
@@ -121,9 +121,12 @@ pub struct ExportedHeardSchedule {
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ExportedChangeToHear {
     gathering: ExportedGathering,
     heard: ExportedHeardSchedule,
+    /// Whether a mail about the change waits for the member.
+    mail_waits: bool,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -253,11 +256,12 @@ impl From<HeardSchedule> for ExportedHeardSchedule {
     }
 }
 
-impl From<(PlannedGathering, HeardSchedule)> for ExportedChangeToHear {
-    fn from((gathering, heard): (PlannedGathering, HeardSchedule)) -> Self {
+impl From<(PlannedGathering, StoredChange)> for ExportedChangeToHear {
+    fn from((gathering, change): (PlannedGathering, StoredChange)) -> Self {
         Self {
             gathering: gathering.into(),
-            heard: heard.into(),
+            heard: change.heard.into(),
+            mail_waits: change.mail_waits,
         }
     }
 }

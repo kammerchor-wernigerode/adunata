@@ -6,15 +6,15 @@ use crate::invitation_letter::paragraph;
 use crate::letters::{Content, Letters, first_name};
 use crate::{TextValue, Texts};
 
-pub struct Change<'a> {
-    pub planned: &'a PlannedGathering,
-    pub earlier: &'a PlannedGathering,
+pub struct Change {
+    pub planned: PlannedGathering,
+    pub earlier: PlannedGathering,
     pub changed: ChangedParts,
     pub answer: Option<KeptAnswer>,
     pub link: Option<String>,
 }
 
-impl Change<'_> {
+impl Change {
     fn sentence(&self) -> &'static str {
         match self.changed {
             ChangedParts::Date => "change-mail-date",
@@ -150,11 +150,11 @@ fn html_of(paragraphs: &[String], margin_below: &str) -> String {
 }
 
 impl<T: Texts> Letters<T> {
-    fn earlier_values(&self, language: &str, change: &Change<'_>) -> Vec<String> {
+    fn earlier_values(&self, language: &str, change: &Change) -> Vec<String> {
         let date = change
             .changed
             .hold_the_date()
-            .then(|| self.full_span(language, change.earlier));
+            .then(|| self.full_span(language, &change.earlier));
         let places = change.changed.hold_the_places().then(|| {
             let places = &change.earlier.places;
             if places.is_empty() {
@@ -170,9 +170,9 @@ impl<T: Texts> Letters<T> {
         date.into_iter().chain(places).map(line).collect()
     }
 
-    pub fn change(&self, member: &Member, change: &Change<'_>) -> Content {
+    pub fn change(&self, member: &Member, change: &Change) -> Content {
         let language = member.language.as_str();
-        let planned = change.planned;
+        let planned = &change.planned;
         let day = planned
             .last_day_to_answer
             .map(|day| self.texts.date_span(language, day, day))

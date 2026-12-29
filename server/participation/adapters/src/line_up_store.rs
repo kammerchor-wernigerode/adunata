@@ -468,7 +468,7 @@ impl LineUpQueries<PgConnection> for Tables {
         connection: &mut PgConnection,
         gathering: GatheringId,
     ) -> Result<Vec<MemberId>, Failure> {
-        let found: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT member_id FROM participation.project_link_old_links WHERE gathering_id = $1 ORDER BY member_id")
+        let found: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT old_links.member_id FROM participation.project_link_old_links AS old_links JOIN participation.project_links ON project_links.project_id = old_links.project_id AND project_links.member_id = old_links.member_id AND project_links.secret_hash = old_links.link_hash WHERE old_links.gathering_id = $1 AND (project_links.asked OR EXISTS (SELECT 1 FROM participation.line_ups WHERE line_ups.project_id = old_links.project_id AND line_ups.member_id = old_links.member_id)) ORDER BY old_links.member_id")
             .bind(gathering.0)
             .fetch_all(connection)
             .await?;

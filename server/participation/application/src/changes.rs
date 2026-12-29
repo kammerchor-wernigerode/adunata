@@ -28,12 +28,14 @@ struct Told {
     invitation: Option<InvitationId>,
     heard: HeardSchedule,
     changed: ChangedParts,
+    waits: bool,
 }
 
 struct Audience {
     recipients: Vec<(MemberId, Option<InvitationId>)>,
     who_heard: BTreeSet<MemberId>,
     heard: BTreeMap<MemberId, HeardSchedule>,
+    waiting: Vec<MemberId>,
 }
 
 impl Audience {
@@ -52,6 +54,9 @@ impl Audience {
             recipients: change_recipients(&standings, &named, &declined),
             who_heard: members_who_heard(&standings, &named),
             heard: store.heard_schedules_at(connection, gathering).await?,
+            waiting: store
+                .members_with_waiting_mail(connection, gathering)
+                .await?,
         })
     }
 
@@ -59,9 +64,9 @@ impl Audience {
         self.recipients.iter().map(|(member, _)| *member)
     }
 
-    fn members_behind(&self) -> Vec<MemberId> {
-        let behind = |member: &MemberId| self.heard.contains_key(member);
-        self.members().filter(behind).collect()
+    fn members_with_waiting_mail(&self) -> Vec<MemberId> {
+        let waits = |member: &MemberId| self.waiting.contains(member);
+        self.members().filter(waits).collect()
     }
 
     fn into_told(self, planned: &PlannedGathering) -> Vec<Told> {
@@ -69,6 +74,7 @@ impl Audience {
         let Self {
             recipients,
             mut heard,
+            waiting,
             ..
         } = self;
         recipients
@@ -81,6 +87,7 @@ impl Audience {
                     invitation,
                     heard,
                     changed,
+                    waits: waiting.contains(&member),
                 })
             })
             .collect()
@@ -107,10 +114,9 @@ pub async fn change_mail_about_in<C: Send, S: Store<C>, P: Suppliers<C>>(
         let heard = audience.heard.get(member);
         heard.is_none_or(|known| *known != current)
     };
-    let waits = store.change_mails_wait(connection, gathering).await?;
     Ok(ChangeMailToSend {
         count: audience.members().filter(to_tell).count(),
-        replaces: waits && !audience.members_behind().is_empty(),
+        replaces: !audience.members_with_waiting_mail().is_empty(),
     })
 }
 
@@ -126,8 +132,6 @@ pub async fn schedule_of_gathering_changed_in<C: Send, S: Store<C>, P: Suppliers
     let planned = announced(suppliers, connection, gathering, clock.today()).await?;
     let current = planned.schedule();
     let audience = Audience::at(store, connection, gathering).await?;
-    let waits = store.change_mails_wait(connection, gathering).await?
-        && !audience.members_behind().is_empty();
     if *before != current {
         let missed_now: Vec<MemberId> = audience
             .who_heard
@@ -150,14 +154,19 @@ pub async fn schedule_of_gathering_changed_in<C: Send, S: Store<C>, P: Suppliers
         .collect();
     told_current_state(store, connection, up_to_date).await?;
     let audience = Audience::at(store, connection, gathering).await?;
-    let tells_somebody =
-        planned.gathering.takes_members() && !audience.into_told(&planned).is_empty();
-    if tells_somebody && (notify_members || waits) {
-        let due_at = clock.now() + WAITING_TIME;
-        store.plan_change_mails(connection, gathering, due_at).await
-    } else {
-        store.drop_change_mails(connection, gathering).await
+    let told = audience.into_told(&planned);
+    let sends = told.iter().any(|told| notify_members || told.waits);
+    if !sends || !planned.gathering.takes_members() {
+        return store.drop_change_mails(connection, gathering).await;
     }
+    let due_at = clock.now() + WAITING_TIME;
+    store
+        .plan_change_mails(connection, gathering, due_at)
+        .await?;
+    if notify_members {
+        store.let_every_mail_wait(connection, gathering).await?;
+    }
+    Ok(())
 }
 
 pub async fn members_with_waiting_change_mail<C: Send, S: Store<C>>(
@@ -165,11 +174,8 @@ pub async fn members_with_waiting_change_mail<C: Send, S: Store<C>>(
     connection: &mut C,
     gathering: GatheringId,
 ) -> Result<Vec<MemberId>, Failure> {
-    if !store.change_mails_wait(connection, gathering).await? {
-        return Ok(Vec::new());
-    }
     let audience = Audience::at(store, connection, gathering).await?;
-    Ok(audience.members_behind())
+    Ok(audience.members_with_waiting_mail())
 }
 
 pub async fn send_due_change_mails<T, S, P, I>(
@@ -269,7 +275,8 @@ async fn send_to_held<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             .load_for_change_at(connection, &[gathering], &expected)
             .await?;
         let audience = Audience::at(store, connection, gathering).await?;
-        let told = audience.into_told(&planned);
+        let mut told = audience.into_told(&planned);
+        told.retain(|told| told.waits);
         if told.iter().any(|told| !expected.contains(&told.member)) {
             return Ok(Sent::RecipientArrived);
         }
@@ -280,9 +287,9 @@ async fn send_to_held<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     Ok(Sent::Yes)
 }
 
-struct ChangeMails<'a> {
+struct ChangeMails {
     with_new_link: Vec<Invitation>,
-    letters: Vec<(&'a Member, Mail)>,
+    letters: Vec<(Member, Mail)>,
     replaced: Vec<(MemberId, MailSubject)>,
 }
 
@@ -294,14 +301,14 @@ fn takes_link(planned: &PlannedGathering, member: &Member, invitation: &Invitati
         && invitation.link().is_some()
 }
 
-fn mails_about<'a, C: Send, P: Suppliers<C>, I: Instance>(
+fn mails_about<C: Send, P: Suppliers<C>, I: Instance>(
     suppliers: &P,
     instance: &I,
     planned: &PlannedGathering,
     invitations: &[Invitation],
-    members: &'a [Member],
+    members: &[Member],
     told: Vec<Told>,
-) -> Result<ChangeMails<'a>, Failure> {
+) -> Result<ChangeMails, Failure> {
     let standings: Vec<Standing> = invitations.iter().map(Invitation::standing).collect();
     let mut mails = ChangeMails {
         with_new_link: Vec::new(),
@@ -342,7 +349,7 @@ fn mails_about<'a, C: Send, P: Suppliers<C>, I: Instance>(
             answer,
             secret,
         };
-        mails.letters.push((member, mail));
+        mails.letters.push((member.clone(), mail));
         let about = told.invitation.map(MailSubject::Invitation);
         mails.replaced.extend(about.map(|about| (member.id, about)));
     }
@@ -354,7 +361,7 @@ async fn queue<C: Send, S: Store<C>, P: Suppliers<C>>(
     suppliers: &P,
     connection: &mut C,
     gathering: GatheringId,
-    mails: ChangeMails<'_>,
+    mails: ChangeMails,
 ) -> Result<(), Failure> {
     if !mails.with_new_link.is_empty() {
         store
@@ -369,7 +376,7 @@ async fn queue<C: Send, S: Store<C>, P: Suppliers<C>>(
         .collect();
     told_current_state(store, connection, told).await?;
     for (member, mail) in mails.letters {
-        suppliers.queue(connection, member, mail).await?;
+        suppliers.queue(connection, &member, mail).await?;
     }
     Ok(())
 }
@@ -505,6 +512,22 @@ mod tests {
         assert_eq!(question(&ports), (0, false));
         changed(&ports, &a_week_earlier(&ended), true);
         assert_eq!(ports.change_mails_due_at(1), None);
+    }
+
+    #[test]
+    fn a_change_without_a_mail_reaches_only_the_members_whose_mail_already_waits() {
+        let now = gathering(1, &[]);
+        let ports = Ports::with_members(&[1, 2])
+            .with_gathering(now.clone())
+            .with_notified(1, 1)
+            .with_heard(1, &a_week_earlier(&now))
+            .with_change_mails_due_at(1, NOW)
+            .with_notified(1, 2);
+        changed(&ports, &elsewhere(&now), false);
+        assert!(ports.heard(1, 2).is_some());
+        let ports = ports.with_time_of_change_mails(1, NOW);
+        assert!(queued(&ports, "about 101 in Date open with secret-1 for 1"));
+        assert!(ports.heard(1, 2).is_some());
     }
 
     #[test]

@@ -899,7 +899,8 @@ export const ExportMemberResponse = zod.object({
   "timeZone": zod.string()
 }),zod.null()]).optional(),
   "places": zod.array(zod.string())
-}).describe('The days, times and places of a gathering that the member heard last.')
+}).describe('The days, times and places of a gathering that the member heard last.'),
+  "mailWaits": zod.boolean().describe('Whether a mail about the change waits for the member.')
 })).describe('The gatherings whose changed days, times or places no mail told the member yet, by their first day.')
 }).and(zod.object({
   "member": zod.object({

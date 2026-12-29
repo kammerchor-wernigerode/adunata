@@ -85,8 +85,8 @@ impl<T: Texts> Letters<T> {
                 secret,
             } => {
                 let change = Change {
-                    planned: gathering,
-                    earlier,
+                    planned: gathering.clone(),
+                    earlier: earlier.as_ref().clone(),
                     changed: *changed,
                     answer: *answer,
                     link: secret

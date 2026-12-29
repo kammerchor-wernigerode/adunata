@@ -55,8 +55,8 @@ pub use projects::{
     line_up_of_project, member_of_project, remind_line_up, revoke_project_link, stop_asking,
 };
 pub use record::{
-    InvitationRecord, ParticipationRecord, ProjectLinkRecord, ProjectRecord, StoredInvitation,
-    StoredProjectLink, record_of_member_in,
+    InvitationRecord, ParticipationRecord, ProjectLinkRecord, ProjectRecord, StoredChange,
+    StoredInvitation, StoredProjectLink, record_of_member_in,
 };
 pub use retention::{RetentionPeriods, delete_expired};
 pub use store::{

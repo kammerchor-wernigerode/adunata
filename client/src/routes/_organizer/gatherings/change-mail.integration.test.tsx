@@ -235,6 +235,34 @@ describe('dialog about the change mail', () => {
     await waitFor(() => expect(loads).toBe(2))
   })
 
+  it('locks the form while it follows up on a refusal and asks again', async () => {
+    signedIn()
+    const { held, release } = heldBack()
+    let refused = false
+    server.use(
+      http.post('*/api/gatherings/:id/join-check', async () => {
+        await held
+        return HttpResponse.json({ invitedCount: 3, projects: [], leaving: [], confirmation: 'second' })
+      }),
+      http.put('*/api/gatherings/:id', async ({ request }) => {
+        const { notifyMembers } = (await request.json()) as GatheringInput
+        if (notifyMembers === undefined) return HttpResponse.json(three, { status: 409 })
+        if (refused) return saved()
+        refused = true
+        return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'changed' }] }, { status: 422 })
+      }),
+    )
+    await saveWithNewPlace()
+    await userEvent.click(button('Save and send mail'))
+    await dialogIsGone()
+    await waitFor(() => expect(button('Save').getAttribute('aria-disabled')).toBe('true'))
+    release()
+    expect(await screen.findByRole('dialog', { name: 'Send a mail about the change?' })).toBeTruthy()
+    await waitFor(() => expect(button('Save and send mail').getAttribute('aria-disabled')).toBeNull())
+    await userEvent.click(button('Save and send mail'))
+    await screen.findByRole('heading', { level: 1, name: 'Adventssingen' })
+  })
+
   it('closes and leads to the refused field', async () => {
     signedIn()
     asking(three, () => HttpResponse.json({ errors: [{ field: 'title', code: 'tooLong' }] }, { status: 422 }))

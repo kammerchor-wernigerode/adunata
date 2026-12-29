@@ -1,5 +1,5 @@
 use participation_application::{
-    Decline, GatheringId, HeardSchedule, InvitationId, MemberId, ProjectId, RecordQueries,
+    Decline, GatheringId, InvitationId, MemberId, ProjectId, RecordQueries, StoredChange,
     StoredInvitation, StoredProjectLink, TakenOut,
 };
 use sqlx::PgConnection;
@@ -108,14 +108,11 @@ impl RecordQueries<PgConnection> for Tables {
         &self,
         connection: &mut PgConnection,
         member: MemberId,
-    ) -> Result<Vec<(GatheringId, HeardSchedule)>, Failure> {
-        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places FROM participation.heard_schedules WHERE member_id = $1")
+    ) -> Result<Vec<StoredChange>, Failure> {
+        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places, mail_waits FROM participation.heard_schedules WHERE member_id = $1")
             .bind(member.0)
             .fetch_all(connection)
             .await?;
-        Ok(rows
-            .into_iter()
-            .map(|row| (row.gathering(), row.into()))
-            .collect())
+        Ok(rows.into_iter().map(StoredChange::from).collect())
     }
 }

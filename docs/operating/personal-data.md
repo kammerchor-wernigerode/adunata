@@ -18,7 +18,7 @@ Adunata stores all of this data in its PostgreSQL database, unless this section 
 |Part in a project|Whether the member is in the line-up or is asked to join, the hash of the link to the project and its time of creation|
 |Stored decline of an asked member|The gathering, a comment and the time of the last change|
 |Records behind a link to a project|The gatherings that mails of the project named to the member and the hashes of old links to gatherings that joined the project|
-|Change of a gathering that a member has yet to hear|The member, the gathering and the days, times and places of the gathering that the last mail told the member|
+|Change of a gathering that a member has yet to hear|The member, the gathering and the days, times and places of the gathering that the last mail told the member and whether a mail about the change waits|
 |Waiting mail|Name and address of the recipient, subject, content and the calendar file. The content holds the personal link or the sign-in link.|
 |Delivery record of a mail that was sent or failed for good|The member, the invitation or the project if the mail belongs to one, the number of attempts and the times of queueing, of the last planned attempt and of delivery or failure. The record of a sign-in mail also holds the time at which its link expires.|
 
@@ -62,7 +62,7 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |-|-|
 |Comments of responses and of stored declines|The days in `retention.comment-days` after the last day of the gathering|
 |Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|The days in `retention.response-days` after the last day of the gathering|
-|Change of a gathering that a member has yet to hear|Until a mail tells the member the current state or the gathering is cancelled, and at most as long as the invitations|
+|Change of a gathering that a member has yet to hear|Until a mail tells the member the current state, the gathering gets the state back that the member heard or somebody cancels the gathering, and at most as long as the invitations|
 |Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
 |Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, until the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) have passed since it queued the mail. A sign-in mail fails for good earlier, when its link expires, unless an earlier release queued it [without an expiry](configuration.md#failed-deliveries). Adunata deletes a waiting sign-in mail as soon as the organizer loses the role, becomes inactive or gets a new mail address. A sign-in mail that an earlier release queued without the reference `sign-in/<id>` stays and can still arrive with a link that no longer works. If older mail is due first or Adunata does not run at the end of the wait, all of it stays until Adunata reaches the mail.|
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
@@ -82,7 +82,7 @@ With `comment-days` set to `never`, a comment stays as long as its response or s
 
 - Invitations and responses and the mails that belong to an invitation go with the gathering or the member. Deleting a project keeps them.
 - Stored declines, the gatherings that mails of a project named and hashes of old links go with the gathering, the project or the member.
-- A change that a member has yet to hear goes with the gathering or the member, or once a mail told it or the gathering is cancelled.
+- A change that a member has yet to hear goes with the gathering or the member, or earlier, once a mail told it, the gathering has the state back that the member heard or the gathering is cancelled.
 - The line-up, the asked members, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
 
 Comments still go after `comment-days` then.

@@ -2475,7 +2475,8 @@
         "type": "object",
         "required": [
           "gathering",
-          "heard"
+          "heard",
+          "mailWaits"
         ],
         "properties": {
           "gathering": {
@@ -2483,6 +2484,10 @@
           },
           "heard": {
             "$ref": "#/components/schemas/ExportedHeardSchedule"
+          },
+          "mailWaits": {
+            "type": "boolean",
+            "description": "Whether a mail about the change waits for the member."
           }
         }
       },

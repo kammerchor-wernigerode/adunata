@@ -211,7 +211,7 @@ Adunata SHALL send the change mails of a gathering 5 minutes after the newest sa
 - **THEN** Anna gets no change mail
 
 ### Requirement: Further change within the waiting time
-A further save that counts as a change of the schedule SHALL start the 5 minutes again while change mails of the gathering wait, whatever its decision. A save that leaves no member to tell SHALL end the wait. One mail per member SHALL then go out, and it SHALL show the newest state. A save with `notifyMembers` false SHALL not stop the waiting mails.
+A further save that counts as a change of the schedule SHALL start the 5 minutes again while change mails of the gathering wait, whatever its decision. A save that leaves no member to tell SHALL end the wait. One mail per member SHALL then go out, and it SHALL show the newest state. A save with `notifyMembers` false SHALL not stop the waiting mails and SHALL add no member to them.
 
 #### Scenario: Mistyped day
 - **WHEN** an organizer moves a gathering from 12 March to 19 March with a mail and two minutes later to 20 March with a mail
@@ -220,6 +220,10 @@ A further save that counts as a change of the schedule SHALL start the 5 minutes
 #### Scenario: Further save without a new mail
 - **WHEN** an organizer moves a gathering to 19 March with a mail and two minutes later to 20 March with `notifyMembers` false
 - **THEN** each member still gets one change mail, and it names 20 March
+
+#### Scenario: Reminder to one member, then a save without a new mail
+- **WHEN** an organizer moves a gathering of Anna and Ben with a mail, a reminder tells Ben the new day, and the organizer then changes the place with `notifyMembers` false
+- **THEN** Anna gets one change mail with the new day and the new place, and Ben gets none
 
 ### Requirement: No mail for a restored state
 When the gathering has the state again that a member heard last at the moment the change mails are composed, that member SHALL get no change mail.

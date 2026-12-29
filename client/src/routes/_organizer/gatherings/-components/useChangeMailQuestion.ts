@@ -17,6 +17,7 @@ type Question = {
 export function useChangeMailQuestion() {
   const [question, setQuestion] = useState<Question>()
   const [open, setOpen] = useState(false)
+  const latest = useRef<Question>(undefined)
   const closed = useRef(Promise.resolve())
   const announceClosed = useRef(() => {})
 
@@ -24,8 +25,13 @@ export function useChangeMailQuestion() {
     closed.current = new Promise((resolve) => {
       announceClosed.current = resolve
     })
-    setQuestion(asked)
+    show(asked)
     setOpen(true)
+  }
+
+  function show(shown: Question) {
+    latest.current = shown
+    setQuestion(shown)
   }
 
   async function decide(asked: Question, notifyMembers: boolean): Promise<Outcome> {
@@ -33,7 +39,7 @@ export function useChangeMailQuestion() {
     const result = await changeGathering(gatheringId, { ...values, notifyMembers, replacesWaitingMail: mail.replaces })
     await shownLongEnough()
     if (result.status === 409) {
-      setQuestion({ ...asked, mail: result.data })
+      show({ ...asked, mail: result.data })
       return { id: 'gathering-change-mail-left' }
     }
     if (result.status !== 200 && result.status !== 401 && result.status !== 422) return messageOfAnswer(result, gatheringTexts)
@@ -42,7 +48,7 @@ export function useChangeMailQuestion() {
       await closed.current
     }
     await proceed(result)
-    setOpen(false)
+    if (latest.current === asked) setOpen(false)
     return true
   }
 

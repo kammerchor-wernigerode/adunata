@@ -21,7 +21,7 @@ use crate::{
     JoinObstacle, JoinRefusal, LineUpQueries, LineUpRepository, Mail, MailSubject, Mails, Member,
     MemberOrder, Members, Messages, NamedProject, NewestMail, OrganizerProof, PlannedGathering,
     PlannedProject, PlannedTimes, ProjectMailKind, RecordQueries, Revision, Schedule, Secret,
-    Secrets, Section, SectionId, StoredInvitation, StoredProjectLink,
+    Secrets, Section, SectionId, StoredChange, StoredInvitation, StoredProjectLink,
 };
 
 pub const TODAY: Date = date!(2027 - 03 - 14);
@@ -34,6 +34,7 @@ struct Stored {
     line_ups: BTreeMap<ProjectId, LineUp>,
     heard: BTreeMap<(GatheringId, MemberId), HeardSchedule>,
     due: BTreeMap<GatheringId, OffsetDateTime>,
+    waiting: Vec<(GatheringId, MemberId)>,
     secrets: u32,
     calls: Vec<String>,
 }
@@ -340,6 +341,15 @@ impl Ports {
     }
 
     pub fn with_change_mails_due_at(self, gathering: i64, due_at: OffsetDateTime) -> Self {
+        self.write(|stored| {
+            let heard = stored.heard.keys();
+            let waiting = heard.filter(|place| place.0 == GatheringId(gathering));
+            stored.waiting.extend(waiting.copied());
+        });
+        self.with_time_of_change_mails(gathering, due_at)
+    }
+
+    pub fn with_time_of_change_mails(self, gathering: i64, due_at: OffsetDateTime) -> Self {
         self.write(|stored| stored.due.insert(GatheringId(gathering), due_at));
         self
     }
@@ -727,12 +737,16 @@ impl RecordQueries<Connection> for Ports {
         &self,
         _: &mut Connection,
         member: MemberId,
-    ) -> Result<Vec<(GatheringId, HeardSchedule)>, Failure> {
+    ) -> Result<Vec<StoredChange>, Failure> {
         Ok(self.write(|stored| {
             let heard = stored.heard.iter();
             heard
                 .filter(|((_, known), _)| *known == member)
-                .map(|((gathering, _), heard)| (*gathering, heard.clone()))
+                .map(|(place, heard)| StoredChange {
+                    gathering: place.0,
+                    heard: heard.clone(),
+                    mail_waits: stored.waiting.contains(place),
+                })
                 .collect()
         }))
     }
@@ -774,7 +788,10 @@ impl ChangeRepository<Connection> for Ports {
         _: &mut Connection,
         told: &[(GatheringId, MemberId)],
     ) -> Result<(), Failure> {
-        self.write(|stored| stored.heard.retain(|place, _| !told.contains(place)));
+        self.write(|stored| {
+            stored.heard.retain(|place, _| !told.contains(place));
+            stored.waiting.retain(|place| !told.contains(place));
+        });
         Ok(())
     }
 
@@ -794,12 +811,32 @@ impl ChangeRepository<Connection> for Ports {
         connection.write(format!("delete changes of {}", gatherings_text(gatherings)))
     }
 
-    async fn change_mails_wait(
+    async fn members_with_waiting_mail(
         &self,
         _: &mut Connection,
         gathering: GatheringId,
-    ) -> Result<bool, Failure> {
-        Ok(self.write(|stored| stored.due.contains_key(&gathering)))
+    ) -> Result<Vec<MemberId>, Failure> {
+        Ok(self.write(|stored| {
+            let waits = |place: &&(GatheringId, MemberId)| {
+                place.0 == gathering
+                    && stored.due.contains_key(&gathering)
+                    && stored.heard.contains_key(*place)
+            };
+            let waiting = stored.waiting.iter().filter(waits);
+            waiting.map(|(_, member)| *member).collect()
+        }))
+    }
+
+    async fn let_every_mail_wait(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+    ) -> Result<(), Failure> {
+        self.write(|stored| {
+            let heard = stored.heard.keys().filter(|place| place.0 == gathering);
+            stored.waiting.extend(heard.copied());
+        });
+        Ok(())
     }
 
     async fn plan_change_mails(
@@ -831,7 +868,10 @@ impl ChangeRepository<Connection> for Ports {
         _: &mut Connection,
         gathering: GatheringId,
     ) -> Result<(), Failure> {
-        self.write(|stored| stored.due.remove(&gathering));
+        self.write(|stored| {
+            stored.due.remove(&gathering);
+            stored.waiting.retain(|place| place.0 != gathering);
+        });
         Ok(())
     }
 
@@ -940,9 +980,18 @@ impl LineUpQueries<Connection> for Ports {
         gathering: GatheringId,
     ) -> Result<Vec<MemberId>, Failure> {
         Ok(self.write(|stored| {
-            let links = stored.line_ups.values().flat_map(LineUp::links);
-            links
-                .filter(|(_, link)| link.old_links.iter().any(|old| old.gathering == gathering))
+            let line_ups = stored.line_ups.values();
+            line_ups
+                .flat_map(|line_up| {
+                    let links = line_up.links().iter();
+                    links.filter(move |(_, link)| {
+                        let mut old_links = link.old_links.iter();
+                        old_links.any(|old| {
+                            old.gathering == gathering
+                                && line_up.opened_by(&old.secret, false).is_some()
+                        })
+                    })
+                })
                 .map(|(member, _)| *member)
                 .collect()
         }))
