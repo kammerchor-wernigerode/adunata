@@ -70,11 +70,11 @@ One function starts all requests of a page at once, waits for the critical ones,
 
 The router counts a finished preload as a loaded match, whatever `defaultPreloadGcTime` says, and would show the page while its loader still runs behind it. A form would then take outdated values, and saving it would overwrite newer ones. All loaders therefore block. The member list also loads again when only its filter changes. Its loader starts that reload and returns, so the filter does not wait.
 
-The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock.
+The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock. When the client already knows a session, the check holds a navigation only until 1 second after the press. The page then goes on, so its skeleton can appear, and a later answer with status 401 leads to the sign-in page as for any request. A preload, a visit without a known session and a navigation to the same path, which starts no clock, wait for the answer.
 
 ### Failure of a preload
 
-A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that a press has joined. Turning the preload off for such links was rejected, because each new link would need that decision.
+A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that a press has joined. A value that was saved while the request ran stays too, so the client puts back the newest data and not those from before the request. Turning the preload off for such links was rejected, because each new link would need that decision.
 
 ### Session and interface texts
 
@@ -99,7 +99,11 @@ Before the gathering is there, nobody knows whether it is in a project. The load
 
 The cost is one or two requests that the page does not use. Guessing from the cached gathering list was rejected, because a wrong guess lets a skeleton appear before 1 second. Failures of data that the gathering does not need stay without effect. If the time zone is still missing when the head appears, the line of the times keeps its height empty. A failed load of the settings keeps today's fallback.
 
-Two other pages also have data that decide only about one section, namely the line-up on the page of an invitation and the gatherings on the page of a member in a project. When these fail, the section stays away and the page keeps its content and its input.
+Two other pages also have data that decide only about one section, namely the line-up on the page of an invitation and the gatherings on the page of a member in a project. When these fail, the page keeps its content and its input, and the section shows its heading with the failure and "Try again", which loads only these data. While they load for the first time, nothing stands there, because the section may not belong to the member and a skeleton would then announce something that never comes.
+
+### Alerts outside of an area
+
+Lists and sections that are no area yet show their own alert when their data fail. A new load of a query without data resets it to loading, which would take the alert and its button away until the answer. The hook `useFailedToLoad` therefore counts such a query as failed when it has failed since the press that opened the page. The alert stays while "Try again" runs and also when a preload loads the same data. A failure from before that press does not count. The page to invite members to a project keeps its own alert in the same way, because its loader ignores a failure of the gatherings and redirects only after an answer.
 
 A cancelled or ended gathering offers nothing in the section of the invitations today, so its section needs no data and shows no skeleton.
 
@@ -139,7 +143,7 @@ The focus on the main area reuses the function behind the skip link, which also 
 
 ### Retry on the error page
 
-`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that. The failed match is invalid already, so it counts as valid again before the load. The loader may then still wait for secondary data for longer than `defaultPendingMs`, so no skeleton may show during this load. It is allowed again as soon as the person opens another page.
+`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that. A failed retry gives a query a new error, while the notice keeps the old one. The notice therefore remembers the queries that caused it, so that each further press loads them again. The failed match is invalid already, so it counts as valid again before the load. The loader may then still wait for secondary data for longer than `defaultPendingMs`, so no skeleton may show during this load. It is allowed again as soon as the person opens another page.
 
 ### Remembered shape
 

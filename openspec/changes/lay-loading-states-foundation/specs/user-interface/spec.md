@@ -18,7 +18,7 @@ A press that opens a page SHALL start one clock and the requests of the page, al
 - **THEN** the skeleton of the responses stays without a gap, and the clock does not start again
 
 ### Requirement: Page after 1 second
-From 1 second after the press the page SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area.
+From 1 second after the press the page SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area. A check of a session that the client already knows SHALL not hold the page back for longer than this second.
 
 #### Scenario: Area is missing
 - **WHEN** an organizer opens a gathering, the gathering has its answer and the responses have none after 1 second
@@ -27,6 +27,10 @@ From 1 second after the press the page SHALL appear with what is there, and each
 #### Scenario: Critical data are missing
 - **WHEN** an organizer opens a gathering and the gathering has no answer after 1 second
 - **THEN** the frame stays and the main area shows the skeleton of the page
+
+#### Scenario: Check of the session is slow
+- **WHEN** a signed-in organizer opens a gathering, the client checks the session again and that check has no answer after 1 second
+- **THEN** the main area shows the skeleton of the page
 
 ### Requirement: Failure of critical data
 When critical data fail, the page SHALL show the notice of "Page that does not load" without waiting for the other data. A skeleton that already stands SHALL first stay for its shortest time. While "Try again", in German "Erneut versuchen", runs on that notice, the notice SHALL stay and no skeleton SHALL come back.
@@ -40,6 +44,10 @@ When critical data fail, the page SHALL show the notice of "Page that does not l
 - **THEN** the notice still stands and no skeleton shows
 - **AND** once the gathering answers, the page of the gathering shows
 
+#### Scenario: Second retry of the page
+- **WHEN** "Try again" on that notice failed and the organizer presses it again
+- **THEN** the failed requests go out again and the notice stays until they have their answers
+
 ### Requirement: Shortest time of a skeleton
 A skeleton that has appeared SHALL stay for at least 500 milliseconds. The content or the failure SHALL then replace it without a transition.
 
@@ -48,7 +56,7 @@ A skeleton that has appeared SHALL stay for at least 500 milliseconds. The conte
 - **THEN** the skeleton stays until 500 milliseconds after it appeared and the responses then replace it
 
 ### Requirement: Data of a link before the press
-The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. A failure of such a request before the press SHALL show nothing, and the open page SHALL keep its content and its input. When the page behind the link holds a form, the form SHALL open with the values that the press loaded.
+The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. A failure of such a request before the press SHALL show nothing, and the open page SHALL keep its content, its input and its alerts. A value that was saved while such a request ran SHALL stay. When the page behind the link holds a form, the form SHALL open with the values that the press loaded.
 
 #### Scenario: Pointer rests on a link
 - **WHEN** an organizer rests the pointer on a gathering in the gathering list without a press
@@ -66,6 +74,10 @@ The client SHALL request the data of the page behind a link of the client when t
 - **WHEN** an organizer has changed a field of a settings form, rests the pointer on "Cancel" without a press and the request for the settings fails
 - **THEN** the form stays with the changed field and no failure shows
 
+#### Scenario: Request before the press for data that failed
+- **WHEN** a list of the open page shows its alert and the organizer rests the pointer on a link whose page needs the same data
+- **THEN** the alert with "Try again" stays while the request runs
+
 ### Requirement: No silent retry
 A request that loads data SHALL fail at its first failure and SHALL not repeat on its own before the failure shows. While the browser reports that the device is offline, such a request SHALL still go out and fail at once. The request for the interface texts is the exception. It SHALL repeat up to three times and SHALL wait for the connection, because the client can show no page without them.
 
@@ -78,7 +90,7 @@ A request that loads data SHALL fail at its first failure and SHALL not repeat o
 - **THEN** the notice of "Page that does not load" shows and no skeleton waits for the connection
 
 ### Requirement: Content stays after a failed reload
-When data that already show load again and that load ends without an answer or with a status other than 200, 401 and 404, a page or an area that uses them SHALL keep its content. A list that already shows an alert in its place after such a failure SHALL keep doing so.
+When data that already show load again and that load ends without an answer or with a status other than 200, 401 and 404, a page or an area that uses them SHALL keep its content. A list that already shows an alert in its place after such a failure SHALL keep doing so. That alert SHALL stay while "Try again" runs.
 
 #### Scenario: Responses fail to load again
 - **WHEN** the page of a gathering shows its responses, they load again and the server answers with status 500
@@ -87,6 +99,10 @@ When data that already show load again and that load ends without an answer or w
 #### Scenario: List with an alert
 - **WHEN** the list of members shows, it loads again and the server answers with status 500
 - **THEN** the alert "Adunata did not answer. Try again in a moment." stands in place of the list
+
+#### Scenario: Retry of a list
+- **WHEN** the organizer presses "Try again" in that alert and the request has no answer yet
+- **THEN** the alert stays and its button is disabled
 
 ### Requirement: Shape of a skeleton
 A skeleton SHALL have the shape of the content it stands for: the same cards, and each bar with the line height of the text it stands for. On a visit after the first on a device, the cards that lie in the window SHALL not move when the data arrive.
@@ -132,11 +148,15 @@ The device SHALL remember from the last load what a skeleton cannot know: the nu
 - **THEN** the record in the local storage holds two numbers and one yes or no value and nothing else
 
 ### Requirement: States of an area
-An area is a part of a page that has a heading and may fail on its own. It SHALL show exactly one of its skeleton, its content, its empty state or its failure. An empty state SHALL show only after an answer. The other areas SHALL stay usable while one loads or has failed.
+An area is a part of a page that has a heading and may fail on its own. It SHALL show exactly one of its skeleton, its content, its empty state or its failure. An empty state SHALL show only after an answer. The other areas SHALL stay usable while one loads or has failed. An area that only some records have SHALL show nothing until an answer says that the record has it, or until its data fail.
 
 #### Scenario: One area fails
 - **WHEN** the responses of a gathering fail and its invitations load
 - **THEN** the responses show their failure, and the section of the invitations shows its content
+
+#### Scenario: Area that only some records have
+- **WHEN** an organizer opens the invitation of a member to a gathering in a project and the request for the line-up fails
+- **THEN** the page stays usable and the section "This gathering", in German "Dieses Treffen", shows the failure with "Try again", which loads only the line-up
 
 ### Requirement: Failure of an area
 A failed area SHALL show in its place the text "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", with "Try again", in German "Erneut versuchen", which loads only this area. The failure SHALL stay while the retry runs, and no skeleton SHALL come back. The focus after the retry follows "Focus after a successful retry of a part" and "Focus after a retry that fails again".

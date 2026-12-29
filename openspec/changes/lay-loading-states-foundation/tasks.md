@@ -14,8 +14,10 @@ Tests of the timing hold the request with `heldRequest` from `client/src/testing
 
 - [x] 2.1 Add the clock and the function that loads critical and secondary data in `client/src/lib/`. Verify with tests with a fake clock that a critical failure rejects while a secondary request is held, that the wait ends at 1 second after the press and not later, that a secondary failure does not reject and that a press during the wait starts the second again.
 - [x] 2.2 Set the options of the router from the design and start the clock on a change of the path. Verify with tests for "Pointer rests on a link", "Press while the data load", "Request before the press failed" and "Notice starts a second navigation", and with a test that a second visit to a page renders its content.
-- [x] 2.3 Change the retry of `RouteError` as the design says. Verify with tests for "Retry of the page", and that good data of another query stay in the cache.
+- [x] 2.3 Change the retry of `RouteError` as the design says. Verify with tests for "Retry of the page", and that good data of another query stay in the cache. Test "Second retry of the page" too.
 - [x] 2.4 Replace the loader of `$gatheringId/route.tsx` by `loadGathering` in the five pages below it. Verify with the existing tests of these pages, and with a test per page that an unknown gathering still leads to the gathering list.
+- [x] 2.5 Let the check of a known session hold a navigation only until 1 second after the press. Verify with a test for "Check of the session is slow".
+- [x] 2.6 Put the newest data back after a failed preload and keep the alerts of the open page with the hook `useFailedToLoad`. Verify with tests for "Request before the press for data that failed" and "Retry of a list", and with unit tests for a value that was saved while the preload ran and for a reload that replaced the preload.
 
 ## 3. Skeleton, area and announcements
 
@@ -25,6 +27,7 @@ Tests of the timing hold the request with `heldRequest` from `client/src/testing
 - [x] 3.4 Add the area on top of `LoadFailed` and `useRetry`. Verify with tests for "Answer right after the skeleton appeared", "Retry runs", "Retry works", "Retry fails", "Name before the text" and "Area failed before the page appeared".
 - [x] 3.5 Move the focus to the main area when the skeleton of a page appears, with the function behind the skip link, and let `useBreadcrumbs` treat a pending page as not shown. Verify with tests for "Pressed link is gone", for a pressed link that stays, such as one in the sidebar, for the first page of a visit and for "Skeleton of a page".
 - [x] 3.6 Add "Skeleton" and "Area of a page" to the glossary in section 12 of arc42. Verify with `python3 dev/markdown_links.py`.
+- [x] 3.7 Show the failure of the line-up on the page of an invitation and of the gatherings on the page of a member in a project in the section that needs them. Verify with tests for "Area that only some records have" on both pages.
 
 ## 4. Page of one gathering
 

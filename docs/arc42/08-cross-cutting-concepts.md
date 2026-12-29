@@ -412,9 +412,9 @@ The data of a page are critical or secondary.
 |Critical|The title or the main content needs them.|The whole page shows its error notice at once.|
 |Secondary|They belong to an [area of the page](12-glossary.md).|Only the area shows a failure with its own retry.|
 
-The loader of a page starts all its requests together and waits for them, so that a fast page appears in one step. One clock counts from the press that opens the page. Once it runs out, the page appears with what is there, and a [skeleton](12-glossary.md) stands for each missing part. While critical data are missing, the skeleton of the whole page stands instead. A page without a skeleton waits until its data are there. The capability [`user-interface`](../../openspec/specs/user-interface/spec.md) holds the times and the texts.
+The loader of a page starts all its requests together and waits for them, so that a fast page appears in one step. One clock counts from the press that opens the page. Once it runs out, the page appears with what is there, and a [skeleton](12-glossary.md) stands for each missing part. While critical data are missing, the skeleton of the whole page stands instead. A page without a skeleton waits until its data are there. The check of a session that the client already knows holds the page back for no longer than this clock. The capability [`user-interface`](../../openspec/specs/user-interface/spec.md) holds the times and the texts.
 
-A link loads the data of its page before the press. Nobody has asked for that page yet, so a failure of such a request leaves the data that the open page shows as they were, and the press loads them again. A page that opens after the press waits for that load, so a form never starts with outdated values.
+A link loads the data of its page before the press. Nobody has asked for that page yet, so a failure of such a request leaves the data and the failure notices that the open page shows as they were, and the press loads them again. A page that opens after the press waits for that load, so a form never starts with outdated values.
 
 No request for data repeats on its own, and none waits for a connection. A person therefore sees a failure at once and decides about the next attempt. The request for the interface texts is the exception, because no page can show without them.
 
