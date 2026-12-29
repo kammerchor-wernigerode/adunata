@@ -29,7 +29,22 @@ export function planJobs(changedPaths, isDraft) {
   };
 }
 
-function rangeOf({ EVENT, BASE, HEAD, BEFORE, AFTER }, git) {
+function isAncestor(commit, descendant, git) {
+  try {
+    git("merge-base", "--is-ancestor", commit, descendant);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function followsPassedCommit({ EVENT, HEAD, BEFORE, BEFORE_PASSED }, git) {
+  return EVENT === "pull_request" && BEFORE_PASSED === "true" && isAncestor(BEFORE, HEAD, git);
+}
+
+function rangeOf(event, git) {
+  const { EVENT, BASE, HEAD, BEFORE, AFTER } = event;
+  if (followsPassedCommit(event, git)) return `${BEFORE}..${HEAD}`;
   if (EVENT === "pull_request") return `${BASE}...${HEAD}`;
   if (EVENT !== "push" || /^0*$/.test(BEFORE)) return undefined;
   git("merge-base", "--is-ancestor", BEFORE, AFTER);

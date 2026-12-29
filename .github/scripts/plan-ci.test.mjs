@@ -69,6 +69,31 @@ test("a pull request compares with the merge base and keeps paths with special c
   assert.deepEqual(findChangedPaths({ EVENT: "pull_request", BASE: "base", HEAD: "head" }, git), ["docs/übersicht.md", "docs/a b.md"]);
 });
 
+function jobsAfterPush({ passed, isAncestor = true, sinceBefore }) {
+  const git = (command, ...args) => {
+    if (command === "merge-base") {
+      if (!isAncestor) throw new Error("no ancestor");
+      return "";
+    }
+    return { "before..head": sinceBefore, "base...head": "server/src/main.rs\0README.md\0" }[args.at(-1)];
+  };
+  const event = { EVENT: "pull_request", BASE: "base", HEAD: "head", BEFORE: "before", BEFORE_PASSED: String(passed) };
+  return jobsFor(...findChangedPaths(event, git));
+}
+
+test("a push of texts after a commit that passed starts only the quick checks", () => {
+  assert.deepEqual(jobsAfterPush({ passed: true, sinceBefore: "README.md\0" }), ["quick_checks"]);
+});
+
+test("a push of code after a commit that passed starts the full run", () => {
+  assert.deepEqual(jobsAfterPush({ passed: true, sinceBefore: "client/src/main.tsx\0" }), ["build", "e2e"]);
+});
+
+test("a push of texts starts the full run when the earlier code is unchecked or rewritten", () => {
+  assert.deepEqual(jobsAfterPush({ passed: false, sinceBefore: "README.md\0" }), ["build", "e2e"]);
+  assert.deepEqual(jobsAfterPush({ passed: true, isAncestor: false, sinceBefore: "README.md\0" }), ["build", "e2e"]);
+});
+
 test("changes are unknown for a new branch, a rewritten history and a run by hand", () => {
   const paths = () => "README.md\0";
   const rewritten = (command) => {
