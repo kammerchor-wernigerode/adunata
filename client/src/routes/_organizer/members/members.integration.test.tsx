@@ -2208,6 +2208,13 @@ async function chooseInHeader(name: string) {
   await userEvent.click(within(await screen.findByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name }))
 }
 
+async function fillAndSaveNewMember() {
+  await userEvent.type(await screen.findByLabelText('First name'), 'Clara')
+  await userEvent.type(screen.getByLabelText('Last name'), 'Schumann')
+  await userEvent.type(screen.getByLabelText('Mail address'), 'clara@example.org')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
 async function cancelForm() {
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
   await screen.findByRole('heading', { level: 1, name: 'Members' })
@@ -2295,6 +2302,83 @@ describe('kept state of the member list', () => {
     expect(deutsch('paging-page', { page: 2, pages: 2 })).toBe('Seite 2 von 2')
     await userEvent.click(screen.getByRole('button', { name: 'Previous' }))
     expect(screen.getByText('Page 1 of 2')).toBeTruthy()
+  })
+
+  it('stays on the page it fell back to when a new member brings the emptied page back', async () => {
+    let members = many(26)
+    signedIn(members, [], [])
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    server.use(
+      getListMembersMockHandler(() => members),
+      http.delete('*/api/members/125', () => {
+        members = members.slice(0, 25)
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.post('*/api/members', () => {
+        members = [...members, clara]
+        return HttpResponse.json(clara, { status: 201 })
+      }),
+    )
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await openMember('Member M026')
+    await confirmQuestion('Delete member')
+    await screen.findByText('Member M026 was deleted.')
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await fillAndSaveNewMember()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(visibleCount().textContent).toBe('1 to 25 of 26 members')
+  })
+
+  it('keeps the page when the deletion of the last member without a section removes the chip "No section"', async () => {
+    wideContainers()
+    let members = many(60).map((member, index) => Object.assign(member, { sectionId: index < 59 ? 3 : null }))
+    signedIn(members, sectionList, [])
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    server.use(
+      getListMembersMockHandler(() => members),
+      http.delete('*/api/members/159', () => {
+        members = members.slice(0, 59)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router } = renderApp('/members?sections=3,none')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(() => router.navigate({ to: '/members/$memberId', params: { memberId: '159' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Edit Member M060' })
+    await confirmQuestion('Delete member')
+    await screen.findByText('Member M060 was deleted.')
+    expect(pressed()).toEqual(['Alto 59'])
+    expect(visibleCount().textContent).toBe('26 to 50 of 59 members')
+  })
+
+  it('keeps the chips of its address on "Cancel" after a failed load', async () => {
+    wideContainers()
+    signedIn(sectioned, sectionList)
+    server.use(http.get('*/api/organizers', () => new HttpResponse(null, { status: 500 })))
+    const { router } = renderApp('/members?sections=3')
+    await screen.findByRole('button', { name: 'Try again' })
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await cancelForm()
+    expect(router.state.location.search.sections).toBe('3')
+  })
+
+  it('brings no earlier chips back on "Cancel" after a failed load without chips', async () => {
+    wideContainers()
+    signedIn(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members?sections=3')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await screen.findByLabelText('First name')
+    server.use(http.get('*/api/organizers', () => new HttpResponse(null, { status: 500 })))
+    queryClient.removeQueries({ queryKey: getListOrganizersQueryKey() })
+    await act(() => router.navigate({ to: '/members' }))
+    await screen.findByRole('button', { name: 'Try again' })
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await cancelForm()
+    expect(router.state.location.href).toBe('/members')
   })
 
   it('keeps the search out of every address, state of the history and storage of the browser', async () => {
@@ -2469,10 +2553,7 @@ describe('ways back to the member list', () => {
       '"Save"',
       async () => {
         answeringSaves()
-        await userEvent.type(screen.getByLabelText('First name'), 'Clara')
-        await userEvent.type(screen.getByLabelText('Last name'), 'Schumann')
-        await userEvent.type(screen.getByLabelText('Mail address'), 'clara@example.org')
-        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+        await fillAndSaveNewMember()
       },
     ],
     ['"Members" in the breadcrumbs', chooseParentPage],

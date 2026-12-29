@@ -108,7 +108,7 @@ function changeFilter(filter: StatusFilter) {
 function MemberListPage() {
   const titleId = useId()
   const translate = useTranslate()
-  const { search, filter, page: keptPage, sections: keptSections } = useMemberList()
+  const { search, filter, page: keptPage, sections: keptSections, sectionsOfPage } = useMemberList()
   const count = useRef<HTMLParagraphElement>(null)
   const address = useMemberListAddress()
   const deleted = address.state.deleted
@@ -137,7 +137,8 @@ function MemberListPage() {
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
   const loaded = list !== undefined && dataOf(sections.data) !== undefined
-  const chipsChanged = loaded && chosen.toSorted().join(',') !== keptSections.toSorted().join(',')
+  const chosenForPage = chosenSections(sectionsOfPage, sectionList, list ?? [])
+  const chipsChanged = loaded && chosen.toSorted().join(',') !== chosenForPage.toSorted().join(',')
   const filtered = filter !== 'all' || chosen.length > 0
   const found = list?.filter((member) => matches(member, search, filter, chosen)) ?? []
   const pages = Math.max(1, Math.ceil(found.length / pageSize))
@@ -163,12 +164,13 @@ function MemberListPage() {
   }, [range, search])
 
   useEffect(() => {
-    if (chipsChanged) changeMemberList({ sections: chosen, page: 1 })
+    if (keptSections !== sectionsInAddress) changeMemberList({ sections: sectionsInAddress })
+    if (loaded && (sectionsOfPage !== sectionsInAddress || keptPage !== page)) changeMemberList({ sectionsOfPage: sectionsInAddress, page })
   })
 
   function changeSections(next: SectionFilter[]) {
     chipNavigation.chosen = true
-    void navigate({ search: sectionsSearch(next), replace: true, state: true, resetScroll: false })
+    void navigate({ search: sectionsSearch(next.join(',')), replace: true, state: true, resetScroll: false })
     changeMemberList({ page: 1 })
   }
 
