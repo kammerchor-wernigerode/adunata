@@ -1,0 +1,69 @@
+# Design
+
+## Context
+
+See the proposal for the motivation. These facts shape the approach:
+
+- `release-tag-notes.sh` puts the message of the tag of a minor release under the heading "Before you update". It ignores the message of a patch release, so the notes of a patch release start as the generated part alone.
+- The notes of a published release stay editable, as `docs/maintenance/releases.md` says under "Correct a mistake".
+- `osv-scanner` 2.7.0 reads the SBOM of a release with `osv-scanner scan source --lockfile <file>`. It recognizes the file by its name, so a copy has to keep the ending `.cdx.json`. It exits with status 0 without a finding and with status 1 with one.
+- In the SBOM of the image of `2027.0.0-rc.1`, `osv-scanner` skipped the 6 system packages with package URLs of the type `pkg:nix` and reported them only as filtered.
+- `nix/test.nix` reads command blocks of the installation guide by heading and text and expects each exactly once.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Each fact has one home. The section "Updates" holds how to notice a release, the section "SBOM" holds the check and the guide to releases holds the work of the maintainer.
+
+**Non-Goals:**
+
+- A change to a workflow, a script or `SECURITY.md`, which links to "Updates" already.
+- An explanation of how to install a scanner or run it on a schedule.
+- Security advisories on GitHub for vulnerabilities in the project's own code, which the issue leaves open.
+
+## Decisions
+
+### Watch the releases on GitHub
+
+The issue decides this. "Updates" names "Watch", "Custom" and "Releases". A mail or a notice in Adunata is out of scope.
+
+No record, because this is a step for operators, whose home is `docs/operating/installation.md`.
+
+### Show `osv-scanner` as the example
+
+The section "SBOM" shows one command with `osv-scanner` on the file `adunata-x86_64-linux.cdx.json` and links to the scanner. It is an example, and any scanner that reads CycloneDX works. The section says where the SBOM of the installed version is:
+
+- For the release archive, next to the archive in the release and as `sbom.cdx.json` in the archive.
+- For the container, in the image. The commands under "Container" copy it out. They name the tag `latest`, so the operator puts in the image that runs.
+- For the NixOS module, which builds from source and has no SBOM of its own, in the release whose tag the flake input names. Its crates and client packages come from the same lock files.
+
+Grype was considered. It matches the system packages of the image by their CPE, but ignores the patch suffix of nixpkgs. For glibc `2.44-79` it listed many vulnerabilities without saying whether nixpkgs has patched them. That gives an operator nothing to act on, so the guide names the limit of `osv-scanner` instead. Fixes of these packages arrive with a patch release.
+
+No record, because the choice binds nobody and [ADR 0032](../../../docs/decisions/0032-sbom-and-attestations-for-published-artifacts.md) already decides that an SBOM exists for scanners.
+
+### Same heading in both kinds of release notes
+
+The text gets the heading "Fixed vulnerabilities" of level 2. In a minor release it follows the body of "Before you update" in the message of the tag, and `--cleanup=whitespace` keeps the heading. In a patch release a maintainer puts it above the generated part right after the release is published.
+
+A text for patch releases in the workflow was rejected. It would change the release process for a line that an edit adds.
+
+No record, because releases are the subject of `docs/maintenance/releases.md`.
+
+### What an entry names
+
+An entry names the dependency and the identifier of the vulnerability with a link, or says in a sentence what a vulnerability in Adunata allowed. Only what ships counts, which is the crates in the binary, the client packages with the scope `required` and the system packages of the image. A stable release also names what its pre-releases fixed, because operators of stable releases do not read their notes.
+
+A maintainer finds the entries for crates and client packages by scanning the SBOM of the previous release with the command of the installation guide. The guide to releases links to it. For the system packages no check names a vulnerability, so the maintainer names those that the reason for the update states.
+
+No record, for the same reason.
+
+## Architecture documentation
+
+No section of `docs/arc42/` changes. Section 8 "Versions" links to the installation guide for the release with which a fix arrives, and that stays true. Section 11 describes which parts no scan of the project covers, and this change adds no such scan.
+
+## Risks / Trade-offs
+
+- [The mail of GitHub about a patch release goes out before the text is in the notes] → The guide asks for the edit right after the release. The mail still announces the release, and its link leads to the current notes.
+- [A maintainer forgets the text, and no check notices] → The step stands in the procedure for publishing. A check would need to know which vulnerabilities a release fixes.
+- [A later version of `osv-scanner` changes its command] → The guide shows one short command, so a fix is one line.
