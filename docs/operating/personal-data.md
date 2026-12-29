@@ -66,7 +66,7 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
 |Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
 |Local storage of the browser|Until the person clears it|
-|Selections of members to invite in the session storage of the browser|Until the organizer signs out, a page learns that the session has expired or the tab closes. A browser that restores closed tabs or its last session can bring back a selection that was still stored.|
+|Selections of members to invite in the session storage of the browser|Until the organizer signs out in the same tab, a page in that tab learns that the session has ended or the tab closes. Signing out in one tab leaves the selections in other open tabs. They stay there until a page in that tab learns that the session has ended. If somebody signs in again before that, they stay until the end of the new session. A browser that restores closed tabs or its last session can bring back a selection that was still stored.|
 |Markers for sent invitations in the session storage of the browser and state of the entries in its history|Until the tab closes. A browser that restores closed tabs or its last session can bring both back.|
 |History of visited pages in the browser|Until the person clears it or the browser removes it|
 
