@@ -17,8 +17,8 @@ import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
-import { sessionHasEnded } from '@/lib/session'
 import { finished } from '@/lib/succeeded'
+import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { DeleteMember } from './DeleteMember'
 import { ExportMember } from './ExportMember'
 import { memberSchema, type MemberValues } from './memberSchema'
@@ -100,7 +100,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     if (result.status === 204) return done()
     if (result.status === 422 && namesField(result.data.errors)) return report(result.data.errors)
     if (result.status === 401) {
-      void sessionHasEnded(queryClient)
+      clearStoredChoices()
       return navigate({ to: '/sign-in' })
     }
     return refuse(messageOfAnswer(result, memberTexts))
@@ -112,7 +112,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     if (result.status === 409) ask({ count: result.data.count, values })
     else if (result.status === 422 && namesField(result.data.errors)) report(result.data.errors)
     else if (result.status === 401) {
-      void sessionHasEnded(queryClient)
+      clearStoredChoices()
       await navigate({ to: '/sign-in' })
     } else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
     else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) refuse(noAnswer)

@@ -18,7 +18,9 @@ import {
   getListMembersMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
+  getListOrganizersMockHandler,
   getOverviewMockHandler,
+  getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
@@ -1074,16 +1076,28 @@ describe('stored choice at the end of the session', () => {
   })
 
   it.each([
-    ['member', '/members/new', '*/api/members', ['First name', 'Last name', 'Mail address']],
-    ['project', '/projects/new', '*/api/projects', ['Name']],
-    ['section', '/settings/sections/new', '*/api/sections', ['Name']],
-  ])('stores no choice any more after a refused save of a %s shows that the session expired', async (_, path, api, labels) => {
+    ['member', '/members/new', ['First name', 'Last name', 'Mail address'], http.post('*/api/members', expired)],
+    ['project', '/projects/new', ['Name'], http.post('*/api/projects', expired)],
+    ['section', '/settings/sections/new', ['Name'], http.post('*/api/sections', expired)],
+    ['setting', '/settings/ensemble', ['Name of the ensemble'], http.patch('*/api/settings', expired)],
+    ['gathering', '/gatherings/5/edit', ['Title'], http.put('*/api/gatherings/5', expired)],
+  ])('stores no choice any more after a refused save of a %s, also when the session cannot be checked', async (_, path, labels, refusedSave) => {
     const { router } = await tickTwoAndSearch()
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)), getReadSettingsMockHandler({ settings: [{ key: 'ensemble.name', source: 'default' }], mailPasswordSet: false }))
     await act(() => router.navigate({ to: path }))
     for (const label of labels) await userEvent.type(await screen.findByRole('textbox', { name: label }), 'new@example.org')
-    server.use(http.get('*/api/session', expired), http.post(api, expired))
+    server.use(http.get('*/api/session', failure), refusedSave)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
+  })
+
+  it('stores no choice any more after a refused change of a role, also when the session cannot be checked', async () => {
+    const { router } = await tickTwoAndSearch()
+    server.use(getListOrganizersMockHandler([miriam.id]), http.put('*/api/members/2', () => HttpResponse.json(hannah)))
+    await act(() => router.navigate({ to: '/members/$memberId', params: { memberId: '2' } }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Organizer' }))
+    server.use(http.get('*/api/session', failure), http.put('*/api/organizers/2', expired))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
   })
 

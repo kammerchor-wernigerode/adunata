@@ -42,8 +42,8 @@ import { dayOf } from '@/lib/dayOrTime'
 import { invitationCount } from '@/participation/invitationCount'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
-import { sessionHasEnded } from '@/lib/session'
 import { finished, orFallback } from '@/lib/succeeded'
+import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
@@ -390,7 +390,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   async function signIn() {
-    void sessionHasEnded(queryClient)
+    clearStoredChoices()
     if (!wasLeft()) await navigate({ to: '/sign-in' })
   }
 

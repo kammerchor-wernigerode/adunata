@@ -18,8 +18,8 @@ import { statusOf } from '@/lib/dataOf'
 import { trimmed } from '@/lib/invisibleCharacter'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
-import { sessionHasEnded } from '@/lib/session'
 import { finished } from '@/lib/succeeded'
+import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { DeleteProject } from './DeleteProject'
 
 type Values = { name: string; description: string }
@@ -90,7 +90,7 @@ export function ProjectForm({ project }: { project?: Project }) {
       return refuse(messageOfAnswer(result, saveTexts))
     }
     if (result.status === 401) {
-      void sessionHasEnded(queryClient)
+      clearStoredChoices()
       return navigate({ to: '/sign-in' })
     }
     if (project && statusOf(result) === 404) return gone(project)

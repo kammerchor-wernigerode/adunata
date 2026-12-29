@@ -14,8 +14,8 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import type { Outcome } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
-import { sessionHasEnded } from '@/lib/session'
 import { orFallback } from '@/lib/succeeded'
+import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import type { FieldState } from './SettingField'
 import { changedSettings, enteredValue, isPeriod, nameOf, periodsToConfirm, problemOf, settingKeys, settingOf, shortensPeriod, valuesOf, type PeriodName, type SettingName, type SettingsValues } from './settingValues'
 import { settingTexts } from './settingTexts'
@@ -130,7 +130,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
       return true
     }
     if (result?.status === 401) {
-      void sessionHasEnded(queryClient)
+      clearStoredChoices()
       await navigate({ to: '/sign-in' })
       return true
     }
