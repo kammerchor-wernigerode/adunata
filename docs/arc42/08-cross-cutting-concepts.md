@@ -381,7 +381,7 @@ Every action has the same place because some actions outlive their page and beca
 
 An action belongs to its component and ends with it. An action that outlives its page has a shared key, and every component with that key shows it.
 
-The sign of an action stays for a minimum time once it has appeared. So the query client holds an answer back until that time has passed, because a loaded list would otherwise replace its button at once. It wraps every query through the option `persister` of TanStack Query. That option changes the default network mode, so the query client sets the mode itself.
+The sign of an action stays for a minimum time once it has appeared. So the query client holds an answer back until that time has passed, because a loaded list would otherwise replace its button at once.
 
 |Rule|Reason|
 |-|-|
