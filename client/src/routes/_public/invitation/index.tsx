@@ -1,17 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO, subDays } from 'date-fns'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
-import { useId, useState } from 'react'
-import { answer, calendarFile } from '@/api/generated/api'
+import { useState } from 'react'
+import { answer } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
-import { CalendarDownload } from '@/participation/CalendarDownload'
 import { DayStrip } from '@/components/DayStrip'
 import { GatheringTimes } from '@/components/GatheringTimes'
 import { InvalidLink } from '@/participation/InvalidLink'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
-import { useSubmission } from '@/hooks/useSubmission'
 import { useProjectPage } from '@/participation/useProjectPage'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
@@ -25,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { messageOfAnswer } from '@/lib/refusal'
 import { linkTexts } from '@/participation/responseTexts'
 import { Attendees } from './-components/Attendees'
+import { CalendarSection } from './-components/CalendarSection'
 import { ResponseSummary } from './-components/ResponseSummary'
 import { invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
 
@@ -39,8 +38,6 @@ function ResponsePage() {
   const { locale } = useLocale()
   const queryClient = useQueryClient()
   const secret = usePersonalLinkSecret()
-  const calendarId = useId()
-  const calendarSubmission = useSubmission()
   const page = useInvitationPage(secret)
   const moved = useProjectPage(page.data?.status === 404 ? secret : '')
   const [chosen, setChosen] = useState<{ secret: string; view: View } | null>(null)
@@ -172,11 +169,7 @@ function ResponsePage() {
       {state === 'deadlinePassed' && deadlinePassed()}
       {(state === 'cancelled' || state === 'begun' || state === 'ended') && closed(state)}
       {state === 'takenOut' && closed('taken-out')}
-      {calendar && (
-        <Section>
-          <CalendarDownload id={calendarId} submission={calendarSubmission} load={() => calendarFile(authorization(secret))} />
-        </Section>
-      )}
+      {calendar && <CalendarSection key={secret} secret={secret} />}
       {attendees && <Attendees attendees={attendees} />}
     </>
   )

@@ -93,7 +93,7 @@ Several requirements in `projects`, `responses`, `invitations`, `gatherings` and
 - A resent cancellation carries no link, so "New link resent to {name}." would be wrong there. It gets the new text "Cancellation resent to {name}.", in German "Absage erneut an {name} gesendet."
 - "Take back" already moves the focus to "At this gathering" when the list is gone, as "Focus after taking back" of `responses` requires. This change keeps it and adds no requirement.
 - The calendar entry keeps its state only while its page is open. The person reaches the page through a personal link and has no other page of Adunata to come back from.
-- The card of a gathering on the page of a project shows "Add to calendar" in one of two places. So the card holds the action and the id of the button, and not the button itself.
+- The card of a gathering on the page of a project shows "Add to calendar" in one of two places. So the card holds the action and the id of the button, and not the button itself. The page of an invitation shows it in one place and stays mounted when another personal link opens in the same tab. There a section with the secret of the link as its key holds them, so nothing carries over to the other link.
 - The key of a preselection counts the moves in the history. An answer that arrives after any move changes nothing today, also after a return to the same entry, so its lock must not follow either.
 
 ### Tests
