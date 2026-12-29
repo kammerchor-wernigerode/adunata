@@ -1,0 +1,196 @@
+/// <reference lib="dom" />
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, test, type Page } from './fixtures.ts'
+import { untilSettled } from './settled.ts'
+
+test.use({ locale: 'en-US' })
+
+const organizer = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organizer@example.org', language: 'en', active: true, organizer: true }
+const gathering = {
+  id: 5,
+  title: 'Rehearsal weekend',
+  places: ['Drübeck Abbey'],
+  start: { date: '2027-03-12' },
+  end: { date: '2027-03-14' },
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+  projectIds: [],
+  projects: [],
+}
+const sections = ['Soprano', 'Alto', 'Tenor', 'Bass'].map((name, index) => ({ id: index + 1, name }))
+const statuses = ['accepted', 'accepted', 'pending', 'declined', 'tentative']
+const rows = Array.from({ length: 20 }, (_, index) => ({
+  invitationId: index + 1,
+  firstName: 'Grace',
+  lastName: `Hopper ${index + 1}`,
+  sectionId: (index % 4) + 1,
+  status: statuses[index % 5],
+  outsideSpan: false,
+  linkActive: true,
+  notified: true,
+  active: true,
+  mail: 'sent',
+  beds: { 1: 'need', 2: 'need', 6: 'offer', 7: 'offer' }[index],
+}))
+const overview = {
+  rows,
+  totals: { accepted: 8, tentative: 4, declined: 4, pending: 4, bedsNeeded: 3, bedsOffered: 5, cars: 2, freeSeats: 4, rides: 2 },
+  sections,
+  cancellationMails: 20,
+}
+const viewports = [
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+]
+
+async function answerPage(page: Page): Promise<void> {
+  await page.route('**/api/session', (route) => route.fulfill({ json: organizer }))
+  await page.route('**/api/members', (route) => route.fulfill({ json: [organizer] }))
+  await page.route('**/api/sections', (route) => route.fulfill({ json: sections }))
+  await page.route('**/api/settings', (route) => route.fulfill({ json: { settings: [], mailPasswordSet: true } }))
+  await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: gathering }))
+  await page.route('**/api/gatherings/5/line-up', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/gatherings/5/invitations', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ json: overview }))
+}
+
+async function hold(page: Page, data: string, json: unknown): Promise<() => void> {
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(`**/api/${data}`, async (route) => {
+    await released
+    await route.fulfill({ json })
+  })
+  return release
+}
+
+const answered = (page: Page) => page.getByRole('heading', { level: 2, name: /^16 (of|von) 20 / })
+const frame = (page: Page) => page.locator('[data-slot=skeleton-frame]')
+
+async function rememberShape(page: Page): Promise<void> {
+  await answerPage(page)
+  await page.goto('/gatherings/5')
+  await expect(answered(page)).toBeVisible()
+}
+
+async function violations(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).analyze()
+  return results.violations.map(({ id, help }) => `${id}: ${help}`)
+}
+
+async function tops(page: Page, search: string): Promise<number[]> {
+  const parts = [page.locator('main section').nth(0), page.locator('main section').nth(1), page.locator(search)]
+  return Promise.all(parts.map((part) => part.evaluate((element) => element.getBoundingClientRect().top)))
+}
+
+for (const viewport of viewports) {
+  test.describe(`skeleton of the responses at ${viewport.width} px`, () => {
+    test.use({ viewport })
+
+    for (const [language, nobodyInvited] of [['en', 'Nobody invited yet'], ['de', 'Noch niemand eingeladen']] as const) {
+      test.describe(`in the language ${language}`, () => {
+        test.use({ locale: language })
+
+        test('has its cards where the responses have them, its parts in order and the invitations below the window', async ({ page, context }) => {
+          await rememberShape(page)
+          const nextSession = await context.newPage()
+          await answerPage(nextSession)
+          const release = await hold(nextSession, 'gatherings/5/overview', overview)
+          await nextSession.goto('/gatherings/5')
+          await expect(frame(nextSession)).toHaveCount(2)
+          await untilSettled(nextSession)
+          const before = await tops(nextSession, '[data-part=search]')
+          expect(before).toEqual(before.toSorted((one, other) => one - other))
+          const invitations = await nextSession.getByRole('heading', { name: nobodyInvited }).boundingBox()
+          expect(invitations!.y).toBeGreaterThan(viewport.height)
+          release()
+          await expect(answered(nextSession)).toBeVisible()
+          const after = await tops(nextSession, 'main input[type=search]')
+          for (const [index, top] of before.entries()) expect(Math.abs(top - after[index]!), `part ${index} from ${top} to ${after[index]}`).toBeLessThanOrEqual(1)
+        })
+      })
+    }
+
+    test('stands still with a word that covers and moves no bar when motion is reduced', async ({ page }) => {
+      await rememberShape(page)
+      await hold(page, 'gatherings/5/overview', overview)
+      await page.reload()
+      await expect(frame(page)).toHaveCount(2)
+      await untilSettled(page)
+      const word = page.locator('[data-slot=skeleton-word]').first()
+      await expect(word).toBeVisible()
+      const state = await word.evaluate((element) => {
+        const bars = [...document.querySelectorAll('[data-slot=skeleton]')]
+        const boxes = () => JSON.stringify(bars.map((bar) => bar.getBoundingClientRect()))
+        const box = element.getBoundingClientRect()
+        const covered = bars.filter((bar) => {
+          const { left, right, top, bottom } = bar.getBoundingClientRect()
+          return left < box.right && right > box.left && top < box.bottom && bottom > box.top
+        })
+        const surrounding = element.parentElement!.getBoundingClientRect()
+        const withWord = boxes()
+        ;(element as HTMLElement).style.display = 'none'
+        return {
+          covered: covered.length,
+          moved: boxes() !== withWord,
+          animations: bars.flatMap((bar) => bar.getAnimations()).length,
+          atUpperRight: surrounding.right - box.right < 16 && box.top - surrounding.top < 16,
+        }
+      })
+      expect(state).toEqual({ covered: 0, moved: false, animations: 0, atUpperRight: true })
+    })
+  })
+}
+
+test('skeleton that appears later pulses together with the first one', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await answerPage(page)
+  const releaseGathering = await hold(page, 'gatherings/5', gathering)
+  await hold(page, 'gatherings/5/overview', overview)
+  await hold(page, 'gatherings/5/invitations', [])
+  await page.goto('/gatherings/5')
+  await expect(frame(page)).toHaveCount(1)
+  releaseGathering()
+  await expect(frame(page)).toHaveCount(3)
+  const pulse = await page.evaluate(() => {
+    const bars = [...document.querySelectorAll('[data-slot=skeleton]')].filter((bar) => bar.checkVisibility())
+    const starts = new Set(bars.map((bar) => bar.getAnimations()[0]?.startTime))
+    const timings = bars.map((bar) => bar.getAnimations()[0]?.effect?.getComputedTiming().duration)
+    return { starts: starts.size, durations: [...new Set(timings)], opacities: new Set(bars.map((bar) => getComputedStyle(bar).opacity)).size }
+  })
+  expect(pulse).toEqual({ starts: 1, durations: [1800], opacities: 1 })
+  await expect(page.locator('[data-slot=skeleton-word]').first()).toBeHidden()
+})
+
+test('bars of a skeleton have the system colour under forced colours', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await answerPage(page)
+  await hold(page, 'gatherings/5/overview', overview)
+  await page.goto('/gatherings/5')
+  await expect(frame(page)).toHaveCount(2)
+  const colours = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.cssText = 'forced-color-adjust: none; background: GrayText'
+    const grayText = getComputedStyle(probe).backgroundColor
+    return [...document.querySelectorAll('[data-slot=skeleton]')].map((bar) => getComputedStyle(bar).backgroundColor === grayText)
+  })
+  expect(new Set(colours)).toEqual(new Set([true]))
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`skeletons and two failures have no axe violation in the ${colorScheme} scheme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    await answerPage(page)
+    const releases = [await hold(page, 'gatherings/5/overview', overview), await hold(page, 'gatherings/5/invitations', [])]
+    await page.goto('/gatherings/5')
+    await expect(frame(page)).toHaveCount(3)
+    expect(await violations(page)).toEqual([])
+    releases.forEach((release) => release())
+    for (const data of ['overview', 'invitations']) await page.route(`**/api/gatherings/5/${data}`, (route) => route.fulfill({ status: 500, body: '' }))
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(2)
+    expect(await violations(page)).toEqual([])
+  })
+}
