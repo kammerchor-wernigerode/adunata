@@ -616,6 +616,7 @@ pkgs.testers.runNixOSTest {
             ("ADNT_HTTP_PUBLIC_URL", "/etc/adunata/adunata.env"),
         ]:
             container.succeed(f"printf %s {shlex.quote(guide_block('Podman with systemd', text))} > {file}")
+        container.wait_until_succeeds("[ -z \"$(ss --tcp --all --numeric --no-header 'sport = :8080')\" ]", timeout=90)
         run_block(container, guide_block("Podman with systemd", "podman secret create"))
         assert_serves_adunata(container)
         assert_commands_reach_running_service(
