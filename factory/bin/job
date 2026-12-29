@@ -1871,7 +1871,7 @@ def cmd_review(job):
     """Review the changes since `review_since` with the skill code-review and write round-N/comments-code.json.
 
     A text round gives an empty list without a call while the lines added and removed outside text files since
-    `review_since` stay at most SMALL_TASK_LINES and the round changed the file of each blocking_items_that_count.
+    `review_since` stay at most SMALL_TASK_LINES, 0 once a check failed after the early start, and the round changed the file of each blocking_items_that_count.
     An empty range gives one too, unless such an item blocks: the review then judges the replies of the builder. A list
     without a call keeps the count of those lines, 0 for an empty range, as `unreviewed_lines`. A call records its
     `level` of review_level, the first for the whole branch or after feedback. An invalid answer starts Claude again.
@@ -1883,9 +1883,11 @@ def cmd_review(job):
     out.unlink(missing_ok=True)
     (round_dir(job) / "review-code.md").unlink(missing_ok=True)
     earlier = earlier_items(round_dir(job))
+    recount_late_checks(job)
+    unreviewed_limit = 0 if (job.get("late_checks") or {}).get("failed") else SMALL_TASK_LINES
     if (job.get("text_round") and (paths := changed_paths(job))
             and all(i["path"] in paths for i in blocking_items_that_count(job, earlier))
-            and (lines := code_lines_changed(job)) <= SMALL_TASK_LINES):
+            and (lines := code_lines_changed(job)) <= unreviewed_limit):
         out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": [], "unreviewed_lines": lines},
                                   indent=2) + "\n")
         print(f"{job['id']}: text round with {lines} unreviewed lines outside text files, no comments")
@@ -2736,6 +2738,12 @@ def check_review_of_text_round():
             (round_dir(job) / "earlier-comments.json").write_text(json.dumps([thread]))
             assert not review(True, since)[0]
             assert not review(False, since=local_head(job))[0]
+
+            since = local_head(job)
+            commit("server/src/fix.rs")
+            assert not review(True, since)[0]
+            job["late_checks"] = {"round": 2, "running": 0, "failed": 1}
+            assert review(True, since)[0]
     finally:
         JOBS = previous_jobs
         globals().update(ask_claude=previous_ask)
