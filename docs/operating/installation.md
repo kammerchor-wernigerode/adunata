@@ -529,6 +529,19 @@ On NixOS, `services.nginx.recommendedProxySettings` sets the header with `$proxy
 }
 ```
 
+### HTTP instead of HTTPS
+
+The public URL may start with `http://`, for example in a closed network. This follows from it:
+
+- Whoever is on the way between browser and Adunata can read and change the pages. That person can also use the personal links of members and the session of an organizer.
+- Every other web application on the same host name gets the session cookie of an organizer, whatever its port. Whoever runs one can take over the session, so give Adunata a host name of its own.
+- A browser can show a warning before it opens a public address over HTTP.
+- The buttons that copy text do not work, except on `localhost`, because browsers offer the clipboard only over HTTPS.
+
+With HTTP and with HTTPS, `ADNT_HTTP_PUBLIC_URL` has to be the address that people open in the browser, with the same scheme, host and port. At any other address Adunata refuses every change, so sign-in fails and members cannot save their answers.
+
+Let all organizers sign out before you move an instance to HTTPS. A session that somebody read over HTTP otherwise stays valid until it expires, up to 14 days after the sign-in. A personal link that somebody read stays valid too, until a new mail replaces it or an organizer revokes it. Links in mails that are already out keep the old address.
+
 ### Headers of the entry page
 
 Adunata serves its entry page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. For these paths the proxy must not replace the `Content-Security-Policy` and must not add one that restricts `style-src-elem`, `style-src` or `default-src`, because the dialogs of the client otherwise lose their scroll lock, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.

@@ -3,7 +3,6 @@ use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 
-use axum::http::Uri;
 use lettre::message::Mailbox;
 use lettre::transport::smtp::extension::ClientId;
 use roster_application::{
@@ -461,32 +460,24 @@ impl PublicUrl {
 
     /// Scheme, host and port, as a browser sends them in the `Origin` header.
     pub fn origin(&self) -> String {
-        let uri: Uri = self
-            .base
-            .parse()
-            .expect("public URL was checked at start-up");
-        let scheme = uri
-            .scheme_str()
-            .expect("public URL has a scheme")
-            .to_ascii_lowercase();
-        let host = uri
-            .host()
-            .expect("public URL has a host")
-            .to_ascii_lowercase();
-        let default_port = if scheme == "https" { 443 } else { 80 };
-        match uri.port_u16().filter(|port| *port != default_port) {
-            Some(port) => format!("{scheme}://{host}:{port}"),
-            None => format!("{scheme}://{host}"),
-        }
+        self.url().origin().ascii_serialization()
     }
 
-    /// The port of an instance that runs on `localhost`, where browsers share cookies across ports. `None` for every other host.
-    pub fn localhost_port(&self) -> Option<u16> {
-        let uri: Uri = self
-            .base
+    pub fn http_port(&self) -> Option<u16> {
+        let url = self.url();
+        (url.scheme() == "http")
+            .then(|| url.port_or_known_default())
+            .flatten()
+    }
+
+    pub fn is_on_localhost(&self) -> bool {
+        self.url().host_str() == Some("localhost")
+    }
+
+    fn url(&self) -> url::Url {
+        self.base
             .parse()
-            .expect("public URL was checked at start-up");
-        (uri.host() == Some("localhost")).then(|| uri.port_u16().unwrap_or(80))
+            .expect("public URL was checked at start-up")
     }
 
     pub fn link(&self, path: &str) -> String {
@@ -935,7 +926,7 @@ impl Configuration {
         let public_url = parse(
             &mut problems,
             "ADNT_HTTP_PUBLIC_URL",
-            "an absolute HTTPS URL such as https://adunata.example.org",
+            "an absolute HTTP or HTTPS URL such as https://adunata.example.org",
             variable("ADNT_HTTP_PUBLIC_URL").as_deref(),
             parse_public_url,
         );
@@ -1613,16 +1604,11 @@ fn position(text: &str, offset: usize) -> (usize, usize) {
 }
 
 fn parse_public_url(value: &str) -> Option<PublicUrl> {
-    let uri: Uri = value.parse().ok()?;
-    let host = uri.host()?;
-    let secure = match uri.scheme_str()? {
-        "https" => true,
-        "http" => host == "localhost",
-        _ => false,
-    };
-    let plain = uri.query().is_none() && !value.contains('#');
-    (secure && plain).then(|| PublicUrl {
-        base: value.trim_end_matches('/').to_owned(),
+    let url = url::Url::parse(value).ok()?;
+    let web = matches!(url.scheme(), "http" | "https");
+    let plain = url.query().is_none() && url.fragment().is_none();
+    (web && plain).then(|| PublicUrl {
+        base: url.as_str().trim_end_matches('/').to_owned(),
     })
 }
 
@@ -3012,9 +2998,11 @@ mod tests {
     #[test]
     fn malformed_value() {
         for url in [
-            "http://adunata.example.org",
+            "ftp://adunata.example.org",
             "adunata.example.org",
             "https://adunata.example.org/?a=b",
+            "http://adunata.example.org:80800",
+            "http://:8080",
         ] {
             let mut variables = required();
             variables.insert("ADNT_HTTP_PUBLIC_URL", url.to_owned());
@@ -3022,21 +3010,26 @@ mod tests {
             assert_eq!(problems.len(), 1, "{url} must be rejected");
             let message = problems[0].to_string();
             assert!(
-                message.contains("ADNT_HTTP_PUBLIC_URL") && message.contains("HTTPS"),
+                message.contains("ADNT_HTTP_PUBLIC_URL") && message.contains("HTTP or HTTPS"),
                 "{message}"
             );
         }
     }
 
     #[test]
-    fn localhost_may_use_http() {
+    fn every_host_may_use_http() {
         let mut variables = required();
-        variables.insert("ADNT_HTTP_PUBLIC_URL", "http://localhost:8080/".to_owned());
+        variables.insert(
+            "ADNT_HTTP_PUBLIC_URL",
+            "http://adunata.example.org/".to_owned(),
+        );
         let configuration = load(&variables).expect("configuration must be accepted");
         assert_eq!(
             configuration.public_url.link("/gatherings"),
-            "http://localhost:8080/gatherings"
+            "http://adunata.example.org/gatherings"
         );
+        assert_eq!(configuration.public_url.http_port(), Some(80));
+        assert!(!configuration.public_url.is_on_localhost());
     }
 
     fn with_database_url(url: &str) -> HashMap<&'static str, String> {

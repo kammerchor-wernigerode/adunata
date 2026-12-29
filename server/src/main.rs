@@ -365,8 +365,7 @@ async fn listen(address: SocketAddr) -> std::io::Result<TcpListener> {
 }
 
 fn runs_only_on_this_machine(configuration: &Configuration) -> bool {
-    configuration.public_url.localhost_port().is_some()
-        && configuration.listen_address.ip().is_loopback()
+    configuration.public_url.is_on_localhost() && configuration.listen_address.ip().is_loopback()
 }
 
 async fn create_first_organizer(

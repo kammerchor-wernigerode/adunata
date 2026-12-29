@@ -113,11 +113,8 @@ async fn start_session<S: Wiring>(state: &S, headers: &HeaderMap) -> Response {
     .await;
     match started {
         Ok(Ok(session)) => {
-            let cookie = session_cookie(
-                state.localhost_port(),
-                &session.secret,
-                Session::LIFE.as_secs(),
-            );
+            let cookie =
+                session_cookie(state.http_port(), &session.secret, Session::LIFE.as_secs());
             (
                 StatusCode::CREATED,
                 [(header::SET_COOKIE, cookie)],
@@ -156,8 +153,8 @@ async fn sign_out<S: Wiring>(Wired(state): Wired<S>, headers: HeaderMap) -> Resp
 }
 
 async fn end_session<S: Wiring>(state: &S, headers: &HeaderMap) -> Response {
-    let localhost_port = state.localhost_port();
-    if let Some(secret) = session_secret(headers, localhost_port)
+    let http_port = state.http_port();
+    if let Some(secret) = session_secret(headers, http_port)
         && let Err(failure) =
             access_application::sign_out(&state.transactions(), &Tables, &state.secrets(), secret)
                 .await
@@ -166,7 +163,7 @@ async fn end_session<S: Wiring>(state: &S, headers: &HeaderMap) -> Response {
     }
     (
         StatusCode::NO_CONTENT,
-        [(header::SET_COOKIE, session_cookie(localhost_port, "", 0))],
+        [(header::SET_COOKIE, session_cookie(http_port, "", 0))],
     )
         .into_response()
 }

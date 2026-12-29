@@ -36,5 +36,5 @@ pub trait Wiring: Clone + Send + Sync + 'static {
 
     fn trusts_proxy(&self, address: IpAddr) -> bool;
 
-    fn localhost_port(&self) -> Option<u16>;
+    fn http_port(&self) -> Option<u16>;
 }

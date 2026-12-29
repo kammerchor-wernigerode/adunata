@@ -148,8 +148,8 @@ impl Wiring for AppState {
             .any(|network| network.contains(address))
     }
 
-    fn localhost_port(&self) -> Option<u16> {
-        self.public_url.localhost_port()
+    fn http_port(&self) -> Option<u16> {
+        self.public_url.http_port()
     }
 }
 
@@ -297,6 +297,10 @@ mod tests {
             "https://choir.example.org"
         );
         assert_eq!(origin("http://localhost:80"), "http://localhost");
+        assert_eq!(
+            origin("http://[fd00:0:0:0:0:0:0:1]:8080"),
+            "http://[fd00::1]:8080"
+        );
     }
 
     mod sign_in {
@@ -1487,17 +1491,50 @@ mod tests {
             }
 
             #[tokio::test]
-            async fn instances_on_localhost_keep_separate_sessions() {
+            async fn session_over_http() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                request_link(&pool, "ada@example.org").await;
+                let state = AppState {
+                    public_url: PublicUrl::parse("http://adunata.example.org:8080").unwrap(),
+                    ..api::testing::state(pool.clone())
+                };
+                let response = redeem(state.clone(), &link_secret(&pool).await).await;
+                let set_cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+                assert!(set_cookie.contains("HttpOnly"), "{set_cookie}");
+                assert!(set_cookie.contains("SameSite=Strict"), "{set_cookie}");
+                assert!(!set_cookie.contains("Secure"), "{set_cookie}");
+                let cookie = cookie_of(&response);
+                assert_eq!(session_status(state.clone(), &cookie).await, StatusCode::OK);
+
+                let request = Request::delete("/api/session")
+                    .header(header::COOKIE, &cookie)
+                    .body(Body::empty())
+                    .unwrap();
+                let response = call(state.clone(), request).await;
+                assert_eq!(cookie_of(&response), "adunata_session_8080=");
+                let set_cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+                assert!(set_cookie.contains("Max-Age=0"), "{set_cookie}");
+                assert!(!set_cookie.contains("Secure"), "{set_cookie}");
+                assert_eq!(
+                    session_status(state, &cookie).await,
+                    StatusCode::UNAUTHORIZED
+                );
+            }
+
+            #[tokio::test]
+            async fn instances_on_one_host_keep_separate_sessions() {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 organizer(&pool).await;
                 request_link(&pool, "ada@example.org").await;
                 let first = AppState {
-                    public_url: PublicUrl::parse("http://localhost:8081").unwrap(),
+                    public_url: PublicUrl::parse("http://choir.example.org:8081").unwrap(),
                     ..api::testing::state(pool.clone())
                 };
                 let second = AppState {
-                    public_url: PublicUrl::parse("http://localhost:8082").unwrap(),
+                    public_url: PublicUrl::parse("http://choir.example.org:8082").unwrap(),
                     ..api::testing::state(pool.clone())
                 };
                 let response = redeem(first.clone(), &link_secret(&pool).await).await;

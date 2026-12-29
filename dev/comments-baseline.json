@@ -178,7 +178,7 @@
   "flake.nix": 2,
   "server/src/access.rs": 6,
   "server/src/api.rs": 2,
-  "server/src/configuration.rs": 36,
+  "server/src/configuration.rs": 35,
   "server/src/database.rs": 10,
   "server/src/gatherings.rs": 4,
   "server/src/health.rs": 2,
