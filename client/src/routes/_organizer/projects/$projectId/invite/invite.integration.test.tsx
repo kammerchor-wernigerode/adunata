@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
-import { getGetProjectQueryKey } from '@/api/generated/api'
+import { getGetProjectQueryKey, getListProjectGatheringsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -199,6 +199,26 @@ describe('selection of members for a project', () => {
   it('leads to the page of the project while no gathering takes responses', async () => {
     const { router } = openChoice({ upcoming: [entry(31, 'Probe', '2027-03-12', '2027-03-12', { deadlinePassed: true })] })
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+  })
+
+  it('leads to the page of the project in place of the choice when "Try again" finds no gathering that takes responses', async () => {
+    handlers({ upcoming: [entry(31, 'Probe', '2027-03-12', '2027-03-12', { deadlinePassed: true })] })
+    server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    const { router } = renderApp('/projects/7/invite')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(router.history.length).toBe(1)
+  })
+
+  it('keeps the check with its members when a later reload finds no gathering that takes responses', async () => {
+    const { router, queryClient } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    server.use(http.get('*/api/projects/7/gatherings', () => HttpResponse.json({ upcoming: [], pastAndCancelled: [] })))
+    await act(() => queryClient.refetchQueries({ queryKey: getListProjectGatheringsQueryKey(7) }))
+    await waitFor(() => expect(screen.queryByText('Probenwochenende')).toBeNull())
+    expect(router.state.location.pathname).toBe('/projects/7/invite')
+    expect(screen.getByText('Mia Lorenz')).toBeTruthy()
   })
 
   it('never ticks an asked member or a member of the line-up and names the asked ones it skipped', async () => {

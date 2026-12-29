@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, type ParsedLocation, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useCallback, useEffect, useId, useRef } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   getListProjectGatheringsQueryOptions,
   inviteToProject,
@@ -87,7 +87,11 @@ function InvitePage() {
   const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
   const loadFailed = lists.some(failedToLoad)
   const data = loadedData(project)
-  const upcoming = loadFailed ? undefined : loadedData(projectGatherings)?.upcoming
+  const gatheringsOfProject = failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
+  const [foundOpenGathering, setFoundOpenGathering] = useState(false)
+  if (!foundOpenGathering && gatheringsOfProject && takesResponses(gatheringsOfProject)) setFoundOpenGathering(true)
+  const opensProject = !foundOpenGathering && gatheringsOfProject !== undefined && !takesResponses(gatheringsOfProject)
+  const upcoming = loadFailed || opensProject ? undefined : gatheringsOfProject?.upcoming
   const lineUpList = loadFailed ? undefined : loadedData(lineUp)
   const askedList = loadFailed ? undefined : loadedData(asked)
   const memberList = loadFailed ? undefined : loadedData(members)
@@ -112,6 +116,10 @@ function InvitePage() {
     focusContinue.current = false
     target?.focus()
   }, [shown, ready, leaving])
+
+  useEffect(() => {
+    if (opensProject) void navigate({ to: '/projects/$projectId', params: { projectId }, replace: true })
+  }, [opensProject, navigate, projectId])
 
   const replaceWithEmptyChoice = useCallback(() => {
     const { publicHref } = router.buildLocation({ to: '/projects/$projectId/invite', params: { projectId }, search: {} })
