@@ -118,8 +118,8 @@ function InvitePage() {
   }, [shown, ready, leaving])
 
   useEffect(() => {
-    if (opensProject) void navigate({ to: '/projects/$projectId', params: { projectId }, replace: true })
-  }, [opensProject, navigate, projectId])
+    if (opensProject && isCurrentPage) void navigate({ to: '/projects/$projectId', params: { projectId }, replace: true })
+  }, [opensProject, isCurrentPage, navigate, projectId])
 
   const replaceWithEmptyChoice = useCallback(() => {
     const { publicHref } = router.buildLocation({ to: '/projects/$projectId/invite', params: { projectId }, search: {} })

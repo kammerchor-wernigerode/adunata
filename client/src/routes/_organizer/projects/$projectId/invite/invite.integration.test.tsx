@@ -24,6 +24,7 @@ import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/t
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
 import { isLocked } from '@/testing/signs'
 
@@ -208,6 +209,26 @@ describe('selection of members for a project', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(router.history.length).toBe(1)
+  })
+
+  it('leaves an organizer who pressed another link on the way there when "Try again" finds no gathering that takes responses', async () => {
+    handlers()
+    server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })))
+    const { router } = renderApp('/projects/7/invite')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const gatheringsOfProject = heldRequest('*/api/projects/7/gatherings')
+    const gatheringList = heldRequest('*/api/gatherings')
+    server.use(gatheringsOfProject.handler, gatheringList.handler)
+    await userEvent.click(retry)
+    await gatheringsOfProject.asked()
+    await userEvent.click(screen.getByRole('link', { name: 'Gatherings' }))
+    await gatheringList.asked()
+    gatheringsOfProject.answer(HttpResponse.json({ upcoming: [], pastAndCancelled: [] }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
+    expect(router.state.location.pathname).toBe('/gatherings')
+    gatheringList.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(router.history.length).toBe(2)
   })
 
   it('keeps the check with its members when a later reload finds no gathering that takes responses', async () => {
