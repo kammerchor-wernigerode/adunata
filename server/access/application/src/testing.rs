@@ -416,13 +416,14 @@ impl SignInLinkRepository<Connection> for Ports {
         &self,
         connection: &mut Connection,
         now: SystemTime,
-    ) -> Result<(), Failure> {
+    ) -> Result<u64, Failure> {
         connection.write("delete used and ended links".to_owned())?;
         let mut stored = self.stored.lock().unwrap();
+        let before = stored.links.len();
         stored
             .links
             .retain(|link| link.used_at().is_none() && link.ends_at() > now);
-        Ok(())
+        Ok((before - stored.links.len()) as u64)
     }
 }
 
@@ -478,11 +479,12 @@ impl SessionRepository<Connection> for Ports {
         &self,
         connection: &mut Connection,
         now: SystemTime,
-    ) -> Result<(), Failure> {
+    ) -> Result<u64, Failure> {
         connection.write("delete ended sessions".to_owned())?;
         let mut stored = self.stored.lock().unwrap();
+        let before = stored.sessions.len();
         stored.sessions.retain(|session| session.counts(now));
-        Ok(())
+        Ok((before - stored.sessions.len()) as u64)
     }
 }
 

@@ -2,7 +2,8 @@ use std::time::SystemTime;
 
 use access_adapters::{RosterMembers, SignInMails, Tables, Texts, WaitingSignInMails, Wiring};
 use access_application::{
-    Applicant, Clock, FirstOrganizer, LimitPerAddress, NotAdmitted, Person, Secret, Secrets,
+    Applicant, Clock, DeletedRows, FirstOrganizer, LimitPerAddress, NotAdmitted, Person, Secret,
+    Secrets,
 };
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -210,7 +211,7 @@ pub async fn local_sign_in_link(pool: &PgPool, settings: &Settings) -> Result<St
 }
 
 /// Deletes sessions that have ended and sign-in links that are used or expired.
-pub async fn delete_expired(pool: &PgPool) -> Result<(), Failure> {
+pub async fn delete_expired(pool: &PgPool) -> Result<DeletedRows, Failure> {
     access_application::delete_expired(&Database::new(pool.clone()), &Tables, &SystemClock).await
 }
 
