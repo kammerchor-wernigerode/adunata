@@ -674,6 +674,18 @@ describe('gathering form', () => {
     expect(within(upcoming).getByRole('link', { name: 'Rehearsal weekend' })).toBeTruthy()
   })
 
+  it('returns to the gathering on cancel and stores no change', async () => {
+    signedIn()
+    server.use(getGetGatheringMockHandler(march), getListInvitationsMockHandler([]), getListMembersMockHandler([]), getOverviewMockHandler(emptyOverview), listing([march], []))
+    const requests = recordRequests(server)
+    const { router } = renderApp('/gatherings/1/edit')
+    await userEvent.type(await screen.findByLabelText('Title'), ' changed')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await screen.findByRole('heading', { level: 1, name: /^(Rehearsal weekend in March|Gatherings)$/ })
+    expect(router.state.location.pathname).toBe('/gatherings/1')
+    expect(requests.filter((request) => !request.startsWith('GET'))).toEqual([])
+  })
+
   it('marks a last day before the first day', async () => {
     signedIn()
     const stored = storing()
