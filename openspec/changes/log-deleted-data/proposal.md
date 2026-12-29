@@ -29,5 +29,5 @@ None.
 - `server/src/main.rs`, `server/src/access.rs` and `server/src/participation.rs`
 - The use cases for expired data in `server/access/application` and `server/participation/application`, with the ports and stores they call
 - The removal of messages in `server/delivery/application`
-- `docs/operating/personal-data.md` and `docs/arc42/08-cross-cutting-concepts.md`
+- `docs/operating/personal-data.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/10-quality-requirements.md`
 - No change to the database schema, the API, the client, the settings or the dependencies

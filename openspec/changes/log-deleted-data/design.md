@@ -59,10 +59,13 @@ The run deletes the traces of ended gatherings before the line-ups. A stored dec
 
 ### Records and documentation
 
-No decision here needs a record. Logging, background work and retention each have a section in arc42, and no existing record changes. In `docs/arc42/08-cross-cutting-concepts.md` these sections change:
+No decision here needs a record. Logging, background work, retention and concurrency each have a section in arc42, and no existing record changes. In `docs/arc42/08-cross-cutting-concepts.md` these sections change:
 
 - [Background work](../../../docs/arc42/08-cross-cutting-concepts.md#background-work) says that a job logs only its failures. It gains the exception that the deletion of expired data also logs how many rows it deleted.
 - [Retention of personal data](../../../docs/arc42/08-cross-cutting-concepts.md#retention-of-personal-data) gains that each use case returns its counts, that the binary logs them in one entry and why the entry holds only numbers. The log can live longer than the data.
+- [Concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) gains the order in which the deletion of a member, the deletion of a project and the deletion of expired data lock changes that a member has yet to hear, links and line-ups. It also names the case without such an order, which are records of an ended gathering whose project has not expired.
+
+In `docs/arc42/10-quality-requirements.md` the scenario "Order of locks" gains the two integration tests that run the deletion of a member against the deletion of expired data.
 
 The names of message and fields live in `docs/operating/personal-data.md` and not in arc42.
 
