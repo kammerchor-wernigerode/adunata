@@ -25,6 +25,6 @@ test('moves a gathering after the question about the mail to its members', async
   await expect(page.getByRole('heading', { level: 1, name: 'Moved rehearsal' })).toBeVisible()
   const stored = (await (await page.request.get(`/api/gatherings/${gathering.id}`)).json()) as { start: { date: string } }
   expect(stored.start.date).toBe(moved)
-  const [year, , day] = moved.split('-')
-  await expect(page.getByRole('main')).toContainText(new RegExp(`\\b${Number(day)}\\b[^]*${year}`))
+  const firstDayOnPage = page.getByRole('main').locator('[data-slot="day"] b').first()
+  await expect(firstDayOnPage).toHaveText(String(Number(moved.slice(-2))))
 })
