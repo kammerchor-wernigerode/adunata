@@ -4,12 +4,13 @@ import { getListProjectsQueryOptions, useGetGathering } from '@/api/generated/ap
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { GatheringForm } from '../../-components/GatheringForm'
+import { loadGathering } from '../../-components/loadGathering'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/edit', text: 'breadcrumbs-edit' }] },
-  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListProjectsQueryOptions()),
+  loader: ({ context: { queryClient }, params: { gatheringId } }) => Promise.all([loadGathering(queryClient, gatheringId), queryClient.prefetchQuery(getListProjectsQueryOptions())]),
   remountDeps: ({ params }) => params,
   component: EditGatheringPage,
 })
@@ -19,7 +20,7 @@ function EditGatheringPage() {
   const { gatheringId } = Route.useParams()
   const gathering = useGetGathering(Number(gatheringId))
   const [checking, setChecking] = useState(false)
-  const data = dataOf(gathering.data)
+  const data = loadedData(gathering)
   if (!data) return null
   return (
     <>

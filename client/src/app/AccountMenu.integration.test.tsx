@@ -56,7 +56,7 @@ function renderLocalizedApp(pathname: string) {
       HttpResponse.text(readFileSync(path.join(import.meta.dirname, `../../../server/locales/${String(params.locale)}.ftl`), 'utf8')),
     ),
   )
-  const queryClient = createQueryClient({ retry: false })
+  const queryClient = createQueryClient()
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [pathname] }))
   return render(
     <QueryClientProvider client={queryClient}>

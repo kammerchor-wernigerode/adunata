@@ -1,8 +1,8 @@
 import { useReadSettings } from '@/api/generated/api'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 
 export function useSettings() {
   const query = useReadSettings({ query: { refetchOnWindowFocus: false, refetchOnReconnect: false } })
   const failed = failedToLoad(query)
-  return { failed, loaded: failed ? undefined : dataOf(query.data), refetch: query.refetch }
+  return { failed, loaded: failed ? undefined : loadedData(query), refetch: query.refetch }
 }

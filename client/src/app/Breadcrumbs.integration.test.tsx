@@ -232,15 +232,17 @@ describe('breadcrumbs of a page that does not load', () => {
     await waitFor(() => expect(breadcrumbs()).toEqual([gatherings, ['Rehearsal weekend', '/gatherings/5'], ['Invitation of Clara Schumann', null]]))
   })
 
-  it('end with a link when a shown page fails later', async () => {
-    silenceProvokedErrors('The API answered with status 500')
+  it('keep all steps above a form that keeps its entries when the shown page fails to load again', async () => {
     serve()
     const { queryClient } = renderApp('/gatherings/5/edit')
-    await screen.findByRole('textbox', { name: 'Title' })
+    const title = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Title' })
+    await userEvent.type(title, ' in May')
     server.use(failing('gatherings/5'))
     await act(() => queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(5) }))
-    await screen.findByRole('heading', { level: 1, name: notLoading })
-    expect(breadcrumbs()).toEqual([gatherings])
+    expect(queryClient.getQueryState(getGetGatheringQueryKey(5))?.status).toBe('error')
+    expect(title.isConnected).toBe(true)
+    expect(title.value).toBe('Rehearsal weekend in May')
+    expect(breadcrumbs()).toEqual([gatherings, ['Rehearsal weekend', '/gatherings/5'], ['Edit', null]])
   })
 
   it('show only the destination when a later check of the session fails', async () => {

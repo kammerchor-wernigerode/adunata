@@ -209,7 +209,7 @@ function partOf(): HTMLElement {
 function germanPage(gathering: Gathering) {
   reloadStores()
   organizerHandlers(gathering)
-  const queryClient = createQueryClient({ retry: false })
+  const queryClient = createQueryClient()
   onTestFinished(async () => {
     await queryClient.cancelQueries()
     queryClient.clear()

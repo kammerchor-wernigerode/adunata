@@ -4,7 +4,7 @@ import { destinationSteps, projectStep } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, statusOf } from '@/lib/dataOf'
+import { loadedData, statusOf } from '@/lib/source'
 import { loadProject } from '../../-components/loadProject'
 import { ProjectForm } from '../../-components/ProjectForm'
 
@@ -19,7 +19,7 @@ function EditProjectPage() {
   const { projectId } = Route.useParams()
   const query = useGetProject(Number(projectId))
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
-  const project = dataOf(query.data)
+  const project = loadedData(query)
   if (!project) return null
   return (
     <>

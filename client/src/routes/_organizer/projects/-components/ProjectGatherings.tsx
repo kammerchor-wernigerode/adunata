@@ -5,7 +5,7 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { GatheringList } from '@/participation/GatheringList'
 import { MoreGatherings } from './MoreGatherings'
 
@@ -18,7 +18,7 @@ export function ProjectGatherings({ projectId }: { projectId: number }) {
   const translate = useTranslate()
   const query = useListProjectGatherings(projectId)
   const failed = failedToLoad(query)
-  const gatherings = failed ? undefined : dataOf(query.data)
+  const gatherings = failed ? undefined : loadedData(query)
   const empty = gatherings !== undefined && gatherings.upcoming.length === 0 && gatherings.pastAndCancelled.length === 0
   const shown = gatherings && gatherings.upcoming.length > openUpcoming ? openUpcoming - 1 : openUpcoming
   const open = gatherings?.upcoming.slice(0, shown) ?? []

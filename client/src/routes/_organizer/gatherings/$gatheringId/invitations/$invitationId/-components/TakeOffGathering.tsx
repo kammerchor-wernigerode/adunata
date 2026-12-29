@@ -8,7 +8,7 @@ import { Section } from '@/components/Section'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { messageOfAnswer } from '@/lib/refusal'
 
 export function TakeOffGathering({ gathering, invitationId, name }: { gathering: Gathering; invitationId: number; name: string }) {
@@ -17,7 +17,8 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
   const open = gathering.projectIds.length > 0 && !gathering.cancelled && !gathering.ended
-  const lineUp = dataOf(useListLineUpAt(gathering.id, { query: { enabled: open } }).data)
+  const lineUpQuery = useListLineUpAt(gathering.id, { query: { enabled: open } })
+  const lineUp = loadedData(lineUpQuery)
   const offered = open && lineUp?.some((member) => member.invitationId === invitationId && !member.takenOut) === true
   const shown = offered || asking
   useFocusAfterQuestion(asking, shown ? 'section' : 'none')

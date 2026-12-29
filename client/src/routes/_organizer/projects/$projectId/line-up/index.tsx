@@ -29,7 +29,7 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, statusOf } from '@/lib/dataOf'
+import { loadedData, statusOf } from '@/lib/source'
 import { matchesName } from '@/roster/matchesName'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { loadProject } from '../../-components/loadProject'
@@ -73,11 +73,13 @@ function LineUpPage() {
   const lineUpQuery = useListLineUp(id)
   const gatheringsQuery = useListProjectGatherings(id)
   const gone = [projectQuery, lineUpQuery, gatheringsQuery].some((query) => statusOf(query.data) === 404)
-  const project = gone ? undefined : dataOf(projectQuery.data)
-  const members = dataOf(useListMembers().data)
-  const sections = dataOf(useListSections().data)
-  const lineUp = gone ? undefined : dataOf(lineUpQuery.data)
-  const gatherings = gone ? undefined : dataOf(gatheringsQuery.data)
+  const project = gone ? undefined : loadedData(projectQuery)
+  const membersQuery = useListMembers()
+  const members = loadedData(membersQuery)
+  const sectionsQuery = useListSections()
+  const sections = loadedData(sectionsQuery)
+  const lineUp = gone ? undefined : loadedData(lineUpQuery)
+  const gatherings = gone ? undefined : loadedData(gatheringsQuery)
   const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')

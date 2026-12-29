@@ -13,7 +13,7 @@ import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { formatSpan } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf, statusOf } from '@/lib/dataOf'
+import { loadedData, statusOf } from '@/lib/source'
 import { lineUpNotice } from '@/participation/lineUpNotice'
 import { loadProject } from '../-components/loadProject'
 import { ProjectAsked } from '../-components/ProjectAsked'
@@ -48,7 +48,7 @@ function ProjectPage() {
   }, [reminded, invited])
 
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
-  const project = dataOf(query.data)
+  const project = loadedData(query)
   if (!project) return null
 
   function summary({ firstDay, lastDay, gatheringCount }: Project) {

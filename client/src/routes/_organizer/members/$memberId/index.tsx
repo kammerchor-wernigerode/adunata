@@ -6,7 +6,7 @@ import { destinationSteps, nameFrom, type Step } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { answeredData, loadedData } from '@/lib/source'
 import { memberListSearch } from '@/roster/memberListStore'
 import { MemberForm } from '../-components/MemberForm'
 
@@ -26,8 +26,8 @@ export const Route = createFileRoute('/_organizer/members/$memberId/')({
       queryClient.query(getListMembersQueryOptions()),
       queryClient.query(getListOrganizersQueryOptions()),
     ])
-    dataOf(organizers)
-    const list = dataOf(members)
+    answeredData(organizers)
+    const list = answeredData(members)
     if (list && !list.some((member) => String(member.id) === memberId)) throw redirect({ to: '/members', search: memberListSearch() })
   },
   remountDeps: ({ params }) => params,
@@ -40,8 +40,8 @@ function EditMemberPage() {
   const members = useListMembers()
   const organizers = useListOrganizers()
   const [asked, setAsked] = useState<Member>()
-  const list = dataOf(members.data)
-  const organizerIds = dataOf(organizers.data)
+  const list = loadedData(members)
+  const organizerIds = loadedData(organizers)
   if (!list || !organizerIds) return null
   const member = list.find((candidate) => String(candidate.id) === memberId) ?? asked
   if (!member) return <Navigate to="/members" search={memberListSearch()} />

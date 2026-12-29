@@ -3,12 +3,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey, useOverview } from '@/api/generated/api'
 import type { Gathering, Section } from '@/api/generated/model'
+import { LoadFailed } from '@/components/LoadFailed'
 import { SearchField } from '@/components/SearchField'
 import { SelectField } from '@/components/SelectField'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { availableData, sourceOf } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
 import { changeOverviewView, noFilter, useOverviewView, type Criteria, type Grouping, type SectionFilter, type Sort } from '@/participation/overviewStore'
 import { DownloadOverview } from './DownloadOverview'
@@ -50,13 +51,20 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const [focusNotice, setFocusNotice] = useState(false)
   const needChip = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
-  const data = dataOf(overview.data)
+  const data = availableData(overview)
   const criteria = data ? withAvailableSections(chosen, data.rows, data.sections) : chosen
 
   useEffect(() => {
     if (criteria.sections.length < chosen.sections.length) setCriteria(criteria)
   })
 
+  if (sourceOf(overview).state === 'failed') {
+    return (
+      <div role="alert">
+        <LoadFailed retry={overview.refetch} focusAfterwards="overview-title" />
+      </div>
+    )
+  }
   if (!data) return null
   const { rows, sections } = data
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping

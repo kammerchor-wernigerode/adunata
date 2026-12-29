@@ -23,12 +23,13 @@ import { Alert } from '@/components/ui/alert'
 import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { useSubmission } from '@/hooks/useSubmission'
-import { dataOf } from '@/lib/dataOf'
+import { answeredData, loadedData } from '@/lib/source'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { sessionHasEnded } from '@/lib/session'
+import { loadGathering } from '../../../-components/loadGathering'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
 const invitationTexts = { gone: 'error-invitation-gone' }
@@ -47,8 +48,8 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invita
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
   loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
     void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
-    const overview = await queryClient.query(getOverviewQueryOptions(Number(gatheringId)))
-    const rows = dataOf(overview)?.rows
+    const [, overview] = await Promise.all([loadGathering(queryClient, gatheringId), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
+    const rows = answeredData(overview)?.rows
     if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
   },
   component: InvitationPage,
@@ -66,8 +67,8 @@ function InvitationPage() {
   const { action, failure, submit } = useSubmission()
   const resendId = useId()
   const revokeId = useId()
-  const gatheringData = dataOf(gathering.data)
-  const overviewData = dataOf(overview.data)
+  const gatheringData = loadedData(gathering)
+  const overviewData = loadedData(overview)
   const span = useGatheringSpan(gatheringData)
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone()
   if (!gatheringData || !overviewData) return null

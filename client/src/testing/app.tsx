@@ -16,7 +16,7 @@ const renderedClients: QueryClient[] = []
 /** Renders the whole client at a path or on a history, in English unless the test names a language, and against the API mocks of the test. Rendering again on the same history acts as a reload. */
 export function renderApp(at: string | RouterHistory, locale: Locale = 'en') {
   reloadStores()
-  const queryClient = createQueryClient({ retry: false })
+  const queryClient = createQueryClient()
   renderedClients.push(queryClient)
   const router = createAppRouter(queryClient, typeof at === 'string' ? createMemoryHistory({ initialEntries: [at] }) : at)
   const appIn = (language: Locale) => (

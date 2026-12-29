@@ -5,15 +5,17 @@ import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
 import { useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { messageOfAnswer } from '@/lib/refusal'
 
 /** The list "Taken out" of the section "At this gathering": every member of a line-up of the gathering who is taken out there, each with "Take back". After taking back, once the reloaded list shows, the focus moves to the heading of the list, or to the heading of the section once the list is empty. The notice names the member only when the server took the member back. */
 export function TakenOutList({ gatheringId }: { gatheringId: number }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
-  const lineUp = dataOf(useListLineUpAt(gatheringId).data)
-  const sections = dataOf(useListSections().data)
+  const lineUpQuery = useListLineUpAt(gatheringId)
+  const lineUp = loadedData(lineUpQuery)
+  const sectionsQuery = useListSections()
+  const sections = loadedData(sectionsQuery)
   const heading = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState<Message>()
   const [refocus, setRefocus] = useState(0)

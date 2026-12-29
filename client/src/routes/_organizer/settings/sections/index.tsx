@@ -18,7 +18,7 @@ import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { countMembers } from '@/roster/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
 import { shownLongEnough } from '@/hooks/actionStore'
@@ -48,9 +48,9 @@ function SectionListPage() {
   const { action, pending, failure, submit } = useSubmission({ fallbackId: `${id}-title` })
   const focusAfterMove = useRef<string>(undefined)
 
-  const sectionList = failedToLoad(sections) ? undefined : dataOf(sections.data)
+  const sectionList = failedToLoad(sections) ? undefined : loadedData(sections)
   const failed = failedToLoad(sections) || (failedToLoad(members) && sectionList !== undefined && sectionList.length > 0)
-  const memberList = failedToLoad(members) ? undefined : dataOf(members.data)
+  const memberList = failedToLoad(members) ? undefined : loadedData(members)
   const list = memberList && sectionList
   const unassigned = memberList ? countMembers(memberList, 'none') : 0
 

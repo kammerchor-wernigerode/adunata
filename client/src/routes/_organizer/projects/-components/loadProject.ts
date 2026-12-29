@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { redirect } from '@tanstack/react-router'
 import { getGetProjectQueryOptions } from '@/api/generated/api'
-import { statusOf } from '@/lib/dataOf'
+import { statusOf } from '@/lib/source'
 
 /** Loads a project into the cache and sends the organizer to the gathering list when no project has the id. */
 export async function loadProject(queryClient: QueryClient, projectId: string) {

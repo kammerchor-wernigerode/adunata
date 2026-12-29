@@ -5,13 +5,14 @@ import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { availableData } from '@/lib/source'
 import { messageOfAnswer } from '@/lib/refusal'
 
 export function DeleteGathering({ gathering, onDeleted }: { gathering: Gathering; onDeleted: () => Promise<void> }) {
   const id = useId()
   const translate = useTranslate()
-  const overview = dataOf(useOverview(gathering.id).data)
+  const overviewQuery = useOverview(gathering.id)
+  const overview = availableData(overviewQuery)
   const liveConsequence = overview && consequenceOf(overview)
   const [lastConsequence, setLastConsequence] = useState(liveConsequence)
   if (liveConsequence !== undefined && liveConsequence !== lastConsequence) setLastConsequence(liveConsequence)

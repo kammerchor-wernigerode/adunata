@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { ByDate } from './-components/ByDate'
 import { ByProject } from './-components/ByProject'
 import { GatheringOrder } from './-components/GatheringOrder'
@@ -24,7 +24,7 @@ function GatheringListPage() {
   const deleted = useArrivalNotice('deleted')
   const gatherings = useListGatherings()
   const failed = failedToLoad(gatherings)
-  const list = failed ? undefined : dataOf(gatherings.data)
+  const list = failed ? undefined : loadedData(gatherings)
   const order = useOrder((state) => state.order)
   const ordered = list !== undefined && list.projects.length > 0
 

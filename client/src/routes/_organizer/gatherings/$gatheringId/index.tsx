@@ -9,8 +9,9 @@ import { Button } from '@/components/ui/button'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
+import { loadGathering } from '../-components/loadGathering'
 import { DeleteGathering } from './-components/DeleteGathering'
 import { InvitationActions } from './-components/InvitationActions'
 import { Overview } from './-components/Overview'
@@ -18,6 +19,7 @@ import { PartOfProjects } from './-components/PartOfProjects'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep] },
+  loader: ({ context: { queryClient }, params: { gatheringId } }) => loadGathering(queryClient, gatheringId),
   component: GatheringPage,
 })
 
@@ -29,7 +31,7 @@ function GatheringPage() {
   const gathering = useGetGathering(Number(gatheringId))
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const data = dataOf(gathering.data)
+  const data = loadedData(gathering)
   if (!data) return null
   const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]

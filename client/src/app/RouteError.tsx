@@ -1,8 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { type Query, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { holdsSession, sessionQueryOptions, useOrganizer } from '@/access/useOrganizer'
 import { type FrameKind, useFrame } from '@/app/frame'
+import { loadBehindNotice } from '@/app/loadBehindNotice'
 import { PageFrame } from '@/app/PageFrame'
 import { ReportedFailure } from '@/app/ReportedFailure'
 import { ActionButton } from '@/components/ActionButton'
@@ -11,10 +12,11 @@ import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
-import { hasFailed } from '@/lib/dataOf'
+import { startPageClock } from '@/lib/pageClock'
+import { hasFailed } from '@/lib/source'
 import { finished } from '@/lib/succeeded'
 
-export function RouteError() {
+export function RouteError({ error }: { error?: unknown }) {
   const translate = useTranslate()
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -24,11 +26,17 @@ export function RouteError() {
   const id = useId()
   const { action, retry } = useRetry(id)
 
+  function failsPage(query: Query) {
+    return hasFailed(query.state) && !holdsSession(query) && (query.state.status === 'success' || query.state.error === error)
+  }
+
   async function reload() {
+    startPageClock()
     const sessionChecked = await finished(() => queryClient.query(sessionQueryOptions()))
     if (!sessionChecked && surrounding !== 'narrow') return false
-    await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) && !holdsSession(query) })
-    await router.invalidate()
+    const failed = queryClient.getQueryCache().findAll({ predicate: failsPage })
+    if (!(await finished(() => Promise.all(failed.map((query) => query.fetch()))))) return false
+    await loadBehindNotice(router)
     return !router.state.matches.some((match) => match.status === 'error')
   }
 

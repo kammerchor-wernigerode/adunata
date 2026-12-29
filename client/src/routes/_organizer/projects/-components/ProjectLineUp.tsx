@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { LineUpNames } from './LineUpNames'
 import { foldGroup, useLineUpGroups } from './lineUpStorage'
 import { RemindLineUp } from './RemindLineUp'
@@ -37,13 +37,13 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
   const asked = useListAsked(projectId)
   const sections = useListSections()
   const projectGatherings = useListProjectGatherings(projectId)
-  const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
+  const gatherings = failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
   const closed = gatherings !== undefined && !takesResponses(gatherings)
   const [measure, width] = useWidthInRem()
   const choices = useLineUpGroups((state) => state.choices)
   const failed = failedToLoad(lineUp) || failedToLoad(sections)
-  const members = failed ? undefined : dataOf(lineUp.data)
-  const sectionList = failed ? undefined : dataOf(sections.data)
+  const members = failed ? undefined : loadedData(lineUp)
+  const sectionList = failed ? undefined : loadedData(sections)
   const inactive = members?.filter((member) => !member.active).length ?? 0
   const recipients = members?.filter((member) => member.remindable) ?? []
   const folds = width < wide && (members?.length ?? 0) >= foldFrom

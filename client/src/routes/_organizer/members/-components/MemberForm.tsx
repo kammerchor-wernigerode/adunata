@@ -16,7 +16,7 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
@@ -54,7 +54,8 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const [question, setQuestion] = useState<{ count: number; values: MemberValues }>()
   const [asking, setAsking] = useState(false)
   const focusAfterQuestion = useRef<string>(undefined)
-  const sections = dataOf(useListSections().data) ?? []
+  const sectionsQuery = useListSections()
+  const sections = loadedData(sectionsQuery) ?? []
   const form = useForm<MemberValues>({
     defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
     resolver: schemaResolver(memberSchema),

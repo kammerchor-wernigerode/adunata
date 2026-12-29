@@ -7,7 +7,7 @@ import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { dataOf, statusOf } from '@/lib/dataOf'
+import { loadedData, statusOf } from '@/lib/source'
 import { loadProject } from '../../../-components/loadProject'
 import { takesResponses } from '../../../-components/takesResponses'
 import { AskedDeclines } from './-components/AskedDeclines'
@@ -49,11 +49,11 @@ function MemberInProjectPage() {
 
   if (statusOf(projectQuery.data) === 404) return <Navigate to="/gatherings" />
   if (statusOf(entryQuery.data) === 404) return <Navigate to="/projects/$projectId" params={{ projectId }} />
-  const project = dataOf(projectQuery.data)
-  const entry = dataOf(entryQuery.data)
+  const project = loadedData(projectQuery)
+  const entry = loadedData(entryQuery)
   if (!project || !entry) return null
   const name = `${entry.firstName} ${entry.lastName}`
-  const gatherings = dataOf(gatheringsQuery.data)
+  const gatherings = loadedData(gatheringsQuery)
   const open = gatherings !== undefined && takesResponses(gatherings)
   const subtitle = entry.asked ? (entry.active ? 'invite-asked' : 'asked-state-inactive') : entry.active ? 'line-up-in' : 'line-up-member-inactive'
 

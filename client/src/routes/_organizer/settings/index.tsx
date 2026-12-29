@@ -5,7 +5,7 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { Lock } from './-components/Lock'
 import { PasswordValue } from './-components/PasswordValue'
 import { SettingPanel } from './-components/SettingPanel'
@@ -30,7 +30,7 @@ function SettingsPage() {
   const { failed, loaded, refetch } = useSettings()
   const sectionsQuery = useListSections()
   const sectionsFailed = failedToLoad(sectionsQuery)
-  const sections = sectionsFailed ? undefined : dataOf(sectionsQuery.data)
+  const sections = sectionsFailed ? undefined : loadedData(sectionsQuery)
   const titleId = `${id}-title`
   const listsId = `${id}-lists`
   const rulesId = `${id}-rules`

@@ -24,7 +24,7 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { finished } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
@@ -84,14 +84,14 @@ function InvitePage() {
 
   const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
   const loadFailed = lists.some(failedToLoad)
-  const data = dataOf(project.data)
-  const upcoming = loadFailed ? undefined : dataOf(projectGatherings.data)?.upcoming
-  const lineUpList = loadFailed ? undefined : dataOf(lineUp.data)
-  const askedList = loadFailed ? undefined : dataOf(asked.data)
-  const memberList = loadFailed ? undefined : dataOf(members.data)
-  const sectionList = loadFailed ? undefined : dataOf(sections.data)
-  const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
-  const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
+  const data = loadedData(project)
+  const upcoming = loadFailed ? undefined : loadedData(projectGatherings)?.upcoming
+  const lineUpList = loadFailed ? undefined : loadedData(lineUp)
+  const askedList = loadFailed ? undefined : loadedData(asked)
+  const memberList = loadFailed ? undefined : loadedData(members)
+  const sectionList = loadFailed ? undefined : loadedData(sections)
+  const gatheringList = loadFailed ? undefined : loadedData(gatherings)
+  const projectList = failedToLoad(projects) ? [] : (loadedData(projects) ?? [])
   const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
 
   const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))

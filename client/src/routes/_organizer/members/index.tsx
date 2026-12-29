@@ -24,7 +24,7 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useTranslate, type Translate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
@@ -131,12 +131,12 @@ function MemberListPage() {
   }, [router])
 
   const failed = failedToLoad(members) || failedToLoad(organizers) || failedToLoad(sections)
-  const organizerIds = failed ? undefined : dataOf(organizers.data)
-  const list = organizerIds && dataOf(members.data)
-  const sectionList = (failed ? undefined : dataOf(sections.data)) ?? []
+  const organizerIds = failed ? undefined : loadedData(organizers)
+  const list = organizerIds && loadedData(members)
+  const sectionList = (failed ? undefined : loadedData(sections)) ?? []
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
-  const loaded = list !== undefined && dataOf(sections.data) !== undefined
+  const loaded = list !== undefined && loadedData(sections) !== undefined
   const sectionsToKeep = loaded ? chosen.join(',') : sectionsInAddress
   const chosenForPage = chosenSections(sectionsOfPage, sectionList, list ?? [])
   const chipsChanged = loaded && chosen.toSorted().join(',') !== chosenForPage.toSorted().join(',')

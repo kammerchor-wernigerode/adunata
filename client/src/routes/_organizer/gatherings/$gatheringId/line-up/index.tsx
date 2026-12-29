@@ -3,7 +3,6 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import {
   changeLineUpAt,
-  getGetGatheringQueryOptions,
   getListLineUpAtQueryOptions,
   getListSectionsQueryOptions,
   useGetGathering,
@@ -27,10 +26,11 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { matchesName } from '@/roster/matchesName'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
+import { loadGathering } from '../../-components/loadGathering'
 import { GatheringLineUpRow } from './-components/GatheringLineUpRow'
 
 type View = 'all' | 'standing' | 'takenOut'
@@ -48,8 +48,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/line-u
   remountDeps: ({ params }) => params.gatheringId,
   loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
     const id = Number(gatheringId)
-    const answer = await queryClient.fetchQuery(getGetGatheringQueryOptions(id))
-    const gathering = dataOf(answer)
+    const gathering = await loadGathering(queryClient, gatheringId)
     if (gathering && (gathering.projectIds.length === 0 || gathering.cancelled || gathering.ended)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
     await Promise.all([queryClient.fetchQuery(getListLineUpAtQueryOptions(id)), queryClient.fetchQuery(getListSectionsQueryOptions())])
   },
@@ -63,10 +62,13 @@ function GatheringLineUpPage() {
   const navigate = Route.useNavigate()
   const { gatheringId } = Route.useParams()
   const id = Number(gatheringId)
-  const gathering = dataOf(useGetGathering(id).data)
+  const gatheringQuery = useGetGathering(id)
+  const gathering = loadedData(gatheringQuery)
   const span = useGatheringSpan(gathering)
-  const lineUp = dataOf(useListLineUpAt(id).data)
-  const sections = dataOf(useListSections().data)
+  const lineUpQuery = useListLineUpAt(id)
+  const lineUp = loadedData(lineUpQuery)
+  const sectionsQuery = useListSections()
+  const sections = loadedData(sectionsQuery)
   const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')

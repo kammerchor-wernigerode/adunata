@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { withCheckedAnswer } from '@/api/checkedAnswer'
 import { invitationPage } from '@/api/generated/api'
 import { useFragmentSecret } from '@/hooks/useFragmentSecret'
 import { authorization } from '@/participation/personalLink'
@@ -13,10 +14,11 @@ export function invitationQueryKey(secret: string) {
 }
 
 export function useInvitationPage(secret: string) {
-  return useQuery({
-    queryKey: invitationQueryKey(secret),
-    queryFn: () => invitationPage(authorization(secret)),
-    enabled: secret !== '',
-    retry: false,
-  })
+  return useQuery(
+    withCheckedAnswer({
+      queryKey: invitationQueryKey(secret),
+      queryFn: () => invitationPage(authorization(secret)),
+      enabled: secret !== '',
+    }),
+  )
 }

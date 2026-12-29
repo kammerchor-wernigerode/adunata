@@ -1,14 +1,7 @@
 import { hashKey, type Query } from '@tanstack/react-query'
-import { currentSession, getCurrentSessionQueryKey, getCurrentSessionQueryOptions, useCurrentSession } from '@/api/generated/api'
-import { dataOf } from '@/lib/dataOf'
+import { getCurrentSessionQueryKey, getCurrentSessionQueryOptions, useCurrentSession } from '@/api/generated/api'
 
-const sessionQuery = { query: { queryFn: loadSession, retry: false, staleTime: 60_000 } }
-
-async function loadSession() {
-  const session = await currentSession()
-  dataOf(session)
-  return session
-}
+const sessionQuery = { query: { staleTime: 60_000 } }
 
 export function sessionQueryOptions() {
   return getCurrentSessionQueryOptions(sessionQuery)

@@ -1,6 +1,6 @@
 import { hashKey, type QueryClient } from '@tanstack/react-query'
 import { getCurrentSessionQueryKey } from '@/api/generated/api'
-import { statusOf } from '@/lib/dataOf'
+import { statusOf } from '@/lib/source'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
 
 /** Calls `signIn` whenever the session ends while the client is open. A query other than the session that answers 401 shows it, and so does the session itself once it turns from 200 to 401. */

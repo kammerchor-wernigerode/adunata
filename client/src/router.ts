@@ -5,6 +5,7 @@ import { RouteError } from '@/app/RouteError'
 import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
 import type { StartAndEnd } from '@/lib/dayOrTime'
+import { startPageClock } from '@/lib/pageClock'
 import { resetOverviewViewOutside } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
 import { routeTree } from './routeTree.gen'
@@ -18,7 +19,26 @@ function gatheringOf(page: { routeId: string; params: object; search: object } |
 }
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
-  const router = createRouter({ routeTree, history, context: { queryClient }, defaultErrorComponent: RouteError, defaultNotFoundComponent: NotFound, notFoundMode: 'root' })
+  const router = createRouter({
+    routeTree,
+    history,
+    context: { queryClient },
+    defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: NotFound,
+    notFoundMode: 'root',
+    defaultPreload: 'intent',
+    defaultPreloadStaleTime: 0,
+    defaultPreloadGcTime: 0,
+    defaultGcTime: 0,
+    defaultPendingMs: 1030,
+    defaultPendingMinMs: 500,
+  })
+  let openedPath: string | undefined
+  router.subscribe('onBeforeNavigate', ({ toLocation }) => {
+    if (toLocation.pathname === openedPath) return
+    openedPath = toLocation.pathname
+    startPageClock()
+  })
   onExpiredSession(queryClient, () => {
     if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })
   })

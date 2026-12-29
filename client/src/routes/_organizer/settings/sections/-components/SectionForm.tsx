@@ -17,7 +17,7 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { cn } from '@/lib/utils'
@@ -46,8 +46,8 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
   const membersQuery = useListMembers()
   const sectionsQuery = useListSections()
   const failed = failedToLoad(membersQuery) || failedToLoad(sectionsQuery)
-  const members = failed ? undefined : dataOf(membersQuery.data)
-  const sections = failed ? undefined : dataOf(sectionsQuery.data)
+  const members = failed ? undefined : loadedData(membersQuery)
+  const sections = failed ? undefined : loadedData(sectionsQuery)
   const listed = members && sections && members.length > 0 ? members : []
   const showsMembers = listed.length > 0
   const changed = listed.filter((member) => member.id in ticks && ticks[member.id] !== (section !== undefined && member.sectionId === section.id))

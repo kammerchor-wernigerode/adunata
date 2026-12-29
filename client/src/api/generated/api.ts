@@ -67,6 +67,7 @@ import type {
   ValidationErrors
 } from './model';
 
+import { withCheckedAnswer } from '../checkedAnswer';
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
@@ -173,9 +174,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: locale !== null && locale !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: locale !== null && locale !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> }
 }
 
 export type CatalogQueryResult = NonNullable<Awaited<ReturnType<typeof catalog>>>
@@ -294,9 +295,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGatherings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGatherings>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listGatherings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGatherings>>, TError> }
 }
 
 export type ListGatheringsQueryResult = NonNullable<Awaited<ReturnType<typeof listGatherings>>>
@@ -519,9 +520,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGathering>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGathering>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof getGathering>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGathering>>, TError> }
 }
 
 export type GetGatheringQueryResult = NonNullable<Awaited<ReturnType<typeof getGathering>>>
@@ -958,9 +959,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGatheringCounts>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGatheringCounts>>, TError> }
 }
 
 export type GetGatheringCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getGatheringCounts>>>
@@ -1079,9 +1080,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInvitations>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInvitations>>, TError> }
 }
 
 export type ListInvitationsQueryResult = NonNullable<Awaited<ReturnType<typeof listInvitations>>>
@@ -1415,9 +1416,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLineUpAt>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUpAt>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listLineUpAt>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUpAt>>, TError> }
 }
 
 export type ListLineUpAtQueryResult = NonNullable<Awaited<ReturnType<typeof listLineUpAt>>>
@@ -1750,9 +1751,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overview>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overview>>, TError> }
 }
 
 export type OverviewQueryResult = NonNullable<Awaited<ReturnType<typeof overview>>>
@@ -1887,9 +1888,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> }
 }
 
 export type OverviewCsvQueryResult = NonNullable<Awaited<ReturnType<typeof overviewCsv>>>
@@ -2116,9 +2117,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError> }
 }
 
 export type HealthQueryResult = NonNullable<Awaited<ReturnType<typeof health>>>
@@ -2240,9 +2241,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof invitationPage>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof invitationPage>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof invitationPage>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof invitationPage>>, TError> }
 }
 
 export type InvitationPageQueryResult = NonNullable<Awaited<ReturnType<typeof invitationPage>>>
@@ -2368,9 +2369,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> }
 }
 
 export type CalendarFileQueryResult = NonNullable<Awaited<ReturnType<typeof calendarFile>>>
@@ -3001,9 +3002,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof legalLinks>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof legalLinks>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof legalLinks>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof legalLinks>>, TError> }
 }
 
 export type LegalLinksQueryResult = NonNullable<Awaited<ReturnType<typeof legalLinks>>>
@@ -3122,9 +3123,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
 }
 
 export type ListMembersQueryResult = NonNullable<Awaited<ReturnType<typeof listMembers>>>
@@ -3561,9 +3562,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
 }
 
 export type ExportMemberQueryResult = NonNullable<Awaited<ReturnType<typeof exportMember>>>
@@ -3682,9 +3683,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOrganizers>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOrganizers>>, TError> }
 }
 
 export type ListOrganizersQueryResult = NonNullable<Awaited<ReturnType<typeof listOrganizers>>>
@@ -4009,9 +4010,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectPage>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectPage>>, TError> }
 }
 
 export type ProjectPageQueryResult = NonNullable<Awaited<ReturnType<typeof projectPage>>>
@@ -4137,9 +4138,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> }
 }
 
 export type ProjectCalendarFileQueryResult = NonNullable<Awaited<ReturnType<typeof projectCalendarFile>>>
@@ -4366,9 +4367,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjects>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjects>>, TError> }
 }
 
 export type ListProjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listProjects>>>
@@ -4591,9 +4592,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> }
 }
 
 export type GetProjectQueryResult = NonNullable<Awaited<ReturnType<typeof getProject>>>
@@ -4921,9 +4922,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAsked>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAsked>>, TError> }
 }
 
 export type ListAskedQueryResult = NonNullable<Awaited<ReturnType<typeof listAsked>>>
@@ -5148,9 +5149,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProjectGatherings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjectGatherings>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listProjectGatherings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjectGatherings>>, TError> }
 }
 
 export type ListProjectGatheringsQueryResult = NonNullable<Awaited<ReturnType<typeof listProjectGatherings>>>
@@ -5379,9 +5380,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUp>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUp>>, TError> }
 }
 
 export type ListLineUpQueryResult = NonNullable<Awaited<ReturnType<typeof listLineUp>>>
@@ -5609,9 +5610,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined && memberId !== null && memberId !== undefined, ...queryOptions});
 
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && memberId !== null && memberId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLineUpEntry>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLineUpEntry>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof getLineUpEntry>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLineUpEntry>>, TError> }
 }
 
 export type GetLineUpEntryQueryResult = NonNullable<Awaited<ReturnType<typeof getLineUpEntry>>>
@@ -5935,9 +5936,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSections>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSections>>, TError> }
 }
 
 export type ListSectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSections>>>
@@ -6459,9 +6460,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof currentSession>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof currentSession>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof currentSession>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof currentSession>>, TError> }
 }
 
 export type CurrentSessionQueryResult = NonNullable<Awaited<ReturnType<typeof currentSession>>>
@@ -6765,9 +6766,9 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 
 
 
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, ...queryOptions});
 
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
 }
 
 export type ReadSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof readSettings>>>

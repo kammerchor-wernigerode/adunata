@@ -6,7 +6,7 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { failedToLoad, loadedData } from '@/lib/source'
 import { countMembers } from '@/roster/sectionFilter'
 import { messageOfAnswer, noAnswer } from '@/lib/refusal'
 
@@ -24,7 +24,7 @@ export function DeleteSection({ section, locked, unsaved, onDeleted, onQuestionC
   const failureArea = useRef<HTMLDivElement>(null)
   const members = useListMembers()
   const failedMembers = failedToLoad(members)
-  const memberList = failedMembers ? undefined : dataOf(members.data)
+  const memberList = failedMembers ? undefined : loadedData(members)
   const liveCount = memberList && countMembers(memberList, `${section.id}`)
   const [askedCount, setAskedCount] = useState<number>()
   const count = askedCount ?? liveCount

@@ -6,7 +6,7 @@ import { destinationSteps, nameFrom, sectionsStep, type Step } from '@/app/steps
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { answeredData, loadedData } from '@/lib/source'
 import { SectionForm } from '../-components/SectionForm'
 
 const sectionStep: Step = {
@@ -18,7 +18,7 @@ export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/'
   staticData: { steps: [destinationSteps.settings, sectionsStep, sectionStep] },
   loader: async ({ context: { queryClient }, params: { sectionId } }) => {
     const [sections] = await Promise.all([queryClient.query(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())])
-    const list = dataOf(sections)
+    const list = answeredData(sections)
     if (list && !list.some((section) => String(section.id) === sectionId)) throw redirect({ to: '/settings/sections' })
   },
   remountDeps: ({ params }) => params,
@@ -31,7 +31,7 @@ function EditSectionPage() {
   const { sectionId } = Route.useParams()
   const sections = useListSections()
   const [asked, setAsked] = useState<Section>()
-  const list = dataOf(sections.data)
+  const list = loadedData(sections)
   if (!list) return null
   const section = list.find((candidate) => String(candidate.id) === sectionId) ?? asked
   if (!section) return <Navigate to="/settings/sections" />

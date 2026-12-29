@@ -40,7 +40,7 @@ import { instanceTimeZoneIn, useInstanceTimeZone } from '@/hooks/useInstanceTime
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { formatDay } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
+import { failedToLoad, loadedData, statusOf } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
 import { invitationCount } from '@/participation/invitationCount'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
@@ -91,9 +91,9 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const places = useRef<PlacesFieldHandle>(null)
   const formPath = useRef('')
   const projectsQuery = useListProjects()
-  const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
+  const projects = failedToLoad(projectsQuery) ? undefined : loadedData(projectsQuery)
   const countsQuery = useGetGatheringCounts(gathering?.id ?? 0, { query: { enabled: gathering !== undefined } })
-  const counts = failedToLoad(countsQuery) ? undefined : dataOf(countsQuery.data)
+  const counts = failedToLoad(countsQuery) ? undefined : loadedData(countsQuery)
   const invited = gathering ? counts && invitationCount(counts) : 0
   const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
   if (settledOrigin === undefined && projects !== undefined) {
@@ -250,7 +250,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   async function usableData<R extends { status: number; data: unknown }>(query: UseQueryResult<R, unknown>, gone = noAnswer) {
     const answer = query.isFetching ? await query.refetch({ cancelRefetch: false }) : query
     if (wasLeft() || statusOf(answer.data) === 401) return undefined
-    const data = failedToLoad(answer) ? undefined : dataOf(answer.data)
+    const data = failedToLoad(answer) ? undefined : loadedData(answer)
     if (data === undefined) {
       refuseWith(statusOf(answer.data) === 404 ? gone : noAnswer)
       void query.refetch()

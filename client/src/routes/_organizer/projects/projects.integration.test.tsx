@@ -24,7 +24,7 @@ import {
 } from '@/api/generated/api.msw'
 import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
-import { hasFailed } from '@/lib/dataOf'
+import { hasFailed } from '@/lib/source'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { gone, refusal } from '@/testing/answers'
@@ -1269,9 +1269,9 @@ describe('two failed parts of a project', () => {
     const answers: ((response: Response) => void)[] = []
     server.use(http.get('*/api/projects/7/asked', () => new Promise<Response>((resolve) => answers.push(resolve))))
     await userEvent.click(retryInLineUp())
-    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
     await waitFor(() => expect(answers).toHaveLength(1))
     answers[0]!(new HttpResponse(null, { status: 500 }))
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
   })
 
@@ -1292,7 +1292,7 @@ describe('two failed parts of a project', () => {
     expect(document.activeElement).toBe(screen.getByRole('main'))
   })
 
-  it('moves the focus to "Try again" in the section "Asked" and not to the one of the gatherings that failed again after it appeared', async () => {
+  it('moves the focus to "Try again" in the section "Asked" and not to the one of the gatherings that failed again before it', async () => {
     signedIn()
     server.use(
       http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })),
@@ -1306,11 +1306,11 @@ describe('two failed parts of a project', () => {
     server.use(http.get('*/api/projects/7/asked', () => held('asked')), http.get('*/api/projects/7/gatherings', () => held('gatherings')))
     await userEvent.click(retryInGatherings())
     await userEvent.click(retryInLineUp())
-    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
     await waitFor(() => expect(Object.keys(answers)).toHaveLength(2))
     answers['gatherings']!(HttpResponse.error())
     await waitFor(() => expect(isLocked(retryInGatherings())).toBe(false))
     answers['asked']!(new HttpResponse(null, { status: 500 }))
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
   })
 
@@ -1331,8 +1331,8 @@ describe('two failed parts of a project', () => {
     answers['gatherings']!(new HttpResponse(null, { status: 500 }))
     await waitFor(() => expect(isLocked(retryInGatherings())).toBe(false))
     answers['line-up']!(HttpResponse.json([]))
-    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
     answers['asked']!(new HttpResponse(null, { status: 500 }))
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
   })
 

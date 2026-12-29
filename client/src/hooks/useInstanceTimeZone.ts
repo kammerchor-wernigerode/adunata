@@ -1,6 +1,6 @@
 import { useReadSettings } from '@/api/generated/api'
 import type { InstanceSettings } from '@/api/generated/model'
-import { hasFailed } from '@/lib/dataOf'
+import { hasFailed } from '@/lib/source'
 
 export const settingsUntilFailure = {
   staleTime: ({ state }: { state: { status: string; data: unknown } }) => (hasFailed(state) ? 0 : Infinity),

@@ -22,7 +22,7 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { availableData, loadedData } from '@/lib/source'
 import { lineUpNotice } from '@/participation/lineUpNotice'
 import { AddMember } from './AddMember'
 import { CancelGathering } from './CancelGathering'
@@ -53,11 +53,11 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const [asking, setAsking] = useState(false)
   const offersCancellation = open || asking
   useFocusAfterQuestion(asking, offersCancellation ? 'offered' : 'none', cancelledStatementId)
-  const list = dataOf(invitations.data)
-  const memberList = dataOf(members.data)
+  const list = loadedData(invitations)
+  const memberList = loadedData(members)
   const projects = inProject ? gathering.projects : undefined
   const overview = useOverview(gathering.id)
-  const overviewData = dataOf(overview.data)
+  const overviewData = availableData(overview)
   const rows = overviewData?.rows
   const nobody = open && rows?.length === 0
   const invitedIds = new Set(list?.map((invitation) => invitation.memberId))
