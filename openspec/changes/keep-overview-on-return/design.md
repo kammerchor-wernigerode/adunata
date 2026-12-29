@@ -54,7 +54,7 @@ The ways back need no change. They already open `/gatherings/$gatheringId`, and 
 
 ### A chip that disappeared stays off
 
-`withAvailableSections` drops a chosen section that the overview no longer offers, but only from what it shows. With a state that lives longer, the chip would switch itself on again when it is offered again. The overview therefore writes the available sections back into the store once its data is loaded, as the member list does. Without data it writes nothing.
+`withAvailableSections` drops a chosen section that the overview no longer offers, but only from what it shows. With a state that lives longer, the chip would switch itself on again when it is offered again. The overview therefore writes the available sections back into the store once its data is loaded, as the member list does. Without data it writes nothing. While no section exists, the overview offers no chip of the group "Sections", so "No section" drops out as well.
 
 ### Architecture documentation and records
 

@@ -6,7 +6,7 @@ The tests go into `client/src/routes/_organizer/gatherings/$gatheringId/overview
 
 - [x] 1.1 Add `client/src/participation/overviewStore.ts` with the id of the gathering, the criteria, the state of "More filters", the sorting and the grouping in memory, and move the types of these fields there from `rows.ts`. Reset the store in `reloadStores` of `client/src/testing/stores.ts`. Verify with `pnpm run lint` and `pnpm run build` in `client/`.
 - [x] 1.2 Let `Overview.tsx` read and write the store instead of its `useState` for these fields, with the defaults when the store holds another gathering. Verify that the existing tests of the overview pass unchanged and that new tests pass for "Breadcrumbs of an invitation", "Back in the browser", "Cancel in the form of the gathering", "Save in the form of the gathering", "Member taken off the gathering", "Members invited", "Line-up of the gathering", "Line-up of a project" and "More filters in a narrow container". Scenarios that differ only in the way back share one parameterized test.
-- [x] 1.3 Write the available sections back into the store once the overview is loaded. Verify with tests for "Section deleted" and "Chip appears again".
+- [x] 1.3 Write the available sections back into the store once the overview is loaded. Drop "No section" as well while no section exists. Verify with tests for "Section deleted", "Last section deleted" and "Chip appears again".
 
 ## 2. End of the state
 

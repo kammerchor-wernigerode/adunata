@@ -78,6 +78,10 @@ A chip of the group "Sections", in German "Register", that is on and that the ov
 - **WHEN** an organizer turns on "Alto" and "Bass", opens a member from the list, another organizer deletes the section "Alto" and the first organizer returns to the overview
 - **THEN** only the chip "Bass" is on and the list shows the members of "Bass"
 
+#### Scenario: Last section deleted
+- **WHEN** the chip "No section", in German "Ohne Register", is on, the overview is fetched again after the last section was deleted, and once more after someone added a section
+- **THEN** the overview without a section shows every invitation and names no filter, and after that the chip "No section" is shown and off
+
 #### Scenario: Chip appears again
 - **WHEN** the chip "No section", in German "Ohne Register", is on, the overview is fetched again after the only invited member without a section got one, and once more after another member without a section was invited
 - **THEN** the chip "No section" is shown and off, and the list shows every invitation
