@@ -323,12 +323,13 @@ const STANDS = {
   approve: (j) => `Round ${j.round} stands before the merge`,
   merging: (j) => `Round ${j.round} stands before the merge`,
 }
-const STATES = ['working', 'github', 'paused']
-const stateOf = (job) => job.stage === 'remote' ? 'github' : job.paused ? 'paused' : 'working'
+const STATES = ['working', 'github', 'paused', 'skipped']
+const stateOf = (job) => job.skipped ? 'skipped' : job.stage === 'remote' ? 'github' : job.paused ? 'paused' : 'working'
 const nowText = {
   working: (j) => `<strong>Working.</strong> ${NOW[j.stage](j)}`,
   github: (j) => `<strong>Waits for GitHub</strong>${NOW.remote(j)}`,
   paused: (j) => `<strong>Paused.</strong> Older jobs go first. ${STANDS[j.stage](j)} until a place is free.`,
+  skipped: () => '<strong>Skipped.</strong> The issue is closed or lost its label.',
 }
 const LIVE_ROW = { build: 'build', gate: 'gate', review: 'review', publish: 'remote', remote: 'remote', approve: 'merge', merging: 'merge' }
 
@@ -343,7 +344,7 @@ function cells(job, r, n) {
     merge: r.conflict ? 'stop' : 'none',
   }
   const step = LIVE_ROW[job.stage]
-  if (current && step && !(job.stage === 'review' && reviews.includes('invalid'))) state[step] = stateOf(job) === 'paused' ? 'pause' : 'live'
+  if (current && step && !(job.stage === 'review' && reviews.includes('invalid'))) state[step] = ['paused', 'skipped'].includes(stateOf(job)) ? 'pause' : 'live'
   return state
 }
 
@@ -459,8 +460,7 @@ const unknownJob = (job) => `<article class="job card unknown">
 </article>`
 
 function openJob(job) {
-  const facts = [job.skipped ? 'The queue skips this job, because its issue is closed or lost its label.' : '',
-    `Started ${since(job.started)} ago.`,
+  const facts = [`Started ${since(job.started)} ago.`,
     job.feedback_waiting ? `${job.feedback_waiting} waits for the builder.` : ''].filter(Boolean).join(' ')
   const state = stateOf(job)
   return `<article class="job ${state}">
@@ -477,14 +477,15 @@ function openJob(job) {
 const activeJobs = () => snap.open.filter((j) => !j.waits)
 const openLimit = () => snap.concurrency + snap.stash
 const emptyPlaceCount = () => snap.concurrency - activeJobs().filter((j) => j.stage !== 'remote').length
-const placeIsFree = () => activeJobs().length < openLimit() && emptyPlaceCount() > 0
+const limitIsKnown = () => Number.isFinite(openLimit())
+const placeIsFree = () => !limitIsKnown() || activeJobs().length < openLimit() && emptyPlaceCount() > 0
 
 function openCount(known, unknown) {
   const count = (state) => known.filter((j) => stateOf(j) === state).length
   const open = known.length + unknown.length
-  const parts = [[count('working'), 'working'], [count('github'), 'waiting for GitHub'], [count('paused'), 'paused'], [unknown.length, 'in an unknown stage']]
+  const parts = [[count('working'), 'working'], [count('github'), 'waiting for GitHub'], [count('paused'), 'paused'], [count('skipped'), 'skipped'], [unknown.length, 'in an unknown stage']]
     .filter(([n]) => n).map(([n, words]) => `${n} ${words}`).join(', ')
-  const total = open > openLimit() ? `${open} jobs open, the limit is ${openLimit()}` : `${open} of ${openLimit()} jobs open`
+  const total = !limitIsKnown() ? `${plural(open, 'job', 'jobs')} open` : open > openLimit() ? `${open} jobs open, the limit is ${openLimit()}` : `${open} of ${openLimit()} jobs open`
   return parts ? `${total}: ${parts}` : total
 }
 
@@ -497,8 +498,8 @@ function emptyPlaces() {
 }
 
 function openRows(jobs) {
-  const [working, github, paused] = STATES.map((state) => jobs.filter((j) => stateOf(j) === state).sort((a, b) => a.started.localeCompare(b.started)).map(openJob))
-  return [...working, ...emptyPlaces(), ...github, ...paused]
+  const [working, github, paused, skipped] = STATES.map((state) => jobs.filter((j) => stateOf(j) === state).sort((a, b) => a.started.localeCompare(b.started)).map(openJob))
+  return [...working, ...emptyPlaces(), ...github, ...paused, ...skipped]
 }
 
 const finishedJob = (job) => `<li>
