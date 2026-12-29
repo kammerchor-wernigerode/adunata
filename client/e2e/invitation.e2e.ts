@@ -3,6 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { linkInNewMail, mailsTo } from './mailpit.ts'
+import { pickDay } from './pickDay.ts'
 import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
@@ -13,20 +14,6 @@ const organizer = 'organizer@example.org'
 /** Whether a member belongs to this test. Tests that run at the same time add members of their own. */
 function ownMember(member: Member): boolean {
   return member.mail === organizer || member.mail === 'grace@example.org' || /^singer\d+@example\.org$/.test(member.mail)
-}
-
-/** Opens the calendar of a day field, turns to the month of an ISO day and picks it. */
-async function pickDay(page: Page, label: string, day: string): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^${label} (Choose a day|\\w{3}, )`) }).click()
-  const grid = page.locator(`[role="grid"][aria-label="${label}"]`)
-  await expect(grid).toBeVisible()
-  const button = grid.locator(`[data-day="${day}"]:not([data-outside]) button`)
-  const nextMonth = page.locator('[data-slot="popover-content"]', { has: grid }).getByRole('button', { name: 'Go to the Next Month' })
-  for (let month = 0; month < 3 && !(await button.isVisible()); month++) {
-    await nextMonth.click()
-  }
-  await button.click()
-  await expect(grid).toBeHidden()
 }
 
 /** Waits until no finite CSS transition or animation runs any more, so that axe sees the final colors after a change of the color scheme. A transition that a newer one replaces rejects its promise, so the check repeats until none is left. Finished and paused animations do not count. */

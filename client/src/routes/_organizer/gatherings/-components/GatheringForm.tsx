@@ -19,7 +19,7 @@ import {
   useGetGatheringCounts,
   useListProjects,
 } from '@/api/generated/api'
-import type { Gathering, GatheringInput, JoinCheck, Project, ValidationErrors } from '@/api/generated/model'
+import type { Gathering, GatheringInput, JoinCheck, MembersToTell, Project, ValidationErrors } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
@@ -47,6 +47,7 @@ import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAn
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished, orFallback } from '@/lib/succeeded'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
+import { ChangeMailQuestion } from './ChangeMailQuestion'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
@@ -57,6 +58,7 @@ import { gatheringTexts } from './gatheringTexts'
 import { gatheringSchema } from './gatheringSchema'
 import { dayOfInput, emptyValues, inputOf, valuesOf, zonesOf, type GatheringValues, type TimesOnDays } from './gatheringValues'
 import { deadlineDays, lastDayToAnswer, type DeadlineUnit } from './deadline'
+import { useChangeMailQuestion } from './useChangeMailQuestion'
 
 const fields: GatheringField[] = ['projectIds', 'title', 'places', 'description', 'firstDay', 'startTime', 'lastDay', 'endTime', 'startZone', 'endZone', 'responseDeadlineDays']
 const zoneNames: ZoneName[] = ['startZone', 'endZone']
@@ -85,6 +87,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const [refusal, setRefusal] = useState<Message>()
   const [saved, setSaved] = useState<Gathering>()
   const [step, setStep] = useState<Step>()
+  const { ask, dialog } = useChangeMailQuestion()
   const places = useRef<PlacesFieldHandle>(null)
   const formPath = useRef('')
   const projectsQuery = useListProjects()
@@ -280,11 +283,24 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     if (membersInvited && joins(values)) return openStep(values)
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
     await shownLongEnough()
+    return actOnSave(result, values, addAnother)
+  }
+
+  async function actOnSave(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean): Promise<void> {
+    if (result.status === 409) return askAboutMail(values, result.data, `${id}-save`, (answer) => refusingWithoutAnswer(() => actOnSave(answer, values, addAnother)))
     if (result.status === 422 && refusedAsChanged(result.data)) {
       await refreshCounts()
       return openStep(values, { id: 'join-check-changed', args: { title: values.title } })
     }
     return settle(result, values, addAnother, false)
+  }
+
+  function askAboutMail(values: GatheringInput, mail: MembersToTell, originId: string, proceed: (answer: changeGatheringResponse) => Promise<unknown>) {
+    if (gathering && !wasLeft()) ask({ gatheringId: gathering.id, values, mail, originId, proceed })
+  }
+
+  async function refusingWithoutAnswer(act: () => Promise<unknown>) {
+    if (!(await finished(act))) refuseWith(noAnswer)
   }
 
   async function refreshCounts() {
@@ -305,8 +321,14 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     const changesNobody = check.projects.every((joined) => joined.entering === 0 && joined.asked === 0 && joined.fromLineUp === 0)
     if (!changesNobody) return showStep({ values, check, error })
     if (wasLeft()) return
-    const answer = await changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation })
+    const confirmed = { ...values, joinConfirmation: check.confirmation }
+    const answer = await changeGathering(gathering.id, confirmed)
     await shownLongEnough()
+    return actOnConfirmedSave(answer, values, confirmed)
+  }
+
+  async function actOnConfirmedSave(answer: changeGatheringResponse, values: GatheringInput, confirmed: GatheringInput): Promise<void> {
+    if (answer.status === 409) return askAboutMail(confirmed, answer.data, `${id}-save`, (decided) => refusingWithoutAnswer(() => actOnConfirmedSave(decided, values, confirmed)))
     if (answer.status === 422 && refusedAsChanged(answer.data)) {
       await refreshCounts()
       return checkAgain(values)
@@ -317,13 +339,20 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   /** Saves the change confirmed in the step. Once the server took the save, nothing that follows reopens the step, so a second click never saves without the join. */
   async function saveFromStep(): Promise<Outcome> {
     if (!gathering || !step || wasLeft()) return true
-    const { values, check } = step
+    const confirmed = { ...step.values, joinConfirmation: step.check.confirmation }
     showStep({ ...step, error: undefined })
-    const result = await orFallback<changeGatheringResponse | undefined>(() => changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation }), undefined)
+    const result = await orFallback<changeGatheringResponse | undefined>(() => changeGathering(gathering.id, confirmed), undefined)
     await shownLongEnough()
+    if (result?.status === 409) askAboutMail(confirmed, result.data, joinSaveId, (answer) => actOnSaveFromStep(answer, step))
+    else await actOnSaveFromStep(result, step)
+    return true
+  }
+
+  async function actOnSaveFromStep(result: changeGatheringResponse | undefined, from: Step) {
+    const { values } = from
     if (result?.status === 200) {
       if (!(await finished(() => settle(result, values, false, true)))) failAfterSave()
-      return true
+      return
     }
     const done = await finished(async () => {
       if (result?.status === 422 && refusedAsChanged(result.data)) {
@@ -331,16 +360,15 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
         return checkAgain(values, joinSaveId)
       }
       if (result?.status === 401 || result?.status === 422) {
-        showStep(result.status === 422 ? undefined : step)
+        showStep(result.status === 422 ? undefined : from)
         return settle(result, values, false, true)
       }
-      return failInStep(step, result && messageOfAnswer(result, gatheringTexts))
+      return failInStep(from, result && messageOfAnswer(result, gatheringTexts))
     })
     if (!done) {
       await shownLongEnough()
-      failInStep(step)
+      failInStep(from)
     }
-    return true
   }
 
   function failInStep(shown: Step, error = noAnswer) {
@@ -842,6 +870,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           onBack={backToForm}
         />
       )}
+      {dialog && <ChangeMailQuestion {...dialog} />}
     </>
   )
 }

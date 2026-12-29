@@ -769,6 +769,16 @@ member-links-text = { $count ->
 member-links-send = Save and send new links
 member-links-without = Save without sending
 
+gathering-change-title = Send a mail about the change?
+gathering-change-text = { $count ->
+        [one] The mail goes to one member in 5 minutes.
+       *[other] The mail goes to { $count } members in 5 minutes.
+    }
+gathering-change-replaces = It replaces the waiting mail about an earlier change. Without a new mail, the waiting one goes out with the new state.
+gathering-change-mail-left = The waiting mail went out meanwhile. Choose again.
+gathering-change-send = Save and send mail
+gathering-change-without = Save without a new mail
+
 settings-title = Settings
 settings-all = All settings
 settings-lists = Lists of the ensemble

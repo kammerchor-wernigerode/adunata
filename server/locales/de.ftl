@@ -845,6 +845,16 @@ member-links-text = { $count ->
 member-links-send = Speichern und neue Links senden
 member-links-without = Speichern ohne zu senden
 
+gathering-change-title = Mail zur Änderung senden?
+gathering-change-text = { $count ->
+        [one] Die Mail wird in 5 Minuten an ein Mitglied verschickt.
+       *[other] Die Mail wird in 5 Minuten an { $count } Mitglieder verschickt.
+    }
+gathering-change-replaces = Sie ersetzt die wartende Mail zu einer früheren Änderung. Ohne neue Mail wird die wartende mit dem neuen Stand verschickt.
+gathering-change-mail-left = Die wartende Mail ist inzwischen verschickt. Wähle noch einmal.
+gathering-change-send = Speichern und Mail senden
+gathering-change-without = Speichern ohne neue Mail
+
 settings-title = Einstellungen
 settings-all = Alle Einstellungen
 settings-lists = Listen des Ensembles
