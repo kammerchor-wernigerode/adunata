@@ -2607,7 +2607,9 @@ describe('notice after a resend from the overview', () => {
     await userEvent.click(screen.getByRole('searchbox'))
     send.answer(new HttpResponse(null, { status: 204 }))
     const notice = await within(row).findByText('New link resent to Sophie.')
-    expect(regions).toContain(notice.closest('[role="status"]'))
+    const region = notice.closest('[role="status"]')
+    expect(regions).toContain(region)
+    expect(region?.classList).not.toContain('empty:hidden')
     expect(document.activeElement).toBe(screen.getByRole('searchbox'))
   })
 
