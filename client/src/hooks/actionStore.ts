@@ -43,10 +43,8 @@ export function forgetFailure(key: string) {
   if (useActions.getState()[key]?.running === false) forgetAction(key)
 }
 
-export async function shownLongEnough() {
-  answersHeldBack += 1
-  await passed(longestMissingTime)
-  answersHeldBack -= 1
+export function shownLongEnough() {
+  return passed(longestMissingTime)
 }
 
 export function ownSignShownLongEnough(key: string) {
@@ -56,7 +54,9 @@ export function ownSignShownLongEnough(key: string) {
 async function passed(missing: () => number) {
   const wait = missing()
   if (wait <= 0) return
+  answersHeldBack += 1
   await new Promise((resolve) => setTimeout(resolve, wait))
+  answersHeldBack -= 1
   await passed(missing)
 }
 

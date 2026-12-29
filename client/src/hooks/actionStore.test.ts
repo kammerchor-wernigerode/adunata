@@ -67,12 +67,15 @@ describe('state of an action', () => {
     expect(signs).not.toContain(true)
   })
 
-  it('shows the sign of an action that still runs once the answer of another one is no longer held back', async () => {
+  it.each([
+    ['any sign', shownLongEnough],
+    ['its own sign', () => ownSignShownLongEnough('download')],
+  ])('shows the sign of an action that still runs once the answer of another one is no longer held back for %s', async (_, held) => {
     startAction('download')
     await vi.advanceTimersByTimeAsync(200)
     startAction('resend')
     await vi.advanceTimersByTimeAsync(900)
-    void shownLongEnough()
+    void held()
     await vi.advanceTimersByTimeAsync(399)
     expect(signShows('resend')).toBe(false)
     await vi.advanceTimersByTimeAsync(1)
