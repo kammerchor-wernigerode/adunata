@@ -164,6 +164,21 @@ test('skeleton that appears later pulses together with the first one', async ({ 
   await expect(page.locator('[data-slot=skeleton-word]').first()).toBeHidden()
 })
 
+test('bars that a change of the width brings up pulse together with the others', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await rememberShape(page)
+  await hold(page, 'gatherings/5/overview', overview)
+  await page.reload()
+  await expect(frame(page)).toHaveCount(2)
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-slot=skeleton]')].filter((bar) => bar.checkVisibility()).length)
+  const narrow = await shown()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect.poll(shown).not.toBe(narrow)
+  const starts = () => page.evaluate(() => [...new Set([...document.querySelectorAll('[data-slot=skeleton]')].filter((bar) => bar.checkVisibility()).map((bar) => bar.getAnimations()[0]?.startTime))])
+  await expect.poll(starts).toEqual([0])
+})
+
 test('bars of a skeleton have the system colour under forced colours', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' })
   await answerPage(page)
