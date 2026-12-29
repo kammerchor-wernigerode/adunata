@@ -22,7 +22,7 @@ We considered passwords, an external identity provider, a link that signs in whe
 
 ## Status
 
-Accepted. [ADR 0030](0030-sign-in-link-and-sessions-follow-their-aggregates.md) supersedes the sentence that the button redeems the link in one `UPDATE` statement and the sentence that revoking the role ends a session without extra bookkeeping.
+Accepted. [ADR 0030](0030-sign-in-link-and-sessions-follow-their-aggregates.md) supersedes the sentence that the button redeems the link in one `UPDATE` statement and the sentence that revoking the role ends a session without extra bookkeeping. [ADR 0040](0040-tasks-of-a-gateway-left-to-the-operator.md) supersedes the limit per network address and the rule for the form of the cookie.
 
 ## Consequences
 
