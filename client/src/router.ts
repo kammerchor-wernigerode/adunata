@@ -43,7 +43,7 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     const redirected = entry === loadingEntry
     loadingEntry = entry
     if (toLocation.pathname === openedPath) {
-      if (hrefChanged && !redirected) countPress()
+      if (hrefChanged && !redirected && !shownPageOf(router)) countPress()
       return
     }
     openedPath = toLocation.pathname

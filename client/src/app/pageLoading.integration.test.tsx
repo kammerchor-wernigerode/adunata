@@ -149,6 +149,23 @@ describe('request of a link before the press', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
   })
 
+  it('leaves the open page after a press with another search when the request of another link ends the session', async () => {
+    serve()
+    const { router } = renderApp('/members')
+    await screen.findByRole('link', { name: /Ada Lovelace/ })
+    const gatherings = heldRequest('*/api/gatherings')
+    server.use(gatherings.handler)
+    const preload = act(() => router.preloadRoute({ to: '/gatherings' }))
+    await gatherings.asked()
+    await act(() => router.navigate({ to: '/members', search: { sections: 'none' } }))
+    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    gatherings.answer(new HttpResponse(null, { status: 401 }))
+    await preload
+    await act(resultRendered)
+    expect(router.state.location.pathname).toBe('/members')
+    expect(screen.getByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
+  })
+
   it('leaves the alert of the open page while it asks for the same data again', async () => {
     serve(http.get('*/api/sections', failure))
     const { router } = renderApp('/settings')

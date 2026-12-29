@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { createFileRoute, deepEqual, Outlet, redirect, trimPathRight } from '@tanstack/react-router'
 import { sessionQueryOptions } from '@/access/useOrganizer'
 import type { currentSessionResponse } from '@/api/generated/api'
@@ -17,15 +18,15 @@ export const Route = createFileRoute('/_organizer')({
     }
     const page = context.shownPage()
     const stays = page?.pathname === trimPathRight(location.pathname)
-    const queryClient = stays ? onShownPage(context.queryClient) : context.queryClient
+    const sameEntry = stays && deepEqual(page.search, matches.at(-1)?.search)
+    const queryClient: QueryClient = stays ? onShownPage(context.queryClient, !sameEntry) : context.queryClient
     const options = sessionQueryOptions()
     const known = context.queryClient.getQueryData(options.queryKey)?.status === 200
     if (!known) {
       signInWithoutSession(await queryClient.query(options))
       return { queryClient }
     }
-    const sameEntry = stays && deepEqual(page.search, matches.at(-1)?.search)
-    const checkingClient = pageClockRuns() ? queryClient : onShownPage(context.queryClient)
+    const checkingClient = pageClockRuns() ? queryClient : onShownPage(context.queryClient, !sameEntry)
     await Promise.race([checkingClient.query(options).then(signInWithoutSession), ...longestWait(sameEntry, stays)])
     return { queryClient }
   },

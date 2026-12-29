@@ -13,14 +13,14 @@ export function aheadOfPress(shared: QueryClient): QueryClient {
 
   async function keepingShownData<Options extends Asked, T>(options: Options, load: (quiet: Options) => Promise<T>): Promise<T> {
     const queryHash = hashKey(options.queryKey)
-    const presses = countedPresses()
+    const presses = countedPresses(queryHash)
     let shown = queryCache.get(queryHash)?.state
     const wasIdle = shown === undefined || shown.fetchStatus === 'idle'
     let fetches = 0
     let finished = false
     let outdated = false
     const startedHere = () => wasIdle && fetches === 1
-    const beforePress = () => !finished && startedHere() && presses === countedPresses()
+    const beforePress = () => !finished && startedHere() && presses === countedPresses(queryHash)
 
     const unsubscribe = queryCache.subscribe((event) => {
       if (event.type !== 'updated' || event.query.queryHash !== queryHash) return

@@ -1,7 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
+import { hashKey, QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { aheadOfPress } from './aheadOfPress'
-import { startPageClock } from './pageClock'
+import { countJoinOf, startPageClock } from './pageClock'
 
 const queryKey = ['/api/members']
 const loaded = { status: 200, data: 'members' }
@@ -64,6 +64,19 @@ describe('request ahead of a press', () => {
     queryClient.setQueryData(queryKey, loaded)
     await aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: failsAfterPress })
     expect(queryClient.getQueryState(queryKey)?.status).toBe('error')
+  })
+
+  it.each([
+    ['keeps good data when a press on the shown page asks for other data', ['/api/gatherings'], 'success'],
+    ['shows its failure when a press on the shown page asks for its data', queryKey, 'error'],
+  ])('%s', async (_, asked, status) => {
+    queryClient.setQueryData(queryKey, loaded)
+    const failsAfterJoin = () => {
+      countJoinOf(hashKey(asked))
+      return fails()
+    }
+    await aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: failsAfterJoin })
+    expect(queryClient.getQueryState(queryKey)?.status).toBe(status)
   })
 
   it('takes no ended session over before the press', async () => {
