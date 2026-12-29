@@ -718,4 +718,44 @@ describe('deletion while the responses are missing', () => {
     list.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
+  it.each([
+    ['members', weekend],
+    ['sections', inProject],
+  ])('shows no failure between the deletion and the list when the %s fail', async (data, gathering) => {
+    const [missing, list] = [held(data), held('gatherings')]
+    const { clock, router } = await pressedGathering(getGetGatheringMockHandler(gathering), missing.handler, http.delete('*/api/gatherings/5', () => new HttpResponse(null, { status: 204 })))
+    await clock.pass(2000)
+    await waitFor(() => expect(queryTitle()).toBeTruthy())
+    server.use(list.handler)
+    const question = await openQuestion('Delete gathering')
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete gathering' }))
+    await list.asked()
+    missing.answer(failure())
+    await clock.pass(2000)
+    expect(document.body.textContent).not.toContain(noAnswer)
+    list.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
+  it('shows no failure when the responses are gone while the sign of the deletion still stands', async () => {
+    const [overview, deletionAnswer, list] = [ofResponses(), heldRequest('*/api/gatherings/5', 'delete'), held('gatherings')]
+    const { clock, router } = await pressedGathering(overview.handler, deletionAnswer.handler)
+    await clock.pass(2000)
+    await waitFor(() => expect(queryTitle()).toBeTruthy())
+    server.use(list.handler)
+    const question = await openQuestion('Delete gathering')
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete gathering' }))
+    await deletionAnswer.asked()
+    await clock.pass(1000)
+    overview.answer(gone())
+    await clock.pass(100)
+    deletionAnswer.answer(new HttpResponse(null, { status: 204 }))
+    await clock.pass(100)
+    expect(list.count()).toBe(0)
+    await clock.pass(2000)
+    await list.asked()
+    expect(document.body.textContent).not.toContain(noAnswer)
+    list.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
 })

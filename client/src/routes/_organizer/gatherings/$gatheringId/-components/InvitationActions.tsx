@@ -51,6 +51,7 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
   const lineUpAt = useListLineUpAt(gathering.id, { query: { enabled: open && inProject && !deleted } })
   const sections = useListSections({ query: { enabled: open && inProject } })
   const needed: AreaQuery[] = inProject ? [invitations, lineUpAt, sections] : [invitations, members]
+  const neededState = stateOfAll(needed)
   const invitedCount = useRouterState({ select: (state) => state.location.state.invited })
   const lineUpSaved = useArrivalNotice('lineUpSaved')
   const takenOff = useArrivalNotice('takenOff')
@@ -114,7 +115,7 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
       {open && (
         <Area
           name={translate(heading)}
-          source={stateOfAll(needed)}
+          source={deleted && neededState === 'failed' ? 'loading' : neededState}
           skeleton={<Skeleton className="mb-4 h-11 w-48 rounded-lg" />}
           retry={() => loadMissing(needed)}
           headingId="invitations-heading"

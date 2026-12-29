@@ -5,7 +5,6 @@ import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
 import { SkeletonFrame } from '@/components/SkeletonFrame'
 import { SkeletonLine } from '@/components/SkeletonLine'
-import { shownLongEnough } from '@/hooks/actionStore'
 import { useAreaState } from '@/hooks/useAreaState'
 import { useTranslate } from '@/l10n/translate'
 import { availableData, sourceOf } from '@/lib/source'
@@ -35,7 +34,6 @@ export function DeleteGathering({ gathering, deleted, onDeleted }: { gathering: 
   async function remove() {
     const result = await deleteGathering(gathering.id)
     if (result.status !== 204 && result.status !== 404) return messageOfAnswer(result)
-    await shownLongEnough()
     await onDeleted()
     return true
   }

@@ -19,6 +19,7 @@ import { DayStrip } from '@/components/DayStrip'
 import { GatheringTimes } from '@/components/GatheringTimes'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { settingsUntilFailure } from '@/hooks/useInstanceTimeZone'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
@@ -124,6 +125,7 @@ function GatheringPage() {
           const ofGathering = ({ queryKey }: { queryKey: QueryKey }) => String(queryKey[0]) === path || String(queryKey[0]).startsWith(`${path}/`)
           setDeletedId(data.id)
           await queryClient.cancelQueries({ predicate: ofGathering })
+          await shownLongEnough()
           await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
           await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
           await navigate({ to: '/gatherings', state: { deleted: title }, replace: true })
