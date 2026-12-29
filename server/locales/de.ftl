@@ -1266,6 +1266,10 @@ error-time-offset = Diese Uhrzeit passt nicht zu ihrer Zeitzone. Prüfe Uhrzeit 
 error-language-unavailable = Diese Sprache gibt es hier nicht. Wähle eine andere.
 error-page-title = Die Seite lädt gerade nicht
 error-retry = Erneut versuchen
+loading = Lädt …
+loading-page = Die Seite lädt.
+loading-part = Ein Teil der Seite lädt noch.
+loading-done = Alles ist geladen.
 
 running-save = Speichert …
 running-send = Sendet …

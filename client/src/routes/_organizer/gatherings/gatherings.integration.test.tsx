@@ -26,7 +26,7 @@ import type { Gathering, GatheringInput, ListedGathering, ListedProject, Respons
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
-import { focusedHeading, followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { focusedHeading, followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, statusRegions, violations } from '@/testing/app'
 import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -306,7 +306,7 @@ function placesInput() {
 
 /** The line that names the gathering stored with save and add another. It comes before the announcements of the places. */
 function savedLine() {
-  return screen.getAllByRole('status')[0]!
+  return statusRegions()[0]!
 }
 
 function fieldOf(name: string) {

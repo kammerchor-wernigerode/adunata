@@ -21,7 +21,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, statusRegions, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
@@ -80,7 +80,7 @@ function holdAnswer(method: 'get' | 'put', route: string) {
 }
 
 function countStatus(): HTMLElement {
-  return screen.getAllByRole('status')[0]!
+  return statusRegions()[0]!
 }
 
 function visibleCount(): HTMLElement {
@@ -88,7 +88,7 @@ function visibleCount(): HTMLElement {
 }
 
 function copyStatus(): HTMLElement {
-  return screen.getAllByRole('status')[1]!
+  return statusRegions()[1]!
 }
 
 function copyButton(row: string): HTMLElement {

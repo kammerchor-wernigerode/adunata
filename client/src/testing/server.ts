@@ -1,5 +1,5 @@
 import { cleanup } from '@testing-library/react'
-import type { RequestHandler } from 'msw'
+import { http, type RequestHandler } from 'msw'
 import { setupServer, type SetupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, onTestFinished } from 'vitest'
 import { cancelRenderedQueries } from './app'
@@ -32,9 +32,11 @@ export function failOnIsoDates() {
   }
 }
 
-/** Starts an API mock for the tests of a file. A test fails if the text of its page holds a date in ISO form when the test ends or if its page made a request that no handler matched. */
+const askedAheadOfGathering = ['/api/members', '/api/sections', '/api/settings', '/api/gatherings/:id/line-up', '/api/gatherings/:id/overview', '/api/gatherings/:id/invitations']
+
+/** Starts an API mock for the tests of a file. The page of a gathering asks for some data before it knows whether it needs them. They fail unless a test answers them. A test fails if the text of its page holds a date in ISO form when the test ends or if its page made a request that no handler matched. */
 export function setupApiServer(...handlers: RequestHandler[]) {
-  const server = setupServer(...handlers)
+  const server = setupServer(...handlers, ...askedAheadOfGathering.map((path) => http.get(path, () => new Response(null, { status: 404 }))))
   beforeAll(() =>
     server.listen({
       onUnhandledFrame: ({ frame, defaults }) => {

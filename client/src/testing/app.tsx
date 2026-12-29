@@ -99,6 +99,16 @@ export async function followDestination(name: string) {
   await userEvent.click(within(await screen.findByRole('dialog', { name: 'Menu' })).getByRole('link', { name }))
 }
 
+export function loadingRegion(): HTMLElement {
+  const region = document.querySelector<HTMLElement>('[role="status"][data-slot="loading-status"]')
+  if (!region) throw new Error('The page has no region about its loading')
+  return region
+}
+
+export function statusRegions(): HTMLElement[] {
+  return screen.getAllByRole('status').filter((region) => region !== loadingRegion())
+}
+
 export async function openQuestion(trigger: string) {
   await userEvent.click(await screen.findByRole('button', { name: trigger }))
   return screen.findByRole('alertdialog')

@@ -1,8 +1,12 @@
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { focusArrival } from '@/app/focusArrival'
+import { useLoadingMessage } from '@/hooks/loadingAnnouncement'
+import { useTranslate } from '@/l10n/translate'
 
 export function RootLayout() {
+  const translate = useTranslate()
+  const loadingMessage = useLoadingMessage()
   const pathname = useRouterState({ select: (state) => state.resolvedLocation?.pathname })
   const shownPathname = useRef(pathname)
 
@@ -13,5 +17,12 @@ export function RootLayout() {
     if (!firstPage) focusArrival()
   }, [pathname])
 
-  return <Outlet />
+  return (
+    <>
+      <div role="status" data-slot="loading-status" className="sr-only">
+        {loadingMessage && translate(loadingMessage)}
+      </div>
+      <Outlet />
+    </>
+  )
 }

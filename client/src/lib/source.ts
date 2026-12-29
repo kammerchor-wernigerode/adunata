@@ -15,6 +15,20 @@ export function sourceOf<R extends Answer>({ data, error }: { data: R | undefine
   return error ? { state: 'failed', error } : { state: 'loading' }
 }
 
+type Reload = { status: string; data: unknown }
+
+export type AreaQuery = { data: Answer | undefined; error: unknown; refetch: (options?: { cancelRefetch?: boolean }) => Promise<Reload> }
+
+export function stateOfAll(queries: AreaQuery[]): Source<unknown>['state'] {
+  const states = new Set(queries.map((query) => sourceOf(query).state))
+  if (states.has('failed')) return 'failed'
+  return states.has('loading') ? 'loading' : 'loaded'
+}
+
+export function loadMissing(queries: AreaQuery[]): Promise<Reload[]> {
+  return Promise.all(queries.filter((query) => sourceOf(query).state !== 'loaded').map((query) => query.refetch({ cancelRefetch: false })))
+}
+
 export function loadedData<R extends Answer>(query: { data: R | undefined; error: unknown }): Loaded<R> | undefined {
   const source = sourceOf(query)
   if (source.state === 'failed') throw source.error

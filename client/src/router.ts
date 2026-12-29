@@ -4,6 +4,7 @@ import { NotFound } from '@/app/NotFound'
 import { RouteError } from '@/app/RouteError'
 import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
+import { clearLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import type { StartAndEnd } from '@/lib/dayOrTime'
 import { startPageClock } from '@/lib/pageClock'
 import { resetOverviewViewOutside } from '@/participation/overviewStore'
@@ -38,6 +39,7 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     if (toLocation.pathname === openedPath) return
     openedPath = toLocation.pathname
     startPageClock()
+    clearLoadingAnnouncement()
   })
   onExpiredSession(queryClient, () => {
     if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })

@@ -8,9 +8,9 @@ import { resultRendered } from '@/lib/resultRendered'
 
 type Reloaded = Parameters<typeof failedToLoad>[0] | false
 
-type LoadFailedProps = { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[] }
+type LoadFailedProps = { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[]; announcedElsewhere?: boolean }
 
-export function LoadFailed({ retry, focusAfterwards, alsoReloads }: LoadFailedProps) {
+export function LoadFailed({ retry, focusAfterwards, alsoReloads, announcedElsewhere }: LoadFailedProps) {
   const translate = useTranslate()
   const id = buttonIdOf(focusAfterwards)
   const { action, retry: run } = useRetry(id, alsoReloads?.map(buttonIdOf) ?? [])
@@ -31,7 +31,7 @@ export function LoadFailed({ retry, focusAfterwards, alsoReloads }: LoadFailedPr
 
   return (
     <Alert variant="error">
-      <p>{translate('error-unexpected')}</p>
+      <p aria-hidden={announcedElsewhere}>{translate('error-unexpected')}</p>
       <AlertAction>
         <ActionButton id={id} action={action} runningText="running-load" type="button" variant="outline" onClick={() => run(reload)}>
           {translate('error-retry')}

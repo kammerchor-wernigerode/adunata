@@ -10,6 +10,7 @@ import { ActionButton } from '@/components/ActionButton'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
+import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { startPageClock } from '@/lib/pageClock'
@@ -25,6 +26,7 @@ export function RouteError({ error }: { error?: unknown }) {
   const [ownFrame] = useState<FrameKind>(organizer ? 'organizer' : 'narrow')
   const id = useId()
   const { action, retry } = useRetry(id)
+  useClearedLoadingAnnouncement()
 
   function failsPage(query: Query) {
     return hasFailed(query.state) && !holdsSession(query) && (query.state.status === 'success' || query.state.error === error)
