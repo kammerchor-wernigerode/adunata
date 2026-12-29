@@ -42,10 +42,18 @@ export function compare(a, b) {
   return Math.sign(left.preRelease.length - right.preRelease.length);
 }
 
-export function highestStable(versions) {
+function maximum(versions) {
   return versions
-    .filter((version) => pattern.test(version) && parse(version).preRelease.length === 0)
+    .filter((version) => pattern.test(version))
     .reduce((highest, version) => (highest === undefined || compare(version, highest) > 0 ? version : highest), undefined);
+}
+
+export function highestStable(versions) {
+  return maximum(versions.filter((version) => pattern.test(version) && parse(version).preRelease.length === 0));
+}
+
+export function newestRelease(versions) {
+  return highestStable(versions) ?? maximum(versions);
 }
 
 export function highestPatch(minor, versions) {
@@ -55,7 +63,8 @@ export function highestPatch(minor, versions) {
 const usage = `Usage:
   semver.mjs greater <a> <b>                          exits 0 if a has a higher precedence than b, 1 otherwise
   semver.mjs highest-stable <version>...              prints the highest version without a pre-release part and skips other tags
-  semver.mjs highest-patch <year.minor> <version>...  does the same among the versions of one minor version`;
+  semver.mjs highest-patch <year.minor> <version>...  does the same among the versions of one minor version
+  semver.mjs newest-release <version>...              prints the highest stable version, or the highest pre-release without a stable one`;
 
 function main([command, ...versions]) {
   if (command === "greater" && versions.length === 2) {
@@ -64,6 +73,11 @@ function main([command, ...versions]) {
   if (command === "highest-stable") {
     const highest = highestStable(versions);
     if (highest !== undefined) console.log(highest);
+    return 0;
+  }
+  if (command === "newest-release") {
+    const newest = newestRelease(versions);
+    if (newest !== undefined) console.log(newest);
     return 0;
   }
   if (command === "highest-patch" && versions.length > 0) {

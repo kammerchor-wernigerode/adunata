@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const exceptionsFile = new URL("../audit-exceptions.json", import.meta.url);
 const severities = new Set(["info", "low", "moderate", "high", "critical"]);
@@ -57,27 +58,43 @@ function problems(found, exceptions, today) {
 }
 
 function staleExceptions(found, exceptions) {
-  const ids = new Set(found.map((advisory) => advisory.id));
+  const matching = new Set(matchingExceptions(found, exceptions));
   return exceptions
-    .filter((exception) => !ids.has(exception.id))
+    .filter((exception) => !matching.has(exception))
     .map((exception) => `exception for ${exception.id} matches no advisory, remove it from audit-exceptions.json`);
 }
 
-const found = advisories(readReport(process.argv[2]));
-const exceptions = JSON.parse(readFileSync(exceptionsFile, "utf8"));
-const failures = problems(found, exceptions, new Date().toISOString().slice(0, 10));
-const stale = staleExceptions(found, exceptions);
+function matchingExceptions(found, exceptions) {
+  const ids = new Set(found.map((advisory) => advisory.id));
+  return exceptions.filter((exception) => ids.has(exception.id));
+}
 
-for (const advisory of found.filter((candidate) => !failingSeverities.has(candidate.severity))) {
-  console.log(`${advisory.id} (${advisory.severity}) in ${[...advisory.packages].join(", ")}: ${advisory.title}`);
+export function judge(found, listed, today, mode) {
+  const exceptions = mode === "--release" ? matchingExceptions(found, listed) : listed;
+  return { failures: problems(found, exceptions, today), stale: staleExceptions(found, exceptions) };
 }
-if (staleExceptionsFail) {
-  failures.push(...stale);
-} else {
-  stale.forEach((message) => console.warn(`warning: ${message}`));
+
+function check(path, mode) {
+  const found = advisories(readReport(path));
+  const listed = JSON.parse(readFileSync(exceptionsFile, "utf8"));
+  const { failures, stale } = judge(found, listed, new Date().toISOString().slice(0, 10), mode);
+
+  for (const advisory of found.filter((candidate) => !failingSeverities.has(candidate.severity))) {
+    console.log(`${advisory.id} (${advisory.severity}) in ${[...advisory.packages].join(", ")}: ${advisory.title}`);
+  }
+  if (staleExceptionsFail) {
+    failures.push(...stale);
+  } else {
+    stale.forEach((message) => console.warn(`warning: ${message}`));
+  }
+  if (failures.length > 0) {
+    console.error(failures.join("\n"));
+    process.exitCode = 1;
+    return;
+  }
+  console.log("advisories ok");
 }
-if (failures.length > 0) {
-  console.error(failures.join("\n"));
-  process.exit(1);
+
+if (realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
+  check(process.argv[2], process.argv[3]);
 }
-console.log("advisories ok");
