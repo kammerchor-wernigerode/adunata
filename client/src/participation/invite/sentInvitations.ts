@@ -1,42 +1,21 @@
-const storageKey = 'adunata.sent-invitations'
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { browserStorage } from '@/lib/browserStorage'
 
-let sentFlows = new Set(storedSentFlows())
-const listeners = new Set<() => void>()
+type SentInvitations = { flows: string[] }
 
-function storedSentFlows(): string[] {
-  try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
-    return Array.isArray(value) ? value.filter((flow): flow is string => typeof flow === 'string') : []
-  } catch {
-    return []
-  }
+function parseFlows(text: string): SentInvitations | undefined {
+  const flows: unknown = JSON.parse(text)
+  return Array.isArray(flows) ? { flows: flows.filter((flow): flow is string => typeof flow === 'string') } : undefined
 }
 
-function storeSentFlows() {
-  try {
-    sessionStorage.setItem(storageKey, JSON.stringify([...sentFlows]))
-  } catch {
-    return
-  }
-}
+export const useSentInvitations = create<SentInvitations>()(
+  persist((): SentInvitations => ({ flows: [] }), {
+    name: 'adunata.sent-invitations',
+    storage: browserStorage(() => sessionStorage, { parse: parseFlows, format: ({ flows }) => JSON.stringify(flows) }),
+  }),
+)
 
-export function recordSent(flow: string) {
-  sentFlows.add(flow)
-  storeSentFlows()
-  for (const listener of listeners) listener()
-}
-
-export function wasSent(flow: string) {
-  return sentFlows.has(flow)
-}
-
-export function subscribeSent(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-export function forgetSentInMemory() {
-  sentFlows = new Set(storedSentFlows())
+export function recordSent(flow: string): void {
+  useSentInvitations.setState(({ flows }) => ({ flows: [...flows, flow] }))
 }

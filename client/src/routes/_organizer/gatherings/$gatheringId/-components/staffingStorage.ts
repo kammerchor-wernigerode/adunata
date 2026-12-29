@@ -1,22 +1,22 @@
-const storageKey = 'adunata.staffing-open'
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { browserStorage, followOtherTabs } from '@/lib/browserStorage'
 
-/** The stored fold choice: `true` for unfolded, `false` for folded, `null` for no valid choice. */
-export function parseStaffingOpen(stored: string | null): boolean | null {
-  return stored === 'true' ? true : stored === 'false' ? false : null
+type StaffingState = { open: boolean | null }
+
+function parseStaffing(text: string): StaffingState | undefined {
+  return text === 'true' || text === 'false' ? { open: text === 'true' } : undefined
 }
 
-export function readStaffingOpen(): boolean | null {
-  try {
-    return parseStaffingOpen(localStorage.getItem(storageKey))
-  } catch {
-    return null
-  }
-}
+export const useStaffing = create<StaffingState>()(
+  persist((): StaffingState => ({ open: null }), {
+    name: 'adunata.staffing-open',
+    storage: browserStorage(() => localStorage, { parse: parseStaffing, format: ({ open }) => String(open) }),
+  }),
+)
 
-export function storeStaffingOpen(open: boolean): void {
-  try {
-    localStorage.setItem(storageKey, String(open))
-  } catch {
-    // The choice then lasts only until the page reloads.
-  }
+followOtherTabs(useStaffing)
+
+export function foldStaffing(open: boolean): void {
+  useStaffing.setState({ open })
 }

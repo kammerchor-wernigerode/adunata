@@ -19,6 +19,7 @@ import { trimmed } from '@/lib/invisibleCharacter'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
+import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { DeleteProject } from './DeleteProject'
 
 type Values = { name: string; description: string }
@@ -88,7 +89,10 @@ export function ProjectForm({ project }: { project?: Project }) {
       if (first) return focusAfterSave.focus(`${id}-${first}`)
       return refuse(messageOfAnswer(result, saveTexts))
     }
-    if (result.status === 401) return navigate({ to: '/sign-in' })
+    if (result.status === 401) {
+      clearStoredChoices()
+      return navigate({ to: '/sign-in' })
+    }
     if (project && statusOf(result) === 404) return gone(project)
     return refuse(messageOfAnswer(result, saveTexts))
   }

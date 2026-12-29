@@ -1,13 +1,25 @@
-import { describe, expect, it } from 'vitest'
-import { parseStaffingOpen } from './staffingStorage'
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest'
+import { reloadStores } from '@/testing/stores'
+import { useStaffing } from './staffingStorage'
 
-describe('parseStaffingOpen', () => {
-  it('reads a stored choice', () => {
-    expect(parseStaffingOpen('true')).toBe(true)
-    expect(parseStaffingOpen('false')).toBe(false)
+const key = 'adunata.staffing-open'
+
+afterEach(() => localStorage.clear())
+
+describe('stored fold of the staffing block', () => {
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])('reads the stored choice %s', (stored, open) => {
+    localStorage.setItem(key, stored)
+    reloadStores()
+    expect(useStaffing.getState().open).toBe(open)
   })
 
-  it('falls back to no choice for missing or invalid data', () => {
-    for (const stored of [null, '', '1', '{"open":true}', 'TRUE']) expect(parseStaffingOpen(stored)).toBeNull()
+  it.each([undefined, '', '1', '{"open":true}', 'TRUE'])('falls back to no choice for %j', (stored) => {
+    if (stored !== undefined) localStorage.setItem(key, stored)
+    reloadStores()
+    expect(useStaffing.getState().open).toBeNull()
   })
 })

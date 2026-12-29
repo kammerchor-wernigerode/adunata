@@ -225,6 +225,26 @@ describe('past gatherings by year', () => {
     expect(openYears(section)).toEqual(['2026'])
   })
 
+  it('follows a year closed in another tab', async () => {
+    const { section } = await renderPast(pastWithoutCurrentYear)
+    expect(openYears(section)).toEqual(['2025'])
+    localStorage.setItem('adunata.past-years', '{"2025":false}')
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'adunata.past-years' })))
+    expect(openYears(section)).toEqual([])
+  })
+
+  it('keeps a closed year closed after a visit to another page while the browser refuses to store it', async () => {
+    refuseBrowserStorage()
+    const { router, section } = await renderPast(pastWithoutCurrentYear)
+    await userEvent.click(yearTrigger(section, '2025'))
+    expect(localStorage.getItem('adunata.past-years')).toBeNull()
+    await act(() => router.navigate({ to: '/gatherings/new' }))
+    await screen.findByRole('heading', { level: 1, name: 'Create gathering' })
+    await followDestination('Gatherings')
+    const past = (await screen.findByRole('heading', { level: 2, name: 'Past' })).closest('section')!
+    expect(openYears(past)).toEqual([])
+  })
+
   it('lists a gathering over New Year in the year of its first day', async () => {
     const { section } = await renderPast(pastWithoutCurrentYear)
     const year2025 = yearTrigger(section, '2025').closest('[data-slot="collapsible"]') as HTMLElement

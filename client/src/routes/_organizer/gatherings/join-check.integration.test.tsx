@@ -10,6 +10,7 @@ import {
   getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
+  getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListLineUpMockHandler,
   getListMembersMockHandler,
@@ -19,6 +20,7 @@ import {
 import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { storeChoice, storedChoice } from '@/participation/invite/storedChoices'
 import { gone, refusal } from '@/testing/answers'
 import { followDestination, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
@@ -724,6 +726,26 @@ describe('saving from the step "Check the change"', () => {
     for (const answer of gatherings) answer()
     expect(router.state.location.pathname).toBe('/gatherings/1/edit')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save and add to the project' }).disabled).toBe(false)
+  })
+
+  it('keeps the organizer who left on the new page and clears the stored choices when the save shows that the session ended', async () => {
+    signedIn()
+    storeChoice('entry', { ticked: ['3'], search: 'ada', view: 'all' })
+    checking(checked(withResponses))
+    const saves = heldBack('put', '*/api/gatherings/:id', () => new HttpResponse(null, { status: 401 }))
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    const { router } = renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
+    await waitFor(() => expect(saves).toHaveLength(1))
+    await leaveForGatherings()
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    const requests = recordRequests(server)
+    await settledAfter(saves)
+    expect(storedChoice('entry')).toBeUndefined()
+    expect(requests).not.toContain('GET /api/session')
+    expect(router.state.location.pathname).toBe('/gatherings')
   })
 
   it('opens the step when the organizer comes back after its check answered while away', async () => {

@@ -1,10 +1,15 @@
-import type { StoreApi, UseBoundStore } from 'zustand'
+import type { StoreApi } from 'zustand'
 import type { PersistStorage } from 'zustand/middleware'
+import { useSentInvitations } from '@/participation/invite/sentInvitations'
+import { useStoredChoices } from '@/participation/invite/storedChoices'
 import { resetOverviewView } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
+import { useStaffing } from '@/routes/_organizer/gatherings/$gatheringId/-components/staffingStorage'
 import { useOrder } from '@/routes/_organizer/gatherings/-components/orderStore'
+import { pastProjectYears, pastYears, withoutProjectYears } from '@/routes/_organizer/gatherings/-components/pastYearsStorage'
+import { useLineUpGroups } from '@/routes/_organizer/projects/-components/lineUpStorage'
 
-type PersistedStore<State> = UseBoundStore<StoreApi<State>> & {
+type PersistedStore<State> = StoreApi<State> & {
   persist: {
     getOptions: () => { storage?: PersistStorage<State> }
     setOptions: (options: { storage?: PersistStorage<State> }) => void
@@ -24,6 +29,13 @@ function reload<State>(store: PersistedStore<State>) {
 
 export function reloadStores() {
   reload(useOrder)
+  reload(pastYears)
+  reload(withoutProjectYears)
+  reload(pastProjectYears)
+  reload(useStaffing)
+  reload(useLineUpGroups)
+  reload(useSentInvitations)
+  reload(useStoredChoices)
   resetMemberList()
   resetOverviewView()
 }

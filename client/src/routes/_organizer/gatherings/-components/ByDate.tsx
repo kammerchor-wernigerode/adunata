@@ -5,7 +5,7 @@ import { useTranslate } from '@/l10n/translate'
 import { CurrentProjects } from './CurrentProjects'
 import { GatheringSection } from './GatheringSection'
 import { PastYears } from './PastYears'
-import { pastYearsKey } from './pastYearsStorage'
+import { pastYears } from './pastYearsStorage'
 
 /** The gathering list by date: current projects if there are any, upcoming gatherings, then past ones in years. */
 export function ByDate({ list }: { list: List }) {
@@ -24,7 +24,7 @@ export function ByDate({ list }: { list: List }) {
         </Section>
       </GatheringSection>
       <GatheringSection title={translate('gatherings-past')} empty={list.past.length === 0}>
-        <PastYears gatherings={list.past} heading="h3" storageKey={pastYearsKey} />
+        <PastYears gatherings={list.past} heading="h3" store={pastYears} />
       </GatheringSection>
     </>
   )
