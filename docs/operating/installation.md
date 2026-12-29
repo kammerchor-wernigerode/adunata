@@ -20,7 +20,7 @@ Adunata sends every mail through a mail server that you name in its settings. Or
 
 ### Reverse proxy as a recommendation
 
-A reverse proxy with HTTPS is recommended and not required. The section [Reverse proxy](#reverse-proxy) names the tasks that Adunata leaves to it.
+See [Reverse proxy](#reverse-proxy) for the recommended setup and the tasks that Adunata leaves to it.
 
 ### Browsers
 
@@ -462,13 +462,13 @@ adunata.example.org {
 }
 ```
 
-Caddy gets the certificate and redirects HTTP to HTTPS by itself. The directives `encode` and `log` add compression and an access log. For the certificate and for the clients, the ports 80 and 443 have to be reachable from outside. On NixOS, enable `services.caddy`, put the two inner lines into `services.caddy.virtualHosts."adunata.example.org".extraConfig` and open the firewall with `networking.firewall.allowedTCPPorts = [ 80 443 ];`.
+Caddy gets the certificate and redirects HTTP to HTTPS by itself. For compression and an access log, add the directives `encode` and `log`. For the certificate and for the clients, the ports 80 and 443 have to be reachable from outside. On NixOS, enable `services.caddy`, put the two inner lines into `services.caddy.virtualHosts."adunata.example.org".extraConfig` and open the firewall with `networking.firewall.allowedTCPPorts = [ 80 443 ];`.
 
 Adunata does not set `Strict-Transport-Security`, so the example does. With its value, a browser that has opened the instance refuses plain HTTP for this host for a year.
 
 ### nginx
 
-nginx gets no certificate and does not redirect HTTP to HTTPS by itself. This example for nginx on the same host does both parts with two servers. nginx writes an access log by default and compresses once you set `gzip`. Put it into a file that nginx includes in its `http` block, such as `/etc/nginx/conf.d/adunata.conf`, and set the paths of your certificate and its key:
+nginx gets no certificate and does not redirect HTTP to HTTPS by itself. This example for nginx on the same host does both parts with two servers. nginx writes an access log by default . For compression, set `gzip on` and name the types of scripts and styles in `gzip_types`, because nginx otherwise compresses HTML only. Put it into a file that nginx includes in its `http` block, such as `/etc/nginx/conf.d/adunata.conf`, and set the paths of your certificate and its key:
 
 ```nginx
 server {
@@ -538,7 +538,7 @@ location = /api/sign-in-requests {
 }
 ```
 
-Each network address can then send 20 requests at once and one more per minute. nginx answers any further request with status 429 and does not pass it on. The sign-in page then shows an error message in place of the usual confirmation. People behind one internet connection often share a network address, so choose a limit that fits all of them.
+Each network address can then send 20 requests at once and one more per minute. nginx answers any further request with status 429 and does not pass it on. The sign-in page then says "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", in place of the usual confirmation. People behind one internet connection often share a network address, so choose a limit that fits all of them.
 
 The NixOS module of nginx takes the line in `services.nginx.commonHttpConfig`. The location `"= /api/sign-in-requests"` of the virtual host takes the address in `proxyPass` and the two lines with `limit_req` in `extraConfig`.
 
@@ -557,7 +557,7 @@ Without a proxy, browsers connect to Adunata itself. By default it accepts only 
 
 The address `[::]:8080` accepts IPv6 and, with the default of Linux, IPv4 too. On a host without IPv6 use `0.0.0.0:8080`.
 
-Docker lets connections to a published port pass before the rules of a firewall such as ufw apply. To open the port on one address of the host only, name it, such as `192.168.1.10:8080:8080`.
+Docker lets connections to a published port pass before the rules of a firewall such as ufw apply. Podman can do the same when it runs as root. To open the port on one address of the host only, name it, such as `192.168.1.10:8080:8080`.
 
 The service on NixOS and the example unit run without the privilege to listen on a port below 1024. The image listens on 8080. So the public URL holds the port, such as `http://adunata.example.org:8080`. A container runtime can publish port 80 with `80:8080`. The public URL then needs no port.
 
@@ -567,6 +567,7 @@ The public URL may start with `http://`, for example in a closed network. This f
 
 - Whoever is on the way between browser and Adunata can read and change the pages. That person can also use the personal links of members and the session of an organizer.
 - Every other web application on the same host name gets the session cookie of an organizer, whatever its port. Whoever runs one can take over the session, so give Adunata a host name of its own.
+- A page on another host under the same parent domain can set a cookie of the same name. The organizer then cannot use the session until that cookie is gone.
 - A browser can show a warning before it opens a public address over HTTP.
 - The buttons that copy text do not work, except on `localhost`, because browsers offer the clipboard only over HTTPS.
 

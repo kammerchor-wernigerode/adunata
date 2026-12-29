@@ -23,7 +23,7 @@ See proposal.md for the motivation. `SignInLimiter` in `server/access/adapters/s
 
 ### Remove the limit per network address without a replacement in Adunata
 
-`limiter.rs`, `trusts_proxy` and `limiter` of `Wiring`, `Network`, `trusted_proxies` and `into_make_service_with_connect_info` go. The limit per organizer stays and bounds the mail to three links per hour and organizer. An unknown address costs a query and never causes a mail. The answer is the same for every address, but an organizer causes more queries and a member without the role causes some of them. So a sender could try to tell them from strangers by the time of the answer. The old limit slowed that down. We accept this and record it as a risk. We rejected equal work for unknown addresses, because nothing can show that the times stay equal, and one limit for all requests together, because one sender could then block sign-in for everyone.
+`limiter.rs`, `trusts_proxy` and `limiter` of `Wiring`, `Network`, `trusted_proxies` and `into_make_service_with_connect_info` go. The limit per organizer stays and bounds the mail to three links per hour and organizer. An unknown address costs a query and never causes a mail. The use case now locks the role of the organizer before it counts the links, because requests at the same moment could otherwise each count too few. The removed limit kept such bursts small. The answer is the same for every address, but an organizer causes more queries and a member without the role causes some of them. So a sender could try to tell them from strangers by the time of the answer. The old limit slowed that down. We accept this and record it as a risk. We rejected equal work for unknown addresses, because nothing can show that the times stay equal, and one limit for all requests together, because one sender could then block sign-in for everyone.
 
 We rejected keeping the limit without the setting. Behind a proxy all clients would then share one address and one limit. We rejected a requirement for a limit in the proxy, because Caddy needs a build with an additional module for it and the infrastructure is the choice of the operator.
 
@@ -75,7 +75,7 @@ No VM test covers this. It is a listen address and a published port, and task 2.
 
 ### Text of the product site
 
-The entry about the reverse proxy leaves the list "Requirements", in German "Voraussetzungen". The sentence "A reverse proxy with HTTPS in front of it is recommended, for example Caddy or nginx.", in German "Empfohlen ist ein Reverse Proxy mit HTTPS davor, zum Beispiel Caddy oder nginx." follows directly below the list. The descriptions of the page and of `llms.txt` name PostgreSQL and mail server and no reverse proxy.
+The entry about the reverse proxy leaves the list "Requirements", in German "Voraussetzungen". The sentence "A reverse proxy with HTTPS in front of Adunata is recommended, for example Caddy or nginx.", in German "Empfohlen ist ein Reverse Proxy mit HTTPS vor Adunata, zum Beispiel Caddy oder nginx." follows directly below the list. The descriptions of the page and of `llms.txt` name PostgreSQL and mail server and no reverse proxy.
 
 ### Drop the fixed network of the container examples
 

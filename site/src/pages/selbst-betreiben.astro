@@ -26,7 +26,7 @@ import Layout from '../layouts/Layout.astro'
   </section>
 
   <div class="installation">
-    <p>Empfohlen ist ein Reverse Proxy mit HTTPS davor, zum Beispiel Caddy oder nginx.</p>
+    <p>Empfohlen ist ein Reverse Proxy mit HTTPS vor Adunata, zum Beispiel Caddy oder nginx.</p>
     <p>Adunata lässt sich als NixOS-Modul, als Container-Image oder als Release-Binary mit systemd-Unit installieren.</p>
     {!hasStableRelease && <p class="development-notice">Adunata ist noch in Entwicklung. Ein stabiles Release-Binary gibt es noch nicht. Bis zum ersten stabilen Release kann sich das Datenbankschema inkompatibel ändern, sodass ein Update vorhandene Daten nicht übernimmt. Das Container-Image <code>nightly</code> eignet sich für Testinstanzen, nicht für den Produktivbetrieb.</p>}
     <p>Die Software ist Open Source unter der AGPL 3.0. Fragen und Fehler gehören in die <a href="https://github.com/kammerchor-wernigerode/adunata/issues">Issues des Repositorys auf GitHub</a>.</p>
