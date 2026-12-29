@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Let `delete_ended_sessions` and `delete_used_and_ended_links` return their number of rows and `access_application::delete_expired` return both counts after the commit. Verify with the existing unit tests in `server/access/application/src/expiry.rs`, extended by the expected counts.
 - [ ] 1.2 Let `remove_messages_in` in `server/delivery/application/src/messages.rs` and the `remove` of the port of Participation return the number of removed messages. Verify that `a_removal_takes_sent_messages_too` also expects the number 2.
-- [ ] 1.3 Let the store of Participation return the rows of each deletion that the run uses, and delete responses, stored declines, named gatherings and old links by name before the row they hang on, as design.md describes. Verify with task 1.4 and the existing tests for deleting a gathering and a project.
+- [ ] 1.3 Let the store of Participation return the rows of each deletion that the run uses, and delete responses, stored declines, named gatherings and old links by name before the row they hang on, as design.md describes. Lock the links of the projects first. Verify with task 1.4, the existing tests for deleting a gathering and a project and an integration test in which the deletion of a member holds a link while the run waits.
 - [ ] 1.4 Let `participation_application::delete_expired` return its five counts after the commit, with the traces of gatherings deleted before the line-ups. Verify with the adapted order in `expired_data_goes_under_the_lock_of_its_project_and_with_its_mails` and with integration tests for each scenario of the requirement "Rows counted by the deletion of expired data".
 
 ## 2. Log entry

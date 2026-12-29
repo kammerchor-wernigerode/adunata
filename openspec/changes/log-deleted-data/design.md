@@ -47,7 +47,7 @@ Each use case returns a small struct with its counts after the commit. Access ha
 
 The store deletes responses before their invitations, and stored declines, named gatherings and old links before the links of the project. Each statement then reports its rows. The foreign keys keep their cascade. Counting with a `SELECT` before the deletion was rejected, because it is a second statement of the same condition that can drift from the first.
 
-This adds no race. The run holds the invitations with `FOR UPDATE` and the projects through the port to Planning, and whoever writes the hanging rows takes the same locks first.
+The run holds the invitations with `FOR UPDATE` and the projects through the port to Planning, and whoever writes the hanging rows takes the same locks first. The deletion of a member is the exception, because it holds no project. It deletes the links of the member, and the cascade then takes the rows that hang on them. The run and the deletion of a project therefore lock the links of their projects before they delete a hanging row. Without this lock, the run could hold a stored decline and wait for its link while the deletion of the member holds the link and waits for the decline.
 
 The run deletes the traces of ended gatherings before the line-ups. A stored decline for an ended gathering then always counts in `invitations_and_responses`, also when its project expires in the same run.
 
