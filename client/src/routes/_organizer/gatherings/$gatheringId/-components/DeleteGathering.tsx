@@ -1,26 +1,30 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { deleteGathering, useOverview } from '@/api/generated/api'
 import type { Gathering, Overview } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
+import { SkeletonFrame } from '@/components/SkeletonFrame'
+import { SkeletonLine } from '@/components/SkeletonLine'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useAreaState } from '@/hooks/useAreaState'
 import { useTranslate } from '@/l10n/translate'
-import { availableData } from '@/lib/source'
+import { availableData, sourceOf } from '@/lib/source'
 import { messageOfAnswer } from '@/lib/refusal'
 
-export function DeleteGathering({ gathering, onDeleted }: { gathering: Gathering; onDeleted: () => Promise<void> }) {
+export function DeleteGathering({ gathering, deleted, onDeleted }: { gathering: Gathering; deleted: boolean; onDeleted: () => Promise<void> }) {
   const id = useId()
   const translate = useTranslate()
-  const overviewQuery = useOverview(gathering.id)
-  const overview = availableData(overviewQuery)
-  const liveConsequence = overview && consequenceOf(overview)
-  const [lastConsequence, setLastConsequence] = useState(liveConsequence)
-  if (liveConsequence !== undefined && liveConsequence !== lastConsequence) setLastConsequence(liveConsequence)
-  const consequence = liveConsequence ?? lastConsequence
-  if (consequence === undefined) return null
+  const query = useOverview(gathering.id, { query: { enabled: !deleted } })
+  const state = useAreaState(sourceOf(query).state)
+  const overview = availableData(query)
+  const open = !gathering.cancelled && !gathering.ended
+  const consequence = overview ? consequenceOf(overview) : possibleConsequence()
+
+  function possibleConsequence() {
+    return [open ? translate('line-up-cancel-consequence') : '', translate('gathering-delete-responses')].filter(Boolean).join(' ')
+  }
 
   function consequenceOf({ cancellationMails, rows }: Overview) {
-    const open = !gathering.cancelled && !gathering.ended
     const mails = open ? cancellationMails : 0
     const responded = rows.some((row) => row.status !== 'pending')
     return [mails > 0 ? translate('gathering-delete-mails', { count: mails }) : '', mails > 0 || responded ? translate('gathering-delete-responses') : '']
@@ -41,7 +45,12 @@ export function DeleteGathering({ gathering, onDeleted }: { gathering: Gathering
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('gathering-delete')}
       </h2>
-      {consequence && <p className="mt-1 max-w-reading">{consequence}</p>}
+      {state === 'skeleton' && (
+        <SkeletonFrame className="mt-1 max-w-reading">
+          <SkeletonLine bar="w-3/5" />
+        </SkeletonFrame>
+      )}
+      {state !== 'skeleton' && consequence && <p className="mt-1 max-w-reading">{consequence}</p>}
       <div className="mt-3">
         <DestructiveQuestion
           label={translate('gathering-delete')}

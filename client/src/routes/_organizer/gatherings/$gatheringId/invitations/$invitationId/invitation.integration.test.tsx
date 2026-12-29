@@ -504,7 +504,7 @@ describe('section "This gathering"', () => {
     server.use(http.post('*/api/gatherings/5/line-up', () => HttpResponse.json({ takenOff: 0, takenBack: 0 })))
     await confirmQuestion(takeOff, 'Take off this gathering')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
-    await screen.findByRole('heading', { level: 2, name: 'At this gathering' })
+    await screen.findByRole('heading', { level: 2, name: /at this gathering/i })
     expect(screen.queryByText(/was taken off this gathering/)).toBeNull()
   })
 

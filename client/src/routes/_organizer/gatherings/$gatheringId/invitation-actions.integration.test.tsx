@@ -22,7 +22,7 @@ import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { gone } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
@@ -121,7 +121,7 @@ describe('invitation actions', () => {
     const { queryClient } = organizerPage()
     queryClient.setQueryData(getListProjectGatheringsQueryKey(7), { status: 200, data: { upcoming: [], pastAndCancelled: [] }, headers: new Headers() })
     queryClient.setQueryData(getGetGatheringCountsQueryKey(5), { status: 200, data: pendingInvitations(0), headers: new Headers() })
-    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    await screen.findByRole('heading', { level: 2, name: 'Invitations' })
     await openQuestion('Cancel gathering')
     expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Every invited member is informed by mail.' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel gathering', hidden: true, expanded: true })).toBeTruthy()
@@ -161,7 +161,7 @@ describe('invitation actions', () => {
     const soft = { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' }
     expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
     answers[0]!(HttpResponse.json({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }))
-    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet', hidden: true })
+    await waitFor(() => expect(loadingRegion().textContent).toBe('Everything is loaded.'))
     expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
   })
 
@@ -175,7 +175,7 @@ describe('invitation actions', () => {
   it('keeps the question open when cancelling fails', async () => {
     server.use(http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 500 })))
     organizerPage()
-    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    await screen.findByRole('heading', { level: 2, name: 'Invitations' })
     await expectFailureInQuestion('Cancel gathering')
     expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Every invited member is informed by mail.' })).toBeTruthy()
   })
@@ -273,10 +273,11 @@ describe('gathering in a project', () => {
     active: true,
     mail: null,
   }
+  const claraInvited: Invitation = { id: 41, memberId: 2, firstName: 'Clara', lastName: 'Schumann', linkActive: false, notified: false, mail: null }
   const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
 
   function projectPage(gathering: Gathering = inProject, rows: OverviewRow[] = [claraRow], history?: RouterHistory) {
-    const rendered = organizerPage([], history, gathering)
+    const rendered = organizerPage(rows.map(() => claraInvited), history, gathering)
     server.use(getOverviewMockHandler({ rows, totals: { ...totals, pending: rows.length }, sections: [], cancellationMails: 0 }))
     return rendered
   }
@@ -453,7 +454,7 @@ describe('gathering in a project', () => {
     withTakenOut([takenOut(42, 'Ben', 'Adler')])
     await userEvent.click(await screen.findByRole('button', { name: 'Take back Ben Adler' }))
     await waitFor(() => expect(screen.queryByRole('heading', { name: /Taken out/ })).toBeNull())
-    expect(screen.getByRole('heading', { level: 2, name: 'At this gathering' })).toBe(document.activeElement)
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'At this gathering' })).toBe(document.activeElement))
   })
 
   it('names nobody back when the server took nobody back', async () => {
@@ -531,13 +532,13 @@ describe('gathering in a project', () => {
     withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
     server.use(
       http.post('*/api/gatherings/5/line-up', () => {
-        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [], cancellationMails: 0 }), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
+        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [], cancellationMails: 0 }), getListInvitationsMockHandler([claraInvited]), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
         return HttpResponse.json({ takenOff: 0, takenBack: 1 })
       }),
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Take back Clara Grün' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'At this gathering' })).toBeTruthy()
-    expect(screen.getByText('Clara Grün stands at this gathering again, not notified yet.').closest('[role="status"]')).toBeTruthy()
+    expect((await screen.findByText('Clara Grün stands at this gathering again, not notified yet.')).closest('[role="status"]')).toBeTruthy()
     await waitFor(() => expect(screen.getByRole('heading', { level: 3, name: 'Taken out (1)' })).toBe(document.activeElement))
   })
 

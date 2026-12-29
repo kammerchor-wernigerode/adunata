@@ -1,39 +1,81 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { getGetGatheringQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey, useGetGathering } from '@/api/generated/api'
+import { useState } from 'react'
+import {
+  getGetGatheringQueryKey,
+  getListGatheringsQueryKey,
+  getListInvitationsQueryOptions,
+  getListLineUpAtQueryOptions,
+  getListMembersQueryOptions,
+  getListProjectsQueryKey,
+  getListSectionsQueryOptions,
+  getOverviewQueryOptions,
+  getReadSettingsQueryOptions,
+  useGetGathering,
+} from '@/api/generated/api'
+import type { Gathering } from '@/api/generated/model'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { DayStrip } from '@/components/DayStrip'
 import { GatheringTimes } from '@/components/GatheringTimes'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
+import { settingsUntilFailure } from '@/hooks/useInstanceTimeZone'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
+import { dayOf, hasTimes } from '@/lib/dayOrTime'
+import { loadPage } from '@/lib/loadPage'
 import { loadedData } from '@/lib/source'
-import { dayOf } from '@/lib/dayOrTime'
 import { loadGathering } from '../-components/loadGathering'
 import { DeleteGathering } from './-components/DeleteGathering'
+import { GatheringSkeleton } from './-components/GatheringSkeleton'
 import { InvitationActions } from './-components/InvitationActions'
 import { Overview } from './-components/Overview'
 import { PartOfProjects } from './-components/PartOfProjects'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep] },
-  loader: ({ context: { queryClient }, params: { gatheringId } }) => loadGathering(queryClient, gatheringId),
+  loader: {
+    handler: ({ context: { queryClient }, params: { gatheringId }, preload }) => loadGatheringPage(queryClient, gatheringId, preload),
+    staleReloadMode: 'blocking',
+  },
+  pendingComponent: GatheringSkeleton,
   component: GatheringPage,
 })
+
+function loadGatheringPage(queryClient: QueryClient, gatheringId: string, preload: boolean) {
+  const id = Number(gatheringId)
+  const critical = loadGathering(queryClient, gatheringId)
+  const overview = queryClient.query(getOverviewQueryOptions(id))
+  const invitations = queryClient.query(getListInvitationsQueryOptions(id))
+  const members = queryClient.query(getListMembersQueryOptions())
+  const lineUp = queryClient.query(getListLineUpAtQueryOptions(id))
+  const sections = queryClient.query(getListSectionsQueryOptions())
+  const settings = queryClient.query(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
+
+  function waitsFor(gathering: Gathering | undefined): Promise<unknown>[] {
+    if (!gathering) return []
+    const open = !gathering.cancelled && !gathering.ended
+    const ofInvitations = gathering.projectIds.length > 0 ? [invitations, lineUp, sections] : [invitations, members]
+    return [overview, ...(open ? ofInvitations : []), ...(hasTimes(gathering) ? [settings] : [])]
+  }
+
+  return loadPage({ preload, critical, secondary: [overview, invitations, members, lineUp, sections, settings], waitsFor })
+}
 
 /** The organizer's view of one gathering. It opens on the page colour with the place, the title with the action to edit it, the day strip, the projects of the gathering, the deadline and the description. */
 function GatheringPage() {
   const translate = useTranslate()
   const { locale } = useLocale()
   const { gatheringId } = Route.useParams()
-  const gathering = useGetGathering(Number(gatheringId))
+  const [deletedId, setDeletedId] = useState<number>()
+  const gathering = useGetGathering(Number(gatheringId), { query: { enabled: deletedId !== Number(gatheringId) } })
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const data = loadedData(gathering)
   if (!data) return null
   const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
+  const deleted = data.id === deletedId
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
 
   return (
@@ -74,17 +116,21 @@ function GatheringPage() {
         )}
         {description && <p className="max-w-reading wrap-anywhere whitespace-pre-line">{description}</p>}
       </div>
-      <Overview gathering={data} />
-      <InvitationActions key={`invitations-${data.id}`} gathering={data} />
+      <Overview key={`overview-${data.id}`} gathering={data} deleted={deleted} />
+      <InvitationActions key={`invitations-${data.id}`} gathering={data} deleted={deleted} />
       <DeleteGathering
         key={data.id}
         gathering={data}
+        deleted={deleted}
         onDeleted={async () => {
           const path = getGetGatheringQueryKey(data.id)[0]
+          const ofGathering = ({ queryKey }: { queryKey: QueryKey }) => String(queryKey[0]) === path || String(queryKey[0]).startsWith(`${path}/`)
+          setDeletedId(data.id)
+          await queryClient.cancelQueries({ predicate: ofGathering })
           await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
           await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
           await navigate({ to: '/gatherings', state: { deleted: title }, replace: true })
-          queryClient.removeQueries({ predicate: ({ queryKey }) => String(queryKey[0]) === path || String(queryKey[0]).startsWith(`${path}/`) })
+          queryClient.removeQueries({ predicate: ofGathering })
         }}
       />
     </>

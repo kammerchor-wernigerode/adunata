@@ -2436,11 +2436,11 @@ describe('end of the kept overview', () => {
     expect(overviewState()).toEqual(untouched)
   })
 
-  it('shows the defaults after a reload and keeps nothing in the storage of the browser', async () => {
+  it('shows the defaults after a reload and keeps nothing but the shape of its skeleton in the storage of the browser', async () => {
     localStorage.clear()
     sessionStorage.clear()
     const { router } = await openNarrowed()
-    expect([...Object.keys(localStorage), ...Object.keys(sessionStorage)]).toEqual([])
+    expect([...Object.keys(localStorage), ...Object.keys(sessionStorage)]).toEqual(['adunata.skeleton-shape'])
     cleanup()
     renderApp(router.history)
     await overviewShows()
