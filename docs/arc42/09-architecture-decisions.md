@@ -40,3 +40,4 @@
 |0036|[Instants as RFC 3339 in the API](../decisions/0036-instants-as-rfc-3339-in-the-api.md)|Accepted|
 |0037|[Planned times carry the name of their time zone](../decisions/0037-planned-times-carry-the-name-of-their-time-zone.md)|Accepted|
 |0038|[Share lock on members before mail is queued](../decisions/0038-share-lock-on-members-before-mail-is-queued.md)|Accepted|
+|0039|[Zustand for client state that outlives a page](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md)|Accepted|
