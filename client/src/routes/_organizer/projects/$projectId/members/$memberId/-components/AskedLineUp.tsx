@@ -35,12 +35,16 @@ export function AskedLineUp({ projectId, entry, onDone, onQuestionChange }: Aske
 
   function add() {
     return submit(async () => {
-      const result = await changeLineUp(projectId, { memberIds: [entry.memberId] })
-      const joined = result.status === 201 ? await orFallback(joinedNow, noAnswer) : messageOfAnswer(result, { gone: projectGone })
+      const joined = await orFallback(join, noAnswer)
       if (!namesGone(joined)) await finished(() => onDone(joined === true ? { id: 'asked-added', args: { name } } : undefined))
       await resultRendered()
       return joined
     }, addId)
+  }
+
+  async function join(): Promise<Outcome> {
+    const result = await changeLineUp(projectId, { memberIds: [entry.memberId] })
+    return result.status === 201 ? joinedNow() : messageOfAnswer(result, { gone: projectGone })
   }
 
   /** Whether the member stands in the line-up now, because saving the line-up skips a member who became inactive meanwhile. */

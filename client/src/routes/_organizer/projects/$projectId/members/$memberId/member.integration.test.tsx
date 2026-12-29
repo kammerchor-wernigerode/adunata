@@ -654,6 +654,24 @@ describe('page of an asked member in a project', () => {
     expect(requests).toEqual(['line-up {"memberIds":[4]}'])
   })
 
+  it('reads the member again when the answer to adding is lost', async () => {
+    silenceProvokedErrors('fetch failed')
+    serveAsked()
+    renderApp('/projects/7/members/4')
+    const add = await screen.findByRole('button', { name: 'Add to the line-up' })
+    let reads = 0
+    server.use(
+      http.post('*/api/projects/7/line-up', () => HttpResponse.error()),
+      http.get('*/api/projects/7/line-up/4', () => {
+        reads += 1
+        return HttpResponse.json(mia)
+      }),
+    )
+    await userEvent.click(add)
+    await screen.findByText('Adunata did not answer. Try again in a moment.')
+    expect(reads).toBe(1)
+  })
+
   it('enables the buttons again when the read after adding rejects', async () => {
     serveAsked()
     const { queryClient } = renderApp('/projects/7/members/4')
