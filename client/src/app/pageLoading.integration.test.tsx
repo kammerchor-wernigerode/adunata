@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getCurrentSessionQueryKey, getListGatheringsQueryKey, getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListGatheringsQueryKey, getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListMembersMockHandler, getListOrganizersMockHandler, getListProjectsMockHandler, getListSectionsMockHandler, getReadSettingsMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { resultRendered } from '@/lib/resultRendered'
@@ -11,6 +11,8 @@ import { failure, gone } from '@/testing/answers'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
+import { stopClock } from '@/testing/stoppedClock'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
 
@@ -69,7 +71,7 @@ describe('request for data that fails', () => {
     await userEvent.click(retry)
     await gatherings.asked()
     await act(resultRendered)
-    expect(retry.isConnected && retry.disabled).toBe(true)
+    expect(retry.isConnected && isLocked(retry)).toBe(true)
     gatherings.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
     await waitFor(() => expect(screen.queryByText(noAnswer)).toBeNull())
   })
@@ -106,6 +108,25 @@ describe('request of a link before the press', () => {
     await act(resultRendered)
     expect(screen.queryByText(noAnswer)).toBeNull()
     expect(screen.getAllByRole<HTMLInputElement>('textbox')[0]!.value).toBe(typed)
+  })
+
+  it('leaves an open form with its input when the session has ended', async () => {
+    serve(getReadSettingsMockHandler({ settings: [{ key: 'ensemble.name', value: 'Choir', locked: false, source: 'saved' }] as never, mailPasswordSet: true }))
+    const { router, queryClient } = renderApp('/settings/ensemble')
+    const [name] = await screen.findAllByRole<HTMLInputElement>('textbox')
+    await userEvent.type(name!, ' of the town')
+    const typed = name!.value
+    const requests = recordRequests(server)
+    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    const cancel = screen.getByRole('link', { name: 'Cancel' })
+    await userEvent.hover(cancel)
+    await waitFor(() => expect(requests).toContain('GET /api/session'))
+    await act(resultRendered)
+    expect(router.state.location.pathname).toBe('/settings/ensemble')
+    expect(name!.isConnected && name!.value).toBe(typed)
+    await userEvent.click(cancel)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
   })
 
   it('leaves the alert of the open page while it asks for the same data again', async () => {
@@ -163,16 +184,36 @@ describe('another attempt at a page that did not load', () => {
     renderApp('/members/1')
     const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
     await userEvent.click(retry)
-    await waitFor(() => expect(retry.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(retry)).toBe(false))
     const sections = heldRequest('*/api/sections')
     server.use(sections.handler)
     await userEvent.click(retry)
     await sections.asked()
     await act(resultRendered)
-    expect(retry.isConnected && retry.disabled).toBe(true)
+    expect(retry.isConnected && isLocked(retry)).toBe(true)
     expect(screen.getByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
     sections.answer(HttpResponse.json([]))
     expect(await screen.findByLabelText('Last name')).toBeTruthy()
+  })
+
+  it('leaves a page opened in the meantime with its own clock', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    serve(http.get('*/api/gatherings/5', failure))
+    const { router, queryClient } = renderApp('/gatherings/5')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const [session, opened] = [heldRequest('*/api/session'), heldRequest('*/api/gatherings/6')]
+    server.use(session.handler, opened.handler, http.get('*/api/gatherings/5', gone))
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    const clock = stopClock()
+    act(() => retry.click())
+    await session.asked()
+    act(() => void router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '6' } }))
+    session.answer(HttpResponse.json(ada))
+    await opened.asked()
+    await waitFor(() => expect(queryClient.getQueryState(getGetGatheringQueryKey(5))?.status).toBe('success'))
+    await act(resultRendered)
+    await clock.pass(1030)
+    await waitFor(() => expect(document.querySelector('[data-slot="skeleton-frame"]')).toBeTruthy())
   })
 
   it('keeps good data whose last reload failed', async () => {

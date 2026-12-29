@@ -40,10 +40,12 @@ export function RouteError({ error }: { error?: unknown }) {
 
   async function reload() {
     startPageClock()
+    const { pathname } = router.state.location
     const sessionChecked = await finished(() => queryClient.query(sessionQueryOptions()))
     if (!sessionChecked && surrounding !== 'narrow') return false
     const missing = queryClient.getQueryCache().findAll({ predicate: isMissing })
     if (!(await finished(() => Promise.all(missing.map((query) => query.fetch()))))) return false
+    if (router.state.location.pathname !== pathname) return false
     await loadBehindNotice(router)
     return !router.state.matches.some((match) => match.status === 'error')
   }
