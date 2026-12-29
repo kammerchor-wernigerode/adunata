@@ -40,7 +40,7 @@ impl RoleRepository<PgConnection> for Tables {
         member: MemberId,
     ) -> Result<bool, Failure> {
         let held: Option<i64> = sqlx::query_scalar(
-            "SELECT member_id FROM access.organizers WHERE member_id = $1 FOR SHARE",
+            "SELECT member_id FROM access.organizers WHERE member_id = $1 FOR NO KEY UPDATE",
         )
         .bind(member.0)
         .fetch_optional(connection)

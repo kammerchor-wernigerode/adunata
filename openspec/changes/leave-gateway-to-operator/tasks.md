@@ -1,0 +1,30 @@
+# Tasks
+
+## 1. Limit per network address
+
+- [x] 1.1 Remove `server/access/adapters/src/limiter.rs`, `limiter` and `trusts_proxy` from `Wiring`, the limit in `request_sign_in` and `sign_in_limiter` and `trusted_proxies` from `AppState`. Serve without `into_make_service_with_connect_info`. Remove the tests of the limit in `server/src/access.rs`. The scenario "Requests for many addresses" gets no test, because nothing is left that could break it. Let `a_request_without_a_session_and_one_beyond_the_limit_are_logged_once` reach the limit with a fourth request for one organizer. Verify that it passes, that `repeated_requests` still passes and that `grep -ri 'x-forwarded-for\|ConnectInfo' server --include='*.rs'` prints nothing.
+- [x] 1.2 Remove `http.trusted-proxies`, `Network`, `LIST_SETTING` and `Shape::TextOrList` from `server/src/configuration.rs`, the row and the sentence about arrays from `docs/operating/configuration.md` and the line from `deploy/systemd/adunata.env.example`. Test that an array for `smtp.host` is refused with the name of the key. Move the test `value_of_several_lines_is_printed_as_one_line` to `smtp.username`. Verify that these tests and `the_configuration_reference_names_the_settings_of_the_binary` pass.
+- [x] 1.3 Remove the option `http.trustedProxies` from `nix/module.nix`. In `nix/test.nix`, move the check of an empty option to `smtp.host` and read another setting in the test of Podman. Remove the option from the example and from the list of keys without effect in `docs/operating/installation.md`. Verify with `nix build .#vmChecks.nixos`, which needs Linux or a Linux builder. Without one, the job of CI that runs on a ready pull request verifies this task and tasks 3.2 and 3.3.
+
+## 2. HTTP on every host
+
+- [x] 2.1 Accept `http` for every host in `parse_public_url` and change the expected format to "an absolute HTTP or HTTPS URL such as https://adunata.example.org". Parse the URL with the crate `url`. Give `PublicUrl` a function for the port of an HTTP URL and one that says whether the host is `localhost`. Use the first for the cookie and the second for the guard of local mode. Verify with tests for `http://adunata.example.org`, for `ftp://adunata.example.org`, for the default port 80, for a port that is no port, for an empty host, for the origin of an IPv6 address in its long form and for the guard of local mode with `http://adunata.example.org:8080`.
+- [x] 2.2 In `server/src/access.rs`, move `instances_on_localhost_keep_separate_sessions` to two ports of a host other than `localhost` and add a test for sign-in, the next request and sign-out with the public URL `http://adunata.example.org:8080`. The attributes of the cookie with HTTPS have a test already. Verify that all three pass.
+- [x] 2.3 Start Adunata on `0.0.0.0` with the address of this machine in its network as the public URL, such as `http://192.168.1.10:<port>`, and open that address in a browser. Sign in with a link from a mail in Mailpit, save a member, copy a mail address and sign out. Verify that everything works except copying and that copying shows its message for a failure.
+
+## 3. Operating guides and product site
+
+- [x] 3.1 Rewrite the introduction and "Reverse proxy" in `docs/operating/installation.md` after the requirements "Recommended reverse proxy", "Documented operation over HTTP" and "Documented rate limit in the reverse proxy". List the mail server under "Requirements" and name the reverse proxy there as a recommendation. Remove `X-Forwarded-For` and the way around `recommendedProxySettings` from the examples and from `nix/guide/nginx.nix`. Describe access without a proxy for each installation method as design.md says. Rewrite "Headers of the entry page" to say what breaks when a proxy changes the policy. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 3.2 Remove the subnet, the gateway and `ADNT_HTTP_TRUSTED_PROXIES` from the examples for Docker and Podman and the text about them. Let `nix/test.nix` add the subnet to the network file from the guide. Verify that the tests of the container and of Podman in `nix build .#vmChecks.nixos` pass.
+- [x] 3.3 Replace `assert_clients_have_limits_of_their_own` in `nix/test.nix` with a test that inserts both fragments of the rate limit into the example for nginx. Every test of a proxy sends one request for a sign-in link. The test of the limit checks status 429 beyond the limit and that another network address still reaches Adunata. Verify that the tests with Caddy, nginx and the nginx module in `nix build .#vmChecks.nixos` pass.
+- [x] 3.4 Rewrite the rows of `public-url` and `listen-address` in `docs/operating/configuration.md` and the description of `listenAddress` in `nix/module.nix`, so that they recommend a proxy and require none. In `docs/operating/personal-data.md`, remove "Network addresses", name the cookie by the scheme of the public URL and add to "Recipients" that over HTTP whoever is on the way between browser and Adunata can read all traffic, so that the operator decides about encryption as part of the protection of the data. In "Local mode" of the installation guide, remove the limit per network address. Verify that `grep -rniE 'trusted.?prox|network address and hour' docs/operating nix deploy` prints nothing.
+- [x] 3.5 Change `site/src/pages/selbst-betreiben.astro` and `site/src/pages/llms.txt.ts` as design.md says. Verify that the build and the checks of the site pass.
+
+## 4. Architecture documentation
+
+- [x] 4.1 Add the record that design.md names as `docs/decisions/0040-tasks-of-a-gateway-left-to-the-operator.md`, or with the next free number, and name it in the status of ADR 0010. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 4.2 Update sections 3, 4, 7, 8, 9, 11 and 12 of `docs/arc42/` as the table in design.md says. Verify that `grep -rniE 'trusted.?prox|X-Forwarded-For' docs/arc42` and `python3 dev/markdown_links.py` print nothing.
+
+## 5. Whole change
+
+- [x] 5.1 Run `factory/checks.sh` in the root of the checkout. Verify that it passes.

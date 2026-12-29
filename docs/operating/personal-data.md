@@ -39,15 +39,11 @@ The settings `organizer-mail`, `organizer-first-name` and `organizer-last-name` 
 
 |Place|Data|
 |-|-|
-|Cookie `__Host-adunata_session`|The secret of the session of an organizer. Members who open a personal link get no cookie. When the public URL is on `localhost`, the cookie is called `adunata_session_` plus the port, such as `adunata_session_8081`.|
+|Cookie `__Host-adunata_session`|The secret of the session of an organizer. Members who open a personal link get no cookie. When the public URL starts with `http://`, the cookie is called `adunata_session_` plus the port, such as `adunata_session_8080`.|
 |Local storage|The chosen language and, for organizers, view preferences such as the order of the gatherings and which groups are open|
 |Session storage|For organizers, a marker for each set of invitations to a project that they already sent and, for each selection of members to invite, the identifiers of the ticked members, the text of the search, which can be a name, and the view|
 |State of the entries in the browser history|For organizers, the same data of a selection of members to invite, as a step of the invitation started with it. When the browser refuses to write to the session storage, later changes go here too.|
 |History of visited pages|For organizers, titles and addresses of pages. The title of the page of a member, of an invitation and of a member in a project holds the name, and the address holds an identifier.|
-
-### Network addresses
-
-Adunata keeps the network address of a client that requests a sign-in link in memory, because it limits these requests per hour. It never writes the address to the database or the log. An entry older than an hour goes with the next request for a sign-in link, and all entries go when Adunata stops.
 
 ### Logs
 
@@ -117,6 +113,8 @@ The concept of [retention](../arc42/08-cross-cutting-concepts.md#retention-of-pe
 |Members in the line-up of a project|The same for each gathering that the link to the project shows them|
 |Asked members of a project|No names of other members and no numbers|
 |Anyone with a link to the instance|The address in [`contact.mail`](configuration.md#settings) if it is set, because the page of an invalid link shows it|
+
+When the public URL starts with `http://`, whoever is on the way between browser and Adunata can read all traffic. [HTTPS](installation.md#http-instead-of-https) prevents that. Whether an instance uses it is part of the decision of the operator about the protection of the data.
 
 No member without the role of an organizer sees the mail address, section, arrival, departure, beds, car, ride or comment of another member. A personal link works without a password, so whoever has it sees and changes what the member can.
 

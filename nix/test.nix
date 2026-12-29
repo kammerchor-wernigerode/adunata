@@ -89,10 +89,7 @@ let
       lib.filter (entry: !entry.assertion && lib.hasPrefix "services.adunata" entry.message)
         (evaluated (
           {
-            http = {
-              publicUrl = "http://localhost:8080";
-              trustedProxies = [ ];
-            };
+            smtp.host = "";
           }
           // settings
         )).assertions
@@ -155,7 +152,6 @@ pkgs.testers.runNixOSTest {
           module
           ./guide/nginx.nix
         ];
-        services.nginx.recommendedProxySettings = true;
         services.adunata = {
           enable = true;
           package =
@@ -374,7 +370,7 @@ pkgs.testers.runNixOSTest {
             })
           )
         })
-        assert len(refusals) == 1 and "ADNT_HTTP_TRUSTED_PROXIES" in refusals[0], refusals
+        assert len(refusals) == 1 and "ADNT_SMTP_HOST" in refusals[0], refusals
         assert json.loads(${builtins.toJSON (builtins.toJSON (refusalsOfEmptyOption { }))}) == []
 
     start_all()
@@ -617,6 +613,7 @@ pkgs.testers.runNixOSTest {
             ("ADNT_HTTP_PUBLIC_URL", "/etc/adunata/adunata.env"),
         ]:
             container.succeed(f"printf %s {shlex.quote(guide_block('Podman with systemd', text))} > {file}")
+        container.succeed("printf 'Subnet=172.30.0.0/24\\nGateway=172.30.0.1\\n' >> /etc/containers/systemd/adunata.network")
         container.wait_until_succeeds("[ -z \"$(ss --tcp --all --numeric --no-header 'sport = :8080')\" ]", timeout=90)
         run_block(container, guide_block("Podman with systemd", "podman secret create"))
         assert_serves_adunata(container)
@@ -625,7 +622,7 @@ pkgs.testers.runNixOSTest {
             "systemctl show --property=MainPID adunata",
             f"podman exec adunata adunata grant-organizer {organizer}",
             guide_block("Run a command with Podman", "podman exec"),
-            [("http.trusted-proxies", "172.30.0.1/32", "environment")],
+            [("http.public-url", "https://adunata.example.org", "environment")],
         )
         command_while_down = guide_block("Run a command with Podman", "podman run")
         container.succeed("systemctl stop adunata.service")
@@ -776,30 +773,42 @@ pkgs.testers.runNixOSTest {
         )
         assert target == "https://adunata.example.org/members", target
 
-    def assert_clients_have_limits_of_their_own(machine, trust, client, other_client):
-        def request_link(address, mail, forged):
-            body = json.dumps({"mail": mail})
-            options = f"-H 'content-type: application/json' -H 'X-Forwarded-For: {forged}' -d '{body}'"
-            machine.succeed(curl_through_proxy(trust, address, "/api/sign-in-requests", options))
+    def link_request(trust, client, mail):
+        body = json.dumps({"mail": mail})
+        options = f"-H 'content-type: application/json' -d '{body}' --output /dev/null --write-out '%{{http_code}}\\n'"
+        return curl_through_proxy(trust, client, "/api/sign-in-requests", options)
 
+    def assert_proxy_of_the_guide(machine, trust, client):
+        assert_proxy_keeps_policy_and_sets_hsts(machine, trust, client)
+        assert_proxy_redirects_to_https(machine)
+        assert machine.succeed(link_request(trust, client, "nobody@example.org")).strip() == "202"
+
+    def assert_rate_limit_for_each_client(machine, trust, client, other_client):
         def queued():
             return int(query(machine, "SELECT count(*) FROM delivery.messages"))
 
         query(machine, "DELETE FROM access.sign_in_links")
         before = queued()
-        for request in range(20):
-            request_link(client, "nobody@example.org", forged=f"192.0.2.{request + 1}")
-        request_link(client, "organizer@example.org", forged="192.0.2.99")
-        assert queued() == before, "a client got past its limit"
-        request_link(client, "organizer@example.org", forged="not an address")
-        assert queued() == before, "a client got past its limit with an invalid address"
-        request_link(other_client, "organizer@example.org", forged="192.0.2.99")
-        assert queued() == before + 1, "clients share one limit"
+        unknown = link_request(trust, client, "nobody@example.org")
+        organizer_beyond_limit = link_request(trust, client, "organizer@example.org")
+        _, output = machine.execute(
+            f"for request in $(seq 20); do {unknown}; done; for request in $(seq 5); do {organizer_beyond_limit}; done"
+        )
+        within_limit, beyond_limit = output.split()[:20], output.split()[20:]
+        assert within_limit == ["202"] * 20, output
+        assert "429" in beyond_limit, output
+        accepted = beyond_limit.count("202")
+        assert accepted <= 1, output
+        assert queued() == before + accepted, "nginx passed on a request beyond the limit"
+        assert machine.succeed(link_request(trust, other_client, "organizer@example.org")).strip() == "202"
+        assert queued() == before + accepted + 1, "clients share one limit"
 
-    def assert_proxy_of_the_guide(machine, trust, client, other_client):
-        assert_proxy_keeps_policy_and_sets_hsts(machine, trust, client)
-        assert_proxy_redirects_to_https(machine)
-        assert_clients_have_limits_of_their_own(machine, trust, client, other_client)
+    def start_nginx(servers):
+        nginx_configuration = "events {}\nhttp {\n" + servers + "}\n"
+        nixos.succeed(
+            f"printf %s {shlex.quote(nginx_configuration)} > /etc/adunata/nginx.conf",
+            "systemd-run --unit=nginx --collect $(type -P nginx) -c /etc/adunata/nginx.conf -g 'daemon off;'",
+        )
 
     with subtest("Caddy of the guide"):
         caddyfile = "{\n  local_certs\n  skip_install_trust\n}\n" + guide_block("Reverse proxy", "reverse_proxy")
@@ -808,25 +817,34 @@ pkgs.testers.runNixOSTest {
             "systemd-run --unit=caddy --setenv=HOME=/root --setenv=XDG_DATA_HOME=/var/lib/caddy"
             " $(type -P caddy) run --adapter caddyfile --config /etc/adunata/Caddyfile",
         )
-        assert_proxy_of_the_guide(
-            nixos, "--cacert /var/lib/caddy/caddy/pki/authorities/local/root.crt", "127.0.0.2", "127.0.0.3"
-        )
+        assert_proxy_of_the_guide(nixos, "--cacert /var/lib/caddy/caddy/pki/authorities/local/root.crt", "127.0.0.2")
         nixos.succeed("systemctl stop caddy.service")
 
     with subtest("nginx of the guide"):
-        nginx_configuration = "events {}\nhttp {\n" + guide_block("nginx", "ssl_certificate") + "}\n"
+        servers = guide_block("nginx", "ssl_certificate")
         nixos.succeed(
-            f"printf %s {shlex.quote(nginx_configuration)} > /etc/adunata/nginx.conf",
             "install -D -m 0644 ${testCertificates}/nginx.crt /etc/ssl/adunata/fullchain.pem",
             "install -D -m 0600 ${testCertificates}/nginx.key /etc/ssl/adunata/privkey.pem",
             "mkdir -p /var/log/nginx",
-            "systemd-run --unit=nginx $(type -P nginx) -c /etc/adunata/nginx.conf -g 'daemon off;'",
         )
-        assert_proxy_of_the_guide(nixos, "--cacert ${testCertificates}/authority.crt", "127.0.0.4", "127.0.0.5")
+        start_nginx(servers)
+        assert_proxy_of_the_guide(nixos, "--cacert ${testCertificates}/authority.crt", "127.0.0.4")
+        nixos.succeed("systemctl stop nginx.service")
 
-    with subtest("nginx module of the guide next to recommendedProxySettings"):
+    with subtest("Rate limit of the guide in nginx"):
+        location = "  location / {"
+        assert servers.count(location) == 1, servers
+        start_nginx(
+            guide_block("Rate limit", "limit_req_zone")
+            + servers.replace(location, guide_block("Rate limit", "limit_req_status") + location)
+        )
+        trust = "--cacert ${testCertificates}/authority.crt"
+        assert_proxy_of_the_guide(nixos, trust, "127.0.0.6")
+        assert_rate_limit_for_each_client(nixos, trust, "127.0.0.4", "127.0.0.5")
+
+    with subtest("nginx module of the guide"):
         assert guide_block("nginx", "virtualHosts") == Path("${./guide/nginx.nix}").read_text()
-        assert_proxy_of_the_guide(prebuilt, "--insecure", "127.0.0.2", "127.0.0.3")
+        assert_proxy_of_the_guide(prebuilt, "--insecure", "127.0.0.2")
 
     with subtest("Stop gracefully"):
         nixos.succeed("systemctl stop adunata.service")

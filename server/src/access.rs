@@ -1,9 +1,6 @@
-use std::net::IpAddr;
 use std::time::SystemTime;
 
-use access_adapters::{
-    RosterMembers, SignInLimiter, SignInMails, Tables, Texts, WaitingSignInMails, Wiring,
-};
+use access_adapters::{RosterMembers, SignInMails, Tables, Texts, WaitingSignInMails, Wiring};
 use access_application::{
     Applicant, Clock, FirstOrganizer, LimitPerAddress, NotAdmitted, Person, Secret, Secrets,
 };
@@ -138,18 +135,8 @@ impl Wiring for AppState {
         }
     }
 
-    fn limiter(&self) -> &SignInLimiter {
-        &self.sign_in_limiter
-    }
-
-    fn trusts_proxy(&self, address: IpAddr) -> bool {
-        self.trusted_proxies
-            .iter()
-            .any(|network| network.contains(address))
-    }
-
-    fn localhost_port(&self) -> Option<u16> {
-        self.public_url.localhost_port()
+    fn http_port(&self) -> Option<u16> {
+        self.public_url.http_port()
     }
 }
 
@@ -275,10 +262,7 @@ pub mod testing {
 
 #[cfg(test)]
 mod tests {
-    use std::net::SocketAddr;
-
     use axum::Router;
-    use axum::extract::ConnectInfo;
     use axum::http::{Request, StatusCode, header};
     use roster_application::MemberId;
 
@@ -297,6 +281,10 @@ mod tests {
             "https://choir.example.org"
         );
         assert_eq!(origin("http://localhost:80"), "http://localhost");
+        assert_eq!(
+            origin("http://[fd00:0:0:0:0:0:0:1]:8080"),
+            "http://[fd00::1]:8080"
+        );
     }
 
     mod sign_in {
@@ -920,26 +908,6 @@ mod tests {
                 );
             }
 
-            async fn request_from(
-                state: &AppState,
-                peer: &str,
-                forwarded: Option<&str>,
-                mail: &str,
-            ) -> StatusCode {
-                let mut request = Request::post("/api/sign-in-requests")
-                    .header(header::CONTENT_TYPE, "application/json");
-                if let Some(forwarded) = forwarded {
-                    request = request.header("x-forwarded-for", forwarded);
-                }
-                let mut request = request
-                    .body(Body::from(json!({ "mail": mail }).to_string()))
-                    .unwrap();
-                request
-                    .extensions_mut()
-                    .insert(ConnectInfo(SocketAddr::new(peer.parse().unwrap(), 40000)));
-                call(state.clone(), request).await.status()
-            }
-
             async fn links(pool: &PgPool) -> i64 {
                 count(pool, "SELECT count(*) FROM access.sign_in_links").await
             }
@@ -960,6 +928,30 @@ mod tests {
                     count(&pool, "SELECT count(*) FROM delivery.messages").await,
                     3
                 );
+            }
+
+            #[tokio::test]
+            async fn requests_at_the_same_time_stay_within_the_limit() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                let mut holding = pool.begin().await.unwrap();
+                sqlx::query("LOCK TABLE access.sign_in_links IN SHARE MODE")
+                    .execute(&mut *holding)
+                    .await
+                    .unwrap();
+                let requests: Vec<_> = (0..4)
+                    .map(|_| {
+                        let pool = pool.clone();
+                        tokio::spawn(async move { request_link(&pool, "ada@example.org").await })
+                    })
+                    .collect();
+                until_requests_wait(&pool, 4).await;
+                holding.rollback().await.unwrap();
+                for request in requests {
+                    assert_eq!(request.await.unwrap(), StatusCode::ACCEPTED);
+                }
+                assert_eq!(links(&pool).await, 3);
             }
 
             async fn request_link_in_local_mode(pool: &PgPool) {
@@ -1003,81 +995,6 @@ mod tests {
                     count(&pool, "SELECT count(*) FROM delivery.messages").await,
                     4
                 );
-            }
-
-            #[tokio::test]
-            async fn many_requests_from_one_network_address() {
-                let database = fresh_database().await;
-                let pool = database.pool();
-                organizer(&pool).await;
-                let state = api::testing::state(pool.clone());
-                for number in 0..20 {
-                    let mail = format!("guess{number}@example.org");
-                    assert_eq!(
-                        request_from(&state, "203.0.113.7", None, &mail).await,
-                        StatusCode::ACCEPTED
-                    );
-                }
-                assert_eq!(
-                    request_from(&state, "203.0.113.7", None, "ada@example.org").await,
-                    StatusCode::ACCEPTED
-                );
-                assert_eq!(links(&pool).await, 0);
-                request_from(&state, "203.0.113.8", None, "ada@example.org").await;
-                assert_eq!(links(&pool).await, 1);
-            }
-
-            #[tokio::test]
-            async fn request_through_a_trusted_proxy() {
-                let database = fresh_database().await;
-                let pool = database.pool();
-                organizer(&pool).await;
-                let state = api::testing::state(pool.clone());
-                for _ in 0..20 {
-                    request_from(
-                        &state,
-                        "127.0.0.1",
-                        Some("198.51.100.1"),
-                        "nobody@example.org",
-                    )
-                    .await;
-                }
-                request_from(&state, "127.0.0.1", Some("198.51.100.1"), "ada@example.org").await;
-                assert_eq!(links(&pool).await, 0);
-                request_from(
-                    &state,
-                    "127.0.0.1",
-                    Some("6.6.6.6, 198.51.100.2"),
-                    "ada@example.org",
-                )
-                .await;
-                assert_eq!(links(&pool).await, 1);
-            }
-
-            #[tokio::test]
-            async fn header_from_an_untrusted_client() {
-                let database = fresh_database().await;
-                let pool = database.pool();
-                organizer(&pool).await;
-                let state = api::testing::state(pool.clone());
-                for number in 0..20 {
-                    let forwarded = format!("198.51.100.{number}");
-                    request_from(
-                        &state,
-                        "203.0.113.9",
-                        Some(&forwarded),
-                        "nobody@example.org",
-                    )
-                    .await;
-                }
-                request_from(
-                    &state,
-                    "203.0.113.9",
-                    Some("198.51.100.200"),
-                    "ada@example.org",
-                )
-                .await;
-                assert_eq!(links(&pool).await, 0);
             }
 
             fn answer_fields(records: &[Value]) -> &Value {
@@ -1332,24 +1249,18 @@ mod tests {
                 assert_eq!(fields["use_case"], "read the current session");
                 assert_eq!(fields["status"], 401);
 
-                for _ in 0..20 {
-                    request_from(&state, "203.0.113.7", None, "nobody@example.org").await;
+                organizer(&pool).await;
+                for _ in 0..3 {
+                    request_link(&pool, "ada@example.org").await;
                 }
-                let (_, records) = crate::test_logs::logged_while(request_from(
-                    &state,
-                    "203.0.113.7",
-                    None,
-                    "ada@example.org",
-                ))
-                .await;
+                let (_, records) =
+                    crate::test_logs::logged_while(request_link(&pool, "ada@example.org")).await;
+                assert_eq!(links(&pool).await, 3);
                 let fields = answer_fields(&records);
                 assert_eq!(fields["use_case"], "request a sign-in link");
                 assert_eq!(fields["status"], 202);
                 let entry = records[0].to_string();
-                assert!(
-                    !entry.contains("ada@") && !entry.contains("203.0.113.7"),
-                    "{entry}"
-                );
+                assert!(!entry.contains("ada@"), "{entry}");
             }
 
             fn ada() -> configuration::FirstOrganizer {
@@ -1487,17 +1398,50 @@ mod tests {
             }
 
             #[tokio::test]
-            async fn instances_on_localhost_keep_separate_sessions() {
+            async fn session_over_http() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                request_link(&pool, "ada@example.org").await;
+                let state = AppState {
+                    public_url: PublicUrl::parse("http://adunata.example.org:8080").unwrap(),
+                    ..api::testing::state(pool.clone())
+                };
+                let response = redeem(state.clone(), &link_secret(&pool).await).await;
+                let set_cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+                assert!(set_cookie.contains("HttpOnly"), "{set_cookie}");
+                assert!(set_cookie.contains("SameSite=Strict"), "{set_cookie}");
+                assert!(!set_cookie.contains("Secure"), "{set_cookie}");
+                let cookie = cookie_of(&response);
+                assert_eq!(session_status(state.clone(), &cookie).await, StatusCode::OK);
+
+                let request = Request::delete("/api/session")
+                    .header(header::COOKIE, &cookie)
+                    .body(Body::empty())
+                    .unwrap();
+                let response = call(state.clone(), request).await;
+                assert_eq!(cookie_of(&response), "adunata_session_8080=");
+                let set_cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+                assert!(set_cookie.contains("Max-Age=0"), "{set_cookie}");
+                assert!(!set_cookie.contains("Secure"), "{set_cookie}");
+                assert_eq!(
+                    session_status(state, &cookie).await,
+                    StatusCode::UNAUTHORIZED
+                );
+            }
+
+            #[tokio::test]
+            async fn instances_on_one_host_keep_separate_sessions() {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 organizer(&pool).await;
                 request_link(&pool, "ada@example.org").await;
                 let first = AppState {
-                    public_url: PublicUrl::parse("http://localhost:8081").unwrap(),
+                    public_url: PublicUrl::parse("http://choir.example.org:8081").unwrap(),
                     ..api::testing::state(pool.clone())
                 };
                 let second = AppState {
-                    public_url: PublicUrl::parse("http://localhost:8082").unwrap(),
+                    public_url: PublicUrl::parse("http://choir.example.org:8082").unwrap(),
                     ..api::testing::state(pool.clone())
                 };
                 let response = redeem(first.clone(), &link_secret(&pool).await).await;

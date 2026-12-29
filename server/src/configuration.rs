@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 use std::fmt;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::path::Path;
 
-use axum::http::Uri;
 use lettre::message::Mailbox;
 use lettre::transport::smtp::extension::ClientId;
 use roster_application::{
@@ -19,7 +18,6 @@ const DEFAULT_SMTP_PORT: &str = "587";
 const DEFAULT_SMTP_ENCRYPTION: &str = "starttls";
 const DEFAULT_MAIL_RETRY_HOURS: &str = "24";
 const DEFAULT_LANGUAGE: &str = "en";
-const DEFAULT_TRUSTED_PROXIES: &str = "127.0.0.1/32,::1/128";
 const DEFAULT_RETENTION_COMMENT_DAYS: &str = "30";
 const DEFAULT_RETENTION_RESPONSE_DAYS: &str = "365";
 const FIRST_ORGANIZER_MAIL: &str = "ADNT_BOOTSTRAP_ORGANIZER_MAIL";
@@ -62,7 +60,6 @@ pub struct Configuration {
     pub mail_sender: Mailbox,
     pub mail_retry_hours: u32,
     pub time_zone: InstanceTimeZone,
-    pub trusted_proxies: Vec<Network>,
     pub first_organizer: Option<FirstOrganizer>,
     pub mail_confinement: MailConfinement,
     pub given: GivenSettings,
@@ -290,7 +287,6 @@ fn variable_of(key: &str) -> String {
 pub fn default_of(key: &str) -> Option<&'static str> {
     match key {
         "http.listen-address" => Some(DEFAULT_LISTEN_ADDRESS),
-        "http.trusted-proxies" => Some(DEFAULT_TRUSTED_PROXIES),
         "smtp.port" => Some(DEFAULT_SMTP_PORT),
         "smtp.encryption" => Some(DEFAULT_SMTP_ENCRYPTION),
         "mail.retry-hours" => Some(DEFAULT_MAIL_RETRY_HOURS),
@@ -382,41 +378,6 @@ pub struct FirstOrganizer {
     pub last_name: String,
 }
 
-/// A network in CIDR notation, such as the one of a trusted reverse proxy.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Network {
-    address: IpAddr,
-    prefix: u8,
-}
-
-impl Network {
-    pub fn parse(value: &str) -> Option<Self> {
-        let (address, prefix) = value.trim().split_once('/')?;
-        let address: IpAddr = address.parse().ok()?;
-        let prefix: u8 = prefix.parse().ok()?;
-        let bits = if address.is_ipv4() { 32 } else { 128 };
-        (prefix <= bits).then_some(Self { address, prefix })
-    }
-
-    pub fn contains(&self, candidate: IpAddr) -> bool {
-        match (self.address, candidate.to_canonical()) {
-            (IpAddr::V4(network), IpAddr::V4(candidate)) => {
-                let mask = u32::MAX
-                    .checked_shl(32 - u32::from(self.prefix))
-                    .unwrap_or(0);
-                u32::from(network) & mask == u32::from(candidate) & mask
-            }
-            (IpAddr::V6(network), IpAddr::V6(candidate)) => {
-                let mask = u128::MAX
-                    .checked_shl(128 - u32::from(self.prefix))
-                    .unwrap_or(0);
-                u128::from(network) & mask == u128::from(candidate) & mask
-            }
-            _ => false,
-        }
-    }
-}
-
 pub struct Smtp {
     pub host: String,
     pub port: u16,
@@ -461,32 +422,24 @@ impl PublicUrl {
 
     /// Scheme, host and port, as a browser sends them in the `Origin` header.
     pub fn origin(&self) -> String {
-        let uri: Uri = self
-            .base
-            .parse()
-            .expect("public URL was checked at start-up");
-        let scheme = uri
-            .scheme_str()
-            .expect("public URL has a scheme")
-            .to_ascii_lowercase();
-        let host = uri
-            .host()
-            .expect("public URL has a host")
-            .to_ascii_lowercase();
-        let default_port = if scheme == "https" { 443 } else { 80 };
-        match uri.port_u16().filter(|port| *port != default_port) {
-            Some(port) => format!("{scheme}://{host}:{port}"),
-            None => format!("{scheme}://{host}"),
-        }
+        self.url().origin().ascii_serialization()
     }
 
-    /// The port of an instance that runs on `localhost`, where browsers share cookies across ports. `None` for every other host.
-    pub fn localhost_port(&self) -> Option<u16> {
-        let uri: Uri = self
-            .base
+    pub fn http_port(&self) -> Option<u16> {
+        let url = self.url();
+        (url.scheme() == "http")
+            .then(|| url.port_or_known_default())
+            .flatten()
+    }
+
+    pub fn is_on_localhost(&self) -> bool {
+        self.url().host_str() == Some("localhost")
+    }
+
+    fn url(&self) -> url::Url {
+        self.base
             .parse()
-            .expect("public URL was checked at start-up");
-        (uri.host() == Some("localhost")).then(|| uri.port_u16().unwrap_or(80))
+            .expect("public URL was checked at start-up")
     }
 
     pub fn link(&self, path: &str) -> String {
@@ -679,10 +632,9 @@ impl fmt::Display for Problem {
 }
 
 /// Every setting as its table and key. The name of each variable derives from them.
-const SETTINGS: [(&str, &str); 28] = [
+const SETTINGS: [(&str, &str); 27] = [
     ("http", "public-url"),
     ("http", "listen-address"),
-    ("http", "trusted-proxies"),
     ("database", "url"),
     ("database", "password"),
     ("database", "password-file"),
@@ -712,9 +664,6 @@ const SETTINGS: [(&str, &str); 28] = [
 
 /// The only setting that takes a boolean, which Adunata turns into `true` or `false`.
 const SWITCH_SETTING: (&str, &str) = ("mail", "confine");
-
-/// The only setting that takes an array, whose strings Adunata joins with commas.
-const LIST_SETTING: (&str, &str) = ("http", "trusted-proxies");
 
 /// Settings that the file accepts only as strings, so that a credential reaches the server exactly as written.
 const CREDENTIAL_SETTINGS: [(&str, &str); 3] = [
@@ -935,7 +884,7 @@ impl Configuration {
         let public_url = parse(
             &mut problems,
             "ADNT_HTTP_PUBLIC_URL",
-            "an absolute HTTPS URL such as https://adunata.example.org",
+            "an absolute HTTP or HTTPS URL such as https://adunata.example.org",
             variable("ADNT_HTTP_PUBLIC_URL").as_deref(),
             parse_public_url,
         );
@@ -956,7 +905,6 @@ impl Configuration {
         );
         let mail_retry_hours = load_mail_retry_hours(&mut problems, variable);
         let time_zone = load_time_zone(&mut problems, variable);
-        let trusted_proxies = load_trusted_proxies(&mut problems, variable);
         let changeable = Changeable::load(&mut problems, variable);
         let first_organizer = load_first_organizer(&mut problems, variable);
         let mail_confinement = load_mail_confinement(&mut problems, variable);
@@ -969,7 +917,6 @@ impl Configuration {
             mail_sender,
             mail_retry_hours,
             time_zone,
-            trusted_proxies,
             changeable,
         ) {
             (
@@ -980,7 +927,6 @@ impl Configuration {
                 Some(mail_sender),
                 Some(mail_retry_hours),
                 Some(time_zone),
-                Some(trusted_proxies),
                 Some(_),
             ) if problems.is_empty() => {
                 let mut given = GivenSettings::from_sources(sources);
@@ -998,7 +944,6 @@ impl Configuration {
                     mail_sender,
                     mail_retry_hours,
                     time_zone,
-                    trusted_proxies,
                     first_organizer,
                     mail_confinement,
                     given,
@@ -1254,23 +1199,6 @@ fn load_time_zone(problems: &mut Vec<Problem>, variable: Source) -> Option<Insta
         "an IANA time zone in the form Area/City, such as Europe/Berlin, or UTC",
         variable("ADNT_LOCALIZATION_TIME_ZONE").as_deref(),
         InstanceTimeZone::parse,
-    )
-}
-
-fn load_trusted_proxies(problems: &mut Vec<Problem>, variable: Source) -> Option<Vec<Network>> {
-    parse(
-        problems,
-        "ADNT_HTTP_TRUSTED_PROXIES",
-        "a comma-separated list of networks such as 172.18.0.0/16,::1/128",
-        Some(
-            with_default(
-                variable,
-                "ADNT_HTTP_TRUSTED_PROXIES",
-                DEFAULT_TRUSTED_PROXIES,
-            )
-            .as_str(),
-        ),
-        |value| value.split(',').map(Network::parse).collect(),
     )
 }
 
@@ -1543,15 +1471,12 @@ enum Shape {
     /// A string only, because TOML would turn a bare `0x1F` or `1_000` into another text.
     Text,
     TextOrNumber,
-    TextOrList,
     TextOrBoolean,
 }
 
 impl Shape {
     fn of(setting: (&str, &str)) -> Self {
-        if setting == LIST_SETTING {
-            Self::TextOrList
-        } else if setting == SWITCH_SETTING {
+        if setting == SWITCH_SETTING {
             Self::TextOrBoolean
         } else if CREDENTIAL_SETTINGS.contains(&setting) {
             Self::Text
@@ -1564,7 +1489,6 @@ impl Shape {
         match self {
             Self::Text => "a string",
             Self::TextOrNumber => "a string or a whole number",
-            Self::TextOrList => "a string or a non-empty array of strings",
             Self::TextOrBoolean => "a string or a boolean",
         }
     }
@@ -1576,13 +1500,6 @@ fn setting_value(shape: Shape, value: &toml::Value) -> Result<Option<String>, &'
         (_, toml::Value::String(text)) => Ok((!text.is_empty()).then(|| text.clone())),
         (Shape::TextOrNumber, toml::Value::Integer(number)) => Ok(Some(number.to_string())),
         (Shape::TextOrBoolean, toml::Value::Boolean(switch)) => Ok(Some(switch.to_string())),
-        (Shape::TextOrList, toml::Value::Array(items)) => items
-            .iter()
-            .map(toml::Value::as_str)
-            .collect::<Option<Vec<&str>>>()
-            .filter(|items| !items.is_empty())
-            .map(|items| Some(items.join(",")))
-            .ok_or(shape.expected()),
         _ => Err(shape.expected()),
     }
 }
@@ -1613,16 +1530,12 @@ fn position(text: &str, offset: usize) -> (usize, usize) {
 }
 
 fn parse_public_url(value: &str) -> Option<PublicUrl> {
-    let uri: Uri = value.parse().ok()?;
-    let host = uri.host()?;
-    let secure = match uri.scheme_str()? {
-        "https" => true,
-        "http" => host == "localhost",
-        _ => false,
-    };
-    let plain = uri.query().is_none() && !value.contains('#');
-    (secure && plain).then(|| PublicUrl {
-        base: value.trim_end_matches('/').to_owned(),
+    let url = url::Url::parse(value)
+        .ok()
+        .filter(|_| is_web_address(value))?;
+    let plain = url.query().is_none() && url.fragment().is_none();
+    plain.then(|| PublicUrl {
+        base: url.as_str().trim_end_matches('/').to_owned(),
     })
 }
 
@@ -1914,7 +1827,7 @@ mod tests {
     #[test]
     fn file_values_of_each_type() {
         let settings = file_settings(
-            "[http]\npublic-url = \"https://adunata.example.org\"\ntrusted-proxies = [\"10.0.0.0/8\", \"::1/128\"]\n[smtp]\nport = 465\n",
+            "[http]\npublic-url = \"https://adunata.example.org\"\n[smtp]\nport = 465\n",
         );
         assert_eq!(
             settings,
@@ -1922,10 +1835,6 @@ mod tests {
                 (
                     "ADNT_HTTP_PUBLIC_URL".to_owned(),
                     "https://adunata.example.org".to_owned()
-                ),
-                (
-                    "ADNT_HTTP_TRUSTED_PROXIES".to_owned(),
-                    "10.0.0.0/8,::1/128".to_owned()
                 ),
                 ("ADNT_SMTP_PORT".to_owned(), "465".to_owned()),
             ])
@@ -1992,13 +1901,10 @@ mod tests {
 
     #[test]
     fn unsupported_values_in_file() {
-        let problems = file_problems(
-            "[smtp]\nport = true\nhost = [\"mail.example.org\"]\n[http]\ntrusted-proxies = []\n",
-        );
+        let problems = file_problems("[smtp]\nport = true\nhost = [\"mail.example.org\"]\n");
         assert_eq!(
             problems,
             vec![
-                "http.trusted-proxies in the configuration file adunata.toml must be a string or a non-empty array of strings",
                 "smtp.host in the configuration file adunata.toml must be a string or a whole number",
                 "smtp.port in the configuration file adunata.toml must be a string or a whole number",
             ]
@@ -2113,13 +2019,6 @@ mod tests {
         );
         assert_eq!(configuration.first_organizer, None);
         assert_eq!(
-            configuration.trusted_proxies,
-            vec![
-                Network::parse("127.0.0.1/32").unwrap(),
-                Network::parse("::1/128").unwrap()
-            ]
-        );
-        assert_eq!(
             configuration.mail_sender.email.to_string(),
             "adunata@example.org"
         );
@@ -2221,7 +2120,6 @@ mod tests {
         );
         variables.insert("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", "Ada".to_owned());
         variables.insert("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", "Lovelace".to_owned());
-        variables.insert("ADNT_HTTP_TRUSTED_PROXIES", "172.18.0.0/16".to_owned());
         let configuration = load(&variables).expect("configuration must be accepted");
         assert_eq!(
             changeable(&configuration).retention,
@@ -2246,7 +2144,6 @@ mod tests {
                 last_name: "Lovelace".to_owned(),
             })
         );
-        assert_eq!(configuration.trusted_proxies.len(), 1);
     }
 
     #[test]
@@ -2843,7 +2740,6 @@ mod tests {
             "ADNT_LEGAL_PRIVACY_URL",
             "choir.example.org/privacy".to_owned(),
         );
-        variables.insert("ADNT_HTTP_TRUSTED_PROXIES", "10.0.0.0/33".to_owned());
         variables.insert("ADNT_BOOTSTRAP_ORGANIZER_MAIL", "ada".to_owned());
         variables.insert("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", "Ada".to_owned());
         variables.insert("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", "Lovelace".to_owned());
@@ -2856,11 +2752,7 @@ mod tests {
             .collect();
         assert_eq!(
             settings,
-            vec![
-                "ADNT_HTTP_TRUSTED_PROXIES",
-                "ADNT_LEGAL_PRIVACY_URL",
-                "ADNT_BOOTSTRAP_ORGANIZER_MAIL"
-            ]
+            vec!["ADNT_LEGAL_PRIVACY_URL", "ADNT_BOOTSTRAP_ORGANIZER_MAIL"]
         );
     }
 
@@ -2947,23 +2839,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn network_contains_its_addresses_only() {
-        let docker = Network::parse("172.18.0.0/16").unwrap();
-        assert!(docker.contains("172.18.4.2".parse().unwrap()));
-        assert!(docker.contains("::ffff:172.18.4.2".parse().unwrap()));
-        assert!(!docker.contains("172.19.0.1".parse().unwrap()));
-        assert!(!docker.contains("::1".parse().unwrap()));
-        let loopback = Network::parse("::1/128").unwrap();
-        assert!(loopback.contains("::1".parse().unwrap()));
-        assert!(!loopback.contains("::2".parse().unwrap()));
-        assert!(
-            Network::parse("0.0.0.0/0")
-                .unwrap()
-                .contains("203.0.113.9".parse().unwrap())
-        );
-    }
-
     fn berlin_wall_clock(instant: OffsetDateTime) -> PrimitiveDateTime {
         InstanceTimeZone::parse("Europe/Berlin")
             .unwrap()
@@ -3012,9 +2887,12 @@ mod tests {
     #[test]
     fn malformed_value() {
         for url in [
-            "http://adunata.example.org",
+            "ftp://adunata.example.org",
             "adunata.example.org",
             "https://adunata.example.org/?a=b",
+            "http://adunata.example.org:80800",
+            "http://:8080",
+            "https:adunata.example.org",
         ] {
             let mut variables = required();
             variables.insert("ADNT_HTTP_PUBLIC_URL", url.to_owned());
@@ -3022,21 +2900,26 @@ mod tests {
             assert_eq!(problems.len(), 1, "{url} must be rejected");
             let message = problems[0].to_string();
             assert!(
-                message.contains("ADNT_HTTP_PUBLIC_URL") && message.contains("HTTPS"),
+                message.contains("ADNT_HTTP_PUBLIC_URL") && message.contains("HTTP or HTTPS"),
                 "{message}"
             );
         }
     }
 
     #[test]
-    fn localhost_may_use_http() {
+    fn every_host_may_use_http() {
         let mut variables = required();
-        variables.insert("ADNT_HTTP_PUBLIC_URL", "http://localhost:8080/".to_owned());
+        variables.insert(
+            "ADNT_HTTP_PUBLIC_URL",
+            "http://adunata.example.org/".to_owned(),
+        );
         let configuration = load(&variables).expect("configuration must be accepted");
         assert_eq!(
             configuration.public_url.link("/gatherings"),
-            "http://localhost:8080/gatherings"
+            "http://adunata.example.org/gatherings"
         );
+        assert_eq!(configuration.public_url.http_port(), Some(80));
+        assert!(!configuration.public_url.is_on_localhost());
     }
 
     fn with_database_url(url: &str) -> HashMap<&'static str, String> {

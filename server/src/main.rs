@@ -327,8 +327,6 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         pool,
         public_url: configuration.public_url,
         current,
-        trusted_proxies: configuration.trusted_proxies,
-        sign_in_limiter: access_adapters::SignInLimiter::default(),
         time_zone: configuration.time_zone,
         local_mode,
     };
@@ -365,8 +363,7 @@ async fn listen(address: SocketAddr) -> std::io::Result<TcpListener> {
 }
 
 fn runs_only_on_this_machine(configuration: &Configuration) -> bool {
-    configuration.public_url.localhost_port().is_some()
-        && configuration.listen_address.ip().is_loopback()
+    configuration.public_url.is_on_localhost() && configuration.listen_address.ip().is_loopback()
 }
 
 async fn create_first_organizer(
