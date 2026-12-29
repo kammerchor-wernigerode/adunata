@@ -48,5 +48,5 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run `factory/checks.sh` in the root of the checkout and fix what it reports, including `python3 dev/comments.py` and `dev/structure.py`.
-- [ ] 7.2 Compare the result with the specs of this change: each scenario has a passing test or a named reason why it needs none, and a composed mail and the dialog match the requirement "Look of the new parts of the change mail", the requirements of the dialog and the screenshots attached to issue #497.
+- [x] 7.1 Run `factory/checks.sh` in the root of the checkout and fix what it reports, including `python3 dev/comments.py` and `dev/structure.py`.
+- [x] 7.2 Compare the result with the specs of this change: each scenario has a passing test or a named reason why it needs none, and a composed mail and the dialog match the requirement "Look of the new parts of the change mail", the requirements of the dialog and the screenshots attached to issue #497.
