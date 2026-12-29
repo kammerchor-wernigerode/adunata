@@ -48,7 +48,7 @@ A page that showed the error page after a reload with status 500 now keeps its c
 
 ### Defaults of the query client
 
-`retry: false`, `retryOnMount: false`, `networkMode: 'always'` and `refetchOnReconnect: true`. The last one is needed, because the library turns the reload after a reconnection off as soon as `networkMode` is `'always'`. A new navigation still loads a failed query again, because its loader requests it.
+`retry: false`, `networkMode: 'always'`, `refetchOnReconnect: true` and a function for `retryOnMount`. `refetchOnReconnect` is needed, because the library turns the reload after a reconnection off as soon as `networkMode` is `'always'`. `retryOnMount` is true for a query that failed before the press that opened the page and false for one that failed since. A plain `false` would leave a page whose data no loader requests, such as the list of members, on its old failure after a new navigation.
 
 ### Defaults of the router
 
@@ -124,7 +124,7 @@ The focus on the main area reuses the function behind the skip link, which also 
 
 ### Retry on the error page
 
-`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that.
+`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that. The loader may then still wait for secondary data for longer than `defaultPendingMs`, so no skeleton may show during this load. It is allowed again as soon as the person opens another page.
 
 ### Remembered shape
 

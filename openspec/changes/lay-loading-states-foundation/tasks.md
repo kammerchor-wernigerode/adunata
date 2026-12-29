@@ -4,18 +4,18 @@ Tests of the timing hold the request with `heldRequest` from `client/src/testing
 
 ## 1. Queries and their state
 
-- [ ] 1.1 Add the shared query function in `client/src/api/`, set it as `override.query.queryOptions` in `client/orval.config.ts` and regenerate with `pnpm run generate`. Verify with tests that 500, 403 and 422 reject and keep earlier data, that 200, 401 and 404 resolve and that a 401 still opens the sign-in page, and with `pnpm run check:generated`.
-- [ ] 1.2 Set `retry`, `retryOnMount`, `networkMode` and `refetchOnReconnect` in `client/src/lib/queryClient.ts`. Verify with tests for "No answer" and "Device offline" on a page that exists today.
-- [ ] 1.3 Add the type `Source` with its reader in `client/src/lib/` and replace `dataOf(query.data)` in every component and `dataOf(answer)` in every loader as the design says. Verify with unit tests for each row of the table in the design, and with a test that the form of a member still shows the error page when the sections fail on the first load.
-- [ ] 1.4 Verify "List with an alert" and "Shown page fails later" with tests, and change the existing test in `Breadcrumbs.integration.test.tsx` for the latter.
-- [ ] 1.5 Describe the state of a source of data in section 8 of arc42, link it from "State of the client" and name the shared query function in section 5. Verify with `python3 dev/markdown_links.py` and `python3 dev/structure.py`.
+- [x] 1.1 Add the shared query function in `client/src/api/`, set it as `override.query.queryOptions` in `client/orval.config.ts` and regenerate with `pnpm run generate`. Verify with tests that 500, 403 and 422 reject and keep earlier data, that 200, 401 and 404 resolve and that a 401 still opens the sign-in page, and with `pnpm run check:generated`.
+- [x] 1.2 Set `retry`, `retryOnMount`, `networkMode` and `refetchOnReconnect` in `client/src/lib/queryClient.ts`. Verify with tests for "No answer" and "Device offline" on a page that exists today.
+- [x] 1.3 Add the type `Source` with its reader in `client/src/lib/` and replace `dataOf(query.data)` in every component and `dataOf(answer)` in every loader as the design says. Verify with unit tests for each row of the table in the design, and with a test that the form of a member still shows the error page when the sections fail on the first load.
+- [x] 1.4 Verify "List with an alert" and "Shown page fails later" with tests, and change the existing test in `Breadcrumbs.integration.test.tsx` for the latter.
+- [x] 1.5 Describe the state of a source of data in section 8 of arc42, link it from "State of the client" and name the shared query function in section 5. Verify with `python3 dev/markdown_links.py` and `python3 dev/structure.py`.
 
 ## 2. Clock, loader and router
 
 - [ ] 2.1 Add the clock and the function that loads critical and secondary data in `client/src/lib/`. Verify with tests with a fake clock that a critical failure rejects while a secondary request is held, that the wait ends at 1 second after the press and not later, that a secondary failure does not reject and that a preload does not wait.
 - [ ] 2.2 Set the options of the router from the design and start the clock on a change of the path. Verify with tests for "Pointer rests on a link", "Press while the data load", "Request before the press failed" and "Notice starts a second navigation", and with a test that a second visit to a page renders its content.
 - [ ] 2.3 Change the retry of `RouteError` as the design says. Verify with tests for "Retry of the page", and that good data of another query stay in the cache.
-- [ ] 2.4 Replace the loader of `$gatheringId/route.tsx` by `loadGathering` in the five pages below it. Verify with the existing tests of these pages, and with a test per page that an unknown gathering still leads to the gathering list.
+- [x] 2.4 Replace the loader of `$gatheringId/route.tsx` by `loadGathering` in the five pages below it. Verify with the existing tests of these pages, and with a test per page that an unknown gathering still leads to the gathering list.
 
 ## 3. Skeleton, area and announcements
 
@@ -24,7 +24,7 @@ Tests of the timing hold the request with `heldRequest` from `client/src/testing
 - [ ] 3.3 Add the region in `RootLayout` and the module that decides its text, and empty it on `RouteError`, `NotFound` and `InvalidLink`. Verify with tests for every scenario of the two requirements on announcements, and that the region is the same element before and after a change from the narrow frame to the wide one.
 - [ ] 3.4 Add the area on top of `LoadFailed` and `useRetry`. Verify with tests for "Answer right after the skeleton appeared", "Retry runs", "Retry works", "Retry fails", "Name before the text" and "Area failed before the page appeared".
 - [ ] 3.5 Move the focus to the main area when the skeleton of a page appears, with the function behind the skip link, and let `useBreadcrumbs` treat a pending page as not shown. Verify with tests for "Pressed link is gone", for a pressed link that stays, such as one in the sidebar, for the first page of a visit and for "Skeleton of a page".
-- [ ] 3.6 Add "Skeleton" and "Area of a page" to the glossary in section 12 of arc42. Verify with `python3 dev/markdown_links.py`.
+- [x] 3.6 Add "Skeleton" and "Area of a page" to the glossary in section 12 of arc42. Verify with `python3 dev/markdown_links.py`.
 
 ## 4. Page of one gathering
 
