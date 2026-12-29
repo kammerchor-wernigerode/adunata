@@ -78,6 +78,10 @@ The cost is that an unrelated load can wait up to 500 milliseconds if it ends ri
 
 The other rules of `user-interface` for the focus after a failure, a refusal and a retry stay. The parts of the code that only brought back a lost focus go where the tests show that nothing needs them.
 
+### Failure of "Add to the line-up"
+
+An action ends once the page shows its result. For "Add to the line-up" that is after the page has read the member again, and that read can replace the view that holds the button. So the section "Line-up" of the page of a member holds the action and the region with its failure, and both views stand inside it. The text then stays next to the new view until a question opens. Showing the text before the read, as `projects` described it, was rejected, because the new view would remove it before anyone reads it.
+
 ### Wording "disabled" in other specifications
 
 Several requirements in `projects`, `responses`, `invitations`, `gatherings` and `member-roster` call the pressed button disabled while its request runs. "Lock of the pressed button" says that they mean the lock. Changing each of them was rejected, because the same sentence would then stand in many places.

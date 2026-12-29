@@ -16,6 +16,7 @@
 - [x] 2.4 Use it for the actions on the page of an invitation, in `ProjectLinkSection.tsx`, `AskedLineUp.tsx` and `TakenOutList.tsx`, and drop the state `reading`. Verify that only the pressed button shows the sign while the others are disabled, and that after the last "Take back" the heading "At this gathering" has the focus
 - [x] 2.5 Use it in `MailNotice.tsx` and show the notice after a success, with the new text for a cancellation in both catalogs. Verify with the three scenarios of "Notice after resending from the overview"
 - [x] 2.6 Use it on the two sign-in pages. Verify with a held request on each page and the existing tests of the focus
+- [x] 2.7 Hold the action "Add to the line-up" and its failure in `MemberLineUp.tsx`, around both views. Verify with the scenarios "Check after the save fails", "Check after the save throws" and "Answer to the save is lost" of `projects`
 
 ## 3. Forms
 

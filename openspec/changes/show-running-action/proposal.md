@@ -27,6 +27,7 @@ None.
 - `responses`: sign of the two downloads and the notice after "Resend" in a row of the overview.
 - `invitations`: sign and lock while a preselection loads, and sign of a send after a return to the step "Check".
 - `ensemble-sections`: lock and sign while a section moves.
+- `projects`: a failed "Add to the line-up" keeps its text when the page changes to the view of a member of the line-up.
 
 ## Impact
 
