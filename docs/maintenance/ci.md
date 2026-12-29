@@ -24,11 +24,16 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 |`site`|Product site or its license check reads changed file|Builds and tests product site|
 |`build`|Build or test of server or client reads changed file|Builds and tests everything up to `integration`, release archive and image|
 |`e2e`|After `build`, except on drafts|Tests release archive in browser and starts image|
+|`earlier-results`|No build reads files changed since previous commit that passed|Shows passed jobs of that commit on new one|
 |`verdict`|Always, except in cancelled run of draft|Fails unless every planned job succeeded|
 
 ### Plan
 
 [`plan-ci.mjs`](../../.github/scripts/plan-ci.mjs) compares the changed paths with the lists in [`ci-paths.mjs`](../../.github/scripts/ci-paths.mjs). An entry that ends with `/` stands for a folder. A path that no list names starts the full run, so a new folder is never skipped by accident. When the script cannot tell what changed, as on a new branch or a run by hand, `site` and `build` run and, except on drafts, `e2e`.
+
+A pull request counts with all its changes. After a push, the script compares only with the previous commit of the pull request when that commit is an ancestor of the new one and its check `Verdict` passed. A pull request whose base branch changed always counts whole, because the earlier run may have compared with another branch. So does a push without a changed file, so an empty commit still starts a full run again on a pull request with code. A push that changes only files that no build reads then starts only the quick checks, and one that changes `site/` also starts the job `site`. This saves the full run for code that already passed. The price is that such a push does not test the code again with the newest `main`. The run on `main` after the merge does. A push during a run cancels that run, so the next one counts all changes again and costs the full run. Pushing a change of texts after `Verdict` passed avoids that.
+
+GitHub ties a check to its commit. So the job `earlier-results` sets a commit status for each passed job `build` and `e2e` of the previous commit. Its name ends with `(earlier run)`, and it links to the run that did the work. The skipped jobs stay listed next to them. The statuses only inform. `Verdict` does not wait for them, and a failure to set them fails nothing.
 
 If a pull request raises the version, the job also runs [`release-predecessor.mjs`](../../.github/scripts/release-predecessor.mjs). It refuses a patch release with a new migration or a changed setting and every release that changes a released migration, as [Releases](releases.md#choose-the-version) describes. It also refuses an outdated `nix/previous-release.json`, see [after a stable minor release](releases.md#after-a-stable-minor-release). A version that is already on `main` could not be repaired without another raise.
 

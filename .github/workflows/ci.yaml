@@ -18,7 +18,12 @@ jobs:
   plan:
     name: Decide what must run
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
     outputs:
+      follows_passed_commit: ${{ steps.plan.outputs.follows_passed_commit }}
       quick_checks: ${{ steps.plan.outputs.quick_checks }}
       site: ${{ steps.plan.outputs.site }}
       build: ${{ steps.plan.outputs.build }}
@@ -29,6 +34,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Look up results of previous commit of pull request
+        id: before
+        if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          verdicts=$(gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?check_name=Verdict" \
+            --jq '.check_runs[] | select(.app.slug == "github-actions") | .conclusion // "none"') || verdicts=
+          events=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/events?per_page=100" --jq '.[].event') || verdicts=
+          echo "Verdicts of $BEFORE: ${verdicts:-none or unknown}"
+          echo "verdicts=${verdicts//$'\n'/ }" >> "$GITHUB_OUTPUT"
+          echo "events=${events//$'\n'/ }" >> "$GITHUB_OUTPUT"
       - name: Compare changed paths with lists in ci-paths.mjs
         id: plan
         env:
@@ -36,6 +55,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
+          VERDICTS_OF_BEFORE: ${{ steps.before.outputs.verdicts }}
+          PULL_REQUEST_EVENTS: ${{ steps.before.outputs.events }}
           AFTER: ${{ github.sha }}
           DRAFT: ${{ github.event.pull_request.draft == true }}
         run: node .github/scripts/plan-ci.mjs
@@ -271,6 +292,37 @@ jobs:
         if: failure()
         working-directory: .
         run: docker logs adunata || true
+
+  earlier-results:
+    name: Show results of earlier run
+    needs: plan
+    if: >-
+      needs.plan.outputs.follows_passed_commit == 'true' && needs.plan.outputs.build == 'false'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      checks: read
+      statuses: write
+    steps:
+      - name: Copy passed jobs of previous commit as commit statuses
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          jobs='^(Build and check Adunata|Test release archive and image) [(]'
+          {
+            gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/status?per_page=100" --jq "
+              .statuses[] | select(.state == \"success\" and (.context | test(\"$jobs\")))
+              | {state, context, target_url, description}"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?per_page=100" --jq "
+              .check_runs[] | select(.app.slug == \"github-actions\" and .conclusion == \"success\" and (.name | test(\"$jobs\")))
+              | {state: \"success\", context: (.name + \" (earlier run)\"), target_url: .html_url,
+                  description: \"Passed at \(.head_sha[:8]), no build reads the changes since\"}"
+          } | while read -r status; do
+            gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" --input - <<< "$status"
+          done
 
   verdict:
     name: ${{ github.event.pull_request.draft && 'Verdict (draft)' || 'Verdict' }}
