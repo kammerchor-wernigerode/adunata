@@ -32,11 +32,11 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { LocalizationContext, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
-import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createAppRouter } from '@/router'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -1182,6 +1182,29 @@ describe('staffing of the overview', () => {
     expect(within(staffing()).getByRole('button', { name: 'Staffing' }).getAttribute('aria-expanded')).toBe('true')
   })
 
+  it('follows a block unfolded in another tab', async () => {
+    organizerPage(weekend, { ...overviewOf(allSectioned), sections: many })
+    await rowOf('Anna Becker')
+    const trigger = within(staffing()).getByRole('button', { name: /^Staffing/ })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    localStorage.setItem('adunata.staffing-open', 'true')
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'adunata.staffing-open' })))
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('opens the block of another gathering unfolded while the browser refuses to store the choice', async () => {
+    refuseBrowserStorage()
+    const { router } = organizerPage(weekend, { ...overviewOf(allSectioned), sections: many })
+    await rowOf('Anna Becker')
+    await userEvent.click(within(staffing()).getByRole('button', { name: /^Staffing/ }))
+    expect(localStorage.getItem('adunata.staffing-open')).toBeNull()
+    organizerHandlers({ ...weekend, id: 6, title: 'Summer concert' }, { ...overviewOf(allSectioned), sections: many })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '6' } }))
+    await screen.findByRole('heading', { level: 1, name: /Summer concert/ })
+    await rowOf('Anna Becker')
+    expect(within(staffing()).getByRole('button', { name: 'Staffing' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('stands open without a control that folds it in a wide container', async () => {
     wideContainers()
     organizerPage(weekend, { ...overviewOf(allSectioned), sections: many })
@@ -2167,10 +2190,7 @@ async function openFormOfGathering() {
 }
 
 describe('return to the overview', () => {
-  afterEach(() => {
-    forgetSends()
-    forgetChoicesInMemory()
-  })
+  afterEach(forgetSends)
 
   it.each<[string, string, (app: RenderedApp) => Promise<void>]>([
     [

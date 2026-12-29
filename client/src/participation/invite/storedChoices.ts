@@ -1,9 +1,11 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { browserStorage } from '@/lib/browserStorage'
 import type { Choice } from './ChoiceStep'
 
-const storagePrefix = 'adunata.invite-choice.'
+const oldKeyPrefix = 'adunata.invite-choice.'
 
-const choices = new Map<string, Choice | undefined>()
-const listeners = new Set<() => void>()
+type StoredChoices = { choices: Record<string, Choice>; latest: string | undefined; refused: string[]; clearings: number }
 
 function isChoice(value: unknown): value is Choice {
   if (typeof value !== 'object' || value === null) return false
@@ -11,44 +13,62 @@ function isChoice(value: unknown): value is Choice {
   return Array.isArray(ticked) && ticked.every((id) => typeof id === 'string') && typeof search === 'string' && (view === 'all' || view === 'selected')
 }
 
-function readChoice(entry: string): Choice | undefined {
-  try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(storagePrefix + entry) ?? 'null')
-    return isChoice(value) ? value : undefined
-  } catch {
-    return undefined
-  }
+function isChoices(value: unknown): value is StoredChoices['choices'] {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isChoice)
 }
 
-function writeChoice(entry: string, choice: Choice): boolean {
-  try {
-    sessionStorage.removeItem(storagePrefix + entry)
-    sessionStorage.setItem(storagePrefix + entry, JSON.stringify(choice))
-    return true
-  } catch {
-    return false
-  }
+function noChoices(): StoredChoices {
+  return { choices: {}, latest: undefined, refused: [], clearings: 0 }
 }
+
+function parseChoices(text: string): StoredChoices | undefined {
+  const choices: unknown = JSON.parse(text)
+  return isChoices(choices) ? { ...noChoices(), choices } : undefined
+}
+
+function formatChoices({ choices, refused }: StoredChoices): string {
+  return JSON.stringify(Object.fromEntries(Object.entries(choices).filter(([entry]) => !refused.includes(entry))))
+}
+
+function dropRefusedChoice() {
+  useStoredChoices.persist.clearStorage()
+  useStoredChoices.setState(({ latest, refused }) => (latest === undefined ? {} : { refused: [...refused, latest] }))
+}
+
+export const useStoredChoices = create<StoredChoices>()(
+  persist(noChoices, {
+    name: 'adunata.invite-choices',
+    storage: browserStorage(() => sessionStorage, { parse: parseChoices, format: formatChoices, onRefusal: dropRefusedChoice }),
+  }),
+)
 
 export function storedChoice(entry: string): Choice | undefined {
-  if (!choices.has(entry)) choices.set(entry, readChoice(entry))
-  return choices.get(entry)
+  return useStoredChoices.getState().choices[entry]
 }
 
 export function storeChoice(entry: string, choice: Choice): boolean {
-  choices.set(entry, choice)
-  const written = writeChoice(entry, choice)
-  for (const listener of listeners) listener()
-  return written
+  useStoredChoices.setState(({ choices, refused }) => ({
+    choices: { ...choices, [entry]: choice },
+    latest: entry,
+    refused: refused.filter((other) => other !== entry),
+  }))
+  return !useStoredChoices.getState().refused.includes(entry)
 }
 
-export function subscribeChoices(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
+function removeChoicesOfOldForm() {
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(oldKeyPrefix)) sessionStorage.removeItem(key)
+  } catch {
+    return
   }
 }
 
-export function forgetChoicesInMemory() {
-  choices.clear()
+export function choiceClearings(): number {
+  return useStoredChoices.getState().clearings
+}
+
+export function clearStoredChoices(): void {
+  useStoredChoices.setState(({ clearings }) => ({ ...noChoices(), clearings: clearings + 1 }))
+  useStoredChoices.persist.clearStorage()
+  removeChoicesOfOldForm()
 }

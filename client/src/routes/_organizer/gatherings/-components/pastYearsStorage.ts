@@ -1,16 +1,13 @@
-import { useState } from 'react'
+import { useStore } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { createStore } from 'zustand/vanilla'
+import { browserStorage, followOtherTabs } from '@/lib/browserStorage'
 
-/** Whether the organizer left each year open (`true`) or closed (`false`), by year. */
-export type YearChoices = Record<string, boolean>
+type YearChoices = { choices: Record<string, boolean> }
 
-/** The key of the open years of the list by date. */
-export const pastYearsKey = 'adunata.past-years'
-/** The key of the open years of the section "Without project". */
-export const withoutProjectYearsKey = 'adunata.past-years-without-project'
-/** The key of the open years of the section "Past projects". */
-export const pastProjectYearsKey = 'adunata.past-project-years'
+export type YearStore = ReturnType<typeof createYearStore>
 
-function isYearChoices(value: unknown): value is YearChoices {
+function isChoices(value: unknown): value is YearChoices['choices'] {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -19,31 +16,31 @@ function isYearChoices(value: unknown): value is YearChoices {
   )
 }
 
-function readYearChoices(key: string): YearChoices {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '{}')
-    return isYearChoices(stored) ? stored : {}
-  } catch {
-    return {}
-  }
+function parseChoices(text: string): YearChoices | undefined {
+  const choices: unknown = JSON.parse(text)
+  return isChoices(choices) ? { choices } : undefined
 }
 
-function storeYearChoices(key: string, choices: YearChoices): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(choices))
-  } catch {
-    // The choices then last only until the page reloads.
-  }
+function createYearStore(name: string) {
+  const store = createStore<YearChoices>()(
+    persist((): YearChoices => ({ choices: {} }), {
+      name,
+      storage: browserStorage(() => localStorage, { parse: parseChoices, format: ({ choices }) => JSON.stringify(choices) }),
+    }),
+  )
+  followOtherTabs(store)
+  return store
 }
 
-/** The open years under a key of the device. A year without a remembered choice is open only if it comes first. */
-export function useYearChoices(key: string) {
-  const [choices, setChoices] = useState(() => readYearChoices(key))
+export const pastYears = createYearStore('adunata.past-years')
+export const withoutProjectYears = createYearStore('adunata.past-years-without-project')
+export const pastProjectYears = createYearStore('adunata.past-project-years')
+
+export function useYearChoices(store: YearStore) {
+  const choices = useStore(store, (state) => state.choices)
 
   function choose(year: string, open: boolean) {
-    const next = { ...choices, [year]: open }
-    setChoices(next)
-    storeYearChoices(key, next)
+    store.setState((state) => ({ choices: { ...state.choices, [year]: open } }))
   }
 
   return { isOpen: (year: string, index: number) => choices[year] ?? index === 0, choose }

@@ -1,7 +1,6 @@
 import { createBrowserHistory } from '@tanstack/react-router'
 import { cleanup } from '@testing-library/react'
 import { onTestFinished, vi } from 'vitest'
-import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
 import { forgetHistoryWrites } from '@/participation/invite/useChoice'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { renderApp } from './app'
@@ -22,7 +21,6 @@ export function renderInBrowser(path: string) {
 export function reloadInBrowser({ router }: ReturnType<typeof renderApp>) {
   cleanup()
   router.history.destroy()
-  forgetChoicesInMemory()
   forgetSends()
   return renderOnBrowserHistory()
 }

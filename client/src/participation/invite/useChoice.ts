@@ -1,7 +1,7 @@
 import { deepEqual, type HistoryState, type RouterHistory, useMatch, useRouter, useRouterState } from '@tanstack/react-router'
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import type { Choice } from './ChoiceStep'
-import { storeChoice, storedChoice, subscribeChoices } from './storedChoices'
+import { storeChoice, storedChoice, useStoredChoices } from './storedChoices'
 
 export const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
 
@@ -50,7 +50,7 @@ export function useChoice({ leaveCheck, onTicksChange, holdStep }: ChoiceOptions
   const isCurrentPage = useIsCurrentPage()
   const step = useRouterState({ select: ({ location: { search } }) => ('step' in search && search.step === 'check' ? 'check' : undefined) })
   const { key = '', invite, __TSR_index: position } = useRouterState({ select: (state) => state.location.state })
-  const stored = useSyncExternalStore(subscribeChoices, () => storedChoice(key))
+  const stored = useStoredChoices(({ choices }) => choices[key])
   const leaving = !isCurrentPage || holdStep
   const current = { step: isCurrentPage ? step : undefined, choice: (isCurrentPage ? (stored ?? invite) : undefined) ?? emptyChoice }
   const [shown, setShown] = useState(current)

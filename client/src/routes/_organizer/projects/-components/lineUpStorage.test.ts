@@ -1,89 +1,74 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetLineUpOpenInMemory, parseLineUpOpen, readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
+import { reloadStores } from '@/testing/stores'
+import { foldGroup, useLineUpGroups } from './lineUpStorage'
 
-function memoryStorage() {
-  const values = new Map<string, string>()
-  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value) }
+const key = 'adunata.line-up-open'
+
+function refuse(method: 'getItem' | 'setItem') {
+  return vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+    throw new Error('refused')
+  })
 }
 
-const blockedStorage = {
-  getItem: () => {
-    throw new Error('blocked')
-  },
-  setItem: () => {
-    throw new Error('blocked')
-  },
+function choices() {
+  return useLineUpGroups.getState().choices
 }
 
-describe('parseLineUpOpen', () => {
+function storeInAnotherTab(stored: string) {
+  localStorage.setItem(key, stored)
+  window.dispatchEvent(new StorageEvent('storage', { key }))
+}
+
+describe('stored folds of the line-up', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    reloadStores()
+  })
+  afterEach(() => vi.restoreAllMocks())
+
   it('reads the choice of each group', () => {
-    expect(parseLineUpOpen('{"2":true,"none":false}')).toEqual({ 2: true, none: false })
+    localStorage.setItem(key, '{"2":true,"none":false}')
+    reloadStores()
+    expect(choices()).toEqual({ 2: true, none: false })
   })
 
-  it('falls back to no choice for missing or invalid data', () => {
-    for (const stored of [null, '', 'true', 'null', '[true]', '{"2":"true"}', '{"2":true,"3":1}', '{']) expect(parseLineUpOpen(stored)).toEqual({})
+  it.each([undefined, '', 'true', 'null', '[true]', '{"2":"true"}', '{"2":true,"3":1}', '{'])('falls back to no choice for %j', (stored) => {
+    if (stored !== undefined) localStorage.setItem(key, stored)
+    reloadStores()
+    expect(choices()).toEqual({})
   })
-})
-
-describe('stored choices', () => {
-  beforeEach(() => forgetLineUpOpenInMemory())
-  afterEach(() => vi.unstubAllGlobals())
 
   it('reads what it stored under its key', () => {
-    const storage = memoryStorage()
-    vi.stubGlobal('localStorage', storage)
-    storeLineUpOpen({ 2: true })
-    expect(storage.getItem('adunata.line-up-open')).toBe('{"2":true}')
-    expect(readLineUpOpen()).toEqual({ 2: true })
+    foldGroup('2', true)
+    expect(localStorage.getItem(key)).toBe('{"2":true}')
+    reloadStores()
+    expect(choices()).toEqual({ 2: true })
   })
 
   it('keeps the choices in memory while the storage is blocked', () => {
-    vi.stubGlobal('localStorage', blockedStorage)
-    expect(readLineUpOpen()).toEqual({})
-    expect(() => storeLineUpOpen({ 3: false })).not.toThrow()
-    expect(readLineUpOpen()).toEqual({ 3: false })
-  })
-
-  it('keeps its memory apart from the objects of its callers', () => {
-    vi.stubGlobal('localStorage', blockedStorage)
-    const choices = { 2: true }
-    storeLineUpOpen(choices)
-    choices[2] = false
-    readLineUpOpen()[3] = true
-    expect(readLineUpOpen()).toEqual({ 2: true })
-  })
-
-  it('returns a copy of its memory when the storage can no longer be read', () => {
-    vi.stubGlobal('localStorage', memoryStorage())
-    storeLineUpOpen({ 2: true })
-    vi.stubGlobal('localStorage', blockedStorage)
-    readLineUpOpen()[3] = true
-    expect(readLineUpOpen()).toEqual({ 2: true })
+    refuse('getItem')
+    refuse('setItem')
+    expect(() => foldGroup('3', false)).not.toThrow()
+    expect(choices()).toEqual({ 3: false })
   })
 
   it('falls back to the choices stored last when the storage can no longer be read', () => {
-    const storage = memoryStorage()
-    vi.stubGlobal('localStorage', storage)
-    storeLineUpOpen({ 2: true })
-    vi.stubGlobal('localStorage', blockedStorage)
-    expect(readLineUpOpen()).toEqual({ 2: true })
+    foldGroup('2', true)
+    refuse('getItem')
+    window.dispatchEvent(new StorageEvent('storage', { key }))
+    expect(choices()).toEqual({ 2: true })
   })
 
-  it('keeps a refused choice over the stored one until a write succeeds', () => {
-    const storage = memoryStorage()
-    storage.setItem('adunata.line-up-open', '{"2":true}')
-    vi.stubGlobal('localStorage', {
-      getItem: storage.getItem,
-      setItem: () => {
-        throw new Error('full')
-      },
-    })
-    storeLineUpOpen({ 2: false })
-    expect(readLineUpOpen()).toEqual({ 2: false })
-    vi.stubGlobal('localStorage', storage)
-    storeLineUpOpen({ 4: true })
-    expect(readLineUpOpen()).toEqual({ 4: true })
-    storage.setItem('adunata.line-up-open', '{"5":true}')
-    expect(readLineUpOpen()).toEqual({ 5: true })
+  it('keeps a refused choice until a write succeeds or another tab stores one', () => {
+    foldGroup('2', true)
+    const refused = refuse('setItem')
+    foldGroup('2', false)
+    expect(choices()).toEqual({ 2: false })
+    refused.mockRestore()
+    foldGroup('4', true)
+    expect(localStorage.getItem(key)).toBe('{"2":false,"4":true}')
+    storeInAnotherTab('{"5":true}')
+    expect(choices()).toEqual({ 5: true })
   })
 })

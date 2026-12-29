@@ -15,7 +15,6 @@ import {
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
-import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
@@ -27,7 +26,6 @@ import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
 import { setupApiServer } from '@/testing/server'
-import { forgetSentInMemory } from '@/participation/invite/sentInvitations'
 
 const server = setupApiServer()
 afterEach(forgetSends)
@@ -426,7 +424,6 @@ describe('selection of members for a project', () => {
     expect(push).not.toHaveBeenCalled()
     expect(replace).not.toHaveBeenCalled()
     cleanup()
-    forgetChoicesInMemory()
     renderApp(router.history)
     await waitFor(() => expect(statusLine().textContent).toBe('4 selected, 1 match “mia”'))
     expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true')
@@ -440,7 +437,6 @@ describe('selection of members for a project', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Invite again' }))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
     cleanup()
-    forgetChoicesInMemory()
     renderApp(router.history)
     await waitFor(() => expect(statusLine().textContent).toBe('1 of 5 active members selected'))
     expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Lea Vogelinvited again'])
@@ -607,7 +603,6 @@ describe('selection of members for a project', () => {
     release()
     await screen.findByText('2 members invited.')
     unmount()
-    forgetSentInMemory()
     const reloaded = renderApp(router.history).router
     await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
     reloaded.history.back()
@@ -629,7 +624,6 @@ describe('selection of members for a project', () => {
     release()
     await screen.findByText('2 members invited.')
     handlers({ asked: [ben, mia] })
-    forgetSentInMemory()
     const { router } = reloadInBrowser(rendered)
     await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
     router.history.go(-2)

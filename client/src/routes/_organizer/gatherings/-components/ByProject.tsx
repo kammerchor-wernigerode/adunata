@@ -4,7 +4,7 @@ import { Section } from '@/components/Section'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { GatheringSection } from './GatheringSection'
 import { PastYears } from './PastYears'
-import { pastProjectYearsKey, useYearChoices, withoutProjectYearsKey } from './pastYearsStorage'
+import { pastProjectYears, useYearChoices, withoutProjectYears } from './pastYearsStorage'
 import { ProjectGroup } from './ProjectGroup'
 import { projectSections } from './projectGroups'
 import { YearBox } from './YearBox'
@@ -13,7 +13,7 @@ import { YearBox } from './YearBox'
 export function ByProject({ list }: { list: List }) {
   const translate = useTranslate()
   const { locale } = useLocale()
-  const { isOpen, choose } = useYearChoices(pastProjectYearsKey)
+  const { isOpen, choose } = useYearChoices(pastProjectYears)
   const { current, upcomingWithoutProject, pastWithoutProject, pastProjects } = projectSections(list, locale)
 
   return (
@@ -34,7 +34,7 @@ export function ByProject({ list }: { list: List }) {
         {pastWithoutProject.length > 0 && (
           <>
             <h3 className="mt-2 font-sans font-semibold">{translate('gatherings-past')}</h3>
-            <PastYears gatherings={pastWithoutProject} heading="h4" storageKey={withoutProjectYearsKey} />
+            <PastYears gatherings={pastWithoutProject} heading="h4" store={withoutProjectYears} />
           </>
         )}
       </GatheringSection>

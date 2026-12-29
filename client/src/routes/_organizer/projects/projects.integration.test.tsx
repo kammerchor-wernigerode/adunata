@@ -30,7 +30,6 @@ import { resultRendered } from '@/lib/resultRendered'
 import { gone, refusal } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
-import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 import { measuredWidth, wideContainers } from '@/testing/wideContainers'
@@ -850,7 +849,6 @@ describe('gatherings of a project', () => {
 describe('line-up of a project', () => {
   beforeEach(() => {
     localStorage.clear()
-    forgetLineUpOpenInMemory()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -1033,11 +1031,10 @@ describe('line-up of a project', () => {
     signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
     containersOf(390)
     withLineUp(lineUp(30, (index) => (index < 24 ? 1 : 2)), [soprano, alto])
-    renderApp('/projects/7')
+    const { router } = renderApp('/projects/7')
     await userEvent.click(await screen.findByRole('button', { name: 'Alto, 6 in the line-up' }))
-    cleanup()
     vi.stubGlobal('localStorage', blockedStorage)
-    renderApp('/projects/8')
+    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
     const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
     await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 24 in the line-up false', 'Alto, 6 in the line-up true']))
   })
@@ -1047,17 +1044,29 @@ describe('line-up of a project', () => {
     containersOf(390)
     vi.stubGlobal('localStorage', blockedStorage)
     withLineUp(lineUp(30, (index) => (index < 24 ? 1 : 2)), [soprano, alto])
-    renderApp('/projects/7')
+    const { router } = renderApp('/projects/7')
     const trigger = await screen.findByRole('button', { name: 'Alto, 6 in the line-up' })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     await userEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
-    cleanup()
-    renderApp('/projects/8')
+    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
     const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
     await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 24 in the line-up false', 'Alto, 6 in the line-up true']))
   })
+
+  it('follows a group opened in another tab', async () => {
+    signedIn()
+    containersOf(390)
+    withLineUp(lineUp(24, (index) => (index < 18 ? 1 : 2)), [soprano, alto])
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (24)' })).closest('section')!
+    await waitFor(() => expect(groupTriggers(section)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up false']))
+    localStorage.setItem('adunata.line-up-open', '{"2":true}')
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'adunata.line-up-open' })))
+    expect(groupTriggers(section)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up true'])
+  })
+
   it('opens the page of a member from a name', async () => {
     signedIn()
     withLineUp([{ memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false, linkActive: false }])

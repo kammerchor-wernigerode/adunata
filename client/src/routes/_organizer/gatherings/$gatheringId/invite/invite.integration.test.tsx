@@ -18,10 +18,12 @@ import {
   getListMembersMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
+  getListOrganizersMockHandler,
   getOverviewMockHandler,
+  getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
-import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
+import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
@@ -283,9 +285,13 @@ describe('choice of members to invite', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(1)
   })
 
-  it('keeps every tick and shows an error when the invitees of a preselection fail to load', async () => {
+  it.each([
+    ['with status 500', () => new HttpResponse(null, { status: 500 })],
+    ['with an empty body', () => new HttpResponse(null, { status: 200 })],
+    ['with a body that is no list', () => HttpResponse.json({ invitations: [] })],
+  ])('keeps every tick and shows an error when the server answers a preselection %s', async (_, answer) => {
     openChoice()
-    server.use(http.get('*/api/gatherings/6/invitations', () => new HttpResponse(null, { status: 500 })))
+    server.use(http.get('*/api/gatherings/6/invitations', answer))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await applyPreselection(/Summer concert/)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
@@ -711,7 +717,6 @@ describe('choice of members to invite', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'han')
     await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
     cleanup()
-    forgetChoicesInMemory()
     renderApp(router.history)
     await waitFor(() => expect(statusLine().textContent).toBe('2 selected, 1 match “han”'))
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value).toBe('han')
@@ -988,5 +993,159 @@ describe('choice of members to invite', () => {
     openChoice()
     server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+})
+
+const expired = () => new HttpResponse(null, { status: 401 })
+
+function storedInSession() {
+  return JSON.stringify(sessionStorage)
+}
+
+async function signInAs(organizer: Member) {
+  await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+  handlers({})
+  server.use(getCurrentSessionMockHandler(organizer), http.post('*/api/sessions', () => new HttpResponse(null, { status: 201 })))
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  window.history.replaceState(null, '', '/sign-in#abc123')
+  act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+  await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+}
+
+async function tickTwo() {
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+  await userEvent.click(box(/Hannah Grünewald/))
+  expect(storedInSession()).toContain('ticked')
+}
+
+async function tickTwoAndSearch() {
+  const rendered = openChoice()
+  await tickTwo()
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'han')
+  expect(storedInSession()).toContain('han')
+  return rendered
+}
+
+async function signOutWith(status: number, sessionStatus = 401) {
+  server.use(
+    http.delete('*/api/session', () => {
+      if (status === 204) server.use(http.get('*/api/session', () => new HttpResponse(null, { status: sessionStatus })))
+      return new HttpResponse(null, { status })
+    }),
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+  const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
+  await userEvent.click(menu.getByRole('button', { name: 'Account of Miriam Çelik' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+}
+
+async function choiceAfterGoingBack({ router }: ReturnType<typeof renderApp>) {
+  act(() => router.history.go(-2))
+  await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
+  return { status: statusLine().textContent, search: screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value }
+}
+
+describe('stored choice at the end of the session', () => {
+  it('shows another organizer no tick and no search after signing out', async () => {
+    const rendered = await tickTwoAndSearch()
+    await signOutWith(204)
+    await signInAs(hannah)
+    expect(await choiceAfterGoingBack(rendered)).toEqual({ status: '0 of 3 active members selected', search: '' })
+    expect(storedInSession()).not.toMatch(/ticked|han/)
+  })
+
+  it('shows no tick and no search after the session expired in the step "Choice"', async () => {
+    const rendered = await tickTwoAndSearch()
+    server.use(http.get('*/api/session', expired), http.get('*/api/members', expired))
+    await act(() => rendered.queryClient.invalidateQueries())
+    await signInAs(miriam)
+    expect(await choiceAfterGoingBack(rendered)).toEqual({ status: '0 of 3 active members selected', search: '' })
+    expect(storedInSession()).not.toMatch(/ticked|han/)
+  })
+
+  it('stores no choice any more after a reload that finds the session expired', async () => {
+    handlers({})
+    const rendered = renderInBrowser('/gatherings/5/invite')
+    await tickTwo()
+    server.use(http.get('*/api/session', expired))
+    reloadInBrowser(rendered)
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    expect(storedInSession()).not.toContain('ticked')
+  })
+
+  it('stores no choice any more after signing out while the session cannot be checked', async () => {
+    await tickTwoAndSearch()
+    await signOutWith(204, 500)
+    await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
+  })
+
+  it.each([
+    ['member', '/members/new', ['First name', 'Last name', 'Mail address'], http.post('*/api/members', expired)],
+    ['project', '/projects/new', ['Name'], http.post('*/api/projects', expired)],
+    ['section', '/settings/sections/new', ['Name'], http.post('*/api/sections', expired)],
+    ['setting', '/settings/ensemble', ['Name of the ensemble'], http.patch('*/api/settings', expired)],
+    ['gathering', '/gatherings/5/edit', ['Title'], http.put('*/api/gatherings/5', expired)],
+  ])('stores no choice any more after a refused save of a %s, also when the session cannot be checked', async (_, path, labels, refusedSave) => {
+    const { router } = await tickTwoAndSearch()
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)), getReadSettingsMockHandler({ settings: [{ key: 'ensemble.name', source: 'default' }], mailPasswordSet: false }))
+    await act(() => router.navigate({ to: path }))
+    for (const label of labels) await userEvent.type(await screen.findByRole('textbox', { name: label }), 'new@example.org')
+    server.use(http.get('*/api/session', failure), refusedSave)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+  })
+
+  it('stores no choice any more after a refused change of a role, also when the session cannot be checked', async () => {
+    const { router } = await tickTwoAndSearch()
+    server.use(getListOrganizersMockHandler([miriam.id]), http.put('*/api/members/2', () => HttpResponse.json(hannah)))
+    await act(() => router.navigate({ to: '/members/$memberId', params: { memberId: '2' } }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Organizer' }))
+    server.use(http.get('*/api/session', failure), http.put('*/api/organizers/2', expired))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+  })
+
+  it.each([
+    ['gathering', /Summer concert/, http.get('*/api/gatherings/6/invitations', expired)],
+    ['project', /Passion 2028/, http.get('*/api/projects/:id/line-up', expired)],
+  ])('stores no choice any more after a preselection of a %s that shows the end of the session', async (_, preselection, refusedList) => {
+    openChoice({ projects: [project(1, 'Passion 2028', 1)] })
+    await tickTwo()
+    server.use(refusedList)
+    await applyPreselection(preselection)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(storedInSession()).not.toContain('ticked')
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+  })
+
+  it('ticks nobody through a preselection that was still loading when the choices were cleared', async () => {
+    openChoice({ projects: [project(1, 'Passion 2028', 1)], lineUp: [hannah] })
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/gatherings/6/invitations', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.json([invitation(6, ada)])
+      }),
+    )
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(pending).toHaveLength(1))
+    act(clearStoredChoices)
+    for (const answer of pending) answer()
+    await applyPreselection(/Passion 2028/)
+    await waitFor(() => expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('true'))
+    expect(statusLine().textContent).toBe('1 applied. 1 of 3 active members selected')
+  })
+
+  it('keeps the ticks after a failed sign-out', async () => {
+    openChoice()
+    await tickTwo()
+    await signOutWith(500)
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
+    expect(statusLine().textContent).toBe('2 of 3 active members selected')
   })
 })

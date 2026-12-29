@@ -2,7 +2,7 @@ import type { ListedGathering } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
 import { GatheringList } from '@/participation/GatheringList'
 import { dayOf } from '@/lib/dayOrTime'
-import { useYearChoices } from './pastYearsStorage'
+import { useYearChoices, type YearStore } from './pastYearsStorage'
 import { groupByYear } from './projectGroups'
 import { YearBox } from './YearBox'
 
@@ -10,13 +10,13 @@ type PastYearsProps = {
   gatherings: ListedGathering[]
   /** The heading that holds the button of each year. */
   heading: 'h3' | 'h4'
-  storageKey: string
+  store: YearStore
 }
 
 /** Past gatherings by the year of their first day, keeping the order of the list. */
-export function PastYears({ gatherings, heading, storageKey }: PastYearsProps) {
+export function PastYears({ gatherings, heading, store }: PastYearsProps) {
   const translate = useTranslate()
-  const { isOpen, choose } = useYearChoices(storageKey)
+  const { isOpen, choose } = useYearChoices(store)
 
   return (
     <div className="flex flex-col gap-4 edge-to-edge:gap-2">
