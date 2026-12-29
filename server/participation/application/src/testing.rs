@@ -683,12 +683,12 @@ impl LineUpRepository<Connection> for Ports {
         Ok(())
     }
 
-    async fn lock_links_to(
+    async fn lock_line_ups(
         &self,
         connection: &mut Connection,
         projects: &[ProjectId],
     ) -> Result<(), Failure> {
-        connection.write(format!("lock links to {}", projects_text(projects)))
+        connection.write(format!("lock line-ups {}", projects_text(projects)))
     }
 
     async fn delete_line_ups(

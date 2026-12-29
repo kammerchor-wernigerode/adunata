@@ -105,7 +105,7 @@ pub trait LineUpRepository<C>: Sync {
         line_up: &LineUp,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 
-    fn lock_links_to(
+    fn lock_line_ups(
         &self,
         connection: &mut C,
         projects: &[ProjectId],

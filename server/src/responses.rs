@@ -2376,6 +2376,80 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn deletion_of_a_member_in_two_expired_projects_ends_without_a_deadlock() {
+        for (insert, lock) in [
+            (
+                "INSERT INTO participation.project_links (project_id, member_id, secret_hash, asked) SELECT project_id, $2, NULL, true FROM planning.gathering_projects WHERE gathering_id = $1",
+                "SELECT 1 FROM participation.project_links JOIN planning.gathering_projects USING (project_id) WHERE gathering_id = $1 AND member_id = $2 FOR UPDATE OF project_links",
+            ),
+            (
+                "INSERT INTO participation.line_ups (project_id, member_id) SELECT project_id, $2 FROM planning.gathering_projects WHERE gathering_id = $1",
+                "SELECT 1 FROM participation.line_ups JOIN planning.gathering_projects USING (project_id) WHERE gathering_id = $1 AND member_id = $2 FOR UPDATE OF line_ups",
+            ),
+            (
+                "INSERT INTO participation.heard_schedules (gathering_id, member_id, first_day, last_day, places) SELECT id, $2, first_day, last_day, '{}' FROM planning.gatherings WHERE id = $1",
+                "SELECT 1 FROM participation.heard_schedules WHERE gathering_id = $1 AND member_id = $2 FOR UPDATE",
+            ),
+        ] {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let mut gatherings = Vec::new();
+            for name in ["Messiah", "Elijah"] {
+                let project: i64 = sqlx::query_scalar(
+                    "INSERT INTO planning.projects (name) VALUES ($1) RETURNING id",
+                )
+                .bind(name)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+                let id = gathering(&pool, name, -368, -366).await;
+                join(&pool, id, project).await;
+                gatherings.push(id);
+            }
+            let ben = member(&pool, "Ben", "de").await;
+            for id in gatherings.iter().rev() {
+                sqlx::query(insert)
+                    .bind(id)
+                    .bind(ben)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+            }
+            let mut holder = pool.begin().await.unwrap();
+            sqlx::query(lock)
+                .bind(gatherings[0])
+                .bind(ben)
+                .execute(&mut *holder)
+                .await
+                .unwrap();
+            let run = tokio::spawn({
+                let pool = pool.clone();
+                async move {
+                    expire(
+                        &pool,
+                        retention(RetentionPeriod::Days(30), RetentionPeriod::Days(365)),
+                        today(),
+                    )
+                    .await
+                }
+            });
+            until_requests_wait(&pool, 1).await;
+            let deletion_of_member = tokio::spawn({
+                let state = api::testing::state(pool.clone());
+                async move {
+                    let path = format!("/api/members/{ben}");
+                    send(state, &cookie, "DELETE", &path, &Value::Null).await.0
+                }
+            });
+            until_requests_wait(&pool, 2).await;
+            holder.rollback().await.unwrap();
+            run.await.unwrap().unwrap();
+            assert_eq!(deletion_of_member.await.unwrap(), StatusCode::NO_CONTENT);
+        }
+    }
+
+    #[tokio::test]
     async fn open_a_valid_link() {
         let database = fresh_database().await;
         let pool = database.pool();

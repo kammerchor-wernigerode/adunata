@@ -123,10 +123,10 @@ pub async fn gathering_about_to_be_deleted_in<C: Send, S: Store<C>, P: Suppliers
     }
     let ids = store.lock_invitations_at(connection, &[gathering]).await?;
     store.delete_invitations(connection, &ids).await?;
+    store.delete_changes_at(connection, &[gathering]).await?;
     store
         .delete_traces_of_gatherings(connection, &[gathering])
         .await?;
-    store.delete_changes_at(connection, &[gathering]).await?;
     let about = about_invitations(&ids);
     if !cancelled_by_deletion && let Some(cancelled_at) = planned.cancelled_at {
         suppliers.release(connection, &about, cancelled_at).await?;
@@ -253,7 +253,7 @@ pub async fn project_about_to_be_deleted_in<C: Send, S: Store<C>, P: Suppliers<C
     connection: &mut C,
     project: ProjectId,
 ) -> Result<(), Failure> {
-    store.lock_links_to(connection, &[project]).await?;
+    store.lock_line_ups(connection, &[project]).await?;
     store.delete_line_ups(connection, &[project]).await?;
     suppliers
         .remove(connection, &[MailSubject::Project(project)])
@@ -437,8 +437,8 @@ mod tests {
                 "queue cancellation of 1 about nothing for 4",
                 "lock invitations at 1",
                 "delete invitations 104",
-                "delete traces of 1",
                 "delete changes of 1",
+                "delete traces of 1",
                 "remove mails about invitation 104",
             ])
         );
@@ -455,8 +455,8 @@ mod tests {
             Journal::of(&[
                 "lock invitations at 1",
                 "delete invitations 104",
-                "delete traces of 1",
                 "delete changes of 1",
+                "delete traces of 1",
                 "release mails about invitation 104",
                 "remove mails about invitation 104",
             ])
@@ -538,7 +538,7 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
-                "lock links to 7",
+                "lock line-ups 7",
                 "delete line-ups 7",
                 "remove mails about project 7"
             ])

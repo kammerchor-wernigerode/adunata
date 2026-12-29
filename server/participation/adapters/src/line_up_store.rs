@@ -336,15 +336,20 @@ impl LineUpRepository<PgConnection> for Tables {
         store_old_links(connection, project, &changes).await
     }
 
-    async fn lock_links_to(
+    async fn lock_line_ups(
         &self,
         connection: &mut PgConnection,
         projects: &[ProjectId],
     ) -> Result<(), Failure> {
-        sqlx::query("SELECT 1 FROM participation.project_links WHERE project_id = ANY($1) ORDER BY project_id, member_id FOR UPDATE")
-            .bind(identifiers::projects(projects))
-            .execute(connection)
-            .await?;
+        for statement in [
+            "SELECT 1 FROM participation.project_links WHERE project_id = ANY($1) ORDER BY project_id, member_id FOR UPDATE",
+            "SELECT 1 FROM participation.line_ups WHERE project_id = ANY($1) ORDER BY project_id, member_id FOR UPDATE",
+        ] {
+            sqlx::query(statement)
+                .bind(identifiers::projects(projects))
+                .execute(&mut *connection)
+                .await?;
+        }
         Ok(())
     }
 
@@ -369,7 +374,9 @@ impl LineUpRepository<PgConnection> for Tables {
         member: MemberId,
     ) -> Result<(), Failure> {
         for statement in [
+            "SELECT 1 FROM participation.project_links WHERE member_id = $1 ORDER BY project_id FOR UPDATE",
             "DELETE FROM participation.project_links WHERE member_id = $1",
+            "SELECT 1 FROM participation.line_ups WHERE member_id = $1 ORDER BY project_id FOR UPDATE",
             "DELETE FROM participation.line_ups WHERE member_id = $1",
         ] {
             sqlx::query(statement)

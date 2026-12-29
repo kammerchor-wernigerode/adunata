@@ -55,14 +55,14 @@ where
             .into_iter()
             .chain(projects.iter().copied().map(MailSubject::Project))
             .collect();
-        store.lock_links_to(connection, &projects).await?;
+        deleted.pending_changes = store.delete_changes_at(connection, &ended).await?;
+        store.lock_line_ups(connection, &projects).await?;
         deleted.invitations_and_responses =
             store.delete_invitations(connection, &invitations).await?
                 + store
                     .delete_traces_of_gatherings(connection, &ended)
                     .await?;
         deleted.line_ups_and_links = store.delete_line_ups(connection, &projects).await?;
-        deleted.pending_changes = store.delete_changes_at(connection, &ended).await?;
     }
     if let Some(day) = kept_since(periods.days_of_comments, today) {
         let ended = suppliers.gatherings_ended_before(connection, day).await?;
@@ -149,11 +149,11 @@ mod tests {
             Journal::of(&[
                 "hold projects 6,7",
                 "lock invitations at 1",
-                "lock links to 6,7",
+                "delete changes of 1",
+                "lock line-ups 6,7",
                 "delete invitations 104",
                 "delete traces of 1",
                 "delete line-ups 6,7",
-                "delete changes of 1",
                 "clear comments of responses at 1",
                 "clear comments of declines at 1",
                 "remove mails about invitation 104,project 6,project 7",
