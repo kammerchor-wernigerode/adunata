@@ -2220,6 +2220,32 @@ async function cancelForm() {
   await screen.findByRole('heading', { level: 1, name: 'Members' })
 }
 
+async function deleteOnlyMemberWithoutSectionOnPage2() {
+  wideContainers()
+  let members: Member[] = many(60).map((member, index) => Object.assign(member, { sectionId: index < 59 ? 3 : null }))
+  signedIn(members, sectionList, [])
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  server.use(
+    getListMembersMockHandler(() => members),
+    http.delete('*/api/members/159', () => {
+      members = members.slice(0, 59)
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.post('*/api/members', () => {
+      members = [...members, clara]
+      return HttpResponse.json(clara, { status: 201 })
+    }),
+  )
+  const { router } = renderApp('/members?sections=3,none')
+  await screen.findByRole('link', { name: 'Member M001' })
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await act(() => router.navigate({ to: '/members/$memberId', params: { memberId: '159' } }))
+  await screen.findByRole('heading', { level: 1, name: 'Edit Member M060' })
+  await confirmQuestion('Delete member')
+  await screen.findByText('Member M060 was deleted.')
+  return router
+}
+
 describe('kept state of the member list', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -2332,25 +2358,19 @@ describe('kept state of the member list', () => {
   })
 
   it('keeps the page when the deletion of the last member without a section removes the chip "No section"', async () => {
-    wideContainers()
-    let members = many(60).map((member, index) => Object.assign(member, { sectionId: index < 59 ? 3 : null }))
-    signedIn(members, sectionList, [])
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    server.use(
-      getListMembersMockHandler(() => members),
-      http.delete('*/api/members/159', () => {
-        members = members.slice(0, 59)
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    const { router } = renderApp('/members?sections=3,none')
-    await screen.findByRole('link', { name: 'Member M001' })
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    await act(() => router.navigate({ to: '/members/$memberId', params: { memberId: '159' } }))
-    await screen.findByRole('heading', { level: 1, name: 'Edit Member M060' })
-    await confirmQuestion('Delete member')
-    await screen.findByText('Member M060 was deleted.')
+    await deleteOnlyMemberWithoutSectionOnPage2()
     expect(pressed()).toEqual(['Alto 59'])
+    expect(visibleCount().textContent).toBe('26 to 50 of 59 members')
+  })
+
+  it('leaves the chip "No section" off when a new member brings it back', async () => {
+    const router = await deleteOnlyMemberWithoutSectionOnPage2()
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await fillAndSaveNewMember()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(chip('No section 1')).toBeTruthy()
+    expect(pressed()).toEqual(['Alto 59'])
+    expect(router.state.location.search.sections).toBe('3')
     expect(visibleCount().textContent).toBe('26 to 50 of 59 members')
   })
 

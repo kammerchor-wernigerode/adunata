@@ -137,6 +137,7 @@ function MemberListPage() {
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
   const loaded = list !== undefined && dataOf(sections.data) !== undefined
+  const sectionsToKeep = loaded ? chosen.join(',') : sectionsInAddress
   const chosenForPage = chosenSections(sectionsOfPage, sectionList, list ?? [])
   const chipsChanged = loaded && chosen.toSorted().join(',') !== chosenForPage.toSorted().join(',')
   const filtered = filter !== 'all' || chosen.length > 0
@@ -164,8 +165,8 @@ function MemberListPage() {
   }, [range, search])
 
   useEffect(() => {
-    if (keptSections !== sectionsInAddress) changeMemberList({ sections: sectionsInAddress })
-    if (loaded && (sectionsOfPage !== sectionsInAddress || keptPage !== page)) changeMemberList({ sectionsOfPage: sectionsInAddress, page })
+    if (keptSections !== sectionsToKeep) changeMemberList({ sections: sectionsToKeep })
+    if (loaded && (sectionsOfPage !== sectionsToKeep || keptPage !== page)) changeMemberList({ sectionsOfPage: sectionsToKeep, page })
   })
 
   function changeSections(next: SectionFilter[]) {
