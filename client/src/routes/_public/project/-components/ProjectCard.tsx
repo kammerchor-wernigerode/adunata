@@ -33,12 +33,11 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: {
   const { locale } = useLocale()
   const queryClient = useQueryClient()
   const titleId = useId()
-  const calendarId = useId()
-  const calendarSubmission = useSubmission()
   const summary = useRef<HTMLParagraphElement>(null)
   const joining = useRef(false)
   const [view, setView] = useState<View | null>(null)
   const { id, title, places, start, end, state, response, attendees } = gathering
+  const calendarSubmission = useSubmission({ sharedKey: `calendar-download/${secret}/${id}` })
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
   const times = hasTimes(gathering) ? { start: gathering.start, end: gathering.end, instanceTimeZone } : undefined
   const editing = view === 'form' || view === 'answering'
@@ -76,7 +75,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: {
   }
 
   function calendarDownload() {
-    return <CalendarDownload id={calendarId} submission={calendarSubmission} load={() => projectCalendarFile(id, authorization(secret))} />
+    return <CalendarDownload id={`download-calendar-${id}`} submission={calendarSubmission} load={() => projectCalendarFile(id, authorization(secret))} />
   }
 
   function form() {

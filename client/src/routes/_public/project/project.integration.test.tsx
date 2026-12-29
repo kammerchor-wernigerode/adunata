@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -96,6 +96,17 @@ function serveSaves(initial: ProjectPage) {
 
 async function card(title: string) {
   return screen.findByRole('region', { name: title })
+}
+
+function calendarButton() {
+  return screen.getByRole('button', { name: 'Add to calendar' })
+}
+
+function openFragment(target: string) {
+  return act(async () => {
+    window.location.hash = target
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
 }
 
 describe('page of a project', () => {
@@ -579,6 +590,25 @@ describe('sign of a running save', () => {
     await request.asked()
     request.answer(new HttpResponse(null, { status: 500 }))
     expect((await region.findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
+    expect(request.count()).toBe(1)
+  })
+
+  it('keeps the button locked after a return from another personal link while the download still runs', async () => {
+    const request = heldRequest('*/api/project/gatherings/1/calendar')
+    server.use(request.handler)
+    openLink(({ headers }) => HttpResponse.json({ ...lineUp([gathering(1, { response: yes, calendar: true })]), firstName: headers.get('authorization') === `Bearer ${secret}` ? 'Ben' : 'Paul' }))
+    await card('Probe 1')
+    await userEvent.click(calendarButton())
+    await request.asked()
+    await openFragment('f'.repeat(64))
+    await screen.findByText(/Paul/)
+    expect(isLocked(calendarButton())).toBe(false)
+    await openFragment(secret)
+    await screen.findByText(/Ben/)
+    expect(isLocked(calendarButton())).toBe(true)
+    await userEvent.click(calendarButton())
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(isLocked(calendarButton())).toBe(false))
     expect(request.count()).toBe(1)
   })
 })

@@ -1572,6 +1572,25 @@ describe('running download of the calendar file', () => {
     await waitFor(() => expect(request.count()).toBe(2))
   })
 
+  it('keeps the button locked after a return from another personal link while the download still runs', async () => {
+    const request = heldRequest('*/api/invitation/calendar')
+    server.use(request.handler)
+    openLink(({ headers }) => HttpResponse.json({ ...page, firstName: headers.get('authorization') === `Bearer ${secret}` ? 'Clara' : 'Paul', calendar: true }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }))
+    await request.asked()
+    await openFragment('e'.repeat(64))
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
+    await openFragment(secret)
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Clara?' })
+    const button = screen.getByRole('button', { name: 'Add to calendar' })
+    expect(isLocked(button)).toBe(true)
+    expect(spinningControls()).toEqual([button])
+    await userEvent.click(button)
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(isLocked(button)).toBe(false))
+    expect(request.count()).toBe(1)
+  })
+
   it('shows no failure of the download of the first personal link on the page of another one', async () => {
     server.use(http.get('*/api/invitation/calendar', withoutReason))
     openLink(({ headers }) => HttpResponse.json({ ...page, firstName: headers.get('authorization') === `Bearer ${secret}` ? 'Clara' : 'Paul', calendar: true }))
