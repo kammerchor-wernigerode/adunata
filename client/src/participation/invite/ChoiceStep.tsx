@@ -47,7 +47,8 @@ const noMembers = new Set<string>()
 
 export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
-  const loading = useSubmission({ sharedKey: `${useId()}/${historyPosition}` })
+  const [moves, setMoves] = useState(0)
+  const loading = useSubmission({ sharedKey: `${useId()}/${moves}` })
   const [applied, setApplied] = useState<Message[]>([])
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
@@ -55,14 +56,14 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const [shownPosition, setShownPosition] = useState(historyPosition)
   if (shownPosition !== historyPosition) {
     setShownPosition(historyPosition)
+    setMoves(moves + 1)
     setShownSelected(choice.ticked)
     clearNotices()
   }
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
-  const latestPosition = useRef(historyPosition)
-  const moves = useRef(0)
+  const latestMoves = useRef(moves)
   const latestTicks = useRef(choice.ticked)
   const tickable = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
   const eligible = new Set([...tickable].filter((id) => !reinvitable.has(id)))
@@ -81,8 +82,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
-    if (latestPosition.current !== historyPosition) moves.current += 1
-    latestPosition.current = historyPosition
+    latestMoves.current = moves
     latestTicks.current = choice.ticked
     latestEligible.current = eligible
     latestUnpreselected.current = unpreselected
@@ -129,7 +129,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   }
 
   async function applyLoaded<Answer extends { status: number }>(request: () => Promise<Answer>, memberIdsOf: (answer: Answer) => number[] | undefined) {
-    const movesAtStart = moves.current
+    const movesAtStart = latestMoves.current
     const clearingsAtStart = choiceClearings()
     const loaded = await request()
       .then((answer) => {
@@ -138,7 +138,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
       })
       .catch(() => undefined)
     await shownLongEnough()
-    if (!mounted.current || moves.current !== movesAtStart) return
+    if (!mounted.current || latestMoves.current !== movesAtStart) return
     if (!loaded) {
       setApplied([])
       setPreselectionFailed(true)

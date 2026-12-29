@@ -821,6 +821,7 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(pending).toHaveLength(1))
     await goBackToEntryOfChoice(router)
     if (forward) await goForwardToEntryOfCheck(router)
+    expect(isLocked(preselectionTrigger())).toBe(false)
     const read = vi.spyOn(Response.prototype, 'text')
     onTestFinished(() => read.mockRestore())
     await act(async () => {
