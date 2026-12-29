@@ -10,6 +10,10 @@ const failsAfterPress = () => {
   startPageClock()
   return fails()
 }
+const endsAfterPress = async () => {
+  startPageClock()
+  return { status: 401 }
+}
 
 let queryClient: QueryClient
 
@@ -60,5 +64,47 @@ describe('request ahead of a press', () => {
     queryClient.setQueryData(queryKey, loaded)
     await aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: failsAfterPress })
     expect(queryClient.getQueryState(queryKey)?.status).toBe('error')
+  })
+
+  it('takes no ended session over before the press', async () => {
+    queryClient.setQueryData(queryKey, loaded)
+    await aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: async () => ({ status: 401 }) })
+    expect(queryClient.getQueryState(queryKey)).toMatchObject({ status: 'success', data: loaded, isInvalidated: true })
+  })
+
+  it('hands an ended session on once the press uses it', async () => {
+    queryClient.setQueryData(queryKey, loaded)
+    await aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: endsAfterPress })
+    expect(queryClient.getQueryData(queryKey)).toEqual({ status: 401 })
+  })
+
+  it.each([
+    ['fresh data', { stands: true, outdated: false, pressed: false }],
+    ['data that were out of date before', { stands: true, outdated: true, pressed: false }],
+    ['no data', { stands: false, outdated: false, pressed: false }],
+    ['fresh data after a press', { stands: true, outdated: false, pressed: true }],
+    ['data that were out of date before a press', { stands: true, outdated: true, pressed: true }],
+  ])('leaves %s out of date when a save outdates them while it runs', async (_, { stands, outdated, pressed }) => {
+    if (stands) queryClient.setQueryData(queryKey, loaded)
+    if (outdated) await queryClient.invalidateQueries({ queryKey })
+    const savesThenAnswers = async () => {
+      if (pressed) startPageClock()
+      await queryClient.invalidateQueries({ queryKey })
+      return { status: 200, data: 'read before the save' }
+    }
+    await aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: savesThenAnswers })
+    expect(queryClient.getQueryState(queryKey)).toMatchObject({ fetchStatus: 'idle', isInvalidated: true })
+  })
+
+  it('lets a press join its request for data that were out of date', async () => {
+    const reloaded = { status: 200, data: 'reloaded' }
+    queryClient.setQueryData(queryKey, loaded)
+    await queryClient.invalidateQueries({ queryKey })
+    let answer!: (value: typeof reloaded) => void
+    const ahead = aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: () => new Promise<typeof reloaded>((resolve) => (answer = resolve)) })
+    const pressed = queryClient.query({ queryKey, queryFn: fails, staleTime: 10_000 })
+    answer(reloaded)
+    await ahead
+    expect(await pressed).toEqual(reloaded)
   })
 })

@@ -121,6 +121,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     const result = await orFallback(() => changeSettings({ changes }), undefined)
     await shownLongEnough()
     if (result?.status === 200) {
+      await queryClient.cancelQueries({ queryKey: getReadSettingsQueryKey() })
       queryClient.setQueryData(getReadSettingsQueryKey(), result)
       setShown(result.data.settings)
       form.setValues(valuesOf(result.data.settings))

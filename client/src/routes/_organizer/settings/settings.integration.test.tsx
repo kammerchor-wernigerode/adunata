@@ -5,11 +5,12 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getListSectionsQueryKey } from '@/api/generated/api'
+import { getListSectionsQueryKey, getReadSettingsQueryKey, type readSettingsResponse } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getListGatheringsMockHandler, getListMembersMockHandler, getListSectionsMockHandler } from '@/api/generated/api.msw'
 import type { FieldError, InstanceSettings, Member, Setting, SettingChanges } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { resultRendered } from '@/lib/resultRendered'
+import { availableData } from '@/lib/source'
 import { notAcceptedInForm } from '@/testing/answers'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
@@ -394,6 +395,22 @@ describe('form of a table', () => {
     expect((await field('Name of the ensemble')).value).toBe('Vocal Ensemble Lindenhall')
     expect(await within(screen.getByRole('banner')).findByText('Vocal Ensemble Lindenhall')).toBeTruthy()
     await waitFor(() => expect(document.title).toBe('Edit Ensemble · Vocal Ensemble Lindenhall'))
+  })
+
+  it('keeps the saved value when a request that a link sent before the save answers after it', async () => {
+    instance({ stored: { 'ensemble.name': 'Choir' } })
+    const { queryClient } = renderApp('/settings/ensemble')
+    await enter('Name of the ensemble', 'Lindenhall')
+    const beforeSave = JSON.stringify(availableData({ data: queryClient.getQueryData<readSettingsResponse>(getReadSettingsQueryKey()), error: null }))
+    const settings = heldRequest('*/api/settings')
+    server.use(settings.handler)
+    await userEvent.hover(screen.getByRole('link', { name: 'Cancel' }))
+    await settings.asked()
+    await userEvent.click(save())
+    await saved()
+    settings.answer(new HttpResponse(beforeSave))
+    await act(resultRendered)
+    expect(JSON.stringify(queryClient.getQueryData(getReadSettingsQueryKey()))).toContain('Lindenhall')
   })
 
   it('removes a setting whose field was emptied', async () => {
