@@ -461,21 +461,18 @@ mod integration {
     #[tokio::test]
     async fn value_of_several_lines_is_printed_as_one_line() {
         let database = fresh_database().await;
-        let environment = [(
-            "ADNT_HTTP_TRUSTED_PROXIES",
-            "10.0.0.0/8,\n\t172.18.0.0/16\r\n",
-        )];
+        let environment = [("ADNT_SMTP_USERNAME", "choir\n\tmailer\r\n")];
         let list = answer_with(&database.pool(), &environment, Request::List)
             .await
             .unwrap();
         assert_eq!(list.lines().count(), setting_keys().len());
         assert!(
-            list.contains("http.trusted-proxies\t10.0.0.0/8,  172.18.0.0/16\tenvironment\n"),
+            list.contains("smtp.username\tchoir  mailer\tenvironment\n"),
             "{list}"
         );
         assert_eq!(
-            answer_with(&database.pool(), &environment, read("http.trusted-proxies")).await,
-            Ok("10.0.0.0/8,  172.18.0.0/16\n".to_owned())
+            answer_with(&database.pool(), &environment, read("smtp.username")).await,
+            Ok("choir  mailer\n".to_owned())
         );
     }
 

@@ -97,7 +97,7 @@ fn malformed_value_names_setting_and_format() {
     let (code, log) = serve(
         &[],
         &[
-            ("ADNT_HTTP_PUBLIC_URL", "http://adunata.example.org"),
+            ("ADNT_HTTP_PUBLIC_URL", "ftp://adunata.example.org"),
             ("ADNT_DATABASE_URL", UNREACHABLE_DATABASE),
             ("ADNT_SMTP_HOST", "mail.example.org"),
             ("ADNT_MAIL_SENDER", "Adunata <adunata@example.org>"),
@@ -106,9 +106,30 @@ fn malformed_value_names_setting_and_format() {
     );
     assert_eq!(code, Some(78));
     assert!(
-        log.contains("ADNT_HTTP_PUBLIC_URL must be an absolute HTTPS URL"),
+        log.contains("ADNT_HTTP_PUBLIC_URL must be an absolute HTTP or HTTPS URL"),
         "{log}"
     );
+}
+
+#[test]
+fn local_mode_refuses_http_on_another_host() {
+    let (code, output, error) = run(
+        &["serve", "--local"],
+        &[
+            ("ADNT_HTTP_PUBLIC_URL", "http://adunata.example.org:8080"),
+            ("ADNT_DATABASE_URL", UNREACHABLE_DATABASE),
+            ("ADNT_SMTP_HOST", "mail.example.org"),
+            ("ADNT_MAIL_SENDER", "Adunata <adunata@example.org>"),
+            ("ADNT_LOCALIZATION_TIME_ZONE", "Europe/Berlin"),
+        ],
+    );
+    let log = format!("{output}{error}");
+    assert_eq!(code, Some(78), "{log}");
+    assert!(
+        log.contains("local mode needs ADNT_HTTP_PUBLIC_URL on localhost"),
+        "{log}"
+    );
+    assert!(!log.contains("database is not ready"), "{log}");
 }
 
 #[test]

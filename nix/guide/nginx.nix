@@ -15,13 +15,7 @@
       extraConfig = ''
         add_header Strict-Transport-Security "max-age=31536000" always;
       '';
-      locations."/" = {
-        proxyPass = "http://127.0.0.1:8080";
-        recommendedProxySettings = false;
-        extraConfig = ''
-          proxy_set_header X-Forwarded-For $remote_addr;
-        '';
-      };
+      locations."/".proxyPass = "http://127.0.0.1:8080";
     };
   };
 }

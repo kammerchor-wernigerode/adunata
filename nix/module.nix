@@ -34,22 +34,13 @@ in
       publicUrl = lib.mkOption {
         type = lib.types.str;
         example = "https://adunata.example.org";
-        description = "The address under which people reach the instance. Every link in a mail starts with it.";
+        description = "The address that people open in the browser. Every link in a mail starts with it.";
       };
 
       listenAddress = lib.mkOption {
         type = lib.types.str;
         default = "127.0.0.1:8080";
-        description = "Address and port on which Adunata accepts HTTP requests. Put a reverse proxy with HTTPS in front of it.";
-      };
-
-      trustedProxies = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [
-          "127.0.0.1/32"
-          "::1/128"
-        ];
-        description = "Networks in CIDR notation of the reverse proxies whose X-Forwarded-For header Adunata trusts.";
+        description = "Address and port on which Adunata accepts HTTP requests. A reverse proxy with HTTPS in front of it is recommended.";
       };
     };
 
@@ -254,7 +245,6 @@ in
       environment = {
         ADNT_HTTP_PUBLIC_URL = cfg.http.publicUrl;
         ADNT_HTTP_LISTEN_ADDRESS = cfg.http.listenAddress;
-        ADNT_HTTP_TRUSTED_PROXIES = lib.concatStringsSep "," cfg.http.trustedProxies;
         ADNT_DATABASE_URL = cfg.database.url;
         ADNT_SMTP_HOST = cfg.smtp.host;
         ADNT_SMTP_PORT = toString cfg.smtp.port;

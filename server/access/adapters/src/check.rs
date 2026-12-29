@@ -20,7 +20,7 @@ pub fn failed(failure: Failure) -> Response {
     reason = "the web framework takes a rejection as a whole answer"
 )]
 pub async fn check<S: Wiring>(parts: &Parts, state: &S) -> Result<Organizer, Response> {
-    let Some(secret) = session_secret(&parts.headers, state.localhost_port()) else {
+    let Some(secret) = session_secret(&parts.headers, state.http_port()) else {
         return Err(StatusCode::UNAUTHORIZED.into_response());
     };
     check_session(
