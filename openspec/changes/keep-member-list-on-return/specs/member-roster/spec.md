@@ -41,6 +41,10 @@ When an organizer returns from the form of a member or of a new member to the me
 - **WHEN** an organizer on page 2 of the chips "Alto" and "No section", in German "Ohne Register", deletes the only member without a section and page 2 still exists afterwards
 - **THEN** the chip "Alto" is on, the chip "No section" is gone and the list shows page 2
 
+#### Scenario: Chip appears again
+- **WHEN** the chip "No section", in German "Ohne Register", disappeared this way and the organizer then adds a member without a section
+- **THEN** the member list shows the chip "No section" turned off, the chip "Alto" is on, the search parameter `sections` of the address reads `3` and the list shows page 2
+
 #### Scenario: Return after a failed load
 - **WHEN** an organizer opens the member list at an address, its load fails, and the organizer chooses "Add member", in German "Mitglied hinzufügen", and presses "Cancel", in German "Abbrechen"
 - **THEN** the search parameter `sections` of the address reads as it did before "Add member", also when it was missing and an earlier member list had chips on

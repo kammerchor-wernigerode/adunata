@@ -38,14 +38,14 @@ The session storage would also survive a reload. It was rejected, because the is
 
 ### Address decides about the chips
 
-The list keeps reading its chips from the address. The store holds the parameter `sections` of the address twice, because its two uses need it at different times.
+The list keeps reading its chips from the address. The store holds chips in two values, each written like the parameter `sections`, because their two uses need them at different times.
 
-- `sections` is for the ways back, which put it into their address. The list writes it at once, also when a load fails. "Add member" works after a failed load too, and its way back must neither lose the chips nor bring earlier ones back.
-- `sectionsOfPage` says which chips the kept page belongs to. The list compares it with the address and shows page 1 when the chips differ. It writes the value only once members and sections are loaded, so a failed load does not lose the page.
+- `sections` is for the ways back, which put it into their address. Once members and sections are loaded, the list writes the chips that are on. Until then, and when a load fails, it writes the parameter of the address as it is. "Add member" works after a failed load too, and its way back must neither lose the chips nor bring earlier ones back.
+- `sectionsOfPage` says which chips the kept page belongs to. The list compares it with the address and shows page 1 when the chips differ. It writes the chips that are on, and only once members and sections are loaded, so a failed load does not lose the page.
 
 The comparison takes both values as the set of chips that the page offers now. So another order, a value that names no chip and a chip "No section" that disappears with the last such member all keep the page. A return with the same chips keeps the page, and Back to an entry with other chips shows page 1.
 
-The store holds the parameter as the address has it and not the resolved chips, because the chips are unknown without data. A way back can therefore carry a value that names no chip. The list ignores it, as it does in any address.
+The loaded list keeps the chips that are on and not the parameter of the address. Otherwise a chip "No section" that disappeared would switch itself on again when the organizer returns after adding a member without a section. Without data the chips are unknown, so a way back after a failed load can carry a value that names no chip. The list ignores it, as it does in any address. The address of an older entry in the history stays as it is, so Back to it follows its chips.
 
 A redirect from `/members` to the kept chips was rejected. It would turn chips on in an entry of the history that had none.
 

@@ -5,7 +5,7 @@ The tests go into `client/src/routes/_organizer/members/members.integration.test
 ## 1. State of the list in the store
 
 - [x] 1.1 Add `client/src/roster/memberListStore.ts` with search, filter, page and chips in memory, the reset and the search parameters of the way back. Reset it in `reloadStores` of `client/src/testing/stores.ts`. Verify with `pnpm run lint` and `pnpm run build` in `client/`.
-- [x] 1.2 Let the member list read and write the store instead of its `useState` for search, filter and page, and return to page 1 when the chips of the address differ from those of the store. Verify that the existing tests of the member list pass unchanged and that a new test passes for "Back in the browser" for "Back to an entry with other chips" and for "Chip disappears with its last member".
+- [x] 1.2 Let the member list read and write the store instead of its `useState` for search, filter and page, and return to page 1 when the chips of the address differ from those of the store. Verify that the existing tests of the member list pass unchanged and that a new test passes for "Back in the browser", for "Back to an entry with other chips", for "Chip disappears with its last member" and for "Chip appears again".
 - [x] 1.3 Show the last page that exists when the kept page lies behind the end. Keep that page once the list is loaded. Verify with tests for "Deletion empties the last page", "Save shortens the filtered list" and "List grows again".
 
 ## 2. Ways back
