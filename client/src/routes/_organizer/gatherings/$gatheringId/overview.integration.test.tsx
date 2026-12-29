@@ -41,6 +41,7 @@ import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
+import { reloadStores } from '@/testing/stores'
 import { wideContainers } from '@/testing/wideContainers'
 import { forgetDownloads } from './-components/useOverviewDownload'
 
@@ -207,6 +208,7 @@ function partOf(): HTMLElement {
 }
 
 function germanPage(gathering: Gathering) {
+  reloadStores()
   organizerHandlers(gathering)
   const queryClient = createQueryClient({ retry: false })
   onTestFinished(async () => {
@@ -2403,8 +2405,11 @@ describe('end of the kept overview', () => {
     expect(overviewState()).toEqual(untouched)
   })
 
-  it('shows the defaults after a reload', async () => {
+  it('shows the defaults after a reload and keeps nothing in the storage of the browser', async () => {
+    localStorage.clear()
+    sessionStorage.clear()
     const { router } = await openNarrowed()
+    expect([...Object.keys(localStorage), ...Object.keys(sessionStorage)]).toEqual([])
     cleanup()
     renderApp(router.history)
     await overviewShows()
