@@ -9,6 +9,10 @@ Adunata SHALL limit how many sign-in links it sends to one address within a peri
 - **WHEN** someone requests sign-in links for the same address more often than the limit allows while local mode is off
 - **THEN** Adunata sends no further link until the period ends and shows the same confirmation
 
+#### Scenario: Requests at the same time
+- **WHEN** four requests for a sign-in link for the same organizer arrive at the same moment while local mode is off
+- **THEN** Adunata sends three links
+
 #### Scenario: Requests for many addresses
 - **WHEN** 21 requests for a sign-in link within one hour name addresses that belong to no organizer and a further one names an active organizer
 - **THEN** Adunata sends the link to the organizer

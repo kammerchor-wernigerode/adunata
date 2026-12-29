@@ -930,6 +930,30 @@ mod tests {
                 );
             }
 
+            #[tokio::test]
+            async fn requests_at_the_same_time_stay_within_the_limit() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                let mut holding = pool.begin().await.unwrap();
+                sqlx::query("LOCK TABLE access.sign_in_links IN SHARE MODE")
+                    .execute(&mut *holding)
+                    .await
+                    .unwrap();
+                let requests: Vec<_> = (0..4)
+                    .map(|_| {
+                        let pool = pool.clone();
+                        tokio::spawn(async move { request_link(&pool, "ada@example.org").await })
+                    })
+                    .collect();
+                until_requests_wait(&pool, 4).await;
+                holding.rollback().await.unwrap();
+                for request in requests {
+                    assert_eq!(request.await.unwrap(), StatusCode::ACCEPTED);
+                }
+                assert_eq!(links(&pool).await, 3);
+            }
+
             async fn request_link_in_local_mode(pool: &PgPool) {
                 let state = AppState {
                     local_mode: true,
