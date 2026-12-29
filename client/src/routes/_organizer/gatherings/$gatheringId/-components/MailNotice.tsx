@@ -69,7 +69,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
           )}
         </div>
       )}
-      <div role="status" className="empty:hidden">
+      <div role="status" className="empty:-mt-2">
         {showsSuccess && (
           <Alert ref={success} variant="success" tabIndex={-1}>
             {translate(resent.text, { name: row.firstName })}
