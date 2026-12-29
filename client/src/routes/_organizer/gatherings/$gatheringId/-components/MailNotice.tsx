@@ -69,11 +69,13 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
           )}
         </div>
       )}
-      {showsSuccess && (
-        <Alert ref={success} variant="success" tabIndex={-1}>
-          {translate(resent.text, { name: row.firstName })}
-        </Alert>
-      )}
+      <div role="status" className="empty:hidden">
+        {showsSuccess && (
+          <Alert ref={success} variant="success" tabIndex={-1}>
+            {translate(resent.text, { name: row.firstName })}
+          </Alert>
+        )}
+      </div>
       <div role="alert" className="empty:hidden">
         {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>

@@ -2596,6 +2596,21 @@ describe('notice after a resend from the overview', () => {
     expect(within(row).queryByRole('button', { name: /Resend/ })).toBeNull()
   })
 
+  it('stands in a status region that was there before the send and leaves a moved focus where it is', async () => {
+    organizerPage(weekend, overviewOf([failedRow]))
+    const row = await rowOf('Sophie Graf')
+    const regions = within(row).getAllByRole('status')
+    const send = heldRequest('*/api/invitations/:id/:action', 'post')
+    server.use(send.handler, getOverviewMockHandler(overviewOf([{ ...failedRow, mail: 'waiting' }])))
+    await userEvent.click(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+    await send.asked()
+    await userEvent.click(screen.getByRole('searchbox'))
+    send.answer(new HttpResponse(null, { status: 204 }))
+    const notice = await within(row).findByText('New link resent to Sophie.')
+    expect(regions).toContain(notice.closest('[role="status"]'))
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'))
+  })
+
   it('stays away when the new mail has failed too', async () => {
     const { row } = await resendFrom(weekend, 'failed')
     await waitFor(() => expect(isLocked(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))).toBe(false))
