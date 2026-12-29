@@ -28,7 +28,7 @@ This needs no decision record, because it is behavior of one page that the requi
 
 ### One regression test covers both scenarios
 
-The test opens `/gatherings/1/edit` directly, presses "Cancel" and expects `/gatherings/1`. The button does not read the history, so a second test that starts on the page of the gathering would prove nothing more. Tests are no architecture and need no record.
+The test opens `/gatherings/1/edit` directly, changes the title and presses "Cancel". It expects `/gatherings/1` and no request that changes data. The button does not read the history, so a second test that starts on the page of the gathering would prove nothing more. Tests are no architecture and need no record.
 
 ### Architecture documentation
 
@@ -36,4 +36,4 @@ No section of `docs/arc42/` changes. The building blocks, the routes and the con
 
 ## Risks / Trade-offs
 
-- [A save still runs when the organizer presses "Cancel"] → The form already detects that it was left by comparing the address with its own, and `/gatherings/<id>` differs from `/gatherings/<id>/edit`. So a late answer moves nobody to another page.
+None. "Cancel" cannot be pressed while a save runs, because the form disables its controls during a save and is hidden while the step that checks the change is shown.
