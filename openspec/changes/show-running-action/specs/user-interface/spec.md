@@ -21,7 +21,7 @@ The pressed button SHALL keep the focus while its request runs. When the lock di
 - **THEN** "Save" has the focus
 
 ### Requirement: Sign of a running request
-A request that ends within 1 second of the press SHALL show no sign beyond the lock. From 1 second on the pressed button SHALL show a spinner. A spinner that has appeared SHALL stay for at least 500 milliseconds, and the result SHALL appear after that. The running text of "Running text under reduced motion" follows the same times.
+A request that ends within 1 second of the press SHALL show no sign beyond the lock. From 1 second on the pressed button SHALL show a spinner, except for the delay that "Spinners of two actions" allows. A spinner that has appeared SHALL stay for at least 500 milliseconds, and the result SHALL appear after that. The running text of "Running text under reduced motion" follows the same times.
 
 #### Scenario: Fast answer
 - **WHEN** the server answers a save 900 milliseconds after the press

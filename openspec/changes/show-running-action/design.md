@@ -32,7 +32,7 @@ The button that saves stands inside a disabled `fieldset` in every form with one
 A new store in `client/src/hooks/` maps a key to the state of an action: the id of the pressed button, whether it runs, whether its sign shows and the last failure. `useSubmission` stays the one hook that starts an action and reads this store. `useDialogSubmission` and `useRetry` stay on top of it.
 
 - Without an explicit key an action belongs to the mounted component. The hook makes its own key and removes the entry when the component unmounts.
-- An action that outlives its page passes a key. These are the sending of invitations, with the gathering or the project, and the download of the overview, with organizer and gathering. The ids of their buttons are fixed, because an id from `useId` differs after a return.
+- An action that outlives its page passes a key. These are the sending of invitations, with the gathering or the project, the download of the overview, with organizer and gathering, and the download of the calendar file, with the secret of the personal link and, on the page of a project, the gathering. The ids of their buttons are fixed, because an id from `useId` differs after a return.
 - The guard against a second press reads the store in the same tick, so two presses before a render start one request.
 - The store runs the timer for the first second itself. The component and the minimum time read the same moment, so they never disagree about whether a spinner appeared.
 
@@ -40,7 +40,7 @@ A new store in `client/src/hooks/` maps a key to the state of an action: the id 
 
 The mutations of TanStack Query were considered. They pause while the browser reports no connection, and they count every answer as a success, also one with status 500. Each action would have to undo both. A context above the router was rejected, because it is a second mechanism next to Zustand for state that outlives a page.
 
-The entries hold ids and messages and end with the component or with the action. The two that outlive a page hold no name of a member, so the end of a session clears nothing more than today.
+The entries hold ids and messages. An entry without a shared key ends with its component. An entry with one goes when its action succeeds, and a failure stays until the next press, unless its hook clears it earlier. The entries that outlive a page hold no name of a member, so the end of a session clears nothing more than today. The key of the calendar file holds the secret of the personal link, as the key of the page in the query cache does. Both stay in memory.
 
 This needs no decision record. ADR 0039 already names Zustand for state that outlives a page, and the section "State of the client" holds the subject.
 
@@ -92,8 +92,8 @@ Several requirements in `projects`, `responses`, `invitations`, `gatherings` and
 - Actions that the table of the issue does not name use "Saving …" when they change stored data and "Sending …" when they send a mail. The preselection uses "Loading …". "Save and send new links" is a save.
 - A resent cancellation carries no link, so "New link resent to {name}." would be wrong there. It gets the new text "Cancellation resent to {name}.", in German "Absage erneut an {name} gesendet."
 - "Take back" already moves the focus to "At this gathering" when the list is gone, as "Focus after taking back" of `responses` requires. This change keeps it and adds no requirement.
-- The calendar entry keeps its state only while its page is open. The person reaches the page through a personal link and has no other page of Adunata to come back from.
-- The card of a gathering on the page of a project shows "Add to calendar" in one of two places. So the card holds the action and the id of the button, and not the button itself. The page of an invitation shows it in one place and stays mounted when another personal link opens in the same tab. There a section with the secret of the link as its key holds them, so nothing carries over to the other link.
+- The calendar entry has a shared key with the secret of its link. A member with two personal links can open the other one in the same tab and come back while the download runs. State of the component would be gone then, and a second press would save the file twice.
+- The card of a gathering on the page of a project shows "Add to calendar" in one of two places. So the card holds the action and the id of the button, and not the button itself. The page of an invitation shows it in one place and stays mounted when another personal link opens in the same tab. There a section with the secret of the link as its key holds them. Both name the secret in the key of the action, so nothing carries over to the other link.
 - The key of a preselection counts the moves in the history. An answer that arrives after any move changes nothing today, also after a return to the same entry, so its lock must not follow either.
 
 ### Tests

@@ -14,7 +14,7 @@ While the download behind "Download CSV" runs, the link SHALL show the sign that
 - **THEN** "Download CSV" shows the spinner at once, a press starts no second request, and the spinner goes once the browser has saved the file
 
 ### Requirement: Running download of the calendar file
-While the download behind "Add to calendar", in German "In Kalender eintragen", runs, a second press SHALL start nothing, the button SHALL show the sign that "Sign of a running request" of `user-interface` describes, and the rest of the page SHALL stay usable. Lock, sign and failure SHALL stay with the button when the page moves it to another place. They SHALL not carry over to another personal link that is opened in the same tab.
+While the download behind "Add to calendar", in German "In Kalender eintragen", runs, a second press SHALL start nothing, the button SHALL show the sign that "Sign of a running request" of `user-interface` describes, and the rest of the page SHALL stay usable. Lock, sign and failure SHALL stay with the button when the page moves it to another place. They SHALL not carry over to another personal link that is opened in the same tab, and SHALL show again after a return to the first link.
 
 #### Scenario: Two presses
 - **WHEN** a member presses "Add to calendar" twice before the server answers
@@ -27,6 +27,10 @@ While the download behind "Add to calendar", in German "In Kalender eintragen", 
 #### Scenario: Another personal link during the download
 - **WHEN** a member presses "Add to calendar" on the page of an invitation, opens another personal link in the same tab before the server answers and presses "Add to calendar" there
 - **THEN** the button is not locked before that press, and a request for the calendar file of the second link goes out
+
+#### Scenario: Return to the first personal link
+- **WHEN** a member presses "Add to calendar", opens another personal link in the same tab, returns to the first link before the server answers and presses "Add to calendar" again
+- **THEN** the button is locked before that press, and exactly one request for the calendar file of the first link goes out
 
 ### Requirement: Notice after resending from the overview
 After "Resend", in German "Neu senden", in a row of the overview has succeeded, a notice SHALL stand in that row and take the focus. It SHALL read "New link resent to {name}.", in German "Neuen Link an {name} gesendet.", with the first name of the member. After a resent cancellation, which carries no link, it SHALL read "Cancellation resent to {name}.", in German "Absage erneut an {name} gesendet." It SHALL go when the row leaves the list or offers "Resend" again.
