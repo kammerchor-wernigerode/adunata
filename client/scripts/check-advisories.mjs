@@ -45,7 +45,7 @@ function malformedExceptions(exceptions) {
     .map((exception) => `exception for ${exception.id} needs a reason and an expiry date as YYYY-MM-DD`);
 }
 
-function problems(found, exceptions, today) {
+export function problems(found, exceptions, today) {
   const excepted = new Map(exceptions.map((exception) => [exception.id, exception]));
   const unexcepted = found
     .filter((advisory) => failingSeverities.has(advisory.severity) && !excepted.has(advisory.id))
@@ -57,27 +57,40 @@ function problems(found, exceptions, today) {
 }
 
 function staleExceptions(found, exceptions) {
-  const ids = new Set(found.map((advisory) => advisory.id));
+  const matching = new Set(matchingExceptions(found, exceptions));
   return exceptions
-    .filter((exception) => !ids.has(exception.id))
+    .filter((exception) => !matching.has(exception))
     .map((exception) => `exception for ${exception.id} matches no advisory, remove it from audit-exceptions.json`);
 }
 
-const found = advisories(readReport(process.argv[2]));
-const exceptions = JSON.parse(readFileSync(exceptionsFile, "utf8"));
-const failures = problems(found, exceptions, new Date().toISOString().slice(0, 10));
-const stale = staleExceptions(found, exceptions);
+export function matchingExceptions(found, exceptions) {
+  const ids = new Set(found.map((advisory) => advisory.id));
+  return exceptions.filter((exception) => ids.has(exception.id));
+}
 
-for (const advisory of found.filter((candidate) => !failingSeverities.has(candidate.severity))) {
-  console.log(`${advisory.id} (${advisory.severity}) in ${[...advisory.packages].join(", ")}: ${advisory.title}`);
+function check(path, mode) {
+  const found = advisories(readReport(path));
+  const listed = JSON.parse(readFileSync(exceptionsFile, "utf8"));
+  const exceptions = mode === "--release" ? matchingExceptions(found, listed) : listed;
+  const failures = problems(found, exceptions, new Date().toISOString().slice(0, 10));
+  const stale = staleExceptions(found, exceptions);
+
+  for (const advisory of found.filter((candidate) => !failingSeverities.has(candidate.severity))) {
+    console.log(`${advisory.id} (${advisory.severity}) in ${[...advisory.packages].join(", ")}: ${advisory.title}`);
+  }
+  if (staleExceptionsFail) {
+    failures.push(...stale);
+  } else {
+    stale.forEach((message) => console.warn(`warning: ${message}`));
+  }
+  if (failures.length > 0) {
+    console.error(failures.join("\n"));
+    process.exitCode = 1;
+    return;
+  }
+  console.log("advisories ok");
 }
-if (staleExceptionsFail) {
-  failures.push(...stale);
-} else {
-  stale.forEach((message) => console.warn(`warning: ${message}`));
+
+if (import.meta.main) {
+  check(process.argv[2], process.argv[3]);
 }
-if (failures.length > 0) {
-  console.error(failures.join("\n"));
-  process.exit(1);
-}
-console.log("advisories ok");
