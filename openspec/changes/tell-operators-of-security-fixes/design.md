@@ -35,7 +35,7 @@ No record, because this is a step for operators, whose home is `docs/operating/i
 The section "SBOM" shows one command with `osv-scanner` on the file `adunata-x86_64-linux.cdx.json` and links to the scanner. It is an example, and any scanner that reads CycloneDX works. The section says where the SBOM of the installed version is:
 
 - For the release archive, next to the archive in the release and as `sbom.cdx.json` in the archive.
-- For the container, in the image. The commands under "Container" copy it out. They name the tag `latest`, so the operator puts in the image that runs.
+- For the container, in the image. A command copies it out of the container that runs, because a tag can point to a newer image after a pull. It copies the single file, so it replaces the file of an earlier check. The commands under "Container" copy a directory, and a second run would leave the old file in place.
 - For the NixOS module, which builds from source and has no SBOM of its own, in the release whose tag the flake input names. Its crates and client packages come from the same lock files.
 
 Grype was considered. It matches the system packages of the image by their CPE, but ignores the patch suffix of nixpkgs. For glibc `2.44-79` it listed many vulnerabilities without saying whether nixpkgs has patched them. That gives an operator nothing to act on, so the guide names the limit of `osv-scanner` instead. Fixes of these packages arrive with a patch release.
@@ -52,9 +52,9 @@ No record, because releases are the subject of `docs/maintenance/releases.md`.
 
 ### What an entry names
 
-An entry names the dependency and the identifier of the vulnerability with a link, or says in a sentence what a vulnerability in Adunata allowed. Only what ships counts, which is the crates in the binary, the client packages with the scope `required` and the system packages of the image. A stable release also names what its pre-releases fixed, because operators of stable releases do not read their notes.
+An entry names the dependency and the identifier of the vulnerability with a link, or says in a sentence what a vulnerability in Adunata allowed. Only what ships counts, which is the crates in the binary, the client packages with the scope `required`, the system packages of the image, the Rust standard library and the code copied from shadcn. A stable release also names what its pre-releases fixed, because operators of stable releases do not read their notes. So a maintainer compares it with the stable release before it. The first stable release is compared with the pre-release before it.
 
-A maintainer finds the entries for crates and client packages by scanning the SBOM of the previous release with the command of the installation guide. The guide to releases links to it. For the system packages no check names a vulnerability, so the maintainer names those that the reason for the update states.
+A maintainer finds the entries for crates and client packages by scanning the SBOM of both releases with the command of the installation guide, to which the guide to releases links. Only a finding that the new SBOM no longer has counts, because an update can stop short of the fixed version. CI keeps the new SBOM with the archive of the commit. No scan covers the other three kinds. For them the maintainer compares the versions or the copied code and reads the advisories. The guide names where to find them.
 
 No record, for the same reason.
 
@@ -64,6 +64,6 @@ No section of `docs/arc42/` changes. Section 8 "Versions" links to the installat
 
 ## Risks / Trade-offs
 
-- [The mail of GitHub about a patch release goes out before the text is in the notes] → The guide asks for the edit right after the release. The mail still announces the release, and its link leads to the current notes.
+- [The mail of GitHub about a patch release goes out before the text is in the notes] → The guide asks for the edit right after the release. The mail still announces the release, and its link leads to the current notes. "Updates" tells operators to read the notes on GitHub and not only in the mail.
 - [A maintainer forgets the text, and no check notices] → The step stands in the procedure for publishing. A check would need to know which vulnerabilities a release fixes.
 - [A later version of `osv-scanner` changes its command] → The guide shows one short command, so a fix is one line.

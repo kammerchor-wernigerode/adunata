@@ -8,7 +8,7 @@ The installation guide SHALL tell operators how they learn of a new release, als
 #### Scenario: Learn of a release with a security fix
 - **WHEN** an operator reads the section about updates in the installation guide
 - **THEN** it tells the operator to watch the releases of the repository on GitHub and names the choices "Watch", "Custom" and "Releases"
-- **AND** it says that the release notes name each vulnerability that the release fixes
+- **AND** it says that the release notes name each vulnerability that the release fixes and that the mail about a patch release can lack them
 
 #### Scenario: Start from the security policy
 - **WHEN** an operator follows the link to the updates from `SECURITY.md`
@@ -25,6 +25,7 @@ The installation guide SHALL show how an operator checks the SBOM of the install
 - **WHEN** an operator with the release archive, the container or the NixOS module reads that section
 - **THEN** it says where the SBOM of the installed version is
 - **AND** it says that the SBOM has to be the one of the version that runs and not of the newest one
+- **AND** for the container it gives a command that copies the file out of the container that runs and replaces the file of an earlier check
 
 #### Scenario: Scanner on the host
 - **WHEN** an operator who scans the host reads that section
@@ -45,6 +46,14 @@ The release notes SHALL name each vulnerability known to the project that the re
 - **WHEN** a release updates a dependency that ships and the update fixes a known vulnerability
 - **THEN** its release notes name the dependency and the identifier of the vulnerability
 
+#### Scenario: Fix outside the SBOM
+- **WHEN** a release brings a version of the Rust standard library or of the code copied from shadcn that fixes a known vulnerability
+- **THEN** its release notes name it, and the guide to releases says where a maintainer finds the advisories
+
+#### Scenario: Update that stops short of the fix
+- **WHEN** a release updates a dependency to a version that the vulnerability still affects
+- **THEN** the guide to releases tells the maintainer not to name the vulnerability as fixed
+
 #### Scenario: Fix in Adunata
 - **WHEN** a release fixes a vulnerability in the code of Adunata that has no identifier
 - **THEN** its release notes say in a sentence what the vulnerability allowed
@@ -60,6 +69,10 @@ The release notes SHALL name each vulnerability known to the project that the re
 #### Scenario: Stable release after a pre-release
 - **WHEN** a pre-release fixed a vulnerability of the stable release before it and the stable release of the same version follows
 - **THEN** the notes of the stable release name the vulnerability too
+
+#### Scenario: First stable release
+- **WHEN** a maintainer publishes the first stable release, which only pre-releases precede
+- **THEN** the guide to releases says to compare it with the pre-release before it
 
 #### Scenario: Release without a fixed vulnerability
 - **WHEN** a release fixes no known vulnerability
