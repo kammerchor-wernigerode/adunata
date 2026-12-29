@@ -72,9 +72,15 @@ Add Adunata to the inputs of your system flake and import its module. Replace `v
 }
 ```
 
+On a server with a 64-bit ARM processor, set `system` to `aarch64-linux`.
+
 The input names a release and not `main`, because `main` can hold database migrations of no release. `nix flake update` therefore stays on that release. To move to the next one, read [Updates](#updates), put its tag from the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) into the input and rebuild the system.
 
+The module builds Adunata with the nixpkgs of the system that imports it, whether or not your flake sets `inputs.adunata.inputs.nixpkgs.follows = "nixpkgs"`. With this line, the lock file of your system holds no separate nixpkgs for Adunata. CI tests Adunata only with the nixpkgs that the flake of Adunata pins, so a build with another nixpkgs is not tested.
+
 By default the module creates a local PostgreSQL database named `adunata` and connects through its Unix socket without a password. Set `services.adunata.database.createLocally = false` and `services.adunata.database.url` to use another database. The module does not choose the version of the local PostgreSQL. NixOS derives it from `system.stateVersion`, so a host with an old value can get a version that the [requirements](#postgresql) exclude. Set `services.postgresql.package` to a supported version then. If the host already has a PostgreSQL database, first move its data as the [NixOS manual](https://nixos.org/manual/nixos/stable/#module-services-postgres-upgrading) describes, because the new version starts with an empty data directory. The module passes password files to the service as systemd credentials, so the service user never reads them directly.
+
+Adunata listens on `127.0.0.1:8080` by default. Set `services.adunata.http.listenAddress` to change the address, for example to `127.0.0.1:8081` when another service uses port 8080. The [reverse proxy](#reverse-proxy) has to forward to the same port.
 
 Set `services.adunata.ensemble.name` to show the name of your ensemble in place of "Adunata" on pages and in mails. The name is public.
 
