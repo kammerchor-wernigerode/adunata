@@ -36,6 +36,7 @@ struct Stored {
     due: BTreeMap<GatheringId, OffsetDateTime>,
     waiting: Vec<(GatheringId, MemberId)>,
     secrets: u32,
+    clock_reads: i32,
     calls: Vec<String>,
 }
 
@@ -49,6 +50,7 @@ pub struct Ports {
     revived: Vec<ProjectId>,
     deleted_meanwhile: Option<MemberId>,
     invited_meanwhile: Option<Invitation>,
+    time_between_reads: Duration,
 }
 
 pub fn proof() -> OrganizerProof {
@@ -165,6 +167,7 @@ impl Ports {
             revived: Vec::new(),
             deleted_meanwhile: None,
             invited_meanwhile: None,
+            time_between_reads: Duration::ZERO,
         };
         active
             .iter()
@@ -363,6 +366,13 @@ impl Ports {
         self.write(|stored| stored.due.get(&GatheringId(gathering)).copied())
     }
 
+    pub fn with_time_between_reads(self, time_between_reads: Duration) -> Self {
+        Self {
+            time_between_reads,
+            ..self
+        }
+    }
+
     pub fn failing_at(self, step: &str) -> Self {
         Self {
             recorder: self.recorder.failing_at(step),
@@ -439,7 +449,11 @@ impl Clock for Ports {
     }
 
     fn now(&self) -> OffsetDateTime {
-        NOW
+        let earlier_reads = self.write(|stored| {
+            stored.clock_reads += 1;
+            stored.clock_reads - 1
+        });
+        NOW + self.time_between_reads * earlier_reads
     }
 }
 

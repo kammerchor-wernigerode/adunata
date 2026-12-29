@@ -8,6 +8,6 @@ import type { ExportedHeardSchedule } from './exportedHeardSchedule';
 export interface ExportedChangeToHear {
   gathering: ExportedGathering;
   heard: ExportedHeardSchedule;
-  /** Whether a mail about the change waits for the member. */
+  /** Whether the waiting mail about the change reaches the member. It leaves out a member who declined or was taken out and has not come back. */
   mailWaits: boolean;
 }

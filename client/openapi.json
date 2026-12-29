@@ -2487,7 +2487,7 @@
           },
           "mailWaits": {
             "type": "boolean",
-            "description": "Whether a mail about the change waits for the member."
+            "description": "Whether the waiting mail about the change reaches the member. It leaves out a member who declined or was taken out and has not come back."
           }
         }
       },

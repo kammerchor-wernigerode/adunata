@@ -116,7 +116,7 @@ pub async fn change_mail_about_in<C: Send, S: Store<C>, P: Suppliers<C>>(
     };
     Ok(ChangeMailToSend {
         count: audience.members().filter(to_tell).count(),
-        replaces: !audience.members_with_waiting_mail().is_empty(),
+        replaces: audience.members_with_waiting_mail().iter().any(to_tell),
     })
 }
 
@@ -755,6 +755,32 @@ mod tests {
                 .journal()
                 .holds("queue change of 2 about 202 in Date open with secret-1 for 2")
         );
+    }
+
+    #[test]
+    fn the_wait_for_the_next_try_starts_at_the_failure() {
+        let ports = due(gathering(1, &[]))
+            .with_notified(1, 1)
+            .with_time_between_reads(Duration::HOUR)
+            .failing_at("hold gathering 1");
+        assert_eq!(sent(&ports), [WEEKEND]);
+        let failed_at = NOW + Duration::HOUR;
+        assert_eq!(
+            ports.change_mails_due_at(1),
+            Some(failed_at + TIME_BEFORE_NEXT_TRY)
+        );
+    }
+
+    #[test]
+    fn a_waiting_mail_that_the_change_makes_needless_is_not_replaced() {
+        let now = gathering(1, &[]);
+        let ports = Ports::with_members(&[1, 2])
+            .with_gathering(now.clone())
+            .with_notified(1, 1)
+            .with_heard(1, &now)
+            .with_change_mails_due_at(1, NOW)
+            .with_notified(1, 2);
+        assert_eq!(question(&ports), (1, false));
     }
 
     #[test]

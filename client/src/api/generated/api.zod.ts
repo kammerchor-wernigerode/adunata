@@ -900,7 +900,7 @@ export const ExportMemberResponse = zod.object({
 }),zod.null()]).optional(),
   "places": zod.array(zod.string())
 }).describe('The days, times and places of a gathering that the member heard last.'),
-  "mailWaits": zod.boolean().describe('Whether a mail about the change waits for the member.')
+  "mailWaits": zod.boolean().describe('Whether the waiting mail about the change reaches the member. It leaves out a member who declined or was taken out and has not come back.')
 })).describe('The gatherings whose changed days, times or places no mail told the member yet, by their first day.')
 }).and(zod.object({
   "member": zod.object({
