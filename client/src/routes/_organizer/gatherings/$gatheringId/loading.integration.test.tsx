@@ -21,11 +21,11 @@ import type { Gathering, Invitation, Member, Overview, OverviewRow } from '@/api
 import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { recordRequests, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { stopClock } from '@/testing/stoppedClock'
 import { wideContainers } from '@/testing/wideContainers'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
 const weekend: Gathering = {

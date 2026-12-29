@@ -15,10 +15,10 @@ import { followDestination, pressWithFocusOnBody, renderApp, violations } from '
 import { chooseToday } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { recordRequests, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)

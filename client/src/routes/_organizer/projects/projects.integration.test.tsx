@@ -31,11 +31,11 @@ import { gone, refusal } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf } from '@/testing/signs'
 import { measuredWidth, wideContainers } from '@/testing/wideContainers'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)

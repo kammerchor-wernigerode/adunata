@@ -8,9 +8,9 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatherin
 import type { Member } from '@/api/generated/model'
 import { failure, gone } from '@/testing/answers'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
-import { recordRequests, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
 const notLoading = 'The page is not loading right now'

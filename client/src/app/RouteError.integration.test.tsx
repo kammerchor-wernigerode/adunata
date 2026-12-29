@@ -7,11 +7,11 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatherin
 import type { Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const ada: Member = {
   id: 1,

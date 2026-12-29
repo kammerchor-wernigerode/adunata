@@ -17,10 +17,10 @@ import {
 import type { Gathering, Member } from '@/api/generated/model'
 import { recordSent } from './sentInvitations'
 import { renderApp } from '@/testing/app'
-import { recordRequests, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'a@example.org', language: 'en', active: true, sectionId: null }
 const ben: Member = { ...ada, id: 2, firstName: 'Ben', lastName: 'Adler' }

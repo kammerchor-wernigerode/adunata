@@ -32,10 +32,10 @@ import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testin
 import { heldRequest } from '@/testing/heldRequest'
 import { recordHeadings } from '@/testing/headings'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const german = createBundle('de', readFileSync(join(import.meta.dirname, '../../../../../../../server/locales/de.ftl'), 'utf8'))
 
