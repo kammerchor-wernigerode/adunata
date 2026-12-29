@@ -32,6 +32,8 @@ The commands under [Container](#container) and [Release binary](#release-binary)
 
 ## NixOS
 
+The module builds Adunata from source on the machine that builds the system, because no binary cache holds the result. On an ARM server with 2 cores and 4 GB of memory, the build took about 15 minutes with its downloads. It used about 1 GB of memory and pushed about 1 GB of other services into swap. The downloads were about 630 MB and took 3.1 GB in the Nix store. Another server needs other values. The build runs again for each new version of Adunata. It also runs again when an update of the nixpkgs of your system changes the Rust compiler or another build tool, even if Adunata stays the same.
+
 Add Adunata to the inputs of your system flake and import its module. Replace `v<version>` with the tag of the newest release, which the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) names. This way of installing needs a release, so it does not work while the list is empty:
 
 ```nix
