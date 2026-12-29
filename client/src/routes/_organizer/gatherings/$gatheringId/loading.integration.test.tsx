@@ -22,6 +22,7 @@ import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 import { stopClock } from '@/testing/stoppedClock'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -382,6 +383,28 @@ describe('request before the press', () => {
     expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy()
   })
 
+  it('keeps a page that opened with a notice when the slow check of a known session fails', async () => {
+    const session = held('session')
+    serve()
+    const { router, queryClient } = renderApp('/gatherings')
+    await screen.findByRole('link', { name: new RegExp(title) })
+    const clock = stopClock()
+    server.use(session.handler)
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    act(() => void router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' }, state: { takenOff: 'Ada Lovelace' } }))
+    await session.asked()
+    await clock.pass(afterTheWait)
+    await clock.pass(500)
+    expect(await screen.findByText(/Ada Lovelace .*taken off/)).toBeTruthy()
+    await waitFor(() => expect(router.state.location.state.takenOff).toBeUndefined())
+    session.answer(failure())
+    await waitFor(() => expect(queryClient.getQueryState(getCurrentSessionQueryKey())?.status).toBe('error'))
+    await waitFor(() => expect(router.state.status).toBe('idle'))
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy()
+    expect(screen.getByText(/Ada Lovelace .*taken off/)).toBeTruthy()
+    expect(screen.queryByText(notLoading)).toBeNull()
+  })
+
   it('goes out again with the press after it failed and shows nothing before', async () => {
     let failing = true
     let asked = 0
@@ -435,7 +458,11 @@ describe('page of a gathering that fails', () => {
     await clock.pass(3000)
     expect(screen.getByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
     expect(skeletons()).toHaveLength(0)
-    expect(queryClient.getQueryData(getListInvitationsQueryKey(5))).toBeTruthy()
+    await waitFor(async () => {
+      await clock.pass(500)
+      expect(queryClient.getQueryData(getListInvitationsQueryKey(5))).toBeTruthy()
+    })
+    expect(skeletons()).toHaveLength(0)
     gathering.answer(HttpResponse.json(weekend))
     await waitFor(() => expect(queryTitle() ?? skeletons()[0]).toBeTruthy())
     expect(skeletons()).toHaveLength(0)
@@ -492,7 +519,7 @@ describe('area of the page of a gathering that fails', () => {
     await pressWithFocusOnBody(within(failedCard()).getByRole('button', { name: 'Try again' }))
     await overview.asked()
     await clock.pass(2000)
-    expect(within(failedCard()).getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(true)
+    expect(isLocked(within(failedCard()).getByRole('button', { name: 'Try again' }))).toBe(true)
     expect(skeletons()).toHaveLength(0)
     overview.answer(HttpResponse.json(responses))
     await waitFor(() => expect(focusedHeading()).toBe(`H2 ${answered}`))
@@ -506,7 +533,7 @@ describe('area of the page of a gathering that fails', () => {
     const retry = within(failedCard()).getByRole<HTMLButtonElement>('button', { name: 'Try again' })
     await pressWithFocusOnBody(retry)
     await waitFor(() => expect(document.activeElement).toBe(retry))
-    expect(retry.disabled).toBe(false)
+    expect(isLocked(retry)).toBe(false)
   })
 
   it('finds out from the invitations alone that nobody is invited', async () => {

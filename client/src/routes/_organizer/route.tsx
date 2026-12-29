@@ -1,23 +1,45 @@
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
+import { createFileRoute, deepEqual, Outlet, redirect, trimPathRight } from '@tanstack/react-router'
 import { sessionQueryOptions } from '@/access/useOrganizer'
+import type { currentSessionResponse } from '@/api/generated/api'
 import { PageFrame } from '@/app/PageFrame'
 import { aheadOfPress } from '@/lib/aheadOfPress'
+import { onShownPage } from '@/lib/onShownPage'
 import { pageClockRuns, untilPageAppears } from '@/lib/pageClock'
 import { answeredData } from '@/lib/source'
 
 /** Shows organizer pages only with a valid session and sends everyone else to the sign-in page. */
 export const Route = createFileRoute('/_organizer')({
-  beforeLoad: async ({ context, preload }) => {
-    const queryClient = preload ? aheadOfPress(context.queryClient) : context.queryClient
+  beforeLoad: async ({ context, location, matches, preload }) => {
+    if (preload) {
+      const queryClient = aheadOfPress(context.queryClient)
+      signInWithoutSession(await queryClient.query(sessionQueryOptions()))
+      return { queryClient }
+    }
+    const page = context.shownPage()
+    const stays = page?.pathname === trimPathRight(location.pathname)
+    const queryClient = stays ? onShownPage(context.queryClient) : context.queryClient
     const options = sessionQueryOptions()
-    const known = queryClient.getQueryData(options.queryKey)?.status === 200
-    const check = queryClient.query(options)
-    const session = await (known && !preload && pageClockRuns() ? Promise.race([check, untilPageAppears()]) : check)
-    if (session && !answeredData(session)) throw redirect({ to: '/sign-in' })
+    const known = context.queryClient.getQueryData(options.queryKey)?.status === 200
+    if (!known) {
+      signInWithoutSession(await queryClient.query(options))
+      return { queryClient }
+    }
+    const sameEntry = stays && deepEqual(page.search, matches.at(-1)?.search)
+    const checkingClient = pageClockRuns() ? queryClient : onShownPage(context.queryClient)
+    await Promise.race([checkingClient.query(options).then(signInWithoutSession), ...longestWait(sameEntry)])
     return { queryClient }
   },
   component: OrganizerArea,
 })
+
+function signInWithoutSession(session: currentSessionResponse) {
+  if (!answeredData(session)) throw redirect({ to: '/sign-in' })
+}
+
+function longestWait(sameEntry: boolean): Promise<void>[] {
+  if (sameEntry) return [Promise.resolve()]
+  return pageClockRuns() ? [untilPageAppears()] : []
+}
 
 function OrganizerArea() {
   return (

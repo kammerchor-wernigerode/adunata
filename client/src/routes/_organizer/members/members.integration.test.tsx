@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -25,6 +26,7 @@ import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { instanceIn } from '@/testing/settings'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -324,18 +326,22 @@ describe('member list', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false)
   })
 
-  it('shows no error while a page that opens after a failed load still loads the list', async () => {
+  it('shows no error of the last visit when the list opens again and loads', async () => {
     silenceProvokedErrors('fetch failed')
     signedIn()
+    server.use(http.get('*/api/members', () => HttpResponse.error()), instanceIn('Europe/Berlin'))
+    const { router } = renderApp('/members')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    await act(() => router.navigate({ to: '/settings' }))
     const reload = heldRequest('*/api/members')
-    server.use(http.get('*/api/members', () => HttpResponse.error(), { once: true }), reload.handler)
-    renderApp('/members')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
+    server.use(reload.handler)
+    act(() => void router.navigate({ to: '/members' }))
     await reload.asked()
     await act(resultRendered)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     reload.answer(HttpResponse.json([clara]))
     expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('leaves the focus on the main area when the list fails to load again after a press on the skip link', async () => {
@@ -2053,7 +2059,7 @@ describe('section filter of the member list', () => {
     await screen.findByRole('link', { name: 'Anna Alt' })
     await settled({ router, queryClient })
     await openMoreFilters()
-    const invalidations = vi.spyOn(queryClient, 'invalidateQueries')
+    const invalidations = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
     try {
       await followDestination('Members')
       await waitFor(() => expect(requests).toBe(2))

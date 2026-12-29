@@ -153,6 +153,18 @@ async function continueToCheck() {
 }
 
 describe('selection of members for a project', () => {
+  it('keeps the step "Check" when a navigation to the same address fails to load the project again', async () => {
+    const { router, queryClient } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    server.use(http.get('*/api/projects/7', () => new HttpResponse(null, { status: 500 })))
+    await queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(7), refetchType: 'none' })
+    await act(() => router.navigate({ to: '.', search: true, state: true, replace: true }))
+    expect(queryClient.getQueryState(getGetProjectQueryKey(7))?.status).toBe('error')
+    expect(screen.getByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
+    expect(screen.queryByText('The page is not loading right now')).toBeNull()
+  })
+
   it('keeps the breadcrumbs in the step "Check"', async () => {
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))

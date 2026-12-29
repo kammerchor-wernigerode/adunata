@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getCurrentSessionQueryKey, getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListInvitationsQueryKey, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getGetGatheringQueryKey, getListInvitationsQueryKey, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -198,6 +198,18 @@ function stopClock() {
 }
 
 describe('choice of members to invite', () => {
+  it('keeps the step "Check" when a navigation to the same address fails to load the gathering again', async () => {
+    const { router, queryClient } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    server.use(http.get('*/api/gatherings/5', () => new HttpResponse(null, { status: 500 })))
+    await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(5), refetchType: 'none' })
+    await act(() => router.navigate({ to: '.', search: true, state: true, replace: true }))
+    expect(queryClient.getQueryState(getGetGatheringQueryKey(5))?.status).toBe('error')
+    expect(screen.getByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
+    expect(screen.queryByText('The page is not loading right now')).toBeNull()
+  })
+
   it('keeps the breadcrumbs in the step "Check"', async () => {
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
