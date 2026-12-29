@@ -1,15 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject, useListProjectGatherings } from '@/api/generated/api'
+import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject } from '@/api/generated/api'
 import { destinationSteps, nameFrom, projectStep, type Step } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { availableData, loadedData, statusOf } from '@/lib/source'
+import { loadedData, statusOf } from '@/lib/source'
 import { loadProject } from '../../../-components/loadProject'
-import { takesResponses } from '../../../-components/takesResponses'
 import { AskedDeclines } from './-components/AskedDeclines'
 import { MemberGatherings } from './-components/MemberGatherings'
 import { MemberLineUp } from './-components/MemberLineUp'
@@ -39,7 +38,6 @@ function MemberInProjectPage() {
   const { projectId, memberId } = Route.useParams()
   const projectQuery = useGetProject(Number(projectId))
   const entryQuery = useGetLineUpEntry(Number(projectId), Number(memberId))
-  const gatheringsQuery = useListProjectGatherings(Number(projectId))
   const [notice, setNotice] = useState<Message>()
   const noticeRef = useRef<HTMLDivElement>(null)
 
@@ -53,8 +51,6 @@ function MemberInProjectPage() {
   const entry = loadedData(entryQuery)
   if (!project || !entry) return null
   const name = `${entry.firstName} ${entry.lastName}`
-  const gatherings = availableData(gatheringsQuery)
-  const open = gatherings !== undefined && takesResponses(gatherings)
   const subtitle = entry.asked ? (entry.active ? 'invite-asked' : 'asked-state-inactive') : entry.active ? 'line-up-in' : 'line-up-member-inactive'
 
   async function done(next?: Message) {
@@ -76,7 +72,7 @@ function MemberInProjectPage() {
         left={entry.asked ? <AskedDeclines declines={entry.declines} /> : <MemberGatherings gatherings={entry.gatherings} />}
         right={
           <>
-            <ProjectLinkSection projectId={project.id} entry={entry} open={open} onDone={done} />
+            <ProjectLinkSection projectId={project.id} entry={entry} onDone={done} />
             <MemberLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
           </>
         }

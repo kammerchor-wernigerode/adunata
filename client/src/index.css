@@ -37,7 +37,7 @@
 }
 
 @custom-variant after-section {
-  &:is(:is([data-slot='section'], [data-slot='sections']) + *, [data-group]:has(> :is([data-slot='section'], [data-slot='sections']):last-child) + [data-group] > :first-child) {
+  &:is(:is([data-slot='section'], [data-slot='sections']) + *, :is([data-slot='section'], [data-slot='sections']) + .sr-only[role='alert'] + *, [data-group]:has(> :is([data-slot='section'], [data-slot='sections']):last-child) + [data-group] > :first-child) {
     @slot;
   }
 }

@@ -21,9 +21,9 @@ import { createBundle, formatMessage, type Locale } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { gone, refusal } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
@@ -429,14 +429,27 @@ describe('section "This gathering"', () => {
     return { changes, ...renderApp('/gatherings/5/invitations/41') }
   }
 
-  it('stays away and leaves the response usable when the line-up does not load', async () => {
-    const { queryClient } = serve()
+  it.each([
+    ['the heading of the section', 'H2 This gathering', [inLineUp]],
+    ['the title when the member is not at the gathering', 'H1 Invitation of Clara Grün', []],
+  ])('keeps its failure while only the line-up loads again and then gives the focus to %s', async (_, focused, lineUp) => {
+    serve()
     server.use(http.get('*/api/gatherings/5/line-up', () => HttpResponse.error()))
-    expect(await screen.findByRole('radio', { name: 'Yes' })).toBeTruthy()
-    await waitFor(() => expect(queryClient.getQueryState(getListLineUpAtQueryOptions(5).queryKey)?.status).toBe('error'))
-    await act(resultRendered)
+    const heading = await screen.findByRole('heading', { level: 2, name: 'This gathering' })
+    const section = within(heading.closest('section')!)
+    const retry = section.getByRole<HTMLButtonElement>('button', { name: 'Try again' })
     expect(screen.getByRole('radio', { name: 'Yes' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { level: 2, name: 'This gathering' })).toBeNull()
+    const again = heldRequest('*/api/gatherings/5/line-up')
+    server.use(again.handler)
+    const requests = recordRequests(server)
+    await userEvent.click(retry)
+    await again.asked()
+    await act(resultRendered)
+    expect(retry.isConnected && isLocked(retry)).toBe(true)
+    expect(requests).toEqual(['GET /api/gatherings/5/line-up'])
+    again.answer(HttpResponse.json(lineUp))
+    await waitFor(() => expect(focusedHeading()).toBe(focused))
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('follows "Personal link" with the sentence and the button', async () => {

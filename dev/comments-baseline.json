@@ -132,7 +132,7 @@
   "client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/AskedDeclines.tsx": 1,
   "client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/AskedLineUp.tsx": 2,
   "client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/MemberGatherings.tsx": 1,
-  "client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/ProjectLinkSection.tsx": 3,
+  "client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/ProjectLinkSection.tsx": 2,
   "client/src/routes/_organizer/projects/$projectId/members/$memberId/index.tsx": 1,
   "client/src/routes/_organizer/projects/$projectId/members/$memberId/member.integration.test.tsx": 2,
   "client/src/routes/_organizer/projects/-components/LineUpNames.tsx": 2,

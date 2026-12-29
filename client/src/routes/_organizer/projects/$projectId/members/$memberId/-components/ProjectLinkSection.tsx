@@ -1,28 +1,35 @@
 import { useId } from 'react'
-import { inviteToProject, remindLineUp, revokeLink } from '@/api/generated/api'
+import { inviteToProject, remindLineUp, revokeLink, useListProjectGatherings } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
+import { availableData } from '@/lib/source'
+import { takesResponses } from '../../../../-components/takesResponses'
 import { memberGone, namesGone, projectGone } from './goneTexts'
 
 type ProjectLinkSectionProps = {
   projectId: number
   entry: LineUpEntry
-  /** Whether a gathering of the project takes responses, which "Invite again" needs. */
-  open: boolean
   /** Reads the member again after an action, with the notice of its success or nothing after a failure. */
   onDone: (notice?: Message) => Promise<unknown>
 }
 
 /** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Resend" for a member of the line-up who would receive the reminder of the project and "Revoke link" while the link works. */
-export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLinkSectionProps) {
+export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
   const { action, failure, submit } = useSubmission({ fallbackId: 'project-link-heading' })
+  const failedToLoad = useFailedToLoad()
+  const gatheringsQuery = useListProjectGatherings(projectId)
+  const gatherings = availableData(gatheringsQuery)
+  const open = gatherings !== undefined && takesResponses(gatherings)
+  const invitable = entry.asked && entry.active
   const inviteAgainId = useId()
   const resendId = useId()
   const revokeId = useId()
@@ -71,8 +78,13 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
       </h2>
       <p className="mb-3 max-w-reading text-sm text-muted-foreground">{state}</p>
       {entry.remindable && <p className="mb-3 max-w-reading">{translate('project-link-resend-hint')}</p>}
+      {invitable && !gatherings && failedToLoad(gatheringsQuery) && (
+        <div className="mb-3">
+          <LoadFailed retry={gatheringsQuery.refetch} focusAfterwards="project-link-heading" />
+        </div>
+      )}
       <div className="flex flex-wrap gap-3 empty:hidden">
-        {entry.asked && entry.active && open && (
+        {invitable && open && (
           <ActionButton id={inviteAgainId} action={action} runningText="running-send" variant="outline" onClick={() => void inviteAgain()}>
             {translate('asked-invite-again')}
           </ActionButton>
