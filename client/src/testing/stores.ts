@@ -1,8 +1,9 @@
-import type { StoreApi, UseBoundStore } from 'zustand'
+import type { StoreApi } from 'zustand'
 import type { PersistStorage } from 'zustand/middleware'
 import { useOrder } from '@/routes/_organizer/gatherings/-components/orderStore'
+import { pastProjectYears, pastYears, withoutProjectYears } from '@/routes/_organizer/gatherings/-components/pastYearsStorage'
 
-type PersistedStore<State> = UseBoundStore<StoreApi<State>> & {
+type PersistedStore<State> = StoreApi<State> & {
   persist: {
     getOptions: () => { storage?: PersistStorage<State> }
     setOptions: (options: { storage?: PersistStorage<State> }) => void
@@ -22,4 +23,7 @@ function reload<State>(store: PersistedStore<State>) {
 
 export function reloadStores() {
   reload(useOrder)
+  reload(pastYears)
+  reload(withoutProjectYears)
+  reload(pastProjectYears)
 }
