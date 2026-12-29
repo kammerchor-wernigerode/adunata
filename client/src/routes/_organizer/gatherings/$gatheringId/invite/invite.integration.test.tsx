@@ -988,3 +988,92 @@ describe('choice of members to invite', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 })
+
+const expired = () => new HttpResponse(null, { status: 401 })
+
+function storedInSession() {
+  return JSON.stringify(sessionStorage)
+}
+
+async function signInAs(organizer: Member) {
+  await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+  handlers({})
+  server.use(getCurrentSessionMockHandler(organizer), http.post('*/api/sessions', () => new HttpResponse(null, { status: 201 })))
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  window.history.replaceState(null, '', '/sign-in#abc123')
+  act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+  await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+}
+
+async function tickTwo() {
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+  await userEvent.click(box(/Hannah Grünewald/))
+  expect(storedInSession()).toContain('ticked')
+}
+
+async function tickTwoAndSearch() {
+  const rendered = openChoice()
+  await tickTwo()
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'han')
+  expect(storedInSession()).toContain('han')
+  return rendered
+}
+
+async function signOutWith(status: number) {
+  server.use(
+    http.delete('*/api/session', () => {
+      if (status === 204) server.use(http.get('*/api/session', expired))
+      return new HttpResponse(null, { status })
+    }),
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+  const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
+  await userEvent.click(menu.getByRole('button', { name: 'Account of Miriam Çelik' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+}
+
+async function choiceAfterGoingBack({ router }: ReturnType<typeof renderApp>) {
+  act(() => router.history.go(-2))
+  await screen.findByRole('checkbox', { name: /Ada Lovelace/ })
+  return { status: statusLine().textContent, search: screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value }
+}
+
+describe('stored choice at the end of the session', () => {
+  it('shows another organizer no tick and no search after signing out', async () => {
+    const rendered = await tickTwoAndSearch()
+    await signOutWith(204)
+    await signInAs(hannah)
+    expect(await choiceAfterGoingBack(rendered)).toEqual({ status: '0 of 3 active members selected', search: '' })
+    expect(storedInSession()).not.toMatch(/ticked|han/)
+  })
+
+  it('shows no tick and no search after the session expired in the step "Choice"', async () => {
+    const rendered = await tickTwoAndSearch()
+    server.use(http.get('*/api/session', expired), http.get('*/api/members', expired))
+    await act(() => rendered.queryClient.invalidateQueries())
+    await signInAs(miriam)
+    expect(await choiceAfterGoingBack(rendered)).toEqual({ status: '0 of 3 active members selected', search: '' })
+    expect(storedInSession()).not.toMatch(/ticked|han/)
+  })
+
+  it('stores no choice any more after a reload that finds the session expired', async () => {
+    handlers({})
+    const rendered = renderInBrowser('/gatherings/5/invite')
+    await tickTwo()
+    server.use(http.get('*/api/session', expired))
+    reloadInBrowser(rendered)
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    expect(storedInSession()).not.toContain('ticked')
+  })
+
+  it('keeps the ticks after a failed sign-out', async () => {
+    openChoice()
+    await tickTwo()
+    await signOutWith(500)
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
+    expect(statusLine().textContent).toBe('2 of 3 active members selected')
+  })
+})
