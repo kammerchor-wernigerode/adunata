@@ -2613,6 +2613,15 @@ describe('notice after a resend from the overview', () => {
     expect(within(row).queryByText(/New link resent/)).toBeNull()
   })
 
+  it('still names the new link once the gathering is cancelled', async () => {
+    const { row, queryClient } = await resendFrom(weekend, 'waiting')
+    await within(row).findByText('New link resent to Sophie.')
+    server.use(getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel gathering' })).toBeNull())
+    expect(within(row).getByText('New link resent to Sophie.')).toBeTruthy()
+  })
+
   it('is German in the German catalog', () => {
     expect(deutsch('invitation-cancellation-resent', { name: 'Sophie' })).toBe('Absage erneut an Sophie gesendet.')
   })

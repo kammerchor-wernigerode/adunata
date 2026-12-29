@@ -18,12 +18,12 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
   const { action, pending, failure, submit, reset } = useSubmission()
   const resendId = useId()
   const success = useRef<HTMLDivElement>(null)
-  const [resentRow, setResentRow] = useState<OverviewRow>()
+  const [resent, setResent] = useState<{ row: OverviewRow; text: string }>()
   const mailFailed = row.mail === 'failed'
   const noticed = row.notified && (mailFailed || !row.linkActive)
   const resendable = noticed && !gathering.ended && (mailFailed || !gathering.cancelled)
-  const showsSuccess = resentRow !== undefined && !resendable
-  if (resentRow && resendable && !pending && row !== resentRow) setResentRow(undefined)
+  const showsSuccess = resent !== undefined && !resendable
+  if (resent && resendable && !pending && row !== resent.row) setResent(undefined)
 
   useEffect(() => {
     if (failure && !resendable) reset()
@@ -58,7 +58,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
                   await showQueuedMail(queryClient, gathering.id, (shown) =>
                     shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !gathering.cancelled } : shown,
                   )
-                  setResentRow(row)
+                  setResent({ row, text: gathering.cancelled ? 'invitation-cancellation-resent' : 'invitation-resent' })
                   await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
                   return true
                 }, resendId)
@@ -71,7 +71,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
       )}
       {showsSuccess && (
         <Alert ref={success} variant="success" tabIndex={-1}>
-          {translate(gathering.cancelled ? 'invitation-cancellation-resent' : 'invitation-resent', { name: row.firstName })}
+          {translate(resent.text, { name: row.firstName })}
         </Alert>
       )}
       <div role="alert" className="empty:hidden">
