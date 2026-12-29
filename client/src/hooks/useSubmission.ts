@@ -11,7 +11,7 @@ export type Outcome = true | Message
 
 type SubmissionOptions = { fallbackId?: string; sharedKey?: string; checksSession?: boolean }
 
-/** Runs one request at a time for a control and keeps the message of the last failure, so the control can lock itself and name the reason. A failure checks the session again, so an ended session leads to the sign-in page. */
+/** Runs one request at a time for a control and keeps the message of the last failure, so the control can lock itself and name the reason. Unless `checksSession` is false, a failure checks the session again, so an ended session leads to the sign-in page. */
 export function useSubmission({ fallbackId, sharedKey, checksSession = true }: SubmissionOptions = {}) {
   const queryClient = useQueryClient()
   const ownKey = useId()
