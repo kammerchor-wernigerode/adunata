@@ -13,14 +13,17 @@ import {
 import type { GatheringLineUpMember } from '@/api/generated/model'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
+import { ActionButton } from '@/components/ActionButton'
 import { PageTitle } from '@/components/PageTitle'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
+import { lockedLink } from '@/components/lockedLink'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
@@ -70,7 +73,7 @@ function GatheringLineUpPage() {
   const [shownTicked, setShownTicked] = useState<number[]>([])
   const fields = useRef<HTMLFieldSetElement>(null)
   const status = useRef<HTMLParagraphElement>(null)
-  const { pending, failure, submit, reset } = useSubmission()
+  const { action, pending, failure, submit, reset } = useSubmission()
   const saveId = useId()
   const members = lineUp ?? []
   const isTicked = (member: GatheringLineUpMember) => chosen[member.invitationId] ?? !member.takenOut
@@ -118,6 +121,7 @@ function GatheringLineUpPage() {
     if (takingOff.length === 0 && takingBack.length === 0) return navigate(overview)
     return submit(async () => {
       const result = await changeLineUpAt(id, { takeOff: takingOff.map((member) => member.invitationId), takeBack: takingBack.map((member) => member.invitationId) })
+      await shownLongEnough()
       if (result.status === 404) {
         await navigate({ to: '/gatherings' })
         return true
@@ -184,18 +188,14 @@ function GatheringLineUpPage() {
           </ul>
         )}
         <ActionBar alert={failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}>
-          <Button id={saveId} className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => void save()}>
+          <ActionButton id={saveId} action={action} runningText="running-save" onClick={() => void save()}>
             {translate('member-save')}
-          </Button>
-          {pending ? (
-            <Button variant="outline" disabled className="h-auto min-h-11 py-2 whitespace-normal">
+          </ActionButton>
+          <Button asChild variant="outline" className={`h-auto min-h-11 py-2 whitespace-normal ${lockedLink}`}>
+            <Link {...overview} disabled={pending}>
               {translate('member-cancel')}
-            </Button>
-          ) : (
-            <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
-              <Link {...overview}>{translate('member-cancel')}</Link>
-            </Button>
-          )}
+            </Link>
+          </Button>
         </ActionBar>
       </Section>
     </>

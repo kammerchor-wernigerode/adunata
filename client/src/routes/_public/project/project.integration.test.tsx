@@ -13,6 +13,7 @@ import { gone, refusal } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
 const secret = 'e'.repeat(64)
@@ -419,7 +420,7 @@ describe('card of a gathering', () => {
     const save = within(region).getByRole<HTMLButtonElement>('button', { name: 'Save response' })
     await pressWithFocusOnBody(save)
     await waitFor(() => expect(within(region).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -443,7 +444,7 @@ describe('card of a gathering', () => {
     await userEvent.click(comment)
     pending[0]!()
     await waitFor(() => expect(within(first).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     expect(document.activeElement).toBe(comment)
   })
 

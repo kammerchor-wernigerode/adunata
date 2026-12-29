@@ -26,6 +26,7 @@ import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, 
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
+import { isLocked, labelOf } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -400,9 +401,9 @@ describe('gathering in a project', () => {
     withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
     const heading = await screen.findByRole('heading', { level: 3, name: 'Taken out (2)' })
     const rows = within(heading.parentElement!).getAllByRole('listitem')
-    expect(rows.map((row) => row.textContent)).toEqual(['Ben AdlerTake back', 'Clara GrünSopranoTake back'])
+    expect(rows.map(labelOf)).toEqual(['Ben AdlerTake back', 'Clara GrünSopranoTake back'])
     const button = within(rows[1]!).getByRole('button', { name: 'Take back Clara Grün' })
-    expect(button.textContent).toBe('Take back')
+    expect(labelOf(button)).toBe('Take back')
     expect(button.getAttribute('data-variant')).toBe('outline')
     expect(within(rows[1]!).getByText('Soprano').className).toContain('text-muted-foreground')
     expect(await violations(container)).toEqual([])
@@ -494,7 +495,7 @@ describe('gathering in a project', () => {
     const takeBack = await screen.findByRole<HTMLButtonElement>('button', { name: 'Take back Ben Adler' })
     await pressWithFocusOnBody(takeBack)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(takeBack.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(takeBack)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(takeBack))
   })
 

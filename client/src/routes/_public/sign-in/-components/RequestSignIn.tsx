@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestSignIn } from '@/api/generated/api'
+import { ActionButton } from '@/components/ActionButton'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useSubmission } from '@/hooks/useSubmission'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -44,7 +45,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
   const [sent, setSent] = useState(false)
   const [returned, setReturned] = useState(false)
   const section = useRef<HTMLElement>(null)
-  const { pending, failure, submit, reset } = useSubmission()
+  const { action, pending, failure, submit, reset } = useSubmission()
 
   useEffect(() => {
     if (sent) return
@@ -61,6 +62,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
     return submit(async () => {
       const result: { status: number; data?: unknown } = await requestSignIn({ mail: address })
       if (result.status !== 202) return messageOfAnswer(result, formTexts)
+      await shownLongEnough()
       setSent(true)
       return true
     }, `${id}-send`)
@@ -102,9 +104,9 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
             />
             <FieldError id={`${id}-mail-error`} errors={problem ? [{ message: translate(problem) }] : []} />
           </Field>
-          <Button id={`${id}-send`} type="submit" size="lg" disabled={pending} className="h-auto min-h-12 w-full py-2 whitespace-normal">
+          <ActionButton id={`${id}-send`} action={action} runningText="running-send" type="submit" size="lg" className="w-full">
             {translate('sign-in-send')}
-          </Button>
+          </ActionButton>
           <div role="alert" className="empty:-mt-4">
             {failure && (
               <Alert variant="error">

@@ -2,6 +2,7 @@ import { deleteMember } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 
@@ -20,6 +21,7 @@ export function DeleteMember({ member, locked, onDeleted, onQuestionChange }: De
   async function remove() {
     const result = await deleteMember(member.id)
     if (result.status !== 204 && result.status !== 404) return messageOfAnswer(result)
+    await shownLongEnough()
     await onDeleted()
     return true
   }
@@ -35,6 +37,7 @@ export function DeleteMember({ member, locked, onDeleted, onQuestionChange }: De
         title={translate('member-delete-title', { name })}
         description={consequence}
         disabled={locked}
+        runningText="running-delete"
         onConfirm={remove}
         onOpenChange={onQuestionChange}
       />

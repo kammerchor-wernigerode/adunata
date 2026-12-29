@@ -21,6 +21,7 @@ import type { Translate } from '@/l10n/translate'
 import { refusal } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -296,7 +297,7 @@ describe('page "Line-up at this gathering"', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 

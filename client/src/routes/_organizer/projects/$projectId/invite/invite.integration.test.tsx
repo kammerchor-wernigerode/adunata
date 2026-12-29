@@ -4,7 +4,7 @@ import path from 'node:path'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getGetProjectQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -15,7 +15,6 @@ import {
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
-import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import { dayOf } from '@/lib/dayOrTime'
@@ -26,9 +25,9 @@ import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
-afterEach(forgetSends)
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
@@ -337,7 +336,7 @@ describe('selection of members for a project', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(back).toHaveBeenCalledOnce()
     expect(screen.getByText('Mia Lorenz')).toBeTruthy()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send invitation' }).disabled).toBe(true)
+    expect(isLocked(screen.getByRole('button', { name: 'Send invitation' }))).toBe(true)
     release()
     await screen.findByText('One member invited.')
     expect(headings).toEqual(['Check the invitation', 'Weihnachtsoratorium'])
@@ -351,7 +350,7 @@ describe('selection of members for a project', () => {
     const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send invitation' })
     await pressWithFocusOnBody(send)
     expect(await screen.findByText('The invitations were not sent. Try again.')).toBeTruthy()
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
   })
 

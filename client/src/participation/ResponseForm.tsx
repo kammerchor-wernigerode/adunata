@@ -2,6 +2,7 @@ import { addDays } from 'date-fns'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AnswerBody, answerBodyBedCountMax, answerBodyBedCountMin, answerBodyCommentMax, answerBodyFreeSeatsMax, answerBodyFreeSeatsMin } from '@/api/generated/api.zod'
 import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues, ZonedTime } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { DatePicker } from '@/components/DatePicker'
 import { DayLabels } from '@/components/DayLabels'
 import { PresenceBar } from '@/participation/PresenceBar'
@@ -13,7 +14,9 @@ import { Input } from '@/components/ui/input'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
+import { useSubmission } from '@/hooks/useSubmission'
 import { dayCount, formatDay, formatPeriod, formatTimes, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { clockOf } from '@/lib/dayOrTime'
@@ -166,8 +169,8 @@ export function ResponseForm({
   const [refusal, setRefusal] = useState<ServerRefusal>()
   const [failure, setFailure] = useState<Message>()
   const [saved, setSaved] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const focusAfterSave = useFocusAfterSave(busy)
+  const { action, pending, submit: run } = useSubmission()
+  const focusAfterSave = useFocusAfterSave(pending)
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -304,11 +307,13 @@ export function ResponseForm({
       return
     }
     setRefusal(undefined)
-    setBusy(true)
-    const values = answers(status)
+    await run(() => send(answers(status)), `${id}-save`)
+  }
+
+  async function send(values: ResponseValues): Promise<true> {
     const result = await orFallback<SaveResult>(() => onSave(values), { status: 'failed', failure: noAnswer })
-    if (!mounted.current) return
-    setBusy(false)
+    await shownLongEnough()
+    if (!mounted.current) return true
     const refused = result.status === 'invalid' && result.errors.length > 0
     setChecked(refused ? askedFields() : [])
     if (result.status === 'saved') {
@@ -321,6 +326,7 @@ export function ResponseForm({
       setFailure(result.status === 'failed' ? result.failure : messageOfAnswer({ status: 422 }, texts))
       focusAfterSave.focusPressed()
     }
+    return true
   }
 
   function focusFirst(found: Record<string, Message>) {
@@ -425,166 +431,165 @@ export function ResponseForm({
 
   return (
     <form noValidate onSubmit={submit} aria-label={question}>
-      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
       <FieldGroup>
-        <FieldSet className="min-w-0">
-          {inCard ? (
-            <FieldLegend id={`${id}-question`} className="sr-only">
-              {question}
-            </FieldLegend>
-          ) : (
-            <FieldLegend id={`${id}-status-legend`} className="mb-0 max-w-full">
-              <h2 id={`${id}-question`} tabIndex={-1} className="wrap-anywhere">
+        <fieldset disabled={pending} className="contents">
+          <FieldSet className="min-w-0">
+            {inCard ? (
+              <FieldLegend id={`${id}-question`} className="sr-only">
                 {question}
-              </h2>
-            </FieldLegend>
+              </FieldLegend>
+            ) : (
+              <FieldLegend id={`${id}-status-legend`} className="mb-0 max-w-full">
+                <h2 id={`${id}-question`} tabIndex={-1} className="wrap-anywhere">
+                  {question}
+                </h2>
+              </FieldLegend>
+            )}
+            {intro}
+            {declineOnly ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                aria-pressed={status === 'declined'}
+                onClick={() => answer(status === 'declined' ? '' : 'declined')}
+                className="relative w-full overflow-hidden aria-pressed:border-primary aria-pressed:bg-selected aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.75 aria-pressed:after:bg-primary forced-colors:aria-pressed:border-3 forced-colors:aria-pressed:border-[Highlight]"
+              >
+                <StatusSign status="declined" className="size-6" />
+                {translate('response-decline')}
+              </Button>
+            ) : (
+              <RadioGroup
+                variant="choice"
+                id={`${id}-status`}
+                aria-labelledby={`${id}-question`}
+                value={status}
+                onValueChange={(value) => answer(value as Status)}
+                className={cn(inCard && '@max-[19rem]/field-group:grid-cols-1')}
+              >
+                {statuses.map((option) => (
+                  <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className="size-6" />}>
+                    {translate(`response-status-${option}`)}
+                  </RadioGroupChoice>
+                ))}
+              </RadioGroup>
+            )}
+            {visibility && !inCard && <FieldDescription>{visibility}</FieldDescription>}
+          </FieldSet>
+
+          {coming && (
+            <FieldSet>
+              <FieldLegend id={`${id}-when-legend`}>{translate('response-when')}</FieldLegend>
+              <RadioGroup
+                variant="choice"
+                aria-labelledby={`${id}-when-legend`}
+                value={partial ? 'partial' : 'whole'}
+                onValueChange={choosePartial}
+                className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
+              >
+                <RadioGroupChoice value="whole" detail={wholeDetail()}>
+                  {translate('response-when-whole')}
+                </RadioGroupChoice>
+                <RadioGroupChoice value="partial" detail={translate(oneDay ? 'response-when-partial-one-day-hint' : 'response-when-partial-hint')}>
+                  {translate('response-when-partial')}
+                </RadioGroupChoice>
+              </RadioGroup>
+              {partial && (
+                <>
+                  {when('arrival')}
+                  {when('departure')}
+                  {preview()}
+                </>
+              )}
+              <p role="status" className="sr-only">
+                {movedDay && translate('response-departure-moved', { day: formatDay(movedDay, locale, { weekday: 'short', day: 'numeric', month: 'long' }) })}
+              </p>
+            </FieldSet>
           )}
-          {intro}
-          {declineOnly ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              aria-pressed={status === 'declined'}
-              onClick={() => answer(status === 'declined' ? '' : 'declined')}
-              className="relative w-full overflow-hidden aria-pressed:border-primary aria-pressed:bg-selected aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.75 aria-pressed:after:bg-primary forced-colors:aria-pressed:border-3 forced-colors:aria-pressed:border-[Highlight]"
-            >
-              <StatusSign status="declined" className="size-6" />
-              {translate('response-decline')}
-            </Button>
-          ) : (
-            <RadioGroup
-              variant="choice"
-              id={`${id}-status`}
-              aria-labelledby={`${id}-question`}
-              value={status}
-              onValueChange={(value) => answer(value as Status)}
-              className={cn(inCard && '@max-[19rem]/field-group:grid-cols-1')}
-            >
-              {statuses.map((option) => (
-                <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className="size-6" />}>
-                  {translate(`response-status-${option}`)}
-                </RadioGroupChoice>
-              ))}
-            </RadioGroup>
+
+          {coming && (
+            <FieldSet data-invalid={errors.beds ? true : undefined}>
+              <FieldLegend id={`${id}-beds-legend`}>{translate('response-beds')}</FieldLegend>
+              <RadioGroup
+                variant="choice"
+                id={`${id}-beds`}
+                aria-labelledby={`${id}-beds-legend`}
+                value={beds}
+                onValueChange={(value) => setBeds(value as Beds)}
+                className="grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]"
+                aria-required="true"
+                {...described('beds')}
+              >
+                {bedChoices.map((option) => (
+                  <RadioGroupChoice key={option} id={`${id}-beds-${option}`} value={option}>
+                    {translate(`response-beds-${option}`)}
+                  </RadioGroupChoice>
+                ))}
+              </RadioGroup>
+              {error('beds')}
+              {(beds === 'need' || beds === 'offer') && (
+                <Field orientation="horizontal" data-invalid={errors.bedCount ? true : undefined}>
+                  <FieldLabel htmlFor={`${id}-bedCount`}>{translate('response-bed-count')}</FieldLabel>
+                  <Input
+                    id={`${id}-bedCount`}
+                    type="number"
+                    inputMode="numeric"
+                    min={answerBodyBedCountMin}
+                    max={answerBodyBedCountMax}
+                    aria-required="true"
+                    className="w-20"
+                    value={bedCount}
+                    onChange={(event) => setBedCount(event.target.value)}
+                    {...described('bedCount')}
+                  />
+                </Field>
+              )}
+              {error('bedCount')}
+            </FieldSet>
           )}
-          {visibility && !inCard && <FieldDescription>{visibility}</FieldDescription>}
-        </FieldSet>
 
-        {coming && (
-          <FieldSet>
-            <FieldLegend id={`${id}-when-legend`}>{translate('response-when')}</FieldLegend>
-            <RadioGroup
-              variant="choice"
-              aria-labelledby={`${id}-when-legend`}
-              value={partial ? 'partial' : 'whole'}
-              onValueChange={choosePartial}
-              className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
-            >
-              <RadioGroupChoice value="whole" detail={wholeDetail()}>
-                {translate('response-when-whole')}
-              </RadioGroupChoice>
-              <RadioGroupChoice value="partial" detail={translate(oneDay ? 'response-when-partial-one-day-hint' : 'response-when-partial-hint')}>
-                {translate('response-when-partial')}
-              </RadioGroupChoice>
-            </RadioGroup>
-            {partial && (
-              <>
-                {when('arrival')}
-                {when('departure')}
-                {preview()}
-              </>
-            )}
-            <p role="status" className="sr-only">
-              {movedDay && translate('response-departure-moved', { day: formatDay(movedDay, locale, { weekday: 'short', day: 'numeric', month: 'long' }) })}
-            </p>
-          </FieldSet>
-        )}
+          {coming && (
+            <FieldSet data-invalid={errors.car ? true : undefined}>
+              <FieldLegend id={`${id}-car-legend`}>{translate('response-car')}</FieldLegend>
+              <RadioGroup
+                variant="choice"
+                id={`${id}-car`}
+                aria-labelledby={`${id}-car-legend`}
+                value={car}
+                onValueChange={(value) => setCar(value as Car)}
+                className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
+                aria-required="true"
+                {...described('car')}
+              >
+                {carChoices.map((option) => (
+                  <RadioGroupChoice key={option} id={`${id}-car-${option}`} value={option}>
+                    {translate(`response-car-${option}`)}
+                  </RadioGroupChoice>
+                ))}
+              </RadioGroup>
+              {error('car')}
+              {car === 'yes' && (
+                <Field orientation="horizontal" data-invalid={errors.freeSeats ? true : undefined}>
+                  <FieldLabel htmlFor={`${id}-freeSeats`}>{translate('response-free-seats')}</FieldLabel>
+                  <Input
+                    id={`${id}-freeSeats`}
+                    type="number"
+                    inputMode="numeric"
+                    min={answerBodyFreeSeatsMin}
+                    max={answerBodyFreeSeatsMax}
+                    aria-required="true"
+                    className="w-20"
+                    value={freeSeats}
+                    onChange={(event) => setFreeSeats(event.target.value)}
+                    {...described('freeSeats')}
+                  />
+                </Field>
+              )}
+              {error('freeSeats')}
+            </FieldSet>
+          )}
 
-        {coming && (
-          <FieldSet data-invalid={errors.beds ? true : undefined}>
-            <FieldLegend id={`${id}-beds-legend`}>{translate('response-beds')}</FieldLegend>
-            <RadioGroup
-              variant="choice"
-              id={`${id}-beds`}
-              aria-labelledby={`${id}-beds-legend`}
-              value={beds}
-              onValueChange={(value) => setBeds(value as Beds)}
-              className="grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]"
-              aria-required="true"
-              {...described('beds')}
-            >
-              {bedChoices.map((option) => (
-                <RadioGroupChoice key={option} id={`${id}-beds-${option}`} value={option}>
-                  {translate(`response-beds-${option}`)}
-                </RadioGroupChoice>
-              ))}
-            </RadioGroup>
-            {error('beds')}
-            {(beds === 'need' || beds === 'offer') && (
-              <Field orientation="horizontal" data-invalid={errors.bedCount ? true : undefined}>
-                <FieldLabel htmlFor={`${id}-bedCount`}>{translate('response-bed-count')}</FieldLabel>
-                <Input
-                  id={`${id}-bedCount`}
-                  type="number"
-                  inputMode="numeric"
-                  min={answerBodyBedCountMin}
-                  max={answerBodyBedCountMax}
-                  aria-required="true"
-                  className="w-20"
-                  value={bedCount}
-                  onChange={(event) => setBedCount(event.target.value)}
-                  {...described('bedCount')}
-                />
-              </Field>
-            )}
-            {error('bedCount')}
-          </FieldSet>
-        )}
-
-        {coming && (
-          <FieldSet data-invalid={errors.car ? true : undefined}>
-            <FieldLegend id={`${id}-car-legend`}>{translate('response-car')}</FieldLegend>
-            <RadioGroup
-              variant="choice"
-              id={`${id}-car`}
-              aria-labelledby={`${id}-car-legend`}
-              value={car}
-              onValueChange={(value) => setCar(value as Car)}
-              className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
-              aria-required="true"
-              {...described('car')}
-            >
-              {carChoices.map((option) => (
-                <RadioGroupChoice key={option} id={`${id}-car-${option}`} value={option}>
-                  {translate(`response-car-${option}`)}
-                </RadioGroupChoice>
-              ))}
-            </RadioGroup>
-            {error('car')}
-            {car === 'yes' && (
-              <Field orientation="horizontal" data-invalid={errors.freeSeats ? true : undefined}>
-                <FieldLabel htmlFor={`${id}-freeSeats`}>{translate('response-free-seats')}</FieldLabel>
-                <Input
-                  id={`${id}-freeSeats`}
-                  type="number"
-                  inputMode="numeric"
-                  min={answerBodyFreeSeatsMin}
-                  max={answerBodyFreeSeatsMax}
-                  aria-required="true"
-                  className="w-20"
-                  value={freeSeats}
-                  onChange={(event) => setFreeSeats(event.target.value)}
-                  {...described('freeSeats')}
-                />
-              </Field>
-            )}
-            {error('freeSeats')}
-          </FieldSet>
-        )}
-
-        {status !== '' && (
-          <>
+          {status !== '' && (
             <Field data-invalid={errors.comment ? true : undefined}>
               <FieldLabel htmlFor={`${id}-comment`}>{translate('response-comment')}</FieldLabel>
               <Textarea
@@ -597,20 +602,20 @@ export function ResponseForm({
               />
               {error('comment')}
             </Field>
-
-            <div className="flex flex-col gap-2">
-              <div role="status">{saved && saveNotice && <Alert variant="success">{saveNotice}</Alert>}</div>
-              {visibility && inCard && <p className="text-sm text-muted-foreground">{visibility}</p>}
-              {changeable && <p className="text-sm text-muted-foreground">{changeable}</p>}
-              <Button id={`${id}-save`} type="submit" size="lg" className="w-full" disabled={busy}>
-                {translate(declineOnly ? 'response-save-decline' : 'response-save')}
-              </Button>
-            </div>
-          </>
+          )}
+        </fieldset>
+        {status !== '' && (
+          <div className="flex flex-col gap-2">
+            <div role="status">{saved && saveNotice && <Alert variant="success">{saveNotice}</Alert>}</div>
+            {visibility && inCard && <p className="text-sm text-muted-foreground">{visibility}</p>}
+            {changeable && <p className="text-sm text-muted-foreground">{changeable}</p>}
+            <ActionButton id={`${id}-save`} action={action} runningText="running-save" type="submit" size="lg" className="w-full">
+              {translate(declineOnly ? 'response-save-decline' : 'response-save')}
+            </ActionButton>
+          </div>
         )}
         <div role="alert">{errors.form && <Alert variant="error">{translate(errors.form.id, errors.form.args)}</Alert>}</div>
       </FieldGroup>
-      </fieldset>
     </form>
   )
 }

@@ -9,6 +9,7 @@ import { notAcceptedInForm, withoutReason } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { openSelect } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -198,7 +199,7 @@ describe('sign-in page', () => {
     const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send sign-in link' })
     await pressWithFocusOnBody(send)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
@@ -215,7 +216,7 @@ describe('sign-in page', () => {
     await userEvent.click(mail)
     answers[0]!(new HttpResponse(null, { status: 500 }))
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     expect(document.activeElement).toBe(mail)
   })
 
@@ -272,7 +273,7 @@ describe('sign-in page', () => {
     const confirm = await screen.findByRole<HTMLButtonElement>('button', { name: 'Sign in' })
     await pressWithFocusOnBody(confirm)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(confirm.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(confirm)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(confirm))
   })
 

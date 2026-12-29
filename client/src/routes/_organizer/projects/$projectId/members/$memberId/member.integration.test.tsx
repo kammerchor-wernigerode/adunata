@@ -21,6 +21,7 @@ import type { Translate } from '@/l10n/translate'
 import { failure, gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, labelOf } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -231,7 +232,7 @@ describe('page of one member in a project', () => {
         description: 'Clara Grün then stands at no upcoming gathering of the project. One acceptance lapses.',
       }),
     ).toBe(question)
-    expect(within(question).getAllByRole('button').map((button) => button.textContent)).toEqual(['Back', 'Remove from the line-up'])
+    expect(within(question).getAllByRole('button').map(labelOf)).toEqual(['Back', 'Remove from the line-up'])
     await closeQuestion()
     expect(changes).toEqual([])
     const trigger = screen.getByRole('button', { name: 'Remove from the line-up' })
@@ -590,7 +591,7 @@ describe('page of an asked member in a project', () => {
     await pressWithFocusOnBody(add)
     const error = await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(error.closest('[role="alert"]')!.classList.contains('max-w-reading')).toBe(true)
-    await waitFor(() => expect(add.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(add)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(add))
   })
 
@@ -631,21 +632,20 @@ describe('page of an asked member in a project', () => {
     await screen.findByRole('button', { name: 'Add to the line-up' })
     let reads = 0
     let release!: () => void
-    const errorSeen = new Promise<void>((resolve) => {
+    const locksSeen = new Promise<void>((resolve) => {
       release = resolve
     })
     server.use(
       http.get('*/api/projects/7/line-up/4', async () => {
         reads += 1
         if (reads === 1) return firstRead()
-        await errorSeen
+        await locksSeen
         return HttpResponse.json({ ...mia, asked: false, declines: [], gatherings: [gathering(6, 'Probe', { status: 'declined' })] })
       }),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Add to the line-up' }))
-    const error = await screen.findByText('Adunata did not answer. Try again in a moment.')
-    expect(error.closest('[role="alert"]')).toBeTruthy()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add to the line-up' }).disabled).toBe(true)
+    await waitFor(() => expect(reads).toBe(2))
+    expect(isLocked(screen.getByRole('button', { name: 'Add to the line-up' }))).toBe(true)
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(true)
     release()
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up'))
@@ -660,7 +660,7 @@ describe('page of an asked member in a project', () => {
     await screen.findByRole('button', { name: 'Add to the line-up' })
     vi.spyOn(queryClient, 'invalidateQueries').mockRejectedValueOnce(new Error('read failed'))
     await userEvent.click(screen.getByRole('button', { name: 'Add to the line-up' }))
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add to the line-up' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Add to the line-up' }))).toBe(false))
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(false)
   })
 
@@ -756,7 +756,7 @@ describe('action "Resend" of a member of the line-up', () => {
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
     const sentence = within(linkSection()).getByText('Resend sends the reminder of the project.')
     const buttons = within(linkSection()).getAllByRole('button')
-    expect(buttons.map((button) => button.textContent)).toEqual(['Resend', 'Revoke link'])
+    expect(buttons.map(labelOf)).toEqual(['Resend', 'Revoke link'])
     expect(buttons[0]!.getAttribute('data-variant')).toBe('outline')
     expect(sentence.compareDocumentPosition(buttons[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await violations(container)).toEqual([])
@@ -811,7 +811,7 @@ describe('action "Resend" of a member of the line-up', () => {
     renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
     expect(linkSection().textContent).toContain('not notified yet')
-    expect(within(linkSection()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Resend'])
+    expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Resend'])
   })
 
   it.each([

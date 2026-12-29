@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { remind } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
@@ -28,13 +30,14 @@ export function RemindPending({
   onReminded: (notice: Message) => Promise<void>
 }) {
   const translate = useTranslate()
-  const { open, setOpen, onOpenChange, pending, failure, submit } = useDialogSubmission()
+  const { open, setOpen, onOpenChange, triggerId, triggerAction, action, pending, failure, submit } = useDialogSubmission()
   const sendId = useId()
 
   function send() {
     return submit(async () => {
       const result = await remind(gathering.id)
       if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-gathering-gone' })
+      await shownLongEnough()
       setOpen(false)
       await onReminded({ id: 'reminders-sent', args: { count: result.data.count } })
       return true
@@ -47,16 +50,9 @@ export function RemindPending({
       onOpenChange={onOpenChange}
     >
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          aria-disabled={pending}
-          onClick={(event) => {
-            if (pending) event.preventDefault()
-          }}
-          className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:border-input aria-disabled:bg-card aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
-        >
+        <ActionButton id={triggerId} action={triggerAction} runningText="running-send" variant="outline">
           {translate('overview-remind', { count })}
-        </Button>
+        </ActionButton>
       </DialogTrigger>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
@@ -72,9 +68,9 @@ export function RemindPending({
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          <Button id={sendId} disabled={pending} onClick={() => void send()}>
+          <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void send()}>
             {translate('overview-remind-send')}
-          </Button>
+          </ActionButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

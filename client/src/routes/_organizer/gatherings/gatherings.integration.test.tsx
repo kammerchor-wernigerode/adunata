@@ -31,6 +31,7 @@ import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -395,7 +396,7 @@ describe('gathering form', () => {
     await pickDay('Last day', '21')
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
     await waitFor(() => expect(savedLine().textContent.replace(/\s/g, ' ')).toBe('Rehearsal weekend, Fri, March 19 – Sun, March 21, 2027 saved.'))
-    expect(screen.getAllByRole('status')).toHaveLength(2)
+    expect(screen.getAllByRole('status').filter((region) => region.textContent.endsWith('saved.'))).toHaveLength(1)
   })
 
   it('removes the line when the next save is refused', async () => {
@@ -451,10 +452,10 @@ describe('gathering form', () => {
     const save = screen.getByRole('button', { name: 'Save' })
     const next = screen.getByRole('button', { name: 'Save & add another' })
     await userEvent.click(next)
-    await waitFor(() => expect(next.hasAttribute('disabled')).toBe(true))
+    await waitFor(() => expect(isLocked(next)).toBe(true))
     expect(save.hasAttribute('disabled')).toBe(true)
     for (const answer of pending) answer()
-    await waitFor(() => expect(next.hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(isLocked(next)).toBe(false))
     expect(save.hasAttribute('disabled')).toBe(false)
   })
 
@@ -471,10 +472,10 @@ describe('gathering form', () => {
     await fillNew()
     const save = screen.getByRole('button', { name: 'Save' })
     await userEvent.click(save)
-    await waitFor(() => expect(save.matches(':disabled')).toBe(true))
-    for (const control of save.closest('form')!.querySelectorAll('input, textarea, button')) expect(control.matches(':disabled')).toBe(true)
+    await waitFor(() => expect(isLocked(save)).toBe(true))
+    for (const control of save.closest('form')!.querySelectorAll(`input, textarea, button:not([id="${save.id}"])`)) expect(control.matches(':disabled')).toBe(true)
     for (const answer of pending) answer()
-    await waitFor(() => expect(save.matches(':disabled')).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
   })
 
   it('shows a failed save as an error alert in a region that was there before', async () => {
@@ -498,7 +499,7 @@ describe('gathering form', () => {
     const pressed = screen.getByRole<HTMLButtonElement>('button', { name })
     await pressWithFocusOnBody(pressed)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(pressed.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(pressed)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(pressed))
   })
 
@@ -510,9 +511,9 @@ describe('gathering form', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await userEvent.click(save)
     const first = (await screen.findByText('Adunata did not answer. Try again in a moment.')).closest('[data-slot="alert"]')
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await userEvent.click(save)
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     const second = screen.getByText('Adunata did not answer. Try again in a moment.').closest('[data-slot="alert"]')
     expect(second).not.toBeNull()
     expect(second).not.toBe(first)

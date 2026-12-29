@@ -3,7 +3,7 @@ import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router'
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -18,10 +18,9 @@ import type { Gathering, Member } from '@/api/generated/model'
 import { recordSent } from './sentInvitations'
 import { renderApp } from '@/testing/app'
 import { recordRequests, setupApiServer } from '@/testing/server'
-import { forgetSends } from './useInvitationSend'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
-afterEach(forgetSends)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'a@example.org', language: 'en', active: true, sectionId: null }
 const ben: Member = { ...ada, id: 2, firstName: 'Ben', lastName: 'Adler' }
@@ -245,7 +244,7 @@ describe('send of an invitation that still runs', () => {
     const { router, sent, release } = await sendAndJumpAway(first, second)
     act(() => router.history.go(-2))
     await checkOf(first)
-    expect(sendButton().disabled).toBe(true)
+    expect(isLocked(sendButton())).toBe(true)
     await userEvent.click(sendButton())
     release()
     await screen.findByText('One member invited.')
@@ -270,7 +269,7 @@ describe('send of an invitation that still runs', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await checkOf(first)
     release()
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send 2 invitations' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Send 2 invitations' }))).toBe(false))
     expect(screen.queryByText(failure)).toBeTruthy()
   })
 
@@ -280,7 +279,7 @@ describe('send of an invitation that still runs', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await checkOf(first)
     release()
-    await waitFor(() => expect(sendButton().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(sendButton())).toBe(false))
     expect(screen.queryByText(failure)).toBeTruthy()
   })
 
@@ -295,7 +294,7 @@ describe('send of an invitation that still runs', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await checkOf(first)
     release()
-    await waitFor(() => expect(sendButton().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(sendButton())).toBe(false))
     expect(screen.queryByText(failure)).toBeNull()
   })
 
@@ -304,7 +303,7 @@ describe('send of an invitation that still runs', () => {
     act(() => router.history.go(-2))
     await checkOf(first)
     release()
-    await waitFor(() => expect(sendButton().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(sendButton())).toBe(false))
     expect(screen.queryByText(failure)).toBeTruthy()
   })
 

@@ -17,6 +17,7 @@ import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } fr
 import { emulateCoarsePointer } from '@/testing/fields'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
 const secret = 'f'.repeat(64)
@@ -538,7 +539,7 @@ describe('response page', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save response' })
     await pressWithFocusOnBody(save)
     expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -550,7 +551,7 @@ describe('response page', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save decline' })
     await pressWithFocusOnBody(save)
     expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 

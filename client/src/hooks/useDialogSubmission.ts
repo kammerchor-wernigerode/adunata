@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useSubmission } from '@/hooks/useSubmission'
 
 export function useDialogSubmission() {
   const [open, setOpen] = useState(false)
-  const { pending, failure, submit, reset } = useSubmission()
+  const triggerId = useId()
+  const { action, pending, failure, submit, reset } = useSubmission()
 
   function onOpenChange(next: boolean) {
     if (!next && pending) return
@@ -11,5 +12,7 @@ export function useDialogSubmission() {
     reset()
   }
 
-  return { open, setOpen, onOpenChange, pending, failure, submit }
+  const triggerAction = open || !action ? undefined : { ...action, pressedId: triggerId }
+
+  return { open, setOpen, onOpenChange, triggerId, triggerAction, action, pending, failure, submit }
 }

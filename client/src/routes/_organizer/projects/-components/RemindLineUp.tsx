@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react'
 import { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -14,6 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { joinPlaces } from '@/l10n/places'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
@@ -34,7 +36,7 @@ export function RemindLineUp({
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
   const sent = useRef(false)
-  const { open, setOpen, onOpenChange, pending, failure, submit } = useDialogSubmission()
+  const { open, setOpen, onOpenChange, triggerId, triggerAction, action, pending, failure, submit } = useDialogSubmission()
   const sendId = useId()
   const names = joinPlaces(
     recipients.map((member) => `${member.firstName} ${member.lastName}`),
@@ -45,6 +47,7 @@ export function RemindLineUp({
     return submit(async () => {
       const result = await remindLineUp(projectId, {})
       if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-project-gone' })
+      await shownLongEnough()
       sent.current = true
       setOpen(false)
       await onReminded({ id: 'reminders-sent', args: { count: result.data.count } })
@@ -61,16 +64,9 @@ export function RemindLineUp({
       }}
     >
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          aria-disabled={pending}
-          onClick={(event) => {
-            if (pending) event.preventDefault()
-          }}
-          className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
-        >
+        <ActionButton id={triggerId} action={triggerAction} runningText="running-send" variant="outline">
           {translate('line-up-remind', { count: recipients.length })}
-        </Button>
+        </ActionButton>
       </DialogTrigger>
       <DialogContent
         showCloseButton={false}
@@ -110,9 +106,9 @@ export function RemindLineUp({
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          <Button id={sendId} disabled={pending} onClick={() => void send()}>
+          <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void send()}>
             {translate('overview-remind-send')}
-          </Button>
+          </ActionButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

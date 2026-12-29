@@ -1,15 +1,18 @@
 import { useEffect, useRef } from 'react'
 
-export function useFocusAfterSave(busy: boolean, fallbackId?: string) {
+export function useFocusAfterSave(busy: boolean, fallbackId?: string, pressedId?: string) {
   const pressed = useRef<string>(undefined)
   const target = useRef<string>(undefined)
   const formIsFree = useRef(true)
   const wasBusy = useRef(busy)
 
   useEffect(() => {
-    if (busy && !wasBusy.current) leaveMainArea()
+    if (busy && !wasBusy.current) {
+      leaveMainArea()
+      keepFocusOn(byId(pressedId))
+    }
     wasBusy.current = busy
-  }, [busy])
+  }, [busy, pressedId])
 
   useEffect(() => {
     if (busy || target.current === undefined) return
@@ -45,6 +48,10 @@ function byId(id: string | undefined) {
 export function focusRestsOn(element: HTMLElement) {
   const active = document.activeElement
   return !active || (!isMainArea(active) && active.contains(element))
+}
+
+function keepFocusOn(pressed: HTMLElement | null) {
+  if (pressed && (focusRestsOn(pressed) || document.activeElement?.matches(':disabled'))) pressed.focus()
 }
 
 function leaveMainArea() {

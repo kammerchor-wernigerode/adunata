@@ -1,23 +1,31 @@
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
+import { ActionStatus } from '@/components/ActionStatus'
 import { Button } from '@/components/ui/button'
 import { defaultFilter } from 'cmdk'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { ListedProject } from '@/api/generated/model'
+import { Spinner } from '@/components/ui/spinner'
+import type { ActionState } from '@/hooks/actionStore'
+import { useActionSign } from '@/hooks/useActionSign'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { hasTimes } from '@/lib/dayOrTime'
+import { cn } from '@/lib/utils'
 import { type GatheringOption, shortSpan } from './choice'
 
 type PreselectionProps = {
   projects: ListedProject[]
   options: GatheringOption[]
   activeCount: number
+  action: ActionState | undefined
   onProject: (id: number) => void
   onGathering: (id: number) => void
   onAll: () => void
 }
+
+export const preselectionId = 'invite-preselection'
 
 const optionClassName =
   'min-h-11 whitespace-normal wrap-anywhere forced-colors:outline-none forced-colors:data-[selected=true]:outline-2 forced-colors:data-[selected=true]:outline-solid forced-colors:data-[selected=true]:outline-[Highlight]'
@@ -27,10 +35,11 @@ function filterByText(value: string, search: string, keywords?: string[]) {
 }
 
 /** The combobox "Apply a preselection", which applies the line-up of a project, the invitees of a gathering or all active members at once and closes. */
-export function Preselection({ projects, options, activeCount, onProject, onGathering, onAll }: PreselectionProps) {
+export function Preselection({ projects, options, activeCount, action, onProject, onGathering, onAll }: PreselectionProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const { timeZone, pending } = useInstanceTimeZone(options.some(({ gathering }) => hasTimes(gathering)))
+  const sign = useActionSign(preselectionId, action)
   const [open, setOpen] = useState(false)
   const [term, setTerm] = useState('')
 
@@ -45,17 +54,20 @@ export function Preselection({ projects, options, activeCount, onProject, onGath
       <span id="invite-preselection-label" className="font-semibold">
         {translate('invite-preselection')}
       </span>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(next) => setOpen(next && !sign.pressed)}>
         <PopoverTrigger asChild>
           <Button
+            id={preselectionId}
             variant="outline"
-            aria-labelledby="invite-preselection-label invite-preselection-value"
+            aria-disabled={sign.pressed || undefined}
+            aria-labelledby={sign.saysText ? undefined : 'invite-preselection-label invite-preselection-value'}
             className="h-auto min-h-11 w-full justify-between py-2 text-left whitespace-normal"
           >
-            <span id="invite-preselection-value">{translate('invite-preselection-choose')}</span>
-            <ChevronDown aria-hidden="true" />
+            <span id="invite-preselection-value">{translate(sign.saysText ? 'running-load' : 'invite-preselection-choose')}</span>
+            {sign.spins ? <Spinner /> : <ChevronDown aria-hidden="true" className={cn(sign.saysText && 'opacity-0')} />}
           </Button>
         </PopoverTrigger>
+        <ActionStatus sign={sign} runningText="running-load" />
         <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-0 p-0">
           <Command label={translate('invite-preselection-search')} filter={filterByText}>
             <CommandInput

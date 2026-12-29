@@ -5,6 +5,7 @@ import { changeLineUpAt, useListLineUpAt } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -27,6 +28,7 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
     const result = await changeLineUpAt(gathering.id, { takeOff: [invitationId] })
     if (result.status !== 200) return messageOfAnswer(result, { gone: 'error-gathering-gone' })
     await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
+    await shownLongEnough()
     await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(gathering.id) }, state: result.data.takenOff > 0 ? { takenOff: name } : {} })
     return true
   }
@@ -40,6 +42,7 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
         accessibleLabel={translate('taken-out-take-off-name', { name })}
         title={translate('taken-out-take-off-title', { name })}
         description={consequence}
+        runningText="running-save"
         onConfirm={takeOff}
         onOpenChange={setAsking}
       />

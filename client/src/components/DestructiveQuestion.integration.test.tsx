@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TestLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
+import { isLocked } from '@/testing/signs'
 import { DestructiveQuestion } from './DestructiveQuestion'
 
 type Answer = Awaited<ReturnType<Parameters<typeof DestructiveQuestion>[0]['onConfirm']>>
@@ -18,7 +19,7 @@ function renderQuestion(texts: { title: string; description?: string } = { title
   const element = (props: typeof texts) => (
     <QueryClientProvider client={queryClient}>
       <TestLocalization>
-        <DestructiveQuestion label="Delete section" {...props} onConfirm={onConfirm} />
+        <DestructiveQuestion label="Delete section" runningText="running-delete" {...props} onConfirm={onConfirm} />
       </TestLocalization>
     </QueryClientProvider>
   )
@@ -105,7 +106,7 @@ describe('question before a destructive action', () => {
     const { answer } = renderQuestion()
     await open()
     await userEvent.click(confirming())
-    expect([back().disabled, confirming().disabled]).toEqual([true, true])
+    expect([back().disabled, isLocked(confirming())]).toEqual([true, true])
     for (const shift of [false, true]) {
       await userEvent.tab({ shift })
       expect(question().contains(document.activeElement)).toBe(true)

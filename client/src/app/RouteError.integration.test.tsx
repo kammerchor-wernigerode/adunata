@@ -7,6 +7,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/ge
 import type { Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -46,7 +47,7 @@ describe('page that does not load', () => {
     renderApp('/members')
     const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
     await pressWithFocusOnBody(retry)
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Try again' }))).toBe(false))
     expect(screen.getByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })))
   })
@@ -69,7 +70,7 @@ describe('page that does not load', () => {
     const link = within(screen.getByRole('navigation', { name: 'Main navigation' })).getAllByRole('link')[0]!
     act(() => link.focus())
     answers[0]!(HttpResponse.error())
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Try again' }))).toBe(false))
     expect(document.activeElement).toBe(link)
   })
 

@@ -1,10 +1,13 @@
-import { type ReactNode, useId } from 'react'
+import type { ReactNode } from 'react'
 import type { Member, Section as SectionModel } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import type { ActionState } from '@/hooks/actionStore'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { namesPerSection } from './choice'
+import { sendId } from './useInvitationSend'
 
 type CheckStepProps = {
   count: string
@@ -12,15 +15,15 @@ type CheckStepProps = {
   chosen: Member[]
   everyone?: boolean
   sections: SectionModel[]
-  pending: boolean
+  action: ActionState | undefined
+  leaving: boolean
   failure?: Message
-  onSend: (pressedId: string) => void
+  onSend: () => void
   onBack: () => void
 }
 
-export function CheckStep({ count, details, chosen, everyone = false, sections, pending, failure, onSend, onBack }: CheckStepProps) {
+export function CheckStep({ count, details, chosen, everyone = false, sections, action, leaving, failure, onSend, onBack }: CheckStepProps) {
   const translate = useTranslate()
-  const sendId = useId()
   return (
     <Section className="flex flex-col gap-4">
       <p>{count}</p>
@@ -38,10 +41,10 @@ export function CheckStep({ count, details, chosen, everyone = false, sections, 
         {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
       <div className="flex flex-wrap gap-3">
-        <Button id={sendId} className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => onSend(sendId)}>
+        <ActionButton id={sendId} action={action} runningText="running-send" disabled={leaving} onClick={onSend}>
           {translate('invite-send', { count: chosen.length })}
-        </Button>
-        <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={onBack}>
+        </ActionButton>
+        <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" disabled={leaving || action?.running} onClick={onBack}>
           {translate('invite-back')}
         </Button>
       </div>

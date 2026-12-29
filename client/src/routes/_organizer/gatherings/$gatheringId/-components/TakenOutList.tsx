@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { changeLineUpAt, useListLineUpAt, useListSections } from '@/api/generated/api'
+import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -17,7 +17,7 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState<Message>()
   const [refocus, setRefocus] = useState(0)
-  const { pending, failure, submit } = useSubmission()
+  const { action, failure, submit } = useSubmission()
   const listId = useId()
   const takenOut = lineUp?.filter((member) => member.takenOut) ?? []
   const sectionNames = new Map(sections?.map((section) => [section.id, section.name]))
@@ -60,16 +60,16 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
                     <span className="min-w-0 font-medium wrap-anywhere">{name}</span>
                     {section && <span className="min-w-0 text-sm wrap-anywhere text-muted-foreground">{section}</span>}
                   </span>
-                  <Button
+                  <ActionButton
                     id={takeBackId(member.invitationId)}
                     variant="outline"
-                    disabled={pending}
+                    action={action}
+                    runningText="running-save"
                     aria-label={translate('taken-out-take-back-name', { name })}
-                    className="h-auto min-h-11 max-w-full py-2 whitespace-normal"
                     onClick={() => void takeBack(member.invitationId, name)}
                   >
                     {translate('taken-out-take-back')}
-                  </Button>
+                  </ActionButton>
                 </li>
               )
             })}

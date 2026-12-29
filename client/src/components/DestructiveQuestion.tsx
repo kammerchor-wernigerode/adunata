@@ -2,14 +2,14 @@ import { useState, type ComponentProps } from 'react'
 import { QuestionDialog } from '@/components/QuestionDialog'
 import { Button } from '@/components/ui/button'
 
-type DestructiveQuestionProps = Pick<ComponentProps<typeof QuestionDialog>, 'title' | 'description' | 'onConfirm' | 'onCloseAutoFocus'> & {
+type DestructiveQuestionProps = Pick<ComponentProps<typeof QuestionDialog>, 'title' | 'description' | 'runningText' | 'onConfirm' | 'onCloseAutoFocus'> & {
   label: string
   accessibleLabel?: string
   disabled?: boolean
   onOpenChange?: (open: boolean) => void
 }
 
-export function DestructiveQuestion({ label, accessibleLabel, title, description, disabled, onConfirm, onOpenChange, onCloseAutoFocus }: DestructiveQuestionProps) {
+export function DestructiveQuestion({ label, accessibleLabel, title, description, runningText, disabled, onConfirm, onOpenChange, onCloseAutoFocus }: DestructiveQuestionProps) {
   const [open, setOpen] = useState(false)
   const [asked, setAsked] = useState({ title, description })
 
@@ -31,6 +31,7 @@ export function DestructiveQuestion({ label, accessibleLabel, title, description
       title={asked.title}
       description={asked.description}
       confirmLabel={label}
+      runningText={runningText}
       onConfirm={onConfirm}
       onCloseAutoFocus={onCloseAutoFocus}
     />

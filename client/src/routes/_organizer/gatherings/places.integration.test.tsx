@@ -72,7 +72,7 @@ function entries() {
 }
 
 function announcement() {
-  return screen.getAllByRole('status').at(-1)!.textContent
+  return screen.getAllByRole('status').findLast((region) => region.previousElementSibling?.tagName !== 'BUTTON')!.textContent
 }
 
 async function pickDay(label: string, dayOfMonth: string) {

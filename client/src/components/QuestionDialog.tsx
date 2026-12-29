@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ComponentProps, type ReactElement } from 'react'
+import { useEffect, useId, type ComponentProps, type ReactElement } from 'react'
+import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -10,7 +11,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { mayRetry } from '@/lib/refusal'
@@ -22,26 +22,22 @@ type QuestionDialogProps = {
   title: string
   description?: string
   confirmLabel: string
+  runningText: string
   onConfirm: () => Promise<Outcome>
   onCloseAutoFocus?: ComponentProps<typeof AlertDialogContent>['onCloseAutoFocus']
 }
 
 const wrappingLabel = 'h-auto min-h-11 max-w-full py-2 whitespace-normal'
 
-export function QuestionDialog({ open, onOpenChange, trigger, title, description, confirmLabel, onConfirm, onCloseAutoFocus }: QuestionDialogProps) {
+export function QuestionDialog({ open, onOpenChange, trigger, title, description, confirmLabel, runningText, onConfirm, onCloseAutoFocus }: QuestionDialogProps) {
   const translate = useTranslate()
-  const { pending, failure, submit, reset } = useSubmission()
+  const { action, pending, failure, submit, reset } = useSubmission()
   const backId = useId()
   const confirmId = useId()
-  const content = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (failure && !mayRetry(failure)) document.getElementById(backId)?.focus()
   }, [failure, backId])
-
-  useEffect(() => {
-    if (pending) content.current?.focus()
-  }, [pending])
 
   function openOrClose(next: boolean) {
     if (pending) return
@@ -56,7 +52,7 @@ export function QuestionDialog({ open, onOpenChange, trigger, title, description
   return (
     <AlertDialog open={open} onOpenChange={openOrClose}>
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
-      <AlertDialogContent ref={content} onCloseAutoFocus={onCloseAutoFocus}>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
@@ -68,9 +64,9 @@ export function QuestionDialog({ open, onOpenChange, trigger, title, description
           <AlertDialogCancel id={backId} disabled={pending} className={wrappingLabel}>
             {translate('overview-remind-back')}
           </AlertDialogCancel>
-          <Button id={confirmId} type="button" variant="destructive" disabled={pending} onClick={() => void confirm()} className={wrappingLabel}>
+          <ActionButton id={confirmId} action={action} runningText={runningText} type="button" variant="destructive" onClick={() => void confirm()}>
             {confirmLabel}
-          </Button>
+          </ActionButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

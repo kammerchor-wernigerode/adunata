@@ -18,6 +18,7 @@ import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -345,7 +346,7 @@ describe('form of a section', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -538,7 +539,7 @@ describe('deletion of a section', () => {
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/sections'] }))
     expect(JSON.stringify(queryClient.getQueryData(['/api/sections']))).not.toContain('Alto')
     expect(within(screen.getByRole('main', { hidden: true })).getByText(/^Alto has 22 members/)).toBeTruthy()
-    expect(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+    expect(isLocked(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete section' }))).toBe(true)
     answering = true
     for (const answer of late) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
@@ -940,7 +941,7 @@ describe('saving the members of a section', () => {
     expect(within(membersField()).queryByRole('button', { name: 'Cancel' })).toBeNull()
     expect(within(membersField()).queryByRole('alert')).toBeNull()
     expect(membersField().nextElementSibling).toBeNull()
-    expect(membersField().parentElement!.nextElementSibling).toBe(bar)
+    expect(bar.previousElementSibling?.contains(membersField())).toBe(true)
     expect(within(membersField()).getByRole('searchbox').closest('[data-slot=section]')).toBeNull()
     expect(screen.getByRole('radio', { name: 'All' }).closest('[data-slot=section]')).toBeNull()
     expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(membersField().lastElementChild)

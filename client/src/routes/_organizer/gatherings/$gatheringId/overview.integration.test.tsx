@@ -32,7 +32,6 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { LocalizationContext, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
-import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createAppRouter } from '@/router'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -41,9 +40,9 @@ import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, labelOf } from '@/testing/signs'
 import { reloadStores } from '@/testing/stores'
 import { wideContainers } from '@/testing/wideContainers'
-import { forgetDownloads } from './-components/useOverviewDownload'
 
 const server = setupApiServer()
 
@@ -597,7 +596,7 @@ describe('rows of the overview', () => {
     expect(warning.querySelector('[data-slot="sign"]')!.getAttribute('class')).toContain('text-warning')
     expect(warning.closest('[data-slot="alert"]')).toBeNull()
     const button = within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })
-    expect(button.textContent).toBe('Resend')
+    expect(labelOf(button)).toBe('Resend')
     expect(await violations(container)).toEqual([])
     server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.mail === 'failed' ? { ...row, mail: 'waiting' } : row)))))
     await userEvent.click(button)
@@ -629,7 +628,7 @@ describe('rows of the overview', () => {
     const resend = within(sophie).getByRole<HTMLButtonElement>('button', { name: 'Resend mail to Sophie Graf' })
     await pressWithFocusOnBody(resend)
     expect(await within(sophie).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(resend.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(resend)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(resend))
   })
 
@@ -638,7 +637,7 @@ describe('rows of the overview', () => {
     organizerPage(weekend, overviewOf([...rows, revoked]))
     const paul = await rowOf('Paul Roth')
     expect(within(paul).getByText('link revoked')).toBeTruthy()
-    expect(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }).textContent).toBe('Resend')
+    expect(labelOf(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }))).toBe('Resend')
   })
 
   it('shows neither the revoked link nor the action after an accepted resend whose overview does not load', async () => {
@@ -1286,9 +1285,9 @@ describe('remind pending members', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toHaveLength(1)
     await waitFor(() => expect(loads).toBeGreaterThan(loadsBefore))
-    const notice = within(summary()).getByRole('status')
-    await waitFor(() => expect(notice.textContent).toBe('2 reminders sent.'))
-    expect(notice.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
+    const notice = await within(summary()).findByText('2 reminders sent.')
+    expect(notice.closest('[role="status"]')).toBeTruthy()
+    expect(notice.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
   })
 
   it.each([
@@ -1328,7 +1327,7 @@ describe('remind pending members', () => {
     await pressWithFocusOnBody(send)
     expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
@@ -1349,15 +1348,15 @@ describe('remind pending members', () => {
     expect(screen.getByRole('dialog')).toBe(dialog)
     answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(within(summary()).getByRole('status').textContent).toBe('2 reminders sent.'))
+    expect(await within(summary()).findByText('2 reminders sent.')).toBeTruthy()
   })
 
-  it('disables "Back", "Send reminders" and its button during the send and stays open on "Back"', async () => {
+  it('locks "Back" and "Send reminders" during the send and stays open on "Back"', async () => {
     const { answer, dialog, trigger } = await sendHeldReminder()
     const back = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' })
     expect(back.disabled).toBe(true)
-    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' }).disabled).toBe(true)
-    expect(trigger.getAttribute('aria-disabled')).toBe('true')
+    expect(isLocked(within(dialog).getByRole('button', { name: 'Send reminders' }))).toBe(true)
+    expect(isLocked(trigger)).toBe(false)
     await userEvent.click(back, { pointerEventsCheck: 0 })
     expect(screen.getByRole('dialog')).toBe(dialog)
     answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
@@ -1514,7 +1513,6 @@ async function pageWithOtherGatheringInHistory() {
 }
 
 describe('download the overview', () => {
-  afterEach(forgetDownloads)
 
   const notice = 'The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.'
 
@@ -1975,7 +1973,7 @@ describe('notify members', () => {
     await userEvent.keyboard(' ')
     expect(screen.queryByRole('dialog')).toBeNull()
     reloads[0]!(HttpResponse.json(overviewOf(notifyRows(1))))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Notify one member' }).getAttribute('aria-disabled')).toBe('false'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Notify one member' }).hasAttribute('aria-disabled')).toBe(false))
   })
 
   it.each([
@@ -1995,7 +1993,7 @@ describe('notify members', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
     await waitFor(() => expect(document.activeElement).toBe(trigger))
-    expect(trigger.getAttribute('aria-disabled')).toBe('false')
+    expect(trigger.hasAttribute('aria-disabled')).toBe(false)
   })
 
   it('returns the focus to "Notify" in the open dialog after a failed send and sends once on a double press', async () => {
@@ -2013,7 +2011,7 @@ describe('notify members', () => {
     answer[0]!(new HttpResponse(null, { status: 500 }))
     expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
     expect(answer).toHaveLength(1)
   })
@@ -2038,11 +2036,11 @@ describe('notify members', () => {
     expect(await within(summary()).findByText('4 members notified.')).toBeTruthy()
   })
 
-  it('disables "Back" and "Notify" during the send and stays open on "Back"', async () => {
+  it('locks "Back" and "Notify" during the send and stays open on "Back"', async () => {
     const { answer, dialog } = await sendHeldNotification()
     const back = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' })
     expect(back.disabled).toBe(true)
-    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Notify' }).disabled).toBe(true)
+    expect(isLocked(within(dialog).getByRole('button', { name: 'Notify' }))).toBe(true)
     await userEvent.click(back, { pointerEventsCheck: 0 })
     expect(screen.getByRole('dialog')).toBe(dialog)
     answer[0]!(HttpResponse.json({ count: 4 }, { status: 201 }))
@@ -2190,7 +2188,6 @@ async function openFormOfGathering() {
 }
 
 describe('return to the overview', () => {
-  afterEach(forgetSends)
 
   it.each<[string, string, (app: RenderedApp) => Promise<void>]>([
     [

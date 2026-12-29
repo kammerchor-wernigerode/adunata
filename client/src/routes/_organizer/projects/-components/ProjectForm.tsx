@@ -1,24 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { BaseSyntheticEvent, ReactElement } from 'react'
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { changeProject, createProject, getGetProjectQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
 import { CreateProjectBody } from '@/api/generated/api.zod'
 import type { Project, ProjectChange } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import { type Message, useTranslate } from '@/l10n/translate'
+import { type Outcome, useSubmission } from '@/hooks/useSubmission'
+import { useTranslate } from '@/l10n/translate'
 import { statusOf } from '@/lib/dataOf'
 import { trimmed } from '@/lib/invisibleCharacter'
-import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError, noAnswer } from '@/lib/refusal'
+import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
-import { finished } from '@/lib/succeeded'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { DeleteProject } from './DeleteProject'
 
@@ -38,47 +40,39 @@ export function ProjectForm({ project }: { project?: Project }) {
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [refusal, setRefusal] = useState<Message>()
   const form = useForm<Values>({
     defaultValues: { name: project?.name ?? '', description: project?.description ?? '' },
     resolver: schemaResolver(CreateProjectBody),
     shouldFocusError: false,
   })
-  const { errors, isSubmitting } = form.formState
+  const { errors } = form.formState
+  const { action, pending, failure, submit: run, reset } = useSubmission()
   const description = useWatch({ control: form.control, name: 'description' })
   const texts = {
     ...saveTexts,
     'description.tooLong': { id: 'error-project-description-too-long', args: { count: String(Array.from(trimmed(description)).length) } },
   }
-  const focusAfterSave = useFocusAfterSave(isSubmitting)
+  const focusAfterSave = useFocusAfterSave(pending)
 
   function submit(event: BaseSyntheticEvent) {
     focusAfterSave.press(`${id}-save`)
-    return form.handleSubmit(saveOrRefuse, focusFirstRefused)(event)
+    return form.handleSubmit((values) => run(() => save(values), `${id}-save`), focusFirstRefused)(event)
   }
 
   function focusFirstRefused(refused: FieldErrors<Values>) {
-    setRefusal(undefined)
+    reset()
     const first = fields.find((field) => refused[field])
     if (first) focusAfterSave.focus(`${id}-${first}`)
   }
 
-  async function saveOrRefuse(values: Values) {
-    if (!(await finished(() => save(values)))) refuse(noAnswer)
-  }
-
-  function refuse(reason: Message) {
-    setRefusal(reason)
-    focusAfterSave.focusPressed()
-  }
-
-  async function save(values: Values) {
-    setRefusal(undefined)
+  async function save(values: Values): Promise<Outcome> {
     const change: ProjectChange = { name: values.name, description: values.description }
     const result = project ? await changeProject(project.id, change) : await createProject(change)
+    await shownLongEnough()
     if (result.status === 200 || result.status === 201) {
       await queryClient.invalidateQueries({ predicate: namesProjects })
-      return navigate({ to: '/projects/$projectId', params: { projectId: String(result.data.id) }, state: { saved: result.data.name } })
+      await navigate({ to: '/projects/$projectId', params: { projectId: String(result.data.id) }, state: { saved: result.data.name } })
+      return true
     }
     if (result.status === 422) {
       for (const error of result.data.errors) {
@@ -86,26 +80,22 @@ export function ProjectForm({ project }: { project?: Project }) {
         if (field) form.setError(field, errorOfRefusal(error))
       }
       const first = fields.find((field) => result.data.errors.some((error) => error.field === field))
-      if (first) return focusAfterSave.focus(`${id}-${first}`)
-      return refuse(messageOfAnswer(result, saveTexts))
+      if (!first) return messageOfAnswer(result, saveTexts)
+      focusAfterSave.focus(`${id}-${first}`)
+      return true
     }
     if (result.status === 401) {
       clearStoredChoices()
-      return navigate({ to: '/sign-in' })
+      await navigate({ to: '/sign-in' })
+      return true
     }
-    if (project && statusOf(result) === 404) return gone(project)
-    return refuse(messageOfAnswer(result, saveTexts))
-  }
-
-  /** Drops a deleted project and refetches the lists and gatherings that still name it. */
-  function forget(deleted: Project) {
-    queryClient.removeQueries({ queryKey: getGetProjectQueryKey(deleted.id) })
-    void queryClient.invalidateQueries({ predicate: namesProjects })
-  }
-
-  function gone(deleted: Project) {
-    forget(deleted)
-    return navigate({ to: '/gatherings' })
+    if (project && statusOf(result) === 404) {
+      queryClient.removeQueries({ queryKey: getGetProjectQueryKey(project.id) })
+      void queryClient.invalidateQueries({ predicate: namesProjects })
+      await navigate({ to: '/gatherings' })
+      return true
+    }
+    return messageOfAnswer(result, saveTexts)
   }
 
   function cancel() {
@@ -138,32 +128,33 @@ export function ProjectForm({ project }: { project?: Project }) {
     <>
       <Section>
         <form noValidate onSubmit={submit}>
-          <fieldset disabled={isSubmitting} className="contents">
-            <FieldGroup>
-              <div role="alert" className="empty:hidden">
-                {refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}
-              </div>
+          <FieldGroup>
+            <div role="alert" className="empty:hidden">
+              {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+            </div>
+            <fieldset disabled={pending} className="contents">
               {labelled('name', translate('section-name'), <Input autoComplete="off" aria-required="true" {...inputProps('name')} />)}
               {labelled('description', translate('gathering-description'), <Textarea rows={6} {...inputProps('description')} />)}
-              <div className="flex flex-wrap gap-3">
-                <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
-                  {translate('member-save')}
-                </Button>
-                <Button type="button" variant="outline" onClick={() => void cancel()}>
-                  {translate('member-cancel')}
-                </Button>
-              </div>
-            </FieldGroup>
-          </fieldset>
+            </fieldset>
+            <div className="flex flex-wrap gap-3">
+              <ActionButton id={`${id}-save`} action={action} runningText="running-save" type="submit">
+                {translate('member-save')}
+              </ActionButton>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => void cancel()}>
+                {translate('member-cancel')}
+              </Button>
+            </div>
+          </FieldGroup>
         </form>
       </Section>
       {project && (
         <DeleteProject
           key={project.id}
           project={project}
-          locked={isSubmitting}
+          locked={pending}
           onDeleted={() => {
-            forget(project)
+            queryClient.removeQueries({ queryKey: getGetProjectQueryKey(project.id) })
+            void queryClient.invalidateQueries({ predicate: namesProjects })
             return navigate({ to: '/gatherings', state: { deleted: project.name }, replace: true })
           }}
         />
