@@ -484,7 +484,7 @@ describe('gathering form', () => {
     renderApp('/gatherings/new')
     await fillNew()
     const save = screen.getByRole('button', { name: 'Save' })
-    const region = save.closest('form')!.querySelector('[role="alert"]:not([data-slot])') as HTMLElement
+    const region = [...save.closest('form')!.querySelectorAll<HTMLElement>('[role="alert"]:not([data-slot])')].at(-1)!
     expect(region.textContent).toBe('')
     await userEvent.click(save)
     const alert = await within(region).findByText('Adunata did not answer. Try again in a moment.')

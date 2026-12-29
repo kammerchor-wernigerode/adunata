@@ -5,13 +5,13 @@ import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hoo
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
-import { LoadFailed } from '@/components/LoadFailed'
+import { FieldFailed } from '@/components/FieldFailed'
 import { Section } from '@/components/Section'
 import { SelectField } from '@/components/SelectField'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
@@ -230,14 +230,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                 />
                 {errorOf('language')}
               </Field>
-              <div role="alert" className="empty:hidden">
-                {sectionsMissing && (
-                  <Field aria-labelledby={`${id}-sections-missing`}>
-                    <FieldTitle id={`${id}-sections-missing`}>{translate('member-section')}</FieldTitle>
-                    <LoadFailed retry={sectionsQuery.refetch} focusAfterwards={`${id}-sectionId`} />
-                  </Field>
-                )}
-              </div>
+              <FieldFailed failed={sectionsMissing} name={translate('member-section')} retry={sectionsQuery.refetch} focusAfterwards={`${id}-sectionId`} />
               {!sectionsMissing && (sections.length > 0 || errors.sectionId) && (
                 <Field data-invalid={errors.sectionId ? true : undefined}>
                   <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>

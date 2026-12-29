@@ -23,6 +23,7 @@ import type { Gathering, GatheringInput, JoinCheck, MembersToTell, Project, Vali
 import { ActionButton } from '@/components/ActionButton'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
+import { FieldFailed } from '@/components/FieldFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
 import { TwoGroups } from '@/components/TwoGroups'
@@ -34,6 +35,7 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { instanceTimeZoneIn, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
@@ -91,7 +93,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const places = useRef<PlacesFieldHandle>(null)
   const formPath = useRef('')
   const projectsQuery = useListProjects()
-  const projects = failedToLoad(projectsQuery) ? undefined : loadedData(projectsQuery)
+  const projectsMissing = useFailedToLoad()(projectsQuery)
+  const projects = projectsMissing ? undefined : loadedData(projectsQuery)
   const countsQuery = useGetGatheringCounts(gathering?.id ?? 0, { query: { enabled: gathering !== undefined } })
   const counts = failedToLoad(countsQuery) ? undefined : loadedData(countsQuery)
   const invited = gathering ? counts && invitationCount(counts) : 0
@@ -793,6 +796,9 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                     <div role="status" className={saved ? undefined : 'sr-only'}>
                       {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
                     </div>
+                    <fieldset disabled={pending} className="contents">
+                      <FieldFailed failed={projectsMissing} name={translate('projects-field')} retry={projectsQuery.refetch} focusAfterwards={`${id}-projectIds-legend`} />
+                    </fieldset>
                     {((projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
                       <Controller
                         control={form.control}
