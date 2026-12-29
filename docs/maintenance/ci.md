@@ -11,7 +11,7 @@ The workflows live in [`.github/workflows/`](../../.github/workflows/). A workfl
 |[`site`](#workflow-site)|Push to `main` that changes the product site, after `release` for a tag|The product site on GitHub Pages|
 |[`client-dependencies`](#workflow-client-dependencies)|Pull request that changes the lock file of the client|The hash of the client dependencies for Dependabot|
 |[`advisories`](#workflow-advisories)|Daily, pull request that changes a lock file|A failure for advisories of crates, for severe ones of npm packages and for obsolete overrides and exclusions from the release age|
-|[`patch-release-due`](#workflow-patch-release-due)|Daily, by hand|A failure when the newest release needs a patch release|
+|[`patch-release-due`](#workflow-patch-release-due)|Daily, by hand|A failure when a patch release is due, or the next pre-release when the newest release is a pre-release|
 
 The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. The [contributing guide](../../CONTRIBUTING.md#checks-before-a-push) lists the targets of the flake. [Reference values of checks](reference-values.md) says how to measure how long checks and review rounds take.
 
@@ -134,6 +134,6 @@ The lock files come from the tag of the release. The scripts, the tools and the 
 
 A failed run means that a [patch release](releases.md) is due, or the next pre-release when the newest release is a pre-release. A failed run of `advisories` means that a dependency on `main` needs an update. Read the log first, because a run also fails when GitHub, a registry or an advisory database did not answer.
 
-The checks `Crates` and `Client packages` also cover packages that only build and test use. If an advisory concerns such a package, no release is due and an [exception](dependency-updates.md) on `main` clears the run. This does not work for a client package that `main` has already updated, because the exception would match nothing there and fail `advisories`. Only the next release clears such a finding.
+The checks `Crates` and `Client packages` also cover packages that only build and test use. An advisory for such a package can still concern the release, because code generators, bundlers, procedural macros and build scripts write or change code that ships. So read in the advisory what the fault does. If it can affect the shipped binary or client, a release is due. If it cannot, as with a fault that only the development server has, no release is due and an [exception](dependency-updates.md) on `main` clears the run. An exception does not work for a client package that `main` has already updated, because the exception would match nothing there and fail `advisories`. Only the next release clears such a finding.
 
 The check `Runtime` compares versions and scans nothing. The version of a package can hold a patch suffix of nixpkgs, such as `-79` in glibc `2.44-79`, and a new suffix counts as another version. A patch that nixpkgs adds to a package without a new version stays invisible. A package that `nightly` lacks is a finding, because the comparison can no longer show a fix for it. A package that only `nightly` holds is none. The standard library of Rust is part of the binary but in neither the SBOM nor `server/Cargo.lock`, so no check notices a fix for it.
