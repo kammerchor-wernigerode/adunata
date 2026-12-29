@@ -26,7 +26,7 @@ export const Route = createFileRoute('/_organizer')({
     }
     const sameEntry = stays && deepEqual(page.search, matches.at(-1)?.search)
     const checkingClient = pageClockRuns() ? queryClient : onShownPage(context.queryClient)
-    await Promise.race([checkingClient.query(options).then(signInWithoutSession), ...longestWait(sameEntry)])
+    await Promise.race([checkingClient.query(options).then(signInWithoutSession), ...longestWait(sameEntry, stays)])
     return { queryClient }
   },
   component: OrganizerArea,
@@ -36,9 +36,9 @@ function signInWithoutSession(session: currentSessionResponse) {
   if (!answeredData(session)) throw redirect({ to: '/sign-in' })
 }
 
-function longestWait(sameEntry: boolean): Promise<void>[] {
+function longestWait(sameEntry: boolean, stays: boolean): Promise<void>[] {
   if (sameEntry) return [Promise.resolve()]
-  return pageClockRuns() ? [untilPageAppears()] : []
+  return stays && !pageClockRuns() ? [] : [untilPageAppears()]
 }
 
 function OrganizerArea() {

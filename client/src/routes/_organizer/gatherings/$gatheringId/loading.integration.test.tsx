@@ -205,6 +205,21 @@ describe('page of a gathering that loads', () => {
     expect(skeletons().length).toBeGreaterThan(0)
   })
 
+  it('appears after a late redirect of the pressed page while the check of a known session hangs', async () => {
+    const [session, gathering] = [held('session'), ofGathering()]
+    const { clock, router, queryClient } = await gatheringList()
+    server.use(session.handler, gathering.handler)
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    act(() => void router.navigate({ to: '/gatherings/$gatheringId/invite', params: { gatheringId: '5' } }))
+    await session.asked()
+    await clock.pass(1000)
+    await gathering.asked()
+    await clock.pass(200)
+    gathering.answer(HttpResponse.json({ ...weekend, cancelled: true }))
+    await waitFor(() => expect(queryTitle()).toBeTruthy())
+    expect(router.state.location.pathname).toBe('/gatherings/5')
+  })
+
   it('names the section of a gathering in a project before anything else is there', async () => {
     const [overview, lineUp] = [ofResponses(), held('gatherings/5/line-up')]
     const { clock } = await pressedGathering(getGetGatheringMockHandler(inProject), overview.handler, lineUp.handler)
