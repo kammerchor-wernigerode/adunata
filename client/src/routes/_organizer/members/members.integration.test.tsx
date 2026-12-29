@@ -23,8 +23,9 @@ import { resultRendered } from '@/lib/resultRendered'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
-import { isLocked, labelOf } from '@/testing/signs'
+import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -2754,5 +2755,67 @@ describe('refused save of a member', () => {
     await waitFor(() => expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.'))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
     expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.')
+  })
+})
+
+describe('sign of a running request', () => {
+  showSignsAtOnce()
+
+  it.each([
+    ['an answer with a fault', () => new HttpResponse(null, { status: 500 })],
+    ['a lost connection', () => HttpResponse.error()],
+  ])('keeps "Try again" with the focus while the list loads again after %s', async (_, failed) => {
+    signedIn()
+    server.use(http.get('*/api/members', failed))
+    renderApp('/members')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const answer = holdAnswer('get', '*/api/members')
+    await userEvent.click(retry)
+    await waitFor(() => expect(spinningControls()).toEqual([retry]))
+    expect(isLocked(retry)).toBe(true)
+    expect(document.activeElement).toBe(retry)
+    await answer(HttpResponse.json([clara]))
+    expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+  })
+
+  it('keeps the colours and the focus of "Save" and disables the fields and "Cancel" while a member is saved', async () => {
+    signedIn()
+    const answer = holdAnswer('put', '*/api/members/2')
+    const { router } = renderApp('/members/2')
+    const save = await screen.findByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    await waitFor(() => expect(spinningControls()).toEqual([save]))
+    expect(isLocked(save)).toBe(true)
+    expect(document.activeElement).toBe(save)
+    expect(screen.getByLabelText('Last name').matches(':disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Cancel' }).matches(':disabled')).toBe(true)
+    await answer(HttpResponse.json(clara))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+  })
+
+  it('moves the focus from "Last name" to "Save" on Enter', async () => {
+    signedIn()
+    const answer = holdAnswer('put', '*/api/members/2')
+    const { router } = renderApp('/members/2')
+    await userEvent.type(await screen.findByLabelText('Last name'), '{Enter}')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' })))
+    await answer(HttpResponse.json(clara))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+  })
+
+  it('shows the sign on "Save" until the list of members shows', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => HttpResponse.json(clara)))
+    renderApp('/members/2')
+    const save = await screen.findByRole('button', { name: 'Save' })
+    const list = heldRequest('*/api/members')
+    server.use(list.handler)
+    await userEvent.click(save)
+    await list.asked()
+    expect(spinningControls()).toEqual([save])
+    expect(isLocked(save)).toBe(true)
+    list.answer(HttpResponse.json([clara]))
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    expect(spinningControls()).toEqual([])
   })
 })

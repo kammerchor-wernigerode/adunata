@@ -24,7 +24,7 @@ import { gone, refusal } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
-import { isLocked, labelOf } from '@/testing/signs'
+import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -568,5 +568,26 @@ describe('ended session on the page of an invitation', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+  })
+})
+
+describe('sign of a running request', () => {
+  showSignsAtOnce()
+
+  it.each([
+    ['Resend', 'Revoke link', 'resend'],
+    ['Revoke link', 'Resend', 'revocation'],
+  ])('shows on "%s" alone while "%s" is disabled', async (pressed, other, endpoint) => {
+    const request = heldRequest(`*/api/invitations/40/${endpoint}`, 'post')
+    server.use(request.handler)
+    invitationPage()
+    const button = await screen.findByRole('button', { name: pressed })
+    await userEvent.click(button)
+    await waitFor(() => expect(spinningControls()).toEqual([button]))
+    expect(screen.getByRole('button', { name: other }).matches(':disabled')).toBe(true)
+    expect(document.activeElement).toBe(button)
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 204 }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
   })
 })

@@ -18,7 +18,7 @@ import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
-import { isLocked } from '@/testing/signs'
+import { isLocked, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -1179,5 +1179,49 @@ describe('refusals and notices of sections', () => {
     await screen.findByText('A section named Bass already exists. Choose another name.')
     switchTo('de')
     expect(screen.getByText(deutsch('error-section-taken', { conflict: 'Bass' }))).toBeTruthy()
+  })
+})
+
+const arrows = () => screen.getAllByRole('button', { name: / (up|down)$/ })
+
+async function moveAltoUp() {
+  signedIn(choir(), membersOf(2, 1))
+  renderApp('/settings/sections')
+  const pressed = await screen.findByRole('button', { name: 'Move Alto up' })
+  const move = heldRequest('*/api/sections/:id/move', 'post')
+  server.use(move.handler)
+  await userEvent.click(pressed)
+  await move.asked()
+  return { pressed, move }
+}
+
+describe('move of a section that runs', () => {
+  showSignsAtOnce()
+
+  it('fades and disables every other arrow and spins in the pressed one, which keeps its name', async () => {
+    const { pressed, move } = await moveAltoUp()
+    await waitFor(() => expect(spinningControls()).toEqual([pressed]))
+    expect(pressed.getAttribute('aria-label')).toBe('Move Alto up')
+    expect(isLocked(pressed)).toBe(true)
+    const others = arrows().filter((arrow) => arrow !== pressed)
+    expect(others).toHaveLength(7)
+    for (const arrow of others) expect([arrow.matches(':disabled'), arrow.classList.contains('opacity-40')]).toEqual([true, true])
+    await userEvent.click(screen.getByRole('button', { name: 'Move Bass up' }), { pointerEventsCheck: 0 })
+    expect(move.count()).toBe(1)
+    move.answer(new HttpResponse(null, { status: 500 }))
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    await waitFor(() => expect(isLocked(pressed)).toBe(false))
+    expect(document.activeElement).toBe(pressed)
+    expect(arrows().some((arrow) => arrow.classList.contains('opacity-40'))).toBe(false)
+  })
+
+  it('shows "Saving …" in place of the number of members under reduced motion', async () => {
+    reduceMotion()
+    const { pressed, move } = await moveAltoUp()
+    await waitFor(() => expect(counts()).toEqual(['No member', 'Saving …', 'No member', 'No member']))
+    expect(spinningControls()).toEqual([])
+    expect(pressed.getAttribute('aria-label')).toBe('Move Alto up')
+    move.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(counts()).toEqual(['No member', 'One member', 'No member', 'No member']))
   })
 })

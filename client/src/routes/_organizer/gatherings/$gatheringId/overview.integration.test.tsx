@@ -40,7 +40,7 @@ import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
-import { isLocked, labelOf } from '@/testing/signs'
+import { isLocked, labelOf, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { reloadStores } from '@/testing/stores'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -2470,5 +2470,136 @@ describe('end of the kept overview', () => {
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     await overviewShows()
     expect(overviewState()).toEqual(untouched)
+  })
+})
+
+describe('sign of a running request', () => {
+  showSignsAtOnce()
+
+  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, mail: null }
+  const twoWaiting = overviewOf([
+    { ...waiting, invitationId: 20, firstName: 'Clara', lastName: 'Schmidt' },
+    { ...waiting, invitationId: 21, firstName: 'Jonas', lastName: 'Weber' },
+  ])
+  const ofProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
+
+  it('moves from the button in the dialog to the button that opened it until the overview has loaded', async () => {
+    const answers = heldSend('notifications')
+    organizerPage(ofProject, twoWaiting)
+    const trigger = await screen.findByRole('button', { name: 'Notify 2 members' })
+    await userEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog')
+    const notify = within(dialog).getByRole('button', { name: 'Notify' })
+    await userEvent.click(notify)
+    await waitFor(() => expect(spinningControls()).toEqual([notify]))
+    expect(within(dialog).getByRole('status').textContent).toBe('Sending …')
+
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(spinningControls()).toEqual([trigger]))
+    await userEvent.click(trigger)
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await reload.asked()
+    reload.answer(HttpResponse.json(overviewOf([base])))
+    expect(await within(summary()).findByText('2 members notified.')).toBeTruthy()
+    expect(spinningControls()).toEqual([])
+  })
+
+  it('leaves the search usable while the overview is downloaded, and ends once the file is saved', async () => {
+    const saved = recordSavedFiles()
+    organizerPage()
+    const download = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(download.handler)
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await waitFor(() => expect(spinningControls()).toEqual([link]))
+    expect(link.querySelectorAll('svg')).toHaveLength(1)
+    expect(document.activeElement).toBe(link)
+    await userEvent.type(screen.getByRole('searchbox'), 'Anna')
+    expect(names()).toEqual(['Anna Becker'])
+    await download.asked()
+    download.answer(csvFile())
+    await waitFor(() => expect(spinningControls()).toEqual([]))
+    expect(saved.names).toEqual([csvFileName])
+  })
+
+  it('names the link by its running text under reduced motion', async () => {
+    reduceMotion()
+    recordSavedFiles()
+    organizerPage()
+    const download = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(download.handler)
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    expect(await screen.findByRole('link', { name: 'Downloading …' })).toBe(link)
+    expect(spinningControls()).toEqual([])
+    await download.asked()
+    download.answer(csvFile())
+    expect(await screen.findByRole('link', { name: 'Download CSV' })).toBe(link)
+  })
+
+  it('stands on "Download CSV" at once after a return to a gathering whose download still runs', async () => {
+    const saved = recordSavedFiles()
+    const { goToOther, returnToFirst } = await pageWithOtherGatheringInHistory()
+    const download = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(download.handler)
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await waitFor(() => expect(spinningControls()).toEqual([link]))
+    await goToOther()
+    expect(spinningControls()).toEqual([])
+    await returnToFirst()
+    expect(spinningControls()).toEqual([await screen.findByRole('link', { name: 'Download CSV' })])
+    await download.asked()
+    download.answer(csvFile())
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+  })
+})
+
+describe('notice after a resend from the overview', () => {
+  const failedRow: OverviewRow = { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, mail: 'failed' }
+
+  async function resendFrom(gathering: Gathering, mail: OverviewRow['mail']) {
+    recordInvitationRequests(204)
+    const { queryClient } = organizerPage(gathering, overviewOf([failedRow]))
+    const row = await rowOf('Sophie Graf')
+    server.use(getOverviewMockHandler(overviewOf([{ ...failedRow, mail }])))
+    await userEvent.click(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+    return { row, queryClient }
+  }
+
+  it.each([
+    ['a new link', weekend, 'New link resent to Sophie.'],
+    ['the cancellation', { ...weekend, cancelled: true }, 'Cancellation resent to Sophie.'],
+  ])('names %s and takes the focus of "Resend", which is gone', async (_, gathering, text) => {
+    const { row } = await resendFrom(gathering, 'waiting')
+    const notice = (await within(row).findByText(text)).closest('[data-slot="alert"]')
+    expect(notice?.getAttribute('data-variant')).toBe('success')
+    await waitFor(() => expect(document.activeElement).toBe(notice))
+    expect(within(row).queryByRole('button', { name: /Resend/ })).toBeNull()
+  })
+
+  it('stays away when the new mail has failed too', async () => {
+    const { row } = await resendFrom(weekend, 'failed')
+    await waitFor(() => expect(isLocked(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))).toBe(false))
+    expect(within(row).getByText('mail failed')).toBeTruthy()
+    expect(within(row).queryByText(/New link resent/)).toBeNull()
+  })
+
+  it('goes when a later load of the overview reports the new mail as failed', async () => {
+    const { row, queryClient } = await resendFrom(weekend, 'waiting')
+    await within(row).findByText('New link resent to Sophie.')
+    server.use(getOverviewMockHandler(overviewOf([failedRow])))
+    await act(() => queryClient.invalidateQueries())
+    expect(await within(row).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+    expect(within(row).getByText('mail failed')).toBeTruthy()
+    expect(within(row).queryByText(/New link resent/)).toBeNull()
+  })
+
+  it('is German in the German catalog', () => {
+    expect(deutsch('invitation-cancellation-resent', { name: 'Sophie' })).toBe('Absage erneut an Sophie gesendet.')
   })
 })

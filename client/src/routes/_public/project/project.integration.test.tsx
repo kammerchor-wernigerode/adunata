@@ -11,9 +11,10 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { gone, refusal } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
-import { isLocked } from '@/testing/signs'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 const secret = 'e'.repeat(64)
@@ -537,5 +538,29 @@ describe('times of a gathering on the page of a project', () => {
     openLink(() => HttpResponse.json(lineUp([gathering(1, { ...times, state: 'ended' }), gathering(2, { state: 'ended' })])))
     await userEvent.click(await screen.findByRole('button', { name: 'Past (2)' }))
     expect(screen.getAllByText(/2027$|15:00$/).map((line) => plain(line.textContent))).toEqual(expect.arrayContaining(['Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00', 'Mon, April 12 – Wed, April 14, 2027']))
+  })
+})
+
+describe('sign of a running save', () => {
+  showSignsAtOnce()
+
+  it('locks only the card whose response is saved', async () => {
+    openLink(() => HttpResponse.json(asked))
+    const request = heldRequest('*/api/project/gatherings/1/response', 'put')
+    server.use(request.handler)
+    const first = await card('Probe 1')
+    const second = await card('Probe 2')
+    await userEvent.click(within(second).getByRole('radio', { name: 'No' }))
+    await userEvent.click(within(first).getByRole('radio', { name: 'No' }))
+    const save = within(first).getByRole('button', { name: 'Save response' })
+    await userEvent.click(save)
+    await waitFor(() => expect(spinningControls()).toEqual([save]))
+    expect(within(first).getByRole('radio', { name: 'Yes' }).matches(':disabled')).toBe(true)
+    expect(within(second).getByRole('radio', { name: 'Yes' }).matches(':disabled')).toBe(false)
+    const other = within(second).getByRole('button', { name: 'Save response' })
+    expect([other.matches(':disabled'), isLocked(other)]).toEqual([false, false])
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
   })
 })

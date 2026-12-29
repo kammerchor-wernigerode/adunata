@@ -12,7 +12,9 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { resultRendered } from '@/lib/resultRendered'
 import { notAcceptedInForm } from '@/testing/answers'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -774,5 +776,27 @@ describe('refused save of the settings', () => {
     await screen.findByText('This is too long.')
     switchTo('de')
     expect(screen.getByText('Das ist zu lang.')).toBeTruthy()
+  })
+})
+
+describe('"Cancel" while the settings are saved', () => {
+  it('stays the same locked element and leaves the page only after a failure', async () => {
+    instance()
+    const request = heldRequest('*/api/settings', 'patch')
+    server.use(request.handler)
+    const { router } = renderApp('/settings/contact')
+    await enter('Contact mail address', 'choir@example.org')
+    const cancel = screen.getByRole('link', { name: 'Cancel' })
+    await userEvent.click(save())
+    await waitFor(() => expect(isLocked(save())).toBe(true))
+    expect(screen.getByRole('link', { name: 'Cancel' })).toBe(cancel)
+    expect([cancel.getAttribute('aria-disabled'), cancel.hasAttribute('href')]).toEqual(['true', false])
+    await userEvent.click(cancel, { pointerEventsCheck: 0 })
+    expect(router.state.location.pathname).toBe('/settings/contact')
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(isLocked(save())).toBe(false))
+    await userEvent.click(cancel)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
   })
 })

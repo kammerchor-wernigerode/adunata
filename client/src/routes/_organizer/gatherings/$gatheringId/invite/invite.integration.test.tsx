@@ -29,10 +29,11 @@ import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
+import { heldRequest } from '@/testing/heldRequest'
 import { recordHeadings } from '@/testing/headings'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
-import { isLocked } from '@/testing/signs'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -1146,5 +1147,36 @@ describe('stored choice at the end of the session', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
     expect(statusLine().textContent).toBe('2 of 3 active members selected')
+  })
+})
+
+const preselectionTrigger = () => screen.getByRole('button', { name: /Apply a preselection/ })
+
+describe('running preselection', () => {
+  showSignsAtOnce()
+
+  it('locks its button with the sign and leaves the list of members usable', async () => {
+    openChoice()
+    const source = heldRequest('*/api/gatherings/6/invitations')
+    await screen.findByRole('checkbox', { name: /Miriam/ })
+    server.use(source.handler)
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(spinningControls()).toEqual([preselectionTrigger()]))
+    await userEvent.click(preselectionTrigger())
+    expect(screen.queryByRole('option')).toBeNull()
+    await userEvent.click(box(/Miriam/))
+    expect(box(/Miriam/).getAttribute('aria-checked')).toBe('true')
+    await source.asked()
+    source.answer(HttpResponse.json([invitation(6, hannah)]))
+    await waitFor(() => expect(box(/Hannah/).getAttribute('aria-checked')).toBe('true'))
+    await waitFor(() => expect(isLocked(preselectionTrigger())).toBe(false))
+  })
+
+  it('locks nothing for all active members', async () => {
+    openChoice()
+    await applyPreselection(/All active members/)
+    expect(statusLine().textContent).toBe('3 applied. 3 of 3 active members selected')
+    expect(preselectionTrigger().hasAttribute('aria-disabled')).toBe(false)
+    expect(spinningControls()).toEqual([])
   })
 })

@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import { projectQueryKey } from '@/participation/useProjectPage'
 import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
@@ -15,9 +15,10 @@ import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone, notAcceptedInForm, withoutReason } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
-import { isLocked } from '@/testing/signs'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 const secret = 'f'.repeat(64)
@@ -1529,5 +1530,30 @@ describe('refused response and switch of the language', () => {
     const note = await screen.findByText(/^Departure set to .*March 13/)
     switchTo('de')
     expect(note.textContent).toMatch(/13\. März/)
+  })
+})
+
+describe('running download of the calendar file', () => {
+  showSignsAtOnce()
+
+  it('keeps the focus, shows the sign and saves one file after two presses', async () => {
+    const saved: string[] = []
+    Object.assign(URL, { createObjectURL: () => 'blob:calendar', revokeObjectURL: () => {} })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download)
+    })
+    onTestFinished(() => click.mockRestore())
+    const request = heldRequest('*/api/invitation/calendar')
+    server.use(request.handler)
+    openLink(() => HttpResponse.json({ ...page, calendar: true }))
+    const button = await screen.findByRole('button', { name: 'Add to calendar' })
+    await userEvent.dblClick(button)
+    await waitFor(() => expect(spinningControls()).toEqual([button]))
+    expect(document.activeElement).toBe(button)
+    await request.asked()
+    request.answer(new HttpResponse('BEGIN:VCALENDAR\r\n', { headers: { 'Content-Type': 'text/calendar; charset=utf-8' } }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
+    expect(saved).toEqual(['gathering.ics'])
+    expect(request.count()).toBe(1)
   })
 })

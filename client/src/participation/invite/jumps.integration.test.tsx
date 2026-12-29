@@ -18,7 +18,7 @@ import type { Gathering, Member } from '@/api/generated/model'
 import { recordSent } from './sentInvitations'
 import { renderApp } from '@/testing/app'
 import { recordRequests, setupApiServer } from '@/testing/server'
-import { isLocked } from '@/testing/signs'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -344,5 +344,21 @@ describe('step "Check" that is being left', () => {
     await waitFor(() => expect(sendButton().disabled).toBe(true))
     release()
     expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+  })
+})
+
+describe('sign of a send that still runs', () => {
+  showSignsAtOnce()
+
+  it('stands on "Send invitation" at once after a return', async () => {
+    const { router, sent, release } = await sendAndJumpAway(rehearsal, concert)
+    expect(spinningControls()).toEqual([])
+    act(() => router.history.go(-2))
+    await checkOf(rehearsal)
+    expect(spinningControls()).toEqual([sendButton()])
+    await userEvent.click(sendButton())
+    release()
+    await screen.findByText('One member invited.')
+    expect(sent).toHaveLength(1)
   })
 })

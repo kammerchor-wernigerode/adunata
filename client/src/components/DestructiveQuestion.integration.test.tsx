@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TestLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
-import { isLocked } from '@/testing/signs'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { DestructiveQuestion } from './DestructiveQuestion'
 
 type Answer = Awaited<ReturnType<Parameters<typeof DestructiveQuestion>[0]['onConfirm']>>
@@ -182,5 +182,20 @@ describe('question before a destructive action', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     await open()
     expect(screen.getByRole('alertdialog', { name: 'Delete Tenor?', description: 'Tenor has one member.' })).toBeTruthy()
+  })
+})
+
+describe('question whose request runs', () => {
+  showSignsAtOnce()
+
+  it('shows the sign on the pressed button and announces it inside the dialog', async () => {
+    const { answer } = renderQuestion()
+    await open()
+    await userEvent.click(confirming())
+    await waitFor(() => expect(spinningControls()).toEqual([confirming()]))
+    expect(within(question()).getByRole('status').textContent).toBe('Deleting …')
+    expect(document.activeElement).toBe(confirming())
+    await answer(true)
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   })
 })

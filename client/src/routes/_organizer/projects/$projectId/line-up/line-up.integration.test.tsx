@@ -372,6 +372,8 @@ describe('page "Edit line-up"', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Hannah/ }).hasAttribute('disabled')).toBe(true))
     const cancel = screen.getByRole('link', { name: 'Cancel' })
     expect([cancel.getAttribute('aria-disabled'), cancel.hasAttribute('href')]).toEqual(['true', false])
+    await userEvent.click(cancel, { pointerEventsCheck: 0 })
+    expect(router.state.location.pathname).toBe('/projects/7/line-up')
     answers[0]!(HttpResponse.json({ count: 1, removed: 0 }, { status: 201 }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(queryClient.getQueryState(getListGatheringsQueryKey())?.isInvalidated).toBe(true)

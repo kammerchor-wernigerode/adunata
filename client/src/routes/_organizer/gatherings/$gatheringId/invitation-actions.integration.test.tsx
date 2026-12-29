@@ -26,7 +26,7 @@ import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, 
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
-import { isLocked, labelOf } from '@/testing/signs'
+import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -428,6 +428,24 @@ describe('gathering in a project', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 3, name: 'Taken out (1)' })).toBe(document.activeElement))
     expect(screen.queryByRole('button', { name: 'Take back Clara Grün' })).toBeNull()
     expect(deutsch('taken-out-taken-back', { name: 'Clara Grün' })).toBe('Clara Grün steht wieder an diesem Treffen, noch nicht benachrichtigt.')
+  })
+
+  describe('while a request runs', () => {
+    showSignsAtOnce()
+
+    it('shows the sign on the pressed "Take back" and disables the other one', async () => {
+      projectPage()
+      withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
+      const request = heldRequest('*/api/gatherings/5/line-up', 'post')
+      server.use(request.handler)
+      const pressed = await screen.findByRole('button', { name: 'Take back Clara Grün' })
+      await userEvent.click(pressed)
+      await waitFor(() => expect(spinningControls()).toEqual([pressed]))
+      expect(screen.getByRole('button', { name: 'Take back Ben Adler' }).matches(':disabled')).toBe(true)
+      await request.asked()
+      request.answer(new HttpResponse(null, { status: 500 }))
+      await waitFor(() => expect(spinningControls()).toEqual([]))
+    })
   })
 
   it('moves the focus to the heading of the section after the last one', async () => {

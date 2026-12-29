@@ -26,3 +26,7 @@ export function labelOf(element: Element) {
   for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove()
   return copy.textContent
 }
+
+export function spinningControls() {
+  return Array.from(document.querySelectorAll('[data-slot=spinner]'), (spinner) => spinner.closest('button, a'))
+}

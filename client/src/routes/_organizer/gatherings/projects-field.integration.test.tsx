@@ -13,9 +13,10 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { followDestination, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
-import { isLocked } from '@/testing/signs'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -1132,5 +1133,27 @@ describe('save of a deleted gathering', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
     expect(await screen.findByText('This gathering no longer exists.')).toBeTruthy()
     expect(sent).toEqual([])
+  })
+})
+
+describe('sign of a running save', () => {
+  showSignsAtOnce()
+
+  it.each([
+    ['Save', 'Save & add another'],
+    ['Save & add another', 'Save'],
+  ])('shows on "%s" alone while "%s" is disabled', async (pressed, other) => {
+    signedIn([project(1, 'Passion')])
+    const request = heldRequest('*/api/gatherings', 'post')
+    server.use(request.handler)
+    renderApp('/gatherings/new')
+    await fillRequired()
+    const button = screen.getByRole('button', { name: pressed })
+    await userEvent.click(button)
+    await waitFor(() => expect(spinningControls()).toEqual([button]))
+    expect(screen.getByRole('button', { name: other }).matches(':disabled')).toBe(true)
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
   })
 })
