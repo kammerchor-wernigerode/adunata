@@ -1,5 +1,4 @@
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
-import { useState } from 'react'
 import type { InvitationStatus, OverviewRow, Section as SectionData } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
@@ -11,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { inSection, statuses, type Criteria, type SectionFilter } from './rows'
 import { StaffingBoxes } from './StaffingBoxes'
 import { sentenceParts, staffingOf, type Staffing as StaffingCounts } from './staffingCounts'
-import { readStaffingOpen, storeStaffingOpen } from './staffingStorage'
+import { foldStaffing, useStaffing } from './staffingStorage'
 
 /** The number of sections up to which a narrow block opens unfolded without a remembered choice. */
 const unfoldedUpTo = 6
@@ -27,18 +26,13 @@ type StaffingProps = {
 export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) {
   const translate = useTranslate()
   const [measure, width] = useWidthInRem()
-  const [chosen, setChosen] = useState(readStaffingOpen)
+  const chosen = useStaffing((state) => state.open)
   const isWide = width >= columnsWidth
   const open = isWide || (chosen ?? sections.length <= unfoldedUpTo)
   const groups: { key: SectionFilter; name: string }[] = [
     ...sections.map((section) => ({ key: `${section.id}` as const, name: section.name })),
     ...(rows.some((row) => inSection(row, 'none')) ? [{ key: 'none' as const, name: translate('overview-filter-no-section') }] : []),
   ]
-
-  function fold(next: boolean) {
-    storeStaffingOpen(next)
-    setChosen(next)
-  }
 
   function sentence(key: SectionFilter, name: string, staffing: StaffingCounts) {
     const parts = sentenceParts(staffing)
@@ -127,7 +121,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   return (
     <Section ref={measure} aria-label={translate('staffing-title')}>
       <div data-slot="staffing" data-wide={isWide || undefined}>
-        <Collapsible open={open} onOpenChange={fold}>
+        <Collapsible open={open} onOpenChange={foldStaffing}>
           {heading}
           <CollapsibleContent>{body}</CollapsibleContent>
         </Collapsible>
