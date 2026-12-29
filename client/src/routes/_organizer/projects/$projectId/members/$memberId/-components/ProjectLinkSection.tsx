@@ -1,8 +1,8 @@
 import { useId } from 'react'
 import { inviteToProject, remindLineUp, revokeLink, useListProjectGatherings } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
+import { Area } from '@/components/Area'
 import { ActionButton } from '@/components/ActionButton'
-import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
@@ -30,6 +30,7 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
   const gatherings = availableData(gatheringsQuery)
   const open = gatherings !== undefined && takesResponses(gatherings)
   const invitable = entry.asked && entry.active
+  const gatheringsFailed = invitable && !gatherings && failedToLoad(gatheringsQuery)
   const inviteAgainId = useId()
   const resendId = useId()
   const revokeId = useId()
@@ -78,9 +79,11 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
       </h2>
       <p className="mb-3 max-w-reading text-sm text-muted-foreground">{state}</p>
       {entry.remindable && <p className="mb-3 max-w-reading">{translate('project-link-resend-hint')}</p>}
-      {invitable && !gatherings && failedToLoad(gatheringsQuery) && (
-        <LoadFailed retry={gatheringsQuery.refetch} focusAfterwards="project-link-heading" />
-      )}
+      <div>
+        <Area name={translate('project-link-title')} source={gatheringsFailed ? 'failed' : 'loaded'} skeleton={null} retry={gatheringsQuery.refetch} headingId="project-link-heading">
+          {null}
+        </Area>
+      </div>
       <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
         {invitable && open && (
           <ActionButton id={inviteAgainId} action={action} runningText="running-send" variant="outline" onClick={() => void inviteAgain()}>
