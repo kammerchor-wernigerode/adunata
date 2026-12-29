@@ -15,6 +15,7 @@ INSERT INTO participation.project_links (project_id, member_id, secret_hash, ask
 INSERT INTO participation.asked_declines (project_id, member_id, gathering_id, comment, changed_at) VALUES (400, 1200, 300, 'On holiday', '2027-01-11T10:00:00Z');
 INSERT INTO participation.project_mail_gatherings (project_id, member_id, gathering_id) VALUES (400, 1200, 300);
 INSERT INTO participation.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) VALUES (400, 1200, 301, '\x03', '\x02');
+INSERT INTO participation.heard_schedules (member_id, gathering_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places) VALUES (1200, 300, '2027-03-07', '2027-03-09', '18:00', 'Europe/Berlin', '13:00', 'Europe/Lisbon', ARRAY['Community hall']);
 INSERT INTO access.organizers (member_id) VALUES (1200);
 INSERT INTO access.sign_in_links (member_id, secret_hash, created_at, expires_at, used_at) VALUES (1200, '\x04', '2027-01-01T08:00:00Z', '2027-01-01T08:15:00Z', '2027-01-01T08:05:00Z');
 INSERT INTO access.sessions (member_id, secret_hash, expires_at) VALUES (1200, '\x05', '2027-01-15T08:05:00Z');

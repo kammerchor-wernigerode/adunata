@@ -237,7 +237,7 @@ pub mod testing {
     }
 
     pub fn gathering_with(first: i32, last: i32, projects: &[i64]) -> Value {
-        json!({ "title": "Probe", "places": ["Wernigerode"], "start": { "date": day(first) }, "end": { "date": day(last) }, "projectIds": projects })
+        json!({ "title": "Probe", "places": ["Wernigerode"], "start": { "date": day(first) }, "end": { "date": day(last) }, "projectIds": projects, "notifyMembers": false })
     }
 
     pub async fn join(pool: &PgPool, gathering: i64, project: i64) {

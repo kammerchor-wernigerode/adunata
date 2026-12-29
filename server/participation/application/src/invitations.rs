@@ -7,8 +7,10 @@ use participation_domain::{
 use time::Date;
 use use_case::{Failure, Transactions, finish};
 
+use crate::changes::members_with_waiting_change_mail;
 use crate::placing::{
-    about_invitations, distinct, invitations_for_change, withdraw_replaced, without,
+    about_invitations, distinct, invitations_for_change, told_current_state, withdraw_replaced,
+    without,
 };
 use crate::{
     Instance, InvitationMailKind, Mail, MailState, MailSubject, Member, MemberOrder,
@@ -124,6 +126,11 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         })
         .collect();
     withdraw_replaced(suppliers, connection, replaced).await?;
+    let told = letters
+        .iter()
+        .map(|(member, _)| (planned.id(), member.id))
+        .collect();
+    told_current_state(store, connection, told).await?;
     let count = letters.len();
     for (member, secret) in letters {
         let invitation = stored
@@ -555,14 +562,16 @@ where
 {
     let mut transaction = transactions.begin().await?;
     let standings = store.standings_at(&mut *transaction, &[id]).await?;
-    let entries = entries_of(suppliers, &mut *transaction, &standings).await?;
+    let entries = entries_of(store, suppliers, &mut *transaction, id, &standings).await?;
     transactions.commit(transaction).await?;
     Ok(entries)
 }
 
-pub async fn entries_of<C: Send, P: Suppliers<C>>(
+pub async fn entries_of<C: Send, S: Store<C>, P: Suppliers<C>>(
+    store: &S,
     suppliers: &P,
     connection: &mut C,
+    gathering: GatheringId,
     standings: &[Standing],
 ) -> Result<Vec<InvitationEntry>, Failure> {
     let here = || standings.iter().filter(|standing| standing.stands());
@@ -574,10 +583,17 @@ pub async fn entries_of<C: Send, P: Suppliers<C>>(
     let newest = suppliers
         .newest(connection, &about_invitations(&invitations))
         .await?;
+    let waiting = members_with_waiting_change_mail(store, connection, gathering).await?;
     let mail_about = |standing: &Standing| {
         let about = MailSubject::Invitation(standing.id?);
-        let mail = newest.iter().find(|mail| mail.about == about)?;
-        Some(mail.state)
+        let mail = newest.iter().find(|mail| mail.about == about);
+        let state = mail.map(|mail| mail.state);
+        let waits = waiting.contains(&standing.member) && state != Some(MailState::Failed);
+        if waits {
+            Some(MailState::Waiting)
+        } else {
+            state
+        }
     };
     Ok(members
         .into_iter()

@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
+
 use participation_domain::{
-    GatheringId, Invitation, InvitationId, LineUp, MemberId, ProjectId, ResponseCounts, SecretHash,
-    Standing,
+    GatheringId, HeardSchedule, Invitation, InvitationId, LineUp, MemberId, ProjectId,
+    ResponseCounts, SecretHash, Standing,
 };
+use time::OffsetDateTime;
 use use_case::Failure;
 
 use crate::{StoredInvitation, StoredProjectLink};
@@ -158,6 +161,18 @@ pub trait LineUpQueries<C>: Sync {
         gathering: GatheringId,
     ) -> impl Future<Output = Result<Vec<MemberId>, Failure>> + Send;
 
+    fn members_with_old_link(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+    ) -> impl Future<Output = Result<Vec<MemberId>, Failure>> + Send;
+
+    fn members_who_declined_when_asked(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+    ) -> impl Future<Output = Result<Vec<MemberId>, Failure>> + Send;
+
     fn members_of_line_ups(
         &self,
         connection: &mut C,
@@ -176,14 +191,101 @@ pub trait RecordQueries<C>: Sync {
         connection: &mut C,
         member: MemberId,
     ) -> impl Future<Output = Result<Vec<StoredProjectLink>, Failure>> + Send;
+
+    fn heard_schedules_of(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<Vec<(GatheringId, HeardSchedule)>, Failure>> + Send;
+}
+
+pub trait ChangeRepository<C>: Sync {
+    fn heard_schedules_at(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+    ) -> impl Future<Output = Result<BTreeMap<MemberId, HeardSchedule>, Failure>> + Send;
+
+    fn keep_heard_schedule(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+        members: &[MemberId],
+        heard: &HeardSchedule,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn delete_heard_schedules(
+        &self,
+        connection: &mut C,
+        told: &[(GatheringId, MemberId)],
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn delete_heard_schedules_of(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn delete_changes_at(
+        &self,
+        connection: &mut C,
+        gatherings: &[GatheringId],
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn change_mails_wait(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+    ) -> impl Future<Output = Result<bool, Failure>> + Send;
+
+    fn plan_change_mails(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+        due_at: OffsetDateTime,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn postpone_change_mails(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+        due_at: OffsetDateTime,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn drop_change_mails(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn gatherings_with_due_change_mails(
+        &self,
+        connection: &mut C,
+        now: OffsetDateTime,
+    ) -> impl Future<Output = Result<Vec<GatheringId>, Failure>> + Send;
+
+    fn lock_due_change_mails(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+        now: OffsetDateTime,
+    ) -> impl Future<Output = Result<bool, Failure>> + Send;
 }
 
 pub trait Store<C>:
-    InvitationRepository<C> + InvitationQueries<C> + LineUpRepository<C> + LineUpQueries<C>
+    InvitationRepository<C>
+    + InvitationQueries<C>
+    + LineUpRepository<C>
+    + LineUpQueries<C>
+    + ChangeRepository<C>
 {
 }
 
 impl<C, T> Store<C> for T where
-    T: InvitationRepository<C> + InvitationQueries<C> + LineUpRepository<C> + LineUpQueries<C>
+    T: InvitationRepository<C>
+        + InvitationQueries<C>
+        + LineUpRepository<C>
+        + LineUpQueries<C>
+        + ChangeRepository<C>
 {
 }

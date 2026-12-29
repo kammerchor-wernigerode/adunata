@@ -1,12 +1,13 @@
 use participation_application::{
-    Decline, GatheringId, InvitationId, MemberId, ProjectId, RecordQueries, StoredInvitation,
-    StoredProjectLink, TakenOut,
+    Decline, GatheringId, HeardSchedule, InvitationId, MemberId, ProjectId, RecordQueries,
+    StoredInvitation, StoredProjectLink, TakenOut,
 };
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use use_case::Failure;
 
 use crate::Tables;
+use crate::change_store::HeardRow;
 use crate::invitation_store::{AnswerRow, StoredRemoval};
 
 #[derive(sqlx::FromRow)]
@@ -101,5 +102,20 @@ impl RecordQueries<PgConnection> for Tables {
             .into_iter()
             .map(|link| stored_project_link(link, &declines));
         Ok(stored.collect())
+    }
+
+    async fn heard_schedules_of(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<Vec<(GatheringId, HeardSchedule)>, Failure> {
+        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places FROM participation.heard_schedules WHERE member_id = $1")
+            .bind(member.0)
+            .fetch_all(connection)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.gathering(), row.into()))
+            .collect())
     }
 }

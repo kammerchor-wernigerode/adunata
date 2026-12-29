@@ -1,9 +1,12 @@
 use participation_application::{
-    Instance, OutcomeChanged, Suppliers, gathering_about_to_be_deleted_in, gathering_cancelled_in,
+    HeardSchedule, HeardTime, HeardTimes, Instance, OutcomeChanged, Suppliers,
+    change_mail_about_in, gathering_about_to_be_deleted_in, gathering_cancelled_in,
     hold_recipients_of_cancellation_in, project_about_to_be_deleted_in,
-    projects_of_gathering_changed_in,
+    projects_of_gathering_changed_in, schedule_of_gathering_changed_in,
 };
-use planning_application::{PlanningEvent, Refused};
+use planning_application::{
+    ChangeMail, ChangeMails, GatheringId, GatheringSchedule, PlanningEvent, Refused, ZonedTime,
+};
 use sqlx::{Acquire, PgConnection};
 use use_case::Failure;
 
@@ -20,6 +23,47 @@ impl<P, I> PlanningEvents<P, I> {
             suppliers,
             instance,
         }
+    }
+}
+
+fn heard(schedule: &GatheringSchedule) -> HeardSchedule {
+    let time = |zoned: &ZonedTime| HeardTime {
+        time: zoned.time,
+        zone: zoned.zone.clone(),
+    };
+    HeardSchedule {
+        first_day: schedule.days.first(),
+        last_day: schedule.days.last(),
+        times: schedule.days.times().map(|times| HeardTimes {
+            start: time(&times.start),
+            end: time(&times.end),
+        }),
+        places: schedule.places.as_slice().to_vec(),
+    }
+}
+
+impl<P, I> ChangeMails<PgConnection> for PlanningEvents<P, I>
+where
+    P: Suppliers<PgConnection>,
+    I: Instance,
+{
+    async fn change_mail_about(
+        &self,
+        connection: &mut PgConnection,
+        gathering: GatheringId,
+    ) -> Result<ChangeMail, Failure> {
+        let mail = change_mail_about_in(
+            &Tables,
+            &self.suppliers,
+            &self.instance,
+            connection,
+            gathering,
+        )
+        .await?;
+        Ok(ChangeMail {
+            count: mail.count,
+            replaces: mail.replaces,
+        })
     }
 }
 
@@ -84,6 +128,22 @@ where
                 )
                 .await?;
                 return Ok(placed.map_err(|OutcomeChanged| Refused));
+            }
+            PlanningEvent::ScheduleOfGatheringChanged {
+                gathering,
+                before,
+                notify_members,
+            } => {
+                schedule_of_gathering_changed_in(
+                    &Tables,
+                    suppliers,
+                    instance,
+                    connection,
+                    gathering,
+                    &heard(&before),
+                    notify_members,
+                )
+                .await?;
             }
             PlanningEvent::ProjectAboutToBeDeleted(project) => {
                 project_about_to_be_deleted_in(&Tables, suppliers, connection, project).await?;

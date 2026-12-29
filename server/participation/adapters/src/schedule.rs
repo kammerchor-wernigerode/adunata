@@ -2,16 +2,18 @@ use std::error::Error;
 use std::fmt;
 
 use participation_application::{
-    Gathering, GatheringId, JoinObstacle, JoinRefusal, NamedProject, Phase, PlannedGathering,
-    PlannedProject, PlannedTime, PlannedTimes, ProjectId, Revision, Schedule, ZoneRule,
+    Gathering, GatheringId, HeardSchedule, HeardTime, JoinObstacle, JoinRefusal, NamedProject,
+    Phase, PlannedGathering, PlannedProject, PlannedTime, PlannedTimes, ProjectId, Revision,
+    Schedule, ZoneRule,
 };
 use planning_application as planning;
 use planning_application::{
-    GatheringQueries, GatheringRefusal, GatheringRepository, GatheringView, ProjectQueries,
+    Days, GatheringQueries, GatheringRefusal, GatheringRepository, GatheringView, ProjectQueries,
     ProjectRepository, ProjectView, SaveRefusal, TimeZones, all_gatherings_in, all_projects_in,
     gathering_in, gatherings_ended_before_in, gatherings_in, gatherings_of_project_in,
     hold_gathering_in, hold_project_in, hold_projects_in, hold_projects_of_gathering_in,
-    hold_unended_gatherings_in, joining_projects_in, project_in, projects_in, projects_past_on_in,
+    hold_unended_gatherings_in, joining_projects_in, planned_times, project_in, projects_in,
+    projects_past_on_in,
 };
 use sqlx::PgConnection;
 use time::Date;
@@ -149,7 +151,7 @@ fn join_refusal(refusal: SaveRefusal) -> Result<JoinRefusal, Failure> {
     let obstacles = match &refusal {
         SaveRefusal::NotFound => return Ok(JoinRefusal::NotFound),
         SaveRefusal::Invalid(refusals) => refusals.iter().map(obstacle).collect(),
-        SaveRefusal::Refused => None,
+        SaveRefusal::Refused | SaveRefusal::TellsMembers(_) => None,
     };
     obstacles
         .map(JoinRefusal::Refused)
@@ -167,6 +169,19 @@ where
     D: Sync,
     T: Sync,
 {
+    fn times_of(&self, heard: &HeardSchedule) -> Result<Option<PlannedTimes>, Failure> {
+        let zoned = |heard: &HeardTime| planning::ZonedTime {
+            time: heard.time,
+            zone: heard.zone.clone(),
+        };
+        let stored = heard.times.as_ref().map(|times| planning::Times {
+            start: zoned(&times.start),
+            end: zoned(&times.end),
+        });
+        let days = Days::restored(heard.first_day, heard.last_day, stored);
+        Ok(planned_times(&self.zones, &days)?.map(times))
+    }
+
     async fn gathering(
         &self,
         connection: &mut PgConnection,

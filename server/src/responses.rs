@@ -1556,7 +1556,7 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
-        let shorter = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "start": { "date": api::testing::day(11).to_string() }, "end": { "date": api::testing::day(12).to_string() } });
+        let shorter = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "start": { "date": api::testing::day(11).to_string() }, "end": { "date": api::testing::day(12).to_string() }, "notifyMembers": false });
         let (status, _) = send(
             api::testing::state(pool.clone()),
             &cookie,
@@ -2302,7 +2302,7 @@ mod integration {
             .unwrap()
             .to_owned();
         let (cookie, id) = organizer_and_gathering(&pool).await;
-        let change = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "start": { "date": api::testing::day(10).to_string() }, "end": { "date": api::testing::day(13).to_string() } });
+        let change = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "start": { "date": api::testing::day(10).to_string() }, "end": { "date": api::testing::day(13).to_string() }, "notifyMembers": false });
         for _ in 0..2 {
             let (status, _) = send(
                 api::testing::state(pool.clone()),

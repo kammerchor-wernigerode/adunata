@@ -1,4 +1,5 @@
 mod answers;
+mod changes;
 mod events;
 mod invitations;
 mod joins;
@@ -16,6 +17,9 @@ mod suppliers;
 mod testing;
 
 pub use answers::{AnswerRefusal, answer_for_member, answer_in_project, answer_invitation};
+pub use changes::{
+    ChangeMailToSend, change_mail_about_in, schedule_of_gathering_changed_in, send_due_change_mails,
+};
 pub use events::{
     OutcomeChanged, gathering_about_to_be_deleted_in, gathering_cancelled_in,
     hold_recipients_of_cancellation_in, member_about_to_be_deleted_in, member_became_active_in,
@@ -39,11 +43,11 @@ pub use pages::{
     calendar_of_invitation, invitation_page, project_page,
 };
 pub use participation_domain::{
-    Answer, Beds, BedsAnswer, Car, CarAnswer, ChangedBy, Closed, CommentRefusal, Decline,
-    Gathering, GatheringId, Invitation, InvitationId, InvitationStatus, LineUp, LinkState,
-    LinkStatus, MailState, MemberId, OldLink, Period, Phase, ProjectId, ProjectLink, Response,
-    ResponseCounts, ResponseProposal, ResponseRefusal, ResponseStatus, SecretHash, Standing,
-    TakenOut,
+    Answer, Beds, BedsAnswer, Car, CarAnswer, ChangedBy, ChangedParts, Closed, CommentRefusal,
+    Decline, Gathering, GatheringId, HeardSchedule, HeardTime, HeardTimes, Invitation,
+    InvitationId, InvitationStatus, LineUp, LinkState, LinkStatus, MailState, MemberId, OldLink,
+    Period, Phase, ProjectId, ProjectLink, Response, ResponseCounts, ResponseProposal,
+    ResponseRefusal, ResponseStatus, SecretHash, Standing, TakenOut,
 };
 pub use projects::{
     AskedDecline, AskedMember, LineUpChange, LineUpEntry, LineUpMember, LineUpRefusal, LineUpSaved,
@@ -56,11 +60,12 @@ pub use record::{
 };
 pub use retention::{RetentionPeriods, delete_expired};
 pub use store::{
-    InvitationQueries, InvitationRepository, LineUpQueries, LineUpRepository, RecordQueries, Store,
+    ChangeRepository, InvitationQueries, InvitationRepository, LineUpQueries, LineUpRepository,
+    RecordQueries, Store,
 };
 pub use suppliers::{
-    Clock, Instance, InvitationMailKind, JoinObstacle, JoinRefusal, Mail, MailSubject, Mails,
-    Member, MemberOrder, Members, Messages, NamedProject, NewestMail, PlannedGathering,
+    Clock, Instance, InvitationMailKind, JoinObstacle, JoinRefusal, KeptAnswer, Mail, MailSubject,
+    Mails, Member, MemberOrder, Members, Messages, NamedProject, NewestMail, PlannedGathering,
     PlannedProject, PlannedTime, PlannedTimes, ProjectMailKind, Revision, Schedule, Secret,
     Secrets, Section, SectionId, Suppliers, ZoneRule,
 };

@@ -47,6 +47,7 @@ import type {
   Member,
   MemberChange,
   MemberExport,
+  MembersToTell,
   Move,
   NewMember,
   Overview,
@@ -584,6 +585,11 @@ export type changeGatheringResponse404 = {
   status: 404
 }
 
+export type changeGatheringResponse409 = {
+  data: MembersToTell
+  status: 409
+}
+
 export type changeGatheringResponse422 = {
   data: ValidationErrors
   status: 422
@@ -592,7 +598,7 @@ export type changeGatheringResponse422 = {
 export type changeGatheringResponseSuccess = (changeGatheringResponse200) & {
   headers: Headers;
 };
-export type changeGatheringResponseError = (changeGatheringResponse401 | changeGatheringResponse404 | changeGatheringResponse422) & {
+export type changeGatheringResponseError = (changeGatheringResponse401 | changeGatheringResponse404 | changeGatheringResponse409 | changeGatheringResponse422) & {
   headers: Headers;
 };
 
@@ -631,7 +637,7 @@ export const changeGathering = async (id: number,
 
 export const getChangeGatheringMutationKey = () => ['changeGathering'] as const;
 
-export const getChangeGatheringMutationOptions = <TError = void | ValidationErrors,
+export const getChangeGatheringMutationOptions = <TError = void | MembersToTell | ValidationErrors,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeGathering>>, TError,ChangeGatheringMutationVariables, TContext>, fetch?: RequestInit}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeGathering>>, TError,ChangeGatheringMutationVariables, TContext> => {
 
@@ -660,10 +666,10 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
 
     export type ChangeGatheringMutationResult = NonNullable<Awaited<ReturnType<typeof changeGathering>>>
     export type ChangeGatheringMutationBody = GatheringInput
-    export type ChangeGatheringMutationError = void | ValidationErrors
+    export type ChangeGatheringMutationError = void | MembersToTell | ValidationErrors
     export type ChangeGatheringMutationVariables = {id: number;data: GatheringInput}
 
-    export const useChangeGathering = <TError = void | ValidationErrors,
+    export const useChangeGathering = <TError = void | MembersToTell | ValidationErrors,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeGathering>>, TError,ChangeGatheringMutationVariables, TContext>, fetch?: RequestInit}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeGathering>>,

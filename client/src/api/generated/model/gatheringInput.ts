@@ -44,4 +44,11 @@ export interface GatheringInput {
      * @nullable
      */
   joinConfirmation?: string | null;
+  /**
+     * Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it.
+     * @nullable
+     */
+  notifyMembers?: boolean | null;
+  /** The value `replaces` of the answer that the decision follows. A decision against a mail is asked again when no mail waits any more. */
+  replacesWaitingMail?: boolean;
 }

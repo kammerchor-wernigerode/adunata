@@ -174,6 +174,16 @@
           "404": {
             "description": "No such gathering"
           },
+          "409": {
+            "description": "The change would tell members by mail and the request holds no decision about it or one that counts on a waiting mail which left. Nothing is stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersToTell"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Change invalid, a join refused, a project gone or the gathering has ended",
             "content": {
@@ -2461,6 +2471,21 @@
           "notAfterStart"
         ]
       },
+      "ExportedChangeToHear": {
+        "type": "object",
+        "required": [
+          "gathering",
+          "heard"
+        ],
+        "properties": {
+          "gathering": {
+            "$ref": "#/components/schemas/ExportedGathering"
+          },
+          "heard": {
+            "$ref": "#/components/schemas/ExportedHeardSchedule"
+          }
+        }
+      },
       "ExportedDecline": {
         "type": "object",
         "required": [
@@ -2506,6 +2531,67 @@
           "lastDay": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "ExportedHeardSchedule": {
+        "type": "object",
+        "description": "The days, times and places of a gathering that the member heard last.",
+        "required": [
+          "firstDay",
+          "lastDay",
+          "places"
+        ],
+        "properties": {
+          "firstDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "start": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExportedHeardTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExportedHeardTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ExportedHeardTime": {
+        "type": "object",
+        "required": [
+          "time",
+          "timeZone"
+        ],
+        "properties": {
+          "time": {
+            "type": "string",
+            "example": "18:00"
+          },
+          "timeZone": {
+            "type": "string"
           }
         }
       },
@@ -2724,7 +2810,8 @@
         "type": "object",
         "required": [
           "invitations",
-          "projects"
+          "projects",
+          "changesToHear"
         ],
         "properties": {
           "invitations": {
@@ -2740,6 +2827,13 @@
               "$ref": "#/components/schemas/ExportedProject"
             },
             "description": "The projects by name."
+          },
+          "changesToHear": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedChangeToHear"
+            },
+            "description": "The gatherings whose changed days, times or places no mail told the member yet, by their first day."
           }
         }
       },
@@ -3077,6 +3171,17 @@
               "null"
             ],
             "description": "The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries."
+          },
+          "notifyMembers": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it."
+          },
+          "replacesWaitingMail": {
+            "type": "boolean",
+            "description": "The value `replaces` of the answer that the decision follows. A decision against a mail is asked again when no mail waits any more."
           }
         }
       },
@@ -4001,6 +4106,24 @@
               "type": "string"
             },
             "description": "The names of the other projects of the gathering whose line-up holds the member, by name."
+          }
+        }
+      },
+      "MembersToTell": {
+        "type": "object",
+        "description": "The members whom a mail about the change would tell.",
+        "required": [
+          "count",
+          "replaces"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "replaces": {
+            "type": "boolean",
+            "description": "Whether the mail replaces one about an earlier change that still waits."
           }
         }
       },

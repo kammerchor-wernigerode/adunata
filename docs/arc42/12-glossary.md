@@ -38,6 +38,7 @@
 |First organizer|Access|The organizer whom the operator names in the configuration, so that someone can sign in to a new instance.|
 |Reminder|Participation|The mail that an organizer sends to every member of a gathering who has not answered. It carries a new personal link. The reminder of a project goes to every active member of the line-up who has not answered one or more gatherings of the project that take responses, names those gatherings in one mail and carries a new link to the project.|
 |Cancellation|Planning|The act of an organizer that marks a gathering as cancelled. A cancelled gathering stays visible to organizers until one of them deletes it.|
+|Change mail|Participation|The mail that tells a member new days, times or places of a gathering. It goes out some minutes after the last such change, once an organizer decided for it, and names what the member heard before.|
 |Cancellation|Participation|The reaction to a cancelled gathering, which informs by mail every notified member and every member a mail of a project named the gathering to.|
 |Revocation|Participation|The act of an organizer that makes a personal link invalid without sending a new one.|
 |Deadline for responses|Planning|The optional number of days from the last day to answer to the first day of a gathering. A member can answer until the end of the last day to answer and then only decline until the gathering begins.|

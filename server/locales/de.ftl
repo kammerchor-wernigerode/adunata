@@ -201,6 +201,39 @@ cancellation-mail-body = { $title } in { $location }, { $span }, findet nicht st
 cancellation-mail-body-without-place = { $title }, { $span }, findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-calendar = Die angehängte Datei markiert den Eintrag in deinem Kalender als abgesagt.
 
+change-mail-subject = Geändert: { $title }, { $span }
+change-mail-title = Geändert: { $title }
+change-mail-preheader-date = Termin geändert.
+change-mail-preheader-places = { $count ->
+        [one] Neuer Ort: { $location }.
+       *[other] Neue Orte: { $location }.
+    }
+change-mail-preheader-place-removed = Ort geändert.
+change-mail-preheader-date-and-places = Termin und Ort geändert.
+change-mail-date = der Termin hat sich geändert.
+change-mail-places = der Ort hat sich geändert.
+change-mail-date-and-places = Termin und Ort haben sich geändert.
+change-mail-earlier = Bisher: { $value }
+change-mail-answer-stays = Deine Antwort bleibt bestehen.
+change-mail-answer-change = Passt sie nicht mehr, ändere sie.
+change-mail-no-answer = Von dir ist noch keine Antwort eingegangen.
+change-mail-ask = Sag uns, ob und wann du kommst.
+change-mail-begun = Das Treffen hat begonnen. Deine Antwort bleibt bestehen und lässt sich nicht mehr ändern.
+change-mail-cannot-come = Kannst du nicht mehr kommen, sprich mit den Leuten, die das Treffen planen.
+change-mail-questions = Hast du Fragen, sprich mit den Leuten, die das Treffen planen.
+change-mail-deadline = Neue Frist für Antworten: bis einschließlich { $day }.
+change-mail-deadline-passed = Die Frist für Antworten ist am { $day } abgelaufen.
+change-mail-new-deadline-passed = Die neue Frist für Antworten ist am { $day } abgelaufen.
+change-mail-still-decline = Absagen kannst du weiterhin.
+change-mail-change-otherwise = Möchtest du etwas anderes ändern, sprich mit den Leuten, die das Treffen planen.
+change-mail-come = Möchtest du kommen, sprich mit den Leuten, die das Treffen planen.
+change-mail-arrival-outside = Deine Anreise liegt vor dem neuen Beginn.
+change-mail-departure-outside = Deine Abreise liegt nach dem neuen Ende.
+change-mail-arrival-outside-same-start = Deine Anreise liegt vor dem Beginn des Treffens.
+change-mail-departure-outside-same-end = Deine Abreise liegt nach dem Ende des Treffens.
+change-mail-check = Bitte prüfe sie.
+change-mail-check-both = Bitte prüfe beide.
+
 project-mail-subject = { $count ->
         [one] Einladung: { $name }, ein Treffen
        *[other] Einladung: { $name }, { $count } Treffen

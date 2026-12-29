@@ -3557,7 +3557,7 @@ mod tests {
                 cookie,
                 "PUT",
                 &format!("/api/gatherings/{gathering_id}"),
-                &json!({ "title": "Stimmprobe", "places": ["Wernigerode"], "start": { "date": api::testing::day(10).to_string() }, "end": { "date": api::testing::day(12).to_string() }, "projectIds": [project] }),
+                &json!({ "title": "Stimmprobe", "places": ["Wernigerode"], "start": { "date": api::testing::day(10).to_string() }, "end": { "date": api::testing::day(12).to_string() }, "projectIds": [project], "notifyMembers": false }),
             )
             .await;
             assert_eq!(status, StatusCode::OK, "{body}");

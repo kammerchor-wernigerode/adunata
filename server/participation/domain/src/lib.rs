@@ -1,3 +1,4 @@
+mod change;
 mod gathering;
 mod invitation;
 mod join;
@@ -9,6 +10,9 @@ mod standing;
 #[cfg(test)]
 mod testing;
 
+pub use change::{
+    ChangedParts, HeardSchedule, HeardTime, HeardTimes, change_recipients, members_who_heard,
+};
 pub use gathering::{Closed, Gathering, LinkState, Phase, offers_calendar};
 pub use invitation::{Answer, ChangedBy, Invitation, InvitationId, SecretHash, TakenOut};
 pub use join::{Join, JoinOutcome, JoiningProject};

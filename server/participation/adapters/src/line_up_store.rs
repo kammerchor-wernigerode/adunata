@@ -463,6 +463,30 @@ impl LineUpQueries<PgConnection> for Tables {
         Ok(found.into_iter().map(MemberId).collect())
     }
 
+    async fn members_with_old_link(
+        &self,
+        connection: &mut PgConnection,
+        gathering: GatheringId,
+    ) -> Result<Vec<MemberId>, Failure> {
+        let found: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT member_id FROM participation.project_link_old_links WHERE gathering_id = $1 ORDER BY member_id")
+            .bind(gathering.0)
+            .fetch_all(connection)
+            .await?;
+        Ok(found.into_iter().map(MemberId).collect())
+    }
+
+    async fn members_who_declined_when_asked(
+        &self,
+        connection: &mut PgConnection,
+        gathering: GatheringId,
+    ) -> Result<Vec<MemberId>, Failure> {
+        let found: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT member_id FROM participation.asked_declines WHERE gathering_id = $1 ORDER BY member_id")
+            .bind(gathering.0)
+            .fetch_all(connection)
+            .await?;
+        Ok(found.into_iter().map(MemberId).collect())
+    }
+
     async fn members_of_line_ups(
         &self,
         connection: &mut PgConnection,

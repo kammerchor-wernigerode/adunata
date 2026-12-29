@@ -14,9 +14,9 @@ use use_case::testing::{Connection, Journal, Recorder, Transaction};
 use use_case::{Failure, Transactions};
 
 use crate::{
-    Clock, GatheringQueries, GatheringRecord, GatheringRepository, NameTaken, NamedProject,
-    PlanningEvents, ProjectQueries, ProjectRecord, ProjectRepository, Refused, Revision, TimeZones,
-    ZoneAtTime, ZoneRule,
+    ChangeMail, ChangeMails, Clock, GatheringQueries, GatheringRecord, GatheringRepository,
+    NameTaken, NamedProject, PlanningEvents, ProjectQueries, ProjectRecord, ProjectRepository,
+    Refused, Revision, TimeZones, ZoneAtTime, ZoneRule,
 };
 
 pub const TODAY: Date = date!(2027 - 03 - 14);
@@ -27,6 +27,7 @@ pub struct Ports {
     gatherings: Vec<Gathering>,
     projects: Vec<ProjectStanding>,
     refusing: bool,
+    change_mail: ChangeMail,
     name_taken: Option<String>,
 }
 
@@ -38,6 +39,10 @@ impl Default for Ports {
             gatherings: Vec::new(),
             projects: Vec::new(),
             refusing: false,
+            change_mail: ChangeMail {
+                count: 0,
+                replaces: false,
+            },
             name_taken: None,
         }
     }
@@ -55,6 +60,8 @@ pub fn proposal(projects: &[i64]) -> GatheringProposal {
         response_deadline_days: None,
         projects: projects.iter().copied().map(ProjectId).collect(),
         join_confirmation: Some("abc".to_owned()),
+        notify_members: None,
+        replaces_waiting_mail: false,
     }
 }
 
@@ -173,6 +180,13 @@ impl Ports {
     pub fn refusing_events(self) -> Self {
         Self {
             refusing: true,
+            ..self
+        }
+    }
+
+    pub fn with_change_mail(self, change_mail: ChangeMail) -> Self {
+        Self {
+            change_mail,
             ..self
         }
     }
@@ -545,8 +559,23 @@ impl PlanningEvents<Connection> for Ports {
                 "deletion of {} that cancelled it: {cancelled_by_deletion}",
                 gathering.0
             ),
+            PlanningEvent::ScheduleOfGatheringChanged {
+                gathering,
+                notify_members,
+                ..
+            } => format!("schedule of {} with a mail: {notify_members}", gathering.0),
             event => format!("{event:?}"),
         };
         connection.write(format!("announce {step}")).map(Ok)
+    }
+}
+
+impl ChangeMails<Connection> for Ports {
+    async fn change_mail_about(
+        &self,
+        _: &mut Connection,
+        _: GatheringId,
+    ) -> Result<ChangeMail, Failure> {
+        Ok(self.change_mail)
     }
 }

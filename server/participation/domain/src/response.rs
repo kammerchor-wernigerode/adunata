@@ -88,6 +88,16 @@ impl Period {
         }
     }
 
+    #[must_use]
+    pub fn arrives_before(&self, first_day: Date) -> bool {
+        self.arrival.is_some_and(|time| time.date() < first_day)
+    }
+
+    #[must_use]
+    pub fn departs_after(&self, last_day: Date) -> bool {
+        self.departure.is_some_and(|time| time.date() > last_day)
+    }
+
     fn lies_outside(&self, first_day: Date, last_day: Date) -> bool {
         [self.arrival, self.departure]
             .into_iter()

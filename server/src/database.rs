@@ -1492,7 +1492,7 @@ mod integration {
             let pool = database.pool();
             assert_eq!(
                 (latest_supported_version(), oldest_version_in(&pool).await),
-                (31, Some(31)),
+                (32, Some(32)),
                 "decide whether the new migration ends the support of older releases, then change the expected pair of the newest migration and the oldest schema version, see CONTRIBUTING.md#migrations"
             );
         }
@@ -2100,11 +2100,13 @@ mod integration {
             .unwrap();
             let expected = [
                 ("participation.asked_declines", "a"),
+                ("participation.heard_schedules", "a"),
                 ("participation.invitations", "a"),
                 ("participation.line_ups", "a"),
                 ("participation.project_link_old_links", "a"),
                 ("participation.project_links", "a"),
                 ("participation.project_mail_gatherings", "a"),
+                ("participation.waiting_change_mails", "a"),
                 ("planning.gathering_projects", "c"),
                 ("planning.gathering_projects", "c"),
             ]

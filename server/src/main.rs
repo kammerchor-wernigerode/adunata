@@ -3,6 +3,8 @@ mod actions;
 #[cfg(test)]
 mod address_changes;
 mod api;
+#[cfg(test)]
+mod change_mails;
 mod client;
 mod config_command;
 mod configuration;
@@ -253,6 +255,16 @@ fn participation_of(
     )
 }
 
+async fn send_change_mails(state: api::AppState, interval: Duration) {
+    loop {
+        if let Err(unusable) = state.current.refresh(&state.pool).await {
+            unusable.log();
+        }
+        participation::send_due_change_mails(&state.pool, &state.participation()).await;
+        tokio::time::sleep(interval).await;
+    }
+}
+
 async fn delete_expired_data(state: api::AppState, interval: Duration) {
     loop {
         delete_expired_data_once(&state).await;
@@ -332,6 +344,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         time_zone: configuration.time_zone,
         local_mode,
     };
+    tokio::spawn(send_change_mails(state.clone(), Duration::from_secs(2)));
     tokio::spawn(delete_expired_data(state.clone(), Duration::from_hours(1)));
     let listener = listen(configuration.listen_address)
         .await

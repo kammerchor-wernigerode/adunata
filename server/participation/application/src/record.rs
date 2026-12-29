@@ -1,5 +1,5 @@
 use participation_domain::{
-    Answer, Decline, GatheringId, InvitationId, MemberId, ProjectId, TakenOut,
+    Answer, Decline, GatheringId, HeardSchedule, InvitationId, MemberId, ProjectId, TakenOut,
 };
 use time::OffsetDateTime;
 use use_case::Failure;
@@ -57,6 +57,7 @@ pub struct ProjectRecord {
 pub struct ParticipationRecord {
     pub invitations: Vec<InvitationRecord>,
     pub projects: Vec<ProjectRecord>,
+    pub changes_to_hear: Vec<(PlannedGathering, HeardSchedule)>,
 }
 
 pub async fn record_of_member_in<C, Q, S>(
@@ -75,10 +76,11 @@ where
     let invitations = queries.stored_invitations_of(connection, member).await?;
     let line_ups = queries.projects_with(connection, member).await?;
     let links = queries.stored_project_links_of(connection, member).await?;
+    let mut heard = queries.heard_schedules_of(connection, member).await?;
     let gatherings = schedule
         .gatherings_by_first_day(
             connection,
-            &gatherings_in(&invitations, &links),
+            &gatherings_in(&invitations, &links, &heard),
             clock.today(),
         )
         .await?;
@@ -87,6 +89,13 @@ where
         .await?;
     Ok(ParticipationRecord {
         invitations: invitation_records(&invitations, &gatherings),
+        changes_to_hear: gatherings
+            .iter()
+            .filter_map(|gathering| {
+                let place = heard.iter().position(|(id, _)| *id == gathering.id())?;
+                Some((gathering.clone(), heard.swap_remove(place).1))
+            })
+            .collect(),
         projects: projects
             .into_iter()
             .map(|project| ProjectRecord {
@@ -104,6 +113,7 @@ where
 fn gatherings_in(
     invitations: &[StoredInvitation],
     links: &[StoredProjectLink],
+    heard: &[(GatheringId, HeardSchedule)],
 ) -> Vec<GatheringId> {
     let invited = invitations.iter().map(|invitation| invitation.gathering);
     let behind_links = links.iter().flat_map(|link| {
@@ -111,7 +121,8 @@ fn gatherings_in(
         let named = link.named.iter().chain(&link.with_old_link).copied();
         declined.chain(named)
     });
-    without_repetition(invited.chain(behind_links).collect())
+    let changed = heard.iter().map(|(gathering, _)| *gathering);
+    without_repetition(invited.chain(behind_links).chain(changed).collect())
 }
 
 fn projects_in(line_ups: &[ProjectId], links: &[StoredProjectLink]) -> Vec<ProjectId> {

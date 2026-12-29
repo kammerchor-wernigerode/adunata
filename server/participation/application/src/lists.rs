@@ -277,7 +277,7 @@ where
         return Ok(None);
     };
     let standings = store.standings_at(connection, &[id]).await?;
-    let entries = entries_of(suppliers, connection, &standings).await?;
+    let entries = entries_of(store, suppliers, connection, id, &standings).await?;
     let sections = suppliers.sections(connection).await?;
     let cancellation_mails = if planned.gathering.takes_members() {
         let named = store.members_named(connection, id).await?;

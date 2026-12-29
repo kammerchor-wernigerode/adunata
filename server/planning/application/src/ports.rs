@@ -182,6 +182,20 @@ pub trait PlanningEvents<C>: Sync {
     ) -> impl Future<Output = Result<Result<(), Refused>, Failure>> + Send;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChangeMail {
+    pub count: usize,
+    pub replaces: bool,
+}
+
+pub trait ChangeMails<C>: Sync {
+    fn change_mail_about(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
+    ) -> impl Future<Output = Result<ChangeMail, Failure>> + Send;
+}
+
 pub trait Clock: Sync {
     fn today(&self) -> Date;
 }

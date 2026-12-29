@@ -10,8 +10,8 @@ use use_case::{Failure, Transactions, finish};
 
 use crate::time_zones::known_zones;
 use crate::{
-    Clock, GatheringQueries, GatheringRepository, GatheringView, OrganizerProof, PlanningEvents,
-    ProjectQueries, ProjectRepository, Refused, TimeZones,
+    ChangeMail, ChangeMails, Clock, GatheringQueries, GatheringRepository, GatheringView,
+    OrganizerProof, PlanningEvents, ProjectQueries, ProjectRepository, Refused, TimeZones,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,6 +19,7 @@ pub enum SaveRefusal {
     NotFound,
     Invalid(Vec<GatheringRefusal>),
     Refused,
+    TellsMembers(ChangeMail),
 }
 
 impl From<Vec<GatheringRefusal>> for SaveRefusal {
@@ -117,7 +118,7 @@ where
     S: GatheringRepository<T::Connection>
         + GatheringQueries<T::Connection>
         + ProjectRepository<T::Connection>,
-    E: PlanningEvents<T::Connection>,
+    E: PlanningEvents<T::Connection> + ChangeMails<T::Connection>,
     K: Clock + TimeZones,
 {
     let mut transaction = transactions.begin().await?;
@@ -136,7 +137,7 @@ async fn change<C, S, E, K>(
 where
     C: Send,
     S: GatheringRepository<C> + GatheringQueries<C> + ProjectRepository<C>,
-    E: PlanningEvents<C>,
+    E: PlanningEvents<C> + ChangeMails<C>,
     K: Clock + TimeZones,
 {
     let today = clock.today();
@@ -148,13 +149,25 @@ where
     else {
         return Ok(Err(SaveRefusal::NotFound));
     };
-    let event = match gathering.revise(proposal, &zones, &known, today) {
-        Ok(event) => event,
+    let decision = proposal.notify_members;
+    let expects_waiting_mail = decision == Some(false) && proposal.replaces_waiting_mail;
+    let events_of_change = match gathering.revise(proposal, &zones, &known, today) {
+        Ok(announced) => announced,
         Err(refusals) => return Ok(Err(refusals.into())),
     };
     GatheringRepository::store(store, connection, &gathering).await?;
-    if let Err(refused) = events.announce(connection, event).await? {
-        return Ok(Err(refused.into()));
+    for event in events_of_change {
+        if (decision.is_none() || expects_waiting_mail)
+            && matches!(event, PlanningEvent::ScheduleOfGatheringChanged { .. })
+        {
+            let mail = events.change_mail_about(connection, id).await?;
+            if mail.count > 0 && (decision.is_none() || !mail.replaces) {
+                return Ok(Err(SaveRefusal::TellsMembers(mail)));
+            }
+        }
+        if let Err(refused) = events.announce(connection, event).await? {
+            return Ok(Err(refused.into()));
+        }
     }
     saved(store, clock, connection, id, today).await.map(Ok)
 }
@@ -467,6 +480,113 @@ mod tests {
                 "commit",
             ])
         );
+    }
+
+    fn moved(ports: &Ports, notify_members: Option<bool>) -> Result<(), SaveRefusal> {
+        let proposal = GatheringProposal {
+            notify_members,
+            ..proposal(&[])
+        };
+        run(change_gathering(
+            ports,
+            ports,
+            ports,
+            ports,
+            &proof(),
+            ID,
+            proposal,
+        ))
+        .unwrap()
+        .map(|_| ())
+    }
+
+    #[test]
+    fn an_undecided_change_of_the_schedule_names_who_it_would_tell_and_commits_nothing() {
+        let mail = ChangeMail {
+            count: 3,
+            replaces: true,
+        };
+        let ports = Ports::default()
+            .with_gathering(4, 7, &[])
+            .with_change_mail(mail);
+        assert_eq!(moved(&ports, None), Err(SaveRefusal::TellsMembers(mail)));
+        assert!(!ports.journal().holds("commit"));
+        assert!(
+            !ports
+                .journal()
+                .holds("announce schedule of 4 with a mail: false")
+        );
+    }
+
+    #[test]
+    fn a_change_that_tells_nobody_is_saved_as_one_without_a_mail() {
+        let ports = Ports::default().with_gathering(4, 7, &[]);
+        assert_eq!(moved(&ports, None), Ok(()));
+        assert!(
+            ports
+                .journal()
+                .holds("announce schedule of 4 with a mail: false")
+        );
+        assert!(ports.journal().holds("commit"));
+    }
+
+    #[test]
+    fn a_decided_change_is_saved_without_a_question() {
+        let mail = ChangeMail {
+            count: 3,
+            replaces: false,
+        };
+        for decision in [true, false] {
+            let ports = Ports::default()
+                .with_gathering(4, 7, &[])
+                .with_change_mail(mail);
+            assert_eq!(moved(&ports, Some(decision)), Ok(()));
+            let announced = format!("announce schedule of 4 with a mail: {decision}");
+            assert!(ports.journal().holds(&announced));
+        }
+    }
+
+    #[test]
+    fn a_decision_that_counts_on_a_waiting_mail_is_asked_again_once_that_mail_left() {
+        for (replaces, saved) in [(true, true), (false, false)] {
+            let mail = ChangeMail { count: 3, replaces };
+            let ports = Ports::default()
+                .with_gathering(4, 7, &[])
+                .with_change_mail(mail);
+            let proposal = GatheringProposal {
+                notify_members: Some(false),
+                replaces_waiting_mail: true,
+                ..proposal(&[])
+            };
+            let changed = run(change_gathering(
+                &ports,
+                &ports,
+                &ports,
+                &ports,
+                &proof(),
+                ID,
+                proposal,
+            ));
+            let expected = if saved {
+                Ok(())
+            } else {
+                Err(SaveRefusal::TellsMembers(mail))
+            };
+            assert_eq!(changed.unwrap().map(|_| ()), expected);
+        }
+    }
+
+    #[test]
+    fn a_refused_join_comes_before_the_question_about_the_mail() {
+        let mail = ChangeMail {
+            count: 3,
+            replaces: false,
+        };
+        let ports = Ports::default()
+            .with_gathering(4, 7, &[])
+            .with_change_mail(mail)
+            .refusing_events();
+        assert_eq!(moved(&ports, None), Err(SaveRefusal::Refused));
     }
 
     #[test]

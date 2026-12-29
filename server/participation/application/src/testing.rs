@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use participation_domain::{
-    Beds, Car, ChangedBy, Decline, Gathering, GatheringId, Invitation, InvitationId, LineUp,
-    LinkStatus, MailState, MemberId, Period, Phase, ProjectId, Response, ResponseCounts,
+    Beds, Car, ChangedBy, Decline, Gathering, GatheringId, HeardSchedule, Invitation, InvitationId,
+    LineUp, LinkStatus, MailState, MemberId, Period, Phase, ProjectId, Response, ResponseCounts,
     ResponseStatus, SecretHash, Standing, TakenOut,
 };
 use time::macros::{date, datetime};
@@ -17,11 +17,11 @@ use use_case::testing::{Connection, Journal, Recorder, Transaction};
 use use_case::{Failure, Transactions};
 
 use crate::{
-    Clock, InvitationMailKind, InvitationQueries, InvitationRepository, JoinObstacle, JoinRefusal,
-    LineUpQueries, LineUpRepository, Mail, MailSubject, Mails, Member, MemberOrder, Members,
-    Messages, NamedProject, NewestMail, OrganizerProof, PlannedGathering, PlannedProject,
-    ProjectMailKind, RecordQueries, Revision, Schedule, Secret, Secrets, Section, SectionId,
-    StoredInvitation, StoredProjectLink,
+    ChangeRepository, Clock, InvitationMailKind, InvitationQueries, InvitationRepository,
+    JoinObstacle, JoinRefusal, LineUpQueries, LineUpRepository, Mail, MailSubject, Mails, Member,
+    MemberOrder, Members, Messages, NamedProject, NewestMail, OrganizerProof, PlannedGathering,
+    PlannedProject, PlannedTimes, ProjectMailKind, RecordQueries, Revision, Schedule, Secret,
+    Secrets, Section, SectionId, StoredInvitation, StoredProjectLink,
 };
 
 pub const TODAY: Date = date!(2027 - 03 - 14);
@@ -32,6 +32,8 @@ pub const CANCELLED_AT: OffsetDateTime = datetime!(2027-03-13 12:00 UTC);
 struct Stored {
     invitations: Vec<Invitation>,
     line_ups: BTreeMap<ProjectId, LineUp>,
+    heard: BTreeMap<(GatheringId, MemberId), HeardSchedule>,
+    due: BTreeMap<GatheringId, OffsetDateTime>,
     secrets: u32,
     calls: Vec<String>,
 }
@@ -329,6 +331,26 @@ impl Ports {
             invited_meanwhile: invited,
             ..self
         }
+    }
+
+    pub fn with_heard(self, member: i64, planned: &PlannedGathering) -> Self {
+        let place = (planned.id(), MemberId(member));
+        self.write(|stored| stored.heard.insert(place, planned.schedule()));
+        self
+    }
+
+    pub fn with_change_mails_due_at(self, gathering: i64, due_at: OffsetDateTime) -> Self {
+        self.write(|stored| stored.due.insert(GatheringId(gathering), due_at));
+        self
+    }
+
+    pub fn heard(&self, gathering: i64, member: i64) -> Option<HeardSchedule> {
+        let place = (GatheringId(gathering), MemberId(member));
+        self.write(|stored| stored.heard.get(&place).cloned())
+    }
+
+    pub fn change_mails_due_at(&self, gathering: i64) -> Option<OffsetDateTime> {
+        self.write(|stored| stored.due.get(&GatheringId(gathering)).copied())
     }
 
     pub fn failing_at(self, step: &str) -> Self {
@@ -700,6 +722,139 @@ impl RecordQueries<Connection> for Ports {
                 .collect()
         }))
     }
+
+    async fn heard_schedules_of(
+        &self,
+        _: &mut Connection,
+        member: MemberId,
+    ) -> Result<Vec<(GatheringId, HeardSchedule)>, Failure> {
+        Ok(self.write(|stored| {
+            let heard = stored.heard.iter();
+            heard
+                .filter(|((_, known), _)| *known == member)
+                .map(|((gathering, _), heard)| (*gathering, heard.clone()))
+                .collect()
+        }))
+    }
+}
+
+impl ChangeRepository<Connection> for Ports {
+    async fn heard_schedules_at(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+    ) -> Result<BTreeMap<MemberId, HeardSchedule>, Failure> {
+        Ok(self.write(|stored| {
+            let heard = stored.heard.iter();
+            heard
+                .filter(|((known, _), _)| *known == gathering)
+                .map(|((_, member), heard)| (*member, heard.clone()))
+                .collect()
+        }))
+    }
+
+    async fn keep_heard_schedule(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+        members: &[MemberId],
+        heard: &HeardSchedule,
+    ) -> Result<(), Failure> {
+        self.write(|stored| {
+            for member in members {
+                let place = (gathering, *member);
+                stored.heard.entry(place).or_insert_with(|| heard.clone());
+            }
+        });
+        Ok(())
+    }
+
+    async fn delete_heard_schedules(
+        &self,
+        _: &mut Connection,
+        told: &[(GatheringId, MemberId)],
+    ) -> Result<(), Failure> {
+        self.write(|stored| stored.heard.retain(|place, _| !told.contains(place)));
+        Ok(())
+    }
+
+    async fn delete_heard_schedules_of(
+        &self,
+        connection: &mut Connection,
+        member: MemberId,
+    ) -> Result<(), Failure> {
+        connection.write(format!("delete what {} has yet to hear", member.0))
+    }
+
+    async fn delete_changes_at(
+        &self,
+        connection: &mut Connection,
+        gatherings: &[GatheringId],
+    ) -> Result<(), Failure> {
+        connection.write(format!("delete changes of {}", gatherings_text(gatherings)))
+    }
+
+    async fn change_mails_wait(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+    ) -> Result<bool, Failure> {
+        Ok(self.write(|stored| stored.due.contains_key(&gathering)))
+    }
+
+    async fn plan_change_mails(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+        due_at: OffsetDateTime,
+    ) -> Result<(), Failure> {
+        self.write(|stored| stored.due.insert(gathering, due_at));
+        Ok(())
+    }
+
+    async fn postpone_change_mails(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+        due_at: OffsetDateTime,
+    ) -> Result<(), Failure> {
+        self.write(|stored| {
+            if let Some(due) = stored.due.get_mut(&gathering) {
+                *due = due_at.max(*due);
+            }
+        });
+        Ok(())
+    }
+
+    async fn drop_change_mails(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+    ) -> Result<(), Failure> {
+        self.write(|stored| stored.due.remove(&gathering));
+        Ok(())
+    }
+
+    async fn gatherings_with_due_change_mails(
+        &self,
+        _: &mut Connection,
+        now: OffsetDateTime,
+    ) -> Result<Vec<GatheringId>, Failure> {
+        Ok(self.write(|stored| {
+            let due = stored.due.iter().filter(|(_, due_at)| **due_at <= now);
+            due.map(|(gathering, _)| *gathering).collect()
+        }))
+    }
+
+    async fn lock_due_change_mails(
+        &self,
+        connection: &mut Connection,
+        gathering: GatheringId,
+        now: OffsetDateTime,
+    ) -> Result<bool, Failure> {
+        connection.write(format!("lock change mails of {}", gathering.0))?;
+        Ok(self.write(|stored| stored.due.get(&gathering).is_some_and(|due| *due <= now)))
+    }
 }
 
 impl LineUpQueries<Connection> for Ports {
@@ -777,6 +932,37 @@ impl LineUpQueries<Connection> for Ports {
                 })
                 .collect()
         }))
+    }
+
+    async fn members_with_old_link(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+    ) -> Result<Vec<MemberId>, Failure> {
+        Ok(self.write(|stored| {
+            let links = stored.line_ups.values().flat_map(LineUp::links);
+            links
+                .filter(|(_, link)| link.old_links.iter().any(|old| old.gathering == gathering))
+                .map(|(member, _)| *member)
+                .collect()
+        }))
+    }
+
+    async fn members_who_declined_when_asked(
+        &self,
+        _: &mut Connection,
+        gathering: GatheringId,
+    ) -> Result<Vec<MemberId>, Failure> {
+        let declined = |member: &Member| {
+            self.write(|stored| {
+                stored.line_ups.values().any(|line_up| {
+                    let mut declines = line_up.declines(member.id).iter();
+                    declines.any(|decline| decline.gathering == gathering)
+                })
+            })
+        };
+        let known = self.members.iter().filter(|member| declined(member));
+        Ok(known.map(|member| member.id).collect())
     }
 
     async fn members_of_line_ups(
@@ -873,6 +1059,10 @@ impl Members<Connection> for Ports {
 }
 
 impl Schedule<Connection> for Ports {
+    fn times_of(&self, _: &HeardSchedule) -> Result<Option<PlannedTimes>, Failure> {
+        Ok(None)
+    }
+
     async fn gathering(
         &self,
         _: &mut Connection,
@@ -1144,6 +1334,20 @@ impl Mails<Connection> for Ports {
             } => {
                 let about = invitation.map_or("nothing".to_owned(), |id| id.0.to_string());
                 format!("cancellation of {} about {about}", gathering.id().0)
+            }
+            Mail::Change {
+                invitation,
+                gathering,
+                changed,
+                answer,
+                secret,
+                ..
+            } => {
+                let about = invitation.map_or("nothing".to_owned(), |id| id.0.to_string());
+                let answered = if answer.is_some() { "answered" } else { "open" };
+                let link = secret.unwrap_or_else(|| "no link".to_owned());
+                let id = gathering.id().0;
+                format!("change of {id} about {about} in {changed:?} {answered} with {link}")
             }
             Mail::Project {
                 kind,

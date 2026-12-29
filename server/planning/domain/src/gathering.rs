@@ -19,6 +19,8 @@ pub struct GatheringProposal {
     pub response_deadline_days: Option<i32>,
     pub projects: Vec<ProjectId>,
     pub join_confirmation: Option<String>,
+    pub notify_members: Option<bool>,
+    pub replaces_waiting_mail: bool,
 }
 
 impl GatheringProposal {
@@ -254,21 +256,31 @@ impl Gathering {
         zones: &KnownZones,
         known: &[ProjectId],
         today: Date,
-    ) -> Result<PlanningEvent, Vec<GatheringRefusal>> {
+    ) -> Result<Vec<PlanningEvent>, Vec<GatheringRefusal>> {
         if self.details.days.have_ended(today) {
             return Err(vec![GatheringRefusal::Ended]);
         }
         let refused = join_refusals(&proposal.projects, &self.projects, self.cancelled, known);
+        let before = self.details.schedule();
         self.details = with_further(proposal.checked(zones, today, Some(&self.details)), refused)?;
         let joined = joining(&proposal.projects, &self.projects);
         let left = without(&self.projects, &proposal.projects);
         self.projects = distinct(proposal.projects);
-        Ok(PlanningEvent::ProjectsOfGatheringChanged {
+        let mut events = vec![PlanningEvent::ProjectsOfGatheringChanged {
             gathering: self.id,
             joined,
             left,
             confirmation: proposal.join_confirmation,
-        })
+        }];
+        let decided_for_a_mail = proposal.notify_members == Some(true);
+        if !self.cancelled && (decided_for_a_mail || self.details.schedule() != before) {
+            events.push(PlanningEvent::ScheduleOfGatheringChanged {
+                gathering: self.id,
+                before,
+                notify_members: proposal.notify_members.unwrap_or(false),
+            });
+        }
+        Ok(events)
     }
 
     pub fn cancel(&mut self, today: Date) -> Result<PlanningEvent, GatheringRefusal> {
@@ -293,11 +305,11 @@ impl Gathering {
 
 #[cfg(test)]
 mod tests {
-    use time::macros::date;
+    use time::macros::{date, offset};
     use time::{Duration, Time};
 
     use super::*;
-    use crate::{Edge, PlacesRefusal, ZonedTime};
+    use crate::{Edge, GatheringSchedule, KnownZone, PlacesRefusal, ZonedTime};
 
     fn fixed_day() -> Date {
         date!(2027 - 03 - 14)
@@ -319,6 +331,8 @@ mod tests {
             response_deadline_days: None,
             projects: vec![],
             join_confirmation: None,
+            notify_members: None,
+            replaces_waiting_mail: false,
         }
     }
 
@@ -671,12 +685,12 @@ mod tests {
         };
         assert_eq!(
             gathering.revise(proposal, &no_zones(), &ids(&[2, 3]), fixed_day()),
-            Ok(PlanningEvent::ProjectsOfGatheringChanged {
+            Ok(vec![PlanningEvent::ProjectsOfGatheringChanged {
                 gathering: GatheringId(4),
                 joined: ids(&[3]),
                 left: ids(&[1]),
                 confirmation: Some("abc".to_owned()),
-            })
+            }])
         );
         assert_eq!(gathering.projects(), ids(&[2, 3]));
     }
@@ -686,12 +700,163 @@ mod tests {
         let mut gathering = open_gathering(&[2]);
         assert_eq!(
             gathering.revise(in_projects(&[2]), &no_zones(), &ids(&[2]), fixed_day()),
-            Ok(PlanningEvent::ProjectsOfGatheringChanged {
+            Ok(vec![PlanningEvent::ProjectsOfGatheringChanged {
                 gathering: GatheringId(4),
                 joined: vec![],
                 left: vec![],
                 confirmation: None,
-            })
+            }])
+        );
+    }
+
+    fn known_berlin() -> KnownZones {
+        let berlin = KnownZone {
+            name: "Europe/Berlin".to_owned(),
+            offset: offset!(+1),
+        };
+        KnownZones {
+            start: Some(berlin.clone()),
+            end: Some(berlin),
+        }
+    }
+
+    fn at(hour: u8, zone: &str) -> ZonedTime {
+        ZonedTime {
+            time: Time::from_hms(hour, 0, 0).unwrap(),
+            zone: zone.to_owned(),
+        }
+    }
+
+    fn with_times(start: ZonedTime, end: ZonedTime) -> Gathering {
+        let times = Times { start, end };
+        let details = GatheringDetails {
+            days: Days::restored(fixed_day(), fixed_day(), Some(times)),
+            ..stored(fixed_day(), fixed_day(), None)
+        };
+        Gathering::restored(GatheringId(4), details, false, vec![])
+    }
+
+    fn from_ten_to_noon() -> GatheringProposal {
+        let proposed = |time: ZonedTime| ProposedTime {
+            time: time.time,
+            zone: time.zone,
+            offset: None,
+        };
+        GatheringProposal {
+            start: Some(proposed(at(10, "Europe/Berlin"))),
+            end: Some(proposed(at(12, "Europe/Berlin"))),
+            ..in_projects(&[])
+        }
+    }
+
+    fn announced_schedule(
+        gathering: &mut Gathering,
+        proposal: GatheringProposal,
+    ) -> Option<(GatheringSchedule, bool)> {
+        let events = gathering
+            .revise(proposal, &known_berlin(), &[], fixed_day())
+            .unwrap();
+        events.into_iter().find_map(|event| match event {
+            PlanningEvent::ScheduleOfGatheringChanged {
+                before,
+                notify_members,
+                ..
+            } => Some((before, notify_members)),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn each_change_of_days_times_zones_or_places_announces_the_schedule_before() {
+        let berlin = "Europe/Berlin";
+        let tomorrow = fixed_day() + Duration::days(1);
+        let mut later = from_ten_to_noon();
+        later.first_day = tomorrow;
+        later.last_day = tomorrow;
+        let mut longer = from_ten_to_noon();
+        longer.last_day = tomorrow;
+        let mut elsewhere = from_ten_to_noon();
+        elsewhere.places = vec!["Köln".to_owned()];
+        for (start, end, proposal) in [
+            (at(10, berlin), at(12, berlin), later),
+            (at(10, berlin), at(12, berlin), longer),
+            (at(10, berlin), at(12, berlin), elsewhere),
+            (at(9, berlin), at(12, berlin), from_ten_to_noon()),
+            (at(10, berlin), at(13, berlin), from_ten_to_noon()),
+            (at(10, "Europe/Paris"), at(12, berlin), from_ten_to_noon()),
+            (at(10, berlin), at(12, "Europe/Paris"), from_ten_to_noon()),
+        ] {
+            let mut gathering = with_times(start, end);
+            let before = gathering.details().schedule();
+            let announced = announced_schedule(&mut gathering, proposal);
+            assert_eq!(announced, Some((before, false)));
+        }
+    }
+
+    #[test]
+    fn a_new_title_description_or_deadline_announces_no_changed_schedule() {
+        let today = date!(2027 - 03 - 01);
+        let proposal = GatheringProposal {
+            title: "Concert".to_owned(),
+            description: Some("Bring a stand".to_owned()),
+            notify_members: Some(false),
+            ..with_deadline(fixed_day(), 7)
+        };
+        let events = open_gathering(&[]).revise(proposal, &no_zones(), &[], today);
+        assert_eq!(events.unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_decision_for_a_mail_is_announced_when_an_earlier_try_stored_the_change() {
+        let mut gathering = open_gathering(&[]);
+        let before = gathering.details().schedule();
+        let proposal = GatheringProposal {
+            notify_members: Some(true),
+            ..in_projects(&[])
+        };
+        assert_eq!(
+            announced_schedule(&mut gathering, proposal),
+            Some((before, true))
+        );
+    }
+
+    #[test]
+    fn a_cancelled_gathering_announces_no_changed_schedule() {
+        let proposal = GatheringProposal {
+            places: vec!["Köln".to_owned()],
+            ..in_projects(&[])
+        };
+        assert_eq!(
+            announced_schedule(&mut cancelled_gathering(&[]), proposal),
+            None
+        );
+    }
+
+    #[test]
+    fn the_projects_are_announced_before_the_schedule_with_its_decision() {
+        let mut gathering = open_gathering(&[]);
+        let before = gathering.details().schedule();
+        let proposal = GatheringProposal {
+            places: vec![],
+            notify_members: Some(true),
+            ..in_projects(&[2])
+        };
+        let events = gathering.revise(proposal, &no_zones(), &ids(&[2]), fixed_day());
+        assert_eq!(
+            events,
+            Ok(vec![
+                PlanningEvent::ProjectsOfGatheringChanged {
+                    gathering: GatheringId(4),
+                    joined: ids(&[2]),
+                    left: vec![],
+                    confirmation: None,
+                },
+                PlanningEvent::ScheduleOfGatheringChanged {
+                    gathering: GatheringId(4),
+                    before,
+                    notify_members: true,
+                },
+            ])
         );
     }
 
