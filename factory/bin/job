@@ -2785,11 +2785,11 @@ def check_overview():
 
 def check_queue():
     global JOBS
-    previous_jobs, previous, issues = JOBS, {n: globals()[n] for n in ("CONCURRENCY", "STASH", "gh_json", "fetch_issue", "cost_usd", "label", "write_issue_md")}, []
+    previous_jobs, previous, issues = JOBS, {n: globals()[n] for n in ("CONCURRENCY", "STASH", "_operator", "gh_json", "fetch_issue", "cost_usd", "label", "write_issue_md")}, []
     author = {"login": "singer"}
     answered = [{"body": f"{MARKER}\nWhich text?", "createdAt": "1", "author": author},
                 {"body": "The first.", "createdAt": "2", "author": author}]
-    globals().update(CONCURRENCY=3, STASH=2, gh_json=lambda *args: [{"number": n, "title": "Demo"} for n in issues], cost_usd=lambda job: 0.0,
+    globals().update(CONCURRENCY=3, STASH=2, _operator="tester", gh_json=lambda *args: [{"number": n, "title": "Demo"} for n in issues], cost_usd=lambda job: 0.0,
                      fetch_issue=lambda n: {"author": author, "comments": answered}, label=lambda *args, **kwargs: None,
                      write_issue_md=lambda job: None)
 
