@@ -32,10 +32,10 @@ fn event(planned: &PlannedGathering) -> Vec<String> {
         format!("DTSTAMP:{changed}"),
     ];
     lines.extend(start_and_end(planned));
-    lines.extend([
-        format!("SUMMARY:{}", escaped(&planned.title)),
-        format!("LOCATION:{}", escaped(&planned.places.join(", "))),
-    ]);
+    lines.push(format!("SUMMARY:{}", escaped(&planned.title)));
+    if !planned.places.is_empty() {
+        lines.push(format!("LOCATION:{}", escaped(&planned.places.join(", "))));
+    }
     if let Some(description) = &planned.description {
         lines.push(format!("DESCRIPTION:{}", escaped(description)));
     }
@@ -304,6 +304,18 @@ mod tests {
             !lines(&gathering)
                 .iter()
                 .any(|line| line.starts_with("DESCRIPTION"))
+        );
+    }
+
+    #[test]
+    fn gathering_without_a_place() {
+        let mut gathering = rehearsal_weekend();
+        gathering.places = vec![];
+        let text = file(&gathering);
+        assert!(!text.contains("LOCATION"), "{text}");
+        assert!(
+            text.contains("\r\nSUMMARY:Rehearsal weekend\r\nDESCRIPTION:"),
+            "{text}"
         );
     }
 

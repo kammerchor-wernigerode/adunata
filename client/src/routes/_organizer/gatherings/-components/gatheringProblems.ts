@@ -7,10 +7,9 @@ export type GatheringField = keyof GatheringValues | 'responseDeadlineDays'
 
 export type GatheringProblem = { field: string; code: ServerFieldError['code'] | 'incomplete' | 'notAfterStartInZones'; conflict?: string | null }
 
-export function gatheringProblems({ title, places, firstDay, lastDay }: Pick<GatheringValues, 'title' | 'places' | 'firstDay' | 'lastDay'>, today: string, storedFirstDay: string | undefined): GatheringProblem[] {
+export function gatheringProblems({ title, firstDay, lastDay }: Pick<GatheringValues, 'title' | 'firstDay' | 'lastDay'>, today: string, storedFirstDay: string | undefined): GatheringProblem[] {
   const problems: GatheringProblem[] = []
   if (!trimmed(title)) problems.push({ field: 'title', code: 'required' })
-  if (places.length === 0) problems.push({ field: 'places', code: 'required' })
   if (!firstDay) problems.push({ field: 'firstDay', code: 'required' })
   else if (firstDay < today && firstDay !== storedFirstDay) problems.push({ field: 'firstDay', code: 'firstDayInPast' })
   if (!lastDay) problems.push({ field: 'lastDay', code: 'required' })

@@ -164,6 +164,14 @@ describe('head of the overview', () => {
     expect(screen.getByRole('link', { name: 'Edit gathering' })).toBeTruthy()
   })
 
+  it('shows only month and year above the title of a gathering without a place', async () => {
+    organizerPage({ ...weekend, places: [] })
+    const title = await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    const line = screen.getByText('March 2027')
+    expect(line.className).toContain('italic')
+    expect(line.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows a cancelled gathering with a dashed day strip and its line', async () => {
     organizerPage({ ...weekend, cancelled: true })
     expect(await screen.findByText('Cancelled')).toBeTruthy()

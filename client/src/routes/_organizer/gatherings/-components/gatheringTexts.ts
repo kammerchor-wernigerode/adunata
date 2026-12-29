@@ -11,7 +11,6 @@ export const gatheringTexts: Texts = {
   ...formTexts,
   ...ownCodeTexts,
   gone: 'error-gathering-gone',
-  'places.required': 'error-places-required',
   'places.tooLong': 'error-places-too-long',
   'lastDay.invalid': 'error-last-day-invalid',
   'responseDeadlineDays.invalid': 'error-deadline-invalid',

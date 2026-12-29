@@ -8,6 +8,7 @@ describe('texts of the form of a gathering', () => {
     ['responseDeadlineDays', 'invalid', 'error-deadline-invalid'],
     ['title', 'invalid', 'error-invalid'],
     ['places', 'invalid', 'error-invalid'],
+    ['places', 'required', 'error-field-required'],
     ['places', 'tooLong', 'error-places-too-long'],
     ['title', 'tooLong', 'error-field-too-long'],
     ['startTime', 'timeRequired', 'error-start-time-missing'],

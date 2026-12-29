@@ -150,7 +150,7 @@ function ResponsePage() {
     <>
       <Section>
         <p className="font-heading font-medium text-muted-foreground italic">
-          {joinPlaces(gathering.places, locale)}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
+          {gathering.places.length > 0 ? joinPlaces(gathering.places, locale) : translate('place-to-follow')}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
         </p>
         <PageTitle
           title={gathering.title}

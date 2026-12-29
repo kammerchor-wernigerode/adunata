@@ -79,18 +79,23 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn refuses_empty_list_of_places() {
+    async fn a_gathering_goes_without_a_place_until_an_organizer_adds_one() {
         let database = fresh_database().await;
         let pool = database.pool();
         let (_, cookie) = signed_in_organizer(&pool).await;
         let mut body = weekend(10, 12);
         body["places"] = json!([]);
-        let (status, refused) = send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(
-            refused,
-            json!({ "errors": [{ "field": "places", "code": "required" }] })
-        );
+        let (status, created) = send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(created["places"], json!([]));
+        let path = format!("/api/gatherings/{}", created["id"]);
+        for places in [json!(["Köln"]), json!([])] {
+            body["places"] = places.clone();
+            let (status, _) = send(&pool, &cookie, "PUT", &path, &body).await;
+            assert_eq!(status, StatusCode::OK);
+            let (_, stored) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
+            assert_eq!(stored["places"], places);
+        }
     }
 
     #[tokio::test]

@@ -72,7 +72,7 @@ impl Places {
     pub fn new(values: &[String]) -> Result<Self, PlacesRefusal> {
         let places: Vec<String> = values.iter().map(|place| place.trim().to_owned()).collect();
         let any = |refused: &dyn Fn(&str) -> bool| places.iter().any(|place| refused(place));
-        if places.is_empty() || any(&str::is_empty) {
+        if any(&str::is_empty) {
             return Err(PlacesRefusal::Required);
         }
         if places.len() > Self::MAX_COUNT {

@@ -35,7 +35,7 @@ export function GatheringList({ gatherings }: { gatherings: Row[] }) {
                   </Badge>
                 )}
               </span>
-              <p className="font-heading wrap-anywhere text-muted-foreground italic">{joinPlaces(gathering.places, locale)}</p>
+              {gathering.places.length > 0 && <p className="font-heading wrap-anywhere text-muted-foreground italic">{joinPlaces(gathering.places, locale)}</p>}
               <GatheringTimes gathering={gathering} className="max-w-reading text-sm text-muted-foreground" />
               {listed.otherProjects && listed.otherProjects.length > 0 && (
                 <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(listed.otherProjects, locale) })}</p>

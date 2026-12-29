@@ -171,7 +171,11 @@ impl<T: Texts> Letters<T> {
             language: language.to_owned(),
         };
         let greeting = text("invitation-mail-greeting");
-        let body = text("cancellation-mail-body");
+        let body = text(if planned.places.is_empty() {
+            "cancellation-mail-body-without-place"
+        } else {
+            "cancellation-mail-body"
+        });
         let attached = text("cancellation-mail-calendar");
         Content {
             subject: text("cancellation-mail-subject"),

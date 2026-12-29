@@ -181,7 +181,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: {
   return (
     <Section aria-labelledby={titleId} className={cn(state === 'cancelled' && 'bg-transparent')}>
       <p className="font-heading font-medium wrap-anywhere text-muted-foreground italic">
-        {joinPlaces(places, locale)}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
+        {places.length > 0 ? joinPlaces(places, locale) : translate('place-to-follow')}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
       </p>
       <h2 id={titleId} className="wrap-anywhere">
         {title}

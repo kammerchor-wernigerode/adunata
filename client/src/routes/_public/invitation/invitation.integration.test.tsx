@@ -225,6 +225,12 @@ describe('response page', () => {
     expect(screen.queryByText(/orga@example\.org/)).toBeNull()
   })
 
+  it.each(['open', 'cancelled'] as const)('says that the place follows when the gathering is %s', async (state) => {
+    openLink(() => HttpResponse.json({ ...page, state, gathering: { ...page.gathering, places: [] } }))
+    expect(await screen.findByText('Place to follow, March 2027')).toBeTruthy()
+    expect(deutsch('place-to-follow')).toBe('Ort folgt')
+  })
+
   it('shows a cancelled gathering without a form', async () => {
     openLink(() => HttpResponse.json({ ...page, state: 'cancelled', attendees: null, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: 'none', freeSeats: null, comment: null } }))
     const heading = await screen.findByRole('heading', { level: 2, name: 'This gathering is cancelled' })
