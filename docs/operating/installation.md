@@ -466,7 +466,70 @@ Caddy gets the certificate and redirects HTTP to HTTPS by itself. For the certif
 
 Adunata does not set `Strict-Transport-Security`, so the proxy has to. With the value above, a browser that has opened the instance refuses plain HTTP for this host for a year.
 
-The proxy has to pass the network address of the client in `X-Forwarded-For`, and [`ADNT_HTTP_TRUSTED_PROXIES`](configuration.md#settings) has to name the address of the proxy. If one of the two is missing, all clients share the limit of 20 sign-in requests per hour. Adunata then sends no sign-in links once they have used it up. Caddy sets the header by itself and drops the value that a client sends, so no client can pose as another one. Another proxy has to do the same. The default of the setting covers a proxy on the same host, except for the [container](#container), which sees another address.
+The proxy has to pass the network address of the client in `X-Forwarded-For`, and [`ADNT_HTTP_TRUSTED_PROXIES`](configuration.md#settings) has to name the address of the proxy. If one of the two is missing, all clients share the limit of 20 sign-in requests per hour. Adunata then sends no sign-in links once they have used it up. Caddy sets the header by itself and drops the value that a client sends, so no client can pose as another one. Another proxy has to do the same, as the example for [nginx](#nginx) does. The default of the setting covers a proxy on the same host, except for the [container](#container), which sees another address.
+
+### nginx
+
+nginx gets no certificate and does not redirect HTTP to HTTPS by itself. This example for nginx on the same host does both parts with two servers. Put it into a file that nginx includes in its `http` block, such as `/etc/nginx/conf.d/adunata.conf`, and set the paths of your certificate and its key:
+
+```nginx
+server {
+  listen 80;
+  listen [::]:80;
+  server_name adunata.example.org;
+  return 301 https://$host$request_uri;
+}
+
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  server_name adunata.example.org;
+  ssl_certificate /etc/ssl/adunata/fullchain.pem;
+  ssl_certificate_key /etc/ssl/adunata/privkey.pem;
+  add_header Strict-Transport-Security "max-age=31536000" always;
+
+  location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header X-Forwarded-For $remote_addr;
+  }
+}
+```
+
+`$remote_addr` replaces the value that a client sends. Many guides use `$proxy_add_x_forwarded_for` instead. That variable appends the address to the value of the client, so a client can write entries of its own into the header.
+
+On NixOS, `services.nginx.recommendedProxySettings` sets the header with `$proxy_add_x_forwarded_for` for every host. Turn it off for the location of Adunata, because a second `proxy_set_header` beside it sends the header twice. This module does so and gets the certificate from Let's Encrypt. Replace the mail address, which Let's Encrypt uses to contact you:
+
+```nix
+{
+  networking.firewall.allowedTCPPorts = [
+    80
+    443
+  ];
+  security.acme = {
+    acceptTerms = true;
+    defaults.email = "admin@example.org";
+  };
+  services.nginx = {
+    enable = true;
+    virtualHosts."adunata.example.org" = {
+      enableACME = true;
+      forceSSL = true;
+      extraConfig = ''
+        add_header Strict-Transport-Security "max-age=31536000" always;
+      '';
+      locations."/" = {
+        proxyPass = "http://127.0.0.1:8080";
+        recommendedProxySettings = false;
+        extraConfig = ''
+          proxy_set_header X-Forwarded-For $remote_addr;
+        '';
+      };
+    };
+  };
+}
+```
+
+### Headers of the entry page
 
 Adunata serves its entry page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. For these paths the proxy must not replace the `Content-Security-Policy` and must not add one that restricts `style-src-elem`, `style-src` or `default-src`, because the dialogs of the client otherwise lose their scroll lock, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.
 
