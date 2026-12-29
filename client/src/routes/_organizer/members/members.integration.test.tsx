@@ -2426,6 +2426,94 @@ describe('kept state of the member list', () => {
   })
 })
 
+function answeringSaves() {
+  server.use(
+    http.put('*/api/members/:id', async ({ request, params }) => HttpResponse.json({ id: Number(params.id), ...((await request.json()) as MemberChange) })),
+    http.post('*/api/members', async ({ request }) => HttpResponse.json({ id: 999, ...((await request.json()) as MemberChange) }, { status: 201 })),
+  )
+}
+
+async function chooseParentPage() {
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Parent pages' })).getByRole('link', { name: 'Members' }))
+}
+
+const altosWithoutOne = { ...altosOnPage2, chips: ['Alto 69'], count: '26 to 27 of 27 active members' }
+
+describe('ways back to the member list', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['"Cancel"', cancelForm],
+    [
+      '"Save"',
+      async () => {
+        answeringSaves()
+        await chooseOption(screen.getByLabelText('Language of mail'), 'Deutsch')
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      },
+    ],
+    ['"Members" in the breadcrumbs', chooseParentPage],
+  ])('keeps search, "Show", chips and page on %s in the form of a member', async (_way, leave) => {
+    const app = await openAltosOnPage2()
+    await openMember('Hanna M065')
+    await leave()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(listState(app)).toEqual(altosOnPage2)
+  })
+
+  it.each([
+    ['"Cancel"', cancelForm],
+    [
+      '"Save"',
+      async () => {
+        answeringSaves()
+        await userEvent.type(screen.getByLabelText('First name'), 'Clara')
+        await userEvent.type(screen.getByLabelText('Last name'), 'Schumann')
+        await userEvent.type(screen.getByLabelText('Mail address'), 'clara@example.org')
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      },
+    ],
+    ['"Members" in the breadcrumbs', chooseParentPage],
+  ])('keeps search, "Show", chips and page on %s in the form of a new member', async (_way, leave) => {
+    const app = await openAltosOnPage2()
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await screen.findByLabelText('First name')
+    await leave()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(listState(app)).toEqual(altosOnPage2)
+  })
+
+  it('keeps search, "Show", chips and page after a deletion and focuses its alert', async () => {
+    const app = await openAltosOnPage2()
+    await openMember('Hanna M065')
+    server.use(
+      getListMembersMockHandler(manyAltos.filter(({ lastName }) => lastName !== 'M065')),
+      http.delete('*/api/members/:id', () => new HttpResponse(null, { status: 204 })),
+    )
+    await confirmQuestion('Delete member')
+    const alert = await screen.findByText('Hanna M065 was deleted.')
+    await waitFor(() => expect(document.activeElement).toBe(alert.closest('[data-slot="alert"]')))
+    expect(listState(app)).toEqual(altosWithoutOne)
+  })
+
+  it.each([
+    ['before the form opens', false],
+    ['while the form is open', true],
+  ])('keeps search and chips when the member is gone %s', async (_moment, opened) => {
+    const app = await openAltosOnPage2()
+    if (opened) await openMember('Hanna M065')
+    server.use(getListMembersMockHandler(manyAltos.filter(({ lastName }) => lastName !== 'M065')))
+    if (opened) await act(() => app.queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    else {
+      await app.queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
+      await userEvent.click(screen.getByRole('link', { name: 'Hanna M065' }))
+    }
+    await waitFor(() => expect(listState(app)).toEqual(altosWithoutOne))
+  })
+})
+
 async function saveNew(values: Record<'First name' | 'Last name' | 'Mail address', string>, answer: () => Response = () => HttpResponse.json(clara, { status: 201 })) {
   signedIn()
   const requests: string[] = []

@@ -10,8 +10,8 @@ The tests go into `client/src/routes/_organizer/members/members.integration.test
 
 ## 2. Ways back
 
-- [ ] 2.1 Carry the chips on "Cancel", "Save" and the deletion in `MemberForm.tsx` and on both ways of `$memberId/index.tsx` for a member who does not exist. Verify with tests for "Cancel", "Save", "Deletion", "Form of a new member" and "Member gone before the form opens", and that the tests of "Back after deleting a member" still pass.
-- [ ] 2.2 Carry the chips on the link "Members" in `client/src/app/Breadcrumbs.tsx`. Verify with a test for "Link in the breadcrumbs" and that `client/src/app/Breadcrumbs.integration.test.tsx` still passes.
+- [x] 2.1 Carry the chips on "Cancel", "Save" and the deletion in `MemberForm.tsx` and on both ways of `$memberId/index.tsx` for a member who does not exist. Verify with tests for "Cancel", "Save", "Deletion", "Form of a new member" and "Member gone before the form opens", and that the tests of "Back after deleting a member" still pass.
+- [x] 2.2 Carry the chips on the link "Members" in `client/src/app/Breadcrumbs.tsx`. Verify with a test for "Link in the breadcrumbs" and that `client/src/app/Breadcrumbs.integration.test.tsx` still passes.
 - [x] 2.3 Verify with a test for "Search kept over a form" that the search term is in no address, no state of the history and no storage of the browser.
 
 ## 3. Start again and end of the state
