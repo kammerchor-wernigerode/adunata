@@ -550,6 +550,18 @@ The binary runs the server with `adunata serve`, which the image, the example un
 |75|The connection to the database failed for a reason that may pass, such as a database that does not answer yet or that shuts down. A socket path that does not exist counts as well, because Adunata cannot tell it from a socket that does not exist yet. For `serve`, a commit of the migrations that the database did not confirm counts as well, whatever the cause, see [Updates](#updates).|
 |78|The configuration is invalid.|
 
+### Find the cause of status 65
+
+Status 65 has two causes that need different actions. Either the schema of the database does not fit the release or a [setting in the database](configuration.md#settings-in-the-database) has an invalid value. A script can tell them apart with `adunata config http.public-url`. This command checks the schema and then reads a setting that the database cannot hold, so an invalid value there does not matter. It needs the release, the settings and the passwords of the service. Put `config http.public-url` in place of `config --unset retention.comment-days` in the block for your way of installing under [Change a setting while the server is down](#change-a-setting-while-the-server-is-down) and leave out the line that starts the service. On NixOS, keep every line, because the start of the service runs the check there. The result is in `journalctl -u adunata`. If the log shows the public URL on a line of its own, the check ended with 0.
+
+|Status of the check|Cause|Action|
+|-|-|-|
+|0|The schema fits. A setting has an invalid value, which the log of `serve` names.|Remove the value with `adunata config --unset <setting>` and start the service.|
+|65|The schema does not fit the release. The log names the reason.|Start the release that ran before or a newer one, as [Updates](#updates) and [Return to an older release](#return-to-an-older-release) describe.|
+|Any other|The check could not read the schema.|Follow the table above and run the check again.|
+
+Do not let a script delete or recreate the database after status 65 alone. A single invalid setting causes that status too, and the script would delete all data because of it.
+
 ### Recover organizer access
 
 An operator who lost access to every organizer mailbox makes another member an organizer with `adunata grant-organizer`. The command connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that holds every migration of its release, because only `serve` migrates the database. The server of the same release or of a newer one must therefore have started against it. If a newer one has, the database must still [support the release](#return-to-an-older-release) of the command. Otherwise the command changes nothing and exits with status 65.
