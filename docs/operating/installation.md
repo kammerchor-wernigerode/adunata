@@ -884,7 +884,7 @@ The SBOM leaves out two parts that the [license notices](#license-notices) cover
 
 The packages of the client carry no license in the SBOM, so a license scanner reports their license as unknown. [`licenses.txt`](#license-notices) names the license of each package that reaches the browser.
 
-The scope of a client package tells whether it reaches the browser. A package with the scope `required` is part of the client that browsers load. A package with the scope `excluded` is not, for example because only build and test use it. A scanner that ignores the scope, such as `osv-scanner`, reports vulnerabilities of these packages too. The release notes do not name those. To see the scope of a finding, search the SBOM for the name of the package.
+The scope of a client package tells whether it reaches the browser. A package with the scope `required` is part of the client that browsers load. A package with the scope `excluded` is not, for example because only build and test use it. A scanner that ignores the scope, such as `osv-scanner`, reports vulnerabilities of these packages too. The release notes do not name those. To see the scope of a finding, search the SBOM for the `purl` with the name and the version of the package, such as `pkg:npm/lodash@4.17.21`, because the SBOM can list several versions with different scopes. In a `purl`, the `@` at the start of a name is written as `%40`, as in `pkg:npm/%40scope/name@1.2.3`.
 
 To check your version for known vulnerabilities, run a scanner that reads CycloneDX on its SBOM, for example [`osv-scanner`](https://google.github.io/osv-scanner/). It needs a network. Run this command in the directory of the file, here with the SBOM of the archive for `x86_64`:
 
@@ -892,7 +892,7 @@ To check your version for known vulnerabilities, run a scanner that reads Cyclon
 osv-scanner scan source --lockfile adunata-x86_64-linux.cdx.json
 ```
 
-The command exits with status 0 if it finds nothing and with status 1 if it finds a vulnerability. It recognizes the format by the name of the file, so a copy has to keep the ending `.cdx.json`. The scope of a reported client package tells whether browsers load it.
+The command exits with status 0 if it finds nothing and with status 1 if it finds a vulnerability. Any other status means that the check failed and says nothing about vulnerabilities. It recognizes the format by the name of the file, so a copy has to keep the ending `.cdx.json`.
 
 Use the SBOM of the version that runs and not the one of the newest release. Where it is depends on how you installed Adunata:
 
@@ -903,7 +903,7 @@ Use the SBOM of the version that runs and not the one of the newest release. Whe
     docker compose cp adunata:/share/licenses/sbom.cdx.json .
     ```
 
-    With Podman, use `podman cp adunata:/share/licenses/sbom.cdx.json .` instead. Then name `sbom.cdx.json` in the command of the scanner.
+    Without Compose, use `docker cp <container>:/share/licenses/sbom.cdx.json .` with the name of your container instead, and with Podman `podman cp adunata:/share/licenses/sbom.cdx.json .`. Then name `sbom.cdx.json` in the command of the scanner.
 - The NixOS module builds Adunata from source and installs no SBOM. Take the file from the release whose tag the flake input names. It lists the same crates and client packages, because both builds use the same lock files. An input without a tag may follow a commit that no release holds.
 
 A scan of the host does not replace this check, because it does not see the crates and npm packages inside the binary. In the SBOM of the image, `osv-scanner` skips the system packages, such as glibc. A result without a finding therefore says nothing about them. Their fixes arrive with a release.
