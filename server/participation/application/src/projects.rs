@@ -8,7 +8,7 @@ use use_case::{Failure, Transactions, finish};
 use crate::answers::{active_among, own_standing};
 use crate::placing::{
     about_invitations, distinct, line_up_of, own_links, placement, projects_of, store_placement,
-    withdraw_replaced, without,
+    told_current_state, withdraw_replaced, without,
 };
 use crate::{
     Clock, Instance, Mail, MailState, MailSubject, Member, MemberOrder, OrganizerProof,
@@ -152,6 +152,14 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         .map(|member| (*member, MailSubject::Project(project.id)))
         .collect();
     withdraw_replaced(suppliers, connection, replaced).await?;
+    let told = letters
+        .iter()
+        .flat_map(|letter| {
+            let gatherings = letter.gatherings.iter();
+            gatherings.map(|planned| (planned.id(), letter.member.id))
+        })
+        .collect();
+    told_current_state(store, connection, told).await?;
     let count = letters.len();
     for letter in letters {
         let mail = Mail::Project {

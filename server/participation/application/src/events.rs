@@ -30,7 +30,7 @@ impl fmt::Display for AnnouncedGatheringIsGone {
 
 impl Error for AnnouncedGatheringIsGone {}
 
-async fn announced<C: Send, P: Suppliers<C>>(
+pub async fn announced<C: Send, P: Suppliers<C>>(
     suppliers: &P,
     connection: &mut C,
     id: GatheringId,
@@ -74,6 +74,7 @@ pub async fn gathering_cancelled_in<C: Send, S: Store<C>, P: Suppliers<C>>(
     gathering: GatheringId,
 ) -> Result<(), Failure> {
     let planned = announced(suppliers, connection, gathering, clock.today()).await?;
+    store.delete_changes_at(connection, &[gathering]).await?;
     queue_cancellations(store, suppliers, connection, &planned, true).await
 }
 
@@ -125,6 +126,7 @@ pub async fn gathering_about_to_be_deleted_in<C: Send, S: Store<C>, P: Suppliers
     store
         .delete_traces_of_gatherings(connection, &[gathering])
         .await?;
+    store.delete_changes_at(connection, &[gathering]).await?;
     let about = about_invitations(&ids);
     if !cancelled_by_deletion && let Some(cancelled_at) = planned.cancelled_at {
         suppliers.release(connection, &about, cancelled_at).await?;
@@ -262,6 +264,7 @@ pub async fn member_about_to_be_deleted_in<C: Send, S: Store<C>>(
     member: MemberId,
 ) -> Result<(), Failure> {
     store.delete_invitations_of(connection, member).await?;
+    store.delete_heard_schedules_of(connection, member).await?;
     store.delete_from_line_ups(connection, member).await
 }
 
@@ -393,6 +396,7 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
+                "delete changes of 1",
                 "address members 4,5",
                 "withdraw mails about invitation 104 for 4",
                 "queue cancellation of 1 about 104 for 4",
@@ -431,6 +435,7 @@ mod tests {
                 "lock invitations at 1",
                 "delete invitations 104",
                 "delete traces of 1",
+                "delete changes of 1",
                 "remove mails about invitation 104",
             ])
         );
@@ -448,6 +453,7 @@ mod tests {
                 "lock invitations at 1",
                 "delete invitations 104",
                 "delete traces of 1",
+                "delete changes of 1",
                 "release mails about invitation 104",
                 "remove mails about invitation 104",
             ])
@@ -543,7 +549,11 @@ mod tests {
         .unwrap();
         assert_eq!(
             ports.journal(),
-            Journal::of(&["delete invitations of 4", "delete 4 from line-ups"])
+            Journal::of(&[
+                "delete invitations of 4",
+                "delete what 4 has yet to hear",
+                "delete 4 from line-ups",
+            ])
         );
     }
 

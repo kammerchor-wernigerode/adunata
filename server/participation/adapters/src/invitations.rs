@@ -258,6 +258,7 @@ async fn list_invitations<S: Wiring>(
         &state.snapshots(),
         &Tables,
         &state.suppliers(),
+        &state.instance(),
         &organizer,
         GatheringId(id),
     )

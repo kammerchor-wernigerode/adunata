@@ -138,7 +138,9 @@ export const CreateGatheringBody = zod.object({
 }).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
-  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.')
+  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.'),
+  "notifyMembers": zod.boolean().nullish().describe('Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it.'),
+  "replacesWaitingMail": zod.boolean().optional().describe('The value `replaces` of the answer that the decision follows. A decision against a mail is asked again when no mail waits any more.')
 })
 
 export const CreateGatheringResponse = zod.object({
@@ -247,7 +249,9 @@ export const ChangeGatheringBody = zod.object({
 }).describe('The last day itself, with the end time for a gathering that has times.'),
   "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
-  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.')
+  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.'),
+  "notifyMembers": zod.boolean().nullish().describe('Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it.'),
+  "replacesWaitingMail": zod.boolean().optional().describe('The value `replaces` of the answer that the decision follows. A decision against a mail is asked again when no mail waits any more.')
 })
 
 export const ChangeGatheringResponse = zod.object({
@@ -875,7 +879,29 @@ export const ExportMemberResponse = zod.object({
   "lastDay": zod.iso.date()
 }))
 }),zod.null()]).optional()
-}).describe('A project whose line-up holds the member or that has a record of a link for the member.')).describe('The projects by name.')
+}).describe('A project whose line-up holds the member or that has a record of a link for the member.')).describe('The projects by name.'),
+  "changesToHear": zod.array(zod.object({
+  "gathering": zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date()
+}),
+  "heard": zod.object({
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date(),
+  "start": zod.union([zod.object({
+  "time": zod.string(),
+  "timeZone": zod.string()
+}),zod.null()]).optional(),
+  "end": zod.union([zod.object({
+  "time": zod.string(),
+  "timeZone": zod.string()
+}),zod.null()]).optional(),
+  "places": zod.array(zod.string())
+}).describe('The days, times and places of a gathering that the member heard last.'),
+  "mailWaits": zod.boolean().describe('Whether a mail about the change waits. The mail leaves out a member who declined or was taken out and has not come back.')
+})).describe('The gatherings whose changed days, times or places no mail told the member yet, by their first day.')
 }).and(zod.object({
   "member": zod.object({
   "id": zod.int(),

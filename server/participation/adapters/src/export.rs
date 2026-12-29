@@ -1,17 +1,18 @@
 use participation_application as application;
 use participation_application::{
-    Answer, InvitationRecord, ParticipationRecord, PlannedGathering, PlannedProject,
-    ProjectLinkRecord, ProjectRecord, TakenOut,
+    Answer, HeardSchedule, HeardTime, InvitationRecord, ParticipationRecord, PlannedGathering,
+    PlannedProject, ProjectLinkRecord, ProjectRecord, StoredChange, TakenOut,
 };
 use serde::Serialize;
 use time::serde::rfc3339;
-use time::{Date, OffsetDateTime};
+use time::{Date, OffsetDateTime, Time};
 use utoipa::ToSchema;
 
 use crate::overview::ChangedBy;
 use crate::representation::ResponseValues;
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
+time::serde::format_description!(hour_and_minute, Time, "[hour]:[minute]");
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -96,11 +97,47 @@ pub struct ExportedProject {
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedHeardTime {
+    #[serde(with = "hour_and_minute")]
+    #[schema(value_type = String, example = "18:00")]
+    time: Time,
+    time_zone: String,
+}
+
+/// The days, times and places of a gathering that the member heard last.
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedHeardSchedule {
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    first_day: Date,
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    last_day: Date,
+    start: Option<ExportedHeardTime>,
+    end: Option<ExportedHeardTime>,
+    places: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedChangeToHear {
+    gathering: ExportedGathering,
+    heard: ExportedHeardSchedule,
+    /// Whether a mail about the change waits. The mail leaves out a member who declined or was taken out and has not come back.
+    mail_waits: bool,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ExportedParticipation {
     /// Every stored invitation, by the first day of its gathering.
     invitations: Vec<ExportedInvitation>,
     /// The projects by name.
     projects: Vec<ExportedProject>,
+    /// The gatherings whose changed days, times or places no mail told the member yet, by their first day.
+    changes_to_hear: Vec<ExportedChangeToHear>,
 }
 
 impl From<PlannedGathering> for ExportedGathering {
@@ -194,11 +231,47 @@ impl From<ProjectRecord> for ExportedProject {
     }
 }
 
+impl From<HeardTime> for ExportedHeardTime {
+    fn from(heard: HeardTime) -> Self {
+        Self {
+            time: heard.time,
+            time_zone: heard.zone,
+        }
+    }
+}
+
+impl From<HeardSchedule> for ExportedHeardSchedule {
+    fn from(heard: HeardSchedule) -> Self {
+        let (start, end) = heard
+            .times
+            .map(|times| (times.start.into(), times.end.into()))
+            .unzip();
+        Self {
+            first_day: heard.first_day,
+            last_day: heard.last_day,
+            start,
+            end,
+            places: heard.places,
+        }
+    }
+}
+
+impl From<(PlannedGathering, StoredChange)> for ExportedChangeToHear {
+    fn from((gathering, change): (PlannedGathering, StoredChange)) -> Self {
+        Self {
+            gathering: gathering.into(),
+            heard: change.heard.into(),
+            mail_waits: change.mail_waits,
+        }
+    }
+}
+
 impl From<ParticipationRecord> for ExportedParticipation {
     fn from(record: ParticipationRecord) -> Self {
         Self {
             invitations: record.invitations.into_iter().map(Into::into).collect(),
             projects: record.projects.into_iter().map(Into::into).collect(),
+            changes_to_hear: record.changes_to_hear.into_iter().map(Into::into).collect(),
         }
     }
 }

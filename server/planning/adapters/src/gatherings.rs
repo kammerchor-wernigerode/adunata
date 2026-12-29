@@ -141,6 +141,20 @@ pub struct GatheringInput {
     /// The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.
     #[serde(default)]
     pub join_confirmation: Option<String>,
+    /// Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it.
+    #[serde(default)]
+    pub notify_members: Option<bool>,
+    /// The value `replaces` of the answer that the decision follows. A decision against a mail is asked again when no mail waits any more.
+    #[serde(default)]
+    pub replaces_waiting_mail: bool,
+}
+
+/// The members whom a mail about the change would tell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct MembersToTell {
+    pub count: usize,
+    /// Whether the mail replaces one about an earlier change that still waits.
+    pub replaces: bool,
 }
 
 impl GatheringInput {
@@ -167,6 +181,8 @@ impl GatheringInput {
             response_deadline_days: self.response_deadline_days,
             projects: self.project_ids.into_iter().map(ProjectId).collect(),
             join_confirmation: self.join_confirmation,
+            notify_members: self.notify_members,
+            replaces_waiting_mail: self.replaces_waiting_mail,
         })
     }
 }
@@ -254,6 +270,13 @@ fn answered<T>(
         Ok(Err(SaveRefusal::Refused)) => {
             invalid(vec![field_error("projectIds", ErrorCode::Changed)])
         }
+        Ok(Err(SaveRefusal::TellsMembers(mail))) => {
+            let body = MembersToTell {
+                count: mail.count,
+                replaces: mail.replaces,
+            };
+            (StatusCode::CONFLICT, Json(body)).into_response()
+        }
         Err(failure) => failed(failure),
     }
 }
@@ -334,6 +357,7 @@ async fn get_gathering<S: Wiring>(
         (status = 200, description = "Gathering changed", body = Gathering),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
+        (status = 409, description = "The change would tell members by mail and the request holds no decision about it or one that counts on a waiting mail which left. Nothing is stored", body = MembersToTell),
         (status = 422, description = "Change invalid, a join refused, a project gone or the gathering has ended", body = web::ValidationErrors),
     )
 )]

@@ -1005,6 +1005,7 @@ mod integration {
         let mut form = instance.form(advent, &[project]).await;
         form["end"] = json!({ "date": last.to_string() });
         form["joinConfirmation"] = check.json["confirmation"].clone();
+        form["notifyMembers"] = json!(false);
         let saved = instance
             .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
             .await;

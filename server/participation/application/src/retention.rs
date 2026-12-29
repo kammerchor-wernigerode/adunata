@@ -50,6 +50,7 @@ where
         store
             .delete_traces_of_gatherings(connection, &ended)
             .await?;
+        store.delete_changes_at(connection, &ended).await?;
     }
     if let Some(day) = kept_since(periods.days_of_comments, today) {
         let ended = suppliers.gatherings_ended_before(connection, day).await?;
@@ -138,6 +139,7 @@ mod tests {
                 "delete invitations 104",
                 "delete line-ups 6,7",
                 "delete traces of 1",
+                "delete changes of 1",
                 "clear comments of responses at 1",
                 "clear comments of declines at 1",
                 "remove mails about invitation 104,project 6,project 7",

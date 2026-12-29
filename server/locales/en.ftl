@@ -125,6 +125,39 @@ cancellation-mail-body = { $title } in { $location }, { $span }, does not take p
 cancellation-mail-body-without-place = { $title }, { $span }, does not take place. There is nothing more for you to do.
 cancellation-mail-calendar = The attached file marks the entry in your calendar as cancelled.
 
+change-mail-subject = Changed: { $title }, { $span }
+change-mail-title = Changed: { $title }
+change-mail-preheader-date = Date changed.
+change-mail-preheader-places = { $count ->
+        [one] New place: { $location }.
+       *[other] New places: { $location }.
+    }
+change-mail-preheader-place-removed = Place changed.
+change-mail-preheader-date-and-places = Date and place changed.
+change-mail-date = the date has changed.
+change-mail-places = the place has changed.
+change-mail-date-and-places = date and place have changed.
+change-mail-earlier = Previously: { $value }
+change-mail-answer-stays = Your response stays.
+change-mail-answer-change = If it no longer fits, change it.
+change-mail-no-answer = We have no answer from you yet.
+change-mail-ask = Tell us whether and when you come.
+change-mail-begun = The gathering has begun. Your response stays and can no longer be changed.
+change-mail-cannot-come = If you can no longer come, speak with the people who plan the gathering.
+change-mail-questions = If you have questions, speak with the people who plan the gathering.
+change-mail-deadline = New deadline for responses: by the end of { $day }.
+change-mail-deadline-passed = The deadline for responses passed on { $day }.
+change-mail-new-deadline-passed = The new deadline for responses passed on { $day }.
+change-mail-still-decline = You can still decline.
+change-mail-change-otherwise = If you want to change something else, speak with the people who plan the gathering.
+change-mail-come = If you want to come, speak with the people who plan the gathering.
+change-mail-arrival-outside = Your arrival lies before the new start.
+change-mail-departure-outside = Your departure lies after the new end.
+change-mail-arrival-outside-same-start = Your arrival lies before the start of the gathering.
+change-mail-departure-outside-same-end = Your departure lies after the end of the gathering.
+change-mail-check = Please check it.
+change-mail-check-both = Please check both.
+
 project-mail-subject = { $count ->
         [one] Invitation: { $name }, one gathering
        *[other] Invitation: { $name }, { $count } gatherings
@@ -735,6 +768,16 @@ member-links-text = { $count ->
     }
 member-links-send = Save and send new links
 member-links-without = Save without sending
+
+gathering-change-title = Send a mail about the change?
+gathering-change-text = { $count ->
+        [one] The mail goes to one member in 5 minutes.
+       *[other] The mail goes to { $count } members in 5 minutes.
+    }
+gathering-change-replaces = It replaces the waiting mail about an earlier change. Without a new mail, the waiting one goes out with the new state.
+gathering-change-mail-left = The waiting mail went out meanwhile. Choose again.
+gathering-change-send = Save and send mail
+gathering-change-without = Save without a new mail
 
 settings-title = Settings
 settings-all = All settings

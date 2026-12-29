@@ -99,13 +99,13 @@ Two decisions shape the cut.
 |Access|Roster|Conformist|
 |Participation and Access|Delivery|Open host service|
 
-Roster and Planning know no other context and announce what happened as a domain event. Planning sends no mail. The mail about a cancelled or deleted gathering goes to members that only Participation knows, so Participation sends it when the event arrives. Access is a conformist. It takes what it reads of a member, such as the identifier and the active state, as Roster defines it and has no wish that Roster follows. Its adapter still keeps the types of Roster out of the domain of Access. The table shows who uses whom. The event about a gathering about to be cancelled announces only the attempt. Planning raises it before it locks the gathering for a cancellation and for every deletion, so a receiver cannot conclude that a cancellation follows. A pair that only a domain event connects, such as Delivery and Roster, stands in the table of notifications below. Every other pair of contexts has no relation.
+Roster and Planning know no other context and announce what happened as a domain event. Planning sends no mail. The mail about a cancelled or deleted gathering goes to members that only Participation knows, so Participation sends it when the event arrives. The mail about changed days, times or places follows the same rule. Before Planning announces such a change without a decision of the organizer, it asks through a port of its own how many members a mail would tell, and the binary answers it with the number of Participation. Letting the receiver of the event refuse with the question was rejected, because every use case that raises an event would then have to handle a case that only one event can raise. Access is a conformist. It takes what it reads of a member, such as the identifier and the active state, as Roster defines it and has no wish that Roster follows. Its adapter still keeps the types of Roster out of the domain of Access. The table shows who uses whom. The event about a gathering about to be cancelled announces only the attempt. Planning raises it before it locks the gathering for a cancellation and for every deletion, so a receiver cannot conclude that a cancellation follows. A pair that only a domain event connects, such as Delivery and Roster, stands in the table of notifications below. Every other pair of contexts has no relation.
 
 A list that shows data of Planning together with data of Participation, such as the gatherings with their count of answers or a project with the size of its line-up, is a query of Participation. Participation may use Planning, and it reads the gatherings and projects through its port. A dependency from Planning to Participation was rejected, because it closes a cycle. [How contexts connect](08-cross-cutting-concepts.md#how-contexts-connect) holds the rule.
 
 |Notified context|Raising context|Events|
 |-|-|-|
-|Participation|Planning|A gathering about to be cancelled, a cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a project about to be deleted|
+|Participation|Planning|A gathering about to be cancelled, a cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a gathering whose days, times or places changed, a project about to be deleted|
 |Participation|Roster|A member about to be deleted, a member who became active again, a member with a new address|
 |Access|Roster|A member about to be deactivated, a member about to be deleted, a member with a new address, a member who became inactive|
 |Delivery|Roster|A member about to be deleted, a member whose name or address changed|
@@ -128,7 +128,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
-|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that is about to be cancelled, that changes its state or that changes its projects and about a project about to be deleted.|
+|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that is about to be cancelled, that changes its state, its projects or its days, times or places and about a project about to be deleted. A port asks how many members a mail about a changed gathering would tell, and the binary answers it with the number of Participation.|
 |Place in the source code|`server/planning/`|
 |Open points|None.|
 
@@ -137,7 +137,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Decides who is invited to which gathering and keeps their answers.|
-|Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, the stored data of one member and the number of links to gatherings and projects that a new address of a member stops, and the use cases that react to the events of Planning and Roster.|
+|Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, the stored data of one member, the number of links to gatherings and projects that a new address of a member stops and the number of members that a mail about a changed gathering would tell, a use case that sends the due mails about changed gatherings and the use cases that react to the events of Planning and Roster.|
 |Place in the source code|`server/participation/`|
 |Open points|None.|
 
@@ -266,6 +266,8 @@ Participation is the core domain and the most complex context. The table lists i
 A response is a value object. It has no identity besides its invitation, and a later answer replaces it as a whole. One domain service places a line-up at the gatherings of its project. This rule joins line-up and invitation and belongs to neither root. The join of a gathering with invited members uses the same service. Participation reacts to the domain events of Planning and Roster listed in the table of notifications above.
 
 A line-up is loaded as a whole and names the members whose rows a change touches, and the repository writes only the differences of these members. Writing every row was rejected, because a deletion of another member or of a gathering at the same time would then bring back rows that name something gone. An aggregate per member of a project was rejected, because the rules about the line-up as a set would then span aggregates.
+
+Next to its aggregates, Participation keeps the days, times and places of a changed gathering that a member heard last. Such a row stands for a member who is behind. When the gathering gets the state back that the member heard, the row stays while mails about the gathering wait, because a further change can put the member behind again. Its presence alone therefore does not say that a member is behind. The first change that no mail carried creates it with the state before the change. Every mail that names the gathering to the member deletes it. The comparison of the row with the gathering says who gets a mail about the change and which parts it names. A row for every notified member was rejected, because each place that notifies a member would then have to write one. A history of versions in Planning was rejected, because Planning would keep data that only Participation reads.
 
 The other contexts have no level 3 for these reasons.
 

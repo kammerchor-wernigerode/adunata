@@ -224,6 +224,16 @@ mod integration {
                 },
                 { "project": { "id": 401, "name": "Requiem" }, "inLineUp": true, "link": null },
             ],
+            "changesToHear": [{
+                "gathering": rehearsal,
+                "heard": {
+                    "firstDay": "2027-03-07", "lastDay": "2027-03-09",
+                    "start": { "time": "18:00", "timeZone": "Europe/Berlin" },
+                    "end": { "time": "13:00", "timeZone": "Europe/Lisbon" },
+                    "places": ["Community hall"],
+                },
+                "mailWaits": true,
+            }],
             "mails": [
                 sign_in_mail,
                 finished_mail("sent", &json!("project/400"), 2, ["2027-01-10T10:00:00Z", "2027-01-10T10:01:00Z", "2027-01-10T10:01:05Z"]),
@@ -570,7 +580,7 @@ mod integration {
 
         use super::*;
 
-        const EXPORTED: [(&str, &str); 49] = [
+        const EXPORTED: [(&str, &str); 58] = [
             ("roster.members.id", "/member/id"),
             ("roster.members.first_name", "/member/firstName"),
             ("roster.members.last_name", "/member/lastName"),
@@ -704,9 +714,45 @@ mod integration {
             ("delivery.messages.expires_at", "/mails/0/linkExpiresAt"),
             ("delivery.messages.sent_at", "/mails/0/sentAt"),
             ("delivery.messages.failed_at", "/mails/2/failedAt"),
+            (
+                "participation.heard_schedules.gathering_id",
+                "/changesToHear/0/gathering/id",
+            ),
+            (
+                "participation.heard_schedules.first_day",
+                "/changesToHear/0/heard/firstDay",
+            ),
+            (
+                "participation.heard_schedules.last_day",
+                "/changesToHear/0/heard/lastDay",
+            ),
+            (
+                "participation.heard_schedules.start_time",
+                "/changesToHear/0/heard/start/time",
+            ),
+            (
+                "participation.heard_schedules.start_zone",
+                "/changesToHear/0/heard/start/timeZone",
+            ),
+            (
+                "participation.heard_schedules.end_time",
+                "/changesToHear/0/heard/end/time",
+            ),
+            (
+                "participation.heard_schedules.end_zone",
+                "/changesToHear/0/heard/end/timeZone",
+            ),
+            (
+                "participation.heard_schedules.places",
+                "/changesToHear/0/heard/places/0",
+            ),
+            (
+                "participation.heard_schedules.mail_waits",
+                "/changesToHear/0/mailWaits",
+            ),
         ];
 
-        const LEFT_OUT: [&str; 24] = [
+        const LEFT_OUT: [&str; 25] = [
             "participation.invitations.member_id",
             "participation.invitations.secret_hash",
             "participation.responses.invitation_id",
@@ -721,6 +767,7 @@ mod integration {
             "participation.project_link_old_links.member_id",
             "participation.project_link_old_links.secret_hash",
             "participation.project_link_old_links.link_hash",
+            "participation.heard_schedules.member_id",
             "access.sign_in_links.id",
             "access.sign_in_links.member_id",
             "access.sign_in_links.secret_hash",

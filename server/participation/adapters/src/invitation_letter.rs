@@ -72,7 +72,7 @@ impl Situation {
     }
 }
 
-fn paragraph(margin: &str, text: &str) -> String {
+pub fn paragraph(margin: &str, text: &str) -> String {
     format!("<p style=\"margin: {margin};\">{}</p>", escape_html(text))
 }
 

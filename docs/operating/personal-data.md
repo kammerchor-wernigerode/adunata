@@ -18,6 +18,7 @@ Adunata stores all of this data in its PostgreSQL database, unless this section 
 |Part in a project|Whether the member is in the line-up or is asked to join, the hash of the link to the project and its time of creation|
 |Stored decline of an asked member|The gathering, a comment and the time of the last change|
 |Records behind a link to a project|The gatherings that mails of the project named to the member and the hashes of old links to gatherings that joined the project|
+|Change of a gathering that a member has yet to hear|The member, the gathering and the days, times and places of the gathering that the last mail told the member and whether a mail about the change waits|
 |Waiting mail|Name and address of the recipient, subject, content and the calendar file. The content holds the personal link or the sign-in link.|
 |Delivery record of a mail that was sent or failed for good|The member, the invitation or the project if the mail belongs to one, the number of attempts and the times of queueing, of the last planned attempt and of delivery or failure. The record of a sign-in mail also holds the time at which its link expires.|
 
@@ -57,6 +58,7 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |-|-|
 |Comments of responses and of stored declines|The days in `retention.comment-days` after the last day of the gathering|
 |Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|The days in `retention.response-days` after the last day of the gathering|
+|Change of a gathering that a member has yet to hear|Until a mail tells the member the current state or somebody cancels the gathering, and at most as long as the invitations. When the gathering gets the state back that the member heard, the data goes at once, or, while mails about a change of the gathering wait, when that wait ends.|
 |Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
 |Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, until the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) have passed since it queued the mail. A sign-in mail fails for good earlier, when its link expires, unless an earlier release queued it [without an expiry](configuration.md#failed-deliveries). Adunata deletes a waiting sign-in mail as soon as the organizer loses the role, becomes inactive or gets a new mail address. A sign-in mail that an earlier release queued without the reference `sign-in/<id>` stays and can still arrive with a link that no longer works. If older mail is due first or Adunata does not run at the end of the wait, all of it stays until Adunata reaches the mail.|
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
@@ -72,10 +74,11 @@ A change of the mail address of a member ends the links to gatherings and projec
 
 ### Effect of `never`
 
-With `comment-days` set to `never`, a comment stays as long as its response or stored decline and goes with it after `response-days`. With `response-days` set to `never`, no period ends the data in the second and third row of the table. It then stays at the longest until somebody deletes what it belongs to:
+With `comment-days` set to `never`, a comment stays as long as its response or stored decline and goes with it after `response-days`. With `response-days` set to `never`, no period ends the data in the second, third and fourth row of the table. It then stays at the longest until somebody deletes what it belongs to:
 
 - Invitations and responses and the mails that belong to an invitation go with the gathering or the member. Deleting a project keeps them.
 - Stored declines, the gatherings that mails of a project named and hashes of old links go with the gathering, the project or the member.
+- A change that a member has yet to hear goes with the gathering or the member, or earlier, once a mail told it or the gathering is cancelled. When the gathering has the state back that the member heard, it goes too, at the latest when no mail about a change of the gathering waits any more.
 - The line-up, the asked members, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
 
 Comments still go after `comment-days` then.
@@ -98,7 +101,7 @@ This data stays until somebody deletes it, whatever the settings say:
 - the role of an organizer
 - gatherings, projects and sections with their free text
 - the line-up, the asked members, the links and the mails of a project without a gathering, with their delivery records
-- delivery records that belong to neither an invitation nor a project, which go only with the member. These are the records of sign-in mails, of cancellation mails for a deleted gathering and of cancellation mails to members who knew the gathering only from a mail of a project.
+- delivery records that belong to neither an invitation nor a project, which go only with the member. These are the records of sign-in mails, of cancellation mails for a deleted gathering, of mails about a changed gathering that carry no personal link and of cancellation mails to members who knew the gathering only from a mail of a project.
 
 The concept of [retention](../arc42/08-cross-cutting-concepts.md#retention-of-personal-data) describes how the periods work inside Adunata.
 
@@ -126,11 +129,11 @@ An organizer downloads the data that Adunata stores about a member as one JSON f
 
 1. Open "Members" and search by name or mail address. Open the member.
 2. Choose "Download JSON" under "Export data". This also works for an inactive member.
-3. Read the file before you hand it out. Its free text can name other people. This text is the comments of the person, the titles of gatherings, the names of projects, the name of the section and the subject and the calendar file of each waiting mail. The calendar file holds the places and the description of the gathering.
+3. Read the file before you hand it out. Its free text can name other people. This text is the comments of the person, the titles of gatherings, the names of projects, the name of the section, the places in `changesToHear` and the subject and the calendar file of each waiting mail. The calendar file holds the places and the description of the gathering.
 4. Search the free text that the file does not hold, as [below](#search-the-free-text), and add what you find about the person.
 5. Check the places that the export does not reach.
 
-Times of arrival and departure in the file are the times on the wall at the place of the gathering, without a time zone. All other times are in UTC.
+Times of arrival and departure in the file are the times on the wall at the place of the gathering, without a time zone. The start and the end in `changesToHear` are times on the wall in the time zone next to them. All other times are in UTC.
 
 The file leaves out this data:
 
@@ -165,7 +168,7 @@ No search of Adunata finds a name in free text, so look at each page:
 1. Open "Members", search for the person and open the member.
 2. Choose "Delete member" and confirm. This cannot be undone.
 
-Adunata then deletes the member record with the role, the sessions and the sign-in links, all invitations and responses, the places in line-ups, the state as an asked member with the stored declines, the links to projects, waiting mail and all delivery records.
+Adunata then deletes the member record with the role, the sessions and the sign-in links, all invitations and responses, the places in line-ups, the state as an asked member with the stored declines, the links to projects, the changes of gatherings that the member has yet to hear, waiting mail and all delivery records.
 
 Adunata refuses to delete the only active organizer. Give another active member the role first.
 

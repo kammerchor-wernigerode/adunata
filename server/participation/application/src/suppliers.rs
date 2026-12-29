@@ -1,5 +1,6 @@
 use participation_domain::{
-    Gathering, GatheringId, InvitationId, MailState, MemberId, ProjectId, SecretHash,
+    ChangedParts, Gathering, GatheringId, HeardSchedule, HeardTime, HeardTimes, InvitationId,
+    MailState, MemberId, ProjectId, SecretHash,
 };
 use time::{Date, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset};
 use use_case::Failure;
@@ -114,6 +115,33 @@ pub struct PlannedGathering {
 
 impl PlannedGathering {
     #[must_use]
+    pub fn schedule(&self) -> HeardSchedule {
+        let heard = |planned: &PlannedTime| HeardTime {
+            time: planned.time,
+            zone: planned.zone.clone(),
+        };
+        HeardSchedule {
+            first_day: self.gathering.first_day,
+            last_day: self.gathering.last_day,
+            times: self.times.as_ref().map(|times| HeardTimes {
+                start: heard(&times.start),
+                end: heard(&times.end),
+            }),
+            places: self.places.clone(),
+        }
+    }
+
+    #[must_use]
+    pub fn as_heard(&self, heard: &HeardSchedule, times: Option<PlannedTimes>) -> Self {
+        let mut earlier = self.clone();
+        earlier.gathering.first_day = heard.first_day;
+        earlier.gathering.last_day = heard.last_day;
+        earlier.times = times;
+        earlier.places.clone_from(&heard.places);
+        earlier
+    }
+
+    #[must_use]
     pub fn id(&self) -> GatheringId {
         self.gathering.id
     }
@@ -153,6 +181,8 @@ pub enum JoinRefusal {
 }
 
 pub trait Schedule<C>: Sync {
+    fn times_of(&self, heard: &HeardSchedule) -> Result<Option<PlannedTimes>, Failure>;
+
     fn gathering(
         &self,
         connection: &mut C,
@@ -319,6 +349,12 @@ pub enum ProjectMailKind {
     Reminder,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeptAnswer {
+    pub arrives_too_early: bool,
+    pub departs_too_late: bool,
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub enum Mail {
     Invitation {
@@ -330,6 +366,14 @@ pub enum Mail {
     Cancellation {
         invitation: Option<InvitationId>,
         gathering: PlannedGathering,
+    },
+    Change {
+        invitation: Option<InvitationId>,
+        gathering: PlannedGathering,
+        earlier: Box<PlannedGathering>,
+        changed: ChangedParts,
+        answer: Option<KeptAnswer>,
+        secret: Option<String>,
     },
     Project {
         kind: ProjectMailKind,

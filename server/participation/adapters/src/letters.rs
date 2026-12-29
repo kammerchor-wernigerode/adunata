@@ -8,6 +8,7 @@ use sqlx::PgConnection;
 use use_case::Failure;
 
 use crate::calendar_file::calendar_with;
+use crate::change_letter::Change;
 use crate::messages::reference_to;
 use crate::{Contexts, TextValue, Texts, TimesForm};
 
@@ -75,6 +76,29 @@ impl<T: Texts> Letters<T> {
                 self.cancellation(recipient, gathering),
                 calendar_with(std::slice::from_ref(gathering)),
             ),
+            Mail::Change {
+                invitation,
+                gathering,
+                earlier,
+                changed,
+                answer,
+                secret,
+            } => {
+                let change = Change {
+                    planned: gathering.clone(),
+                    earlier: earlier.as_ref().clone(),
+                    changed: *changed,
+                    answer: *answer,
+                    link: secret
+                        .as_ref()
+                        .map(|secret| format!("{}#{secret}", self.invitation_page)),
+                };
+                (
+                    invitation.map(MailSubject::Invitation),
+                    self.change(recipient, &change),
+                    calendar_with(std::slice::from_ref(gathering)),
+                )
+            }
             Mail::Project {
                 kind,
                 project,

@@ -37,6 +37,19 @@ pub async fn withdraw_replaced<C: Send, P: Suppliers<C>>(
     Ok(())
 }
 
+pub async fn told_current_state<C: Send, S: Store<C>>(
+    store: &S,
+    connection: &mut C,
+    told: Vec<(GatheringId, MemberId)>,
+) -> Result<(), Failure> {
+    if told.is_empty() {
+        return Ok(());
+    }
+    store
+        .delete_heard_schedules(connection, &distinct(told))
+        .await
+}
+
 pub fn own_links<I: Instance>(
     instance: &I,
 ) -> impl FnMut() -> Result<SecretHash, Failure> + use<'_, I> {

@@ -209,6 +209,12 @@ impl ResponseDeadline {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GatheringSchedule {
+    pub days: Days,
+    pub places: Places,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GatheringDetails {
     pub title: Title,
     pub places: Places,
@@ -221,5 +227,13 @@ impl GatheringDetails {
     #[must_use]
     pub fn last_day_to_answer(&self) -> Option<Date> {
         self.deadline?.last_day_to_answer(self.days.first())
+    }
+
+    #[must_use]
+    pub fn schedule(&self) -> GatheringSchedule {
+        GatheringSchedule {
+            days: self.days.clone(),
+            places: self.places.clone(),
+        }
     }
 }

@@ -225,6 +225,28 @@ pub async fn delete_expired(
     .await
 }
 
+pub async fn send_due_change_mails(pool: &PgPool, settings: &Settings) {
+    let sent = participation_application::send_due_change_mails(
+        &Database::new(pool.clone()),
+        &Tables,
+        &settings.suppliers(),
+        &SystemInstance {
+            today: settings.today(),
+        },
+    )
+    .await;
+    match sent {
+        Ok(failed) => {
+            for (gathering, error) in failed {
+                tracing::error!(gathering = gathering.0, %error, "mails about a changed gathering could not be queued");
+            }
+        }
+        Err(error) => {
+            tracing::error!(%error, "gatherings with due mails about a change could not be read");
+        }
+    }
+}
+
 #[cfg(test)]
 pub mod testing {
     use std::sync::Mutex;

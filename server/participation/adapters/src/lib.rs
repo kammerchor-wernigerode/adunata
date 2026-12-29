@@ -1,5 +1,7 @@
 mod answers;
 mod calendar_file;
+mod change_letter;
+mod change_store;
 mod contexts;
 mod export;
 mod gathering_head;
