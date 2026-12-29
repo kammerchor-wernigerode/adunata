@@ -729,8 +729,14 @@ pkgs.testers.runNixOSTest {
         for obstacle in ["[Unit]\\nRequires=missing.service", "[Service]\\nExecStartPre=/run/current-system/sw/bin/false"]:
             nixos.succeed("systemctl reset-failed adunata.service", f"printf '{obstacle}\\n' > {obstacle_file}")
             assert run_block(nixos, check_schema) == "", f"the check reports a status although it did not run because of {obstacle}"
-        nixos.succeed(f"rm {obstacle_file}", "systemctl reset-failed adunata.service")
+        nixos.succeed(
+            "binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\\(.*\\) serve$/\\1/p')"
+            f" && printf '[Service]\\nExecStart=\\nExecStart=%s --config %%d/configuration serve --dev\\n' \"$binary\" > {obstacle_file}"
+        )
         query(nixos, "ALTER TABLE hidden_migrations RENAME TO _sqlx_migrations")
+        nixos.succeed("systemctl reset-failed adunata.service")
+        assert run_block(nixos, check_schema) == "0\n", "the check fails for an ExecStart of the operator"
+        nixos.succeed(f"rm {obstacle_file}")
         nixos.succeed("systemctl reset-failed adunata.service")
         run_block(nixos, repair)
         nixos.wait_for_open_port(8080)
