@@ -38,6 +38,11 @@ The installation guide SHALL show how an operator checks the SBOM of the install
 #### Scenario: Finding in a package that does not reach the browser
 - **WHEN** the scanner reports a package with the scope `excluded`
 - **THEN** the section says that the package is not part of the client that browsers load and that a scanner can report it nevertheless
+- **AND** it says how to find the scope of the reported version, also for a package whose name starts with `@`
+
+#### Scenario: Check that failed
+- **WHEN** the scanner of the command exits with a status other than 0 and 1
+- **THEN** the section says that the check failed and says nothing about vulnerabilities
 
 ### Requirement: Release notes name fixed vulnerabilities
 The release notes SHALL name each vulnerability known to the project that the release fixes, in Adunata or in a dependency that ships with it. The guide to releases SHALL say so and say how a maintainer adds the text to a minor release and to a patch release.
@@ -45,6 +50,14 @@ The release notes SHALL name each vulnerability known to the project that the re
 #### Scenario: Fix in a dependency
 - **WHEN** a release updates a dependency that ships and the update fixes a known vulnerability
 - **THEN** its release notes name the dependency and the identifier of the vulnerability
+
+#### Scenario: Old version left in a build tool
+- **WHEN** a release ships a fixed version of a client package and its SBOM still lists the vulnerable version with the scope `excluded`
+- **THEN** the guide to releases tells the maintainer to name the vulnerability as fixed
+
+#### Scenario: Patch in nixpkgs without a new version
+- **WHEN** a release brings a revision of nixpkgs that patches a vulnerability in a system package of the image and keeps its version
+- **THEN** the guide to releases leads the maintainer to the commit that names the vulnerability
 
 #### Scenario: Fix outside the SBOM
 - **WHEN** a release brings a version of the Rust standard library or of the code copied from shadcn that fixes a known vulnerability
