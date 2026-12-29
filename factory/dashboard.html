@@ -352,10 +352,13 @@ const ROWS = { build: 'Build', gate: 'Gate', review: 'Review', remote: 'CI, bots
 const WORDS = { pass: 'passed', stop: 'stopped here', live: 'running', pause: 'paused here', skip: 'skipped here', none: 'not reached' }
 const SPOKEN = ['stop', 'live', 'pause', 'skip']
 
-function conflictDetail(job, n, key) {
+const runningChecks = (job, n) => job.checks?.round === n && job.checks.running || 0
+
+function cellDetail(job, n, key, s) {
   const conflict = job.rounds[n - 1]?.conflict
-  if (key !== 'merge' || !conflict) return ''
-  return `, conflict with main${conflict.length ? ` in ${plural(conflict.length, 'file', 'files')}` : ''}`
+  if (key === 'merge' && conflict) return `, conflict with main${conflict.length ? ` in ${plural(conflict.length, 'file', 'files')}` : ''}`
+  const running = key === 'remote' && s === 'stop' && runningChecks(job, n)
+  return running ? `, ${plural(running, 'check still runs', 'checks still run')}` : ''
 }
 
 function roundMap(job) {
@@ -366,11 +369,11 @@ function roundMap(job) {
     Array.from({ length: columns }, (_, i) => {
       const s = states[i]?.[key] || 'none'
       const detail = key === 'review' && job.rounds[i]
-        ? Object.entries(job.rounds[i].reviews).map(([r, v]) => `, ${NAMES[r] || r} ${v}`).join('') : conflictDetail(job, i + 1, key)
+        ? Object.entries(job.rounds[i].reviews).map(([r, v]) => `, ${NAMES[r] || r} ${v}`).join('') : cellDetail(job, i + 1, key, s)
       return `<span class="cell ${s}" title="${esc(`Round ${i + 1}, ${label}: ${WORDS[s]}${detail}`)}"></span>`
     }).join('')).join('')
   const spoken = states.map((s, i) => {
-    const at = Object.keys(ROWS).filter((k) => SPOKEN.includes(s[k])).map((k) => `${ROWS[k]} ${WORDS[s[k]]}${conflictDetail(job, i + 1, k)}`)
+    const at = Object.keys(ROWS).filter((k) => SPOKEN.includes(s[k])).map((k) => `${ROWS[k]} ${WORDS[s[k]]}${cellDetail(job, i + 1, k, s[k])}`)
     return `Round ${i + 1}: ${at.length ? at.join('. ') : s.remote === 'pass' ? 'all passed' : 'not finished'}`
   }).join('. ')
   return `<div class="map">
@@ -386,9 +389,10 @@ const copyText = (label, text, cls = '') =>
 function mergeFacts(job) {
   if (!job.pr) return 'No PR yet.'
   if (!job.checks) return `CI and the review bots have not judged round ${job.round}.`
-  const { failed, uncounted, threads, remarks, coderabbit, round } = job.checks
+  const { failed, running, uncounted, threads, remarks, coderabbit, round } = job.checks
   return [
-    failed ? `${plural(failed, 'check', 'checks')} failed` : 'CI passed',
+    failed ? `${plural(failed, 'check', 'checks')} failed${running ? `, ${running} still ${running === 1 ? 'runs' : 'run'}` : ''}`
+      : running ? `${plural(running, 'check still runs', 'checks still run')}, none failed so far` : 'CI passed',
     uncounted ? `${plural(uncounted, 'other check', 'other checks')} failed or cancelled` : '',
     threads || remarks ? '' : 'the last remote review found no open threads',
     threads ? `the last remote review found ${plural(threads, 'open thread', 'open threads')}${job.rounds[round - 1]?.remote === 'PASS' ? ', none blocks' : ''}` : '',
@@ -460,7 +464,9 @@ const unknownJob = (job) => `<article class="job card unknown">
 </article>`
 
 function openJob(job) {
-  const facts = [`Started ${since(job.started)} ago.`,
+  const running = job.stage !== 'remote' && job.checks?.round < job.round && job.checks.running
+  const facts = [running ? `${plural(running, 'check', 'checks')} of round ${job.checks.round} still ${running === 1 ? 'runs' : 'run'}.` : '',
+    `Started ${since(job.started)} ago.`,
     job.feedback_waiting ? `${job.feedback_waiting} waits for the builder.` : ''].filter(Boolean).join(' ')
   const state = stateOf(job)
   return `<article class="job ${state}">
