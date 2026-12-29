@@ -18,6 +18,7 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import { destinationSteps, gatheringStep } from '@/app/steps'
+import { FieldFailed } from '@/components/FieldFailed'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
@@ -29,6 +30,7 @@ import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { hasTimes } from '@/lib/dayOrTime'
 import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invite/choice'
+import { preselectionId } from '@/participation/invite/Preselection'
 import { useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 import { loadGathering } from '../../-components/loadGathering'
@@ -82,7 +84,8 @@ function InvitePage() {
   if (!leaving && shownInvitationList !== currentInvitationList) setShownInvitationList(currentInvitationList)
   const invitationList = leaving ? shownInvitationList : currentInvitationList
   const gatheringList = loadFailed ? undefined : loadedData(gatherings)
-  const projectList = failedToLoad(projects) ? [] : (loadedData(projects) ?? [])
+  const projectsFailed = failedToLoad(projects)
+  const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = memberList && sectionList && invitationList && gatheringList
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
@@ -176,6 +179,7 @@ function InvitePage() {
             labels={new Map([...invited].map((memberId) => [memberId, translate('invite-invited')]))}
             sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
             projects={projectList.filter((project) => project.activeLineUpCount > 0)}
+            projectsFailure={<FieldFailed failed={projectsFailed} name={translate('invite-preselection-projects')} retry={projects.refetch} focusAfterwards={preselectionId} />}
             options={gatheringOptions(gatheringList, id)}
             historyPosition={position}
             choice={choice}

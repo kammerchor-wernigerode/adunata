@@ -17,9 +17,11 @@ import { destinationSteps, projectStep } from '@/app/steps'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { activeMembers, gatheringOptions } from '@/participation/invite/choice'
+import { preselectionId } from '@/participation/invite/Preselection'
 import { emptyChoice, useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 import { GatheringSpan } from '@/components/GatheringSpan'
+import { FieldFailed } from '@/components/FieldFailed'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
@@ -97,7 +99,8 @@ function InvitePage() {
   const memberList = loadFailed ? undefined : loadedData(members)
   const sectionList = loadFailed ? undefined : loadedData(sections)
   const gatheringList = loadFailed ? undefined : loadedData(gatherings)
-  const projectList = failedToLoad(projects) ? [] : (loadedData(projects) ?? [])
+  const projectsFailed = failedToLoad(projects)
+  const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
 
   const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))
@@ -242,6 +245,7 @@ function InvitePage() {
             skipped={skipped}
             sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
             projects={projectList.filter((other) => other.activeLineUpCount > 0 && other.id !== id)}
+            projectsFailure={<FieldFailed failed={projectsFailed} name={translate('invite-preselection-projects')} retry={projects.refetch} focusAfterwards={preselectionId} />}
             options={gatheringOptions(gatheringList)}
             historyPosition={position}
             choice={choice}

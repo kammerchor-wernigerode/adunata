@@ -380,15 +380,19 @@ describe('choice of members to invite', () => {
     expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
   })
 
-  it('keeps the choice without the shortcut when the projects fail to load', async () => {
+  it('keeps the choice when the projects fail to load and offers them after "Try again"', async () => {
     handlers({ projects: [project(1, 'Passion 2028', 2)] })
-    server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 })))
-    renderApp('/gatherings/5/invite')
+    server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    const { container } = renderApp('/gatherings/5/invite')
     await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
-    await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
-    expect(screen.queryByRole('group', { name: 'Line-up of a project' })).toBeNull()
-    expect(screen.getByRole('group', { name: 'Invitees of a gathering' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    const missing = screen.getByRole('group', { name: 'Line-up of a project' })
+    expect(await violations(container)).toEqual([])
+    await userEvent.click(within(missing).getByRole('button', { name: 'Try again' }))
+    const shortcut = screen.getByRole('button', { name: /Apply a preselection/ })
+    await waitFor(() => expect(missing.isConnected).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(shortcut))
+    await userEvent.click(shortcut)
+    expect(await screen.findByRole('option', { name: /Passion 2028/ })).toBeTruthy()
   })
 
   it('names the search in the status line and resets it into the search field', async () => {
@@ -1129,7 +1133,7 @@ describe('stored choice at the end of the session', () => {
     await tickTwo()
     server.use(refusedList)
     await applyPreselection(preselection)
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByRole('alert').some((alert) => alert.textContent !== '')).toBe(true))
     expect(storedInSession()).not.toContain('ticked')
     expect(statusLine().textContent).toBe('0 of 3 active members selected')
   })

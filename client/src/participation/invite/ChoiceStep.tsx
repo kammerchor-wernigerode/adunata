@@ -1,5 +1,5 @@
 import type { HistoryState } from '@tanstack/react-router'
-import { type ReactElement, useEffect, useId, useRef, useState } from 'react'
+import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { listInvitations, listLineUp } from '@/api/generated/api'
 import type { ListedProject, Member } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
@@ -34,6 +34,7 @@ type ChoiceStepProps = {
   skipped?: (count: number) => Message | undefined
   sectionNames: Map<number, string>
   projects: ListedProject[]
+  projectsFailure: ReactNode
   options: GatheringOption[]
   historyPosition: number
   choice: Choice
@@ -45,7 +46,7 @@ const announcePause = 500
 
 const noMembers = new Set<string>()
 
-export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
+export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, projectsFailure, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [moves, setMoves] = useState(0)
   const loading = useSubmission({ sharedKey: `${useId()}/${moves}` })
@@ -182,6 +183,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
 
   return (
     <Section className="flex flex-col gap-5">
+      {projectsFailure}
       <Preselection
         projects={projects}
         options={options}
