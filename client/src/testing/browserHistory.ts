@@ -27,7 +27,7 @@ export function reloadInBrowser({ router }: ReturnType<typeof renderApp>) {
   return renderOnBrowserHistory()
 }
 
-export function refuseSessionStorage() {
+export function refuseBrowserStorage() {
   const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('refused')
   })

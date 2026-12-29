@@ -1021,6 +1021,17 @@ As soon as one project exists, the gathering list SHALL show the choice "Order",
 - **WHEN** the storage of the device throws on every read and every write and the organizer opens the gathering list with a project
 - **THEN** the list stands by project with only the latest year of each section open, and choosing "By date" still shows the list by date
 
+### Requirement: Order of the gathering list across tabs and without storage
+When an organizer chooses an order in one tab and the browser stores it, the gathering list in every other open tab of the same browser SHALL change to that order without a reload. When the browser refuses to store the chosen order, Adunata SHALL keep it until the page reloads or another tab stores an order, also while the organizer visits other pages.
+
+#### Scenario: Order chosen in another tab
+- **WHEN** the gathering list is open by project in two tabs and an organizer chooses "By date" in one of them
+- **THEN** the other tab shows "By date" chosen and the list by date
+
+#### Scenario: Refused order lasts across pages
+- **WHEN** the browser refuses to store the order and an organizer chooses "By date", opens the page of a project and returns to the gathering list
+- **THEN** the gathering list opens by date
+
 ### Requirement: Current projects in the gathering list
 By project, the section "Current projects", in German "Aktuelle Projekte", SHALL show one group per current project in the order of current projects. A group SHALL show all gatherings of its project by first day, past, cancelled and upcoming together, as rows of the gathering list. A gathering in several projects SHALL stand in the group of each. A section without an entry SHALL show "None yet.", in German "Noch keine.".
 

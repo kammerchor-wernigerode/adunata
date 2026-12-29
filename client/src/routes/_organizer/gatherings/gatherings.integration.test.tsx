@@ -27,6 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
 import { focusedHeading, followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
@@ -1408,7 +1409,28 @@ describe('gathering list by project', () => {
     expect(localStorage.getItem('adunata.gathering-order')).toBe('date')
   })
 
-  it('opens by date again on the way back from a project through the menu', async () => {
+  it('stands by project when the device holds an unknown order', async () => {
+    localStorage.setItem('adunata.gathering-order', 'newest')
+    byProject([march], [], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    expect(chip('By project').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('follows an order chosen in another tab', async () => {
+    byProject([march], [], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    localStorage.setItem('adunata.gathering-order', 'date')
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'adunata.gathering-order' })))
+    expect(chip('By date').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it.each([
+    ['', () => {}, 'date'],
+    [' while the browser refuses to store the order', refuseBrowserStorage, null],
+  ])('opens by date again on the way back from a project through the menu%s', async (_, prepare, stored) => {
+    prepare()
     byProject([march], [], [oratorio])
     server.use(
       getGetProjectMockHandler(oratorio),
@@ -1419,6 +1441,7 @@ describe('gathering list by project', () => {
     )
     const { router } = renderApp('/gatherings')
     await userEvent.click(await screen.findByRole('radio', { name: 'By date' }))
+    expect(localStorage.getItem('adunata.gathering-order')).toBe(stored)
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } }))
     await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
     await followDestination('Gatherings')

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { getListGatheringsQueryOptions, useListGatherings } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
@@ -11,7 +11,7 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { ByDate } from './-components/ByDate'
 import { ByProject } from './-components/ByProject'
 import { GatheringOrder } from './-components/GatheringOrder'
-import { readOrder, storeOrder, type Order } from './-components/orderStorage'
+import { chooseOrder, useOrder } from './-components/orderStore'
 
 export const Route = createFileRoute('/_organizer/gatherings/')({
   loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListGatheringsQueryOptions()),
@@ -25,13 +25,8 @@ function GatheringListPage() {
   const gatherings = useListGatherings()
   const failed = failedToLoad(gatherings)
   const list = failed ? undefined : dataOf(gatherings.data)
-  const [order, setOrder] = useState(readOrder)
+  const order = useOrder((state) => state.order)
   const ordered = list !== undefined && list.projects.length > 0
-
-  function choose(chosen: Order) {
-    setOrder(chosen)
-    storeOrder(chosen)
-  }
 
   return (
     <>
@@ -55,7 +50,7 @@ function GatheringListPage() {
         </Alert>
       )}
       {failed && <LoadFailed retry={gatherings.refetch} focusAfterwards={titleId} />}
-      {ordered && <GatheringOrder order={order} onChange={choose} />}
+      {ordered && <GatheringOrder order={order} onChange={chooseOrder} />}
       {list && (ordered && order === 'project' ? <ByProject list={list} /> : <ByDate list={list} />)}
     </>
   )

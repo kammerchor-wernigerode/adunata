@@ -361,6 +361,29 @@ The client holds no logic of the domain except the doubled check of input, see [
 
 The [testing concept](#testing) says which level of tests checks these rules.
 
+### State of the client
+
+Each kind of state has one place.
+
+|State|Place|
+|-|-|
+|Data of the server|TanStack Query, never copied into a store|
+|State that a link should carry and that is not personal|Address|
+|Input of a form|React Hook Form|
+|State that only one page needs while it is open|`useState`|
+|State that outlives the page|Zustand, in memory or in the session storage|
+|Preference for this device|Zustand with its middleware `persist`, in the local storage|
+
+[ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives. The table does not cover whether a request runs, failed or was refused.
+
+|Rule|Reason|
+|-|-|
+|Names, mail addresses and search terms go neither into the address nor into the local storage.|They are personal data. An address ends up in the history of the browser and in links, and the local storage outlives the session.|
+|State in memory or in the session storage that holds personal data ends with the session of the organizer. The clearing uses the way in which the client learns of that end and adds no detection of its own.|The next person who signs in in the same tab does not see it.|
+|A store belongs to the route, the domain module or the shared block that owns the state. No single store holds the state of the whole client.|Code that changes together stays together.|
+|A store reaches the storage of the browser only through the adapter `browserStorage`. It checks stored data before the store uses it. It stores no version, so the check of a store also has to accept or convert the older forms of its data. When the browser refuses to write, the store keeps the value in memory until the page reloads, and the adapter tells the store about the refusal. The person sees no message. Unsaved input is the exception. Its store uses that report to fall back to the history entry, as the rule for unsaved input above says.|A blocked or full storage and invalid data never break a page, and unsaved input still survives a reload.|
+|A store in the local storage follows a change that another tab makes.|A preference belongs to the device and not to one tab.|
+
 ## Process model
 
 An instance is one process that holds every context, see [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md). The delivery of mail and the retention timer run as [background work](#background-work) inside it. The limit of sign-in requests per network address lives in its memory, and so do the last values of the [settings that change while Adunata runs](#settings-that-change-while-adunata-runs). The start reads those again, so a restart loses only the limit. Everything else is in PostgreSQL.

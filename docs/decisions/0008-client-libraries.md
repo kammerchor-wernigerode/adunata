@@ -31,7 +31,7 @@ We considered MUI, a complete design system with a Material look, CSS-in-JS at r
 
 ## Status
 
-Accepted
+Accepted. [ADR 0039](0039-zustand-for-client-state-that-outlives-a-page.md) adds a library for client state that outlives a page.
 
 ## Consequences
 
