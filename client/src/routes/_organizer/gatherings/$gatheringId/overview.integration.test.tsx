@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type RequestHandler } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { sessionQueryOptions } from '@/access/useOrganizer'
-import { getOverviewQueryKey } from '@/api/generated/api'
+import { getGetGatheringQueryOptions, getOverviewQueryKey, getOverviewQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -2376,8 +2376,10 @@ describe('end of the kept overview', () => {
   })
 
   it('never shows the state of one gathering in the overview of another, nor after the way back', async () => {
-    const { router } = await openNarrowed()
+    const { router, queryClient } = await openNarrowed()
     server.use(http.get('*/api/gatherings/:id', ({ params }) => HttpResponse.json(params.id === '6' ? { ...weekend, id: 6, title: 'Concert' } : weekend)))
+    await queryClient.prefetchQuery(getGetGatheringQueryOptions(6))
+    await queryClient.prefetchQuery(getOverviewQueryOptions(6))
     const shownWithConcert: string[] = []
     const observer = new MutationObserver(() => {
       const search = screen.queryByRole<HTMLInputElement>('searchbox', { name: 'Search name' })
