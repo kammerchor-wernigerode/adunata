@@ -76,7 +76,11 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
   const heading = inProject ? (nobody ? 'line-up-nobody-title' : 'line-up-at-gathering') : nobody ? 'overview-nobody-title' : 'invitations-title'
 
   useEffect(() => {
-    if (lineUpSize !== undefined) rememberShape({ projects: true, lineUp: lineUpSize })
+    if (inProject) rememberShape({ projects: true })
+  }, [inProject])
+
+  useEffect(() => {
+    if (lineUpSize !== undefined) rememberShape({ lineUp: lineUpSize })
   }, [lineUpSize])
 
   return (
