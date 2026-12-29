@@ -22,7 +22,7 @@
 
 @custom-variant two-cards {
   @container room (width >= theme(--container-two-cards)) {
-    &:has([data-group='right'] > :is(section, [data-slot='field-set']), [data-group='right'] > fieldset > [role='alert']:not(:empty)) {
+    &:has([data-group='right'] > :is(section, fieldset)) {
       @slot;
     }
   }

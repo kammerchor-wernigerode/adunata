@@ -20,12 +20,13 @@ type Props = {
   value: number[]
   onChange: (projectIds: number[]) => void
   error?: string
+  failure?: ReactNode
   /** What saving does to the members of the gathering, below the check boxes. */
   preview?: ReactNode
 }
 
 /** The projects a gathering lies in, as check boxes. A cancelled gathering sees only the projects it lies in, because it can only leave them. */
-export function ProjectsField({ id, projects, disabled, gathering, origin, value, onChange, error, preview }: Props) {
+export function ProjectsField({ id, projects, disabled, gathering, origin, value, onChange, error, failure, preview }: Props) {
   const translate = useTranslate()
   const [firstTicks] = useState(value)
   const tickedAtStart = origin === undefined ? firstTicks : [...firstTicks, origin]
@@ -34,7 +35,7 @@ export function ProjectsField({ id, projects, disabled, gathering, origin, value
   const shown = projects.filter((project) => stored.includes(project.id) || (!onlyLeaves && (!project.past || tickedAtStart.includes(project.id))))
   const open = shown.filter((project, index) => index < openProjects || tickedAtStart.includes(project.id))
   const more = shown.filter((project) => !open.includes(project))
-  if (shown.length === 0 && !error) return null
+  if (shown.length === 0 && !error && !failure) return null
 
   function checkbox(project: Project) {
     const checkboxId = `${id}-${project.id}`
@@ -57,6 +58,7 @@ export function ProjectsField({ id, projects, disabled, gathering, origin, value
   return (
     <FieldSet disabled={disabled} data-invalid={error ? true : undefined} className="min-w-0 gap-0">
       <FieldLegend id={`${id}-legend`} tabIndex={-1} variant="label">{translate('projects-field')}</FieldLegend>
+      {failure}
       {open.map(checkbox)}
       {more.length > 0 && (
         <Collapsible>
@@ -69,7 +71,7 @@ export function ProjectsField({ id, projects, disabled, gathering, origin, value
           <CollapsibleContent>{more.map(checkbox)}</CollapsibleContent>
         </Collapsible>
       )}
-      <FieldError id={`${id}-error`} tabIndex={-1} errors={error ? [{ message: error }] : []} />
+      <FieldError id={`${id}-error`} tabIndex={-1} className={failure ? 'mt-3' : undefined} errors={error ? [{ message: error }] : []} />
       {preview}
     </FieldSet>
   )

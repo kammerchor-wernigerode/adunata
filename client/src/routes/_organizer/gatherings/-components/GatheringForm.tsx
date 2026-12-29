@@ -23,7 +23,7 @@ import type { Gathering, GatheringInput, JoinCheck, MembersToTell, Project, Vali
 import { ActionButton } from '@/components/ActionButton'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
-import { FieldFailed } from '@/components/FieldFailed'
+import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
 import { TwoGroups } from '@/components/TwoGroups'
@@ -796,10 +796,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                     <div role="status" className={saved ? undefined : 'sr-only'}>
                       {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
                     </div>
-                    <fieldset disabled={pending} className="contents">
-                      <FieldFailed failed={projectsMissing} name={translate('projects-field')} retry={projectsQuery.refetch} focusAfterwards={`${id}-projectIds-legend`} />
-                    </fieldset>
-                    {((projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
+                    <div role="alert" className="sr-only">
+                      {projectsMissing && `${translate('projects-field')}: ${translate('error-unexpected')}`}
+                    </div>
+                    {(projectsMissing || (projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
                       <Controller
                         control={form.control}
                         name="projectIds"
@@ -816,7 +816,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                               onChange(projectIds)
                             }}
                             error={textOfProjectsError()}
-                            preview={<ProjectsPreview ticked={value} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
+                            failure={projectsMissing && <LoadFailed retry={projectsQuery.refetch} focusAfterwards={`${id}-projectIds-legend`} announcedElsewhere />}
+                            preview={!projectsMissing && <ProjectsPreview ticked={value} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
                           />
                         )}
                       />

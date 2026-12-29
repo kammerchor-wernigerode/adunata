@@ -120,7 +120,7 @@ async function projectsSettled(queryClient: QueryClient) {
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 }
 
-const outsideField = { ignore: '[role="group"] p' }
+const outsideField = { ignore: 'fieldset p, .sr-only' }
 
 async function fillRequired() {
   await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
@@ -284,6 +284,31 @@ describe('field of the projects', () => {
     await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
     await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole('group', { name: 'Projects' })).getByText('Projects')))
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+  })
+
+  it('keeps a refusal with its focus in one field when the projects fail to load after it', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 }))
+    const { container } = renderApp('/gatherings/new?project=7')
+    await fillRequired()
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    const projects = heldRequest('*/api/projects')
+    server.use(projects.handler)
+    await userEvent.click(save())
+    const refusal = await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')
+    const focused = refusal.closest('[role="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(focused))
+    await projects.asked()
+    projects.answer(HttpResponse.error())
+    const retry = await within(field()).findByRole('button', { name: 'Try again' })
+    expect(field().contains(refusal)).toBe(true)
+    expect(document.activeElement).toBe(focused)
+    expect(within(field()).queryByRole('checkbox')).toBeNull()
+    expect(await violations(container)).toEqual([])
+    server.use(getListProjectsMockHandler([project(1, 'Passion')]))
+    await userEvent.click(retry)
+    await within(field()).findByRole('checkbox', { name: 'Passion' })
+    expect(within(field()).queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('ticks the project it was opened from once a list answered with an error status loads again', async () => {
