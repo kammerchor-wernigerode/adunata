@@ -70,40 +70,56 @@ fn client_address(
     if !is_trusted(peer) {
         return peer;
     }
-    let forwarded: Vec<IpAddr> = headers
+    headers
         .get_all("x-forwarded-for")
         .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(','))
-        .map(|entry| entry.trim().parse::<IpAddr>().ok())
-        .collect::<Option<_>>()
-        .unwrap_or_default();
-    forwarded
-        .into_iter()
         .rev()
-        .find(|address| !is_trusted(*address))
+        .flat_map(|line| line.as_bytes().rsplit(|byte| *byte == b','))
+        .map(parse_address)
+        .find(|entry| !entry.is_some_and(&is_trusted))
+        .flatten()
         .unwrap_or(peer)
+}
+
+fn parse_address(entry: &[u8]) -> Option<IpAddr> {
+    std::str::from_utf8(entry.trim_ascii()).ok()?.parse().ok()
 }
 
 #[cfg(test)]
 mod tests {
+    use axum::http::HeaderValue;
+
     use super::*;
 
     #[test]
     fn client_address_behind_proxies() {
         let trusted = |address: IpAddr| address.to_string().starts_with("10.");
-        let headers = |value: &str| {
-            let mut headers = HeaderMap::new();
-            headers.insert("x-forwarded-for", value.parse().unwrap());
-            headers
-        };
         let proxy: IpAddr = "10.0.0.2".parse().unwrap();
-        assert_eq!(
-            client_address(proxy, &headers("1.1.1.1, 2.2.2.2, 10.0.0.3"), trusted),
-            "2.2.2.2".parse::<IpAddr>().unwrap()
-        );
-        assert_eq!(client_address(proxy, &HeaderMap::new(), trusted), proxy);
-        assert_eq!(client_address(proxy, &headers("garbage"), trusted), proxy);
+        let client: IpAddr = "2.2.2.2".parse().unwrap();
+        let cases: [(&[&[u8]], IpAddr); 11] = [
+            (&[b"1.1.1.1, 2.2.2.2, 10.0.0.3"], client),
+            (&[b"garbage, 2.2.2.2"], client),
+            (&[b"\xff, 2.2.2.2"], client),
+            (&[b"garbage", b"2.2.2.2, 10.0.0.3"], client),
+            (&[b"2.2.2.2, garbage"], proxy),
+            (&[b"2.2.2.2, \xff"], proxy),
+            (&[b"2.2.2.2", b"\xff"], proxy),
+            (&[b"2.2.2.2, garbage, 10.0.0.3"], proxy),
+            (&[b"10.0.0.4, 10.0.0.3"], proxy),
+            (&[b"garbage"], proxy),
+            (&[], proxy),
+        ];
+        for (lines, expected) in cases {
+            let mut headers = HeaderMap::new();
+            for line in lines {
+                headers.append("x-forwarded-for", HeaderValue::from_bytes(line).unwrap());
+            }
+            assert_eq!(
+                client_address(proxy, &headers, trusted),
+                expected,
+                "{headers:?}"
+            );
+        }
     }
 
     #[test]
