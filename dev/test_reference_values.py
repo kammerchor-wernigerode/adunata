@@ -143,12 +143,12 @@ class CauseOfReturn(unittest.TestCase):
 class StepsOfJob(unittest.TestCase):
     START = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
-    def steps(self, minutes_of_files, ended=START + timedelta(days=1)):
+    def steps(self, minutes_of_files, ended=START + timedelta(days=1), verdict="PASS"):
         with tempfile.TemporaryDirectory() as folder:
             for name, minutes in minutes_of_files.items():
                 file = Path(folder) / name
                 file.parent.mkdir(exist_ok=True)
-                file.touch()
+                file.write_text(f"VERDICT: {verdict}\n", encoding="utf-8")
                 seconds = (self.START + timedelta(minutes=minutes)).timestamp()
                 os.utime(file, (seconds, seconds))
             return values.steps_of(Path(folder), ended)
@@ -163,7 +163,12 @@ class StepsOfJob(unittest.TestCase):
     def test_build_starts_at_the_end_of_the_round_before(self):
         self.assertEqual(self.steps(self.FILES), {
             "intake": [1], "spec": [2], "build": [7, 5, 9], "local review": [4, 1], "wait after a push": [16],
+            "wait after a push that came back": [],
         })
+
+    def test_wait_before_a_return_counts_apart(self):
+        steps = self.steps(self.FILES, verdict="CHANGES")
+        self.assertEqual((steps["wait after a push"], steps["wait after a push that came back"]), ([16], [16]))
 
     def test_copied_files_give_no_duration(self):
         steps = self.steps(self.FILES, ended=self.START - timedelta(days=1))
