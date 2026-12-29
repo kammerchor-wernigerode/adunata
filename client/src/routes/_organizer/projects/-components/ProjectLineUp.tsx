@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
-import { useState } from 'react'
 import { useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import type { LineUpMember, Section } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -10,7 +9,7 @@ import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { LineUpNames } from './LineUpNames'
-import { readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
+import { foldGroup, useLineUpGroups } from './lineUpStorage'
 import { RemindLineUp } from './RemindLineUp'
 import { takesResponses } from './takesResponses'
 
@@ -41,19 +40,13 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
   const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
   const closed = gatherings !== undefined && !takesResponses(gatherings)
   const [measure, width] = useWidthInRem()
-  const [choices, setChoices] = useState(readLineUpOpen)
+  const choices = useLineUpGroups((state) => state.choices)
   const failed = failedToLoad(lineUp) || failedToLoad(sections)
   const members = failed ? undefined : dataOf(lineUp.data)
   const sectionList = failed ? undefined : dataOf(sections.data)
   const inactive = members?.filter((member) => !member.active).length ?? 0
   const recipients = members?.filter((member) => member.remindable) ?? []
   const folds = width < wide && (members?.length ?? 0) >= foldFrom
-
-  function choose(key: string, open: boolean) {
-    const next = { ...choices, [key]: open }
-    setChoices(next)
-    storeLineUpOpen(next)
-  }
 
   function group({ id, name, members: groupMembers }: Group) {
     const key = id === undefined ? 'none' : String(id)
@@ -68,7 +61,7 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
       )
     }
     return (
-      <Collapsible key={key} open={choices[key] ?? false} onOpenChange={(open) => choose(key, open)} className="min-w-0">
+      <Collapsible key={key} open={choices[key] ?? false} onOpenChange={(open) => foldGroup(key, open)} className="min-w-0">
         <h3>
           <CollapsibleTrigger asChild>
             <Button variant="outline" className="group h-auto min-h-11 w-full justify-start px-3 py-2 text-left font-heading font-(--font-weight-title) whitespace-normal wrap-anywhere aria-expanded:bg-card">
