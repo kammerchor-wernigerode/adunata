@@ -5,10 +5,8 @@ import { changeLineUp, getGetLineUpEntryQueryKey, getLineUpEntry, stopAsking } f
 import type { LineUpEntry } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
-import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { shownLongEnough } from '@/hooks/actionStore'
-import { type Outcome, useSubmission } from '@/hooks/useSubmission'
+import type { Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { finished, orFallback } from '@/lib/succeeded'
@@ -18,18 +16,19 @@ import { memberGone, namesGone, projectGone } from './goneTexts'
 type AskedLineUpProps = {
   projectId: number
   entry: LineUpEntry
+  submission: ReturnType<typeof useSubmission>
   /** Reads the member again after an action, with the notice of its success or nothing after a failure. */
   onDone: (notice?: Message) => Promise<unknown>
   onQuestionChange: (open: boolean) => void
 }
 
-export function AskedLineUp({ projectId, entry, onDone, onQuestionChange }: AskedLineUpProps) {
+export function AskedLineUp({ projectId, entry, submission, onDone, onQuestionChange }: AskedLineUpProps) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const name = `${entry.firstName} ${entry.lastName}`
   const gone = memberGone(name)
-  const { action, pending, failure, submit, reset } = useSubmission({ fallbackId: 'member-line-up-heading' })
+  const { action, pending, submit } = submission
   const addId = useId()
   const stopConsequence = translate('asked-stop-consequence')
 
@@ -75,8 +74,7 @@ export function AskedLineUp({ projectId, entry, onDone, onQuestionChange }: Aske
   }
 
   return (
-    <Section aria-labelledby="member-line-up-heading">
-      <h2 id="member-line-up-heading" tabIndex={-1}>{translate('line-up-member-section')}</h2>
+    <>
       {entry.active && (
         <>
           <p className="mt-2 max-w-reading wrap-anywhere">{translate('asked-add-consequence', { firstName: entry.firstName })}</p>
@@ -93,14 +91,8 @@ export function AskedLineUp({ projectId, entry, onDone, onQuestionChange }: Aske
         disabled={pending}
         runningText="running-save"
         onConfirm={stop}
-        onOpenChange={(open) => {
-          reset()
-          onQuestionChange(open)
-        }}
+        onOpenChange={onQuestionChange}
       />
-      <div role="alert" className="mt-2 max-w-reading empty:hidden">
-        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
-      </div>
-    </Section>
+    </>
   )
 }

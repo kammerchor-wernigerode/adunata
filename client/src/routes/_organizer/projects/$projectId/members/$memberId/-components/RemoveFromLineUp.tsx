@@ -3,7 +3,6 @@ import { useNavigate } from '@tanstack/react-router'
 import { changeLineUp } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
-import { Section } from '@/components/Section'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -45,8 +44,7 @@ export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveF
   }
 
   return (
-    <Section aria-labelledby="member-line-up-heading">
-      <h2 id="member-line-up-heading">{translate('line-up-member-section')}</h2>
+    <>
       <p className="mt-2 mb-3 max-w-reading wrap-anywhere">{consequence}</p>
       <DestructiveQuestion
         label={translate('line-up-member-remove')}
@@ -56,6 +54,6 @@ export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveF
         onConfirm={remove}
         onOpenChange={onQuestionChange}
       />
-    </Section>
+    </>
   )
 }

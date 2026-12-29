@@ -18,7 +18,7 @@ import {
 import type { Gathering, LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { failure, gone } from '@/testing/answers'
+import { failedText, failure, gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { isLocked, labelOf } from '@/testing/signs'
@@ -361,6 +361,10 @@ function linkSection() {
   return screen.getByRole('region', { name: 'Link to the project' })
 }
 
+function lineUpSection() {
+  return screen.getByRole('region', { name: 'Line-up' })
+}
+
 function joinsMeanwhile() {
   server.use(
     http.delete('*/api/projects/7/asked/4', () => new HttpResponse(null, { status: 404 })),
@@ -624,9 +628,9 @@ describe('page of an asked member in a project', () => {
   })
 
   it.each([
-    ['answers 500', () => new HttpResponse(null, { status: 500 })],
-    ['throws', () => HttpResponse.error()],
-  ])('reads the member again when the check after adding %s', async (_, firstRead) => {
+    ['answers 500', failure, failedText],
+    ['throws', () => HttpResponse.error(), 'Adunata did not answer. Try again in a moment.'],
+  ])('reads the member again and keeps the failure in the view of the line-up when the check after adding %s', async (_, firstRead, text) => {
     const requests = serveAsked()
     renderApp('/projects/7/members/4')
     await screen.findByRole('button', { name: 'Add to the line-up' })
@@ -649,8 +653,11 @@ describe('page of an asked member in a project', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(true)
     release()
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up'))
-    expect(screen.getByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
+    expect((await within(lineUpSection()).findByText(text)).closest('[role="alert"]')).toBeTruthy()
     expect(screen.queryByText('Mia Zander is in the line-up now.')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Line-up' })))
+    await openQuestion('Remove from the line-up')
+    expect(screen.queryByText(text)).toBeNull()
     expect(requests).toEqual(['line-up {"memberIds":[4]}'])
   })
 
@@ -670,6 +677,18 @@ describe('page of an asked member in a project', () => {
     await userEvent.click(add)
     await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(reads).toBe(1)
+  })
+
+  it('keeps the failure in the view of the line-up when the answer to a saved addition is lost', async () => {
+    silenceProvokedErrors('fetch failed')
+    serveAsked()
+    renderApp('/projects/7/members/4')
+    const add = await screen.findByRole('button', { name: 'Add to the line-up' })
+    joinsMeanwhile()
+    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.error()))
+    await userEvent.click(add)
+    expect(await screen.findByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
+    expect((await within(lineUpSection()).findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
   })
 
   it('enables the buttons again when the read after adding rejects', async () => {
