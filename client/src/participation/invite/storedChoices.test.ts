@@ -73,7 +73,8 @@ it('drops only the older choice of the refused entry and keeps the stored choice
   expect(storedChoice('other')).toEqual(choice)
 })
 
-it('leaves nothing behind when the choices are cleared', () => {
+it('leaves nothing behind when the choices are cleared, also no choice stored under the key of an earlier release', () => {
+  sessionStorage.setItem('adunata.invite-choice.old', JSON.stringify(choice))
   storeChoice('entry', choice)
   clearStoredChoices()
   expect(storedChoice('entry')).toBeUndefined()

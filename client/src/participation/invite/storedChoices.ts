@@ -3,6 +3,8 @@ import { persist } from 'zustand/middleware'
 import { browserStorage } from '@/lib/browserStorage'
 import type { Choice } from './ChoiceStep'
 
+const oldKeyPrefix = 'adunata.invite-choice.'
+
 type StoredChoices = { choices: Record<string, Choice>; latest: string | undefined; refused: string[] }
 
 function isChoice(value: unknown): value is Choice {
@@ -53,7 +55,16 @@ export function storeChoice(entry: string, choice: Choice): boolean {
   return !useStoredChoices.getState().refused.includes(entry)
 }
 
+function removeChoicesOfOldForm() {
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(oldKeyPrefix)) sessionStorage.removeItem(key)
+  } catch {
+    return
+  }
+}
+
 export function clearStoredChoices(): void {
   useStoredChoices.setState(noChoices())
   useStoredChoices.persist.clearStorage()
+  removeChoicesOfOldForm()
 }
