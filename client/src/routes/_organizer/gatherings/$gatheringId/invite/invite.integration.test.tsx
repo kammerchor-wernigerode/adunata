@@ -21,7 +21,6 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
-import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
@@ -711,7 +710,6 @@ describe('choice of members to invite', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'han')
     await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
     cleanup()
-    forgetChoicesInMemory()
     renderApp(router.history)
     await waitFor(() => expect(statusLine().textContent).toBe('2 selected, 1 match “han”'))
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value).toBe('han')
