@@ -99,7 +99,7 @@ in
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "adunata.example.org";
-        description = "Name that Adunata gives to the mail server in EHLO, a domain name or an address literal. Without it Adunata sends the host name of the system.";
+        description = "Name that Adunata gives to the mail server in EHLO, a domain name or an address literal. When null, the configuration file can set it. Without a value Adunata sends the host name of the system.";
       };
 
       username = lib.mkOption {
