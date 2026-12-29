@@ -36,17 +36,18 @@ The setting is `smtp.hello-name`, `ADNT_SMTP_HELLO_NAME` and `services.adunata.s
 A small function checks the grammar of RFC 5321 [1] with the limits of DNS, as the delta of `instance-configuration` lists them. These points are choices:
 
 - A single label is accepted, because the name of a server is valid for some relays and is what Adunata often sends today.
-- A name outside ASCII is refused and not converted. `EHLO` comes before the mail server can announce SMTPUTF8. The operator enters the form with `xn--`, and the setting shows exactly what Adunata sends.
+- A name outside ASCII is refused and not converted. `EHLO` comes before the mail server can announce SMTPUTF8. The operator enters the form with `xn--`, and Adunata sends a domain name exactly as the setting holds it.
 - A name whose last label holds only digits is refused, because it is almost always an IP address without brackets.
 - The tag `IPv6:` is matched without regard to case, as RFC 5321 defines it. Other tagged literals are refused, because `ClientId` cannot hold them.
+- An IPv6 address goes out in its canonical form, because `ClientId` holds the parsed address and not its text. `[ipv6:2001:0DB8::0001]` becomes `EHLO [IPv6:2001:db8::1]`, while `adunata config` shows the value as the operator wrote it. Both name the same address, and the configuration reference says so.
 
-The parser of `lettre::Address` was rejected as the check, because it accepts domains outside ASCII. `url::Host` was rejected, because it rewrites the value.
+The parser of `lettre::Address` was rejected as the check, because it accepts domains outside ASCII. `url::Host` was rejected, because it rewrites a domain name.
 
 [1]: https://www.rfc-editor.org/rfc/rfc5321#section-4.1.2
 
 ### No log line and no entry on the page
 
-Adunata does not log the name at the start. `adunata config smtp.hello-name` already shows the value and its source, and no other setting is logged. Without the setting the command prints nothing, because `default_of` holds only fixed defaults. The reference says in the column Meaning which name Adunata then sends, and its column Default stays empty.
+Adunata does not log the name at the start. `adunata config --list` already shows the value and its source, and no other setting is logged. Without the setting `adunata config smtp.hello-name` prints nothing, because `default_of` holds only fixed defaults. The reference says in the column Meaning which name Adunata then sends, and its column Default stays empty.
 
 The API and the page Settings keep their list from the capability `instance-settings`, because the name concerns only the operator.
 
@@ -56,7 +57,7 @@ The tests of `server/src/delivery.rs` already run a small mail server on a socke
 
 ### Architecture documentation
 
-Section 8 of arc42, "Mail delivery" in `docs/arc42/08-cross-cutting-concepts.md`, gets a short paragraph. It says that the operator can name the instance towards the mail server, that the host name of the system is the default and why the host of the public URL is not. No other section changes.
+Section 8 of arc42, "Mail delivery" in `docs/arc42/08-cross-cutting-concepts.md`, gets a short paragraph. It says that the operator can name the instance towards the mail server and why Adunata does not take the host of the public URL. It links to the configuration reference, which states the default. No other section changes.
 
 No decision needs a record. Section 8 holds the name towards the mail server, the configuration reference holds the setting and its values, and no existing record changes.
 

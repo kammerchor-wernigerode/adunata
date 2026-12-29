@@ -16,7 +16,7 @@ Adunata SHALL send mail through an SMTP server that the operator configures with
 ## ADDED Requirements
 
 ### Requirement: Name in EHLO
-Adunata SHALL send the name that `hello-name` in the table `smtp` holds in every `EHLO`, also in the one after STARTTLS. Without the setting it SHALL send the host name of the system as it is, or `[127.0.0.1]` when it cannot read that name.
+Adunata SHALL send the name that `hello-name` in the table `smtp` holds in every `EHLO`, also in the one after STARTTLS. It SHALL send an IPv6 address in its canonical form. Without the setting it SHALL send the host name of the system as it is, or `[127.0.0.1]` when it cannot read that name.
 
 #### Scenario: Name set
 - **WHEN** the operator set `ADNT_SMTP_HELLO_NAME` to `adunata.example.org` and Adunata sends a mail
