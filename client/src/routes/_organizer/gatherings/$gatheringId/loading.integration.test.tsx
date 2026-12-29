@@ -338,6 +338,31 @@ describe('request before the press', () => {
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
   })
 
+  it.each([['a press', false], ['a press on a link under the pointer', true]])('leads to the skeleton one second after %s when the check of a known session still runs', async (_, hovers) => {
+    const session = held('session')
+    const { link, clock, queryClient } = await gatheringList()
+    server.use(session.handler)
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    if (hovers) {
+      await userEvent.hover(link)
+      await clock.pass(60)
+      await session.asked()
+    }
+    act(() => link.click())
+    await session.asked()
+    const overview = ofResponses()
+    server.use(overview.handler)
+    await clock.pass(900)
+    expect(listStands()).toBe(true)
+    await clock.pass(130)
+    await waitFor(() => expect(skeletons().length).toBeGreaterThan(0))
+    session.answer(HttpResponse.json(ada))
+    await overview.asked()
+    overview.answer(HttpResponse.json(responses))
+    await clock.pass(500)
+    expect(await screen.findByRole('heading', { level: 2, name: answered })).toBeTruthy()
+  })
+
   it('goes out again with the press after it failed and shows nothing before', async () => {
     let failing = true
     let asked = 0

@@ -12,6 +12,10 @@ export function countedPresses(): number {
   return presses
 }
 
+export function pageClockRuns(): boolean {
+  return Date.now() < pressedAt + longestWait
+}
+
 export function failedBeforePress({ state }: { state: { errorUpdatedAt: number } }): boolean {
   return state.errorUpdatedAt < pressedAt
 }
