@@ -866,7 +866,8 @@ impl ChangeRepository<Connection> for Ports {
     ) -> Result<(), Failure> {
         self.write(|stored| {
             let places = members.iter().map(|member| (gathering, *member));
-            stored.waiting.extend(places);
+            let kept = places.filter(|place| stored.heard.contains_key(place));
+            stored.waiting.extend(kept);
         });
         Ok(())
     }
