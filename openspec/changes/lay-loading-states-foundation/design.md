@@ -1,0 +1,154 @@
+# Design
+
+## Context
+
+- The generated queries answer every status as a success. `dataOf` in `client/src/lib/dataOf.ts` throws in the component for a status other than 200 and 401 and returns `undefined` both while a query loads and after a 401. A request without an answer leaves `data` undefined too, so the page stays blank there.
+- `createQueryClient` in `client/src/lib/queryClient.ts` sets only `staleTime`. The router in `client/src/router.ts` has no pending component and does not preload.
+- The loader of `client/src/routes/_organizer/gatherings/$gatheringId/route.tsx` loads the gathering for all pages below it. The page `index.tsx` has no loader, so `Overview`, `InvitationActions`, `TakenOutList` and `DeleteGathering` request their data only after they mount.
+- `LoadFailed` with `useRetry` already holds the rules for the focus after "Try again". `overviewStore.ts` already keeps search, filters and sorting outside of the component.
+- The router (1.171) offers a skeleton for the first match that is not loaded yet. When that match has no pending component, it offers none at all, also not for a route below. It counts `pendingMs` from the start of the navigation. For a match marked invalid it uses no delay.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One set of blocks that #710 applies to the other pages without a change to the blocks.
+- The other pages keep their look and their notices. What changes for them are the shared defaults.
+
+**Non-Goals:**
+
+- Skeletons and areas of other pages (#710), the notice above content whose reload failed and the page for a missing record (#711), the spinner in a button (#712) and a time limit for requests.
+
+## Decisions
+
+### Settled by the issue
+
+The times, texts, table of areas, order of the skeleton, focus rules, defaults of the query library and `defaultGcTime` of 0 are those of the issue. The issue also asks for the shadcn component `skeleton` and for reusing `alert` and `button`.
+
+### Shared query function through Orval
+
+`client/orval.config.ts` sets `override.query.queryOptions` to one function. Orval then passes the options of every generated query through it. The function wraps `queryFn` and throws `The API answered with status {status}` for every status except 200, 401 and 404. The answers 200, 401 and 404 stay successes, so `onExpiredSession` keeps working. The function lies in `client/src/api/` beside `generated/`, because generated code may not import from the levels above it.
+
+A mutator for the fetch call was rejected, because it would also throw for the refusals of a write. Wrapping in each loader and component was rejected, because one forgotten place would put a failed answer back into the cache.
+
+### One type for a source
+
+`client/src/lib/` gets the type `Source<T>` with the cases `loading`, `failed` and `loaded`, where `loaded` holds the data and whether they are out of date, and a function that reads it from a query. Status 401 counts as `loading`, because the sign-in page follows. Status 404 counts as `failed`.
+
+|Query|Source|
+|-|-|
+|No data yet, or 401|`loading`|
+|Data with status 200|`loaded`|
+|Data with status 200 and a failed reload|`loaded`, out of date|
+|No data and an error, or 404|`failed`|
+
+`dataOf(query.data)` goes from every component. Components of pages without areas read the data through one helper on the query that throws for `failed`. Otherwise a first load that fails without a loader, such as the sections in `MemberForm.tsx`, would now stay silent instead of showing the error page. Loaders check an answer with a helper of their own. `failedToLoad` keeps its meaning for the lists that show `LoadFailed` today, so a list whose reload failed still shows its alert.
+
+A page that showed the error page after a reload with status 500 now keeps its content, as it already does when no answer comes. #711 adds the notice about it.
+
+### Defaults of the query client
+
+`retry: false`, `retryOnMount: false`, `networkMode: 'always'` and `refetchOnReconnect: true`. The last one is needed, because the library turns the reload after a reconnection off as soon as `networkMode` is `'always'`. A new navigation still loads a failed query again, because its loader requests it.
+
+### Defaults of the router
+
+|Option|Value|Reason|
+|-|-|-|
+|`defaultPreload`|`'intent'`|Pointer and finger, as the issue asks|
+|`defaultPreloadStaleTime`|0|The query library alone decides whether data are fresh|
+|`defaultPreloadGcTime`|0|A finished preload would otherwise count as a loaded match, and the page would appear before its loader waited for the secondary data|
+|`defaultGcTime`|0|A later visit would otherwise render nothing|
+|`defaultPendingMs`|1030|Slightly above the wait of the loader, so no skeleton flashes|
+|`defaultPendingMinMs`|500|Shortest time of a skeleton|
+
+### Clock and loader
+
+A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. A preload does not touch the clock.
+
+One function starts all requests of a page at once, waits for the critical ones, rejects with the first critical failure and then waits for the secondary ones until 1 second on the clock. A secondary failure never rejects. During a preload it only starts the requests and returns. The loader of the press then joins the running requests through the query cache and waits by its own clock.
+
+The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock.
+
+### Each page below a gathering loads the gathering
+
+The loader of `$gatheringId/route.tsx` moves into a function `loadGathering` that the five pages below it call, as `loadProject` does for projects, and the file goes. It keeps the redirect to the gathering list for status 404. As long as the parent route has a loader and no pending component, the router shows no skeleton for the page below it. A pending component on the parent was rejected, because it would blank the other four pages after 1 second, which have no skeleton before #710.
+
+### Secondary data of the page of a gathering
+
+Before the gathering is there, nobody knows whether it is in a project. The loader therefore starts the overview, the invitations, the members, the line-up at the gathering, the sections and the settings at once. When the gathering is there, the loader waits only for what it needs.
+
+|Gathering|Waits for|
+|-|-|
+|Every|Overview|
+|Open, in no project|Invitations and members|
+|Open, in a project|Invitations, line-up at the gathering and sections|
+|With times|Settings, for the time zone, with `settingsUntilFailure`|
+
+The cost is one or two requests that the page does not use. Guessing from the cached gathering list was rejected, because a wrong guess lets a skeleton appear before 1 second. Failures of data that the gathering does not need stay without effect. If the time zone is still missing when the head appears, the line of the times keeps its height empty. A failed load of the settings keeps today's fallback.
+
+A cancelled or ended gathering offers nothing in the section of the invitations today, so its section needs no data and shows no skeleton.
+
+### Area
+
+One component in `client/src/components/` takes a name, a source, a skeleton, the retry, the id of the heading for the focus and the content. It builds on `LoadFailed`, `useRetry`, `Alert` and `Button`. It remembers a failure until data arrive, because the library turns a failed query back to loading during a retry.
+
+- The loader guarantees that no area mounts before 1 second without its data, so the area has no state for "waiting".
+- The 500 milliseconds count from the moment at which a skeleton first stood in this place. The skeleton of the page and the one of the responses that follows it count as one.
+- The region with `role="alert"` mounts empty and receives the text after that. An area that failed before the page appeared would otherwise not be announced.
+- An area whose heading comes with its data gets a heading for its failure.
+
+`LoadFailed` keeps its use on the other pages.
+
+### The page of one gathering
+
+- The heading of the summary, `overview-answered`, gets an id and `tabIndex` -1 as the target of the focus.
+- `Overview` splits into the area and its content. The content keeps reading `overviewStore`.
+- `InvitationActions` finds out from the invitations whether nobody is invited. Both endpoints build their entries with the same function `entries_of`, so the counts agree, also after a member was taken out. The question to cancel still reads the overview, if it is there, for its exact sentence.
+- The notices after a navigation stay outside of the area, because they take the focus on arrival.
+- An open question keeps its text, as `user-interface` says.
+- When the deletion has succeeded, the page cancels the requests of the gathering and stops its queries until the list opens. The areas then keep what they showed.
+
+### Skeleton
+
+`skeleton` comes from the command line tool of shadcn. A token for its colour and the keyframes live in `client/src/index.css`. All pulses share one start time on the timeline of the document, which keeps them in step without a timer. Bars take the text classes of the content they stand for. The staffing block follows the fold that `staffingStorage` remembers and otherwise the same limit of sections as `Staffing`.
+
+### Announcements and focus
+
+One region with `role="status"` lives in `RootLayout`, outside of both frames, so it survives a change of the frame. Skeletons register with a small module that decides the text. `RouteError`, `NotFound` and `InvalidLink` empty it. After a failure of an area nothing announces the end, also not after a later retry, because the focus then moves to the heading.
+
+The focus on the main area reuses the function behind the skip link, which also releases the main area again.
+
+### Breadcrumbs
+
+`useBreadcrumbs` treats a page as shown once its match is in the state of the router. A skeleton puts it there too early, so the hook also asks whether the match is still pending.
+
+### Retry on the error page
+
+`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that.
+
+### Remembered shape
+
+A Zustand store with `persist` through `browserStorage` in `client/src/hooks/`, under the key `adunata.skeleton-shape`, with `followOtherTabs`, as `orderStore.ts` does it. It holds the number of sections, whether projects exist and the size of the last line-up. It stays after signing out, because it describes the device and holds no personal data.
+
+The page of a gathering writes what its answers prove, which is the number of sections, the size of the line-up at a gathering in a project and that projects exist when the gathering is in one. #710 adds the pages that know the rest and reads the two values that this page does not use.
+
+### Prototype and code
+
+The prototype behind the issue also changes empty states, adds a spinner and shows a notice for old data. These belong to other issues and stay out. Its page keeps today's elements where the two differ.
+
+### Architecture documentation and records
+
+- [Section 8](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) gets a subsection on the state of a source of data: the type with its three cases, critical and secondary data, who waits for what and why a failed answer never replaces good data. The sentence in "State of the client" that the table does not cover whether a request runs links to it.
+- [Section 5](../../../docs/arc42/05-building-block-view.md#white-box-client) names the shared query function beside `api/generated`.
+- [Section 12](../../../docs/arc42/12-glossary.md) gets "Skeleton" and "Area of a page".
+
+No decision needs a record, because section 8 holds the subject and no existing record changes.
+
+## Risks / Trade-offs
+
+- [Every query now throws for a failed answer] → The error text stays the same. The tests of the lists and of the error page cover the other pages.
+- [A pointer that crosses a list sends requests] → The router waits 50 milliseconds, and data stay fresh for 10 seconds.
+- [Tests look for the only element with `role="status"`] → The new region is always there. These tests have to name the region they mean.
+- [The cards still move when failed mails or the button to notify members add a line to the summary] → The skeleton reserves only the line of "Remind members" for a gathering that takes reminders. The scenario covers this common case.
+- [A request without an end keeps its skeleton] → Accepted by the issue.
+- [Content that failed to reload shows without a word until #711] → It replaces an error page that threw away the content and the input of a form.
