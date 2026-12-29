@@ -20,6 +20,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
 import { isLocked, labelOf } from '@/testing/signs'
 
@@ -689,6 +690,23 @@ describe('page of an asked member in a project', () => {
     await userEvent.click(add)
     expect(await screen.findByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
     expect((await within(lineUpSection()).findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
+  })
+
+  it('opens no question in the view of the line-up until the failure of a saved addition shows', async () => {
+    silenceProvokedErrors('fetch failed')
+    serveAsked()
+    renderApp('/projects/7/members/4')
+    const add = await screen.findByRole('button', { name: 'Add to the line-up' })
+    joinsMeanwhile()
+    const reload = heldRequest('*/api/projects/7/gatherings')
+    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.error()), reload.handler)
+    await userEvent.click(add)
+    const remove = await screen.findByRole('button', { name: 'Remove from the line-up' })
+    expect(remove.matches(':disabled')).toBe(true)
+    await reload.asked()
+    reload.answer(HttpResponse.json({ upcoming: [], pastAndCancelled: [] }))
+    expect(await within(lineUpSection()).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(remove.matches(':disabled')).toBe(false)
   })
 
   it('enables the buttons again when the read after adding rejects', async () => {

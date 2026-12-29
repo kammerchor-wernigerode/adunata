@@ -17,7 +17,7 @@ type MemberLineUpProps = {
 export function MemberLineUp({ projectId, entry, onDone }: MemberLineUpProps) {
   const translate = useTranslate()
   const submission = useSubmission({ fallbackId: 'member-line-up-heading' })
-  const { failure, reset } = submission
+  const { failure, pending, reset } = submission
   const loadedView = entry.asked ? 'asked' : 'line-up'
   const [askingView, setAskingView] = useState<typeof loadedView>()
   const view = askingView ?? loadedView
@@ -36,7 +36,7 @@ export function MemberLineUp({ projectId, entry, onDone }: MemberLineUpProps) {
       {view === 'asked' ? (
         <AskedLineUp projectId={projectId} entry={entry} submission={submission} onDone={onDone} onQuestionChange={keepViewWhileAsking} />
       ) : (
-        <RemoveFromLineUp projectId={projectId} entry={entry} onQuestionChange={keepViewWhileAsking} />
+        <RemoveFromLineUp projectId={projectId} entry={entry} disabled={pending} onQuestionChange={keepViewWhileAsking} />
       )}
       <div role="alert" className="mt-2 max-w-reading empty:hidden">
         {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}

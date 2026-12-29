@@ -11,10 +11,11 @@ import { messageOfAnswer } from '@/lib/refusal'
 type RemoveFromLineUpProps = {
   projectId: number
   entry: LineUpEntry
+  disabled: boolean
   onQuestionChange: (open: boolean) => void
 }
 
-export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveFromLineUpProps) {
+export function RemoveFromLineUp({ projectId, entry, disabled, onQuestionChange }: RemoveFromLineUpProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
@@ -50,6 +51,7 @@ export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveF
         label={translate('line-up-member-remove')}
         title={translate('line-up-member-remove-title', { name })}
         description={consequence}
+        disabled={disabled}
         runningText="running-save"
         onConfirm={remove}
         onOpenChange={onQuestionChange}
