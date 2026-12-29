@@ -11,6 +11,7 @@ import {
   useGetGathering,
   useOverview,
 } from '@/api/generated/api'
+import type { OverviewRow, ResponseValues } from '@/api/generated/model'
 import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/steps'
 import { ActionButton } from '@/components/ActionButton'
 import { NarrowColumn } from '@/components/NarrowColumn'
@@ -78,7 +79,17 @@ function InvitationPage() {
   const { start, end, cancelled, ended } = gatheringData
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
   const name = `${row.firstName} ${row.lastName}`
-  const refresh = () => queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(Number(gatheringId)) })
+  const overviewKey = getOverviewQueryKey(Number(gatheringId))
+  const refresh = () => queryClient.invalidateQueries({ queryKey: overviewKey })
+
+  function showStored(stored: ResponseValues) {
+    const changed: Partial<OverviewRow> = { ...stored, changedBy: 'organizer', changedAt: new Date().toISOString() }
+    queryClient.setQueryData<typeof overview.data>(overviewKey, (shown) =>
+      shown?.status === 200
+        ? { ...shown, data: { ...shown.data, rows: shown.data.rows.map((other) => (other.invitationId === invitation ? { ...other, ...changed } : other)) } }
+        : shown,
+    )
+  }
 
   function act(send: typeof resend | typeof revoke, success: string, pressedId: string) {
     setNotice(undefined)
@@ -118,6 +129,7 @@ function InvitationPage() {
                   const result = await answerForMember(row.invitationId, values)
                   if (result.status === 200) {
                     await refresh()
+                    if (queryClient.getQueryState(overviewKey)?.status === 'error') showStored(result.data)
                     return { status: 'saved', values: result.data }
                   }
                   if (result.status === 422) return { status: 'invalid', errors: result.data.errors }

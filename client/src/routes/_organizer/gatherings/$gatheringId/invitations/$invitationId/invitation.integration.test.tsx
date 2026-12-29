@@ -231,6 +231,19 @@ describe('invitation page for organizers', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it('shows the saved response beside its notice when the overview does not load again', async () => {
+    invitationPage()
+    await screen.findByRole('radio', { name: 'No' })
+    server.use(
+      http.put('*/api/invitations/40/response', async ({ request }) => HttpResponse.json((await request.json()) as Record<string, unknown>)),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByText('Response of Sophie Graf saved.')).toBeTruthy()
+    expect(screen.getByText(/changed by an organizer/).previousElementSibling?.textContent).toBe('Declined')
+  })
+
   it('returns the focus to "Save response" after a failed save', async () => {
     server.use(http.put('*/api/invitations/40/response', () => new HttpResponse(null, { status: 500 })))
     invitationPage()
