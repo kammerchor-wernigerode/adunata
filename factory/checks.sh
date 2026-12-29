@@ -24,6 +24,7 @@ python3 -m unittest discover --start-directory dev --pattern 'test_*.py'
   pnpm run lint
   pnpm run lint:editorconfig
   pnpm run lint:licenses
+  pnpm run lint:peers
 )
 (
   cd server

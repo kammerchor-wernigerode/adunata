@@ -714,6 +714,12 @@
             installPhase = "touch $out";
           };
 
+          clientPeers = clientPackage {
+            pname = "adunata-client-peers";
+            buildPhase = "pnpm run lint:peers";
+            installPhase = "touch $out";
+          };
+
           clientTypes = clientPackage {
             pname = "adunata-client-types";
             buildPhase = "pnpm exec tsc -b";
@@ -824,7 +830,7 @@
                   ''
               );
 
-            inherit (built) clientLicenses;
+            inherit (built) clientLicenses clientPeers;
 
             projectVersion =
               let
