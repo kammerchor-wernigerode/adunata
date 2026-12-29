@@ -381,7 +381,7 @@ Every action has the same place because some actions outlive their page and beca
 
 An action belongs to its component and ends with it. An action that outlives its page has a shared key, and every component with that key shows it.
 
-The sign of an action stays for a minimum time once it has appeared. So the query client holds an answer back until that time has passed, because a loaded list would otherwise replace its button at once.
+The sign of an action stays for a minimum time once it has appeared. So the query client holds an answer back until that time has passed, because a loaded list would otherwise replace its button at once. While an answer is held back, no further sign appears, so an action that has its answer never starts one.
 
 |Rule|Reason|
 |-|-|

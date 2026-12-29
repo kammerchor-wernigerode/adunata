@@ -5,6 +5,8 @@ export type ActionState = { running: boolean; pressedId?: string; signSince?: nu
 
 export const signTimes = { delay: 1000, minimum: 500 }
 
+let answersHeldBack = 0
+
 export const useActions = create<Record<string, ActionState>>(() => ({}))
 
 export function startAction(key: string, pressedId?: string) {
@@ -18,7 +20,12 @@ export function startAction(key: string, pressedId?: string) {
     useActions.setState({ [key]: next })
   }
 
-  const timer = setTimeout(() => becomes({ ...current, signSince: performance.now() }), signTimes.delay)
+  function showSign() {
+    if (answersHeldBack > 0) timer = setTimeout(showSign, longestMissingTime())
+    else becomes({ ...current, signSince: performance.now() })
+  }
+
+  let timer = setTimeout(showSign, signTimes.delay)
 
   return (failure?: Message) => {
     clearTimeout(timer)
@@ -37,12 +44,26 @@ export function forgetFailure(key: string) {
 }
 
 export async function shownLongEnough() {
-  const wait = Math.max(0, ...Object.values(useActions.getState()).map(missingTime))
-  if (wait === 0) return
-  await new Promise((resolve) => setTimeout(resolve, wait))
-  await shownLongEnough()
+  answersHeldBack += 1
+  await passed(longestMissingTime)
+  answersHeldBack -= 1
 }
 
-function missingTime({ signSince }: ActionState) {
-  return signSince === undefined ? 0 : signSince + signTimes.minimum - performance.now()
+export function ownSignShownLongEnough(key: string) {
+  return passed(() => missingTime(useActions.getState()[key]))
+}
+
+async function passed(missing: () => number) {
+  const wait = missing()
+  if (wait <= 0) return
+  await new Promise((resolve) => setTimeout(resolve, wait))
+  await passed(missing)
+}
+
+function longestMissingTime() {
+  return Math.max(0, ...Object.values(useActions.getState()).map(missingTime))
+}
+
+function missingTime(action: ActionState | undefined) {
+  return action?.signSince === undefined ? 0 : action.signSince + signTimes.minimum - performance.now()
 }

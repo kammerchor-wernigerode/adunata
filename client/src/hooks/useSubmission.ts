@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId } from 'react'
 import { getCurrentSessionQueryKey } from '@/api/generated/api'
-import { forgetAction, forgetFailure, shownLongEnough, startAction, useActions } from '@/hooks/actionStore'
+import { forgetAction, forgetFailure, ownSignShownLongEnough, startAction, useActions } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import type { Message } from '@/l10n/translate'
 import { noAnswer } from '@/lib/refusal'
@@ -26,7 +26,7 @@ export function useSubmission({ fallbackId, sharedKey, checksSession = true }: S
     const end = startAction(key, pressedId)
     if (!end) return false
     const outcome = await orFallback<Outcome>(run, noAnswer)
-    await shownLongEnough()
+    await ownSignShownLongEnough(key)
     if (outcome === true) {
       end()
       return true

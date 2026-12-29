@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetAction, shownLongEnough, startAction, useActions } from './actionStore'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { forgetAction, ownSignShownLongEnough, shownLongEnough, startAction, useActions } from './actionStore'
 
 const stateOf = (key: string) => useActions.getState()[key]
 const signShows = (key: string) => stateOf(key)?.signSince !== undefined
@@ -41,6 +41,42 @@ describe('state of an action', () => {
     expect(released).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(released).toHaveBeenCalledOnce()
+  })
+
+  it('ends a fast action at once while the sign of another one shows', async () => {
+    startAction('download')
+    await vi.advanceTimersByTimeAsync(200)
+    const end = startAction('resend')
+    await vi.advanceTimersByTimeAsync(900)
+    expect(signShows('download')).toBe(true)
+    void ownSignShownLongEnough('resend').then(() => end?.({ id: 'error-unexpected' }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(stateOf('resend')).toEqual({ running: false, failure: { id: 'error-unexpected' } })
+  })
+
+  it('shows no new sign for an action whose answer is held back for the sign of another one', async () => {
+    const signs: boolean[] = []
+    startAction('download')
+    await vi.advanceTimersByTimeAsync(200)
+    const end = startAction('resend')
+    onTestFinished(useActions.subscribe(() => signs.push(signShows('resend'))))
+    await vi.advanceTimersByTimeAsync(900)
+    void shownLongEnough().then(() => end?.())
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(stateOf('resend')).toBeUndefined()
+    expect(signs).not.toContain(true)
+  })
+
+  it('shows the sign of an action that still runs once the answer of another one is no longer held back', async () => {
+    startAction('download')
+    await vi.advanceTimersByTimeAsync(200)
+    startAction('resend')
+    await vi.advanceTimersByTimeAsync(900)
+    void shownLongEnough()
+    await vi.advanceTimersByTimeAsync(399)
+    expect(signShows('resend')).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(signShows('resend')).toBe(true)
   })
 
   it('leaves a later action with the same key alone when a forgotten one ends', () => {
