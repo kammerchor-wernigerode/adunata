@@ -48,7 +48,7 @@ Each run writes to a temporary file of its own and replaces an existing `adunata
 
 Note the release of Adunata with each backup, because a restore needs that release or a newer one:
 
-- On NixOS it is the revision of the input `adunata` in `flake.lock`. This is the running release only if the running system was built after the last change of `flake.lock`. It is not if the rebuild is missing or failed, if `nixos-rebuild boot` still waits for a reboot or if the host is back on an older generation after a rollback or a reboot. Then note the revision from the `flake.lock` that the running system was built from, for example from its version history.
+- On NixOS it is the revision of the input `adunata` in `flake.lock`. This is the running release only if the running system was built after the last change of `flake.lock`. It is not if the rebuild is missing or failed, if `nixos-rebuild boot` still waits for a reboot or if the host is back on an older generation after a rollback or a reboot. Then note the revision from the `flake.lock` that the running system was built from, for example from its version history. With the [release binary on NixOS](installation.md#release-binary-on-nixos), also note the `version` in its package, because that is the release that runs.
 - With the container it is the digest of the image that runs. The tag is not enough, because tags such as `latest` move on. This command prints the image with its digest:
 
   ```sh
@@ -110,6 +110,8 @@ If the host runs another release than the one you want, select that release befo
   ```sh
   nix flake update adunata --override-input adunata github:kammerchor-wernigerode/adunata/<revision>
   ```
+
+  With the [release binary on NixOS](installation.md#release-binary-on-nixos), this revision selects only the module. Before you rebuild, also set `version` and the hash in its package to the release that you noted.
 
   The rebuild can start Adunata on the current database, so stop it afterwards with `systemctl stop adunata`. A newer release may then have migrated that database already, so that the previous release may no longer start on it. An older release stops by itself with status 65, but only if the current database no longer supports it.
 - With the container, set `image` in the Compose file to the image with the digest that you noted with the backup. If you kept a copy of the image instead, load it with `docker load` and set `image` to the ID or the tag that the command prints. Do not start Adunata yet.

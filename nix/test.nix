@@ -3,6 +3,7 @@
   toolsOf,
   module,
   release,
+  releaseArchive,
   image,
 }:
 let
@@ -141,6 +142,27 @@ pkgs.testers.runNixOSTest {
             organizerFirstName = "Ada";
             organizerLastName = "Lovelace";
           };
+        };
+      };
+
+    prebuilt =
+      { pkgs, ... }:
+      {
+        imports = [ module ];
+        services.adunata = {
+          enable = true;
+          package =
+            (pkgs.callPackage ./guide/release-binary.nix {
+              fetchurl = { url, ... }: "${releaseArchive}/${baseNameOf url}";
+            }).overrideAttrs
+              {
+                version = "of-this-commit";
+                __intentionallyOverridingVersion = true;
+              };
+          http.publicUrl = "http://localhost:8080";
+          localization.timeZone = "Europe/Berlin";
+          mail.sender = "Adunata <adunata@example.org>";
+          smtp.host = "127.0.0.1";
         };
       };
 
@@ -371,6 +393,12 @@ pkgs.testers.runNixOSTest {
 
     with subtest("Database over TLS on NixOS without TLS parameters"):
         connect_nixos_through("postgres://adunata@127.0.0.1/adunata")
+
+    with subtest("Release binary in the package of the guide on NixOS"):
+        assert guide_block("Release binary on NixOS", "autoPatchelfHook") == Path("${./guide/release-binary.nix}").read_text()
+        prebuilt.wait_for_unit("adunata.service")
+        prebuilt.wait_for_open_port(8080)
+        assert_serves_adunata(prebuilt)
 
     with subtest("Install from release binary"):
         binary.wait_for_unit("postgresql.target")

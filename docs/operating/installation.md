@@ -32,7 +32,7 @@ The commands under [Container](#container) and [Release binary](#release-binary)
 
 ## NixOS
 
-The module builds Adunata from source on the machine that builds the system, because no binary cache holds the result. On an ARM server with 2 cores and 4 GB of memory, the build took about 15 minutes with its downloads. It used about 1 GB of memory and pushed about 1 GB of other services into swap. The downloads were about 630 MB and took 3.1 GB in the Nix store. Another server needs other values. The build runs again for each new version of Adunata. It also runs again when an update of the nixpkgs of your system changes the Rust compiler or another build tool, even if Adunata stays the same.
+The module builds Adunata from source on the machine that builds the system, because no binary cache holds the result. On an ARM server with 2 cores and 4 GB of memory, the build took about 15 minutes with its downloads. It used about 1 GB of memory and pushed about 1 GB of other services into swap. The downloads were about 630 MB and took 3.1 GB in the Nix store. Another server needs other values. The build runs again for each new version of Adunata. It also runs again when an update of the nixpkgs of your system changes the Rust compiler or another build tool, even if Adunata stays the same. A small server can [use the release binary](#release-binary-on-nixos) instead.
 
 Add Adunata to the inputs of your system flake and import its module. Replace `v<version>` with the tag of the newest release, which the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) names. This way of installing needs a release, so it does not work while the list is empty:
 
@@ -85,6 +85,53 @@ systemd restarts the service five seconds after a failure, but not after status 
   systemd.services.adunata.serviceConfig.RestartPreventExitStatus = lib.mkForce "78";
 }
 ```
+
+### Release binary on NixOS
+
+The module can run the binary of a release instead of building one. That needs no compiler, but you maintain a version and its hashes. The binary expects the dynamic linker of an ordinary Linux distribution, so a package has to adapt it to NixOS. Save this package as `adunata.nix` next to your system flake and add it to Git:
+
+```nix
+{
+  stdenv,
+  fetchurl,
+  autoPatchelfHook,
+}:
+let
+  inherit (stdenv.hostPlatform) system;
+  hashes = {
+    x86_64-linux = "<hash of adunata-x86_64-linux.tar.gz>";
+    aarch64-linux = "<hash of adunata-aarch64-linux.tar.gz>";
+  };
+in
+stdenv.mkDerivation (finalAttrs: {
+  pname = "adunata";
+  version = "<version>";
+  src = fetchurl {
+    url = "https://github.com/kammerchor-wernigerode/adunata/releases/download/v${finalAttrs.version}/adunata-${system}.tar.gz";
+    sha256 = hashes.${system};
+  };
+  sourceRoot = ".";
+  nativeBuildInputs = [ autoPatchelfHook ];
+  buildInputs = [ stdenv.cc.cc.lib ];
+  installPhase = "install -D adunata $out/bin/adunata";
+  meta.mainProgram = "adunata";
+})
+```
+
+Replace `<version>` with the version of the release, without the `v` of its tag. Download the archive for your architecture and check it as [Release binary](#release-binary) describes. Only then copy its hash from `SHA256SUMS`. The package needs the hash of your architecture only, so you can remove the other line.
+
+Then add this module to `modules`:
+
+```nix
+{ pkgs, ... }:
+{
+  services.adunata.package = pkgs.callPackage ./adunata.nix { };
+}
+```
+
+The input `adunata` still provides the module, so its tag and the version of the package have to name the same release. The module and the binary share the names of the settings, and those can differ in another release. For an update, change the tag, the version and the hash together.
+
+The package installs only the binary. The running instance serves the [license notices](#license-notices), and the archive holds them too.
 
 ## Container
 
@@ -445,7 +492,7 @@ Only the newest minor version gets fixes, also for vulnerabilities. A fix arrive
 
 With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run the tag of a minor version, such as `2027.0`, or the tag of a full version. The tag of a minor version follows only its patch releases. The table under [Container](#container) compares the tags.
 
-If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v<version>`:
+If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. With the [release binary on NixOS](#release-binary-on-nixos), you run the release that `version` in its package names. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v<version>`:
 
 ```sh
 gh api "repos/kammerchor-wernigerode/adunata/compare/<commit>...v<version>" --jq .status
@@ -455,7 +502,7 @@ The release contains the commit if the command prints `ahead` or `identical`.
 
 The steps depend on how you installed Adunata:
 
-- On NixOS, update the input `adunata` and rebuild the system. Run these commands in the directory of your system flake, here for the host `server`:
+- On NixOS, update the input `adunata` and rebuild the system. If you use the [release binary on NixOS](#release-binary-on-nixos), change the version and the hash in its package first. Run these commands in the directory of your system flake, here for the host `server`:
 
   ```sh
   nix flake update adunata
