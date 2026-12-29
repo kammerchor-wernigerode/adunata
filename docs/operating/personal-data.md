@@ -72,6 +72,17 @@ A change of the mail address of a member ends the links to gatherings and projec
 
 "Stop asking" and "Remove from the line-up" end the link of a member to a project. A record that ties the member to the project stays without a working link until the period of the project ends or somebody deletes the project or the member.
 
+### Effect of `never`
+
+With `comment-days` set to `never`, a comment stays as long as its response or stored decline and goes with it after `response-days`. With `response-days` set to `never`, no period ends the data in the second, third and fourth row of the table. It then stays at the longest until somebody deletes what it belongs to:
+
+- Invitations and responses and the mails that belong to an invitation go with the gathering or the member. Deleting a project keeps them.
+- Stored declines, the gatherings that mails of a project named and hashes of old links go with the gathering, the project or the member.
+- A change that a member has yet to hear goes with the gathering or the member, or earlier, once a mail told it or the gathering is cancelled. When the gathering has the state back that the member heard, it goes too, at the latest when no mail about a change of the gathering waits any more.
+- The line-up, the asked members, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
+
+Comments still go after `comment-days` then.
+
 ### Log entry of a deletion
 
 After each run that deleted something, Adunata writes one entry with the message `expired data deleted` to its log. Its fields hold the number of rows that the run deleted or cleared:
@@ -89,17 +100,6 @@ After each run that deleted something, Adunata writes one entry with the message
 The numbers count rows and not members. An invitation with a response counts as 2. A comment that goes together with its response does not count on its own.
 
 A run that found nothing to delete leaves no entry. If a part of the run fails, the log holds an error, and the entry leaves out the fields of that part. The fields `sessions` and `sign_in_links` form one part and the other five form the other. If nothing was deleted in the part that succeeded, there is no entry either.
-
-### Effect of `never`
-
-With `comment-days` set to `never`, a comment stays as long as its response or stored decline and goes with it after `response-days`. With `response-days` set to `never`, no period ends the data in the second, third and fourth row of the table. It then stays at the longest until somebody deletes what it belongs to:
-
-- Invitations and responses and the mails that belong to an invitation go with the gathering or the member. Deleting a project keeps them.
-- Stored declines, the gatherings that mails of a project named and hashes of old links go with the gathering, the project or the member.
-- A change that a member has yet to hear goes with the gathering or the member, or earlier, once a mail told it or the gathering is cancelled. When the gathering has the state back that the member heard, it goes too, at the latest when no mail about a change of the gathering waits any more.
-- The line-up, the asked members, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
-
-Comments still go after `comment-days` then.
 
 ### After a return to an older release
 
