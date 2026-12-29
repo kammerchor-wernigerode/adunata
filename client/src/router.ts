@@ -11,9 +11,9 @@ import { routeTree } from './routeTree.gen'
 
 export type RouterContext = { queryClient: QueryClient }
 
-function gatheringOf(page: { params: object; search: object } | undefined): number | undefined {
+function gatheringOf(page: { routeId: string; params: object; search: object } | undefined): number | undefined {
   if (page && 'gatheringId' in page.params) return Number(page.params.gatheringId)
-  if (page && 'gathering' in page.search) return Number(page.search.gathering)
+  if (page?.routeId === '/_organizer/projects/$projectId/line-up/' && 'gathering' in page.search) return Number(page.search.gathering)
   return undefined
 }
 

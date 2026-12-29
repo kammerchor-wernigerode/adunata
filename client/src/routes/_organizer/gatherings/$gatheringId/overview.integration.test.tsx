@@ -2352,11 +2352,18 @@ describe('return to the overview', () => {
 })
 
 describe('end of the kept overview', () => {
-  it.each([
+  it.each<[string, (app: RenderedApp) => Promise<void>]>([
     [
       'the gathering list',
       async () => {
         await chooseInBreadcrumbs('Gatherings')
+        await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+      },
+    ],
+    [
+      'the gathering list with the gathering in its address',
+      async ({ router }) => {
+        act(() => router.history.push('/gatherings?gathering=5'))
         await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
       },
     ],
@@ -2368,8 +2375,8 @@ describe('end of the kept overview', () => {
       },
     ],
   ])('shows the defaults when the gathering is opened from %s', async (_page, openPage) => {
-    await openNarrowed(inProject)
-    await openPage()
+    const app = await openNarrowed(inProject)
+    await openPage(app)
     await userEvent.click(await screen.findByRole('link', { name: /Rehearsal weekend/ }))
     await overviewShows()
     expect(overviewState()).toEqual(untouched)
