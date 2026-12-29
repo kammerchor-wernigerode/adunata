@@ -33,7 +33,7 @@ From 1 second after the press the page SHALL appear with what is there, and each
 - **THEN** the frame stays and the main area shows the skeleton of the page
 
 ### Requirement: Slow check of a known session
-A check of a session that the client already knows SHALL not hold the page back for longer than 1 second after the press. When that check fails later, the page SHALL show and stay without a notice, and the next press SHALL check the session again. A navigation to the address that shows already SHALL not wait for the check.
+A check of a session that the client already knows SHALL not hold the page back for longer than 1 second after the press. When that check fails later, the page SHALL show and stay without a notice, and the next press SHALL check the session again. A navigation to the address that shows already SHALL not wait for the check. One that changes only the search of the page that shows SHALL wait for it.
 
 #### Scenario: Check of the session is slow
 - **WHEN** a signed-in organizer opens a gathering, the client checks the session again and that check has no answer after 1 second
@@ -47,8 +47,12 @@ A check of a session that the client already knows SHALL not hold the page back 
 - **WHEN** a page opens with a notice after 1 second, such as the one about a member who was taken off a gathering, and the check of the session then fails
 - **THEN** the page stays with its notice and no error page shows
 
+#### Scenario: Late redirect during a slow check
+- **WHEN** an organizer opens the page to invite members to a gathering, the check of the session has no answer and the gathering answers after 1.2 seconds as cancelled
+- **THEN** the page of the gathering appears without the answer of that check
+
 ### Requirement: Failure of critical data
-When critical data fail, the page SHALL show the notice of "Page that does not load" without waiting for the other data. A skeleton that already stands SHALL first stay for its shortest time. While "Try again", in German "Erneut versuchen", runs on that notice, the notice SHALL stay and no skeleton SHALL come back.
+When critical data fail, the page SHALL show the notice of "Page that does not load" without waiting for the other data. A skeleton that already stands SHALL first stay for its shortest time. While "Try again", in German "Erneut versuchen", runs on that notice, the notice SHALL stay and no skeleton SHALL come back. "Try again" SHALL also load the failed data of the frame around the notice, such as the legal links, and SHALL not wait for them.
 
 #### Scenario: Gathering fails while the responses load
 - **WHEN** an organizer opens a gathering, the server answers the request for the gathering with status 500 and the request for the responses has no answer
@@ -63,16 +67,24 @@ When critical data fail, the page SHALL show the notice of "Page that does not l
 - **WHEN** "Try again" on that notice failed and the organizer presses it again
 - **THEN** the failed requests go out again and the notice stays until they have their answers
 
+#### Scenario: Legal links failed too
+- **WHEN** the requests for the legal links and for the gathering failed, the server answers again and the organizer presses "Try again"
+- **THEN** the footer shows the legal links again
+
 #### Scenario: Another page during a retry
 - **WHEN** "Try again" on that notice runs, the organizer opens another page and its critical data have no answer 1 second after that press
 - **THEN** the main area shows the skeleton of the other page
 
 ### Requirement: Shortest time of a skeleton
-A skeleton that has appeared SHALL stay for at least 500 milliseconds. The content or the failure SHALL then replace it without a transition.
+A skeleton that has appeared SHALL stay for at least 500 milliseconds, also when it returns after the content of its area. The content or the failure SHALL then replace it without a transition.
 
 #### Scenario: Answer right after the skeleton appeared
 - **WHEN** the responses of a gathering arrive 100 milliseconds after their skeleton appeared
 - **THEN** the skeleton stays until 500 milliseconds after it appeared and the responses then replace it
+
+#### Scenario: Skeleton after the content
+- **WHEN** the section of the invitations shows its content, a reload shows that the gathering is in a project now and the line-up arrives right after the skeleton appeared
+- **THEN** the skeleton stays until 500 milliseconds after it appeared
 
 ### Requirement: Data of a link before the press
 The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. When the page behind the link holds a form, the form SHALL open with the values that the press loaded.
@@ -101,6 +113,10 @@ A request that went out for a link before its press SHALL leave the open page as
 - **THEN** the form stays with the changed field
 - **AND** a press on "Cancel" leads to the sign-in page
 
+#### Scenario: Press on the same page with another search
+- **WHEN** a link to the page that shows has another search, its request for the session still runs, the organizer presses the link and the request answers with status 401
+- **THEN** the sign-in page shows
+
 #### Scenario: Save while the request runs
 - **WHEN** the organizer rests the pointer on "Cancel", saves the form and the request for the settings answers after that with the old value
 - **THEN** the client keeps the saved value
@@ -110,7 +126,7 @@ A request that went out for a link before its press SHALL leave the open page as
 - **THEN** the alert with "Try again" stays while the request runs
 
 ### Requirement: No silent retry
-A request that loads data SHALL fail at its first failure and SHALL not repeat on its own before the failure shows. While the browser reports that the device is offline, such a request SHALL still go out and fail at once. The request for the interface texts is the exception. It SHALL repeat up to three times and SHALL wait for the connection, because the client can show no page without them.
+A request that loads data SHALL fail at its first failure and SHALL not repeat on its own before the failure shows. While the browser reports that the device is offline, such a request SHALL still go out and fail at once. Two requests are exceptions and SHALL repeat up to three times when no answer comes. The one for the interface texts SHALL also wait for the connection, because the client can show no page without them. The one for the legal links repeats, because no page shows that it failed.
 
 #### Scenario: No answer
 - **WHEN** an organizer opens a gathering and the request for its responses fails without an answer
@@ -119,6 +135,10 @@ A request that loads data SHALL fail at its first failure and SHALL not repeat o
 #### Scenario: Device offline
 - **WHEN** the browser reports that the device is offline and an organizer opens a gathering whose data the client does not hold
 - **THEN** the notice of "Page that does not load" shows and no skeleton waits for the connection
+
+#### Scenario: Legal links without an answer
+- **WHEN** the request for the legal links gets no answer once and the server then answers
+- **THEN** the footer shows the legal links without a press
 
 ### Requirement: Content stays after a failed reload
 When data that already show load again and that load ends without an answer or with a status other than 200, 401 and 404, a page or an area that uses them SHALL keep its content. A list that already shows an alert in its place after such a failure SHALL keep doing so. That alert SHALL stay while "Try again" runs.
@@ -247,7 +267,7 @@ One region with `role="status"` SHALL exist from the start and stay the same ele
 - **THEN** neither its bars nor the word "Loading …" are in the accessibility tree
 
 ### Requirement: Announcement of the end of the loading
-Once the last missing area has arrived, the region SHALL say "Everything is loaded.", in German "Alles ist geladen.", but only after it said that the page or a part of it loads. It SHALL not say so when an area failed, on the notice of "Page that does not load", on the page for a missing record and on the page for an invalid link. Opening another page SHALL empty the region.
+Once the last missing area has arrived, the region SHALL say "Everything is loaded.", in German "Alles ist geladen.", but only after it said that the page or a part of it loads. It SHALL not say so when an area failed, on the notice of "Page that does not load", on the page for a missing record and on the page for an invalid link. Opening another page SHALL empty the region. A return to the page that still shows SHALL let the region speak for that page again.
 
 #### Scenario: Last area arrives
 - **WHEN** the region said "Part of the page is still loading." and the last missing area arrives
@@ -260,6 +280,10 @@ Once the last missing area has arrived, the region SHALL say "Everything is load
 #### Scenario: One area fails
 - **WHEN** the region said "Part of the page is still loading.", one area arrives and the other one fails
 - **THEN** the region does not say "Everything is loaded."
+
+#### Scenario: Return before the other page appeared
+- **WHEN** an area of a gathering is missing, the organizer presses "Members" and goes back before that page appeared
+- **THEN** the region says "Part of the page is still loading." again and "Everything is loaded." once the area has arrived
 
 ### Requirement: Focus while a page loads
 When the skeleton of a page appears and the pressed link is gone, the focus SHALL go to the main area, which shows no outline and is focusable only until the focus leaves it. A control that is still on the page SHALL keep the focus. Once the title is there, it SHALL take the focus as after any change of the page. An area that arrives later SHALL never move the focus. The first page of a visit SHALL move no focus.

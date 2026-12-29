@@ -42,7 +42,7 @@ A mutator for the fetch call was rejected, because it would also throw for the r
 |Data with status 200 and a failed reload|`loaded`, out of date|
 |No data and an error, or 404|`failed`|
 
-`dataOf(query.data)` goes from every component. Components of pages without areas read the data through one helper on the query that throws for `failed`. Otherwise a first load that fails without a loader would now stay silent instead of showing the error page. A form that already takes input is the exception, because the error page would drop that input. When the sections fail in `MemberForm.tsx`, `LoadFailed` stands in place of the field and the form stays. Loaders check an answer with a helper of their own. `failedToLoad` keeps its meaning for the lists that show `LoadFailed` today, so a list whose reload failed still shows its alert.
+`dataOf(query.data)` goes from every component. Components of pages without areas read the data through one helper on the query that throws for `failed`. Otherwise a first load that fails without a loader would now stay silent instead of showing the error page. A form that already takes input is the exception, because the error page would drop that input. When the sections fail in `MemberForm.tsx` or the projects in `GatheringForm.tsx`, `FieldFailed` stands in place of the field and the form stays. It holds the name of the field and `LoadFailed`. The choice of members to invite uses it for the projects of its preselection too. Without it a field would be missing without a word, because no request repeats on its own. Loaders check an answer with a helper of their own. `failedToLoad` keeps its meaning for the lists that show `LoadFailed` today, so a list whose reload failed still shows its alert.
 
 A page that showed the error page after a reload with status 500 now keeps its content, as it already does when no answer comes. After a saved response the page of an invitation then shows the answer of the server to the save, as the public page does, so its status never contradicts the notice. #711 adds the notice about it.
 
@@ -64,13 +64,13 @@ A page that showed the error page after a reload with status 500 now keeps its c
 
 ### Clock and loader
 
-A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. Neither does a redirect of a loader, which the router recognises because it replaces the entry of the history that still loads. A preload does not touch the clock.
+A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. Neither does a redirect of a loader, which the router recognises because it replaces the entry of the history that still loads. A press on the same page with another search counts only as a press for a request that it joins. The clock stays as it is, because the shown page does not change. A preload does not touch the clock.
 
 One function starts all requests of a page at once, waits for the critical ones, rejects with the first critical failure and then waits for the secondary ones until 1 second on the clock. A secondary failure never rejects. A preload waits in the same way, because the router can hand a loader that still runs to the press. When a press comes while the loader waits, the second counts from that press.
 
 The router counts a finished preload as a loaded match, whatever `defaultPreloadGcTime` says, and would show the page while its loader still runs behind it. A form would then take outdated values, and saving it would overwrite newer ones. All loaders therefore block. The member list also loads again when only its filter changes. Its loader starts that reload and returns, so the filter does not wait.
 
-The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock. When the client already knows a session, the check holds a navigation only until 1 second after the press. The page then goes on, so its skeleton can appear, and a later answer with status 401 leads to the sign-in page as for any request. When the check fails after that second, the page shows and stays, because good data survive a failed reload everywhere, and the session that the client knows is such data. Each request for data checks the session on the server anyway, and the next press checks it again. An error page that replaces a page already in use was rejected. A preload and a visit without a known session wait for the answer. A navigation to the address that shows already, such as the one of `useArrivalNotice`, does not wait at all. One that changes only the search, such as a new press on "Members", waits, but a failure of the check does not replace the page.
+The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock. When the client already knows a session, the check holds a navigation only until 1 second after the press. The page then goes on, so its skeleton can appear, and a later answer with status 401 leads to the sign-in page as for any request. When the check fails after that second, the page shows and stays, because good data survive a failed reload everywhere, and the session that the client knows is such data. Each request for data checks the session on the server anyway, and the next press checks it again. An error page that replaces a page already in use was rejected. A preload and a visit without a known session wait for the answer. A navigation to the address that shows already, such as the one of `useArrivalNotice`, does not wait at all. One that changes only the search, such as a new press on "Members", waits, but a failure of the check does not replace the page. A redirect of a loader more than 1 second after the press opens another page, so the check does not hold it back.
 
 The router runs the loader again when the address that shows is opened once more. `_organizer/route.tsx` then hands the loaders a query client that answers with the data in the cache when a request fails, so the page keeps its content. It covers every page of the organizers, and no loader needs a rule of its own. The first opening of a page still fails with its critical data.
 
@@ -84,7 +84,7 @@ An answer with status 401 to such a request changes nothing before the press eit
 
 The check of the session fails for status 404 too. A session has no record that could be missing, and the cached answer would leave "Try again" without effect for a minute.
 
-The request for the interface texts keeps three more attempts and waits for a connection. Without the texts the client can show no page, and its notice offers no retry.
+The request for the interface texts keeps three more attempts and waits for a connection. Without the texts the client can show no page, and its notice offers no retry. The request for the legal links keeps three more attempts too. The footer shows no failure, because a visitor could not tell what is missing, so nobody could ask for another attempt.
 
 ### Each page below a gathering loads the gathering
 
@@ -116,7 +116,7 @@ A cancelled or ended gathering offers nothing in the section of the invitations 
 One component in `client/src/components/` takes a name, a source, a skeleton, the retry, the id of the heading for the focus and the content. It builds on `LoadFailed`, `useRetry`, `Alert` and `Button`. It remembers a failure until data arrive, because the library turns a failed query back to loading during a retry.
 
 - The loader guarantees that no area mounts before 1 second without its data, so the area has no state for "waiting".
-- The 500 milliseconds count from the moment at which a skeleton first stood in this place. The skeleton of the page and the one of the responses that follows it count as one.
+- The 500 milliseconds count from the moment at which a skeleton first stood in this place. The skeleton of the page and the one of the responses that follows it count as one. When an area needs further data after it showed its content, its skeleton returns and the time starts again.
 - The region with `role="alert"` mounts empty and receives the text after that. An area that failed before the page appeared would otherwise not be announced.
 - An area whose heading comes with its data gets a heading for its failure.
 
@@ -141,7 +141,7 @@ One component in `client/src/components/` takes a name, a source, a skeleton, th
 
 ### Announcements and focus
 
-One region with `role="status"` lives in `RootLayout`, outside of both frames, so it survives a change of the frame. Skeletons register with a small module that decides the text. `RouteError`, `NotFound` and `InvalidLink` empty it. After a failure of an area nothing announces the end, also not after a later retry, because the focus then moves to the heading.
+One region with `role="status"` lives in `RootLayout`, outside of both frames, so it survives a change of the frame. Skeletons register with a small module that decides the text. Each one names the path of its page, and the region speaks only for the path that is open. Emptying the module on each press was rejected, because a skeleton that still stands after a return would not register again. `RouteError`, `NotFound` and `InvalidLink` empty it. After a failure of an area nothing announces the end, also not after a later retry, because the focus then moves to the heading.
 
 The focus on the main area reuses the function behind the skip link, which also releases the main area again.
 
@@ -151,7 +151,7 @@ The focus on the main area reuses the function behind the skip link, which also 
 
 ### Retry on the error page
 
-`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that. A failed retry gives a query a new error, while the notice keeps the old one. The notice therefore remembers the queries that caused it, so that each further press loads them again. The failed match is invalid already, so it counts as valid again before the load. The loader may then still wait for secondary data for longer than `defaultPendingMs`, so no skeleton may show during this load. It is allowed again as soon as the person opens another page.
+`RouteError` resets every failed query and invalidates the router. An invalid match would show its skeleton at once, and a reset would drop good data whose reload failed. It therefore first loads the failed queries again while the notice stands, keeps data that are there and only then lets the router load, without marking the matches invalid. `router.load()` does that. A failed retry gives a query a new error, while the notice keeps the old one. The notice therefore remembers the queries that caused it, so that each further press loads them again. The failed match is invalid already, so it counts as valid again before the load. The retry also loads failed data of the frame, such as the legal links, and does not wait for them, because they do not decide whether the page shows. The loader may then still wait for secondary data for longer than `defaultPendingMs`, so no skeleton may show during this load. It is allowed again as soon as the person opens another page.
 
 ### Remembered shape
 

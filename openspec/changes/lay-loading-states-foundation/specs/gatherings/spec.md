@@ -84,8 +84,15 @@ From the success of the deletion of a gathering until the gathering list opens, 
 - **THEN** the section of the invitations keeps its skeleton and the page shows no failure
 
 #### Scenario: Responses are gone while the deletion shows its sign
-- **WHEN** the button of the deletion shows that it runs, the responses answer with status 404 and the deletion then succeeds
+- **WHEN** the button of the deletion has just begun to show that it runs, the responses answer with status 404 and the deletion succeeds before that sign has stood for its shortest time
 - **THEN** the page shows no failure until the gathering list opens
+
+### Requirement: Projects that fail to load in the form of a gathering
+When the list of projects fails to load, the form of a gathering SHALL stay with its input and SHALL show the name "Projects", in German "Projekte", with "Adunata did not answer. Try again in a moment." and "Try again" in place of the field. "Try again" SHALL load only the list. Once it has loaded, the field SHALL show and its name SHALL have the focus. While a save runs, "Try again" SHALL be disabled.
+
+#### Scenario: List of projects fails once
+- **WHEN** an organizer opens the form of a new gathering from the page of the project Sommer, the list of projects fails, the organizer enters the title "Probe" and presses "Try again", and the list loads
+- **THEN** the field "Projects" shows with Sommer ticked, its name has the focus and "Probe" is still the title
 
 ## MODIFIED Requirements
 
