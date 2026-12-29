@@ -7,7 +7,7 @@ import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { loadedData, statusOf } from '@/lib/source'
+import { availableData, loadedData, statusOf } from '@/lib/source'
 import { loadProject } from '../../../-components/loadProject'
 import { takesResponses } from '../../../-components/takesResponses'
 import { AskedDeclines } from './-components/AskedDeclines'
@@ -53,7 +53,7 @@ function MemberInProjectPage() {
   const entry = loadedData(entryQuery)
   if (!project || !entry) return null
   const name = `${entry.firstName} ${entry.lastName}`
-  const gatherings = loadedData(gatheringsQuery)
+  const gatherings = availableData(gatheringsQuery)
   const open = gatherings !== undefined && takesResponses(gatherings)
   const subtitle = entry.asked ? (entry.active ? 'invite-asked' : 'asked-state-inactive') : entry.active ? 'line-up-in' : 'line-up-member-inactive'
 

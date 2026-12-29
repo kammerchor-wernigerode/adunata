@@ -429,6 +429,16 @@ describe('section "This gathering"', () => {
     return { changes, ...renderApp('/gatherings/5/invitations/41') }
   }
 
+  it('stays away and leaves the response usable when the line-up does not load', async () => {
+    const { queryClient } = serve()
+    server.use(http.get('*/api/gatherings/5/line-up', () => HttpResponse.error()))
+    expect(await screen.findByRole('radio', { name: 'Yes' })).toBeTruthy()
+    await waitFor(() => expect(queryClient.getQueryState(getListLineUpAtQueryOptions(5).queryKey)?.status).toBe('error'))
+    await act(resultRendered)
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2, name: 'This gathering' })).toBeNull()
+  })
+
   it('follows "Personal link" with the sentence and the button', async () => {
     const { container } = serve()
     const heading = await screen.findByRole('heading', { level: 2, name: 'This gathering' })
