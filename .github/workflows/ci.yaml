@@ -34,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Look up whether previous commit of pull request passed
+      - name: Look up results of previous commit of pull request
         id: before
         if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
         env:
@@ -42,13 +42,12 @@ jobs:
           BEFORE: ${{ github.event.before }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?check_name=Verdict" \
-            --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | length > 0 and all(. == "success")') || passed=false
-          base_changes=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/events?per_page=100" \
-            --jq '.[].event | select(. == "base_ref_changed" or . == "automatic_base_change_succeeded")') || passed=false
-          if [ -n "$base_changes" ]; then passed=false; fi
-          echo "Verdict passed at $BEFORE for the same base branch: $passed"
-          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+          verdicts=$(gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?check_name=Verdict" \
+            --jq '.check_runs[] | select(.app.slug == "github-actions") | .conclusion // "none"') || verdicts=
+          events=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/events?per_page=100" --jq '.[].event') || verdicts=
+          echo "Verdicts of $BEFORE: ${verdicts:-none or unknown}"
+          echo "verdicts=${verdicts//$'\n'/ }" >> "$GITHUB_OUTPUT"
+          echo "events=${events//$'\n'/ }" >> "$GITHUB_OUTPUT"
       - name: Compare changed paths with lists in ci-paths.mjs
         id: plan
         env:
@@ -56,7 +55,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
-          BEFORE_PASSED: ${{ steps.before.outputs.passed }}
+          VERDICTS_OF_BEFORE: ${{ steps.before.outputs.verdicts }}
+          PULL_REQUEST_EVENTS: ${{ steps.before.outputs.events }}
           AFTER: ${{ github.sha }}
           DRAFT: ${{ github.event.pull_request.draft == true }}
         run: node .github/scripts/plan-ci.mjs
