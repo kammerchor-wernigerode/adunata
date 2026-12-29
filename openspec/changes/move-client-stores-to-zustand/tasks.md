@@ -14,9 +14,9 @@
 
 ## 3. End of the session
 
-- [x] 3.1 Clear the stored choices in `useSignOut.ts` after a successful sign-out and in `expiredSession.ts` on every answer with status 401 that it sees. Verify with tests for the four scenarios of "Stored choice ends with the session", where the first two sign in again and go back without a second render
+- [x] 3.1 Clear the stored choices in `useSignOut.ts` after a successful sign-out and in `expiredSession.ts` on every answer with status 401 that it sees, and check the session again in each form whose save answers 401. Verify with tests for the five scenarios of "Stored choice ends with the session", where the first two sign in again and go back without a second render
 - [x] 3.2 Reduce the entry about state kept by hand in `docs/arc42/11-risks-and-technical-debt.md` to what the design names as still open. Verify by reading the entry and with `python3 dev/markdown_links.py`, which prints nothing
 
 ## 4. Integration
 
-- [x] 4.1 Verify that `useSyncExternalStore`, `sessionStorage.` and `localStorage.` appear neither in the five modules nor in the components and hooks that use them, that no `forget…InMemory` function is left in `client/src/`, and that `client/e2e/invitation.e2e.ts` still passes, which removes the key of the staffing block from the storage and relies on a load of the page afterwards
+- [x] 4.1 Verify that `useSyncExternalStore`, `sessionStorage.` and `localStorage.` appear neither in the five modules nor in the components and hooks that use them, except where `storedChoices.ts` removes the keys of the old form, that no `forget…InMemory` function is left in `client/src/`, and that `client/e2e/invitation.e2e.ts` still passes, which removes the key of the staffing block from the storage and relies on a load of the page afterwards

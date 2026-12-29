@@ -4,7 +4,7 @@
 
 `client/src/lib/browserStorage.ts` holds the adapter `browserStorage` and `followOtherTabs`. `client/src/routes/_organizer/gatherings/-components/orderStore.ts` is the first store on it and the pattern for this change. `client/src/testing/stores.ts` resets the stores, and `renderApp` calls it, so each render acts as a reload.
 
-The client learns of the end of a session in two places. `useSignOut.ts` gets status 204 for the sign-out. `expiredSession.ts` watches the query cache and sees each answer with status 401, both of the session and of other queries. Today it acts on the session only when it turned from 200 to 401, so it ignores a page that loads after the session has ended.
+The client learns of the end of a session in three ways. `useSignOut.ts` gets status 204 for the sign-out. `expiredSession.ts` watches the query cache and sees each answer with status 401, both of the session and of other queries. Today it acts on the session only when it turned from 200 to 401, so it ignores a page that loads after the session has ended. The forms for members, projects, sections, settings and gatherings learn of it from a save that answers 401. They only open the sign-in page, and the query cache sees nothing of it while the last answer of the session still counts as fresh.
 
 ## Goals / Non-Goals
 
@@ -25,7 +25,7 @@ The client learns of the end of a session in two places. `useSignOut.ts` gets st
 
 The modules keep their file names. A new name would change `dev/comments-baseline.json`, and the name says nothing wrong. New code holds no comments, and comments of replaced code go with it.
 
-The three preferences and the sent invitations keep their keys and stored forms, so `parse` and `format` of each store read and write what is there today. Only the stored choices change their form. The old entries stay unread in the session storage of a tab that was open during the update and go with that tab.
+The three preferences and the sent invitations keep their keys and stored forms, so `parse` and `format` of each store read and write what is there today. Only the stored choices change their form. The old entries stay unread in the session storage of a tab that was open during the update. They hold ticked members and a search text too, so the clearing at the end of the session removes them by the prefix of their keys.
 
 A record such as the open years is wrapped in a field, for example `{ choices }`. `setState` and the merge of `persist` are shallow, so a bare record would never lose a key.
 
@@ -53,12 +53,14 @@ A record such as the open years is wrapped in a field, for example `{ choices }`
 
 ### Clearing at the end of the session
 
-`storedChoices.ts` exports one function that empties the store and removes its key. Two places call it:
+`storedChoices.ts` exports one function that empties the store and removes its key and the keys of the old form. Two places call it:
 
 - `useSignOut.ts` after status 204. A failed sign-out clears nothing.
 - `expiredSession.ts` for every answer with status 401 that it sees, also for the first answer of the session after a load. The redirect keeps its present condition. Without the first answer, a reload after an unnoticed end would leave the choices in the session storage for the next person.
 
-This adds no detection, because the subscription already receives these answers. `client/src/app/` may import from `client/src/participation/`, as the levels in `client/scripts/structure.mjs` say. A registry for stores to clear was rejected, because one store needs it.
+A form whose save answers 401 calls `sessionHasEnded` of `client/src/lib/session.ts` before it opens the sign-in page, as the response of an invitation already does. That loads the session again, and its answer 401 reaches the subscription.
+
+This adds no detection, because the subscription and `sessionHasEnded` exist already. `client/src/app/` may import from `client/src/participation/`, as the levels in `client/scripts/structure.mjs` say. A registry for stores to clear was rejected, because one store needs it.
 
 ### Tests
 
@@ -80,5 +82,6 @@ No decision needs a record. The section "State of the client" holds the subject,
 ## Risks / Trade-offs
 
 - [The history still holds ticks and search after the session ended. "Continue" always copies the choice into the entry of the step "Check", also while the session storage works, and a page cannot change other entries of its history] → Out of scope by decision of the issue. The entry in the risks names it.
+- [While the browser refuses to write to the session storage, the entry of the step "Choice" holds the latest choice in the browser history and shows it again after a new sign-in] → Out of scope by the same decision. The entry in the risks and the delta for `invitations` name it.
 - [Another organizer signs in in the same tab while the old session still works, so the client never sees an end] → Accepted. A comparison of the organizers would be a detection of its own.
 - [The page stays visible for a moment until the sign-in page has loaded, and a tick in that time is stored again] → Accepted. The check of the session that follows a 401 clears once more.
