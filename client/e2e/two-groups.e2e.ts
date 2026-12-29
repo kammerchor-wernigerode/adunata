@@ -280,6 +280,17 @@ test('form of a gathering shows the projects beside the data from 1184 px', asyn
   expect(await line()).toBe('')
 })
 
+test('notice of projects that failed to load stands beside the data of a gathering', async ({ page }) => {
+  await page.route('**/api/projects', (route) => route.fulfill({ status: 500 }))
+  await show(page, form, 1184)
+  const notice = projects(page).locator('[data-slot=alert]')
+  await expect(notice).toBeVisible()
+  const title = await boxOf(titleField(page))
+  near((await boxOf(notice)).left, title.right + 32, 'gap')
+  await resize(page, 390)
+  expect((await boxOf(notice)).bottom).toBeLessThanOrEqual((await boxOf(titleField(page))).top)
+})
+
 test('card of the form is as wide as the frame on a wide screen', async ({ page }) => {
   await show(page, '/gatherings/5/edit', 1920)
   const [card, heading] = [await boxOf(firstCard(page)), await boxOf(mainHeading(page))]
