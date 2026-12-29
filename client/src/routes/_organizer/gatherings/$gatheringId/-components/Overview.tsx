@@ -74,8 +74,8 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   }
 
   async function reminded(message: Message) {
+    void queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
     await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
-    await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
     setFocusNotice(false)
     setNotice(message)
   }

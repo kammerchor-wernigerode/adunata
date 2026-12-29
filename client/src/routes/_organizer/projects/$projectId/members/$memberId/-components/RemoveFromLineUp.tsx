@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { changeLineUp } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
-import { Section } from '@/components/Section'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
@@ -11,10 +11,11 @@ import { messageOfAnswer } from '@/lib/refusal'
 type RemoveFromLineUpProps = {
   projectId: number
   entry: LineUpEntry
+  disabled: boolean
   onQuestionChange: (open: boolean) => void
 }
 
-export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveFromLineUpProps) {
+export function RemoveFromLineUp({ projectId, entry, disabled, onQuestionChange }: RemoveFromLineUpProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
@@ -32,6 +33,7 @@ export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveF
 
   async function remove() {
     const result = await changeLineUp(projectId, { removedMemberIds: [entry.memberId] })
+    await shownLongEnough()
     if (result.status === 404) {
       await navigate({ to: '/gatherings' })
       return true
@@ -43,16 +45,17 @@ export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveF
   }
 
   return (
-    <Section aria-labelledby="member-line-up-heading">
-      <h2 id="member-line-up-heading">{translate('line-up-member-section')}</h2>
+    <>
       <p className="mt-2 mb-3 max-w-reading wrap-anywhere">{consequence}</p>
       <DestructiveQuestion
         label={translate('line-up-member-remove')}
         title={translate('line-up-member-remove-title', { name })}
         description={consequence}
+        disabled={disabled}
+        runningText="running-save"
         onConfirm={remove}
         onOpenChange={onQuestionChange}
       />
-    </Section>
+    </>
   )
 }

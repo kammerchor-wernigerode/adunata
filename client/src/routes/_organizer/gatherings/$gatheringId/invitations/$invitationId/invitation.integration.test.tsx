@@ -24,6 +24,7 @@ import { gone, refusal } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -229,7 +230,7 @@ describe('invitation page for organizers', () => {
     await pressWithFocusOnBody(save)
     const alert = await screen.findByText('Adunata did not answer. Try again in a moment.')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -293,7 +294,7 @@ describe('invitation page for organizers', () => {
     const button = await screen.findByRole<HTMLButtonElement>('button', { name })
     await pressWithFocusOnBody(button)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(button.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(button)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
 
@@ -308,7 +309,7 @@ describe('invitation page for organizers', () => {
     act(() => save.focus())
     answers[0]!(new HttpResponse(null, { status: 500 }))
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(resend.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(resend)).toBe(false))
     expect(document.activeElement).toBe(save)
   })
 })
@@ -468,7 +469,7 @@ describe('section "This gathering"', () => {
         description: 'The response lapses and the link to this gathering stops working. Clara Grün stays in the line-up.',
       }),
     ).toBe(question)
-    expect(within(question).getAllByRole('button').map((button) => button.textContent)).toEqual(['Back', 'Take off this gathering'])
+    expect(within(question).getAllByRole('button').map(labelOf)).toEqual(['Back', 'Take off this gathering'])
     await closeQuestion()
     expect(changes).toEqual([])
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: takeOff })))
@@ -567,5 +568,26 @@ describe('ended session on the page of an invitation', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+  })
+})
+
+describe('sign of a running request', () => {
+  showSignsAtOnce()
+
+  it.each([
+    ['Resend', 'Revoke link', 'resend'],
+    ['Revoke link', 'Resend', 'revocation'],
+  ])('shows on "%s" alone while "%s" is disabled', async (pressed, other, endpoint) => {
+    const request = heldRequest(`*/api/invitations/40/${endpoint}`, 'post')
+    server.use(request.handler)
+    invitationPage()
+    const button = await screen.findByRole('button', { name: pressed })
+    await userEvent.click(button)
+    await waitFor(() => expect(spinningControls()).toEqual([button]))
+    expect(screen.getByRole('button', { name: other }).matches(':disabled')).toBe(true)
+    expect(document.activeElement).toBe(button)
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 204 }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
   })
 })

@@ -8,7 +8,9 @@ import type { Member } from '@/api/generated/model'
 import { notAcceptedInForm, withoutReason } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { openSelect } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -198,7 +200,7 @@ describe('sign-in page', () => {
     const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send sign-in link' })
     await pressWithFocusOnBody(send)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
@@ -215,7 +217,7 @@ describe('sign-in page', () => {
     await userEvent.click(mail)
     answers[0]!(new HttpResponse(null, { status: 500 }))
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     expect(document.activeElement).toBe(mail)
   })
 
@@ -272,7 +274,7 @@ describe('sign-in page', () => {
     const confirm = await screen.findByRole<HTMLButtonElement>('button', { name: 'Sign in' })
     await pressWithFocusOnBody(confirm)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(confirm.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(confirm)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(confirm))
   })
 
@@ -400,5 +402,41 @@ describe('sign-in page', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('')
+  })
+})
+
+describe('sign of a running request', () => {
+  showSignsAtOnce()
+
+  it('shows on "Send sign-in link" while the link is requested', async () => {
+    signedOut()
+    const request = heldRequest('*/api/sign-in-requests', 'post')
+    server.use(request.handler)
+    renderApp('/sign-in')
+    await userEvent.type(await screen.findByLabelText('Mail address'), 'ada@example.org')
+    const send = screen.getByRole('button', { name: 'Send sign-in link' })
+    await userEvent.click(send)
+    await waitFor(() => expect(spinningControls()).toEqual([send]))
+    expect(send.nextElementSibling?.textContent).toBe('Sending …')
+    expect(document.activeElement).toBe(send)
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
+  })
+
+  it('shows on "Sign in" while the link is redeemed', async () => {
+    signedOut()
+    const request = heldRequest('*/api/sessions', 'post')
+    server.use(request.handler)
+    window.history.replaceState(null, '', '/sign-in#abc123')
+    renderApp('/sign-in')
+    const confirm = await screen.findByRole('button', { name: 'Sign in' })
+    await userEvent.click(confirm)
+    await waitFor(() => expect(spinningControls()).toEqual([confirm]))
+    expect(confirm.nextElementSibling?.textContent).toBe('Signing in …')
+    expect(document.activeElement).toBe(confirm)
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
   })
 })

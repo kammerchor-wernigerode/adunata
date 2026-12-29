@@ -67,7 +67,7 @@ function InvitePage() {
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
   const flowWasSent = useSentInvitations(({ flows }) => flow !== undefined && flows.includes(flow))
-  const { pending, answered, failureWith, start, followTicks } = useInvitationSend(`projects/${id}`)
+  const { action, answered, failureWith, start, followTicks } = useInvitationSend(`projects/${id}`)
   const { isCurrentPage, leaving, step, position, choice: shownChoice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: followTicks, holdStep: answered })
   const sent = isCurrentPage && flowWasSent
   const choice = sent ? emptyChoice : shownChoice
@@ -158,11 +158,10 @@ function InvitePage() {
       .join(' ')
   }
 
-  function send(pressedId: string) {
+  function send() {
     const sending = flowOf(router.history.location.state)
     return start({
       ticked: choice.ticked,
-      pressedId,
       gone: 'error-project-gone',
       request: () => inviteToProject(id, { memberIds: chosen.map((member) => member.id) }),
       openNextPage: async (invited) => {
@@ -191,8 +190,8 @@ function InvitePage() {
 
   function goBack() {
     return new Promise<void>((resolve) => {
-      const unsubscribe = router.history.subscribe(({ action }) => {
-        if (action.type !== 'PUSH' && action.type !== 'REPLACE') moved()
+      const unsubscribe = router.history.subscribe(({ action: { type } }) => {
+        if (type !== 'PUSH' && type !== 'REPLACE') moved()
       })
       const timer = setTimeout(moved, backTimeout)
       function moved() {
@@ -255,9 +254,10 @@ function InvitePage() {
             }
             chosen={chosen}
             sections={sectionList}
-            pending={pending || leaving}
+            action={action}
+            leaving={leaving}
             failure={failureWith(choice.ticked)}
-            onSend={(pressedId) => void send(pressedId)}
+            onSend={() => void send()}
             onBack={back}
           />
         )}

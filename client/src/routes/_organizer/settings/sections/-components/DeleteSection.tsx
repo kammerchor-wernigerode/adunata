@@ -4,6 +4,7 @@ import type { Section as EnsembleSection } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { countMembers } from '@/roster/sectionFilter'
@@ -33,6 +34,7 @@ export function DeleteSection({ section, locked, unsaved, onDeleted, onQuestionC
     if (count === undefined) return noAnswer
     const result = await deleteSection(section.id)
     if (result.status !== 204 && result.status !== 404) return messageOfAnswer(result)
+    await shownLongEnough()
     await onDeleted(count)
     return true
   }
@@ -62,6 +64,7 @@ export function DeleteSection({ section, locked, unsaved, onDeleted, onQuestionC
         title={translate('section-delete-title', { name: section.name })}
         description={[consequence, unsaved && translate('section-delete-unsaved')].filter(Boolean).join(' ')}
         disabled={locked || count === undefined}
+        runningText="running-delete"
         onConfirm={remove}
         onOpenChange={(open) => {
           setAskedCount(open ? liveCount : undefined)

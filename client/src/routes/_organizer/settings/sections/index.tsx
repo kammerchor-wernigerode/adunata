@@ -1,9 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
-  getCurrentSessionQueryKey,
   getListMembersQueryOptions,
   getListSectionsQueryKey,
   getListSectionsQueryOptions,
@@ -23,9 +21,12 @@ import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { countMembers } from '@/roster/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
+import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { resultRendered } from '@/lib/resultRendered'
 import { messageOfAnswer, noAnswer } from '@/lib/refusal'
+import { SectionRow } from './-components/SectionRow'
 
 export const Route = createFileRoute('/_organizer/settings/sections/')({
   staticData: { steps: [destinationSteps.settings, sectionsStep] },
@@ -44,8 +45,7 @@ function SectionListPage() {
   const sections = useListSections()
   const members = useListMembers()
   const [moved, setMoved] = useState<Message>()
-  const [failure, setFailure] = useState<Message>()
-  const moving = useRef(false)
+  const { action, pending, failure, submit } = useSubmission({ fallbackId: `${id}-title` })
   const focusAfterMove = useRef<string>(undefined)
 
   const sectionList = failedToLoad(sections) ? undefined : dataOf(sections.data)
@@ -55,7 +55,7 @@ function SectionListPage() {
   const unassigned = memberList ? countMembers(memberList, 'none') : 0
 
   useEffect(() => {
-    if (!focusAfterMove.current) return
+    if (pending || !focusAfterMove.current) return
     document.getElementById(focusAfterMove.current)?.focus()
     focusAfterMove.current = undefined
   })
@@ -68,29 +68,29 @@ function SectionListPage() {
     return Promise.all([failedToLoad(sections) && sections.refetch(), failedToLoad(members) && members.refetch()])
   }
 
-  async function shift(section: EnsembleSection, direction: Direction) {
-    if (moving.current) return
-    moving.current = true
-    setFailure(undefined)
+  async function shift(section: EnsembleSection, direction: Direction): Promise<Outcome> {
     const result = await orFallback(() => moveSection(section.id, { direction }), undefined)
-    moving.current = false
     if (result?.status !== 200) {
-      setFailure(result ? messageOfAnswer(result, { gone: 'error-section-deleted' }) : noAnswer)
-      void queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey() })
-      await queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
-      await resultRendered()
-      const title = document.getElementById(`${id}-title`)
-      if (title && !document.getElementById(buttonId(section, direction)) && focusRestsOn(title)) title.focus()
-      return
+      void reloadAfterFailure(buttonId(section, direction))
+      return result ? messageOfAnswer(result, { gone: 'error-section-deleted' }) : noAnswer
     }
     const order = result.data
     const place = order.findIndex((candidate) => candidate.id === section.id)
     const blocked = direction === 'up' ? place === 0 : place === order.length - 1
     const other = direction === 'up' ? 'down' : 'up'
+    await queryClient.cancelQueries({ queryKey: getListSectionsQueryKey() })
+    await shownLongEnough()
     focusAfterMove.current = buttonId(section, blocked ? other : direction)
     setMoved({ id: 'sections-moved', args: { name: section.name, place: place + 1, total: order.length } })
-    await queryClient.cancelQueries({ queryKey: getListSectionsQueryKey() })
     queryClient.setQueryData(getListSectionsQueryKey(), result)
+    return true
+  }
+
+  async function reloadAfterFailure(pressedId: string) {
+    await queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
+    await resultRendered()
+    const title = document.getElementById(`${id}-title`)
+    if (title && !document.getElementById(pressedId) && focusRestsOn(title)) title.focus()
   }
 
   const add = (
@@ -134,43 +134,16 @@ function SectionListPage() {
         <ListSection className="overflow-hidden">
           <ul className="divide-y divide-border">
             {list.map((section, index) => (
-              <li
+              <SectionRow
                 key={section.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 gap-y-1 px-4 py-1.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(0,1fr)_auto_auto] @columns/list:gap-x-3"
-              >
-                <Link
-                  to="/settings/sections/$sectionId"
-                  params={{ sectionId: String(section.id) }}
-                  className="col-start-1 row-start-1 min-w-0 font-medium wrap-anywhere"
-                >
-                  {section.name}
-                </Link>
-                <span className="col-start-1 row-start-2 text-sm text-muted-foreground @columns/list:col-start-2 @columns/list:row-start-1">
-                  {translate('sections-member-count', { count: countMembers(memberList, `${section.id}`) })}
-                </span>
-                <Button
-                  id={buttonId(section, 'up')}
-                  variant="ghost"
-                  size="icon"
-                  className="col-start-2 row-span-2 row-start-1 text-muted-foreground @columns/list:col-start-3 @columns/list:row-span-1"
-                  aria-label={translate('sections-move-up', { name: section.name })}
-                  disabled={index === 0}
-                  onClick={() => void shift(section, 'up')}
-                >
-                  <ArrowUp aria-hidden="true" />
-                </Button>
-                <Button
-                  id={buttonId(section, 'down')}
-                  variant="ghost"
-                  size="icon"
-                  className="col-start-3 row-span-2 row-start-1 text-muted-foreground @columns/list:col-start-4 @columns/list:row-span-1"
-                  aria-label={translate('sections-move-down', { name: section.name })}
-                  disabled={index === list.length - 1}
-                  onClick={() => void shift(section, 'down')}
-                >
-                  <ArrowDown aria-hidden="true" />
-                </Button>
-              </li>
+                section={section}
+                memberCount={countMembers(memberList, `${section.id}`)}
+                first={index === 0}
+                last={index === list.length - 1}
+                buttonId={(direction) => buttonId(section, direction)}
+                action={action}
+                onMove={(direction) => void submit(() => shift(section, direction), buttonId(section, direction))}
+              />
             ))}
           </ul>
         </ListSection>

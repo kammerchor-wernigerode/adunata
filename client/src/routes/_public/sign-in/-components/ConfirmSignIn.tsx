@@ -2,10 +2,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { getCurrentSessionQueryKey, signIn } from '@/api/generated/api'
+import { ActionButton } from '@/components/ActionButton'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
@@ -19,7 +21,7 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
 
   const section = useRef<HTMLElement>(null)
   const confirmId = useId()
-  const { pending, failure, submit } = useSubmission()
+  const { action, failure, submit } = useSubmission()
 
   useEffect(() => {
     if (invalid) section.current?.querySelector<HTMLElement>('h1')?.focus()
@@ -29,6 +31,7 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
   function confirm() {
     return submit(async () => {
       const result: { status: number; data?: unknown } = await signIn({ headers: { Authorization: `Bearer ${secret}` } })
+      await shownLongEnough()
       if (result.status === 401) {
         setInvalid(true)
         return true
@@ -65,16 +68,17 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
       <p id={`${confirmId}-text`} className="mt-2">
         {translate('sign-in-confirm-text')}
       </p>
-      <Button
+      <ActionButton
         id={confirmId}
+        action={action}
+        runningText="running-sign-in"
         data-arrival-focus
         aria-describedby={`${confirmId}-title ${confirmId}-text`}
-        className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal"
-        disabled={pending}
+        className="mt-6"
         onClick={confirm}
       >
         {translate('sign-in-confirm')}
-      </Button>
+      </ActionButton>
       <div role="alert" className="mt-4 empty:mt-0">
         {failure && (
           <Alert variant="error">

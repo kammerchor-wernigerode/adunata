@@ -2,9 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO, subDays } from 'date-fns'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { answer, calendarFile } from '@/api/generated/api'
+import { answer } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
-import { CalendarDownload } from '@/participation/CalendarDownload'
 import { DayStrip } from '@/components/DayStrip'
 import { GatheringTimes } from '@/components/GatheringTimes'
 import { InvalidLink } from '@/participation/InvalidLink'
@@ -24,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { messageOfAnswer } from '@/lib/refusal'
 import { linkTexts } from '@/participation/responseTexts'
 import { Attendees } from './-components/Attendees'
+import { CalendarSection } from './-components/CalendarSection'
 import { ResponseSummary } from './-components/ResponseSummary'
 import { invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
 
@@ -169,11 +169,7 @@ function ResponsePage() {
       {state === 'deadlinePassed' && deadlinePassed()}
       {(state === 'cancelled' || state === 'begun' || state === 'ended') && closed(state)}
       {state === 'takenOut' && closed('taken-out')}
-      {calendar && (
-        <Section>
-          <CalendarDownload load={() => calendarFile(authorization(secret))} />
-        </Section>
-      )}
+      {calendar && <CalendarSection key={secret} secret={secret} />}
       {attendees && <Attendees attendees={attendees} />}
     </>
   )

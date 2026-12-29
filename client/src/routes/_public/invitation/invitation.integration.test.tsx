@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import { projectQueryKey } from '@/participation/useProjectPage'
 import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
@@ -15,8 +15,10 @@ import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone, notAcceptedInForm, withoutReason } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 const secret = 'f'.repeat(64)
@@ -538,7 +540,7 @@ describe('response page', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save response' })
     await pressWithFocusOnBody(save)
     expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -550,7 +552,7 @@ describe('response page', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save decline' })
     await pressWithFocusOnBody(save)
     expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -1528,5 +1530,74 @@ describe('refused response and switch of the language', () => {
     const note = await screen.findByText(/^Departure set to .*March 13/)
     switchTo('de')
     expect(note.textContent).toMatch(/13\. März/)
+  })
+})
+
+describe('running download of the calendar file', () => {
+  showSignsAtOnce()
+
+  it('keeps the focus, shows the sign and saves one file after two presses', async () => {
+    const saved: string[] = []
+    Object.assign(URL, { createObjectURL: () => 'blob:calendar', revokeObjectURL: () => {} })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download)
+    })
+    onTestFinished(() => click.mockRestore())
+    const request = heldRequest('*/api/invitation/calendar')
+    server.use(request.handler)
+    openLink(() => HttpResponse.json({ ...page, calendar: true }))
+    const button = await screen.findByRole('button', { name: 'Add to calendar' })
+    await userEvent.dblClick(button)
+    await waitFor(() => expect(spinningControls()).toEqual([button]))
+    expect(document.activeElement).toBe(button)
+    await request.asked()
+    request.answer(new HttpResponse('BEGIN:VCALENDAR\r\n', { headers: { 'Content-Type': 'text/calendar; charset=utf-8' } }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
+    expect(saved).toEqual(['gathering.ics'])
+    expect(request.count()).toBe(1)
+  })
+
+  it('leaves the button of another personal link free while the download of the first one runs', async () => {
+    const request = heldRequest('*/api/invitation/calendar')
+    server.use(request.handler)
+    openLink(({ headers }) => HttpResponse.json({ ...page, firstName: headers.get('authorization') === `Bearer ${secret}` ? 'Clara' : 'Paul', calendar: true }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }))
+    await request.asked()
+    await openFragment('e'.repeat(64))
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
+    const button = screen.getByRole('button', { name: 'Add to calendar' })
+    expect(isLocked(button)).toBe(false)
+    expect(spinningControls()).toEqual([])
+    await userEvent.click(button)
+    await waitFor(() => expect(request.count()).toBe(2))
+  })
+
+  it('keeps the button locked after a return from another personal link while the download still runs', async () => {
+    const request = heldRequest('*/api/invitation/calendar')
+    server.use(request.handler)
+    openLink(({ headers }) => HttpResponse.json({ ...page, firstName: headers.get('authorization') === `Bearer ${secret}` ? 'Clara' : 'Paul', calendar: true }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }))
+    await request.asked()
+    await openFragment('e'.repeat(64))
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
+    await openFragment(secret)
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Clara?' })
+    const button = screen.getByRole('button', { name: 'Add to calendar' })
+    expect(isLocked(button)).toBe(true)
+    expect(spinningControls()).toEqual([button])
+    await userEvent.click(button)
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(isLocked(button)).toBe(false))
+    expect(request.count()).toBe(1)
+  })
+
+  it('shows no failure of the download of the first personal link on the page of another one', async () => {
+    server.use(http.get('*/api/invitation/calendar', withoutReason))
+    openLink(({ headers }) => HttpResponse.json({ ...page, firstName: headers.get('authorization') === `Bearer ${secret}` ? 'Clara' : 'Paul', calendar: true }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }))
+    await waitFor(() => expect(screen.getAllByRole('alert').map((alert) => alert.textContent).join('')).not.toBe(''))
+    await openFragment('e'.repeat(64))
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
+    expect(screen.queryAllByRole('alert').map((alert) => alert.textContent).join('')).toBe('')
   })
 })

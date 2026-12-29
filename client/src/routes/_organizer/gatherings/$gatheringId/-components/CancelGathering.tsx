@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { cancel, getListGatheringsQueryKey } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 import { showQueuedMail } from './queuedMail'
@@ -24,6 +25,7 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQues
     const { status } = response
     if (status === 404) {
       await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      await shownLongEnough()
       await navigate({ to: '/gatherings' })
       return true
     }
@@ -41,6 +43,7 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQues
         label={translate('gathering-cancel')}
         title={translate('gathering-cancel-title', { title: gathering.title })}
         description={translate(gathering.projectIds.length > 0 || mailNotCertain ? 'line-up-cancel-consequence' : 'gathering-cancel-consequence')}
+        runningText="running-cancel"
         onConfirm={confirm}
         onOpenChange={onQuestionChange}
       />

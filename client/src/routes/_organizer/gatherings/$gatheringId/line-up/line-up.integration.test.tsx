@@ -20,7 +20,9 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { refusal } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -296,7 +298,7 @@ describe('page "Line-up at this gathering"', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -314,5 +316,27 @@ describe('page "Line-up at this gathering"', () => {
     lineUpPage()
     server.use(http.get('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
     expect(await screen.findByText('The page is not loading right now')).toBeTruthy()
+  })
+})
+
+describe('"Cancel" while the line-up is saved', () => {
+  it('stays the same locked element and leaves the page only after a failure', async () => {
+    const { router } = lineUpPage()
+    const request = heldRequest('*/api/gatherings/5/line-up', 'post')
+    server.use(request.handler)
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
+    const cancel = screen.getByRole('link', { name: 'Cancel' })
+    const save = screen.getByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    await waitFor(() => expect(isLocked(save)).toBe(true))
+    expect(screen.getByRole('link', { name: 'Cancel' })).toBe(cancel)
+    expect([cancel.getAttribute('aria-disabled'), cancel.hasAttribute('href')]).toEqual(['true', false])
+    await userEvent.click(cancel, { pointerEventsCheck: 0 })
+    expect(router.state.location.pathname).toBe('/gatherings/5/line-up')
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
+    await userEvent.click(cancel)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
   })
 })

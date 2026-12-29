@@ -451,6 +451,7 @@ invitation-mail-failed = Mail gescheitert
 invitation-resend = Neu senden
 invitation-revoke = Link widerrufen
 invitation-resent = Neuen Link an { $name } gesendet.
+invitation-cancellation-resent = Absage erneut an { $name } gesendet.
 invitation-revoked = Link von { $name } widerrufen.
 gathering-cancel = Treffen absagen
 gathering-cancel-title = { $title } absagen?
@@ -1222,6 +1223,15 @@ error-time-offset = Diese Uhrzeit passt nicht zu ihrer Zeitzone. Prüfe Uhrzeit 
 error-language-unavailable = Diese Sprache gibt es hier nicht. Wähle eine andere.
 error-page-title = Die Seite lädt gerade nicht
 error-retry = Erneut versuchen
+
+running-save = Speichert …
+running-send = Sendet …
+running-load = Lädt …
+running-cancel = Treffen wird abgesagt …
+running-delete = Löscht …
+running-download = Lädt herunter …
+running-sign-in = Anmeldung läuft …
+
 not-found-title = Diese Seite gibt es nicht
 not-found-text = Prüfe die Adresse.
 not-found-to-sign-in = Zur Anmeldung

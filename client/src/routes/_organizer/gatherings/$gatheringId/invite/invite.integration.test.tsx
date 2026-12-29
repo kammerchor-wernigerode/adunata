@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getCurrentSessionQueryKey, getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListInvitationsQueryKey, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -24,18 +24,18 @@ import {
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
-import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
+import { heldRequest } from '@/testing/heldRequest'
 import { recordHeadings } from '@/testing/headings'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
-afterEach(forgetSends)
 
 const german = createBundle('de', readFileSync(join(import.meta.dirname, '../../../../../../../server/locales/de.ftl'), 'utf8'))
 
@@ -266,7 +266,7 @@ describe('choice of members to invite', () => {
     expect(statusLine().textContent).toBe('1 applied. 2 of 3 active members selected')
     const trigger = screen.getByRole('button', { name: /Apply a preselection/ })
     await waitFor(() => expect(document.activeElement).toBe(trigger))
-    expect(trigger.textContent).toBe('Choose a preselection')
+    expect(labelOf(trigger)).toBe('Choose a preselection')
   })
 
   it('applies all active members with the keyboard and counts ticks set before', async () => {
@@ -574,7 +574,7 @@ describe('choice of members to invite', () => {
     await act(() => queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(5) }))
     expect(screen.getByText('No section: Ada Lovelace')).toBeTruthy()
     expect(screen.queryByText('These are all active members who are not invited yet.')).toBeNull()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send invitation' }).disabled).toBe(true)
+    expect(isLocked(screen.getByRole('button', { name: 'Send invitation' }))).toBe(true)
     release()
     await screen.findByText('One member invited.')
     expect(headings).toEqual(['Check the invitation', 'Rehearsal weekend'])
@@ -628,7 +628,7 @@ describe('choice of members to invite', () => {
     const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send invitation' })
     await pressWithFocusOnBody(send)
     expect(await screen.findByText('The invitations were not sent. Try again.')).toBeTruthy()
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
@@ -821,6 +821,7 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(pending).toHaveLength(1))
     await goBackToEntryOfChoice(router)
     if (forward) await goForwardToEntryOfCheck(router)
+    expect(isLocked(preselectionTrigger())).toBe(false)
     const read = vi.spyOn(Response.prototype, 'text')
     onTestFinished(() => read.mockRestore())
     await act(async () => {
@@ -1147,5 +1148,36 @@ describe('stored choice at the end of the session', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
     expect(statusLine().textContent).toBe('2 of 3 active members selected')
+  })
+})
+
+const preselectionTrigger = () => screen.getByRole('button', { name: /Apply a preselection/ })
+
+describe('running preselection', () => {
+  showSignsAtOnce()
+
+  it('locks its button with the sign and leaves the list of members usable', async () => {
+    openChoice()
+    const source = heldRequest('*/api/gatherings/6/invitations')
+    await screen.findByRole('checkbox', { name: /Miriam/ })
+    server.use(source.handler)
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(spinningControls()).toEqual([preselectionTrigger()]))
+    await userEvent.click(preselectionTrigger())
+    expect(screen.queryByRole('option')).toBeNull()
+    await userEvent.click(box(/Miriam/))
+    expect(box(/Miriam/).getAttribute('aria-checked')).toBe('true')
+    await source.asked()
+    source.answer(HttpResponse.json([invitation(6, hannah)]))
+    await waitFor(() => expect(box(/Hannah/).getAttribute('aria-checked')).toBe('true'))
+    await waitFor(() => expect(isLocked(preselectionTrigger())).toBe(false))
+  })
+
+  it('locks nothing for all active members', async () => {
+    openChoice()
+    await applyPreselection(/All active members/)
+    expect(statusLine().textContent).toBe('3 applied. 3 of 3 active members selected')
+    expect(preselectionTrigger().hasAttribute('aria-disabled')).toBe(false)
+    expect(spinningControls()).toEqual([])
   })
 })

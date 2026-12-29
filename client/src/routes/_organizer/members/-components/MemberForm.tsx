@@ -4,6 +4,7 @@ import { useId, useRef, useState, type BaseSyntheticEvent, type ComponentProps }
 import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hook-form'
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { Section } from '@/components/Section'
 import { SelectField } from '@/components/SelectField'
 import { Alert } from '@/components/ui/alert'
@@ -11,8 +12,9 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import type { Outcome } from '@/hooks/useSubmission'
+import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
@@ -58,8 +60,9 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     resolver: schemaResolver(memberSchema),
     shouldFocusError: false,
   })
-  const { errors, isSubmitting } = form.formState
-  const focusAfterSave = useFocusAfterSave(isSubmitting)
+  const { errors } = form.formState
+  const { action, pending, submit: run } = useSubmission()
+  const focusAfterSave = useFocusAfterSave(pending)
 
   async function done(state?: { deleted: string }) {
     await queryClient.invalidateQueries({ predicate: changesWithMember })
@@ -82,7 +85,8 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     else focusAfterSave.focusPressed()
   }
 
-  function refuse(reason: Message) {
+  async function refuse(reason: Message) {
+    await shownLongEnough()
     setAsking(false)
     setRefusal(reason)
     focusAfterSave.focusPressed()
@@ -98,6 +102,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     await queryClient.invalidateQueries({ predicate: changesWithMember, refetchType: 'none' })
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
     const result = await (chosen ? grantRole(memberId) : revokeRole(memberId))
+    await shownLongEnough()
     if (result.status === 204) return done()
     if (result.status === 422 && namesField(result.data.errors)) return report(result.data.errors)
     if (result.status === 401) {
@@ -110,19 +115,20 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   async function store(values: MemberValues, newLinks?: boolean): Promise<Outcome> {
     const { organizer: chosen, ...change } = values
     const result = member ? await changeMember(member.id, { ...change, newLinks }) : await addMember(change)
+    await shownLongEnough()
     if (result.status === 409) ask({ count: result.data.count, values })
     else if (result.status === 422 && namesField(result.data.errors)) report(result.data.errors)
     else if (result.status === 401) {
       clearStoredChoices()
       await navigate({ to: '/sign-in' })
     } else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
-    else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) refuse(noAnswer)
+    else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) await refuse(noAnswer)
     return true
   }
 
   function submit(event: BaseSyntheticEvent) {
     focusAfterSave.press(`${id}-save`)
-    return form.handleSubmit(saveOrRefuse, focusFirstRefused)(event)
+    return form.handleSubmit((values) => run(() => saveOrRefuse(values), `${id}-save`), focusFirstRefused)(event)
   }
 
   function focusFirstRefused(refused: FieldErrors<MemberValues>) {
@@ -131,14 +137,15 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     if (first) focusAfterSave.focus(`${id}-${first}`)
   }
 
-  async function saveOrRefuse(values: MemberValues) {
-    if (!(await finished(() => save(values)))) refuse(noAnswer)
+  async function saveOrRefuse(values: MemberValues): Promise<Outcome> {
+    if (!(await finished(() => save(values)))) await refuse(noAnswer)
+    return true
   }
 
   async function save(values: MemberValues) {
     setRefusal(undefined)
     const outcome = await store(values)
-    if (outcome !== true) refuse(outcome)
+    if (outcome !== true) await refuse(outcome)
   }
 
   function described(field: FieldPath<MemberValues>) {
@@ -176,8 +183,8 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     <>
       <Section>
         <form noValidate onSubmit={submit}>
-          <fieldset disabled={isSubmitting} className="contents">
-            <FieldGroup>
+          <FieldGroup>
+            <fieldset disabled={pending} className="contents">
               <div className="grid gap-4 @field/field-group:grid-cols-2">
                 <Field data-invalid={errors.firstName ? true : undefined}>
                   <FieldLabel htmlFor={`${id}-firstName`}>{translate('member-first-name')}</FieldLabel>
@@ -260,17 +267,17 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                   {errorOf('organizer')}
                 </>
               )}
-              <div className="flex flex-wrap gap-3">
-                <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
-                  {translate('member-save')}
-                </Button>
-                <Button type="button" variant="outline" onClick={() => navigate({ to: '/members', search: memberListSearch() })}>
-                  {translate('member-cancel')}
-                </Button>
-              </div>
-              <div role="alert">{refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}</div>
-            </FieldGroup>
-          </fieldset>
+            </fieldset>
+            <div className="flex flex-wrap gap-3">
+              <ActionButton id={`${id}-save`} action={action} runningText="running-save" type="submit">
+                {translate('member-save')}
+              </ActionButton>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => navigate({ to: '/members', search: memberListSearch() })}>
+                {translate('member-cancel')}
+              </Button>
+            </div>
+            <div role="alert">{refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}</div>
+          </FieldGroup>
         </form>
       </Section>
       {question && (
@@ -291,7 +298,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
         <DeleteMember
           key={member.id}
           member={member}
-          locked={isSubmitting}
+          locked={pending}
           onDeleted={() => done({ deleted: `${member.firstName} ${member.lastName}` })}
           onQuestionChange={onDeleteQuestionChange}
         />

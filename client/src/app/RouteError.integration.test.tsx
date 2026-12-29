@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -46,7 +48,7 @@ describe('page that does not load', () => {
     renderApp('/members')
     const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
     await pressWithFocusOnBody(retry)
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Try again' }))).toBe(false))
     expect(screen.getByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })))
   })
@@ -69,7 +71,7 @@ describe('page that does not load', () => {
     const link = within(screen.getByRole('navigation', { name: 'Main navigation' })).getAllByRole('link')[0]!
     act(() => link.focus())
     answers[0]!(HttpResponse.error())
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Try again' }))).toBe(false))
     expect(document.activeElement).toBe(link)
   })
 
@@ -89,5 +91,25 @@ describe('page that does not load', () => {
     expect(alert.getAttribute('role')).toBe('alert')
     expect(alert.closest('section')?.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(true)
     expect(await violations(container)).toEqual([])
+  })
+})
+
+describe('"Try again" on a page that did not load', () => {
+  showSignsAtOnce()
+
+  it('keeps the focus and shows the sign while the page loads again', async () => {
+    silenceProvokedErrors('fetch failed')
+    server.use(getLegalLinksMockHandler({}), http.get('*/api/session', () => HttpResponse.error()))
+    renderApp('/members')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const session = heldRequest('*/api/session')
+    server.use(session.handler)
+    await userEvent.click(retry)
+    await session.asked()
+    await waitFor(() => expect(spinningControls()).toEqual([retry]))
+    expect(isLocked(retry)).toBe(true)
+    expect(document.activeElement).toBe(retry)
+    session.answer(new HttpResponse(null, { status: 401 }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
   })
 })

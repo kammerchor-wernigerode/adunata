@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,8 +11,10 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { gone, refusal } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 const secret = 'e'.repeat(64)
@@ -94,6 +96,17 @@ function serveSaves(initial: ProjectPage) {
 
 async function card(title: string) {
   return screen.findByRole('region', { name: title })
+}
+
+function calendarButton() {
+  return screen.getByRole('button', { name: 'Add to calendar' })
+}
+
+function openFragment(target: string) {
+  return act(async () => {
+    window.location.hash = target
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
 }
 
 describe('page of a project', () => {
@@ -419,7 +432,7 @@ describe('card of a gathering', () => {
     const save = within(region).getByRole<HTMLButtonElement>('button', { name: 'Save response' })
     await pressWithFocusOnBody(save)
     await waitFor(() => expect(within(region).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -443,7 +456,7 @@ describe('card of a gathering', () => {
     await userEvent.click(comment)
     pending[0]!()
     await waitFor(() => expect(within(first).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     expect(document.activeElement).toBe(comment)
   })
 
@@ -536,5 +549,66 @@ describe('times of a gathering on the page of a project', () => {
     openLink(() => HttpResponse.json(lineUp([gathering(1, { ...times, state: 'ended' }), gathering(2, { state: 'ended' })])))
     await userEvent.click(await screen.findByRole('button', { name: 'Past (2)' }))
     expect(screen.getAllByText(/2027$|15:00$/).map((line) => plain(line.textContent))).toEqual(expect.arrayContaining(['Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00', 'Mon, April 12 – Wed, April 14, 2027']))
+  })
+})
+
+describe('sign of a running save', () => {
+  showSignsAtOnce()
+
+  it('locks only the card whose response is saved', async () => {
+    openLink(() => HttpResponse.json(asked))
+    const request = heldRequest('*/api/project/gatherings/1/response', 'put')
+    server.use(request.handler)
+    const first = await card('Probe 1')
+    const second = await card('Probe 2')
+    await userEvent.click(within(second).getByRole('radio', { name: 'No' }))
+    await userEvent.click(within(first).getByRole('radio', { name: 'No' }))
+    const save = within(first).getByRole('button', { name: 'Save response' })
+    await userEvent.click(save)
+    await waitFor(() => expect(spinningControls()).toEqual([save]))
+    expect(within(first).getByRole('radio', { name: 'Yes' }).matches(':disabled')).toBe(true)
+    expect(within(second).getByRole('radio', { name: 'Yes' }).matches(':disabled')).toBe(false)
+    const other = within(second).getByRole('button', { name: 'Save response' })
+    expect([other.matches(':disabled'), isLocked(other)]).toEqual([false, false])
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
+  })
+
+  it('stays on "Add to calendar" when "Change response" moves the button, and a second press sends nothing', async () => {
+    const request = heldRequest('*/api/project/gatherings/1/calendar')
+    server.use(request.handler)
+    openLink(() => HttpResponse.json(lineUp([gathering(1, { response: yes, calendar: true })])))
+    const region = within(await card('Probe 1'))
+    const calendar = () => region.getByRole('button', { name: 'Add to calendar' })
+    await userEvent.click(calendar())
+    await waitFor(() => expect(spinningControls()).toEqual([calendar()]))
+    await userEvent.click(region.getByRole('button', { name: 'Change response' }))
+    expect(spinningControls()).toEqual([calendar()])
+    expect(isLocked(calendar())).toBe(true)
+    await userEvent.click(calendar())
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    expect((await region.findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
+    expect(request.count()).toBe(1)
+  })
+
+  it('keeps the button locked after a return from another personal link while the download still runs', async () => {
+    const request = heldRequest('*/api/project/gatherings/1/calendar')
+    server.use(request.handler)
+    openLink(({ headers }) => HttpResponse.json({ ...lineUp([gathering(1, { response: yes, calendar: true })]), firstName: headers.get('authorization') === `Bearer ${secret}` ? 'Ben' : 'Paul' }))
+    await card('Probe 1')
+    await userEvent.click(calendarButton())
+    await request.asked()
+    await openFragment('f'.repeat(64))
+    await screen.findByText(/Paul/)
+    expect(isLocked(calendarButton())).toBe(false)
+    await openFragment(secret)
+    await screen.findByText(/Ben/)
+    expect(isLocked(calendarButton())).toBe(true)
+    await userEvent.click(calendarButton())
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(isLocked(calendarButton())).toBe(false))
+    expect(request.count()).toBe(1)
   })
 })

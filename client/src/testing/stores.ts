@@ -1,7 +1,9 @@
 import type { StoreApi } from 'zustand'
 import type { PersistStorage } from 'zustand/middleware'
+import { useActions } from '@/hooks/actionStore'
 import { useSentInvitations } from '@/participation/invite/sentInvitations'
 import { useStoredChoices } from '@/participation/invite/storedChoices'
+import { useSends } from '@/participation/invite/useInvitationSend'
 import { resetOverviewView } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
 import { useStaffing } from '@/routes/_organizer/gatherings/$gatheringId/-components/staffingStorage'
@@ -36,6 +38,8 @@ export function reloadStores() {
   reload(useLineUpGroups)
   reload(useSentInvitations)
   reload(useStoredChoices)
+  useActions.setState(useActions.getInitialState(), true)
+  useSends.setState(useSends.getInitialState(), true)
   resetMemberList()
   resetOverviewView()
 }

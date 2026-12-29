@@ -378,6 +378,7 @@ invitation-mail-failed = mail failed
 invitation-resend = Resend
 invitation-revoke = Revoke link
 invitation-resent = New link resent to { $name }.
+invitation-cancellation-resent = Cancellation resent to { $name }.
 invitation-revoked = Link of { $name } revoked.
 gathering-cancel = Cancel gathering
 gathering-cancel-title = Cancel { $title }?
@@ -1140,6 +1141,15 @@ error-time-offset = This time does not fit its time zone. Check the time and the
 error-language-unavailable = This language is not available. Choose another one.
 error-page-title = The page is not loading right now
 error-retry = Try again
+
+running-save = Saving …
+running-send = Sending …
+running-load = Loading …
+running-cancel = Cancelling gathering …
+running-delete = Deleting …
+running-download = Downloading …
+running-sign-in = Signing in …
+
 not-found-title = This page does not exist
 not-found-text = Check the address.
 not-found-to-sign-in = To the sign-in

@@ -32,7 +32,6 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { LocalizationContext, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
-import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createAppRouter } from '@/router'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -41,9 +40,9 @@ import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, labelOf, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { reloadStores } from '@/testing/stores'
 import { wideContainers } from '@/testing/wideContainers'
-import { forgetDownloads } from './-components/useOverviewDownload'
 
 const server = setupApiServer()
 
@@ -597,7 +596,7 @@ describe('rows of the overview', () => {
     expect(warning.querySelector('[data-slot="sign"]')!.getAttribute('class')).toContain('text-warning')
     expect(warning.closest('[data-slot="alert"]')).toBeNull()
     const button = within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })
-    expect(button.textContent).toBe('Resend')
+    expect(labelOf(button)).toBe('Resend')
     expect(await violations(container)).toEqual([])
     server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.mail === 'failed' ? { ...row, mail: 'waiting' } : row)))))
     await userEvent.click(button)
@@ -629,7 +628,7 @@ describe('rows of the overview', () => {
     const resend = within(sophie).getByRole<HTMLButtonElement>('button', { name: 'Resend mail to Sophie Graf' })
     await pressWithFocusOnBody(resend)
     expect(await within(sophie).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(resend.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(resend)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(resend))
   })
 
@@ -638,7 +637,7 @@ describe('rows of the overview', () => {
     organizerPage(weekend, overviewOf([...rows, revoked]))
     const paul = await rowOf('Paul Roth')
     expect(within(paul).getByText('link revoked')).toBeTruthy()
-    expect(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }).textContent).toBe('Resend')
+    expect(labelOf(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }))).toBe('Resend')
   })
 
   it('shows neither the revoked link nor the action after an accepted resend whose overview does not load', async () => {
@@ -1286,9 +1285,9 @@ describe('remind pending members', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toHaveLength(1)
     await waitFor(() => expect(loads).toBeGreaterThan(loadsBefore))
-    const notice = within(summary()).getByRole('status')
-    await waitFor(() => expect(notice.textContent).toBe('2 reminders sent.'))
-    expect(notice.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
+    const notice = await within(summary()).findByText('2 reminders sent.')
+    expect(notice.closest('[role="status"]')).toBeTruthy()
+    expect(notice.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
   })
 
   it.each([
@@ -1328,7 +1327,7 @@ describe('remind pending members', () => {
     await pressWithFocusOnBody(send)
     expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
@@ -1349,15 +1348,15 @@ describe('remind pending members', () => {
     expect(screen.getByRole('dialog')).toBe(dialog)
     answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(within(summary()).getByRole('status').textContent).toBe('2 reminders sent.'))
+    expect(await within(summary()).findByText('2 reminders sent.')).toBeTruthy()
   })
 
-  it('disables "Back", "Send reminders" and its button during the send and stays open on "Back"', async () => {
+  it('locks "Back" and "Send reminders" during the send and stays open on "Back"', async () => {
     const { answer, dialog, trigger } = await sendHeldReminder()
     const back = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' })
     expect(back.disabled).toBe(true)
-    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' }).disabled).toBe(true)
-    expect(trigger.getAttribute('aria-disabled')).toBe('true')
+    expect(isLocked(within(dialog).getByRole('button', { name: 'Send reminders' }))).toBe(true)
+    expect(isLocked(trigger)).toBe(false)
     await userEvent.click(back, { pointerEventsCheck: 0 })
     expect(screen.getByRole('dialog')).toBe(dialog)
     answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
@@ -1514,7 +1513,6 @@ async function pageWithOtherGatheringInHistory() {
 }
 
 describe('download the overview', () => {
-  afterEach(forgetDownloads)
 
   const notice = 'The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.'
 
@@ -1954,6 +1952,20 @@ describe('notify members', () => {
     expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitglied benachrichtigt.')
   })
 
+  it('shows the notice as soon as its button is gone, while the list of invitations still loads', async () => {
+    const calls = notifyCalls()
+    projectPage()
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(calls.length > 0 ? afterNotifying() : notifyRows(4)))))
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
+    const invitations = heldRequest('*/api/gatherings/5/invitations')
+    server.use(invitations.handler)
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Notify/ })).toBeNull())
+    expect(within(summary()).queryByText('4 members notified.')).toBeTruthy()
+    await invitations.asked()
+    invitations.answer(HttpResponse.json([]))
+  })
+
   it('locks its button until the overview has reloaded and keeps it focusable', async () => {
     const calls = notifyCalls()
     const reloads: ((response: Response) => void)[] = []
@@ -1975,7 +1987,7 @@ describe('notify members', () => {
     await userEvent.keyboard(' ')
     expect(screen.queryByRole('dialog')).toBeNull()
     reloads[0]!(HttpResponse.json(overviewOf(notifyRows(1))))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Notify one member' }).getAttribute('aria-disabled')).toBe('false'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Notify one member' }).hasAttribute('aria-disabled')).toBe(false))
   })
 
   it.each([
@@ -1995,7 +2007,7 @@ describe('notify members', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
     await waitFor(() => expect(document.activeElement).toBe(trigger))
-    expect(trigger.getAttribute('aria-disabled')).toBe('false')
+    expect(trigger.hasAttribute('aria-disabled')).toBe(false)
   })
 
   it('returns the focus to "Notify" in the open dialog after a failed send and sends once on a double press', async () => {
@@ -2013,7 +2025,7 @@ describe('notify members', () => {
     answer[0]!(new HttpResponse(null, { status: 500 }))
     expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
     expect(answer).toHaveLength(1)
   })
@@ -2038,11 +2050,11 @@ describe('notify members', () => {
     expect(await within(summary()).findByText('4 members notified.')).toBeTruthy()
   })
 
-  it('disables "Back" and "Notify" during the send and stays open on "Back"', async () => {
+  it('locks "Back" and "Notify" during the send and stays open on "Back"', async () => {
     const { answer, dialog } = await sendHeldNotification()
     const back = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' })
     expect(back.disabled).toBe(true)
-    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Notify' }).disabled).toBe(true)
+    expect(isLocked(within(dialog).getByRole('button', { name: 'Notify' }))).toBe(true)
     await userEvent.click(back, { pointerEventsCheck: 0 })
     expect(screen.getByRole('dialog')).toBe(dialog)
     answer[0]!(HttpResponse.json({ count: 4 }, { status: 201 }))
@@ -2190,7 +2202,6 @@ async function openFormOfGathering() {
 }
 
 describe('return to the overview', () => {
-  afterEach(forgetSends)
 
   it.each<[string, string, (app: RenderedApp) => Promise<void>]>([
     [
@@ -2473,5 +2484,162 @@ describe('end of the kept overview', () => {
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     await overviewShows()
     expect(overviewState()).toEqual(untouched)
+  })
+})
+
+describe('sign of a running request', () => {
+  showSignsAtOnce()
+
+  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, mail: null }
+  const twoWaiting = overviewOf([
+    { ...waiting, invitationId: 20, firstName: 'Clara', lastName: 'Schmidt' },
+    { ...waiting, invitationId: 21, firstName: 'Jonas', lastName: 'Weber' },
+  ])
+  const ofProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
+
+  it('moves from the button in the dialog to the button that opened it until the overview has loaded', async () => {
+    const answers = heldSend('notifications')
+    organizerPage(ofProject, twoWaiting)
+    const trigger = await screen.findByRole('button', { name: 'Notify 2 members' })
+    await userEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog')
+    const notify = within(dialog).getByRole('button', { name: 'Notify' })
+    await userEvent.click(notify)
+    await waitFor(() => expect(spinningControls()).toEqual([notify]))
+    expect(within(dialog).getByRole('status').textContent).toBe('Sending …')
+
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(spinningControls()).toEqual([trigger]))
+    await userEvent.click(trigger)
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await reload.asked()
+    reload.answer(HttpResponse.json(overviewOf([base])))
+    expect(await within(summary()).findByText('2 members notified.')).toBeTruthy()
+    expect(spinningControls()).toEqual([])
+  })
+
+  it('leaves the search usable while the overview is downloaded, and ends once the file is saved', async () => {
+    const saved = recordSavedFiles()
+    organizerPage()
+    const download = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(download.handler)
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await waitFor(() => expect(spinningControls()).toEqual([link]))
+    expect(link.querySelectorAll('svg')).toHaveLength(1)
+    expect(document.activeElement).toBe(link)
+    await userEvent.type(screen.getByRole('searchbox'), 'Anna')
+    expect(names()).toEqual(['Anna Becker'])
+    await download.asked()
+    download.answer(csvFile())
+    await waitFor(() => expect(spinningControls()).toEqual([]))
+    expect(saved.names).toEqual([csvFileName])
+  })
+
+  it('names the link by its running text under reduced motion', async () => {
+    reduceMotion()
+    recordSavedFiles()
+    organizerPage()
+    const download = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(download.handler)
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    expect(await screen.findByRole('link', { name: 'Downloading …' })).toBe(link)
+    expect(spinningControls()).toEqual([])
+    await download.asked()
+    download.answer(csvFile())
+    expect(await screen.findByRole('link', { name: 'Download CSV' })).toBe(link)
+  })
+
+  it('stands on "Download CSV" at once after a return to a gathering whose download still runs', async () => {
+    const saved = recordSavedFiles()
+    const { goToOther, returnToFirst } = await pageWithOtherGatheringInHistory()
+    const download = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(download.handler)
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    await userEvent.click(link)
+    await waitFor(() => expect(spinningControls()).toEqual([link]))
+    await goToOther()
+    expect(spinningControls()).toEqual([])
+    await returnToFirst()
+    expect(spinningControls()).toEqual([await screen.findByRole('link', { name: 'Download CSV' })])
+    await download.asked()
+    download.answer(csvFile())
+    await waitFor(() => expect(saved.names).toEqual([csvFileName]))
+  })
+})
+
+describe('notice after a resend from the overview', () => {
+  const failedRow: OverviewRow = { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, mail: 'failed' }
+
+  async function resendFrom(gathering: Gathering, mail: OverviewRow['mail']) {
+    recordInvitationRequests(204)
+    const { queryClient } = organizerPage(gathering, overviewOf([failedRow]))
+    const row = await rowOf('Sophie Graf')
+    server.use(getOverviewMockHandler(overviewOf([{ ...failedRow, mail }])))
+    await userEvent.click(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+    return { row, queryClient }
+  }
+
+  it.each([
+    ['a new link', weekend, 'New link resent to Sophie.'],
+    ['the cancellation', { ...weekend, cancelled: true }, 'Cancellation resent to Sophie.'],
+  ])('names %s and takes the focus of "Resend", which is gone', async (_, gathering, text) => {
+    const { row } = await resendFrom(gathering, 'waiting')
+    const notice = (await within(row).findByText(text)).closest('[data-slot="alert"]')
+    expect(notice?.getAttribute('data-variant')).toBe('success')
+    await waitFor(() => expect(document.activeElement).toBe(notice))
+    expect(within(row).queryByRole('button', { name: /Resend/ })).toBeNull()
+  })
+
+  it('stands in a status region that was there before the send and leaves a moved focus where it is', async () => {
+    organizerPage(weekend, overviewOf([failedRow]))
+    const row = await rowOf('Sophie Graf')
+    const regions = within(row).getAllByRole('status')
+    const send = heldRequest('*/api/invitations/:id/:action', 'post')
+    server.use(send.handler, getOverviewMockHandler(overviewOf([{ ...failedRow, mail: 'waiting' }])))
+    await userEvent.click(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+    await send.asked()
+    await userEvent.click(screen.getByRole('searchbox'))
+    send.answer(new HttpResponse(null, { status: 204 }))
+    const notice = await within(row).findByText('New link resent to Sophie.')
+    const region = notice.closest('[role="status"]')
+    expect(regions).toContain(region)
+    expect(region?.classList).not.toContain('empty:hidden')
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'))
+  })
+
+  it('stays away when the new mail has failed too', async () => {
+    const { row } = await resendFrom(weekend, 'failed')
+    await waitFor(() => expect(isLocked(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))).toBe(false))
+    expect(within(row).getByText('mail failed')).toBeTruthy()
+    expect(within(row).queryByText(/New link resent/)).toBeNull()
+  })
+
+  it('goes when a later load of the overview reports the new mail as failed', async () => {
+    const { row, queryClient } = await resendFrom(weekend, 'waiting')
+    await within(row).findByText('New link resent to Sophie.')
+    server.use(getOverviewMockHandler(overviewOf([failedRow])))
+    await act(() => queryClient.invalidateQueries())
+    expect(await within(row).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+    expect(within(row).getByText('mail failed')).toBeTruthy()
+    expect(within(row).queryByText(/New link resent/)).toBeNull()
+  })
+
+  it('still names the new link once the gathering is cancelled', async () => {
+    const { row, queryClient } = await resendFrom(weekend, 'waiting')
+    await within(row).findByText('New link resent to Sophie.')
+    server.use(getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel gathering' })).toBeNull())
+    expect(within(row).getByText('New link resent to Sophie.')).toBeTruthy()
+  })
+
+  it('is German in the German catalog', () => {
+    expect(deutsch('invitation-cancellation-resent', { name: 'Sophie' })).toBe('Absage erneut an Sophie gesendet.')
   })
 })

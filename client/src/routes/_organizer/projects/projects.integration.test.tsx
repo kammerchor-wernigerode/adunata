@@ -32,6 +32,7 @@ import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading
 import { chooseToday } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, labelOf } from '@/testing/signs'
 import { measuredWidth, wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -433,7 +434,7 @@ describe('form of a project', () => {
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(button)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(button.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(button)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
 
@@ -445,7 +446,7 @@ describe('form of a project', () => {
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(button)
     expect(await screen.findByText('Adunata did not accept this. Note your entries and reload the page, because it then loses them.')).toBeTruthy()
-    await waitFor(() => expect(button.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(button)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
 
@@ -480,9 +481,10 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
     await save()
     await waitFor(() => expect(pending).toHaveLength(1))
-    for (const control of [screen.getByLabelText('Name'), screen.getByLabelText('Description (optional)'), screen.getByRole('button', { name: 'Save' }), screen.getByRole('button', { name: 'Cancel' })]) {
+    for (const control of [screen.getByLabelText('Name'), screen.getByLabelText('Description (optional)'), screen.getByRole('button', { name: 'Cancel' })]) {
       expect(control.matches(':disabled')).toBe(true)
     }
+    expect(isLocked(screen.getByRole('button', { name: 'Save' }))).toBe(true)
     for (const answer of pending) answer()
   })
 
@@ -1226,9 +1228,9 @@ async function gatheringsLoadBeforeLineUpAnswers() {
 async function gatheringsFailBeforeLineUpAnswers(failure: () => Response) {
   const { answerGatherings, ...retries } = await retryGatheringsThenLineUp(failure)
   await answerGatherings(failure())
-  await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+  await waitFor(() => expect(isLocked(retryInGatherings())).toBe(false))
   await act(resultRendered)
-  expect(document.activeElement).toBe(document.body)
+  expect(document.activeElement).toBe(retryInLineUp())
   return retries
 }
 
@@ -1236,9 +1238,8 @@ describe('two failed parts of a project', () => {
   it('returns the focus to the "Try again" pressed last when it fails after the other one loaded', async () => {
     const { pressedLast, answerLineUp } = await gatheringsLoadBeforeLineUpAnswers()
     answerLineUp(HttpResponse.error())
-    await waitFor(() => expect(retryInLineUp().disabled).toBe(false))
-    expect(pressedLast.isConnected).toBe(false)
-    await waitFor(() => expect(document.activeElement).toBe(retryInLineUp()))
+    await waitFor(() => expect(isLocked(retryInLineUp())).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(pressedLast))
   })
 
   it('moves the focus to the heading of the part retried last when it loads after the other one', async () => {
@@ -1256,7 +1257,7 @@ describe('two failed parts of a project', () => {
   it.each(failures)('returns the focus to the "Try again" pressed last when both fail again with %s', async (_failure, failure) => {
     const { answerLineUp } = await gatheringsFailBeforeLineUpAnswers(failure)
     answerLineUp(failure())
-    await waitFor(() => expect(retryInLineUp().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(retryInLineUp())).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(retryInLineUp()))
   })
 
@@ -1308,7 +1309,7 @@ describe('two failed parts of a project', () => {
     const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
     await waitFor(() => expect(Object.keys(answers)).toHaveLength(2))
     answers['gatherings']!(HttpResponse.error())
-    await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(retryInGatherings())).toBe(false))
     answers['asked']!(new HttpResponse(null, { status: 500 }))
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
   })
@@ -1328,14 +1329,14 @@ describe('two failed parts of a project', () => {
     await pressWithFocusOnBody(retryInLineUp())
     await waitFor(() => expect(Object.keys(answers)).toHaveLength(3))
     answers['gatherings']!(new HttpResponse(null, { status: 500 }))
-    await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(retryInGatherings())).toBe(false))
     answers['line-up']!(HttpResponse.json([]))
     const section = (await screen.findByRole('heading', { level: 2, name: 'Asked' })).closest('section')!
     answers['asked']!(new HttpResponse(null, { status: 500 }))
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
   })
 
-  it('keeps waiting for a part retried twice when only its first retry has ended', async () => {
+  it('keeps the pressed "Try again" locked until every list of its part has answered', async () => {
     signedIn()
     server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })), http.get('*/api/projects/7/line-up', () => HttpResponse.error()))
     const { queryClient } = renderApp('/projects/7')
@@ -1347,18 +1348,13 @@ describe('two failed parts of a project', () => {
     await userEvent.click(retryInGatherings())
     await userEvent.click(pressedFirst)
     await waitFor(() => expect(Object.keys(answers)).toHaveLength(3))
-    await waitFor(() => expect(pressedFirst.isConnected).toBe(false))
-    const answerFirst = answers['line-up']!
-    delete answers['line-up']
-    answerFirst(HttpResponse.error())
-    await waitFor(() => expect(retryInLineUp().disabled).toBe(false))
-    await userEvent.click(retryInLineUp())
-    await waitFor(() => expect(answers['line-up']).toBeDefined())
-    answers['sections']!(HttpResponse.json([]))
-    await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/sections'] })).toBe(0))
-    answers['gatherings']!(new HttpResponse(null, { status: 500 }))
-    await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+    expect(isLocked(pressedFirst)).toBe(true)
     answers['line-up']!(HttpResponse.json([]))
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/projects/7/line-up'] })).toBe(0))
+    expect(isLocked(pressedFirst)).toBe(true)
+    answers['gatherings']!(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(isLocked(retryInGatherings())).toBe(false))
+    answers['sections']!(HttpResponse.json([]))
     await waitFor(() => expect(focusedHeading()).toBe('H2 Line-up (0)'))
   })
 
@@ -1416,7 +1412,7 @@ describe('two failed parts of a project', () => {
     act(() => router.history.back())
     await focusBodyOf('Weihnachtsoratorium')
     await answerSections(HttpResponse.error())
-    await waitFor(() => expect(retryInLineUp().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(retryInLineUp())).toBe(false))
     await act(resultRendered)
     expect(document.activeElement).toBe(document.body)
   })
@@ -1440,7 +1436,7 @@ describe('two failed parts of a project', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
     act(() => heading.blur())
     await act(() => queryClient.resetQueries({ queryKey: ['/api/projects/7/gatherings'] }))
-    await waitFor(() => expect(retryInGatherings().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(retryInGatherings())).toBe(false))
     await act(resultRendered)
     expect(document.activeElement).toBe(document.body)
   })
@@ -1561,7 +1557,7 @@ describe('action "Remind line-up" of a project', () => {
     const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (13)' })).closest('section')!
     const remind = await within(section).findByRole('button', { name: 'Remind line-up (11)' })
     expect(remind.getAttribute('data-variant')).toBe('outline')
-    expect([...section.querySelectorAll('a, button')].slice(0, 3).map((control) => control.textContent)).toEqual(['Invite members', 'Remind line-up (11)', 'Edit line-up'])
+    expect([...section.querySelectorAll('a, button')].slice(0, 3).map(labelOf)).toEqual(['Invite members', 'Remind line-up (11)', 'Edit line-up'])
     expect(await violations(container)).toEqual([])
     expect(deutsch('line-up-remind', { count: 11 })).toBe('Mitwirkende erinnern (11)')
   })
@@ -1657,7 +1653,7 @@ describe('action "Remind line-up" of a project', () => {
     await pressWithFocusOnBody(send)
     expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
-    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
@@ -1714,7 +1710,7 @@ describe('action "Remind line-up" of a project', () => {
     await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
   })
 
-  it('disables "Back", "Send reminders" and its button during the send and stays open on "Back" and a click outside', async () => {
+  it('locks "Back" and "Send reminders" during the send and stays open on "Back" and a click outside', async () => {
     signedIn([spanned(1)])
     const answer = heldReminder(recipients(2))
     renderApp('/projects/7')
@@ -1724,8 +1720,8 @@ describe('action "Remind line-up" of a project', () => {
     await waitFor(() => expect(answer).toHaveLength(1))
     const back = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' })
     expect(back.disabled).toBe(true)
-    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' }).disabled).toBe(true)
-    expect(trigger.getAttribute('aria-disabled')).toBe('true')
+    expect(isLocked(within(dialog).getByRole('button', { name: 'Send reminders' }))).toBe(true)
+    expect(isLocked(trigger)).toBe(false)
     await userEvent.click(back, { pointerEventsCheck: 0 })
     await clickOutsideDialog()
     expect(screen.getByRole('dialog')).toBe(dialog)

@@ -12,6 +12,7 @@ import {
   useOverview,
 } from '@/api/generated/api'
 import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/steps'
+import { ActionButton } from '@/components/ActionButton'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -19,7 +20,6 @@ import { TwoGroups } from '@/components/TwoGroups'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { useSubmission } from '@/hooks/useSubmission'
@@ -63,7 +63,7 @@ function InvitationPage() {
   const gathering = useGetGathering(Number(gatheringId))
   const overview = useOverview(Number(gatheringId))
   const [notice, setNotice] = useState<Message>()
-  const { pending, failure, submit } = useSubmission()
+  const { action, failure, submit } = useSubmission()
   const resendId = useId()
   const revokeId = useId()
   const gatheringData = dataOf(gathering.data)
@@ -138,27 +138,29 @@ function InvitationPage() {
                     {row.notified && row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
                   </p>
                   <div className="flex flex-wrap gap-3">
-                    <Button
+                    <ActionButton
                       id={resendId}
                       variant="outline"
-                      disabled={pending}
+                      action={action}
+                      runningText="running-send"
                       onClick={() =>
                         act(resend, 'invitation-resent', resendId)
                       }
                     >
                       {translate('invitation-resend')}
-                    </Button>
+                    </ActionButton>
                     {row.notified && row.linkActive && (
-                      <Button
+                      <ActionButton
                         id={revokeId}
                         variant="outline"
-                        disabled={pending}
+                        action={action}
+                        runningText="running-save"
                         onClick={() =>
                           act(revoke, 'invitation-revoked', revokeId)
                         }
                       >
                         {translate('invitation-revoke')}
-                      </Button>
+                      </ActionButton>
                     )}
                   </div>
                   <div role="status" className="mt-3 empty:mt-0">

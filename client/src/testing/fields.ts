@@ -1,11 +1,9 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { onTestFinished, vi } from 'vitest'
+import { emulateMedia } from '@/testing/media'
 
 export function emulateCoarsePointer() {
-  const matchMedia = window.matchMedia
-  const spy = vi.spyOn(window, 'matchMedia').mockImplementation((media) => Object.assign(matchMedia(media), { matches: media === '(pointer: coarse)' }))
-  onTestFinished(() => spy.mockRestore())
+  emulateMedia('(pointer: coarse)')
 }
 
 export async function openSelect(trigger: HTMLElement) {

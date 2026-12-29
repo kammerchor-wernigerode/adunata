@@ -23,7 +23,9 @@ import { resultRendered } from '@/lib/resultRendered'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -307,7 +309,7 @@ describe('member list', () => {
     renderApp('/members')
     const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
     await pressWithFocusOnBody(retry)
-    await waitFor(() => expect(retry.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(retry)).toBe(false))
     expect(screen.getByRole('button', { name: 'Try again' })).toBe(retry)
     await waitFor(() => expect(document.activeElement).toBe(retry))
   })
@@ -322,11 +324,25 @@ describe('member list', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false)
   })
 
+  it('shows no error while a page that opens after a failed load still loads the list', async () => {
+    silenceProvokedErrors('fetch failed')
+    signedIn()
+    const reload = heldRequest('*/api/members')
+    server.use(http.get('*/api/members', () => HttpResponse.error(), { once: true }), reload.handler)
+    renderApp('/members')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
+    await reload.asked()
+    await act(resultRendered)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    reload.answer(HttpResponse.json([clara]))
+    expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+  })
+
   it('leaves the focus on the main area when the list fails to load again after a press on the skip link', async () => {
     const answer = await retryHeldList()
     await pressSkipLink()
     await answer(new HttpResponse(null, { status: 500 }))
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Try again' }))).toBe(false))
     await act(resultRendered)
     expect(document.activeElement).toBe(screen.getByRole('main'))
   })
@@ -590,7 +606,7 @@ describe('member form', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -604,7 +620,7 @@ describe('member form', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -617,7 +633,7 @@ describe('member form', () => {
     await pressSkipLink()
     await answer(new HttpResponse(null, { status: 500 }))
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await act(resultRendered)
     expect(document.activeElement).toBe(screen.getByRole('main'))
   })
@@ -631,7 +647,7 @@ describe('member form', () => {
     await pressSkipLink()
     await answer(HttpResponse.json({ errors: [{ field: 'mail', code: 'taken', conflict: 'ada@example.org' }] }, { status: 422 }))
     await waitFor(() => expect(screen.getByLabelText('Mail address').getAttribute('aria-invalid')).toBe('true'))
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await act(resultRendered)
     expect(document.activeElement).toBe(screen.getByRole('main'))
   })
@@ -644,7 +660,7 @@ describe('member form', () => {
     await pressSkipLink()
     fireEvent.click(save)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -654,7 +670,7 @@ describe('member form', () => {
     renderApp('/members/2')
     const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -667,7 +683,7 @@ describe('member form', () => {
     await userEvent.type(screen.getByLabelText('Mail address'), 'augusta@example.org')
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -684,8 +700,8 @@ describe('member form', () => {
     const save = await screen.findByRole('button', { name: 'Save' })
     await userEvent.click(save)
     const form = save.closest('form')!
-    await waitFor(() => expect(save.matches(':disabled')).toBe(true))
-    for (const control of form.querySelectorAll('input, select, button')) expect(control.matches(':disabled')).toBe(true)
+    await waitFor(() => expect(isLocked(save)).toBe(true))
+    for (const control of form.querySelectorAll(`input, select, button:not([id="${save.id}"])`)) expect(control.matches(':disabled')).toBe(true)
     expect(screen.getByRole('button', { name: 'Delete member' }).matches(':disabled')).toBe(true)
     for (const answer of pending) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
@@ -731,7 +747,7 @@ describe('member form', () => {
       renderApp('/members/2')
       const question = await openQuestion('Delete member')
       expect(screen.getByRole('alertdialog', { name: 'Delete Clara Schumann?', description: 'This also removes all invitations, responses and waiting mail of Clara Schumann.' })).toBe(question)
-      expect(within(question).getAllByRole('button').map((button) => button.textContent)).toEqual(['Back', 'Delete member'])
+      expect(within(question).getAllByRole('button').map(labelOf)).toEqual(['Back', 'Delete member'])
       expect(await violations(question)).toEqual([])
       await closeQuestion()
       expect(requests).toEqual([])
@@ -1127,7 +1143,7 @@ describe('question about new links in the member form', () => {
     const dialog = await openLinksQuestion()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save and send new links' }))
     await waitFor(() => expect(changes).toHaveLength(2))
-    for (const button of within(dialog).getAllByRole<HTMLButtonElement>('button')) expect(button.disabled).toBe(true)
+    for (const button of within(dialog).getAllByRole<HTMLButtonElement>('button')) expect(button.disabled || isLocked(button)).toBe(true)
     await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('dialog')).toBe(dialog)
     answers[0]?.(HttpResponse.json(clara))
@@ -2753,5 +2769,67 @@ describe('refused save of a member', () => {
     await waitFor(() => expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.'))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
     expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.')
+  })
+})
+
+describe('sign of a running request', () => {
+  showSignsAtOnce()
+
+  it.each([
+    ['an answer with a fault', () => new HttpResponse(null, { status: 500 })],
+    ['a lost connection', () => HttpResponse.error()],
+  ])('keeps "Try again" with the focus while the list loads again after %s', async (_, failed) => {
+    signedIn()
+    server.use(http.get('*/api/members', failed))
+    renderApp('/members')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const answer = holdAnswer('get', '*/api/members')
+    await userEvent.click(retry)
+    await waitFor(() => expect(spinningControls()).toEqual([retry]))
+    expect(isLocked(retry)).toBe(true)
+    expect(document.activeElement).toBe(retry)
+    await answer(HttpResponse.json([clara]))
+    expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+  })
+
+  it('keeps the colours and the focus of "Save" and disables the fields and "Cancel" while a member is saved', async () => {
+    signedIn()
+    const answer = holdAnswer('put', '*/api/members/2')
+    const { router } = renderApp('/members/2')
+    const save = await screen.findByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    await waitFor(() => expect(spinningControls()).toEqual([save]))
+    expect(isLocked(save)).toBe(true)
+    expect(document.activeElement).toBe(save)
+    expect(screen.getByLabelText('Last name').matches(':disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Cancel' }).matches(':disabled')).toBe(true)
+    await answer(HttpResponse.json(clara))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+  })
+
+  it('moves the focus from "Last name" to "Save" on Enter', async () => {
+    signedIn()
+    const answer = holdAnswer('put', '*/api/members/2')
+    const { router } = renderApp('/members/2')
+    await userEvent.type(await screen.findByLabelText('Last name'), '{Enter}')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' })))
+    await answer(HttpResponse.json(clara))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+  })
+
+  it('shows the sign on "Save" until the list of members shows', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => HttpResponse.json(clara)))
+    renderApp('/members/2')
+    const save = await screen.findByRole('button', { name: 'Save' })
+    const list = heldRequest('*/api/members')
+    server.use(list.handler)
+    await userEvent.click(save)
+    await list.asked()
+    expect(spinningControls()).toEqual([save])
+    expect(isLocked(save)).toBe(true)
+    list.answer(HttpResponse.json([clara]))
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    expect(spinningControls()).toEqual([])
   })
 })

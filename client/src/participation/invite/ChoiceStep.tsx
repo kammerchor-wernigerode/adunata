@@ -1,5 +1,5 @@
 import type { HistoryState } from '@tanstack/react-router'
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useId, useRef, useState } from 'react'
 import { listInvitations, listLineUp } from '@/api/generated/api'
 import type { ListedProject, Member } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
@@ -10,12 +10,14 @@ import { Button } from '@/components/ui/button'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { usePausedValue } from '@/hooks/usePausedValue'
+import { useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { matchesName } from '@/roster/matchesName'
 import { applyPreselection, type GatheringOption } from './choice'
 import { MemberRow } from './MemberRow'
-import { Preselection } from './Preselection'
+import { Preselection, preselectionId } from './Preselection'
 import { choiceClearings, clearStoredChoices } from './storedChoices'
 
 export type Choice = NonNullable<HistoryState['invite']>
@@ -45,6 +47,8 @@ const noMembers = new Set<string>()
 
 export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
+  const [moves, setMoves] = useState(0)
+  const loading = useSubmission({ sharedKey: `${useId()}/${moves}` })
   const [applied, setApplied] = useState<Message[]>([])
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
@@ -52,14 +56,14 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const [shownPosition, setShownPosition] = useState(historyPosition)
   if (shownPosition !== historyPosition) {
     setShownPosition(historyPosition)
+    setMoves(moves + 1)
     setShownSelected(choice.ticked)
     clearNotices()
   }
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
-  const latestPosition = useRef(historyPosition)
-  const moves = useRef(0)
+  const latestMoves = useRef(moves)
   const latestTicks = useRef(choice.ticked)
   const tickable = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
   const eligible = new Set([...tickable].filter((id) => !reinvitable.has(id)))
@@ -78,8 +82,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
-    if (latestPosition.current !== historyPosition) moves.current += 1
-    latestPosition.current = historyPosition
+    latestMoves.current = moves
     latestTicks.current = choice.ticked
     latestEligible.current = eligible
     latestUnpreselected.current = unpreselected
@@ -125,16 +128,17 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     setApplied([{ id: 'invite-applied', args: { count: result.count, already: result.already } }, skipped?.(unticked)].filter((sentence) => sentence !== undefined))
   }
 
-  async function applyLoaded<Answer extends { status: number }>(request: Promise<Answer>, memberIdsOf: (answer: Answer) => number[] | undefined) {
-    const movesAtStart = moves.current
+  async function applyLoaded<Answer extends { status: number }>(request: () => Promise<Answer>, memberIdsOf: (answer: Answer) => number[] | undefined) {
+    const movesAtStart = latestMoves.current
     const clearingsAtStart = choiceClearings()
-    const loaded = await request
+    const loaded = await request()
       .then((answer) => {
         if (answer.status === 401) clearStoredChoices()
         return memberIdsOf(answer)
       })
       .catch(() => undefined)
-    if (!mounted.current || moves.current !== movesAtStart) return
+    await shownLongEnough()
+    if (!mounted.current || latestMoves.current !== movesAtStart) return
     if (!loaded) {
       setApplied([])
       setPreselectionFailed(true)
@@ -143,12 +147,19 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     if (choiceClearings() === clearingsAtStart) apply(loaded)
   }
 
+  function load(applyIt: () => Promise<void>) {
+    return loading.submit(async () => {
+      await applyIt()
+      return true
+    }, preselectionId)
+  }
+
   function applyGathering(id: number) {
-    return applyLoaded(listInvitations(id), (answer) => (answer.status === 200 ? answer.data.map((invitation) => invitation.memberId) : undefined))
+    return applyLoaded(() => listInvitations(id), (answer) => (answer.status === 200 ? answer.data.map((invitation) => invitation.memberId) : undefined))
   }
 
   function applyProject(id: number) {
-    return applyLoaded(listLineUp(id), (answer) => (answer.status === 200 ? answer.data.filter((member) => member.active).map((member) => member.memberId) : undefined))
+    return applyLoaded(() => listLineUp(id), (answer) => (answer.status === 200 ? answer.data.filter((member) => member.active).map((member) => member.memberId) : undefined))
   }
 
   function clear() {
@@ -175,8 +186,9 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
         projects={projects}
         options={options}
         activeCount={active.length}
-        onProject={(id) => void applyProject(id)}
-        onGathering={(id) => void applyGathering(id)}
+        action={loading.action}
+        onProject={(id) => void load(() => applyProject(id))}
+        onGathering={(id) => void load(() => applyGathering(id))}
         onAll={() => apply(active.map((member) => member.id))}
       />
       <FieldSet ref={members} className="min-w-0 gap-3">

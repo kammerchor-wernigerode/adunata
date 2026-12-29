@@ -9,6 +9,7 @@ import type { Member } from '@/api/generated/model'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { recordRequests, setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -179,7 +180,7 @@ describe('frame of the error page', () => {
     const frameBeforeRetry = frameParts()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(checks).toBeGreaterThan(beforeRetry))
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Try again' }))).toBe(false))
     frameParts().forEach((part, index) => expect(part).toBe(frameBeforeRetry[index]))
     await expectFrame('max-w-frame')
     expect(headingInSection()).toBe(false)

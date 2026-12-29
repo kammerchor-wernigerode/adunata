@@ -13,7 +13,7 @@ const running = new Set<Run>()
 const mounted = new Set<string>()
 
 export function useRetry(id: string, reloadedIds?: string[]) {
-  const { pending, submit } = useSubmission()
+  const { action, submit } = useSubmission()
   const router = useRouter()
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export function useRetry(id: string, reloadedIds?: string[]) {
     )
   }
 
-  return { pending, retry }
+  return { action, retry }
 }
 
 function laterRetryRuns(id: string) {

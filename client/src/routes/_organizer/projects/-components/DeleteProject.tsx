@@ -3,6 +3,7 @@ import { deleteProject } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 
@@ -19,6 +20,7 @@ export function DeleteProject({ project, locked, onDeleted }: { project: Project
   async function remove() {
     const result = await deleteProject(project.id)
     if (result.status !== 204 && result.status !== 404) return messageOfAnswer(result)
+    await shownLongEnough()
     await onDeleted()
     return true
   }
@@ -34,6 +36,7 @@ export function DeleteProject({ project, locked, onDeleted }: { project: Project
         title={translate('project-delete-title', { name: project.name })}
         description={consequence}
         disabled={locked}
+        runningText="running-delete"
         onConfirm={remove}
       />
     </Section>

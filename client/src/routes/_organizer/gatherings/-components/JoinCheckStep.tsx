@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef } from 'react'
 import type { JoinCheck, JoinedProject } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import type { ActionState } from '@/hooks/actionStore'
 import { type Message, useTranslate } from '@/l10n/translate'
 
 type Props = {
@@ -12,7 +14,7 @@ type Props = {
   /** The ids of the projects in the order of the field "Projects". */
   order: number[]
   error?: Message
-  pending: boolean
+  action: ActionState | undefined
   saveId: string
   onSave: () => void
   onBack: () => void
@@ -31,7 +33,7 @@ function strongStart(text: string) {
 }
 
 /** The step "Check the change", which names what joining its projects does to the invited members of a gathering before it is saved. Focuses its heading when it opens. */
-export function JoinCheckStep({ title, check, order, error, pending, saveId, onSave, onBack }: Props) {
+export function JoinCheckStep({ title, check, order, error, action, saveId, onSave, onBack }: Props) {
   const translate = useTranslate()
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -96,10 +98,10 @@ export function JoinCheckStep({ title, check, order, error, pending, saveId, onS
             {error && <Alert variant="error">{translate(error.id, error.args)}</Alert>}
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button id={saveId} className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onSave}>
+            <ActionButton id={saveId} action={action} runningText="running-save" onClick={onSave}>
               {translate('join-check-save')}
-            </Button>
-            <Button variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onBack}>
+            </ActionButton>
+            <Button variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={action?.running} onClick={onBack}>
               {translate('join-check-back')}
             </Button>
           </div>

@@ -1,19 +1,19 @@
+import { ActionButton } from '@/components/ActionButton'
 import { Alert, AlertAction } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { failedToLoad } from '@/lib/dataOf'
 import { resultRendered } from '@/lib/resultRendered'
 
-type Reloaded = { status: string; data: unknown } | false
+type Reloaded = Parameters<typeof failedToLoad>[0] | false
 
 type LoadFailedProps = { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[] }
 
 export function LoadFailed({ retry, focusAfterwards, alsoReloads }: LoadFailedProps) {
   const translate = useTranslate()
   const id = buttonIdOf(focusAfterwards)
-  const { pending, retry: run } = useRetry(id, alsoReloads?.map(buttonIdOf) ?? [])
+  const { action, retry: run } = useRetry(id, alsoReloads?.map(buttonIdOf) ?? [])
 
   async function reload(mayMoveFocus: () => boolean) {
     const loaded = loadedAgain(await retry())
@@ -33,9 +33,9 @@ export function LoadFailed({ retry, focusAfterwards, alsoReloads }: LoadFailedPr
     <Alert variant="error">
       <p>{translate('error-unexpected')}</p>
       <AlertAction>
-        <Button id={id} type="button" variant="outline" disabled={pending} onClick={() => run(reload)}>
+        <ActionButton id={id} action={action} runningText="running-load" type="button" variant="outline" onClick={() => run(reload)}>
           {translate('error-retry')}
-        </Button>
+        </ActionButton>
       </AlertAction>
     </Alert>
   )

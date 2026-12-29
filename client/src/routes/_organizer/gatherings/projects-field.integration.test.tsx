@@ -13,8 +13,10 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { followDestination, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
+import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -349,7 +351,7 @@ describe('field of the projects', () => {
     await fillRequired()
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Save' }))).toBe(true))
     expect(sent).toEqual([])
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
@@ -364,7 +366,7 @@ describe('field of the projects', () => {
     await fillRequired()
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Save & add another' }))).toBe(true))
     expect(sent).toEqual([])
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Title')))
@@ -384,7 +386,7 @@ describe('field of the projects', () => {
     server.use(http.get('*/api/projects', async () => HttpResponse.json(await new Promise<ListedProject[]>((resolve) => pending.push(resolve))), { once: true }))
     await pressWithFocusOnBody(save())
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save())).toBe(false))
     expect(sent).toEqual([])
     await waitFor(() => expect(document.activeElement).toBe(save()))
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
@@ -405,7 +407,7 @@ describe('field of the projects', () => {
     renderApp('/gatherings/1/edit')
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
-    await waitFor(() => expect(save().disabled).toBe(true))
+    await waitFor(() => expect(isLocked(save())).toBe(true))
     expect(sent).toEqual([])
     pending[0]!(0)
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -440,7 +442,7 @@ describe('field of the projects', () => {
     const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Save & add another' })
     await pressWithFocusOnBody(next)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(next.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(next)).toBe(false))
     expect(sent).toEqual([])
     await waitFor(() => expect(document.activeElement).toBe(next))
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
@@ -471,7 +473,7 @@ describe('field of the projects', () => {
       await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'pending', fetchStatus: 'paused' }))
       await pressWithFocusOnBody(save())
       expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-      await waitFor(() => expect(save().disabled).toBe(false))
+      await waitFor(() => expect(isLocked(save())).toBe(false))
       expect(sent).toEqual([])
       await waitFor(() => expect(document.activeElement).toBe(save()))
       expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
@@ -500,7 +502,7 @@ describe('field of the projects', () => {
     await fillRequired()
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Save' }))).toBe(true))
     server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
     pending[0]!()
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
@@ -516,10 +518,10 @@ describe('field of the projects', () => {
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     await userEvent.click(save())
     const first = (await screen.findByText('Adunata did not answer. Try again in a moment.')).closest('[data-slot="alert"]')
-    await waitFor(() => expect(save().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save())).toBe(false))
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     await userEvent.click(save())
-    await waitFor(() => expect(save().disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save())).toBe(false))
     const second = screen.getByText('Adunata did not answer. Try again in a moment.').closest('[data-slot="alert"]')
     expect(second).not.toBeNull()
     expect(second).not.toBe(first)
@@ -537,7 +539,7 @@ describe('field of the projects', () => {
     await fillRequired()
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
-    await waitFor(() => expect(save().disabled).toBe(true))
+    await waitFor(() => expect(isLocked(save())).toBe(true))
     await followDestination('Gatherings')
     await waitFor(() => expect(gatherings).toHaveLength(1))
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
@@ -570,7 +572,7 @@ describe('field of the projects', () => {
     await fillRequired()
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
-    await waitFor(() => expect(save().disabled).toBe(true))
+    await waitFor(() => expect(isLocked(save())).toBe(true))
     await followDestination('Gatherings')
     await waitFor(() => expect(gatherings).toHaveLength(1))
     pending[0]!()
@@ -597,8 +599,8 @@ describe('field of the projects', () => {
     await fillRequired()
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
-    await waitFor(() => expect(save().disabled).toBe(true))
-    for (const button of save().closest('form')!.querySelectorAll('button')) expect(button.matches(':disabled')).toBe(true)
+    await waitFor(() => expect(isLocked(save())).toBe(true))
+    for (const button of save().closest('form')!.querySelectorAll('button')) expect(isLocked(button) || button.matches(':disabled')).toBe(true)
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
   })
@@ -612,7 +614,7 @@ describe('field of the projects', () => {
     await fillRequired()
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
-    await waitFor(() => expect(save().disabled).toBe(true))
+    await waitFor(() => expect(isLocked(save())).toBe(true))
     pending[0]!([project(1, 'Passion')])
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
     expect(sent.map(({ projectIds }) => projectIds)).toEqual([[]])
@@ -1131,5 +1133,27 @@ describe('save of a deleted gathering', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
     expect(await screen.findByText('This gathering no longer exists.')).toBeTruthy()
     expect(sent).toEqual([])
+  })
+})
+
+describe('sign of a running save', () => {
+  showSignsAtOnce()
+
+  it.each([
+    ['Save', 'Save & add another'],
+    ['Save & add another', 'Save'],
+  ])('shows on "%s" alone while "%s" is disabled', async (pressed, other) => {
+    signedIn([project(1, 'Passion')])
+    const request = heldRequest('*/api/gatherings', 'post')
+    server.use(request.handler)
+    renderApp('/gatherings/new')
+    await fillRequired()
+    const button = screen.getByRole('button', { name: pressed })
+    await userEvent.click(button)
+    await waitFor(() => expect(spinningControls()).toEqual([button]))
+    expect(screen.getByRole('button', { name: other }).matches(':disabled')).toBe(true)
+    await request.asked()
+    request.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(spinningControls()).toEqual([]))
   })
 })

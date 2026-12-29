@@ -372,15 +372,22 @@ Each kind of state has one place.
 |Input of a form|React Hook Form|
 |State that only one page needs while it is open|`useState`|
 |State that outlives the page|Zustand, in memory or in the session storage|
+|State of an action, meaning whether it runs and how it failed last|The shared store `client/src/hooks/actionStore.ts`, which only `useSubmission` starts and ends|
 |Preference for this device|Zustand with its middleware `persist`, in the local storage. The language is the exception. It is a single value that `client/src/l10n/bundle.ts` reads before React renders.|
 
-[ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives. The table does not cover whether a request runs, failed or was refused.
+[ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives.
+
+Every action has the same place because some actions outlive their page and because all of them show the same lock and sign on their button. The mutations of TanStack Query do not fit. They pause while the browser reports no connection, and they count every answer as a success, also one with status 500.
+
+An action belongs to its component and ends with it. An action that outlives its page has a shared key, and every component with that key shows it.
+
+The sign of an action stays for a minimum time once it has appeared. So the query client holds an answer back until that time has passed, because a loaded list would otherwise replace its button at once. While an answer is held back, no further sign appears, so an action that has its answer never starts one.
 
 |Rule|Reason|
 |-|-|
 |Names, mail addresses and search terms go neither into the address nor into the local storage.|They are personal data. An address ends up in the history of the browser and in links, and the local storage outlives the session.|
 |State in memory or in the session storage that holds personal data ends with the session of the organizer. The clearing uses the way in which the client learns of that end and adds no detection of its own.|The next person who signs in in the same tab does not see it.|
-|A store belongs to the route, the domain module or the shared block that owns the state. No single store holds the state of the whole client.|Code that changes together stays together.|
+|A store belongs to the route, the domain module or the shared block that owns the state. The state of an action belongs to the shared block `client/src/hooks/`. No single store holds the state of the whole client.|Code that changes together stays together.|
 |A store reaches the storage of the browser only through the adapter `browserStorage`. It checks stored data before the store uses it. It stores no version, so the check of a store also has to accept or convert the older forms of its data. The stored choices of an invitation are the exception. They belong to one invitation in progress and are quick to repeat, so their store reads no older form and only removes it when the session ends. When the browser refuses to write, the store keeps the value in memory until the page reloads, and the adapter tells the store about the refusal. The person sees no message. Unsaved input is the exception. Its store uses that report to fall back to the history entry, as the rule for unsaved input above says.|A blocked or full storage and invalid data never break a page, and unsaved input still survives a reload.|
 |A store in the local storage follows a change that another tab makes.|A preference belongs to the device and not to one tab.|
 

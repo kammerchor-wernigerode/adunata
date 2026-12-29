@@ -6,18 +6,20 @@ import { addSection, changeSection, getListMembersQueryKey, getListSectionsQuery
 import { AddSectionBody } from '@/api/generated/api.zod'
 import type { Section as EnsembleSection, SectionChange } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
+import { ActionButton } from '@/components/ActionButton'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
-import { type Message, useTranslate } from '@/l10n/translate'
+import { type Outcome, useSubmission } from '@/hooks/useSubmission'
+import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError, noAnswer } from '@/lib/refusal'
+import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
-import { finished } from '@/lib/succeeded'
 import { cn } from '@/lib/utils'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { DeleteSection } from './DeleteSection'
@@ -31,16 +33,16 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [refusal, setRefusal] = useState<Message>()
   const [ticks, setTicks] = useState<Ticks>({})
   const form = useForm<SectionChange>({
     defaultValues: { name: section?.name ?? '' },
     resolver: schemaResolver(AddSectionBody),
     shouldFocusError: false,
   })
-  const { errors, isSubmitting } = form.formState
+  const { errors } = form.formState
+  const { action, pending, failure, submit: run, reset } = useSubmission()
   const nameMessage = messageOfError('name', errors.name, texts)
-  const focusAfterSave = useFocusAfterSave(isSubmitting)
+  const focusAfterSave = useFocusAfterSave(pending)
   const membersQuery = useListMembers()
   const sectionsQuery = useListSections()
   const failed = failedToLoad(membersQuery) || failedToLoad(sectionsQuery)
@@ -65,48 +67,44 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
 
   function submit(event: BaseSyntheticEvent) {
     focusAfterSave.press(`${id}-save`)
-    return form.handleSubmit(saveOrRefuse, focusName)(event)
+    return form.handleSubmit((values) => run(() => save(values), `${id}-save`), focusName)(event)
   }
 
   function focusName() {
-    setRefusal(undefined)
+    reset()
     focusAfterSave.focus(`${id}-name`)
   }
 
-  async function saveOrRefuse(values: SectionChange) {
-    if (!(await finished(() => save(values)))) refuse(noAnswer)
-  }
-
-  function refuse(reason: Message) {
-    setRefusal(reason)
-    focusAfterSave.focusPressed()
-  }
-
-  async function save(values: SectionChange) {
-    setRefusal(undefined)
+  async function save(values: SectionChange): Promise<Outcome> {
     const change = { ...values, memberIds: tickedIds(true), removedMemberIds: tickedIds(false) }
     const result = section ? await changeSection(section.id, change) : await addSection(change)
-    if (result.status === 200 || result.status === 201) return done({ saved: result.data.name })
+    await shownLongEnough()
+    if (result.status === 200 || result.status === 201) {
+      await done({ saved: result.data.name })
+      return true
+    }
     if (result.status === 422) {
       const refused = result.data.errors.find((error) => error.field === 'name')
       if (refused) {
         form.setError('name', errorOfRefusal(refused))
-        return focusAfterSave.focus(`${id}-name`)
+        focusAfterSave.focus(`${id}-name`)
+        return true
       }
     }
     if (result.status === 401) {
       clearStoredChoices()
-      return navigate({ to: '/sign-in' })
+      await navigate({ to: '/sign-in' })
+      return true
     }
-    return refuse(messageOfAnswer(result, texts))
+    return messageOfAnswer(result, texts)
   }
 
   return (
     <>
       <form noValidate data-slot={failed ? undefined : 'sections'} className="flex flex-col gap-4" onSubmit={submit}>
-        <fieldset disabled={isSubmitting} className="contents">
-          <div className="flex flex-col">
-            <div className="flex flex-col gap-4">
+        <div className="flex flex-col">
+          <div className="flex flex-col gap-4">
+            <fieldset disabled={pending} className="contents">
               <Section endedByBar={!showsMembers} className={cn(!showsMembers && 'pb-4')}>
                 <FieldGroup>
                   <Field data-invalid={errors.name ? true : undefined}>
@@ -124,29 +122,31 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
                 </FieldGroup>
               </Section>
               {sections && showsMembers && <MembersField sectionId={section?.id} members={listed} sections={sections} ticks={ticks} onTicksChange={setTicks} />}
-            </div>
-            <ActionBar detached alert={refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}>
-              <Button id={`${id}-save`} type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={isSubmitting}>
-                {translate('member-save')}
-              </Button>
-              <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={() => navigate({ to: '/settings/sections' })}>
-                {translate('member-cancel')}
-              </Button>
-            </ActionBar>
+            </fieldset>
           </div>
-          {failed && (
+          <ActionBar detached alert={failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}>
+            <ActionButton id={`${id}-save`} action={action} runningText="running-save" type="submit">
+              {translate('member-save')}
+            </ActionButton>
+            <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => navigate({ to: '/settings/sections' })}>
+              {translate('member-cancel')}
+            </Button>
+          </ActionBar>
+        </div>
+        {failed && (
+          <fieldset disabled={pending} className="contents">
             <LoadFailed
               retry={() => Promise.all([failedToLoad(membersQuery) && membersQuery.refetch(), failedToLoad(sectionsQuery) && sectionsQuery.refetch()])}
               focusAfterwards={titleId}
             />
-          )}
-        </fieldset>
+          </fieldset>
+        )}
       </form>
       {section && (
         <DeleteSection
           key={section.id}
           section={section}
-          locked={isSubmitting}
+          locked={pending}
           unsaved={changed.length > 0}
           onDeleted={(count) => done({ deleted: section.name, deletedMembers: count })}
           onQuestionChange={onDeleteQuestionChange}

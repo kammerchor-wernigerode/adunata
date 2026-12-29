@@ -1,4 +1,5 @@
 import { useId, useRef, type ComponentProps } from 'react'
+import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -18,7 +19,7 @@ type NewLinksQuestionProps = {
 
 export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onCloseAutoFocus }: NewLinksQuestionProps) {
   const translate = useTranslate()
-  const { pending, failure, submit, reset } = useSubmission()
+  const { action, pending, failure, submit, reset } = useSubmission()
   const id = useId()
   const primary = useRef<HTMLButtonElement>(null)
 
@@ -51,24 +52,24 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
               {translate('member-cancel')}
             </Button>
           </DialogClose>
-          <Button
+          <ActionButton
             id={`${id}-without`}
+            action={action}
+            runningText="running-save"
             variant="outline"
-            disabled={pending}
-            className={wrappingLabel}
             onClick={() => void submit(() => onDecide(false), `${id}-without`)}
           >
             {translate('member-links-without')}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             ref={primary}
             id={`${id}-send`}
-            disabled={pending}
-            className={wrappingLabel}
+            action={action}
+            runningText="running-save"
             onClick={() => void submit(() => onDecide(true), `${id}-send`)}
           >
             {translate('member-links-send')}
-          </Button>
+          </ActionButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

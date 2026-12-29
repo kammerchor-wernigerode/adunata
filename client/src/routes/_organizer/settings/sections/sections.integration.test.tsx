@@ -18,6 +18,7 @@ import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { isLocked, labelOf, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -109,7 +110,7 @@ function signedIn(initial: Section[] = choir(), initialMembers: Member[] = [{ ..
 const projectAndGatheringKeys: QueryKey[] = [getGetProjectQueryKey(5), getListLineUpQueryKey(5), getGetGatheringQueryKey(7), getOverviewQueryKey(7)]
 
 function counts(): string[] {
-  return [...screen.getByRole('main').querySelectorAll('ul > li')].map((row) => row.querySelector('a + span')!.textContent)
+  return [...screen.getByRole('main').querySelectorAll('ul > li')].map((row) => labelOf(row.querySelector('a + span')!))
 }
 
 function names(): string[] {
@@ -197,7 +198,7 @@ describe('list of sections', () => {
     const { container } = renderApp('/settings/sections')
     await screen.findByRole('link', { name: 'Alto' })
     expect(counts()).toEqual(['23 members', 'One member', 'No member', '2 members'])
-    expect(screen.getByText('23 members').className).toContain('text-muted-foreground')
+    expect(screen.getByText('23 members').closest('li > span')!.className).toContain('text-muted-foreground')
     expect(await violations(container)).toEqual([])
     expect([23, 1, 0, 2].map((count) => deutsch('sections-member-count', { count }))).toEqual(['23 Mitglieder', 'Ein Mitglied', 'Kein Mitglied', '2 Mitglieder'])
   })
@@ -345,7 +346,7 @@ describe('form of a section', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -538,7 +539,7 @@ describe('deletion of a section', () => {
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/sections'] }))
     expect(JSON.stringify(queryClient.getQueryData(['/api/sections']))).not.toContain('Alto')
     expect(within(screen.getByRole('main', { hidden: true })).getByText(/^Alto has 22 members/)).toBeTruthy()
-    expect(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+    expect(isLocked(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete section' }))).toBe(true)
     answering = true
     for (const answer of late) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
@@ -940,7 +941,7 @@ describe('saving the members of a section', () => {
     expect(within(membersField()).queryByRole('button', { name: 'Cancel' })).toBeNull()
     expect(within(membersField()).queryByRole('alert')).toBeNull()
     expect(membersField().nextElementSibling).toBeNull()
-    expect(membersField().parentElement!.nextElementSibling).toBe(bar)
+    expect(bar.previousElementSibling?.contains(membersField())).toBe(true)
     expect(within(membersField()).getByRole('searchbox').closest('[data-slot=section]')).toBeNull()
     expect(screen.getByRole('radio', { name: 'All' }).closest('[data-slot=section]')).toBeNull()
     expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(membersField().lastElementChild)
@@ -1178,5 +1179,49 @@ describe('refusals and notices of sections', () => {
     await screen.findByText('A section named Bass already exists. Choose another name.')
     switchTo('de')
     expect(screen.getByText(deutsch('error-section-taken', { conflict: 'Bass' }))).toBeTruthy()
+  })
+})
+
+const arrows = () => screen.getAllByRole('button', { name: / (up|down)$/ })
+
+async function moveAltoUp() {
+  signedIn(choir(), membersOf(2, 1))
+  renderApp('/settings/sections')
+  const pressed = await screen.findByRole('button', { name: 'Move Alto up' })
+  const move = heldRequest('*/api/sections/:id/move', 'post')
+  server.use(move.handler)
+  await userEvent.click(pressed)
+  await move.asked()
+  return { pressed, move }
+}
+
+describe('move of a section that runs', () => {
+  showSignsAtOnce()
+
+  it('fades and disables every other arrow and spins in the pressed one, which keeps its name', async () => {
+    const { pressed, move } = await moveAltoUp()
+    await waitFor(() => expect(spinningControls()).toEqual([pressed]))
+    expect(pressed.getAttribute('aria-label')).toBe('Move Alto up')
+    expect(isLocked(pressed)).toBe(true)
+    const others = arrows().filter((arrow) => arrow !== pressed)
+    expect(others).toHaveLength(7)
+    for (const arrow of others) expect([arrow.matches(':disabled'), arrow.classList.contains('opacity-40')]).toEqual([true, true])
+    await userEvent.click(screen.getByRole('button', { name: 'Move Bass up' }), { pointerEventsCheck: 0 })
+    expect(move.count()).toBe(1)
+    move.answer(new HttpResponse(null, { status: 500 }))
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    await waitFor(() => expect(isLocked(pressed)).toBe(false))
+    expect(document.activeElement).toBe(pressed)
+    expect(arrows().some((arrow) => arrow.classList.contains('opacity-40'))).toBe(false)
+  })
+
+  it('shows "Saving …" in place of the number of members under reduced motion', async () => {
+    reduceMotion()
+    const { pressed, move } = await moveAltoUp()
+    await waitFor(() => expect(counts()).toEqual(['No member', 'Saving …', 'No member', 'No member']))
+    expect(spinningControls()).toEqual([])
+    expect(pressed.getAttribute('aria-label')).toBe('Move Alto up')
+    move.answer(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(counts()).toEqual(['No member', 'One member', 'No member', 'No member']))
   })
 })

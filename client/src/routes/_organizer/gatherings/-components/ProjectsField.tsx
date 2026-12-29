@@ -13,6 +13,7 @@ const openProjects = 4
 type Props = {
   id: string
   projects: Project[]
+  disabled: boolean
   gathering?: Gathering
   /** The project the form was opened from, which stands open like a ticked one. */
   origin?: number
@@ -24,7 +25,7 @@ type Props = {
 }
 
 /** The projects a gathering lies in, as check boxes. A cancelled gathering sees only the projects it lies in, because it can only leave them. */
-export function ProjectsField({ id, projects, gathering, origin, value, onChange, error, preview }: Props) {
+export function ProjectsField({ id, projects, disabled, gathering, origin, value, onChange, error, preview }: Props) {
   const translate = useTranslate()
   const [firstTicks] = useState(value)
   const tickedAtStart = origin === undefined ? firstTicks : [...firstTicks, origin]
@@ -54,7 +55,7 @@ export function ProjectsField({ id, projects, gathering, origin, value, onChange
   }
 
   return (
-    <FieldSet data-invalid={error ? true : undefined} className="min-w-0 gap-0">
+    <FieldSet disabled={disabled} data-invalid={error ? true : undefined} className="min-w-0 gap-0">
       <FieldLegend variant="label">{translate('projects-field')}</FieldLegend>
       {open.map(checkbox)}
       {more.length > 0 && (

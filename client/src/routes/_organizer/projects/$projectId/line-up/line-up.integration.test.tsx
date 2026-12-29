@@ -27,6 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -357,7 +358,7 @@ describe('page "Edit line-up"', () => {
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
@@ -369,8 +370,10 @@ describe('page "Edit line-up"', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Hannah/ }).hasAttribute('disabled')).toBe(true))
-    expect(screen.queryByRole('link', { name: 'Cancel' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true)
+    const cancel = screen.getByRole('link', { name: 'Cancel' })
+    expect([cancel.getAttribute('aria-disabled'), cancel.hasAttribute('href')]).toEqual(['true', false])
+    await userEvent.click(cancel, { pointerEventsCheck: 0 })
+    expect(router.state.location.pathname).toBe('/projects/7/line-up')
     answers[0]!(HttpResponse.json({ count: 1, removed: 0 }, { status: 201 }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(queryClient.getQueryState(getListGatheringsQueryKey())?.isInvalidated).toBe(true)

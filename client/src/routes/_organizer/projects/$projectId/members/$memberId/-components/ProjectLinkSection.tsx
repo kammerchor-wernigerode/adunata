@@ -1,9 +1,9 @@
 import { useId } from 'react'
 import { inviteToProject, remindLineUp, revokeLink } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
@@ -22,7 +22,7 @@ type ProjectLinkSectionProps = {
 /** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Resend" for a member of the line-up who would receive the reminder of the project and "Revoke link" while the link works. */
 export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
-  const { pending, failure, submit } = useSubmission('project-link-heading')
+  const { action, failure, submit } = useSubmission({ fallbackId: 'project-link-heading' })
   const inviteAgainId = useId()
   const resendId = useId()
   const revokeId = useId()
@@ -32,9 +32,9 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
     ? [translate(`invitation-link-${link.state}`), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
     : translate('notify-not-notified')
 
-  function act(action: () => Promise<Outcome>, notice: Message, pressedId: string) {
+  function act(run: () => Promise<Outcome>, notice: Message, pressedId: string) {
     return submit(async () => {
-      const outcome = await action()
+      const outcome = await run()
       if (!namesGone(outcome)) await onDone(outcome === true ? notice : undefined)
       await resultRendered()
       return outcome
@@ -73,19 +73,19 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
       {entry.remindable && <p className="mb-3 max-w-reading">{translate('project-link-resend-hint')}</p>}
       <div className="flex flex-wrap gap-3 empty:hidden">
         {entry.asked && entry.active && open && (
-          <Button id={inviteAgainId} variant="outline" disabled={pending} onClick={() => void inviteAgain()}>
+          <ActionButton id={inviteAgainId} action={action} runningText="running-send" variant="outline" onClick={() => void inviteAgain()}>
             {translate('asked-invite-again')}
-          </Button>
+          </ActionButton>
         )}
         {entry.remindable && (
-          <Button id={resendId} variant="outline" disabled={pending} onClick={() => void resend()}>
+          <ActionButton id={resendId} action={action} runningText="running-send" variant="outline" onClick={() => void resend()}>
             {translate('invitation-resend')}
-          </Button>
+          </ActionButton>
         )}
         {link?.state === 'active' && (
-          <Button id={revokeId} variant="outline" disabled={pending} onClick={() => void revoke()}>
+          <ActionButton id={revokeId} action={action} runningText="running-save" variant="outline" onClick={() => void revoke()}>
             {translate('invitation-revoke')}
-          </Button>
+          </ActionButton>
         )}
       </div>
       <div role="alert" className="mt-3 empty:mt-0">

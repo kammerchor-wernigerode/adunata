@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { TriangleAlert } from 'lucide-react'
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { getOverviewQueryKey, resend, resendCancellation } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
+import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
@@ -14,42 +15,65 @@ import { showQueuedMail } from './queuedMail'
 export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Gathering }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
-  const { pending, failure, submit, reset } = useSubmission()
+  const { action, pending, failure, submit, reset } = useSubmission()
   const resendId = useId()
+  const success = useRef<HTMLDivElement>(null)
+  const [resent, setResent] = useState<{ row: OverviewRow; text: string }>()
   const mailFailed = row.mail === 'failed'
   const noticed = row.notified && (mailFailed || !row.linkActive)
   const resendable = noticed && !gathering.ended && (mailFailed || !gathering.cancelled)
-  if (failure && !resendable) reset()
-  if (!noticed) return null
+  const showsSuccess = resent !== undefined && !resendable
+  if (resent && resendable && !pending && row !== resent.row) setResent(undefined)
+
+  useEffect(() => {
+    if (failure && !resendable) reset()
+  })
+
+  useEffect(() => {
+    if (showsSuccess && success.current && focusRestsOn(success.current)) success.current.focus()
+  }, [showsSuccess])
+
+  if (!noticed && !showsSuccess) return null
   const send = gathering.cancelled ? resendCancellation : resend
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-foreground">
-        <span className="inline-flex items-center gap-2">
-          <TriangleAlert data-slot="sign" aria-hidden="true" className="size-5 shrink-0 text-warning" />
-          {mailFailed ? translate('invitation-mail-failed') : translate('invitation-link-revoked')}
-        </span>
-        {resendable && (
-          <Button
-            id={resendId}
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            aria-label={translate('overview-resend-name', { name: `${row.firstName} ${row.lastName}` })}
-            onClick={() =>
-              submit(async () => {
-                const result = await send(row.invitationId)
-                if (result.status !== 204) return messageOfAnswer(result, { gone: 'error-invitation-gone' })
-                await showQueuedMail(queryClient, gathering.id, (shown) =>
-                  shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !gathering.cancelled } : shown,
-                )
-                await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
-                return true
-              }, resendId)
-            }
-          >
-            {translate('invitation-resend')}
-          </Button>
+      {noticed && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-foreground">
+          <span className="inline-flex items-center gap-2">
+            <TriangleAlert data-slot="sign" aria-hidden="true" className="size-5 shrink-0 text-warning" />
+            {mailFailed ? translate('invitation-mail-failed') : translate('invitation-link-revoked')}
+          </span>
+          {resendable && (
+            <ActionButton
+              id={resendId}
+              size="sm"
+              variant="outline"
+              action={action}
+              runningText="running-send"
+              aria-label={translate('overview-resend-name', { name: `${row.firstName} ${row.lastName}` })}
+              onClick={() =>
+                submit(async () => {
+                  const result = await send(row.invitationId)
+                  if (result.status !== 204) return messageOfAnswer(result, { gone: 'error-invitation-gone' })
+                  await showQueuedMail(queryClient, gathering.id, (shown) =>
+                    shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !gathering.cancelled } : shown,
+                  )
+                  setResent({ row, text: gathering.cancelled ? 'invitation-cancellation-resent' : 'invitation-resent' })
+                  await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
+                  return true
+                }, resendId)
+              }
+            >
+              {translate('invitation-resend')}
+            </ActionButton>
+          )}
+        </div>
+      )}
+      <div role="status" className="empty:-mt-2">
+        {showsSuccess && (
+          <Alert ref={success} variant="success" tabIndex={-1}>
+            {translate(resent.text, { name: row.firstName })}
+          </Alert>
         )}
       </div>
       <div role="alert" className="empty:hidden">

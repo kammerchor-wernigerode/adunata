@@ -26,6 +26,7 @@ import { followDestination, pressSkipLink, pressWithFocusOnBody, renderApp, viol
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
+import { isLocked } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -485,10 +486,10 @@ describe('saving from the step "Check the change"', () => {
     await join('Weihnachtsoratorium')
     const save = await screen.findByRole('button', { name: 'Save and add to the project' })
     await userEvent.click(save)
-    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(true))
+    await waitFor(() => expect(isLocked(save)).toBe(true))
     expect(screen.getByRole('button', { name: 'Back to the form' }).hasAttribute('disabled')).toBe(true)
     for (const answer of pending) answer()
-    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(isLocked(save)).toBe(false))
   })
 
   it('names a failed save in the step and keeps it open', async () => {
@@ -720,7 +721,7 @@ describe('saving from the step "Check the change"', () => {
     await leaveForGatherings()
     await waitFor(() => expect(gatherings.length).toBeGreaterThan(0))
     for (const answer of saves) answer()
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save and add to the project' }).disabled).toBe(false))
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Save and add to the project' }))).toBe(false))
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
     for (const answer of gatherings) answer()
