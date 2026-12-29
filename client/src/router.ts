@@ -2,8 +2,10 @@ import type { QueryClient } from '@tanstack/react-query'
 import { createRouter, type RouterHistory } from '@tanstack/react-router'
 import { NotFound } from '@/app/NotFound'
 import { RouteError } from '@/app/RouteError'
+import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
 import type { StartAndEnd } from '@/lib/dayOrTime'
+import { resetMemberList } from '@/roster/memberListStore'
 import { routeTree } from './routeTree.gen'
 
 export type RouterContext = { queryClient: QueryClient }
@@ -12,6 +14,9 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
   const router = createRouter({ routeTree, history, context: { queryClient }, defaultErrorComponent: RouteError, defaultNotFoundComponent: NotFound, notFoundMode: 'root' })
   onExpiredSession(queryClient, () => {
     if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })
+  })
+  router.subscribe('onResolved', ({ toLocation }) => {
+    if (currentDestination(toLocation.pathname)?.to !== '/members') resetMemberList()
   })
   return router
 }

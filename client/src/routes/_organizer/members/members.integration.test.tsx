@@ -1738,30 +1738,34 @@ describe('section filter of the member list', () => {
     expect(countStatus().textContent).toBe('1 to 25 of 64 members')
   })
 
-  it('keeps chips, page and count while another page loads', async () => {
+  it('keeps search, "Show", chips, page and count while another page loads', async () => {
     signedIn(
-      many(30).map((member) => Object.assign(member, { sectionId: 3 })),
+      many(60).map((member) => Object.assign(member, { sectionId: 3 })),
       sectionList,
     )
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     const gatherings = holdGatherings()
     const { router } = renderApp('/members?sections=3')
     await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Active' }))
+    await userEvent.type(searchField(), 'member')
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     try {
       await followDestination('Gatherings')
       await gatherings.requested
       expect(router.state.location.pathname).toBe('/gatherings')
-      expect(pressed()).toEqual(['Alto 30'])
-      expect(names()).toEqual(['Member M026', 'Member M027', 'Member M028', 'Member M029', 'Member M030'])
-      expect(visibleCount().textContent).toBe('26 to 30 of 30 members')
-      expect(countStatus().textContent).toBe('26 to 30 of 30 members')
+      expect(searchField().value).toBe('member')
+      expect(chosenStatus()).toBe('Active')
+      expect(pressed()).toEqual(['Alto 60'])
+      expect(names()).toEqual(['Member M051', 'Member M053', 'Member M055', 'Member M057', 'Member M059'])
+      expect(visibleCount().textContent).toBe('26 to 30 of 30 active members')
+      await waitFor(() => expect(countStatus().textContent).toBe('26 to 30 of 30 active members'))
       expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByText('Page 2 of 2')).toBeTruthy()
     } finally {
       gatherings.release()
     }
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
-    expect(deutsch('members-range', { first: 26, last: 30, total: 30, filter: 'all' })).toBe('26 bis 30 von 30 Mitgliedern')
+    expect(deutsch('members-range', { first: 26, last: 30, total: 30, filter: 'active' })).toBe('26 bis 30 von 30 aktiven Mitgliedern')
   })
 
   it('keeps the alert of a deletion while another page loads', async () => {
@@ -2146,6 +2150,468 @@ describe('section filter of the member list', () => {
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await settled(app)
     expect(requests.members).toBe(2)
+  })
+})
+
+const manyAltos: Member[] = many(80).map((member, index) =>
+  Object.assign(member, { firstName: index % 10 === 0 ? 'Otto' : 'Hanna', sectionId: index < 70 ? 3 : 5 }),
+)
+
+function searchField(): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>('Search by name or mail address')
+}
+
+function chosenStatus(): string | null {
+  return within(screen.getByRole('radiogroup')).getByRole('radio', { checked: true }).textContent
+}
+
+async function openAltosOnPage2() {
+  wideContainers()
+  signedIn(manyAltos, sectionList, [])
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  const app = renderApp('/members')
+  await screen.findByRole('link', { name: 'Otto M001' })
+  await userEvent.click(chip('Alto 70'))
+  await waitFor(() => expect(app.router.state.location.search).toEqual({ sections: '3' }))
+  await userEvent.click(screen.getByRole('radio', { name: 'Active' }))
+  await userEvent.type(searchField(), 'an')
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(visibleCount().textContent).toBe('26 to 28 of 28 active members')
+  return app
+}
+
+async function openMember(name: string) {
+  await userEvent.click(screen.getByRole('link', { name }))
+  await screen.findByRole('heading', { level: 1, name: `Edit ${name}` })
+}
+
+type RenderedApp = Pick<ReturnType<typeof renderApp>, 'router'>
+
+function listState({ router }: RenderedApp) {
+  return {
+    path: router.state.location.pathname,
+    sections: router.state.location.search.sections,
+    chips: pressed(),
+    search: searchField().value,
+    show: chosenStatus(),
+    count: visibleCount().textContent,
+  }
+}
+
+const altosOnPage2 = { path: '/members', sections: '3', chips: ['Alto 70'], search: 'an', show: 'Active', count: '26 to 28 of 28 active members' }
+
+function unfiltered(count: string) {
+  return { path: '/members', sections: undefined, chips: [], search: '', show: 'All', count }
+}
+
+async function chooseInHeader(name: string) {
+  await userEvent.click(within(await screen.findByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name }))
+}
+
+async function fillAndSaveNewMember() {
+  await userEvent.type(await screen.findByLabelText('First name'), 'Clara')
+  await userEvent.type(screen.getByLabelText('Last name'), 'Schumann')
+  await userEvent.type(screen.getByLabelText('Mail address'), 'clara@example.org')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+async function cancelForm() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+  await screen.findByRole('heading', { level: 1, name: 'Members' })
+}
+
+async function deleteOnlyMemberWithoutSectionOnPage2() {
+  wideContainers()
+  let members: Member[] = many(60).map((member, index) => Object.assign(member, { sectionId: index < 59 ? 3 : null }))
+  signedIn(members, sectionList, [])
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  server.use(
+    getListMembersMockHandler(() => members),
+    http.delete('*/api/members/159', () => {
+      members = members.slice(0, 59)
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.post('*/api/members', () => {
+      members = [...members, clara]
+      return HttpResponse.json(clara, { status: 201 })
+    }),
+  )
+  const { router } = renderApp('/members?sections=3,none')
+  await screen.findByRole('link', { name: 'Member M001' })
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await act(() => router.navigate({ to: '/members/$memberId', params: { memberId: '159' } }))
+  await screen.findByRole('heading', { level: 1, name: 'Edit Member M060' })
+  await confirmQuestion('Delete member')
+  await screen.findByText('Member M060 was deleted.')
+  return router
+}
+
+describe('kept state of the member list', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('keeps search, "Show", chips and page on Back in the browser', async () => {
+    const app = await openAltosOnPage2()
+    await openMember('Hanna M065')
+    act(() => app.router.history.back())
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(listState(app)).toEqual(altosOnPage2)
+  })
+
+  it('follows the chips of an older entry on Back and shows page 1', async () => {
+    wideContainers()
+    signedIn(manyAltos, sectionList, [])
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const { router } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Otto M001' })
+    await openMember('Hanna M002')
+    await cancelForm()
+    await userEvent.click(chip('Alto 70'))
+    await userEvent.type(searchField(), 'an')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(visibleCount().textContent).toBe('26 to 50 of 63 members')
+    act(() => router.history.back())
+    await screen.findByRole('heading', { level: 1, name: 'Edit Hanna M002' })
+    act(() => router.history.back())
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(router.state.location.href).toBe('/members')
+    expect(searchField().value).toBe('an')
+    expect(pressed()).toEqual([])
+    expect(visibleCount().textContent).toBe('1 to 25 of 72 members')
+  })
+
+  it('shows the last page that exists after a deletion empties the page', async () => {
+    const members = many(26)
+    signedIn(members, [], [])
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    server.use(
+      getListMembersMockHandler(() => [...members]),
+      http.delete('*/api/members/125', () => {
+        members.pop()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await openMember('Member M026')
+    await confirmQuestion('Delete member')
+    await screen.findByText('Member M026 was deleted.')
+    expect(visibleCount().textContent).toBe('1 to 25 of 25 members')
+    expect(names()).toHaveLength(25)
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull()
+    expect(deutsch('members-range', { first: 1, last: 25, total: 25, filter: 'all' })).toBe('1 bis 25 von 25 Mitgliedern')
+  })
+
+  it('shows the last page that exists after a save shortens the filtered list, and turns from there', async () => {
+    let members = many(51).map((member) => Object.assign(member, { active: true }))
+    signedIn(members, [], [])
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    server.use(
+      getListMembersMockHandler(() => members),
+      http.put('*/api/members/150', () => {
+        members = members.map((member) => (member.id === 150 ? { ...member, active: false } : member))
+        return HttpResponse.json(members.at(-1))
+      }),
+    )
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Active' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await openMember('Member M051')
+    await userEvent.click(screen.getByLabelText('Active'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Page 2 of 2')).toBeTruthy()
+    expect(visibleCount().textContent).toBe('26 to 50 of 50 active members')
+    expect(deutsch('paging-page', { page: 2, pages: 2 })).toBe('Seite 2 von 2')
+    await userEvent.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(screen.getByText('Page 1 of 2')).toBeTruthy()
+  })
+
+  it('stays on the page it fell back to when a new member brings the emptied page back', async () => {
+    let members = many(26)
+    signedIn(members, [], [])
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    server.use(
+      getListMembersMockHandler(() => members),
+      http.delete('*/api/members/125', () => {
+        members = members.slice(0, 25)
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.post('*/api/members', () => {
+        members = [...members, clara]
+        return HttpResponse.json(clara, { status: 201 })
+      }),
+    )
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await openMember('Member M026')
+    await confirmQuestion('Delete member')
+    await screen.findByText('Member M026 was deleted.')
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await fillAndSaveNewMember()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(visibleCount().textContent).toBe('1 to 25 of 26 members')
+  })
+
+  it('keeps the page when the deletion of the last member without a section removes the chip "No section"', async () => {
+    await deleteOnlyMemberWithoutSectionOnPage2()
+    expect(pressed()).toEqual(['Alto 59'])
+    expect(visibleCount().textContent).toBe('26 to 50 of 59 members')
+  })
+
+  it('leaves the chip "No section" off when a new member brings it back', async () => {
+    const router = await deleteOnlyMemberWithoutSectionOnPage2()
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await fillAndSaveNewMember()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(chip('No section 1')).toBeTruthy()
+    expect(pressed()).toEqual(['Alto 59'])
+    expect(router.state.location.search.sections).toBe('3')
+    expect(visibleCount().textContent).toBe('26 to 50 of 59 members')
+  })
+
+  it('keeps the chips of its address on "Cancel" after a failed load', async () => {
+    wideContainers()
+    signedIn(sectioned, sectionList)
+    server.use(http.get('*/api/organizers', () => new HttpResponse(null, { status: 500 })))
+    const { router } = renderApp('/members?sections=3')
+    await screen.findByRole('button', { name: 'Try again' })
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await cancelForm()
+    expect(router.state.location.search.sections).toBe('3')
+  })
+
+  it('brings no earlier chips back on "Cancel" after a failed load without chips', async () => {
+    wideContainers()
+    signedIn(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members?sections=3')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await screen.findByLabelText('First name')
+    server.use(http.get('*/api/organizers', () => new HttpResponse(null, { status: 500 })))
+    queryClient.removeQueries({ queryKey: getListOrganizersQueryKey() })
+    await act(() => router.navigate({ to: '/members' }))
+    await screen.findByRole('button', { name: 'Try again' })
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await cancelForm()
+    expect(router.state.location.href).toBe('/members')
+  })
+
+  it('keeps the search out of every address, state of the history and storage of the browser', async () => {
+    signedIn()
+    const history = createMemoryHistory({ initialEntries: ['/members'] })
+    const visited: string[] = []
+    history.subscribe(({ location }) => visited.push(JSON.stringify(location)))
+    renderApp(history)
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    await userEvent.type(searchField(), 'lovelace')
+    await openMember('Ada Lovelace')
+    await cancelForm()
+    expect(searchField().value).toBe('lovelace')
+    expect(visited).toHaveLength(2)
+    expect(visited.join().toLowerCase()).not.toContain('lovelace')
+    expect(JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]).toLowerCase()).not.toContain('lovelace')
+  })
+
+  it('starts again on "Members" in the header from the form of a member', async () => {
+    const app = await openAltosOnPage2()
+    await openMember('Hanna M065')
+    await chooseInHeader('Members')
+    await waitFor(() => expect(listState(app)).toEqual(unfiltered('1 to 25 of 80 members')))
+  })
+
+  it('starts again on "Members" in the header from the open member list', async () => {
+    const app = await openAltosOnPage2()
+    await chooseInHeader('Members')
+    await waitFor(() => expect(listState(app)).toEqual(unfiltered('1 to 25 of 80 members')))
+  })
+
+  it('starts again on "Members" in the header without a chip in the address', async () => {
+    wideContainers()
+    signedIn(manyAltos, sectionList, [])
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const app = renderApp('/members')
+    await screen.findByRole('link', { name: 'Otto M001' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Active' }))
+    await userEvent.type(searchField(), 'an')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(visibleCount().textContent).toBe('26 to 32 of 32 active members')
+    await chooseInHeader('Members')
+    await waitFor(() => expect(listState(app)).toEqual(unfiltered('1 to 25 of 80 members')))
+  })
+
+  it.each(['Control', 'Meta'])('keeps the search of this tab on a click on "Members" in the header with %s', async (key) => {
+    wideContainers()
+    signedIn()
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    await userEvent.type(searchField(), 'an')
+    const link = within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Members' })
+    document.addEventListener('click', (event) => event.preventDefault(), { once: true })
+    const user = userEvent.setup()
+    await user.keyboard(`{${key}>}`)
+    await user.click(link)
+    expect(searchField().value).toBe('an')
+  })
+
+  it('opens the unfiltered list on "Cancel" in a form opened by its address', async () => {
+    wideContainers()
+    signedIn(manyAltos, sectionList, [])
+    const app = renderApp('/members/101')
+    await cancelForm()
+    await waitFor(() => expect(listState(app)).toEqual(unfiltered('1 to 25 of 80 members')))
+  })
+
+  it('forgets the search once another page shows', async () => {
+    wideContainers()
+    signedIn([...manyAltos, ada], sectionList, [])
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    const app = renderApp('/members')
+    await screen.findByRole('link', { name: 'Otto M001' })
+    await userEvent.type(searchField(), 'an')
+    await chooseInHeader('Gatherings')
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await userEvent.click(screen.getByRole('button', { name: 'Account of Ada Lovelace' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'My member entry' }))
+    await cancelForm()
+    await waitFor(() => expect(listState(app)).toEqual(unfiltered('1 to 25 of 81 members')))
+  })
+
+  it('opens only the members without a section from the list of sections after a search', async () => {
+    wideContainers()
+    signedIn(sectioned, sectionList)
+    const { router } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await userEvent.type(searchField(), 'an')
+    await act(() => router.navigate({ to: '/settings/sections' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Show these' }))
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(searchField().value).toBe('')
+    expect(pressed()).toEqual(['No section 1'])
+    expect(names()).toEqual(['Nora Ohne'])
+  })
+
+  it.each([
+    [
+      'a sign-out',
+      async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Account of Ada Lovelace' }))
+        await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+      },
+    ],
+    [
+      'an answer with status 401',
+      async () => {
+        server.use(http.put('*/api/members/:id', () => new HttpResponse(null, { status: 401 })))
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      },
+    ],
+  ])('shows the next organizer in the same tab nothing of the list after %s', async (_end, endSession) => {
+    const app = await openAltosOnPage2()
+    await openMember('Hanna M065')
+    let signedOut = false
+    server.use(
+      http.get('*/api/session', () => (signedOut ? new HttpResponse(null, { status: 401 }) : HttpResponse.json(ada))),
+      http.delete('*/api/session', () => {
+        signedOut = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    await endSession()
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    signedOut = false
+    await app.queryClient.resetQueries({ queryKey: sessionQueryOptions().queryKey })
+    await act(() => app.router.navigate({ to: '/members' }))
+    await waitFor(() => expect(listState(app)).toEqual(unfiltered('1 to 25 of 80 members')))
+  })
+})
+
+function answeringSaves() {
+  server.use(
+    http.put('*/api/members/:id', async ({ request, params }) => HttpResponse.json({ id: Number(params.id), ...((await request.json()) as MemberChange) })),
+    http.post('*/api/members', async ({ request }) => HttpResponse.json({ id: 999, ...((await request.json()) as MemberChange) }, { status: 201 })),
+  )
+}
+
+async function chooseParentPage() {
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Parent pages' })).getByRole('link', { name: 'Members' }))
+}
+
+const altosWithoutOne = { ...altosOnPage2, chips: ['Alto 69'], count: '26 to 27 of 27 active members' }
+
+describe('ways back to the member list', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['"Cancel"', cancelForm],
+    [
+      '"Save"',
+      async () => {
+        answeringSaves()
+        await chooseOption(screen.getByLabelText('Language of mail'), 'Deutsch')
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      },
+    ],
+    ['"Members" in the breadcrumbs', chooseParentPage],
+  ])('keeps search, "Show", chips and page on %s in the form of a member', async (_way, leave) => {
+    const app = await openAltosOnPage2()
+    await openMember('Hanna M065')
+    await leave()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(listState(app)).toEqual(altosOnPage2)
+  })
+
+  it.each([
+    ['"Cancel"', cancelForm],
+    [
+      '"Save"',
+      async () => {
+        answeringSaves()
+        await fillAndSaveNewMember()
+      },
+    ],
+    ['"Members" in the breadcrumbs', chooseParentPage],
+  ])('keeps search, "Show", chips and page on %s in the form of a new member', async (_way, leave) => {
+    const app = await openAltosOnPage2()
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await screen.findByLabelText('First name')
+    await leave()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    expect(listState(app)).toEqual(altosOnPage2)
+  })
+
+  it('keeps search, "Show", chips and page after a deletion and focuses its alert', async () => {
+    const app = await openAltosOnPage2()
+    await openMember('Hanna M065')
+    server.use(
+      getListMembersMockHandler(manyAltos.filter(({ lastName }) => lastName !== 'M065')),
+      http.delete('*/api/members/:id', () => new HttpResponse(null, { status: 204 })),
+    )
+    await confirmQuestion('Delete member')
+    const alert = await screen.findByText('Hanna M065 was deleted.')
+    await waitFor(() => expect(document.activeElement).toBe(alert.closest('[data-slot="alert"]')))
+    expect(listState(app)).toEqual(altosWithoutOne)
+  })
+
+  it.each([
+    ['before the form opens', false],
+    ['while the form is open', true],
+  ])('keeps search and chips when the member is gone %s', async (_moment, opened) => {
+    const app = await openAltosOnPage2()
+    if (opened) await openMember('Hanna M065')
+    server.use(getListMembersMockHandler(manyAltos.filter(({ lastName }) => lastName !== 'M065')))
+    if (opened) await act(() => app.queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    else {
+      await app.queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
+      await userEvent.click(screen.getByRole('link', { name: 'Hanna M065' }))
+    }
+    await waitFor(() => expect(listState(app)).toEqual(altosWithoutOne))
   })
 })
 

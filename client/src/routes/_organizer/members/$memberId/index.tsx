@@ -7,6 +7,7 @@ import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { memberListSearch } from '@/roster/memberListStore'
 import { MemberForm } from '../-components/MemberForm'
 
 const memberStep: Step = {
@@ -27,7 +28,7 @@ export const Route = createFileRoute('/_organizer/members/$memberId/')({
     ])
     dataOf(organizers)
     const list = dataOf(members)
-    if (list && !list.some((member) => String(member.id) === memberId)) throw redirect({ to: '/members' })
+    if (list && !list.some((member) => String(member.id) === memberId)) throw redirect({ to: '/members', search: memberListSearch() })
   },
   remountDeps: ({ params }) => params,
   component: EditMemberPage,
@@ -43,7 +44,7 @@ function EditMemberPage() {
   const organizerIds = dataOf(organizers.data)
   if (!list || !organizerIds) return null
   const member = list.find((candidate) => String(candidate.id) === memberId) ?? asked
-  if (!member) return <Navigate to="/members" />
+  if (!member) return <Navigate to="/members" search={memberListSearch()} />
   return (
     <>
       <PageTitle title={translate('member-edit-title', { name: `${member.firstName} ${member.lastName}` })} />
