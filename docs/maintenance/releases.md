@@ -52,6 +52,8 @@ No check answers the following questions. Answer them before each patch release.
 
 A fix of a package of the runtime in the image, such as glibc or the CA certificates, is a patch release. Open a pull request that updates `flake.lock` and raises the patch version, for example to `2027.0.1`. If `main` already holds the update, the pull request only raises the version. Nobody publishes another image under an existing version, so each version keeps one digest per architecture. A newer glibc inside the image comes with the image and needs no minor release. Only a newer glibc that the release archive needs from the host does.
 
+The workflow [`patch-release-due`](ci.md#workflow-patch-release-due) checks the newest release every day and fails when such a patch release is due. When the newest release is a pre-release, the next pre-release is due instead. After `main` moves to a new branch of nixpkgs, most versions differ, so the workflow fails until the next release.
+
 Before you start work on an urgent fix, run the commands below for the next patch version, because `main` may already hold a migration or a changed setting.
 
 A patch release runs exactly the migrations of the first release of its minor version, so an operator can return to any of its patch releases. A [migration that waits](../../CONTRIBUTING.md#migrations-that-wait) does not count. This command, here for the version `2027.1.1`, names the migrations that stand against a patch release:

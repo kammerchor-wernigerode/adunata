@@ -1,6 +1,6 @@
 # Continuous integration
 
-The workflows live in [`.github/workflows/`](../../.github/workflows/). A workflow shows what runs, when and in which order. The workflows `CI`, `publish` and `release` keep their longer procedures in [`.github/scripts/`](../../.github/scripts/).
+The workflows live in [`.github/workflows/`](../../.github/workflows/). A workflow shows what runs, when and in which order. The workflows `CI`, `publish`, `release`, `advisories` and `patch-release-due` keep their longer procedures in [`.github/scripts/`](../../.github/scripts/).
 
 |Workflow|Starts|Result|
 |-|-|-|
@@ -11,6 +11,7 @@ The workflows live in [`.github/workflows/`](../../.github/workflows/). A workfl
 |[`site`](#workflow-site)|Push to `main` that changes the product site, after `release` for a tag|The product site on GitHub Pages|
 |[`client-dependencies`](#workflow-client-dependencies)|Pull request that changes the lock file of the client|The hash of the client dependencies for Dependabot|
 |[`advisories`](#workflow-advisories)|Daily, pull request that changes a lock file|A failure for advisories of crates, for severe ones of npm packages and for obsolete overrides and exclusions from the release age|
+|[`patch-release-due`](#workflow-patch-release-due)|Daily, by hand|A failure when a patch release is due, or the next pre-release when the newest release is a pre-release|
 
 The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. The [contributing guide](../../CONTRIBUTING.md#checks-before-a-push) lists the targets of the flake. [Reference values of checks](reference-values.md) says how to measure how long checks and review rounds take.
 
@@ -118,3 +119,21 @@ The workflow `client-dependencies` writes the hash of the client dependencies to
 ## Workflow `advisories`
 
 The workflow `advisories` checks `server/Cargo.lock` with `cargo deny check advisories` and `client/pnpm-lock.yaml` as well as `site/pnpm-lock.yaml` with `pnpm audit` against the advisory databases. It needs network access, so it runs outside the flake with the tools of its nixpkgs. It runs daily and on pull requests that change a lock file or its configuration. It fails on an advisory of a crate and on an advisory of a client package of severity high or critical that `client/audit-exceptions.json` does not except until a date. It also fails on every advisory of severity high or critical of a package of the site, which has no file of exceptions. Outside pull requests it also fails on an [obsolete override or exclusion from the release age](dependency-updates.md) of the client or of the site. [Dependency updates](dependency-updates.md) describes how to except an advisory.
+
+## Workflow `patch-release-due`
+
+The workflow `patch-release-due` checks the newest release once a day. That is the highest stable version among the published releases. Without a stable one it is the highest pre-release. Without any release the run passes and says so in its log. A finding of one check does not stop the others.
+
+|Check|Compares or scans|Fails on|
+|-|-|-|
+|`Runtime`|The packages from nixpkgs in the SBOM of the released image with those in the SBOM of `nightly`, for each architecture|A package of the release that `nightly` holds in another version or not at all|
+|`Crates`|`server/Cargo.lock` of the release|The same advisories as [`advisories`](#workflow-advisories)|
+|`Client packages`|`client/pnpm-lock.yaml` of the release|The same advisories as `advisories`|
+
+The lock files come from the tag of the release. The scripts, the tools and the exceptions in `server/deny.toml` and `client/audit-exceptions.json` come from `main`, so an exception added after the release holds for it too. Only pnpm follows the release, because it switches to the version that `packageManager` in `client/package.json` of the release pins. An exception that matches no advisory of the release does not fail the run, because `advisories` reports it on `main`. The workflow does not check the packages of the site or obsolete overrides.
+
+A failed run means that a [patch release](releases.md) is due, or the next pre-release when the newest release is a pre-release. A failed run of `advisories` means that a dependency on `main` needs an update. Read the log first, because a run also fails when GitHub, a registry or an advisory database did not answer.
+
+The checks `Crates` and `Client packages` also cover packages that only build and test use. An advisory for such a package can still concern the release, because code generators, bundlers, procedural macros and build scripts write or change code that ships. So read in the advisory what the fault does. If it can affect the shipped binary or client, a release is due. If it cannot, as with a fault that only the development server has, no release is due and an [exception](dependency-updates.md) on `main` clears the run. An exception does not work for a client package that `main` has already updated, because the exception would match nothing there and fail `advisories`. Only the next release clears such a finding.
+
+The check `Runtime` compares versions and scans nothing. The version of a package can hold a patch suffix of nixpkgs, such as `-79` in glibc `2.44-79`, and a new suffix counts as another version. A patch that nixpkgs adds to a package without a new version stays invisible. A package that `nightly` lacks is a finding, because the comparison can no longer show a fix for it. A package that only `nightly` holds is none. The standard library of Rust is part of the binary but in neither the SBOM nor `server/Cargo.lock`, so no check notices a fix for it.
