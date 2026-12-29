@@ -6,7 +6,7 @@ import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
 import { clearLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import type { StartAndEnd } from '@/lib/dayOrTime'
-import { startPageClock } from '@/lib/pageClock'
+import { countPress, startPageClock } from '@/lib/pageClock'
 import { type ShownPage, shownPageOf } from '@/lib/shownPage'
 import { resetOverviewViewOutside } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
@@ -38,11 +38,14 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
   })
   let openedPath: string | undefined
   let loadingEntry: number | undefined
-  router.subscribe('onBeforeNavigate', ({ toLocation }) => {
+  router.subscribe('onBeforeNavigate', ({ toLocation, hrefChanged }) => {
     const { __TSR_index: entry } = toLocation.state
     const redirected = entry === loadingEntry
     loadingEntry = entry
-    if (toLocation.pathname === openedPath) return
+    if (toLocation.pathname === openedPath) {
+      if (hrefChanged && !redirected) countPress()
+      return
+    }
     openedPath = toLocation.pathname
     if (!redirected) startPageClock()
     clearLoadingAnnouncement()

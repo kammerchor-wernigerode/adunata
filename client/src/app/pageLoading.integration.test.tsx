@@ -122,6 +122,21 @@ describe('request of a link before the press', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
   })
 
+  it('leads to the sign-in page when a press on the same page with another search joins it and the session has ended', async () => {
+    serve(getListSectionsMockHandler([{ id: 1, name: 'Soprano' }]))
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: /Ada Lovelace/ })
+    const session = heldRequest('*/api/session')
+    server.use(session.handler)
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    act(() => void router.preloadRoute({ to: '/members', search: { sections: 'none' } }))
+    await session.asked()
+    act(() => void router.navigate({ to: '/members', search: { sections: 'none' } }))
+    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    session.answer(new HttpResponse(null, { status: 401 }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+  })
+
   it('leaves the alert of the open page while it asks for the same data again', async () => {
     serve(http.get('*/api/sections', failure))
     const { router } = renderApp('/settings')

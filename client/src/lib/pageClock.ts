@@ -5,6 +5,10 @@ let presses = 0
 
 export function startPageClock() {
   pressedAt = Date.now()
+  countPress()
+}
+
+export function countPress() {
   presses += 1
 }
 
