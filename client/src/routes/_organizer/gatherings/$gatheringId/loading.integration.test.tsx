@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http, type RequestHandler } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getCurrentSessionQueryKey, getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -282,6 +282,23 @@ describe('page of a gathering that loads', () => {
     expect(screen.queryByRole('heading', { level: 2, name: answered })).toBeNull()
     await clock.pass(1)
     expect(screen.getByRole('heading', { level: 2, name: answered })).toBeTruthy()
+  })
+
+  it('keeps a skeleton that returns after the content for half a second', async () => {
+    const lineUp = held('gatherings/5/line-up')
+    const { clock, queryClient } = await pressedGathering(lineUp.handler)
+    await clock.pass(2000)
+    await screen.findByRole('heading', { level: 2, name: answered })
+    await waitFor(() => expect(skeletons()).toHaveLength(0))
+    server.use(getGetGatheringMockHandler(inProject))
+    act(() => void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(5) }))
+    await waitFor(() => expect(invitations().querySelector('[data-slot="skeleton-frame"]')).toBeTruthy())
+    lineUp.answer(HttpResponse.json([]))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    await clock.pass(499)
+    expect(invitations().querySelector('[data-slot="skeleton-frame"]')).toBeTruthy()
+    await clock.pass(1)
+    expect(invitations().querySelector('[data-slot="skeleton-frame"]')).toBeNull()
   })
 
   it('shows its content on a second visit', async () => {
