@@ -725,13 +725,11 @@ pkgs.testers.runNixOSTest {
         assert run_block(nixos, check_schema) == "0\n"
         query(nixos, "ALTER TABLE _sqlx_migrations RENAME TO hidden_migrations")
         assert run_block(nixos, check_schema) == "65\n"
-        missing_dependency = "/run/systemd/system/adunata.service.d/missing.conf"
-        nixos.succeed(
-            "systemctl reset-failed adunata.service",
-            f"printf '[Unit]\\nRequires=missing.service\\n' > {missing_dependency}",
-        )
-        assert run_block(nixos, check_schema) == "", "the check reports the status of an earlier run"
-        nixos.succeed(f"rm {missing_dependency}")
+        obstacle_file = "/run/systemd/system/adunata.service.d/obstacle.conf"
+        for obstacle in ["[Unit]\\nRequires=missing.service", "[Service]\\nExecStartPre=/run/current-system/sw/bin/false"]:
+            nixos.succeed("systemctl reset-failed adunata.service", f"printf '{obstacle}\\n' > {obstacle_file}")
+            assert run_block(nixos, check_schema) == "", f"the check reports a status although it did not run because of {obstacle}"
+        nixos.succeed(f"rm {obstacle_file}", "systemctl reset-failed adunata.service")
         query(nixos, "ALTER TABLE hidden_migrations RENAME TO _sqlx_migrations")
         nixos.succeed("systemctl reset-failed adunata.service")
         run_block(nixos, repair)

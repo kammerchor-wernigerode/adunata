@@ -559,13 +559,14 @@ In a container and with the release binary, put `config http.public-url` in plac
 On NixOS, run this block as root while the service is down. The unit runs the check once in place of the server, and the block prints its status:
 
 ```sh
-binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\([^ ]*\) serve.*/\1/p')
+binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\(.*\) serve.*/\1/p')
 mkdir -p /run/systemd/system/adunata.service.d
 printf '[Service]\nType=oneshot\nRestart=no\nExecStart=\nExecStart=%s config http.public-url\n' "$binary" > /run/systemd/system/adunata.service.d/check.conf
 systemctl daemon-reload
-before=$(systemctl show --property=InvocationID --value adunata)
+before=$(systemctl show --property=ExecMainStartTimestampMonotonic --value adunata)
 systemctl restart adunata || true
-if [ "$(systemctl show --property=InvocationID --value adunata)" = "$before" ]; then
+started=$(systemctl show --property=ExecMainStartTimestampMonotonic --value adunata)
+if [ "$started" = 0 ] || [ "$started" = "$before" ]; then
   echo "The check did not run, see systemctl status adunata" >&2
 else
   systemctl show --property=ExecMainStatus --value adunata
@@ -690,7 +691,7 @@ systemctl restart adunata
 On NixOS, let the unit run the command once before it starts the server. The command then gets the settings, the passwords and the configuration file of the unit. Run this block as root. It also starts the service:
 
 ```sh
-binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\([^ ]*\) serve.*/\1/p')
+binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\(.*\) serve.*/\1/p')
 mkdir -p /run/systemd/system/adunata.service.d
 printf '[Service]\nExecStartPre=%s\n' "$binary config --unset retention.comment-days" > /run/systemd/system/adunata.service.d/repair.conf
 systemctl daemon-reload
