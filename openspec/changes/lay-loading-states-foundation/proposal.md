@@ -22,7 +22,7 @@ None.
 
 ### Modified Capabilities
 
-- `user-interface`: New requirements for loading a page, the skeleton, the area, the announcements, the focus while a page loads and the remembered shape. "Motion" and "Breadcrumbs while a page loads or fails" change.
+- `user-interface`: New requirements for loading a page, the skeleton, the area, the announcements, the focus while a page loads and the remembered shape. "Motion", "Frame by session" and "Breadcrumbs while a page loads or fails" change.
 - `gatherings`: New requirements for loading the page of one gathering. "Section and question to delete a gathering" and "Sentence of consequence of a deletion" change, because the section no longer waits for the responses.
 - `responses`: The kept search, filters and sorting of the overview survive a skeleton and a failure.
 

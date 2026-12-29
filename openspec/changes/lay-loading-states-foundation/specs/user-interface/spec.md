@@ -18,7 +18,7 @@ A press that opens a page SHALL start one clock and the requests of the page, al
 - **THEN** the skeleton of the responses stays without a gap, and the clock does not start again
 
 ### Requirement: Page after 1 second
-From 1 second after the press the page SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area. A check of a session that the client already knows SHALL not hold the page back for longer than this second.
+From 1 second after the press the page SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area.
 
 #### Scenario: Area is missing
 - **WHEN** an organizer opens a gathering, the gathering has its answer and the responses have none after 1 second
@@ -28,9 +28,16 @@ From 1 second after the press the page SHALL appear with what is there, and each
 - **WHEN** an organizer opens a gathering and the gathering has no answer after 1 second
 - **THEN** the frame stays and the main area shows the skeleton of the page
 
+### Requirement: Slow check of a known session
+A check of a session that the client already knows SHALL not hold the page back for longer than 1 second after the press. When that check fails later, the page SHALL show and stay without a notice, and the next press SHALL check the session again.
+
 #### Scenario: Check of the session is slow
 - **WHEN** a signed-in organizer opens a gathering, the client checks the session again and that check has no answer after 1 second
 - **THEN** the main area shows the skeleton of the page
+
+#### Scenario: Slow check of the session fails
+- **WHEN** that check then gets no answer or an answer with status 500, and the data of the gathering arrive
+- **THEN** the page of the gathering shows in the frame of the organizer area and stays, and no error page shows
 
 ### Requirement: Failure of critical data
 When critical data fail, the page SHALL show the notice of "Page that does not load" without waiting for the other data. A skeleton that already stands SHALL first stay for its shortest time. While "Try again", in German "Erneut versuchen", runs on that notice, the notice SHALL stay and no skeleton SHALL come back.
@@ -243,6 +250,35 @@ Motion SHALL only answer an action of the person, such as opening a menu or expa
 - **WHEN** the operating system asks for reduced motion and someone opens the account menu
 - **THEN** the menu appears without an animation
 
+### Requirement: Frame by session
+A page of the organizer area SHALL get the frame of the organizer area only with a valid session. Without one, every page SHALL stand in the narrow frame. A page outside the organizer area SHALL stand in the narrow frame with a session too. An unknown address SHALL stand in the frame of the organizer area with a valid session.
+
+#### Scenario: Personal link with a session
+- **WHEN** a signed-in organizer opens a personal link at 1280 px
+- **THEN** the page stands in the narrow frame in the middle, and its header shows the link "To the gatherings", in German "Zu den Treffen", and neither navigation nor account menu
+
+#### Scenario: Session does not load
+- **WHEN** someone opens `/members` for the first time while the server does not answer
+- **THEN** the error page stands in the narrow frame in the middle
+- **AND** it keeps that frame when a later request for the session succeeds while the error page still shows
+
+#### Scenario: Later check of the session fails
+- **WHEN** a signed-in organizer changes to another page of the organizer area and the request that checks the session again fails within 1 second after the press, without an answer or with an answer that reports an error of the server
+- **THEN** the error page stands in the frame of the organizer area, and navigation and account menu stay
+- **AND** when "Try again" fails too, header or sidebar, main area and footer stay the same elements
+
+#### Scenario: Session ended while a personal link failed to load
+- **WHEN** a personal link fails to load for a signed-in organizer, the session ends meanwhile and the organizer chooses "Try again"
+- **THEN** the client notices the end of the session and leads to the sign-in page
+
+#### Scenario: Unknown address without an answer
+- **WHEN** someone opens an address that no page has and every request for the session fails
+- **THEN** the page shows the heading "This page does not exist" and the link "To the sign-in" in the narrow frame, and the frame stays
+
+#### Scenario: Unknown address
+- **WHEN** someone opens `/no/such/page`, `/gatherings/5/no-such-page` or `/sign-in/no-such-page`, once with and once without a valid session
+- **THEN** the page shows the heading "This page does not exist" in the frame of the organizer area with a session and in the narrow frame without one, and the address stays
+
 ### Requirement: Breadcrumbs while a page loads or fails
 From the moment an organizer leaves for another page until that page shows, and while a page shows the notice of "Page that does not load", the breadcrumbs SHALL show only the pages above the opened one whose names are known, all as links. Nothing SHALL stand for a missing name. A narrow page SHALL show the last of these links. Once the page shows, the breadcrumbs SHALL be complete in the same row. A page that loads its data again without a navigation SHALL keep all its steps.
 
@@ -273,5 +309,5 @@ From the moment an organizer leaves for another page until that page shows, and 
 - **THEN** the form stays with everything the organizer entered, and the breadcrumbs keep all their steps
 
 #### Scenario: Session does not load
-- **WHEN** a signed-in organizer opens the form of a member from the gathering list and the request that checks the session again fails
+- **WHEN** a signed-in organizer opens the form of a member from the gathering list and the request that checks the session again fails within 1 second after the press
 - **THEN** the error page in the frame of the organizer area shows the link "Members" as the only step
