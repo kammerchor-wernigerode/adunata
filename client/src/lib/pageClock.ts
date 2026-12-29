@@ -8,6 +8,10 @@ export function startPageClock() {
   presses += 1
 }
 
+export function countedPresses(): number {
+  return presses
+}
+
 export function failedBeforePress({ state }: { state: { errorUpdatedAt: number } }): boolean {
   return state.errorUpdatedAt < pressedAt
 }

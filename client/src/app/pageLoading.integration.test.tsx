@@ -79,6 +79,21 @@ describe('request for data that fails', () => {
 })
 
 describe('request of a link before the press', () => {
+  it('leaves a settings form with its input when it fails', async () => {
+    serve(getReadSettingsMockHandler({ settings: [{ key: 'ensemble.name', value: 'Choir', locked: false, source: 'saved' }] as never, mailPasswordSet: true }))
+    renderApp('/settings/ensemble')
+    const [name] = await screen.findAllByRole<HTMLInputElement>('textbox')
+    await userEvent.type(name!, ' of the town')
+    const typed = name!.value
+    const requests = recordRequests(server)
+    server.use(http.get('*/api/settings', failure))
+    await userEvent.hover(screen.getByRole('link', { name: 'Cancel' }))
+    await waitFor(() => expect(requests).toContain('GET /api/settings'))
+    await act(resultRendered)
+    expect(screen.queryByText(noAnswer)).toBeNull()
+    expect(screen.getAllByRole<HTMLInputElement>('textbox')[0]!.value).toBe(typed)
+  })
+
   it('opens a form only with the values that the press loads', async () => {
     serve()
     const { router, queryClient } = renderApp('/members')
