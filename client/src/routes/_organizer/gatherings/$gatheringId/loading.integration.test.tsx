@@ -363,6 +363,25 @@ describe('request before the press', () => {
     expect(await screen.findByRole('heading', { level: 2, name: answered })).toBeTruthy()
   })
 
+  it.each([
+    ['gets no answer', () => HttpResponse.error()],
+    ['is answered with status 500', failure],
+  ])('shows the page and keeps it when the check of a known session %s more than one second after the press', async (_, fail) => {
+    const session = held('session')
+    const { link, clock, queryClient } = await gatheringList()
+    server.use(session.handler)
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    act(() => link.click())
+    await session.asked()
+    await clock.pass(afterTheWait)
+    session.answer(fail())
+    await waitFor(() => expect(queryClient.getQueryState(getCurrentSessionQueryKey())?.status).toBe('error'))
+    await clock.pass(500)
+    expect(await screen.findByRole('heading', { level: 2, name: answered })).toBeTruthy()
+    expect(screen.queryByText(notLoading)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy()
+  })
+
   it('goes out again with the press after it failed and shows nothing before', async () => {
     let failing = true
     let asked = 0
