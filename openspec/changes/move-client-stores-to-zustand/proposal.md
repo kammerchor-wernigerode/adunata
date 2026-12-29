@@ -26,6 +26,6 @@ None.
 
 ## Impact
 
-- Client only: the five modules, the components that use them, `client/src/app/expiredSession.ts`, `client/src/app/useSignOut.ts` and the test helpers in `client/src/testing/`.
-- `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/11-risks-and-technical-debt.md`.
+- Client only: the five modules, the components that use them, `client/src/app/expiredSession.ts`, `client/src/app/useSignOut.ts`, the forms for members, projects, sections, settings and gatherings, the step "Choice" in `client/src/participation/invite/ChoiceStep.tsx` and the test helpers in `client/src/testing/`.
+- `docs/arc42/08-cross-cutting-concepts.md`, `docs/arc42/11-risks-and-technical-debt.md` and `docs/operating/personal-data.md`.
 - No change of the server, the API, the texts or the dependencies.

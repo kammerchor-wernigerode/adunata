@@ -25,7 +25,7 @@ The client learns of the end of a session in four ways. `useSignOut.ts` gets sta
 
 The modules keep their file names. A new name would change `dev/comments-baseline.json`, and the name says nothing wrong. New code holds no comments, and comments of replaced code go with it.
 
-The three preferences and the sent invitations keep their keys and stored forms, so `parse` and `format` of each store read and write what is there today. Only the stored choices change their form. The old entries stay unread in the session storage of a tab that was open during the update. They hold ticked members and a search text too, so the clearing at the end of the session removes them by the prefix of their keys.
+The three preferences and the sent invitations keep their keys and stored forms, so `parse` and `format` of each store read and write what is there today. Only the stored choices change their form. The old entries stay unread in the session storage of a tab that was open during the update, so a reload after the update loses the ticks, the search and the view of a choice in progress. The issue accepts this loss. They hold ticked members and a search text too, so the clearing at the end of the session removes them by the prefix of their keys.
 
 A record such as the open years is wrapped in a field, for example `{ choices }`. `setState` and the merge of `persist` are shallow, so a bare record would never lose a key.
 
@@ -78,8 +78,8 @@ A test of the end of the session must not render again before it checks the step
 
 ### Documentation and decision records
 
-- `docs/arc42/08-cross-cutting-concepts.md`, section "State of the client": the language is the exception to the row for a preference of the device, with the reason that it is a single value read before React renders.
-- `docs/arc42/11-risks-and-technical-debt.md`: the entry about modules that keep state by hand names only what is still open. That is the state of a running or failed request in `useInvitationSend.ts` and `useOverviewDownload.ts`, and the copy of a choice in the history entry of the step "Check".
+- `docs/arc42/08-cross-cutting-concepts.md`, section "State of the client": the language is the exception to the row for a preference of the device, with the reason that it is a single value read before React renders. The stored choices of an invitation are the exception to the rule that a store accepts the older forms of its data.
+- `docs/arc42/11-risks-and-technical-debt.md`: the entry about modules that keep state by hand gives way to one entry for each problem that is still open, each with its mitigation. These are the copies of a choice in the browser history, the stored choice that stays in other tabs after a sign-out, and the state of a running or failed request in `useInvitationSend.ts` and `useOverviewDownload.ts`.
 
 No decision needs a record. The section "State of the client" holds the subject, and ADR 0039 stays as it is.
 

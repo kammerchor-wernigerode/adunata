@@ -15,7 +15,7 @@
 ## 3. End of the session
 
 - [x] 3.1 Clear the stored choices in `useSignOut.ts` after a successful sign-out, in `expiredSession.ts` on every answer with status 401 that it sees, in each form whose save answers 401 and in the step "Choice" when a preselection answers 401, and let a preselection that is still loading tick nobody afterwards. Verify with tests for the scenarios of "Stored choice ends with the session", where the first two sign in again and go back without a second render
-- [x] 3.2 Reduce the entry about state kept by hand in `docs/arc42/11-risks-and-technical-debt.md` to what the design names as still open. Verify by reading the entry and with `python3 dev/markdown_links.py`, which prints nothing
+- [x] 3.2 Replace the entry about state kept by hand in `docs/arc42/11-risks-and-technical-debt.md` with one entry and its mitigation for each problem that the design names as still open, and name the stored choices as the exception to the rule about older forms in the section "State of the client" of `docs/arc42/08-cross-cutting-concepts.md`. Verify by reading both and with `python3 dev/markdown_links.py`, which prints nothing
 
 ## 4. Integration
 
