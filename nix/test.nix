@@ -193,6 +193,9 @@ pkgs.testers.runNixOSTest {
         ];
         virtualisation.podman.enable = true;
         virtualisation.docker.enable = true;
+        environment.systemPackages = [ (toolsOf pkgs).openssl ];
+        networking.hosts."172.30.0.1" = [ "adunata-postgres" ];
+        networking.firewall.extraCommands = "iptables -A nixos-fw -s 172.30.0.0/24 -p tcp --dport 5432 -j nixos-fw-accept";
         virtualisation.memorySize = 2048;
         virtualisation.diskSize = 4096;
         environment.etc."adunata/compose.yaml".text = builtins.toJSON {
@@ -214,6 +217,7 @@ pkgs.testers.runNixOSTest {
         };
         services.postgresql = {
           enable = true;
+          authentication = "host adunata adunata 172.30.0.0/24 trust";
           ensureDatabases = [ "adunata" ];
           ensureUsers = [
             {
@@ -584,6 +588,33 @@ pkgs.testers.runNixOSTest {
         container.wait_for_open_port(8080)
         assert_serves_adunata(container)
         container.succeed("cd /etc/adunata && docker compose down")
+
+    with subtest("Podman with systemd as the guide describes"):
+        container.succeed("podman tag adunata:latest ghcr.io/kammerchor-wernigerode/adunata:latest", "mkdir -p /etc/containers/systemd")
+        for text, file in [
+            ("[Network]", "/etc/containers/systemd/adunata.network"),
+            ("Description=Adunata", "/etc/containers/systemd/adunata.container"),
+            ("ADNT_HTTP_PUBLIC_URL", "/etc/adunata/adunata.env"),
+        ]:
+            container.succeed(f"printf %s {shlex.quote(guide_block('Podman with systemd', text))} > {file}")
+        run_block(container, guide_block("Podman with systemd", "podman secret create"))
+        assert_serves_adunata(container)
+        assert_commands_reach_running_service(
+            container,
+            "systemctl show --property=MainPID adunata",
+            f"podman exec adunata adunata grant-organizer {organizer}",
+            guide_block("Run a command with Podman", "podman exec"),
+            [("http.trusted-proxies", "172.30.0.1/32", "environment")],
+        )
+        command_while_down = guide_block("Run a command with Podman", "podman run")
+        container.succeed("systemctl stop adunata.service")
+        assert_grants_role(container, command_while_down.replace(unset_comment_days, f"grant-organizer {organizer}"))
+        store_invalid_comment_days(container)
+        assert_start_stops_with_65(container)
+        container.succeed("systemctl is-failed adunata.service")
+        run_block(container, command_while_down)
+        assert_serves_adunata(container)
+        container.succeed("systemctl stop adunata.service")
 
     with subtest("Container turns unhealthy without its database"):
         container.succeed("podman run --detach --name healthchecked" + container_settings + plain_database + " adunata:latest")
