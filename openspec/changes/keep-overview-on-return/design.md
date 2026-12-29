@@ -46,7 +46,7 @@ A map with one state per gathering was rejected. The state ends on every page ou
 
 ### The router ends the state
 
-The listener on `onResolved` in `client/src/router.ts` that resets the member list also resets the overview, unless the shown page belongs to the gathering in the store. A page belongs to the gathering whose id is its path parameter `gatheringId` or its validated search parameter `gathering`. The last entry of `router.state.matches` holds both. This one rule covers the gathering list, the page of a project, another gathering, the other destinations and the end of the session, because sign-out and an expired session both open `/sign-in`.
+The listener on `onResolved` in `client/src/router.ts` that resets the member list also resets the overview, unless the shown page belongs to the gathering in the store. A page belongs to the gathering whose id is its path parameter `gatheringId`. The line-up of a project belongs to the gathering in its search parameter `gathering`. The rule names the route of that page, because the router also keeps parameters in `search` that a route does not know, so any page could carry `gathering` in its address. The last entry of `router.state.matches` holds the route and both parameters. This one rule covers the gathering list, the page of a project, another gathering, the other destinations and the end of the session, because sign-out and an expired session both open `/sign-in`.
 
 The page of a project is not a page of the gathering, although the overview links to it. The issue names it as a place from which the gathering opens anew. So Back from that page shows the defaults as well.
 
