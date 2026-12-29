@@ -6,4 +6,4 @@ checkout=$1
 
 cd "$checkout/server"
 nix shell --inputs-from "$root" nixpkgs#cargo nixpkgs#rustc nixpkgs#cargo-deny --command \
-  cargo deny --locked check --config "$root/server/deny.toml" advisories
+  cargo-deny --locked --config "$root/server/deny.toml" check advisories
