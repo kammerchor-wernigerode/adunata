@@ -96,7 +96,7 @@ def end_of_local_review(round_folder):
     return max(map(modified, reviews), default=None)
 
 
-def steps_of(folder, ended):
+def steps_of(folder, ended, rounds_without_push=()):
     steps = {name: [] for name in ("intake", "spec", "build", "local review", *WAITS)}
     issue, intake, spec = (modified(folder / f"{name}.md") for name in ("issue", "intake", "spec"))
     if not issue or issue > ended:
@@ -114,10 +114,12 @@ def steps_of(folder, ended):
         remote = modified(round_folder / "review-remote.md")
         add("build", previous, checks)
         add("local review", checks, review)
+        previous = remote or review or checks
+        if int(round_folder.name.removeprefix("round-")) in rounds_without_push:
+            continue
         add(WAIT, review, remote)
         if remote and (round_folder / "review-remote.md").read_text(encoding="utf-8").startswith(RETURN):
             add(WAIT_BEFORE_RETURN, review, remote)
-        previous = remote or review or checks
     return steps
 
 
@@ -161,7 +163,7 @@ def read_jobs(jobs_folder, merged_at):
             "minutes": minutes_between(started, ended),
             "cost": job["cost_usd"],
             "rounds": len(rounds_of(path.parent)),
-            "steps": steps_of(path.parent, ended),
+            "steps": steps_of(path.parent, ended, job.get("unchanged_rounds", ())),
             "pushes": pushes,
             "causes": causes,
         })
