@@ -377,7 +377,7 @@ Each kind of state has one place.
 |State of an action, meaning whether it runs and how it failed last|The shared store `client/src/hooks/actionStore.ts`, which only `useSubmission` starts and ends|
 |Preference for this device|Zustand with its middleware `persist`, in the local storage. The language is the exception. It is a single value that `client/src/l10n/bundle.ts` reads before React renders.|
 
-[ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives. The table does not cover whether a request runs or failed. For data that a page loads, [State of a source of data](#state-of-a-source-of-data) says so.
+[ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives. For data that a page loads, [State of a source of data](#state-of-a-source-of-data) says whether a request runs or failed.
 
 Every action has the same place because some actions outlive their page and because all of them show the same lock and sign on their button. The mutations of TanStack Query do not fit. They pause while the browser reports no connection, and they count every answer as a success, also one with status 500.
 
@@ -412,9 +412,9 @@ The data of a page are critical or secondary.
 |Critical|The title or the main content needs them.|The whole page shows its error notice at once.|
 |Secondary|They belong to an [area of the page](12-glossary.md).|Only the area shows a failure with its own retry.|
 
-The loader of a page starts all its requests together and waits for them, so that a fast page appears in one step. One clock counts from the press that opens the page. Once it runs out, the page appears with what is there, and a [skeleton](12-glossary.md) stands for each missing part. While critical data are missing, the skeleton of the whole page stands instead. A page without a skeleton waits until its data are there. The check of a session that the client already knows holds the page back for no longer than this clock. When it fails later, the page stays. The capability [`user-interface`](../../openspec/specs/user-interface/spec.md) holds the times and the texts.
+The loader of a page starts all its requests together and waits for them, so that a fast page appears in one step. One clock counts from the press that opens the page. Once it runs out, the page appears with what is there, and a [skeleton](12-glossary.md) stands for each missing part. While critical data are missing, the skeleton of the whole page stands instead. A page without a skeleton waits until its data are there. The check of a session that the client already knows holds the page back for no longer than this clock. When it fails later, the page stays. A page also stays when its address is opened again and a request then fails. The capability [`user-interface`](../../openspec/specs/user-interface/spec.md) holds the times and the texts.
 
-A link loads the data of its page before the press. Nobody has asked for that page yet, so a failure of such a request leaves the data and the failure notices that the open page shows as they were, and the press loads them again. A page that opens after the press waits for that load, so a form never starts with outdated values.
+A link loads the data of its page before the press. Nobody has asked for that page yet, so a failure of such a request leaves the data and the failure notices that the open page shows as they were, and the press loads them again. The same holds for the answer that the session has ended. A value that was saved meanwhile stays. A page that opens after the press waits for that load, so a form never starts with outdated values.
 
 No request for data repeats on its own, and none waits for a connection. A person therefore sees a failure at once and decides about the next attempt. The request for the interface texts is the exception, because no page can show without them.
 
