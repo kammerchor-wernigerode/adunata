@@ -103,7 +103,7 @@
   }
   .cell.live { border: 2px solid var(--run); }
   .cell.live::after { content: ""; position: absolute; inset: 2px; background: var(--run); animation: work 1.6s ease-in-out infinite alternate; }
-  .cell.pause { background: linear-gradient(90deg, transparent 15%, var(--ink) 15% 40%, transparent 40% 60%, var(--ink) 60% 85%, transparent 85%); }
+  .cell:is(.pause, .skip) { background: linear-gradient(90deg, transparent 15%, var(--ink) 15% 40%, transparent 40% 60%, var(--ink) 60% 85%, transparent 85%); }
   .not-updating .cell.live::after { animation: none; }
   @keyframes work { to { opacity: .15; } }
   .map .count { margin-top: 4px; font-size: 13px; color: var(--soft); }
@@ -344,13 +344,13 @@ function cells(job, r, n) {
     merge: r.conflict ? 'stop' : 'none',
   }
   const step = LIVE_ROW[job.stage]
-  if (current && step && !(job.stage === 'review' && reviews.includes('invalid'))) state[step] = ['paused', 'skipped'].includes(stateOf(job)) ? 'pause' : 'live'
+  if (current && step && !(job.stage === 'review' && reviews.includes('invalid'))) state[step] = { paused: 'pause', skipped: 'skip' }[stateOf(job)] || 'live'
   return state
 }
 
 const ROWS = { build: 'Build', gate: 'Gate', review: 'Review', remote: 'CI, bots', merge: 'Merge' }
-const WORDS = { pass: 'passed', stop: 'stopped here', live: 'running', pause: 'paused here', none: 'not reached' }
-const SPOKEN = ['stop', 'live', 'pause']
+const WORDS = { pass: 'passed', stop: 'stopped here', live: 'running', pause: 'paused here', skip: 'skipped here', none: 'not reached' }
+const SPOKEN = ['stop', 'live', 'pause', 'skip']
 
 function conflictDetail(job, n, key) {
   const conflict = job.rounds[n - 1]?.conflict
