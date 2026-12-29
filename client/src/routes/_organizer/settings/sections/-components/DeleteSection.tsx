@@ -5,8 +5,9 @@ import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { failedToLoad, loadedData } from '@/lib/source'
+import { loadedData } from '@/lib/source'
 import { countMembers } from '@/roster/sectionFilter'
 import { messageOfAnswer, noAnswer } from '@/lib/refusal'
 
@@ -19,6 +20,7 @@ type DeleteSectionProps = {
 }
 
 export function DeleteSection({ section, locked, unsaved, onDeleted, onQuestionChange }: DeleteSectionProps) {
+  const failedToLoad = useFailedToLoad()
   const id = useId()
   const translate = useTranslate()
   const failureArea = useRef<HTMLDivElement>(null)

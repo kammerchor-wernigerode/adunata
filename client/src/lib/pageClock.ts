@@ -12,6 +12,10 @@ export function countedPresses(): number {
   return presses
 }
 
+export function timeOfPress(): number {
+  return pressedAt
+}
+
 export function pageClockRuns(): boolean {
   return Date.now() < pressedAt + longestWait
 }

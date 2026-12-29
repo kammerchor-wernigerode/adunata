@@ -23,8 +23,9 @@ import { Button } from '@/components/ui/button'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate, type Translate } from '@/l10n/translate'
-import { failedToLoad, loadedData } from '@/lib/source'
+import { loadedData } from '@/lib/source'
 import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
@@ -105,6 +106,7 @@ function changeFilter(filter: StatusFilter) {
 }
 
 function MemberListPage() {
+  const failedToLoad = useFailedToLoad()
   const titleId = useId()
   const translate = useTranslate()
   const { search, filter, page: keptPage, sections: keptSections, sectionsOfPage } = useMemberList()

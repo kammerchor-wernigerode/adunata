@@ -23,9 +23,10 @@ import { GatheringSpan } from '@/components/GatheringSpan'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { failedToLoad, loadedData } from '@/lib/source'
-import { finished } from '@/lib/succeeded'
+import { loadedData } from '@/lib/source'
+import { finished, orFallback } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
 import { recordSent, useSentInvitations } from '@/participation/invite/sentInvitations'
@@ -37,8 +38,8 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { projectId } }) => {
     await loadProject(queryClient, projectId)
-    const gatherings = await queryClient.query(getListProjectGatheringsQueryOptions(Number(projectId)))
-    if (gatherings.status === 200 && !takesResponses(gatherings.data)) {
+    const gatherings = await orFallback(() => queryClient.query(getListProjectGatheringsQueryOptions(Number(projectId))), undefined)
+    if (gatherings?.status === 200 && !takesResponses(gatherings.data)) {
       throw redirect({ to: '/projects/$projectId', params: { projectId } })
     }
   },
@@ -57,6 +58,7 @@ function skipped(count: number) {
 
 /** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
+  const failedToLoad = useFailedToLoad()
   const titleId = useId()
   const translate = useTranslate()
   const queryClient = useQueryClient()

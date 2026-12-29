@@ -182,9 +182,9 @@ describe('selection of members for a project', () => {
     expect(deutsch('project-invite-subtitle', { name: 'Passion', count: 1 })).toBe('zu Passion mit einem kommenden Treffen')
   })
 
-  it('moves the focus to the main heading once "Try again" loads the choice', async () => {
+  it.each(['asked', 'gatherings'])('moves the focus to the main heading once "Try again" loads the choice after a failure of %s', async (list) => {
     handlers()
-    server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    server.use(http.get(`*/api/projects/7/${list}`, () => new HttpResponse(null, { status: 500 }), { once: true }))
     renderApp('/projects/7/invite')
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
     await screen.findByRole('checkbox', { name: /Ben Adler/ })

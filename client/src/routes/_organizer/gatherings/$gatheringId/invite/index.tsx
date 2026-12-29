@@ -21,8 +21,9 @@ import { destinationSteps, gatheringStep } from '@/app/steps'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { failedToLoad, loadedData } from '@/lib/source'
+import { loadedData } from '@/lib/source'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
@@ -49,6 +50,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
 
 /** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
+  const failedToLoad = useFailedToLoad()
   const titleId = useId()
   const translate = useTranslate()
   const { locale } = useLocale()

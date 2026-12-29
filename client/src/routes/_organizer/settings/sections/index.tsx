@@ -17,8 +17,9 @@ import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { failedToLoad, loadedData } from '@/lib/source'
+import { loadedData } from '@/lib/source'
 import { countMembers } from '@/roster/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
 import { shownLongEnough } from '@/hooks/actionStore'
@@ -36,6 +37,7 @@ export const Route = createFileRoute('/_organizer/settings/sections/')({
 })
 
 function SectionListPage() {
+  const failedToLoad = useFailedToLoad()
   const id = useId()
   const translate = useTranslate()
   const queryClient = useQueryClient()

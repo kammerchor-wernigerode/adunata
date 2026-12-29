@@ -60,6 +60,20 @@ describe('request for data that fails', () => {
     expect(await screen.findByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
   })
 
+  it('keeps its alert while "Try again" runs', async () => {
+    serve(http.get('*/api/gatherings', failure))
+    renderApp('/gatherings')
+    const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
+    const gatherings = heldRequest('*/api/gatherings')
+    server.use(gatherings.handler)
+    await userEvent.click(retry)
+    await gatherings.asked()
+    await act(resultRendered)
+    expect(retry.isConnected && retry.disabled).toBe(true)
+    gatherings.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+    await waitFor(() => expect(screen.queryByText(noAnswer)).toBeNull())
+  })
+
   it('fails the form of a member that has never had the sections it offers', async () => {
     silenceProvokedErrors('The API answered with status 500')
     serve(http.get('*/api/sections', failure))
@@ -92,6 +106,21 @@ describe('request of a link before the press', () => {
     await act(resultRendered)
     expect(screen.queryByText(noAnswer)).toBeNull()
     expect(screen.getAllByRole<HTMLInputElement>('textbox')[0]!.value).toBe(typed)
+  })
+
+  it('leaves the alert of the open page while it asks for the same data again', async () => {
+    serve(http.get('*/api/sections', failure))
+    const { router } = renderApp('/settings')
+    await screen.findByText(noAnswer)
+    const sections = heldRequest('*/api/sections')
+    server.use(sections.handler)
+    const preload = act(() => router.preloadRoute({ to: '/members' }))
+    await sections.asked()
+    await act(resultRendered)
+    expect(screen.getByText(noAnswer)).toBeTruthy()
+    sections.answer(failure())
+    await preload
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
   it('opens a form only with the values that the press loads', async () => {

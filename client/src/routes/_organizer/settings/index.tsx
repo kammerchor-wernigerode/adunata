@@ -4,8 +4,9 @@ import { getListSectionsQueryOptions, useListSections } from '@/api/generated/ap
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { failedToLoad, loadedData } from '@/lib/source'
+import { loadedData } from '@/lib/source'
 import { Lock } from './-components/Lock'
 import { PasswordValue } from './-components/PasswordValue'
 import { SettingPanel } from './-components/SettingPanel'
@@ -22,6 +23,7 @@ export const Route = createFileRoute('/_organizer/settings/')({
 })
 
 function SettingsPage() {
+  const failedToLoad = useFailedToLoad()
   const id = useId()
   const translate = useTranslate()
   const { failed, loaded, refetch } = useSettings()

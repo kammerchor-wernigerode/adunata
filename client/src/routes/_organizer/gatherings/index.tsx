@@ -6,8 +6,9 @@ import { PageTitle } from '@/components/PageTitle'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { failedToLoad, loadedData } from '@/lib/source'
+import { loadedData } from '@/lib/source'
 import { ByDate } from './-components/ByDate'
 import { ByProject } from './-components/ByProject'
 import { GatheringOrder } from './-components/GatheringOrder'
@@ -19,6 +20,7 @@ export const Route = createFileRoute('/_organizer/gatherings/')({
 })
 
 function GatheringListPage() {
+  const failedToLoad = useFailedToLoad()
   const titleId = useId()
   const translate = useTranslate()
   const deleted = useArrivalNotice('deleted')

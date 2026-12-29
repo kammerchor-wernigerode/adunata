@@ -5,12 +5,14 @@ import { useListAsked, useListLineUp, useListProjectGatherings, useListSections 
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { failedToLoad, loadedData } from '@/lib/source'
+import { loadedData } from '@/lib/source'
 import { takesResponses } from './takesResponses'
 
 /** The section "Asked" of the page of a project: the asked members behind a trigger with their count. Folded until the line-up has loaded empty, then open until the organizer folds it, and a choice by hand wins. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, the heading with an error and a retry when the asked members cannot load. When the asked members cannot load while the line-up or the sections have no data, because they still load or the section "Line-up" shows their error, renders nothing. */
 export function ProjectAsked({ projectId }: { projectId: number }) {
+  const failedToLoad = useFailedToLoad()
   const translate = useTranslate()
   const asked = useListAsked(projectId)
   const lineUp = useListLineUp(projectId)

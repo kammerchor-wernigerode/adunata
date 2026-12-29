@@ -1239,7 +1239,8 @@ describe('two failed parts of a project', () => {
     const { pressedLast, answerLineUp } = await gatheringsLoadBeforeLineUpAnswers()
     answerLineUp(HttpResponse.error())
     await waitFor(() => expect(isLocked(retryInLineUp())).toBe(false))
-    await waitFor(() => expect(document.activeElement).toBe(pressedLast))
+    expect(pressedLast.isConnected).toBe(true)
+    await waitFor(() => expect(document.activeElement).toBe(retryInLineUp()))
   })
 
   it('moves the focus to the heading of the part retried last when it loads after the other one', async () => {
@@ -1336,7 +1337,7 @@ describe('two failed parts of a project', () => {
     await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Try again' })))
   })
 
-  it('keeps the pressed "Try again" locked until every list of its part has answered', async () => {
+  it('offers the line-up no second retry while one request of the first still runs', async () => {
     signedIn()
     server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })), http.get('*/api/projects/7/line-up', () => HttpResponse.error()))
     const { queryClient } = renderApp('/projects/7')
@@ -1348,7 +1349,20 @@ describe('two failed parts of a project', () => {
     await userEvent.click(retryInGatherings())
     await userEvent.click(pressedFirst)
     await waitFor(() => expect(Object.keys(answers)).toHaveLength(3))
+    const answerFirst = answers['line-up']!
+    delete answers['line-up']
+    answerFirst(HttpResponse.error())
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/projects/7/line-up'] })).toBe(0))
+    await act(resultRendered)
+    expect(pressedFirst.isConnected).toBe(true)
     expect(isLocked(pressedFirst)).toBe(true)
+    answers['sections']!(HttpResponse.json([]))
+    await waitFor(() => expect(isLocked(pressedFirst)).toBe(false))
+    server.use(getListSectionsMockHandler([]))
+    await userEvent.click(pressedFirst)
+    await waitFor(() => expect(answers['line-up']).toBeDefined())
+    answers['gatherings']!(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(isLocked(retryInGatherings())).toBe(false))
     answers['line-up']!(HttpResponse.json([]))
     await waitFor(() => expect(queryClient.isFetching({ queryKey: ['/api/projects/7/line-up'] })).toBe(0))
     expect(isLocked(pressedFirst)).toBe(true)
