@@ -18,6 +18,7 @@ import { dataOf } from '@/lib/dataOf'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
+import { memberListSearch } from '@/roster/memberListStore'
 import { DeleteMember } from './DeleteMember'
 import { ExportMember } from './ExportMember'
 import { memberSchema, type MemberValues } from './memberSchema'
@@ -62,7 +63,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   async function done(state?: { deleted: string }) {
     await queryClient.invalidateQueries({ predicate: changesWithMember })
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
-    await navigate({ to: '/members', state, replace: state !== undefined })
+    await navigate({ to: '/members', search: memberListSearch(), state, replace: state !== undefined })
   }
 
   function report(serverErrors: ServerFieldError[]) {
@@ -257,7 +258,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                 <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
                   {translate('member-save')}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => navigate({ to: '/members' })}>
+                <Button type="button" variant="outline" onClick={() => navigate({ to: '/members', search: memberListSearch() })}>
                   {translate('member-cancel')}
                 </Button>
               </div>

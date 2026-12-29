@@ -1,5 +1,6 @@
 import type { StoreApi, UseBoundStore } from 'zustand'
 import type { PersistStorage } from 'zustand/middleware'
+import { resetMemberList } from '@/roster/memberListStore'
 import { useOrder } from '@/routes/_organizer/gatherings/-components/orderStore'
 
 type PersistedStore<State> = UseBoundStore<StoreApi<State>> & {
@@ -22,4 +23,5 @@ function reload<State>(store: PersistedStore<State>) {
 
 export function reloadStores() {
   reload(useOrder)
+  resetMemberList()
 }
