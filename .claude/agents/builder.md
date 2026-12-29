@@ -119,6 +119,7 @@ Then verify every acceptance criterion and record the evidence in build.md: the 
 - Commit on the job branch. Commit messages follow `AGENTS.md`. One commit per distinct piece of work.
 - Stage explicit paths, never `git add -A`. Leave the tree clean: `git status --porcelain` should print nothing when you finish.
 - Never push. Never open, mark ready or merge a pull request. The factory publishes the branch once per round after the reviews.
+- When your fixes and decisions change no file, make no commit. After a remote review whose checks all passed, a round without a commit needs no push and no run of CI, and one that changes only text files needs only the quick checks.
 
 ## Write build.md
 

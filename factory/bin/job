@@ -201,7 +201,7 @@ def round_verdicts(job, n):
     reviews = {p.stem.removeprefix("review-"): verdict_in(p) for p in sorted(rd.glob("review-*.md"))}
     remote = reviews.pop("remote", None)
     return {"gate": verdict_in(rd / "checks.md"), "reviews": job["reviews"] if n == job["round"] else reviews,
-            "remote": remote, "conflict": conflicting_files(rd)}
+            "remote": remote, "conflict": conflicting_files(rd), "unchanged": n in job.get("unchanged_rounds", [])}
 
 
 def conflicting_files(rd):
@@ -1632,6 +1632,15 @@ def return_conflict(job, conflict, push_unpushed):
     print(f"{job['id']}: conflict with {BASE}, {round_label(job)}")
 
 
+def only_texts_since_passed_checks(job):
+    remote = newest_remote(job)
+    commit = header(remote).get("COMMIT") if remote else None
+    if not commit or git(job, "merge-base", "--is-ancestor", commit, "HEAD", check=False).returncode != 0:
+        return False
+    changed = git(job, "diff", "--name-only", "--no-renames", "-z", commit, "HEAD").stdout.split("\0")
+    return all(is_text_file(p) for p in changed if p) and not unpassed_checks(pr_checks(job), CONFIG["ci"]["wait_for"])
+
+
 def publish_branch(job):
     """Sync with the base branch, push once and ready the PR. False when the job left publish without a push."""
     job_id, rnd = job["id"], job["round"]
@@ -1664,22 +1673,27 @@ def publish_branch(job):
             if conflict:
                 return_conflict(job, conflict, push_unpushed=True)
                 return False
-            merged = git(job, "merge", "--no-edit", f"origin/{BASE}", check=False)
-            if merged.returncode != 0:
-                git(job, "merge", "--abort", check=False)
-                give_up(job_id, "publish", f"Merging {BASE} into the branch failed:\n\n```\n"
-                       f"{(merged.stdout + merged.stderr).strip()}\n```", rnd=rnd)
-                return False
+            only_texts = only_texts_since_passed_checks(job)
+            if not only_texts:
+                merged = git(job, "merge", "--no-edit", f"origin/{BASE}", check=False)
+                if merged.returncode != 0:
+                    git(job, "merge", "--abort", check=False)
+                    give_up(job_id, "publish", f"Merging {BASE} into the branch failed:\n\n```\n"
+                           f"{(merged.stdout + merged.stderr).strip()}\n```", rnd=rnd)
+                    return False
+                job["synced_head"] = local_head(job)
             head = local_head(job)
-            job["synced_head"] = head
             if not job.get("ci_since"):
                 job["ci_since"] = now()
-            save(job)
-            try:
-                push_head(job, head)
-            except Refused as e:
-                give_up(job_id, "publish", f"The push failed:\n\n```\n{e}\n```", push_unpushed=False, rnd=rnd)
-                return False
+            if only_texts and head == header(newest_remote(job))["COMMIT"]:
+                job["unchanged_rounds"] = [*job.get("unchanged_rounds", []), rnd]
+            else:
+                save(job)
+                try:
+                    push_head(job, head)
+                except Refused as e:
+                    give_up(job_id, "publish", f"The push failed:\n\n```\n{e}\n```", push_unpushed=False, rnd=rnd)
+                    return False
             job["published_head"] = head
             save(job)
     if job["pr"]:
@@ -2806,11 +2820,11 @@ def check_overview():
                       "Thread `PRRT_a`, comment `1`, https://example.org\n\n> issue: It leaks.\n")
             saved(11, "remote", 1, {"code": "PASS"}, checks="GATE: PASS\n", review_code="VERDICT: PASS\n", review_remote=remote)
             saved(11, "build", 2)
-            assert shown(11)["rounds"] == [{"gate": "PASS", "reviews": {"code": "PASS"}, "remote": "CHANGES", "conflict": None},
-                                           {"gate": None, "reviews": {}, "remote": None, "conflict": None}]
+            assert shown(11)["rounds"] == [{"gate": "PASS", "reviews": {"code": "PASS"}, "remote": "CHANGES", "conflict": None, "unchanged": False},
+                                           {"gate": None, "reviews": {}, "remote": None, "conflict": None, "unchanged": False}]
             assert shown(11)["checks"] == {"round": 1, "failed": 2, "uncounted": 0, "threads": 1, "remarks": 0, "coderabbit": "skipping", "running": 0}
-            save({**load("011-demo"), "late_checks": {"round": 1, "running": 4, "failed": 0}})
-            assert (shown(11)["checks"]["running"], shown(11)["checks"]["failed"]) == (4, 0)
+            save({**load("011-demo"), "late_checks": {"round": 1, "running": 4, "failed": 0}, "unchanged_rounds": [2]})
+            assert (shown(11)["checks"]["running"], shown(11)["checks"]["failed"]) == (4, 0) and shown(11)["rounds"][1]["unchanged"]
 
             saved(12, "needs-info", intake="DECISION: NEEDS-INFO\n\n## Questions\n1. Which text?\n")
             assert shown(12)["waits"]["text"] == "1. Which text?" and shown(12)["waits"]["file"] == "intake.md"
@@ -3264,6 +3278,7 @@ def check_merge_by_paths():
             check_merge_approved_by_person(job_changing, git_in, merged, base)
             check_merge_on_github(job_changing)
             check_conflicts(job_changing, git_in, merged, base)
+            check_push_after_remote_changes(job_changing, commit, git_in, base)
 
             job = job_changing("server/src/main.rs")
             cmd_feedback(job, "Rename it.")
@@ -3651,6 +3666,48 @@ def check_conflicts(job_changing, git_in, merged, base):
         git_in("push", "-q", "-f", "origin", f"{base}:refs/heads/{BASE}")
     finally:
         gh_json = previous
+
+
+def check_push_after_remote_changes(job_changing, commit, git_in, base):
+    previous = {n: globals()[n] for n in ("pr_checks", "wait_until_quiet", "ready_pr", "post_builder_replies", "resolve_remote_threads")}
+    pushed_file = "server/src/pushed.rs"
+
+    def published(*names, verdict="pass"):
+        job = {**job_changing(pushed_file, stage="publish"), "round": 2}
+        remote_head = git_in("rev-parse", "HEAD")
+        git_in("push", "-q", "-f", "origin", "HEAD:refs/heads/factory/001-demo")
+        (round_dir(job, 1) / "review-remote.md").write_text(f"VERDICT: CHANGES\nCOMMIT: {remote_head}\n")
+        round_dir(job).mkdir()
+        git_in("checkout", "-q", "--detach", base)
+        commit("server/src/on_base.rs")
+        git_in("push", "-q", "-f", "origin", f"HEAD:refs/heads/{BASE}")
+        git_in("checkout", "-q", "factory/001-demo")
+        for name in names:
+            commit(name)
+        (round_dir(job) / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {git_in('rev-parse', 'HEAD')}\n")
+        globals().update(pr_checks=lambda job: [{"name": "Verdict", "bucket": verdict}, {"name": "Review", "bucket": "skipping"}])
+        save(job)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            cmd_publish(job)
+        saved = load(job["id"])
+        assert saved["stage"] == "remote" and saved["ci_since"] and printed.getvalue() == "001-demo: pushed, round 2\n"
+        head = git_in("rev-parse", "HEAD")
+        assert saved["published_head"] == head == git_in("ls-remote", "origin", "refs/heads/factory/001-demo").split()[0]
+        has_base = bool(git_in("ls-tree", "-r", "--name-only", "HEAD", "server/src/on_base.rs"))
+        return has_base, head != remote_head, saved.get("unchanged_rounds", [])
+
+    try:
+        globals().update(wait_until_quiet=lambda job: "quiet", ready_pr=lambda job: None,
+                         post_builder_replies=lambda *args: None, resolve_remote_threads=lambda *args: None)
+        assert published("docs/guide.md") == (False, True, [])
+        assert published() == (False, False, [2])
+        assert published("docs/guide.md", "server/src/fix.rs") == (True, True, [])
+        assert published("docs/guide.md", verdict="fail") == (True, True, [])
+        assert published(verdict="fail") == (True, True, [])
+        git_in("push", "-q", "-f", "origin", f"{base}:refs/heads/{BASE}")
+    finally:
+        globals().update(previous)
 
 
 def check_early_end_of_wait():
