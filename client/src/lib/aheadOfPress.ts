@@ -10,13 +10,21 @@ export function aheadOfPress(shared: QueryClient): QueryClient {
 
   async function keepingShownData<T>(queryKey: QueryKey, load: () => Promise<T>): Promise<T> {
     const asked = queryCache.find({ queryKey })
-    const shown = asked?.state
     const presses = countedPresses()
+    let shown = asked?.state
+    const wasIdle = shown?.fetchStatus === 'idle'
+    let fetches = 0
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (event.type !== 'updated' || event.query !== asked) return
+      if (event.action.type === 'fetch') fetches += 1
+      if (event.action.type === 'success' && event.action.manual) shown = asked.state
+    })
     try {
       return await load()
     } finally {
-      const startedHere = shown?.fetchStatus === 'idle' && presses === countedPresses()
-      if (asked && startedHere && shown.data !== undefined && failedToLoad(asked.state)) asked.setState({ ...shown, isInvalidated: true })
+      unsubscribe()
+      const loadedOnlyHere = wasIdle && fetches === 1 && presses === countedPresses()
+      if (asked && loadedOnlyHere && shown?.data !== undefined && failedToLoad(asked.state)) asked.setState({ ...shown, fetchStatus: 'idle', isInvalidated: true })
     }
   }
 

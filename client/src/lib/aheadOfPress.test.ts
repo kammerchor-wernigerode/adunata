@@ -30,6 +30,25 @@ describe('request ahead of a press', () => {
     expect(queryClient.getQueryData(queryKey)).toBe(loaded)
   })
 
+  it('keeps a value that was saved while it ran', async () => {
+    const saved = { status: 200, data: 'saved' }
+    queryClient.setQueryData(queryKey, loaded)
+    const savesThenFails = () => {
+      queryClient.setQueryData(queryKey, saved)
+      return fails()
+    }
+    await aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: savesThenFails })
+    expect(queryClient.getQueryState(queryKey)).toMatchObject({ status: 'success', fetchStatus: 'idle', data: saved, error: null })
+  })
+
+  it('leaves the failure of a reload by the open page that replaced it', async () => {
+    queryClient.setQueryData(queryKey, loaded)
+    const ahead = aheadOfPress(queryClient).prefetchQuery({ queryKey, queryFn: () => new Promise(() => undefined) })
+    await queryClient.getQueryCache().find({ queryKey })!.fetch({ queryKey, queryFn: fails }, { cancelRefetch: true }).catch(() => undefined)
+    await ahead
+    expect(queryClient.getQueryState(queryKey)?.status).toBe('error')
+  })
+
   it('leaves a failure that stood before', async () => {
     queryClient.setQueryData(queryKey, loaded)
     await queryClient.prefetchQuery({ queryKey, queryFn: fails })
