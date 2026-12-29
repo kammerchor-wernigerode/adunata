@@ -1556,7 +1556,7 @@ def ready_pr(job):
         find_open_pr(job)
     if not job["pr"]:
         title, body = pr_text(job)
-        if job["intake"]["risk"] == "low":
+        if job["intake"]["risk"] != "high":
             body += f"\n\n{CODERABBIT_OPT_OUT}"
         gh("pr", "create", "--base", BASE, "--head", job["branch"], "--title", title, "--body", body)
         find_open_pr(job)
@@ -2223,7 +2223,7 @@ def self_check():
     check_text_rounds()
     check_review_of_text_round()
     check_review_levels()
-    check_low_risk_skips_coderabbit()
+    check_only_high_risk_gets_coderabbit()
     levels = ["xhigh", "high", "medium"]
     assert [review_level(levels, n) for n in (0, 1, 2, 5)] == ["xhigh", "high", "medium", "medium"]
     assert [review_level(["high"], n) for n in (0, 1, 5)] == ["high"] * 3
@@ -2559,7 +2559,7 @@ def check_review_levels():
         globals().update(ask_claude=previous_ask)
 
 
-def check_low_risk_skips_coderabbit():
+def check_only_high_risk_gets_coderabbit():
     global JOBS
     previous_jobs, previous_gh, previous_gh_json, bodies = JOBS, gh, gh_json, {}
 
@@ -2578,8 +2578,8 @@ def check_low_risk_skips_coderabbit():
             JOBS = Path(tmp)
             job_dir("001-demo").mkdir()
             (job_dir("001-demo") / "build.md").write_text("# Build: Add a page\n\n## Summary\nA page.\n")
-            assert opened_body("low") == f"Closes #1\n\nA page.\n\n{CODERABBIT_OPT_OUT}"
-            assert opened_body("medium") == opened_body("high") == "Closes #1\n\nA page."
+            assert opened_body("low") == opened_body("medium") == f"Closes #1\n\nA page.\n\n{CODERABBIT_OPT_OUT}"
+            assert opened_body("high") == "Closes #1\n\nA page."
     finally:
         JOBS = previous_jobs
         globals().update(gh=previous_gh, gh_json=previous_gh_json)
