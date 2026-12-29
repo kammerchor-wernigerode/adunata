@@ -32,6 +32,8 @@ mod sections;
 mod serving;
 mod settings;
 #[cfg(test)]
+mod sign_in_mails;
+#[cfg(test)]
 mod test_logs;
 mod time_zones;
 mod unreadable_requests;

@@ -13,7 +13,7 @@ use use_case::{Failure, Transactions};
 
 use crate::{
     Applicant, Clock, Members, NotAdmitted, Person, RoleRepository, Secret, Secrets,
-    SessionRepository, SignInLinkRepository, SignInMail,
+    SessionRepository, SignInLinkRepository, SignInMail, WaitingSignInMail,
 };
 
 pub const MOMENT: Duration = Duration::from_millis(1);
@@ -364,6 +364,15 @@ impl SignInLinkRepository<Connection> for Ports {
             .collect())
     }
 
+    async fn lock_ended_links_of(
+        &self,
+        connection: &mut Connection,
+        member: MemberId,
+        _: SystemTime,
+    ) -> Result<(), Failure> {
+        connection.write(format!("lock ended links of {}", member.0))
+    }
+
     async fn count_unused_links_of(
         &self,
         _: &mut Connection,
@@ -489,6 +498,12 @@ impl SignInMail<Connection> for Ports {
         let mut stored = self.stored.lock().unwrap();
         stored.link_ends_in_mails.push(link_ends_at);
         Ok(())
+    }
+}
+
+impl WaitingSignInMail<Connection> for Ports {
+    async fn withdraw(&self, connection: &mut Connection, member: MemberId) -> Result<(), Failure> {
+        connection.write(format!("withdraw sign-in mail of {}", member.0))
     }
 }
 

@@ -1,9 +1,9 @@
 use std::time::SystemTime;
 
-use access_application::{Person, SignInMail};
+use access_application::{MemberId, Person, SignInMail, WaitingSignInMail};
 use delivery_application::{
-    Frame, MessageRepository, NewMessage, Recipient, button, escape_html, heading, legal_footer,
-    muted, queue_message_in,
+    Frame, MessageRepository, NewMessage, Recipient, Reference, button, escape_html, heading,
+    legal_footer, muted, queue_message_in, withdraw_messages_in,
 };
 use sqlx::PgConnection;
 use use_case::Failure;
@@ -18,6 +18,24 @@ pub struct SignInMails<S, T> {
     pub imprint: Option<String>,
     pub ensemble_name: Option<String>,
     pub local_mode: bool,
+}
+
+fn reference_of(member: MemberId) -> Reference {
+    Reference(format!("sign-in/{}", member.0))
+}
+
+pub struct WaitingSignInMails<S> {
+    pub messages: S,
+}
+
+impl<S: MessageRepository<PgConnection>> WaitingSignInMail<PgConnection> for WaitingSignInMails<S> {
+    async fn withdraw(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<(), Failure> {
+        withdraw_messages_in(&self.messages, connection, &[reference_of(member)]).await
+    }
 }
 
 impl<S, T> SignInMail<PgConnection> for SignInMails<S, T>
@@ -74,7 +92,7 @@ impl<S, T: Texts> SignInMails<S, T> {
                 address: person.mail.clone(),
                 name: format!("{} {}", person.first_name, person.last_name),
             },
-            reference: None,
+            reference: Some(reference_of(person.id)),
             text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n{footer_text}"),
             html: format!(
                 "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}{footer_html}",

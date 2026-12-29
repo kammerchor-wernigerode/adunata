@@ -107,7 +107,7 @@ A list that shows data of Planning together with data of Participation, such as 
 |-|-|-|
 |Participation|Planning|A gathering about to be cancelled, a cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a project about to be deleted|
 |Participation|Roster|A member about to be deleted, a member who became active again, a member with a new address|
-|Access|Roster|A member about to be deactivated, a member about to be deleted, a member with a new address|
+|Access|Roster|A member about to be deactivated, a member about to be deleted, a member with a new address, a member who became inactive|
 |Delivery|Roster|A member about to be deleted, a member whose name or address changed|
 
 #### Place in the source code
@@ -271,5 +271,5 @@ The other contexts have no level 3 for these reasons.
 
 - Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
 - Planning has two small aggregates, gathering and project, whose rules each touch one root. The membership of a gathering in projects belongs to the gathering.
-- Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links.
+- Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links. The loss also withdraws the sign-in mail that still waits.
 - Delivery has one aggregate, the message of the outbox. Its rules say when the next attempt follows a failed one, which attempt is the last, when a message expires and what may still change while a message waits.

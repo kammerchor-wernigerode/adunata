@@ -154,20 +154,20 @@ where
         return Ok(Err(MemberRefusal::NotFound));
     };
     let revised = member.revise(details, new_links.unwrap_or(false));
-    let returned = if active {
-        member.reactivate()
-    } else {
-        if let Some(event) = member.deactivate()
-            && let Err(refused) = events.announce(connection, event).await?
-        {
+    let mut returned = None;
+    let mut left = None;
+    if active {
+        returned = member.reactivate();
+    } else if let Some(event) = member.deactivate() {
+        if let Err(refused) = events.announce(connection, event).await? {
             return Ok(Err(MemberRefusal::Refused(refused)));
         }
-        None
-    };
+        left = Some(MemberEvent::BecameInactive(id));
+    }
     if let Err(conflict) = members.store(connection, &member).await? {
         return Ok(Err(conflict.into()));
     }
-    for event in returned.into_iter().chain(revised) {
+    for event in returned.into_iter().chain(revised).chain(left) {
         if new_links.is_none() && matches!(event, MemberEvent::AddressChanged { .. }) {
             let count = events.count_of(connection, id).await?;
             if count > 0 {
@@ -519,8 +519,19 @@ mod tests {
                 "count links of 4",
                 "announce AddressChanged { member: MemberId(4), new_links: false }",
                 "announce new contact Clara@example.org of 4",
+                "announce BecameInactive(MemberId(4))",
                 "commit"
             ])
+        );
+    }
+
+    #[test]
+    fn an_inactive_member_who_stays_inactive_raises_nothing() {
+        let ports = Ports::default().with_member(4, false);
+        change(&ports, 4, details("Anna"), false).unwrap().unwrap();
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&["load 4 for change", "store 4 Anna inactive", "commit"])
         );
     }
 

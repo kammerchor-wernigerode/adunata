@@ -113,6 +113,7 @@ mod integration {
     use tower::ServiceExt;
 
     use super::*;
+    use crate::access::testing::make_organizer;
     use crate::api;
     use crate::database::testing::until_requests_wait;
     use crate::project_links::testing::{Answer, Instance, instance, no};
@@ -173,7 +174,7 @@ mod integration {
         let concert = json!({ "id": 301, "title": "Concert", "firstDay": "2020-05-01", "lastDay": "2020-05-02" });
         let mut sign_in_mail = finished_mail(
             "sent",
-            &Value::Null,
+            &json!("sign-in/1200"),
             1,
             [
                 "2027-01-01T08:00:00Z",
@@ -276,6 +277,26 @@ mod integration {
             file["organizer"],
             json!({ "role": false, "signInLinks": [], "sessions": [] })
         );
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_mail_names_its_member_unless_an_earlier_release_queued_it() {
+        let instance = instance().await;
+        let ada = make_organizer(&instance.pool, "ada@example.org", "Ada", "Tester", "de").await;
+        let path = "/api/sign-in-requests";
+        let mail = json!({ "mail": "ada@example.org" });
+        let requested = instance.as_organizer("POST", path, &mail).await;
+        assert_eq!(requested.status, StatusCode::ACCEPTED, "{}", requested.text);
+        let file = export(&instance, ada).await;
+        assert_eq!(file["mails"][0]["about"], format!("sign-in/{ada}"));
+
+        sqlx::query("UPDATE delivery.messages SET reference = NULL")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let file = export(&instance, ada).await;
+        assert_eq!(file["mails"][0].get("about"), Some(&Value::Null));
+        assert!(file["mails"][0]["linkExpiresAt"].is_string());
     }
 
     #[tokio::test]

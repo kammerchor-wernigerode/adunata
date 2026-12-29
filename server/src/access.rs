@@ -1,7 +1,9 @@
 use std::net::IpAddr;
 use std::time::SystemTime;
 
-use access_adapters::{RosterMembers, SignInLimiter, SignInMails, Tables, Texts, Wiring};
+use access_adapters::{
+    RosterMembers, SignInLimiter, SignInMails, Tables, Texts, WaitingSignInMails, Wiring,
+};
 use access_application::{
     Applicant, Clock, FirstOrganizer, LimitPerAddress, NotAdmitted, Person, Secret, Secrets,
 };
@@ -75,6 +77,14 @@ impl Texts for Catalogs {
 
 type Mails = SignInMails<delivery_adapters::Tables, Catalogs>;
 
+type WaitingMails = WaitingSignInMails<delivery_adapters::Tables>;
+
+pub fn waiting_mails() -> WaitingMails {
+    WaitingSignInMails {
+        messages: delivery_adapters::Tables,
+    }
+}
+
 fn sign_in_link(public_url: &PublicUrl, secret: &str) -> String {
     public_url.link(&format!("/sign-in#{secret}"))
 }
@@ -83,6 +93,7 @@ impl Wiring for AppState {
     type Transactions = Database;
     type Members = Members;
     type Mails = Mails;
+    type WaitingMails = WaitingMails;
     type Secrets = SystemSecrets;
     type Clock = SystemClock;
 
@@ -105,6 +116,10 @@ impl Wiring for AppState {
             ensemble_name: changeable.ensemble_name,
             local_mode: self.local_mode,
         }
+    }
+
+    fn waiting_mails(&self) -> WaitingMails {
+        waiting_mails()
     }
 
     fn secrets(&self) -> SystemSecrets {
@@ -831,6 +846,47 @@ mod tests {
         .await
         .unwrap();
                 assert_eq!((sessions, links), (1, 1));
+            }
+
+            #[tokio::test]
+            async fn hourly_run_leaves_rows_that_another_action_holds_to_the_next_run() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let (root, _) = testing::signed_in_organizer(&pool).await;
+                testing::session_cookie(&pool, root).await;
+                for _ in 0..2 {
+                    request_link(&pool, "root@example.org").await;
+                }
+                for table in ["sessions", "sign_in_links"] {
+                    let end = format!(
+                        "UPDATE access.{table} SET expires_at = now() - interval '1 second'"
+                    );
+                    sqlx::query(sqlx::AssertSqlSafe(end))
+                        .execute(&pool)
+                        .await
+                        .unwrap();
+                }
+                let left = "SELECT (SELECT count(*) FROM access.sessions), (SELECT count(*) FROM access.sign_in_links)";
+                let mut holder = pool.begin().await.unwrap();
+                for table in ["sessions", "sign_in_links"] {
+                    let hold = format!(
+                        "SELECT 1 FROM access.{table} WHERE id = (SELECT min(id) FROM access.{table}) FOR UPDATE"
+                    );
+                    sqlx::query(sqlx::AssertSqlSafe(hold))
+                        .execute(&mut *holder)
+                        .await
+                        .unwrap();
+                }
+                tokio::time::timeout(std::time::Duration::from_secs(5), delete_expired(&pool))
+                    .await
+                    .expect("the hourly run must not wait for rows that another action holds")
+                    .unwrap();
+                let rows: (i64, i64) = sqlx::query_as(left).fetch_one(&pool).await.unwrap();
+                assert_eq!(rows, (1, 1));
+                holder.rollback().await.unwrap();
+                delete_expired(&pool).await.unwrap();
+                let rows: (i64, i64) = sqlx::query_as(left).fetch_one(&pool).await.unwrap();
+                assert_eq!(rows, (0, 0));
             }
 
             #[tokio::test]

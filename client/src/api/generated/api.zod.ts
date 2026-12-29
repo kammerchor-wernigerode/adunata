@@ -894,7 +894,7 @@ export const ExportMemberResponse = zod.object({
 }).describe('The stored record of a member.'),
   "mails": zod.array(zod.object({
   "state": zod.enum(['waiting', 'sent', 'failed']),
-  "about": zod.string().nullish().describe('What the mail is about, `invitation/<id>` or `project/<id>`, or null for a mail that belongs to neither, such as a sign-in mail and some cancellation mails.'),
+  "about": zod.string().nullish().describe('What the mail is about, `invitation/<id>` or `project/<id>`, `sign-in/<id>` with the id of the member for a sign-in mail, or null for a mail that belongs to none of them, such as some cancellation mails and sign-in mails that an earlier release queued.'),
   "queuedAt": zod.iso.datetime({"offset":true}),
   "attempts": zod.int(),
   "plannedAttemptAt": zod.iso.datetime({"offset":true}),

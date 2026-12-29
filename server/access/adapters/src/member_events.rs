@@ -1,6 +1,7 @@
 use access_application::{
     LastOrganizer, Members, RoleRepository, SessionRepository, SignInLinkRepository,
-    forget_member_in, stop_sign_in_links_to_old_address_in, take_role_in,
+    WaitingSignInMail, forget_member_in, stop_sign_in_links_to_old_address_in, take_role_in,
+    withdraw_sign_in_mail_in,
 };
 use roster_application::{MemberEvent, MemberEvents, Refused};
 use sqlx::PgConnection;
@@ -42,8 +43,39 @@ where
                 stop_sign_in_links_to_old_address_in(&self.store, connection, member).await?;
                 Ok(())
             }
-            MemberEvent::BecameActive(_) | MemberEvent::ContactChanged { .. } => Ok(()),
+            MemberEvent::BecameActive(_)
+            | MemberEvent::BecameInactive(_)
+            | MemberEvent::ContactChanged { .. } => Ok(()),
         };
         Ok(outcome.map_err(|LastOrganizer| LAST_ORGANIZER))
+    }
+}
+
+pub struct SignInMailWithdrawal<D> {
+    mails: D,
+}
+
+impl<D> SignInMailWithdrawal<D> {
+    pub fn new(mails: D) -> Self {
+        Self { mails }
+    }
+}
+
+impl<D: WaitingSignInMail<PgConnection>> MemberEvents<PgConnection> for SignInMailWithdrawal<D> {
+    async fn announce(
+        &self,
+        connection: &mut PgConnection,
+        event: MemberEvent,
+    ) -> Result<Result<(), Refused>, Failure> {
+        match event {
+            MemberEvent::AddressChanged { member, .. } | MemberEvent::BecameInactive(member) => {
+                withdraw_sign_in_mail_in(&self.mails, connection, member).await?;
+            }
+            MemberEvent::AboutToBeDeactivated(_)
+            | MemberEvent::AboutToBeDeleted(_)
+            | MemberEvent::BecameActive(_)
+            | MemberEvent::ContactChanged { .. } => {}
+        }
+        Ok(Ok(()))
     }
 }

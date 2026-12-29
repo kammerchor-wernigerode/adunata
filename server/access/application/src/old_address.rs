@@ -9,9 +9,9 @@ pub async fn sign_in_links_to_old_address_in<C: Send, S: SignInLinkRepository<C>
     connection: &mut C,
     member: MemberId,
 ) -> Result<usize, Failure> {
-    store
-        .count_unused_links_of(connection, member, clock.now())
-        .await
+    let now = clock.now();
+    store.lock_ended_links_of(connection, member, now).await?;
+    store.count_unused_links_of(connection, member, now).await
 }
 
 pub async fn stop_sign_in_links_to_old_address_in<C: Send, S: SignInLinkRepository<C>>(

@@ -109,6 +109,7 @@ pub enum MemberEvent {
     AboutToBeDeactivated(MemberId),
     AboutToBeDeleted(MemberId),
     BecameActive(MemberId),
+    BecameInactive(MemberId),
     AddressChanged {
         member: MemberId,
         new_links: bool,

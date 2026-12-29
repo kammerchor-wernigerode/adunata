@@ -2,7 +2,8 @@ use access_domain::{InactiveMember, LastOrganizer, MemberId, OrganizerRole};
 use use_case::{Failure, Transactions, finish};
 
 use crate::{
-    Members, Organizer, RoleRepository, SessionRepository, SignInLinkRepository, take_role_in,
+    Members, Organizer, RoleRepository, SessionRepository, SignInLinkRepository, WaitingSignInMail,
+    take_role_in, withdraw_sign_in_mail_in,
 };
 
 pub async fn organizers<T, S>(
@@ -59,10 +60,11 @@ where
     Ok(Ok(()))
 }
 
-pub async fn revoke_role<T, S, M>(
+pub async fn revoke_role<T, S, M, D>(
     transactions: &T,
     store: &S,
     members: &M,
+    mails: &D,
     _: &Organizer,
     member: MemberId,
 ) -> Result<Result<(), LastOrganizer>, Failure>
@@ -72,9 +74,13 @@ where
         + SignInLinkRepository<T::Connection>
         + SessionRepository<T::Connection>,
     M: Members<T::Connection>,
+    D: WaitingSignInMail<T::Connection>,
 {
     let mut transaction = transactions.begin().await?;
     let outcome = take_role_in(store, members, &mut *transaction, member).await?;
+    if outcome.is_ok() {
+        withdraw_sign_in_mail_in(mails, &mut *transaction, member).await?;
+    }
     finish(transactions, transaction, outcome).await
 }
 
@@ -107,6 +113,7 @@ mod tests {
 
     fn revoke(ports: &Ports, member: i64) -> Result<Result<(), LastOrganizer>, Failure> {
         run(revoke_role(
+            ports,
             ports,
             ports,
             ports,
@@ -152,7 +159,23 @@ mod tests {
         let ports = Ports::with_organizer(1);
         assert_eq!(revoke(&ports, 1).unwrap(), Err(LastOrganizer));
         assert_eq!(ports.holders(), [1]);
+        assert!(!ports.journal().holds("withdraw sign-in mail of 1"));
         assert!(!ports.journal().holds("commit"));
+    }
+
+    #[test]
+    fn a_revocation_locks_mail_after_every_other_row() {
+        let ports = Ports::with_organizer(1).with_member(4, true).with_role(4);
+        assert_eq!(revoke(&ports, 4).unwrap(), Ok(()));
+        let steps = [
+            "lock holders",
+            "delete role of 4",
+            "delete unused links of 4",
+            "delete sessions of 4",
+            "withdraw sign-in mail of 4",
+            "commit",
+        ];
+        assert_eq!(ports.journal(), Journal::of(&steps));
     }
 
     #[test]
@@ -162,6 +185,7 @@ mod tests {
             "delete role of 4",
             "delete unused links of 4",
             "delete sessions of 4",
+            "withdraw sign-in mail of 4",
         ];
         for step in steps {
             let ports = Ports::with_organizer(1)

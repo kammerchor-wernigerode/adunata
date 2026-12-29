@@ -94,6 +94,21 @@ impl SignInLinkRepository<PgConnection> for Tables {
         Ok(created.into_iter().map(SystemTime::from).collect())
     }
 
+    async fn lock_ended_links_of(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+        now: SystemTime,
+    ) -> Result<(), Failure> {
+        sqlx::query("SELECT 1 FROM access.sign_in_links WHERE member_id = $1 AND used_at IS NULL AND expires_at <= $2 FOR UPDATE")
+            .bind(member.0)
+            .bind(OffsetDateTime::from(now))
+            .execute(connection)
+            .await
+            .map(|_| ())
+            .map_err(Failure::new)
+    }
+
     async fn count_unused_links_of(
         &self,
         connection: &mut PgConnection,
@@ -140,7 +155,7 @@ impl SignInLinkRepository<PgConnection> for Tables {
         now: SystemTime,
     ) -> Result<(), Failure> {
         sqlx::query(
-            "DELETE FROM access.sign_in_links WHERE used_at IS NOT NULL OR expires_at <= $1",
+            "DELETE FROM access.sign_in_links WHERE id IN (SELECT id FROM access.sign_in_links WHERE used_at IS NOT NULL OR expires_at <= $1 FOR UPDATE SKIP LOCKED)",
         )
         .bind(OffsetDateTime::from(now))
         .execute(connection)

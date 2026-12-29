@@ -144,6 +144,13 @@ pub trait SignInLinkRepository<C>: Sync {
         instant: SystemTime,
     ) -> impl Future<Output = Result<Vec<SystemTime>, Failure>> + Send;
 
+    fn lock_ended_links_of(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+        now: SystemTime,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
     fn count_unused_links_of(
         &self,
         connection: &mut C,
@@ -209,6 +216,14 @@ pub trait SignInMail<C>: Sync {
         person: &Person,
         secret: &str,
         link_ends_at: SystemTime,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+}
+
+pub trait WaitingSignInMail<C>: Sync {
+    fn withdraw(
+        &self,
+        connection: &mut C,
+        member: MemberId,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 }
 
