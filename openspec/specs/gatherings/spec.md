@@ -1022,7 +1022,7 @@ As soon as one project exists, the gathering list SHALL show the choice "Order",
 - **THEN** the list stands by project with only the latest year of each section open, and choosing "By date" still shows the list by date
 
 ### Requirement: Order of the gathering list across tabs and without storage
-When an organizer chooses an order in one tab, the gathering list in every other open tab of the same browser SHALL change to that order without a reload. When the browser refuses to store the chosen order, Adunata SHALL keep it until the page reloads, also while the organizer visits other pages.
+When an organizer chooses an order in one tab and the browser stores it, the gathering list in every other open tab of the same browser SHALL change to that order without a reload. When the browser refuses to store the chosen order, Adunata SHALL keep it until the page reloads or another tab stores an order, also while the organizer visits other pages.
 
 #### Scenario: Order chosen in another tab
 - **WHEN** the gathering list is open by project in two tabs and an organizer chooses "By date" in one of them

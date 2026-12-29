@@ -24,7 +24,7 @@ import type { Translate } from '@/l10n/translate'
 import { gone, refusal } from '@/testing/answers'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
-import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
+import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
 import { setupApiServer } from '@/testing/server'
 import { forgetSentInMemory } from '@/participation/invite/sentInvitations'
@@ -447,7 +447,7 @@ describe('selection of members for a project', () => {
   })
 
   it('keeps a tick removed after "Invite again" on a reload while the session storage refuses writes', async () => {
-    refuseSessionStorage()
+    refuseBrowserStorage()
     handlers({ asked: [ben, mia] })
     const rendered = renderInBrowser('/projects/7')
     await userEvent.click(await screen.findByRole('button', { name: 'Asked (2)' }))
@@ -620,7 +620,7 @@ describe('selection of members for a project', () => {
   })
 
   it('marks the members just invited as asked when a reload without session storage brings their ticks back', async () => {
-    refuseSessionStorage()
+    refuseBrowserStorage()
     const release = holdInvite()
     handlers()
     const rendered = renderInBrowser('/projects/7/invite')

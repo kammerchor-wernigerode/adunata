@@ -27,7 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
-import { refuseSessionStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
+import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
@@ -840,7 +840,7 @@ describe('choice of members to invite', () => {
   })
 
   it('keeps ticks, search and view on a reload while the session storage refuses writes', async () => {
-    refuseSessionStorage()
+    refuseBrowserStorage()
     handlers({})
     const rendered = renderInBrowser('/gatherings/5/invite')
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
@@ -855,7 +855,7 @@ describe('choice of members to invite', () => {
   })
 
   it('updates the current entry of the history and adds none while the session storage refuses writes', async () => {
-    refuseSessionStorage()
+    refuseBrowserStorage()
     handlers({})
     const { router } = renderInBrowser('/gatherings/5')
     await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
@@ -872,7 +872,7 @@ describe('choice of members to invite', () => {
   })
 
   it('leaves the limit of the browser on history writes to the router while the session storage refuses writes', async () => {
-    refuseSessionStorage()
+    refuseBrowserStorage()
     handlers({})
     stopClock()
     renderInBrowser('/gatherings/5/invite')
@@ -889,7 +889,7 @@ describe('choice of members to invite', () => {
   })
 
   it('counts no history write that the browser refused while the session storage refuses writes', async () => {
-    refuseSessionStorage()
+    refuseBrowserStorage()
     handlers({})
     stopClock()
     renderInBrowser('/gatherings/5/invite')
@@ -905,7 +905,7 @@ describe('choice of members to invite', () => {
   })
 
   it('keeps a tick removed beyond the limit on history writes once the organizer continues', async () => {
-    refuseSessionStorage()
+    refuseBrowserStorage()
     handlers({})
     stopClock()
     const rendered = renderInBrowser('/gatherings/5/invite')

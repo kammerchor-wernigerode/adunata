@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryHistory } from '@tanstack/react-router'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -27,6 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
 import { focusedHeading, followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
@@ -1382,13 +1383,6 @@ const passion = projectNamed(8, 'Passion', { firstDay: '2027-03-12', lastDay: '2
 const inBoth: Gathering = { ...march, projectIds: [7, 8] }
 const inOratorio: Gathering = { ...april, projectIds: [7] }
 
-function refuseToStore() {
-  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-    throw new Error('refused')
-  })
-  onTestFinished(() => setItem.mockRestore())
-}
-
 describe('gathering list by project', () => {
   it('stands by project without a remembered order', async () => {
     byProject([inBoth, inOratorio], [autumn], [oratorio, passion])
@@ -1433,9 +1427,9 @@ describe('gathering list by project', () => {
   })
 
   it.each([
-    ['', () => {}],
-    [' while the browser refuses to store the order', refuseToStore],
-  ])('opens by date again on the way back from a project through the menu%s', async (_, prepare) => {
+    ['', () => {}, 'date'],
+    [' while the browser refuses to store the order', refuseBrowserStorage, null],
+  ])('opens by date again on the way back from a project through the menu%s', async (_, prepare, stored) => {
     prepare()
     byProject([march], [], [oratorio])
     server.use(
@@ -1447,6 +1441,7 @@ describe('gathering list by project', () => {
     )
     const { router } = renderApp('/gatherings')
     await userEvent.click(await screen.findByRole('radio', { name: 'By date' }))
+    expect(localStorage.getItem('adunata.gathering-order')).toBe(stored)
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } }))
     await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
     await followDestination('Gatherings')
