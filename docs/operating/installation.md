@@ -36,7 +36,18 @@ The automated tests in a browser run in Chromium only.
 
 ### GitHub CLI
 
-The commands under [Container](#container) and [Release binary](#release-binary) that verify a download need the [GitHub CLI](https://cli.github.com/) in version 2.102.0 or newer. Older versions do not compare the workflow and the branch of an attestation exactly. Sign in to GitHub with `gh auth login` before you run them.
+The commands under [Container](#container) and [Release binary](#release-binary) that verify a download need the [GitHub CLI](https://cli.github.com/) in version 2.102.0 or newer. Older versions do not compare the workflow and the branch of an attestation exactly.
+
+Only some of these checks need a sign-in to GitHub with `gh auth login`:
+
+|Check|Without a sign-in|
+|-|-|
+|Attestation of the image or of the release archive|Possible with the commands that pass `--bundle`. They also need `curl` and `jq`.|
+|`gh release verify` and `gh release verify-asset` for the release archive|Not possible|
+
+A sign-in leaves a token of your account on the host. The commands with `--bundle` leave none.
+
+Keep `--repo`, `--signer-workflow` and `--source-ref` in the commands with `--bundle`, because the file with the attestations alone does not prove which workflow published the download. Keep the header `X-GitHub-Api-Version` too, because newer versions of the API leave out the field `bundle` that the commands read. GitHub sometimes sends that field empty. The file then holds `null` and the verification fails with `bundle content could not be parsed` and `unexpected token null`. Run the commands again in that case. If the error stays, use a [file from another machine](#release-binary) where someone is signed in.
 
 ## NixOS
 
@@ -172,7 +183,26 @@ gh attestation verify "oci://$image@$digest" \
   && echo "$image@$digest"
 ```
 
-The last line prints the image with its digest only if the verification succeeds. Continue only then and run the image by that digest, because a tag can move to another image. The commit in the attestation can be newer than the commit of the image, which `org.opencontainers.image.revision` names.
+This verification needs a sign-in to GitHub. Without one, fetch the attestations of the digest from the public API of GitHub and pass them to the GitHub CLI in a file:
+
+```sh
+image=ghcr.io/kammerchor-wernigerode/adunata
+digest=$(docker buildx imagetools inspect --format '{{range .Manifest.Manifests}}{{if eq .Platform.Architecture "amd64"}}{{.Digest}}{{end}}{{end}}' "$image:latest")
+curl --fail --silent --show-error --location \
+  --header "X-GitHub-Api-Version: 2022-11-28" \
+  "https://api.github.com/repos/kammerchor-wernigerode/adunata/attestations/$digest" \
+  | jq --compact-output '.attestations[].bundle' > image-attestations.jsonl
+gh attestation verify "oci://$image@$digest" \
+  --bundle image-attestations.jsonl \
+  --repo kammerchor-wernigerode/adunata \
+  --signer-workflow kammerchor-wernigerode/adunata/.github/workflows/publish.yaml \
+  --source-ref refs/heads/main \
+  && echo "$image@$digest"
+```
+
+[GitHub CLI](#github-cli) says why the options and the header stay. The file can also come from another machine, as [Release binary](#release-binary) describes.
+
+In both cases the last line prints the image with its digest only if the verification succeeds. Continue only then and run the image by that digest, because a tag can move to another image. The commit in the attestation can be newer than the commit of the image, which `org.opencontainers.image.revision` names.
 
 The image listens on port 8080 and runs as an unprivileged user. It sets `ADNT_HTTP_LISTEN_ADDRESS` to `0.0.0.0:8080`, which wins over `listen-address` in a configuration file, so change the port with that variable. A Compose file with PostgreSQL could look like this:
 
@@ -394,7 +424,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 Continue only if it reports `OK` for the archive.
 
-The checksum shows that the download is complete. Three more checks need the [GitHub CLI](#github-cli). First verify the signed attestation of the archive, which proves which workflow published it:
+The checksum shows that the download is complete. The next checks need the [GitHub CLI](#github-cli). First verify the signed attestation of the archive, which proves which workflow published it:
 
 ```sh
 gh attestation verify adunata-x86_64-linux.tar.gz \
@@ -403,7 +433,27 @@ gh attestation verify adunata-x86_64-linux.tar.gz \
   --source-ref refs/heads/main
 ```
 
-Then verify the release and the archive against it. Replace `<version>` with the version of the release:
+This verification needs a sign-in to GitHub. Without one, fetch the attestations of the archive from the public API of GitHub and pass them to the GitHub CLI in a file:
+
+```sh
+archive=adunata-x86_64-linux.tar.gz
+digest=sha256:$(sha256sum "$archive" | cut -d ' ' -f 1)
+curl --fail --silent --show-error --location \
+  --header "X-GitHub-Api-Version: 2022-11-28" \
+  "https://api.github.com/repos/kammerchor-wernigerode/adunata/attestations/$digest" \
+  | jq --compact-output '.attestations[].bundle' > archive-attestations.jsonl
+gh attestation verify "$archive" \
+  --bundle archive-attestations.jsonl \
+  --repo kammerchor-wernigerode/adunata \
+  --signer-workflow kammerchor-wernigerode/adunata/.github/workflows/publish.yaml \
+  --source-ref refs/heads/main
+```
+
+[GitHub CLI](#github-cli) says why the options and the header stay.
+
+`--bundle` also takes a file from another machine where someone is signed in. Download the same archive there and run `gh attestation download adunata-x86_64-linux.tar.gz --repo kammerchor-wernigerode/adunata`. For the [image](#container), pass `oci://` with its name and digest instead of the archive. The command names the file after the digest, `sha256:<hash>.jsonl`, or `sha256-<hash>.jsonl` on Windows. Copy it to your host, with `scp` as `./sha256:<hash>.jsonl`, because `scp` otherwise takes `sha256` for the name of a host. Then pass it to `--bundle` in place of the file that `curl` and `jq` write.
+
+With a sign-in, then verify the release and the archive against it. Replace `<version>` with the version of the release:
 
 ```sh
 gh release verify "v<version>" --repo kammerchor-wernigerode/adunata
@@ -412,7 +462,9 @@ gh release verify-asset "v<version>" adunata-x86_64-linux.tar.gz --repo kammerch
 
 `gh release verify` proves that GitHub published and locked the release with this tag and the files it lists. `gh release verify-asset` proves that the downloaded archive is the one of that release. Neither covers the image, which has a check of its own under [Container](#container).
 
-Continue only if all checks succeed. Then unpack and install the archive, here for `x86_64`:
+Without a sign-in, skip these two checks. You have then proven that the archive matches `SHA256SUMS` and that the workflow `publish` on `main` of this repository published it. It stays unproven that the archive belongs to the release with this tag and that GitHub locked that release. An archive of another version would pass too, and so would one of a commit on `main` that was never released, because the same workflow attests both.
+
+Continue only if the checksum and the attestation verification succeed, and the two release checks too if you ran them. Then unpack and install the archive, here for `x86_64`:
 
 ```sh
 tar --extract --gzip --file adunata-x86_64-linux.tar.gz
