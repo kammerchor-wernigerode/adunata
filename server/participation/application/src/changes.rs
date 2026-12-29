@@ -195,7 +195,7 @@ where
         let sent = send_change_mails(transactions, store, suppliers, instance, gathering).await;
         if let Err(failure) = sent {
             failed.push((gathering, failure));
-            let next_try = now + TIME_BEFORE_NEXT_TRY;
+            let next_try = instance.now() + TIME_BEFORE_NEXT_TRY;
             if let Err(failure) = postpone(transactions, store, gathering, next_try).await {
                 failed.push((gathering, failure));
             }
