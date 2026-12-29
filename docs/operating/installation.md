@@ -47,6 +47,8 @@ Only some of these checks need a sign-in to GitHub with `gh auth login`:
 
 A sign-in leaves a token of your account on the host. The commands with `--bundle` leave none.
 
+Keep `--repo`, `--signer-workflow` and `--source-ref` in the commands with `--bundle`, because the file with the attestations alone does not prove which workflow published the download. Keep the header `X-GitHub-Api-Version` too, because newer versions of the API leave out the field `bundle` that the commands read. GitHub sometimes sends that field empty. The file then holds `null` and the verification fails with `bundle content could not be parsed` and `unexpected token null`. Run the commands again in that case. If the error stays, use a [file from another machine](#release-binary) where someone is signed in.
+
 ## NixOS
 
 The module builds Adunata from source on the machine that builds the system, because no binary cache holds the result. On an ARM server with 2 cores and 4 GB of memory, a build needs about 15 minutes with its downloads. It needs about 1 GB of memory and can push other running services into swap. The downloads are about 630 MB and take 3.1 GB in the Nix store. Another server needs other values. The build runs again for each new version of Adunata. It also runs again when an update of the nixpkgs of your system changes the Rust compiler or another build tool, even if Adunata stays the same. A small server can [use the release binary](#release-binary-on-nixos) instead.
@@ -181,6 +183,7 @@ This verification needs a sign-in to GitHub. Without one, fetch the attestations
 image=ghcr.io/kammerchor-wernigerode/adunata
 digest=$(docker buildx imagetools inspect --format '{{range .Manifest.Manifests}}{{if eq .Platform.Architecture "amd64"}}{{.Digest}}{{end}}{{end}}' "$image:latest")
 curl --fail --silent --show-error --location \
+  --header "X-GitHub-Api-Version: 2022-11-28" \
   "https://api.github.com/repos/kammerchor-wernigerode/adunata/attestations/$digest" \
   | jq --compact-output '.attestations[].bundle' > image-attestations.jsonl
 gh attestation verify "oci://$image@$digest" \
@@ -191,7 +194,7 @@ gh attestation verify "oci://$image@$digest" \
   && echo "$image@$digest"
 ```
 
-Keep `--repo`, `--signer-workflow` and `--source-ref`, because the file with the attestations alone does not prove which workflow published the image.
+[GitHub CLI](#github-cli) says why the options and the header stay. The file can also come from another machine, as [Release binary](#release-binary) describes.
 
 In both cases the last line prints the image with its digest only if the verification succeeds. Continue only then and run the image by that digest, because a tag can move to another image. The commit in the attestation can be newer than the commit of the image, which `org.opencontainers.image.revision` names.
 
@@ -430,6 +433,7 @@ This verification needs a sign-in to GitHub. Without one, fetch the attestations
 archive=adunata-x86_64-linux.tar.gz
 digest=sha256:$(sha256sum "$archive" | cut -d ' ' -f 1)
 curl --fail --silent --show-error --location \
+  --header "X-GitHub-Api-Version: 2022-11-28" \
   "https://api.github.com/repos/kammerchor-wernigerode/adunata/attestations/$digest" \
   | jq --compact-output '.attestations[].bundle' > archive-attestations.jsonl
 gh attestation verify "$archive" \
@@ -439,9 +443,9 @@ gh attestation verify "$archive" \
   --source-ref refs/heads/main
 ```
 
-Keep `--repo`, `--signer-workflow` and `--source-ref`, because the file with the attestations alone does not prove which workflow published the archive.
+[GitHub CLI](#github-cli) says why the options and the header stay.
 
-`--bundle` also takes a file from another machine where someone is signed in. `gh attestation download adunata-x86_64-linux.tar.gz --repo kammerchor-wernigerode/adunata` writes it there and names it after the digest, `sha256:<hash>.jsonl`. For the [image](#container), pass `oci://` with its name and digest instead of the archive.
+`--bundle` also takes a file from another machine where someone is signed in. Download the same archive there and run `gh attestation download adunata-x86_64-linux.tar.gz --repo kammerchor-wernigerode/adunata`. For the [image](#container), pass `oci://` with its name and digest instead of the archive. The command names the file after the digest, `sha256:<hash>.jsonl`, or `sha256-<hash>.jsonl` on Windows. Copy it to your host, with `scp` as `./sha256:<hash>.jsonl`, because `scp` otherwise takes `sha256` for the name of a host. Then pass it to `--bundle` in place of the file that `curl` and `jq` write.
 
 With a sign-in, then verify the release and the archive against it. Replace `<version>` with the version of the release:
 
@@ -452,9 +456,9 @@ gh release verify-asset "v<version>" adunata-x86_64-linux.tar.gz --repo kammerch
 
 `gh release verify` proves that GitHub published and locked the release with this tag and the files it lists. `gh release verify-asset` proves that the downloaded archive is the one of that release. Neither covers the image, which has a check of its own under [Container](#container).
 
-These two checks need a sign-in and have no counterpart without one. If you skip them, you have proven that the archive matches `SHA256SUMS` and that the workflow `publish` on `main` of this repository published it. It stays unproven that the archive belongs to the release with this tag and that GitHub locked that release. An archive of another version from the same workflow would pass too.
+Without a sign-in, skip these two checks. You have then proven that the archive matches `SHA256SUMS` and that the workflow `publish` on `main` of this repository published it. It stays unproven that the archive belongs to the release with this tag and that GitHub locked that release. An archive of another version would pass too, and so would one of a commit on `main` that was never released, because the same workflow attests both.
 
-Continue only if every check you ran succeeds. Then unpack and install the archive, here for `x86_64`:
+Continue only if the checksum and the attestation verification succeed, and the two release checks too if you ran them. Then unpack and install the archive, here for `x86_64`:
 
 ```sh
 tar --extract --gzip --file adunata-x86_64-linux.tar.gz
