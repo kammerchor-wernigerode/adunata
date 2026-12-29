@@ -1952,6 +1952,20 @@ describe('notify members', () => {
     expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitglied benachrichtigt.')
   })
 
+  it('shows the notice as soon as its button is gone, while the list of invitations still loads', async () => {
+    const calls = notifyCalls()
+    projectPage()
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(calls.length > 0 ? afterNotifying() : notifyRows(4)))))
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
+    const invitations = heldRequest('*/api/gatherings/5/invitations')
+    server.use(invitations.handler)
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Notify/ })).toBeNull())
+    expect(within(summary()).queryByText('4 members notified.')).toBeTruthy()
+    await invitations.asked()
+    invitations.answer(HttpResponse.json([]))
+  })
+
   it('locks its button until the overview has reloaded and keeps it focusable', async () => {
     const calls = notifyCalls()
     const reloads: ((response: Response) => void)[] = []
