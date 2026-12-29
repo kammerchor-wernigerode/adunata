@@ -1,14 +1,12 @@
-import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { clientSharingCache } from '@/lib/clientSharingCache'
-import { countJoinOf } from '@/lib/pageClock'
 
-export function onShownPage(shared: QueryClient, pressed: boolean): QueryClient {
+export function onShownPage(shared: QueryClient): QueryClient {
   const client = clientSharingCache(shared)
-  const query = client.query.bind(client)
-  const fetchQuery = client.fetchQuery.bind(client)
+  const query = shared.query.bind(shared)
+  const fetchQuery = shared.fetchQuery.bind(shared)
 
   async function orShownData<T>(queryKey: QueryKey, load: () => Promise<T>): Promise<T> {
-    if (pressed) countJoinOf(hashKey(queryKey))
     try {
       return await load()
     } catch (error) {

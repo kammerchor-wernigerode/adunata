@@ -1,11 +1,12 @@
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { clientSharingCache } from '@/lib/clientSharingCache'
-import { countedPresses } from '@/lib/pageClock'
+import { countedUses } from '@/lib/pressUses'
 import { failedToLoad, statusOf } from '@/lib/source'
 
 type Asked = { queryKey: QueryKey; queryFn?: unknown }
 
-export function aheadOfPress(shared: QueryClient): QueryClient {
+export function aheadOfPress(shared: QueryClient, path: string): QueryClient {
+  const usesOfPath = countedUses(path)
   const queryCache = shared.getQueryCache()
   const client = clientSharingCache(shared)
   const query = client.query.bind(client)
@@ -13,17 +14,20 @@ export function aheadOfPress(shared: QueryClient): QueryClient {
 
   async function keepingShownData<Options extends Asked, T>(options: Options, load: (quiet: Options) => Promise<T>): Promise<T> {
     const queryHash = hashKey(options.queryKey)
-    const presses = countedPresses(queryHash)
+    const usesOfQuery = countedUses(queryHash)
+    let shownByPage = false
     let shown = queryCache.get(queryHash)?.state
     const wasIdle = shown === undefined || shown.fetchStatus === 'idle'
     let fetches = 0
     let finished = false
     let outdated = false
     const startedHere = () => wasIdle && fetches === 1
-    const beforePress = () => !finished && startedHere() && presses === countedPresses(queryHash)
+    const beforePress = () => !finished && startedHere() && !shownByPage && usesOfPath === countedUses(path) && usesOfQuery === countedUses(queryHash)
 
     const unsubscribe = queryCache.subscribe((event) => {
-      if (event.type !== 'updated' || event.query.queryHash !== queryHash) return
+      if (event.query.queryHash !== queryHash) return
+      if (event.type === 'observerAdded') shownByPage = true
+      if (event.type !== 'updated') return
       const { action, query: asked } = event
       if (action.type === 'fetch') {
         fetches += 1
