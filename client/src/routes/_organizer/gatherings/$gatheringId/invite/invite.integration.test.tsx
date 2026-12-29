@@ -33,7 +33,7 @@ import { heldRequest } from '@/testing/heldRequest'
 import { recordHeadings } from '@/testing/headings'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
-import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
+import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -266,7 +266,7 @@ describe('choice of members to invite', () => {
     expect(statusLine().textContent).toBe('1 applied. 2 of 3 active members selected')
     const trigger = screen.getByRole('button', { name: /Apply a preselection/ })
     await waitFor(() => expect(document.activeElement).toBe(trigger))
-    expect(trigger.textContent).toBe('Choose a preselection')
+    expect(labelOf(trigger)).toBe('Choose a preselection')
   })
 
   it('applies all active members with the keyboard and counts ticks set before', async () => {

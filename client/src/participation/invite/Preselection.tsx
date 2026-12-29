@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { ActionStatus } from '@/components/ActionStatus'
+import { RunningTextSwap } from '@/components/RunningTextSwap'
 import { Button } from '@/components/ui/button'
 import { defaultFilter } from 'cmdk'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
@@ -63,7 +64,9 @@ export function Preselection({ projects, options, activeCount, action, onProject
             aria-labelledby={sign.saysText ? undefined : 'invite-preselection-label invite-preselection-value'}
             className="h-auto min-h-11 w-full justify-between py-2 text-left whitespace-normal"
           >
-            <span id="invite-preselection-value">{translate(sign.saysText ? 'running-load' : 'invite-preselection-choose')}</span>
+            <RunningTextSwap id="invite-preselection-value" saysText={sign.saysText} runningText="running-load">
+              {translate('invite-preselection-choose')}
+            </RunningTextSwap>
             {sign.spins ? <Spinner /> : <ChevronDown aria-hidden="true" className={cn(sign.saysText && 'opacity-0')} />}
           </Button>
         </PopoverTrigger>

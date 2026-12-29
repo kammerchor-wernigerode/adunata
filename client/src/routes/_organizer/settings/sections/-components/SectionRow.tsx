@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { Direction, Section } from '@/api/generated/model'
+import { RunningTextSwap } from '@/components/RunningTextSwap'
 import type { ActionState } from '@/hooks/actionStore'
 import { useActionSign } from '@/hooks/useActionSign'
 import { useTranslate } from '@/l10n/translate'
@@ -30,7 +31,9 @@ export function SectionRow({ section, memberCount, first, last, buttonId, action
         {section.name}
       </Link>
       <span className="col-start-1 row-start-2 text-sm text-muted-foreground @columns/list:col-start-2 @columns/list:row-start-1">
-        {up.saysText || down.saysText ? translate('running-save') : translate('sections-member-count', { count: memberCount })}
+        <RunningTextSwap saysText={up.saysText || down.saysText} runningText="running-save">
+          {translate('sections-member-count', { count: memberCount })}
+        </RunningTextSwap>
       </span>
       <MoveButton id={buttonId('up')} direction="up" name={section.name} sign={up} atEnd={first} onPress={() => onMove('up')} />
       <MoveButton id={buttonId('down')} direction="down" name={section.name} sign={down} atEnd={last} onPress={() => onMove('down')} />

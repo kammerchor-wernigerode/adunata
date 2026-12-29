@@ -18,7 +18,7 @@ import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
-import { isLocked, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
+import { isLocked, labelOf, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -110,7 +110,7 @@ function signedIn(initial: Section[] = choir(), initialMembers: Member[] = [{ ..
 const projectAndGatheringKeys: QueryKey[] = [getGetProjectQueryKey(5), getListLineUpQueryKey(5), getGetGatheringQueryKey(7), getOverviewQueryKey(7)]
 
 function counts(): string[] {
-  return [...screen.getByRole('main').querySelectorAll('ul > li')].map((row) => row.querySelector('a + span')!.textContent)
+  return [...screen.getByRole('main').querySelectorAll('ul > li')].map((row) => labelOf(row.querySelector('a + span')!))
 }
 
 function names(): string[] {
@@ -198,7 +198,7 @@ describe('list of sections', () => {
     const { container } = renderApp('/settings/sections')
     await screen.findByRole('link', { name: 'Alto' })
     expect(counts()).toEqual(['23 members', 'One member', 'No member', '2 members'])
-    expect(screen.getByText('23 members').className).toContain('text-muted-foreground')
+    expect(screen.getByText('23 members').closest('li > span')!.className).toContain('text-muted-foreground')
     expect(await violations(container)).toEqual([])
     expect([23, 1, 0, 2].map((count) => deutsch('sections-member-count', { count }))).toEqual(['23 Mitglieder', 'Ein Mitglied', 'Kein Mitglied', '2 Mitglieder'])
   })
