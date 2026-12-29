@@ -760,7 +760,7 @@ Every page and every mail that names the place of a gathering SHALL show its pla
 - **THEN** page and mail show "Köln, Düsseldorf, and Halle", and with only "Köln" and "Düsseldorf" they show "Köln and Düsseldorf"
 
 ### Requirement: Where places are joined
-Pages and mails SHALL give the same text for the same list of at least one place and the same language. The gathering list, the overview of a gathering, the response page and the place line and cancellation sentence of the mails are such places. Text of a place SHALL stay escaped in the HTML of mails. What stands in their stead for a gathering without a place follows "Place that follows", "Cancellation mail without a place" and "Rows of the gathering list", and "Head of the overview" of `responses`.
+Pages and mails SHALL give the same text for the same list of at least one place and the same language. The gathering list, the overview of a gathering, the response page and the place line and cancellation sentence of the mails are such places. What stands in their stead for a gathering without a place follows "Place that follows", "Cancellation mail without a place" and "Rows of the gathering list", and "Head of the overview" of `responses`.
 
 #### Scenario: Response page
 - **WHEN** a member whose language is German opens the personal link of a gathering at "Köln" and "Düsseldorf" in March 2027
@@ -769,6 +769,13 @@ Pages and mails SHALL give the same text for the same list of at least one place
 #### Scenario: Cancellation mail
 - **WHEN** an organizer cancels "Probenwochenende" at "Köln" and "Düsseldorf" from 12 to 14 March 2027 and a member's language is German
 - **THEN** both parts read "Probenwochenende in Köln and Düsseldorf, March 12–14, 2027, does not take place. There is nothing more for you to do.", in German "Probenwochenende in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+
+### Requirement: Escaped places in mails
+Text of a place SHALL stay escaped in the HTML of mails.
+
+#### Scenario: Place with markup
+- **WHEN** a gathering at "<b>Köln</b>" is cancelled and Adunata mails its members
+- **THEN** the HTML part shows the text "<b>Köln</b>" as it was typed and no bold text
 
 ### Requirement: Day strip in the form
 The form of a gathering SHALL show the day strip of the chosen first and last day below the two fields. The strip SHALL follow the fields as they change. It SHALL be absent while either day is missing.
@@ -1342,7 +1349,7 @@ Adunata SHALL refuse a gathering whose description, after trimming, holds a cont
 - **THEN** Adunata answers with status 401
 
 ### Requirement: Form of a gathering reads the counts
-The form of a stored gathering SHALL take whether members are invited and how many from the counts of that gathering. While the counts load, Save and "Save & add another", in German "Speichern & Weiter", SHALL wait for them, as they wait for the list of projects. When the counts fail to load, the form SHALL treat the save as a save without a usable list of projects. When the counts answer with status 404, the form SHALL show "This gathering no longer exists.", in German "Dieses Treffen gibt es nicht mehr.", instead.
+The form of a stored gathering SHALL take whether members are invited and how many from the counts of that gathering. While the counts load, Save and "Save & add another", in German "Speichern & Weiter", SHALL wait for them, as they wait for the list of projects.
 
 #### Scenario: Join of a gathering with invited members
 - **WHEN** an organizer ticks a project in the form of a gathering whose counts sum to 3 and presses Save
@@ -1351,6 +1358,9 @@ The form of a stored gathering SHALL take whether members are invited and how ma
 #### Scenario: Gathering without invitations
 - **WHEN** an organizer ticks a project in the form of a gathering whose counts are all 0 and presses Save
 - **THEN** the gathering is saved without the step
+
+### Requirement: Counts of a gathering fail to load
+When the counts of a stored gathering fail to load, the form SHALL treat the save as a save without a usable list of projects. When the counts answer with status 404, the form SHALL show "This gathering no longer exists.", in German "Dieses Treffen gibt es nicht mehr.", instead.
 
 #### Scenario: Counts fail to load
 - **WHEN** the counts of the gathering fail to load and the organizer presses Save

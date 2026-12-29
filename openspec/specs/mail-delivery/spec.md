@@ -316,7 +316,7 @@ The plain text part SHALL NOT carry the preheader, so the preheader adds nothing
 - **THEN** its plain text part holds the words of the preheader no more often than the visible content of its HTML part, compared without regard to case
 
 ### Requirement: Waiting mail follows the member
-While a mail to a member waits in the outbox, Adunata SHALL send it to the address and with the name that the member has at the time of the delivery. This SHALL also hold for a mail about a gathering or a project that an action queues while the address or the name changes. A sign-in mail that Adunata withdraws, as "Withdrawal of sign-in mail" says, SHALL go to no address. A mail that the mail server accepted or that Adunata marked as failed SHALL stay as it is. When a delivery has started before the change is saved, that attempt MAY still use the old address and name.
+While a mail to a member waits in the outbox, Adunata SHALL send it to the address and with the name that the member has at the time of the delivery. A sign-in mail that Adunata withdraws, as "Withdrawal of sign-in mail" says, SHALL go to no address. A mail that the mail server accepted or that Adunata marked as failed SHALL stay as it is. When a delivery has started before the change is saved, that attempt MAY still use the old address and name.
 
 #### Scenario: Address changed while the mail server is down
 - **WHEN** an invitation mail to a member waits because the mail server is unreachable, an organizer changes the mail address of the member and the mail server comes back
@@ -333,6 +333,13 @@ While a mail to a member waits in the outbox, Adunata SHALL send it to the addre
 #### Scenario: Change that fails
 - **WHEN** a change of the mail address of a member fails and is rolled back while a mail to the member waits
 - **THEN** the mail still goes to the old address
+
+#### Scenario: Sign-in mail and a new address
+- **WHEN** a sign-in mail and an invitation mail to an organizer wait and another organizer saves a new mail address for the first
+- **THEN** Adunata delivers the invitation mail to the new address and the sign-in mail to no address
+
+### Requirement: Mail queued while the recipient changes
+"Waiting mail follows the member" SHALL also hold for a mail about a gathering or a project that an action queues while the address or the name of the member changes.
 
 #### Scenario: Mail queued while the address changes
 - **WHEN** an organizer invites Clara, who has no earlier mail, to a gathering, and another organizer saves a new address for Clara before the invitation is stored
@@ -353,10 +360,6 @@ While a mail to a member waits in the outbox, Adunata SHALL send it to the addre
 #### Scenario: Address changes during a cancellation
 - **WHEN** an organizer cancels a gathering to which Clara was invited by mail, and another organizer saves a new address for Clara before the cancellation is stored
 - **THEN** both actions succeed, and the outbox holds the cancellation mail to Clara with the new address
-
-#### Scenario: Sign-in mail and a new address
-- **WHEN** a sign-in mail and an invitation mail to an organizer wait and another organizer saves a new mail address for the first
-- **THEN** Adunata delivers the invitation mail to the new address and the sign-in mail to no address
 
 ### Requirement: Answers go to the contact mail address
 When the operator set the contact mail address of the instance, every mail SHALL carry the header `Reply-To` with that address and no other. This SHALL hold for a confined mail too. When the domain of the address holds characters outside ASCII, the header SHALL carry the domain in its ASCII form. Without a contact mail address no mail SHALL carry the header `Reply-To`.

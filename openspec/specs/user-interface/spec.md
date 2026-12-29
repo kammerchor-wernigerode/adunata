@@ -543,7 +543,7 @@ On every page under `/projects` the entry "Gatherings" SHALL be the current entr
 - **THEN** the entry "Gatherings", in German "Treffen", has `aria-current="page"` and no other entry has it
 
 ### Requirement: Page about one gathering
-A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. For a gathering without a place the italic line SHALL stay and read as "Place that follows" of `gatherings` and "Head of the overview" of `responses` say. The response page, the overview of a gathering and the mails about a gathering are such pages. The form of a gathering SHALL instead show title and places as fields and the day strip of the chosen days below the fields of the first and the last day.
+A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. For a gathering without a place the italic line SHALL stay and read as "Place that follows" of `gatherings` and "Head of the overview" of `responses` say. The response page, the overview of a gathering and the mails about a gathering are such pages.
 
 #### Scenario: Response page
 - **WHEN** a member opens the personal link of a gathering at Kloster Drübeck in March 2027
@@ -552,6 +552,9 @@ A page or a mail about one gathering SHALL show, in this order, the place of the
 #### Scenario: Cancelled gathering
 - **WHEN** a member opens the personal link of a cancelled gathering
 - **THEN** the page still shows the place, the title and the day strip, with a dashed edge on the strip
+
+### Requirement: Title, places and days in the form of a gathering
+The form of a gathering SHALL show title and places as fields and the day strip of the chosen days below the fields of the first and the last day. It SHALL show no italic line of the place.
 
 #### Scenario: Form of a gathering
 - **WHEN** an organizer edits a gathering of 3 days

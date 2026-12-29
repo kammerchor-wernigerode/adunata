@@ -161,7 +161,7 @@ A save that fails for a reason that no field explains SHALL show the text that "
 - **THEN** the page of the project shows no alert about a saved project
 
 ### Requirement: Deleting a project
-Deleting a project SHALL delete its line-up, its asked members with their stored declines, every link to it and every mail of the project, and keep every invitation. It SHALL delete all of them and the project in one action or nothing at all. After the confirmation of the question Adunata SHALL delete the project and open the gathering list with its notice. A failed deletion SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, and the project SHALL stay.
+Deleting a project SHALL delete its line-up, its asked members with their stored declines, every link to it and every mail of the project, and keep every invitation. It SHALL delete all of them and the project in one action or nothing at all. After the confirmation of the question Adunata SHALL delete the project and open the gathering list with its notice.
 
 #### Scenario: Delete
 - **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium and confirms the question
@@ -179,13 +179,16 @@ Deleting a project SHALL delete its line-up, its asked members with their stored
 - **WHEN** an organizer deletes a project with a sent mail and a waiting mail of the project
 - **THEN** both mails are gone and the gatherings of the project stay
 
-#### Scenario: Deletion fails
-- **WHEN** the server answers the deletion with status 500
-- **THEN** the question stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", and the form stays behind it
-
 #### Scenario: Database fails in the middle of a deletion
 - **WHEN** an organizer deletes a project and the database fails after the line-up is removed
 - **THEN** Adunata answers with status 500, and the project, its line-up, its asked members, its links and its mails are all still there
+
+### Requirement: Failed deletion of a project
+A failed deletion of a project SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, and the project SHALL stay.
+
+#### Scenario: Deletion fails
+- **WHEN** the server answers the deletion with status 500
+- **THEN** the question stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", and the form stays behind it
 
 ### Requirement: Sentence of consequence of deleting a project
 The section "Delete project", in German "Projekt löschen", SHALL show one sentence of consequence below its heading. It SHALL start with "This also removes the line-up, the asked members and the links to the project.", in German "Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.".
@@ -259,7 +262,14 @@ A deleted or unknown project SHALL redirect to the gathering list. A failed load
 - **THEN** the gathering list opens
 
 ### Requirement: Gatherings on the page of a project
-Below the description the page SHALL show the section "Gatherings", in German "Treffen", as `h2` with "Create gathering", in German "Treffen anlegen", to the right of the heading with the variant `outline`. Below it SHALL stand "Upcoming", in German "Kommende", as `h3` in the sans serif with the weight 600, followed by the gatherings that are neither cancelled nor ended, by first day, as rows of the gathering list with date block, title as link to the overview, places if it has any, tally bar and counts.
+Below the description the page SHALL show the section "Gatherings", in German "Treffen", as `h2` with "Create gathering", in German "Treffen anlegen", to the right of the heading with the variant `outline`.
+
+#### Scenario: Head of the section
+- **WHEN** an organizer opens the page of a project
+- **THEN** the section "Gatherings" stands below the description, with "Create gathering" to the right of its heading
+
+### Requirement: Upcoming gatherings on the page of a project
+Below the heading of the section "Gatherings" SHALL stand "Upcoming", in German "Kommende", as `h3` in the sans serif with the weight 600, followed by the gatherings that are neither cancelled nor ended, by first day, as rows of the gathering list with date block, title as link to the overview, places if it has any, tally bar and counts.
 
 #### Scenario: One gathering
 - **WHEN** an organizer opens the page of a project with one upcoming gathering
@@ -1753,11 +1763,14 @@ The names per section, the warning, the button "Send {count} invitations", "Back
 - **THEN** the step offers "Send 2 invitations" and "Back to the choice" and does not hold "These are all active members who are not invited yet."
 
 ### Requirement: Sending the invitation to a project
-After "Send {count} invitations" the page of the project SHALL open with the success alert `invitations-sent`, such as "12 members invited.", in German "12 Mitglieder eingeladen.", which takes the focus through `data-arrival-focus`. When sending fails, the step "Check" SHALL stay with every tick and show the text that "Text of a failed action" of `user-interface` gives as an error alert in the region of the step. Without a usable answer, as "Request without a usable answer" of `user-interface` describes it, it SHALL show "The invitations were not sent. Try again." instead.
+After "Send {count} invitations" the page of the project SHALL open with the success alert `invitations-sent`, such as "12 members invited.", in German "12 Mitglieder eingeladen.", which takes the focus through `data-arrival-focus`.
 
 #### Scenario: Sent
 - **WHEN** an organizer sends the invitation to 2 chosen members
 - **THEN** the client sends `POST /api/projects/{id}/invitations` with exactly those two `memberIds` and the page of the project opens with "2 members invited." in a success alert that has the focus
+
+### Requirement: Failed send of the invitation to a project
+When sending the invitation to a project fails, the step "Check" SHALL stay with every tick and show the text that "Text of a failed action" of `user-interface` gives as an error alert in the region of the step. Without a usable answer, as "Request without a usable answer" of `user-interface` describes it, it SHALL show "The invitations were not sent. Try again." instead.
 
 #### Scenario: Sending fails
 - **WHEN** the server answers the invitation with status 500
@@ -2222,7 +2235,7 @@ An asked member SHALL receive no reminder for being asked, neither of a gatherin
 - **THEN** the outbox of mails holds no mail to Mia
 
 ### Requirement: Section "Link to the project" on the page of one member
-For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the state of the link is `active` the section SHALL offer `invitation-revoke`. A revoked or expired link SHALL offer no `invitation-revoke`. A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives as an `Alert` of the kind error in a region with `role="alert"`. After an action that the server answers with status 404 the page SHALL stay open with that text and SHALL not read the member again, because that read would open the page of the project before anyone reads the reason.
+For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the state of the link is `active` the section SHALL offer `invitation-revoke`. A revoked or expired link SHALL offer no `invitation-revoke`.
 
 #### Scenario: Member of the line-up who joined through the link
 - **WHEN** an organizer opens the page of Clara, who joined the line-up by answering Yes through her link, whose mail of the project was sent and who has answered every gathering that takes responses
@@ -2231,6 +2244,13 @@ For every member who is asked or in the line-up the page of the member SHALL sho
 #### Scenario: Asked member of a past project
 - **WHEN** an organizer opens the page of the asked member Mia, whose link was never revoked and whose mail of the project was sent, the day after the last day of the last gathering of the project
 - **THEN** the section reads "link expired, mail sent" and offers neither "Revoke link" nor "Invite again" nor "Resend"
+
+### Requirement: Failed action in the section "Link to the project"
+A failed action of the section "Link to the project" SHALL show the text that "Text of a failed action" of `user-interface` gives as an `Alert` of the kind error in a region with `role="alert"`. After an action of the section that the server answers with status 404 the page SHALL stay open with that text and SHALL not read the member again, because that read would open the page of the project before anyone reads the reason.
+
+#### Scenario: Member left the project meanwhile
+- **WHEN** an organizer presses "Revoke link" on the page of the asked member Mia Zander and the server answers with status 404
+- **THEN** the page stays open with the text that "Something that no longer exists" of `user-interface` gives and does not read the member again
 
 ### Requirement: Actions before "Revoke link" in the section "Link to the project"
 For an active asked member, while a gathering of the project takes responses, the section "Link to the project" SHALL offer "Invite again", in German "Erneut einladen", before `invitation-revoke`. For a member of the line-up who is a recipient of the reminder of the project it SHALL offer "Resend" before it, as ""Resend" for one member of the line-up" describes.
@@ -2364,11 +2384,18 @@ After "Stop asking" the member SHALL be neither asked nor in the line-up and MAY
 - **THEN** Mia gets the first mail of the project with a new link and is asked again
 
 ### Requirement: Failed "Stop asking"
-A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. After a failure the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt." When that read shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
+A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. A member who left the project or joined the line-up meanwhile follows "Reading the member again after a failed "Stop asking"".
 
 #### Scenario: Stop asking fails
 - **WHEN** the server answers "Stop asking" with status 500
 - **THEN** the question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and Mia stays asked
+
+### Requirement: Reading the member again after a failed "Stop asking"
+After a failed "Stop asking" the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt." When that read shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
+
+#### Scenario: Member left the project meanwhile
+- **WHEN** Mia Zander no longer belongs to the project when an organizer confirms the question of "Stop asking", so the server answers the action and the read with status 404
+- **THEN** the page and the question stay open with "Mia Zander no longer belongs to this project."
 
 #### Scenario: Member joined the line-up meanwhile
 - **WHEN** Mia joins the line-up through her link while the question of "Stop asking" is open, and the organizer confirms, so the server answers with status 404
@@ -3047,15 +3074,25 @@ For an asked member, an inactive member and a member without an open gathering t
 - **THEN** the section "Link to the project" shows neither "Resend" nor its sentence
 
 ### Requirement: Sending "Resend"
-"Resend" SHALL send the reminder of the project to this member alone without a dialog. The page SHALL then show the state of the new link and mail and the notice "Reminder sent to {name}.", in German "Erinnerung an {name} gesendet.", as an `Alert` of the kind success that takes the focus. When the server reminds nobody, the section SHALL show "No reminder went out, because {name} is inactive, no longer in the line-up or has no open gathering left to answer.", in German "Es ging keine Erinnerung hinaus, weil {name} inaktiv ist, nicht mehr mitwirkt oder kein offenes Treffen mehr zu beantworten hat.", in its region with `role="alert"`. After that and after every failure it SHALL read the member again, apart from a status 404, whose text SHALL stay on the page.
+"Resend" SHALL send the reminder of the project to this member alone without a dialog. When the server reminded the member, the page SHALL show the state of the new link and mail and the notice "Reminder sent to {name}.", in German "Erinnerung an {name} gesendet.", as an `Alert` of the kind success that takes the focus.
 
 #### Scenario: Resend to one member
 - **WHEN** an organizer presses "Resend" on the page of Clara Grün, who has an open gathering
 - **THEN** the outbox holds one reminder of the project to Clara, her old link opens the page of an invalid link and the page shows "Reminder sent to Clara Grün." with the focus
 
+### Requirement: "Resend" that reminds nobody
+When the server reminds nobody after "Resend", the section "Link to the project" SHALL show "No reminder went out, because {name} is inactive, no longer in the line-up or has no open gathering left to answer.", in German "Es ging keine Erinnerung hinaus, weil {name} inaktiv ist, nicht mehr mitwirkt oder kein offenes Treffen mehr zu beantworten hat.", in its region with `role="alert"`.
+
 #### Scenario: Member answered meanwhile
 - **WHEN** Clara answered her last open gathering after the organizer opened her page, and the organizer presses "Resend"
 - **THEN** the outbox holds no new mail and the section shows "No reminder went out, because Clara Grün is inactive, no longer in the line-up or has no open gathering left to answer." in its region with `role="alert"`
+
+### Requirement: Reading the member again after "Resend"
+After a "Resend" that reminds nobody and after every failed "Resend" the section "Link to the project" SHALL read the member again, apart from a status 404, whose text SHALL stay on the page.
+
+#### Scenario: Resend fails
+- **WHEN** the server answers "Resend" on the page of Clara Grün with status 500
+- **THEN** the section shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and reads Clara again
 
 ### Requirement: Recipients in the reads of the line-up
 Each member of `GET /api/projects/{id}/line-up` and the member of `GET /api/projects/{id}/line-up/{memberId}` SHALL carry `remindable`, which SHALL be true exactly when the member is a recipient of the reminder of the project at the moment of the read.
@@ -3141,11 +3178,18 @@ An answer that arrives while the form of a gathering is left SHALL still show in
 - **THEN** the sign-in page did not open and "Save and add to the project" is enabled
 
 ### Requirement: Failure after the save from the step "Check the change"
-When the server took the save from the step "Check the change" with 200 and a later part of that save fails, the step SHALL close and the form SHALL show "Your change is saved, but the next page did not open. Reload the page.", in German "Deine Änderung ist gespeichert, aber die nächste Seite ging nicht auf. Lade die Seite neu.", in its alert region with every value and the focus on "Save". The step SHALL never open again with an enabled "Save and add to the project" for that save, and the form SHALL send exactly one `PUT /api/gatherings/{id}`.
+When the server took the save from the step "Check the change" with 200 and a later part of that save fails, the step SHALL close and the form SHALL show "Your change is saved, but the next page did not open. Reload the page.", in German "Deine Änderung ist gespeichert, aber die nächste Seite ging nicht auf. Lade die Seite neu.", in its alert region with every value and the focus on "Save".
 
 #### Scenario: Failure after the server took the save
 - **WHEN** an organizer chooses "Save and add to the project" in the step, the server answers the save with 200 and a step of the form after that answer throws, before the overview of the gathering opens
-- **THEN** the step is closed, the form shows "Your change is saved, but the next page did not open. Reload the page." in its alert region, "Save" has the focus and the form sent exactly one `PUT /api/gatherings/{id}`
+- **THEN** the step is closed, the form shows "Your change is saved, but the next page did not open. Reload the page." in its alert region and "Save" has the focus
+
+### Requirement: One save from the step "Check the change"
+After a save that the server took with 200 the step "Check the change" SHALL never open again with an enabled "Save and add to the project" for that save, and the form SHALL send exactly one `PUT /api/gatherings/{id}`.
+
+#### Scenario: One request despite a later failure
+- **WHEN** a save from the step fails as "Failure after the save from the step "Check the change"" describes
+- **THEN** the step stays closed and the form sent exactly one `PUT /api/gatherings/{id}`
 
 ### Requirement: Focus after a failed save from the step "Check the change"
 When a save from the step ends and the step stays open with an error in its region with `role="alert"`, the focus SHALL lie on "Save and add to the project" once it is enabled again, never on the body of the page.
