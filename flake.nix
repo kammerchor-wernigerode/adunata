@@ -734,7 +734,7 @@
         pkgs: built:
         import ./nix/test.nix {
           inherit pkgs toolsOf;
-          inherit (built) release image;
+          inherit (built) release releaseArchive image;
           module = self.nixosModules.default;
         };
     in

@@ -3,6 +3,7 @@
   toolsOf,
   module,
   release,
+  releaseArchive,
   image,
 }:
 let
@@ -14,8 +15,8 @@ let
         mkdir $out
         openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
           -subj "/CN=Adunata test authority" -keyout authority.key -out $out/authority.crt
-        printf 'subjectAltName=IP:127.0.0.1\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' > server.ext
-        for server in mailpit postgresql; do
+        printf 'subjectAltName=IP:127.0.0.1,DNS:adunata.example.org\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' > server.ext
+        for server in mailpit postgresql nginx; do
           openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
             -subj "/CN=127.0.0.1" -keyout $out/$server.key -out $server.csr
           openssl x509 -req -in $server.csr -CA $out/authority.crt -CAkey authority.key -CAcreateserial -days 3650 \
@@ -110,7 +111,10 @@ pkgs.testers.runNixOSTest {
           postgresqlWithTls
           trustsTestAuthority
         ];
-        environment.systemPackages = [ pkgs.caddy ];
+        environment.systemPackages = [
+          pkgs.caddy
+          pkgs.nginx
+        ];
         environment.etc."adunata/adunata.toml" = {
           mode = "0600";
           text = ''
@@ -136,6 +140,36 @@ pkgs.testers.runNixOSTest {
             port = 1465;
             encryption = "tls";
           };
+          bootstrap = {
+            organizerMail = "organizer@example.org";
+            organizerFirstName = "Ada";
+            organizerLastName = "Lovelace";
+          };
+        };
+      };
+
+    prebuilt =
+      { pkgs, ... }:
+      {
+        imports = [
+          module
+          ./guide/nginx.nix
+        ];
+        services.nginx.recommendedProxySettings = true;
+        services.adunata = {
+          enable = true;
+          package =
+            (pkgs.callPackage ./guide/release-binary.nix {
+              fetchurl = { url, ... }: "${releaseArchive}/${baseNameOf url}";
+            }).overrideAttrs
+              {
+                version = "of-this-commit";
+                __intentionallyOverridingVersion = true;
+              };
+          http.publicUrl = "http://localhost:8080";
+          localization.timeZone = "Europe/Berlin";
+          mail.sender = "Adunata <adunata@example.org>";
+          smtp.host = "127.0.0.1";
           bootstrap = {
             organizerMail = "organizer@example.org";
             organizerFirstName = "Ada";
@@ -171,6 +205,9 @@ pkgs.testers.runNixOSTest {
         ];
         virtualisation.podman.enable = true;
         virtualisation.docker.enable = true;
+        environment.systemPackages = [ (toolsOf pkgs).openssl ];
+        networking.hosts."172.30.0.1" = [ "adunata-postgres" ];
+        networking.firewall.extraCommands = "iptables -A nixos-fw -s 172.30.0.0/24 -p tcp --dport 5432 -j nixos-fw-accept";
         virtualisation.memorySize = 2048;
         virtualisation.diskSize = 4096;
         environment.etc."adunata/compose.yaml".text = builtins.toJSON {
@@ -192,6 +229,7 @@ pkgs.testers.runNixOSTest {
         };
         services.postgresql = {
           enable = true;
+          authentication = "host adunata adunata 172.30.0.0/24 trust";
           ensureDatabases = [ "adunata" ];
           ensureUsers = [
             {
@@ -323,6 +361,7 @@ pkgs.testers.runNixOSTest {
             "ADNT_LOCALIZATION_DEFAULT_LANGUAGE",
             "ADNT_RETENTION_COMMENT_DAYS",
             "ADNT_RETENTION_RESPONSE_DAYS",
+            "ADNT_SMTP_HELLO_NAME",
         } & set(unit["variables"])
         assert not locked, f"the module locks settings that nobody set: {locked}"
         assert unit["credentials"] == [], unit
@@ -372,6 +411,12 @@ pkgs.testers.runNixOSTest {
     with subtest("Database over TLS on NixOS without TLS parameters"):
         connect_nixos_through("postgres://adunata@127.0.0.1/adunata")
 
+    with subtest("Release binary in the package of the guide on NixOS"):
+        assert guide_block("Release binary on NixOS", "autoPatchelfHook") == Path("${./guide/release-binary.nix}").read_text()
+        prebuilt.wait_for_unit("adunata.service")
+        prebuilt.wait_for_open_port(8080)
+        assert_serves_adunata(prebuilt)
+
     with subtest("Install from release binary"):
         binary.wait_for_unit("postgresql.target")
         binary.succeed(
@@ -419,7 +464,14 @@ pkgs.testers.runNixOSTest {
         assert_grants_role(binary, grant)
         store_invalid_comment_days(binary)
         assert_start_stops_with_65(binary)
-        run_block(binary, guide_block("Change a setting while the server is down", "systemd-run"))
+        repair = guide_block("Change a setting while the server is down", "systemd-run")
+        check_schema = repair.replace(unset_comment_days, "config http.public-url").replace("systemctl restart adunata\n", "")
+        assert run_block(binary, check_schema) == "http://localhost:8080\n"
+        query(binary, "ALTER TABLE _sqlx_migrations RENAME TO hidden_migrations")
+        status, output = binary.execute(f"bash -c {shlex.quote(check_schema)} < /dev/null")
+        assert status == 65, f"{status} for a schema that does not fit: {output}"
+        query(binary, "ALTER TABLE hidden_migrations RENAME TO _sqlx_migrations")
+        run_block(binary, repair)
         binary.wait_for_open_port(8080)
         assert_serves_adunata(binary)
         binary.succeed("stat --format '%U %a' /etc/adunata/database-password | grep -x 'root 600'")
@@ -557,6 +609,34 @@ pkgs.testers.runNixOSTest {
         assert_serves_adunata(container)
         container.succeed("cd /etc/adunata && docker compose down")
 
+    with subtest("Podman with systemd as the guide describes"):
+        container.succeed("podman tag adunata:latest ghcr.io/kammerchor-wernigerode/adunata:latest", "mkdir -p /etc/containers/systemd")
+        for text, file in [
+            ("[Network]", "/etc/containers/systemd/adunata.network"),
+            ("Description=Adunata", "/etc/containers/systemd/adunata.container"),
+            ("ADNT_HTTP_PUBLIC_URL", "/etc/adunata/adunata.env"),
+        ]:
+            container.succeed(f"printf %s {shlex.quote(guide_block('Podman with systemd', text))} > {file}")
+        container.wait_until_succeeds("[ -z \"$(ss --tcp --all --numeric --no-header 'sport = :8080')\" ]", timeout=90)
+        run_block(container, guide_block("Podman with systemd", "podman secret create"))
+        assert_serves_adunata(container)
+        assert_commands_reach_running_service(
+            container,
+            "systemctl show --property=MainPID adunata",
+            f"podman exec adunata adunata grant-organizer {organizer}",
+            guide_block("Run a command with Podman", "podman exec"),
+            [("http.trusted-proxies", "172.30.0.1/32", "environment")],
+        )
+        command_while_down = guide_block("Run a command with Podman", "podman run")
+        container.succeed("systemctl stop adunata.service")
+        assert_grants_role(container, command_while_down.replace(unset_comment_days, f"grant-organizer {organizer}"))
+        store_invalid_comment_days(container)
+        assert_start_stops_with_65(container)
+        container.succeed("systemctl is-failed adunata.service")
+        run_block(container, command_while_down)
+        assert_serves_adunata(container)
+        container.succeed("systemctl stop adunata.service")
+
     with subtest("Container turns unhealthy without its database"):
         container.succeed("podman run --detach --name healthchecked" + container_settings + plain_database + " adunata:latest")
         container.wait_for_open_port(8080)
@@ -642,23 +722,31 @@ pkgs.testers.runNixOSTest {
         assert_grants_role(nixos, repair.replace(unset_comment_days, f"grant-organizer {organizer}"))
         store_invalid_comment_days(nixos)
         assert_start_stops_with_65(nixos)
+        check_schema = guide_block("Find the cause of status 65", "ExecMainStatus")
+        assert run_block(nixos, check_schema) == "0\n"
+        query(nixos, "ALTER TABLE _sqlx_migrations RENAME TO hidden_migrations")
+        assert run_block(nixos, check_schema) == "65\n"
+        obstacle_file = "/run/systemd/system/adunata.service.d/obstacle.conf"
+        for obstacle in ["[Unit]\\nRequires=missing.service", "[Service]\\nExecStartPre=/run/current-system/sw/bin/false"]:
+            nixos.succeed("systemctl reset-failed adunata.service", f"printf '{obstacle}\\n' > {obstacle_file}")
+            assert run_block(nixos, check_schema) == "", f"the check reports a status although it did not run because of {obstacle}"
+        nixos.succeed(
+            "binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\\(.*\\) serve$/\\1/p')"
+            f" && printf '[Service]\\nExecStart=\\nExecStart=%s --config %%d/configuration serve --dev\\n' \"$binary\" > {obstacle_file}"
+        )
+        query(nixos, "ALTER TABLE hidden_migrations RENAME TO _sqlx_migrations")
+        nixos.succeed("systemctl reset-failed adunata.service")
+        assert run_block(nixos, check_schema) == "0\n", "the check fails for an ExecStart of the operator"
+        nixos.succeed(f"rm {obstacle_file}")
+        nixos.succeed("systemctl reset-failed adunata.service")
         run_block(nixos, repair)
         nixos.wait_for_open_port(8080)
         assert_serves_adunata(nixos)
 
-    def curl_through_proxy(client, path, options=""):
+    def curl_through_proxy(trust, client, path, options=""):
         return (
-            f"curl --fail --silent --cacert /var/lib/caddy/caddy/pki/authorities/local/root.crt --interface {client}"
+            f"curl --fail --silent {trust} --interface {client}"
             f" --resolve adunata.example.org:443:127.0.0.1 {options} https://adunata.example.org{path}"
-        )
-
-    def through_proxy(client, path, options=""):
-        return nixos.succeed(curl_through_proxy(client, path, options))
-
-    def request_link_through_proxy(client, mail, forged="192.0.2.1"):
-        body = json.dumps({"mail": mail})
-        through_proxy(
-            client, "/api/sign-in-requests", f"-H 'content-type: application/json' -H 'X-Forwarded-For: {forged}' -d '{body}'"
         )
 
     def entry_page_headers(output):
@@ -670,32 +758,75 @@ pkgs.testers.runNixOSTest {
             for name in ["strict-transport-security", "content-security-policy"]
         }
 
-    with subtest("Reverse proxy of the guide"):
-        caddyfile = "{\n  local_certs\n  skip_install_trust\n}\n" + guide_block("Reverse proxy", "reverse_proxy")
-        nixos.succeed(
-            f"printf %s {shlex.quote(caddyfile)} > /etc/adunata/Caddyfile",
-            "systemd-run --unit=caddy --setenv=HOME=/root --setenv=XDG_DATA_HOME=/var/lib/caddy"
-            " $(type -P caddy) run --adapter caddyfile --config /etc/adunata/Caddyfile",
-        )
-        nixos.wait_until_succeeds(curl_through_proxy("127.0.0.2", "/api/health"), timeout=60)
+    def assert_proxy_keeps_policy_and_sets_hsts(machine, trust, client):
+        machine.wait_until_succeeds(curl_through_proxy(trust, client, "/api/health"), timeout=60)
         head = "--dump-header - --output /dev/null"
-        direct = entry_page_headers(nixos.succeed(f"curl --fail --silent {head} http://127.0.0.1:8080/"))
-        proxied = entry_page_headers(through_proxy("127.0.0.2", "/", head))
+        direct = entry_page_headers(machine.succeed(f"curl --fail --silent {head} http://127.0.0.1:8080/"))
+        proxied = entry_page_headers(machine.succeed(curl_through_proxy(trust, client, "/", head)))
         assert direct["strict-transport-security"] == [], direct
         assert len(proxied["strict-transport-security"]) == 1, proxied
         assert re.search(r"max-age=[1-9]", proxied["strict-transport-security"][0]), proxied
         assert len(direct["content-security-policy"]) == 1, direct
         assert proxied["content-security-policy"] == direct["content-security-policy"], f"{proxied} instead of {direct}"
 
-    with subtest("Clients behind the proxy have limits of their own"):
-        query_nixos("DELETE FROM access.sign_in_links")
-        queued = int(query_nixos("SELECT count(*) FROM delivery.messages"))
+    def assert_proxy_redirects_to_https(machine):
+        target = machine.succeed(
+            "curl --silent --output /dev/null --write-out '%{redirect_url}'"
+            " --resolve adunata.example.org:80:127.0.0.1 http://adunata.example.org/members"
+        )
+        assert target == "https://adunata.example.org/members", target
+
+    def assert_clients_have_limits_of_their_own(machine, trust, client, other_client):
+        def request_link(address, mail, forged):
+            body = json.dumps({"mail": mail})
+            options = f"-H 'content-type: application/json' -H 'X-Forwarded-For: {forged}' -d '{body}'"
+            machine.succeed(curl_through_proxy(trust, address, "/api/sign-in-requests", options))
+
+        def queued():
+            return int(query(machine, "SELECT count(*) FROM delivery.messages"))
+
+        query(machine, "DELETE FROM access.sign_in_links")
+        before = queued()
         for request in range(20):
-            request_link_through_proxy("127.0.0.2", "nobody@example.org", forged=f"192.0.2.{request + 1}")
-        request_link_through_proxy("127.0.0.2", "organizer@example.org", forged="192.0.2.99")
-        assert int(query_nixos("SELECT count(*) FROM delivery.messages")) == queued, "a client got past its limit"
-        request_link_through_proxy("127.0.0.3", "organizer@example.org")
-        assert int(query_nixos("SELECT count(*) FROM delivery.messages")) == queued + 1, "clients share one limit"
+            request_link(client, "nobody@example.org", forged=f"192.0.2.{request + 1}")
+        request_link(client, "organizer@example.org", forged="192.0.2.99")
+        assert queued() == before, "a client got past its limit"
+        request_link(client, "organizer@example.org", forged="not an address")
+        assert queued() == before, "a client got past its limit with an invalid address"
+        request_link(other_client, "organizer@example.org", forged="192.0.2.99")
+        assert queued() == before + 1, "clients share one limit"
+
+    def assert_proxy_of_the_guide(machine, trust, client, other_client):
+        assert_proxy_keeps_policy_and_sets_hsts(machine, trust, client)
+        assert_proxy_redirects_to_https(machine)
+        assert_clients_have_limits_of_their_own(machine, trust, client, other_client)
+
+    with subtest("Caddy of the guide"):
+        caddyfile = "{\n  local_certs\n  skip_install_trust\n}\n" + guide_block("Reverse proxy", "reverse_proxy")
+        nixos.succeed(
+            f"printf %s {shlex.quote(caddyfile)} > /etc/adunata/Caddyfile",
+            "systemd-run --unit=caddy --setenv=HOME=/root --setenv=XDG_DATA_HOME=/var/lib/caddy"
+            " $(type -P caddy) run --adapter caddyfile --config /etc/adunata/Caddyfile",
+        )
+        assert_proxy_of_the_guide(
+            nixos, "--cacert /var/lib/caddy/caddy/pki/authorities/local/root.crt", "127.0.0.2", "127.0.0.3"
+        )
+        nixos.succeed("systemctl stop caddy.service")
+
+    with subtest("nginx of the guide"):
+        nginx_configuration = "events {}\nhttp {\n" + guide_block("nginx", "ssl_certificate") + "}\n"
+        nixos.succeed(
+            f"printf %s {shlex.quote(nginx_configuration)} > /etc/adunata/nginx.conf",
+            "install -D -m 0644 ${testCertificates}/nginx.crt /etc/ssl/adunata/fullchain.pem",
+            "install -D -m 0600 ${testCertificates}/nginx.key /etc/ssl/adunata/privkey.pem",
+            "mkdir -p /var/log/nginx",
+            "systemd-run --unit=nginx $(type -P nginx) -c /etc/adunata/nginx.conf -g 'daemon off;'",
+        )
+        assert_proxy_of_the_guide(nixos, "--cacert ${testCertificates}/authority.crt", "127.0.0.4", "127.0.0.5")
+
+    with subtest("nginx module of the guide next to recommendedProxySettings"):
+        assert guide_block("nginx", "virtualHosts") == Path("${./guide/nginx.nix}").read_text()
+        assert_proxy_of_the_guide(prebuilt, "--insecure", "127.0.0.2", "127.0.0.3")
 
     with subtest("Stop gracefully"):
         nixos.succeed("systemctl stop adunata.service")

@@ -32,6 +32,8 @@ The commands under [Container](#container) and [Release binary](#release-binary)
 
 ## NixOS
 
+The module builds Adunata from source on the machine that builds the system, because no binary cache holds the result. On an ARM server with 2 cores and 4 GB of memory, a build needs about 15 minutes with its downloads. It needs about 1 GB of memory and can push other running services into swap. The downloads are about 630 MB and take 3.1 GB in the Nix store. Another server needs other values. The build runs again for each new version of Adunata. It also runs again when an update of the nixpkgs of your system changes the Rust compiler or another build tool, even if Adunata stays the same. A small server can [use the release binary](#release-binary-on-nixos) instead.
+
 Add Adunata to the inputs of your system flake and import its module. Replace `v<version>` with the tag of the newest release, which the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) names. This way of installing needs a release, so it does not work while the list is empty:
 
 ```nix
@@ -83,6 +85,53 @@ systemd restarts the service five seconds after a failure, but not after status 
   systemd.services.adunata.serviceConfig.RestartPreventExitStatus = lib.mkForce "78";
 }
 ```
+
+### Release binary on NixOS
+
+The module can run the binary of a release instead of building one. That needs no compiler, but you maintain a version and its hashes. The binary expects the dynamic linker of an ordinary Linux distribution, so a package has to adapt it to NixOS. Save this package as `adunata.nix` next to your system flake and add it to Git:
+
+```nix
+{
+  stdenv,
+  fetchurl,
+  autoPatchelfHook,
+}:
+let
+  inherit (stdenv.hostPlatform) system;
+  hashes = {
+    x86_64-linux = "<hash of adunata-x86_64-linux.tar.gz>";
+    aarch64-linux = "<hash of adunata-aarch64-linux.tar.gz>";
+  };
+in
+stdenv.mkDerivation (finalAttrs: {
+  pname = "adunata";
+  version = "<version>";
+  src = fetchurl {
+    url = "https://github.com/kammerchor-wernigerode/adunata/releases/download/v${finalAttrs.version}/adunata-${system}.tar.gz";
+    sha256 = hashes.${system};
+  };
+  sourceRoot = ".";
+  nativeBuildInputs = [ autoPatchelfHook ];
+  buildInputs = [ stdenv.cc.cc.lib ];
+  installPhase = "install -D adunata $out/bin/adunata";
+  meta.mainProgram = "adunata";
+})
+```
+
+Replace `<version>` with the version of the release, without the `v` of its tag. Download the archive for your architecture and check it as [Release binary](#release-binary) describes. Only then copy its hash from `SHA256SUMS`. The package needs the hash of your architecture only, so you can remove the other line.
+
+Then add this module to `modules`:
+
+```nix
+{ pkgs, ... }:
+{
+  services.adunata.package = pkgs.callPackage ./adunata.nix { };
+}
+```
+
+The input `adunata` still provides the module, so its tag and the version of the package have to name the same release. The module and the binary share the names of the settings, and those can differ in another release. For an update, change the tag, the version and the hash together.
+
+The package installs only the binary. The running instance serves the [license notices](#license-notices), and the archive holds them too.
 
 ## Container
 
@@ -172,9 +221,9 @@ volumes:
 
 The reverse proxy on the host reaches Adunata through the published port. Docker forwards these connections from the gateway of the network `adunata`, so `ADNT_HTTP_TRUSTED_PROXIES` names that gateway. A proxy that runs as a container in the same network needs its own address there instead.
 
-With `restart: unless-stopped` Docker starts both containers again after a restart of the host or of the Docker daemon, unless you stopped them. It also restarts a container that exits. For Adunata that includes an exit with status 65 or 78, because Docker cannot leave out single statuses. Read the log if the container keeps restarting.
+With `restart: unless-stopped` Docker starts both containers again after a restart of the host or of the Docker daemon, unless you stopped them. It also restarts a container that exits. For Adunata that includes an exit with status 65 or 78, because Docker cannot leave out single statuses. [Podman with systemd](#podman-with-systemd) can. Read the log if the container keeps restarting.
 
-The image declares no healthcheck, so the example adds one that runs [`adunata healthcheck`](#check-readiness). With Podman, pass `--health-cmd '["adunata","healthcheck"]'` to `podman run`. Both use the exec form, because the image has no shell to run a command given as a string. The start period covers the database migrations at start. Pick interval and start period with care, because some tools act on the result. Traefik routes only to healthy containers, and Docker Swarm replaces unhealthy ones. A healthcheck runs without the arguments of the main command, so a container that passes `--config` needs `ADNT_CONFIG_FILE` instead for the healthcheck to find the file.
+The image declares no healthcheck, so the example adds one that runs [`adunata healthcheck`](#check-readiness). With Podman, pass `--health-cmd '["adunata","healthcheck"]'` to `podman run` or use the example under [Podman with systemd](#podman-with-systemd). Both use the exec form, because the image has no shell to run a command given as a string. The start period covers the database migrations at start. Pick interval and start period with care, because some tools act on the result. Traefik routes only to healthy containers, and Docker Swarm replaces unhealthy ones. A healthcheck runs without the arguments of the main command, so a container that passes `--config` needs `ADNT_CONFIG_FILE` instead for the healthcheck to find the file.
 
 For a database on another host with an authority of your own, mount the file of the authority read-only and name it in `sslrootcert`:
 
@@ -194,6 +243,148 @@ docker create --name adunata-licenses ghcr.io/kammerchor-wernigerode/adunata:lat
 docker cp adunata-licenses:/share/licenses ./licenses
 docker rm adunata-licenses
 ```
+
+### Podman with systemd
+
+Podman can run the container as a systemd service from a [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html) file. The example needs Podman 5.0 or newer and runs as root. It consists of a network, PostgreSQL and Adunata.
+
+Write the network to `/etc/containers/systemd/adunata.network`:
+
+```ini
+[Network]
+NetworkName=adunata
+Subnet=172.30.0.0/24
+Gateway=172.30.0.1
+```
+
+Write PostgreSQL to `/etc/containers/systemd/adunata-postgres.container`:
+
+```ini
+[Unit]
+Description=PostgreSQL for Adunata
+
+[Container]
+ContainerName=adunata-postgres
+Image=docker.io/library/postgres:17
+Network=adunata.network
+Volume=adunata-postgres:/var/lib/postgresql/data
+Secret=adunata-database-password
+Environment=POSTGRES_USER=adunata
+Environment=POSTGRES_DB=adunata
+Environment=POSTGRES_PASSWORD_FILE=/run/secrets/adunata-database-password
+Notify=healthy
+HealthCmd=pg_isready --username=adunata --host=127.0.0.1
+HealthInterval=10m
+HealthStartupCmd=pg_isready --username=adunata --host=127.0.0.1
+HealthStartupInterval=5s
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Write Adunata to `/etc/containers/systemd/adunata.container`:
+
+```ini
+[Unit]
+Description=Adunata
+Wants=adunata-postgres.service
+After=adunata-postgres.service
+
+[Container]
+ContainerName=adunata
+Image=ghcr.io/kammerchor-wernigerode/adunata:latest
+Network=adunata.network
+PublishPort=127.0.0.1:8080:8080
+EnvironmentFile=/etc/adunata/adunata.env
+Secret=adunata-database-password
+DropCapability=all
+NoNewPrivileges=true
+Notify=healthy
+HealthCmd=["adunata","healthcheck"]
+HealthInterval=10m
+HealthStartupCmd=["adunata","healthcheck"]
+HealthStartupInterval=5s
+
+[Service]
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=65 78
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Write the settings to `/etc/adunata/adunata.env` with mode `0600`. Podman takes everything after the first `=` as the value, so write no quotes around it:
+
+```sh
+ADNT_HTTP_PUBLIC_URL=https://adunata.example.org
+ADNT_HTTP_TRUSTED_PROXIES=172.30.0.1/32
+ADNT_DATABASE_URL=postgres://adunata@adunata-postgres/adunata
+ADNT_DATABASE_PASSWORD_FILE=/run/secrets/adunata-database-password
+ADNT_SMTP_HOST=mail.example.org
+ADNT_MAIL_SENDER=Adunata <adunata@example.org>
+ADNT_LOCALIZATION_TIME_ZONE=Europe/Berlin
+```
+
+Create the password of the database as a secret and start the services:
+
+```sh
+openssl rand -hex 32 | tr -d '\n' | podman secret create adunata-database-password -
+systemctl daemon-reload
+systemctl start adunata
+```
+
+The section `[Install]` starts both services at boot, so they need no `systemctl enable`. Podman forwards connections to the published port from the gateway of the network, so `ADNT_HTTP_TRUSTED_PROXIES` names that gateway.
+
+With `Notify=healthy` systemd counts the service as started once `adunata healthcheck` succeeds. A unit with `After=adunata.service` therefore waits until Adunata can serve requests. The start has a limit of its own in `TimeoutStartSec`, because it includes the pull of the image, the migrations and the first healthcheck. 30 minutes are enough for a slow device. When the limit ends, systemd stops the container and starts it again. Podman runs each healthcheck as a transient systemd unit that writes to the journal. The example therefore checks every 5 seconds only during the start and every 10 minutes afterwards.
+
+systemd restarts Adunata five seconds after a failure, but not after status 65 or 78, see [Commands](#commands). `journalctl -u adunata` shows the log.
+
+On an ARM server with few users, Adunata, nginx and the healthchecks together need about 41 MiB of memory at most. PostgreSQL needs its own memory on top.
+
+#### Run a command with Podman
+
+While the service runs, run a command in its container:
+
+```sh
+podman exec adunata adunata config --list
+```
+
+While the service is down, a second container with the same settings and secrets runs the command. This block removes the value of `retention.comment-days` and then starts the service:
+
+```sh
+podman run --rm --network=adunata --env-file=/etc/adunata/adunata.env \
+  --secret=adunata-database-password --cap-drop=all --security-opt=no-new-privileges \
+  ghcr.io/kammerchor-wernigerode/adunata:latest adunata config --unset retention.comment-days
+systemctl start adunata
+```
+
+Both blocks take other commands too, such as `grant-organizer organizer@example.org Ada Lovelace` in place of `config` and its arguments. Name the same image as in `adunata.container`. If you change the network, the secrets or the volumes there, change them in the second block too.
+
+#### Update with Podman
+
+Read [Updates](#updates) first. With the tag of a full version, or to move to another minor version, change `Image` in `adunata.container` to the newer release and run `systemctl daemon-reload`. Then pull the image that `Image` names and restart the service, here for the tag `latest`:
+
+```sh
+podman pull ghcr.io/kammerchor-wernigerode/adunata:latest
+systemctl restart adunata
+```
+
+The restart alone pulls no newer image under the same tag.
+
+`podman auto-update` can do this by itself. Set `Image` to the tag of a minor version, such as `2027.0`, because its patch releases need no action from you. Add the line `AutoUpdate=registry` below `Image`. Then run `systemctl daemon-reload`, restart Adunata and turn on the timer, which looks for a new image once a day:
+
+```sh
+systemctl enable --now podman-auto-update.timer
+```
+
+If the new image does not start, Podman returns to the previous one. `Notify=healthy` makes this work, because Podman otherwise does not notice that Adunata failed to become ready. The next run of the timer tries the new image again, so Adunata is down on each run until a working image is out. An image that exits costs a few seconds. An image that runs but never becomes ready costs the whole time in `TimeoutStartSec`, so lower that value to a few minutes if your host pulls and starts the image faster. The return needs the image that Podman already holds, so do not set `Pull=newer`. With it, the restart pulls the new image again and the return fails. If you want `Pull=newer`, turn the return off with `podman auto-update --rollback=false`.
 
 ## Release binary
 
@@ -275,7 +466,70 @@ Caddy gets the certificate and redirects HTTP to HTTPS by itself. For the certif
 
 Adunata does not set `Strict-Transport-Security`, so the proxy has to. With the value above, a browser that has opened the instance refuses plain HTTP for this host for a year.
 
-The proxy has to pass the network address of the client in `X-Forwarded-For`, and [`ADNT_HTTP_TRUSTED_PROXIES`](configuration.md#settings) has to name the address of the proxy. If one of the two is missing, all clients share the limit of 20 sign-in requests per hour. Adunata then sends no sign-in links once they have used it up. Caddy sets the header by itself and drops the value that a client sends, so no client can pose as another one. Another proxy has to do the same. The default of the setting covers a proxy on the same host, except for the [container](#container), which sees another address.
+The proxy has to pass the network address of the client in `X-Forwarded-For`, and [`ADNT_HTTP_TRUSTED_PROXIES`](configuration.md#settings) has to name the address of the proxy. If one of the two is missing, all clients share the limit of 20 sign-in requests per hour. Adunata then sends no sign-in links once they have used it up. Caddy sets the header by itself and drops the value that a client sends, so no client can pose as another one. Another proxy has to do the same, as the example for [nginx](#nginx) does. The default of the setting covers a proxy on the same host, except for the [container](#container), which sees another address.
+
+### nginx
+
+nginx gets no certificate and does not redirect HTTP to HTTPS by itself. This example for nginx on the same host does both parts with two servers. Put it into a file that nginx includes in its `http` block, such as `/etc/nginx/conf.d/adunata.conf`, and set the paths of your certificate and its key:
+
+```nginx
+server {
+  listen 80;
+  listen [::]:80;
+  server_name adunata.example.org;
+  return 301 https://$host$request_uri;
+}
+
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  server_name adunata.example.org;
+  ssl_certificate /etc/ssl/adunata/fullchain.pem;
+  ssl_certificate_key /etc/ssl/adunata/privkey.pem;
+  add_header Strict-Transport-Security "max-age=31536000" always;
+
+  location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header X-Forwarded-For $remote_addr;
+  }
+}
+```
+
+`$remote_addr` replaces the value that a client sends. Many guides use `$proxy_add_x_forwarded_for` instead. That variable appends the address to the value of the client, so a client can write entries of its own into the header.
+
+On NixOS, `services.nginx.recommendedProxySettings` sets the header with `$proxy_add_x_forwarded_for` for every host. Turn it off for the location of Adunata, because a second `proxy_set_header` beside it sends the header twice. This module does so and gets the certificate from Let's Encrypt. Replace the mail address, which Let's Encrypt uses to contact you:
+
+```nix
+{
+  networking.firewall.allowedTCPPorts = [
+    80
+    443
+  ];
+  security.acme = {
+    acceptTerms = true;
+    defaults.email = "admin@example.org";
+  };
+  services.nginx = {
+    enable = true;
+    virtualHosts."adunata.example.org" = {
+      enableACME = true;
+      forceSSL = true;
+      extraConfig = ''
+        add_header Strict-Transport-Security "max-age=31536000" always;
+      '';
+      locations."/" = {
+        proxyPass = "http://127.0.0.1:8080";
+        recommendedProxySettings = false;
+        extraConfig = ''
+          proxy_set_header X-Forwarded-For $remote_addr;
+        '';
+      };
+    };
+  };
+}
+```
+
+### Headers of the entry page
 
 Adunata serves its entry page at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers. For these paths the proxy must not replace the `Content-Security-Policy` and must not add one that restricts `style-src-elem`, `style-src` or `default-src`, because the dialogs of the client otherwise lose their scroll lock, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.
 
@@ -296,11 +550,46 @@ The binary runs the server with `adunata serve`, which the image, the example un
 |75|The connection to the database failed for a reason that may pass, such as a database that does not answer yet or that shuts down. A socket path that does not exist counts as well, because Adunata cannot tell it from a socket that does not exist yet. For `serve`, a commit of the migrations that the database did not confirm counts as well, whatever the cause, see [Updates](#updates).|
 |78|The configuration is invalid.|
 
+### Find the cause of status 65
+
+Status 65 has two causes that need different actions. Either the schema of the database does not fit the release or a [setting in the database](configuration.md#settings-in-the-database) has an invalid value. A script can tell them apart with `adunata config http.public-url`. This command checks the schema and then reads a setting that the database cannot hold, so an invalid value there does not matter. It needs the release, the settings and the passwords of the service.
+
+In a container and with the release binary, put `config http.public-url` in place of `config --unset retention.comment-days` in the block for your way of installing under [Change a setting while the server is down](#change-a-setting-while-the-server-is-down) or [Run a command with Podman](#run-a-command-with-podman). Leave out the line that starts the service. The block then ends with the status of the check.
+
+On NixOS, run this block as root while the service is down. The unit runs the check once in place of the server, and the block prints its status:
+
+```sh
+binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\(.*\) serve.*/\1/p' | tail -n 1)
+mkdir -p /run/systemd/system/adunata.service.d
+printf '[Service]\nType=oneshot\nRestart=no\nExecStart=\nExecStart=%s config http.public-url\n' "$binary" > /run/systemd/system/adunata.service.d/zz-check.conf
+systemctl daemon-reload
+before=$(systemctl show --property=ExecMainStartTimestampMonotonic --value adunata)
+systemctl restart adunata || true
+started=$(systemctl show --property=ExecMainStartTimestampMonotonic --value adunata)
+if [ "$started" = 0 ] || [ "$started" = "$before" ]; then
+  echo "The check did not run, see systemctl status adunata" >&2
+else
+  systemctl show --property=ExecMainStatus --value adunata
+fi
+rm /run/systemd/system/adunata.service.d/zz-check.conf
+systemctl daemon-reload
+```
+
+The status tells what to do:
+
+|Status of the check|Cause|Action|
+|-|-|-|
+|0|The schema fits. A setting has an invalid value, which the log of `serve` names.|Remove the value with `adunata config --unset <setting>` and start the service.|
+|65|The schema does not fit the release. The log of `serve` names the reason.|If a migration failed, start the release that ran before, because the database is unchanged. If a newer release has migrated the database, start that release again, see [Return to an older release](#return-to-an-older-release). [Updates](#updates) describes the case that a migration has changed before the first stable release.|
+|Any other|The check could not read the schema.|Follow the table above and run the check again.|
+
+Do not let a script delete or recreate the database after status 65 alone. A single invalid setting causes that status too, and the script would delete all data because of it.
+
 ### Recover organizer access
 
 An operator who lost access to every organizer mailbox makes another member an organizer with `adunata grant-organizer`. The command connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that holds every migration of its release, because only `serve` migrates the database. The server of the same release or of a newer one must therefore have started against it. If a newer one has, the database must still [support the release](#return-to-an-older-release) of the command. Otherwise the command changes nothing and exits with status 65.
 
-The command needs the settings and the passwords of the service. The calls below pass them for each way of installing. Replace the address and both names. Put a name with a space or an apostrophe in double quotes, such as `"O'Brien"`. If the service names its [configuration file](configuration.md#configuration-file) with `--config`, add the same option to the command.
+The command needs the settings and the passwords of the service. The calls below pass them for each way of installing. Replace the address and both names. Put a name with a space or an apostrophe in double quotes, such as `"O'Brien"`. If the service names its [configuration file](configuration.md#configuration-file) with `--config`, add the same option to the command. For Podman with systemd, use the blocks under [Run a command with Podman](#run-a-command-with-podman).
 
 On NixOS, run this block in Bash as root while the service runs. It takes the settings, the passwords and the configuration file from the running service. If the service is down, use [the block that works without it](#change-a-setting-while-the-server-is-down).
 
@@ -341,7 +630,7 @@ It starts a unit of its own with the settings and passwords of the example unit.
 
 ### Read and change settings
 
-`adunata config` shows the settings and changes those that can live in the database while the server runs. The [configuration reference](configuration.md#settings-in-the-database) lists these settings and the arguments of the command. Like [`grant-organizer`](#recover-organizer-access) the command needs the settings of the service and a database that fits its release. With other settings it shows other values and misses the settings that the service locks. The calls below print every setting. To change one, put for example `config ensemble.name "Vocal Ensemble"` in place of `config --list`.
+`adunata config` shows the settings and changes those that can live in the database while the server runs. The [configuration reference](configuration.md#settings-in-the-database) lists these settings and the arguments of the command. Like [`grant-organizer`](#recover-organizer-access) the command needs the settings of the service and a database that fits its release. With other settings it shows other values and misses the settings that the service locks. For Podman with systemd, use the blocks under [Run a command with Podman](#run-a-command-with-podman). The calls below print every setting. To change one, put for example `config ensemble.name "Vocal Ensemble"` in place of `config --list`.
 
 On NixOS, run this block in Bash as root while the service runs:
 
@@ -376,7 +665,7 @@ The command prints the values to standard output. Its log goes to standard error
 
 #### Change a setting while the server is down
 
-An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The blocks for NixOS that read `/proc` and the calls with `docker compose exec` need a running service. The calls below work without one, on NixOS too. They remove the value of `retention.comment-days`.
+An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The blocks for NixOS that read `/proc` and the calls with `docker compose exec` need a running service. The calls below work without one, on NixOS too. They remove the value of `retention.comment-days`. Podman with systemd has [a block of its own](#run-a-command-with-podman).
 
 In a container, start a second container of the same service for the command and then the service:
 
@@ -402,7 +691,7 @@ systemctl restart adunata
 On NixOS, let the unit run the command once before it starts the server. The command then gets the settings, the passwords and the configuration file of the unit. Run this block as root. It also starts the service:
 
 ```sh
-binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\(.*\) serve$/\1/p')
+binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\(.*\) serve.*/\1/p' | tail -n 1)
 mkdir -p /run/systemd/system/adunata.service.d
 printf '[Service]\nExecStartPre=%s\n' "$binary config --unset retention.comment-days" > /run/systemd/system/adunata.service.d/repair.conf
 systemctl daemon-reload
@@ -443,7 +732,7 @@ Only the newest minor version gets fixes, also for vulnerabilities. A fix arrive
 
 With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run the tag of a minor version, such as `2027.0`, or the tag of a full version. The tag of a minor version follows only its patch releases. The table under [Container](#container) compares the tags.
 
-If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v<version>`:
+If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). With the [release binary on NixOS](#release-binary-on-nixos) you never run a commit from `main`. Otherwise you run one if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v<version>`:
 
 ```sh
 gh api "repos/kammerchor-wernigerode/adunata/compare/<commit>...v<version>" --jq .status
@@ -453,7 +742,7 @@ The release contains the commit if the command prints `ahead` or `identical`.
 
 The steps depend on how you installed Adunata:
 
-- On NixOS, update the input `adunata` and rebuild the system. Run these commands in the directory of your system flake, here for the host `server`:
+- On NixOS, update the input `adunata` and rebuild the system. If you use the [release binary on NixOS](#release-binary-on-nixos), change the version and the hash in its package first. Run these commands in the directory of your system flake, here for the host `server`:
 
   ```sh
   nix flake update adunata
@@ -472,7 +761,9 @@ The steps depend on how you installed Adunata:
 
   An update by a tag that moves, such as `latest` or the tag of a minor version, does not verify the image. To run only a verified image, first verify the digest of the newer release as [Container](#container) describes and set `image` in the Compose file to it.
 
-  Without Compose, pull the newer image, remove the container and create it again with the same options.
+  With [Podman and systemd](#podman-with-systemd), follow [Update with Podman](#update-with-podman).
+
+  Without Compose and systemd, pull the newer image, remove the container and create it again with the same options.
 - With the release binary, download the newer archive and its `SHA256SUMS` into an empty directory, because the archives of all releases have the same file names. Verify the archive there as [Release binary](#release-binary) describes, but do not run the commands that install it, because they overwrite the settings and the passwords.
 
   The commands below replace only the binary and the unit. Every file under `/etc/adunata` stays as it is, and so do the drop-ins that `systemctl edit` writes without `--full`. Changes made in the unit file itself are lost, also those made with `systemctl edit --full`, so move them to a drop-in before you install the new unit.

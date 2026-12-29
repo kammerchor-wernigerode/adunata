@@ -95,6 +95,13 @@ in
         description = "How Adunata protects the connection to the mail server.";
       };
 
+      helloName = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "adunata.example.org";
+        description = "Name that Adunata gives to the mail server in EHLO, a domain name or an address literal. When null, the configuration file can set it. Without a value Adunata sends the host name of the system.";
+      };
+
       username = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
@@ -264,6 +271,9 @@ in
       }
       // lib.optionalAttrs (cfg.retention.responseDays != null) {
         ADNT_RETENTION_RESPONSE_DAYS = toString cfg.retention.responseDays;
+      }
+      // lib.optionalAttrs (cfg.smtp.helloName != null) {
+        ADNT_SMTP_HELLO_NAME = cfg.smtp.helloName;
       }
       // lib.optionalAttrs (cfg.smtp.username != null) { ADNT_SMTP_USERNAME = cfg.smtp.username; }
       // lib.optionalAttrs (cfg.legal.privacyUrl != null) {
