@@ -285,9 +285,13 @@ describe('choice of members to invite', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(1)
   })
 
-  it('keeps every tick and shows an error when the invitees of a preselection fail to load', async () => {
+  it.each([
+    ['with status 500', () => new HttpResponse(null, { status: 500 })],
+    ['with an empty body', () => new HttpResponse(null, { status: 200 })],
+    ['with a body that is no list', () => HttpResponse.json({ invitations: [] })],
+  ])('keeps every tick and shows an error when the server answers a preselection %s', async (_, answer) => {
     openChoice()
-    server.use(http.get('*/api/gatherings/6/invitations', () => new HttpResponse(null, { status: 500 })))
+    server.use(http.get('*/api/gatherings/6/invitations', answer))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await applyPreselection(/Summer concert/)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()

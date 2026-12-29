@@ -128,10 +128,13 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   async function applyLoaded<Answer extends { status: number }>(request: Promise<Answer>, memberIdsOf: (answer: Answer) => number[] | undefined) {
     const movesAtStart = moves.current
     const clearingsAtStart = choiceClearings()
-    const answer = await request.catch(() => undefined)
-    if (answer?.status === 401) clearStoredChoices()
+    const loaded = await request
+      .then((answer) => {
+        if (answer.status === 401) clearStoredChoices()
+        return memberIdsOf(answer)
+      })
+      .catch(() => undefined)
     if (!mounted.current || moves.current !== movesAtStart) return
-    const loaded = answer && memberIdsOf(answer)
     if (!loaded) {
       setApplied([])
       setPreselectionFailed(true)
