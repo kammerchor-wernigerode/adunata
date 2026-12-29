@@ -377,7 +377,7 @@ Each kind of state has one place.
 |State of an action, meaning whether it runs and how it failed last|The shared store `client/src/hooks/actionStore.ts`, which only `useSubmission` starts and ends|
 |Preference for this device|Zustand with its middleware `persist`, in the local storage. The language is the exception. It is a single value that `client/src/l10n/bundle.ts` reads before React renders.|
 
-[ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives.
+[ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives. The table does not cover whether a request runs or failed. For data that a page loads, [State of a source of data](#state-of-a-source-of-data) says so.
 
 Every action has the same place because some actions outlive their page and because all of them show the same lock and sign on their button. The mutations of TanStack Query do not fit. They pause while the browser reports no connection, and they count every answer as a success, also one with status 500.
 
@@ -392,6 +392,29 @@ The sign of an action stays for a minimum time once it has appeared. So the quer
 |A store belongs to the route, the domain module or the shared block that owns the state. The state of an action belongs to the shared block `client/src/hooks/`. No single store holds the state of the whole client.|Code that changes together stays together.|
 |A store reaches the storage of the browser only through the adapter `browserStorage`. It checks stored data before the store uses it. It stores no version, so the check of a store also has to accept or convert the older forms of its data. The stored choices of an invitation are the exception. They belong to one invitation in progress and are quick to repeat, so their store reads no older form and only removes it when the session ends. When the browser refuses to write, the store keeps the value in memory until the page reloads, and the adapter tells the store about the refusal. The person sees no message. Unsaved input is the exception. Its store uses that report to fall back to the history entry, as the rule for unsaved input above says.|A blocked or full storage and invalid data never break a page, and unsaved input still survives a reload.|
 |A store in the local storage follows a change that another tab makes.|A preference belongs to the device and not to one tab.|
+
+### State of a source of data
+
+A page knows the data of each request as a source with one of three states.
+
+|State|Meaning|
+|-|-|
+|Loading|No answer yet, or the answer that the session is missing, because the sign-in page follows|
+|Loaded|The data, also when their last reload failed, which marks them as out of date|
+|Failed|No data and a failed request, or a record that does not exist|
+
+One function wraps every generated query and lets it fail when the API answers with an unexpected status. A failed answer therefore never replaces good data in the cache, and the content of a page survives a failed reload. Three answers stay successes, because each of them says something about the data, namely the data themselves, a missing session and a missing record. Letting the call itself fail was rejected, because a refused write also uses it and the form needs that answer. A check in each page was rejected, because one forgotten place would put a failed answer back into the cache.
+
+The data of a page are critical or secondary.
+
+|Kind|Meaning|Failure|
+|-|-|-|
+|Critical|The title or the main content needs them.|The whole page shows its error notice at once.|
+|Secondary|They belong to an [area of the page](12-glossary.md).|Only the area shows a failure with its own retry.|
+
+The loader of a page starts all its requests together and waits for them, so that a fast page appears in one step. One clock counts from the press that opens the page. Once it runs out, the page appears with what is there, and a [skeleton](12-glossary.md) stands for each missing part. While critical data are missing, the skeleton of the whole page stands instead. A page without a skeleton waits until its data are there. The capability [`user-interface`](../../openspec/specs/user-interface/spec.md) holds the times and the texts.
+
+No request for data repeats on its own, and none waits for a connection. A person therefore sees a failure at once and decides about the next attempt.
 
 ## Process model
 
