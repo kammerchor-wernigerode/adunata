@@ -18,8 +18,8 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
   const [asking, setAsking] = useState(false)
   const open = gathering.projectIds.length > 0 && !gathering.cancelled && !gathering.ended
   const lineUpQuery = useListLineUpAt(gathering.id, { query: { enabled: open } })
-  const lineUp = loadedData(lineUpQuery)
-  const offered = open && lineUp?.some((member) => member.invitationId === invitationId && !member.takenOut) === true
+  const lineUp = open ? loadedData(lineUpQuery) : undefined
+  const offered = lineUp?.some((member) => member.invitationId === invitationId && !member.takenOut) === true
   const shown = offered || asking
   useFocusAfterQuestion(asking, shown ? 'section' : 'none')
   if (!shown) return null

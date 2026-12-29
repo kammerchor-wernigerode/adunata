@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getReadSettingsQueryKey } from '@/api/generated/api'
+import { getListLineUpAtQueryOptions, getReadSettingsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -157,6 +157,15 @@ describe('invitation page for organizers', () => {
     await screen.findByRole('radio', { name: 'No' })
     await act(resultRendered)
     expect(screen.getByText(/changed by the member/)).toBeTruthy()
+  })
+
+  it('stays usable when a line-up that the gathering does not need has failed', async () => {
+    const { queryClient } = invitationPage()
+    await screen.findByRole('radio', { name: 'Yes' })
+    await act(() => queryClient.prefetchQuery(getListLineUpAtQueryOptions(5)))
+    await act(resultRendered)
+    expect(queryClient.getQueryData(getListLineUpAtQueryOptions(5).queryKey)?.status).toBe(404)
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeTruthy()
   })
 
   it('asks for the settings again on a page opened again after an error', async () => {
