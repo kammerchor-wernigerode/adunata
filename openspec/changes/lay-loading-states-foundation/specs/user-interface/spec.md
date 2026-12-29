@@ -29,7 +29,7 @@ From 1 second after the press the page SHALL appear with what is there, and each
 - **THEN** the frame stays and the main area shows the skeleton of the page
 
 ### Requirement: Slow check of a known session
-A check of a session that the client already knows SHALL not hold the page back for longer than 1 second after the press. When that check fails later, the page SHALL show and stay without a notice, and the next press SHALL check the session again.
+A check of a session that the client already knows SHALL not hold the page back for longer than 1 second after the press. When that check fails later, the page SHALL show and stay without a notice, and the next press SHALL check the session again. A navigation to the address that shows already SHALL not wait for the check.
 
 #### Scenario: Check of the session is slow
 - **WHEN** a signed-in organizer opens a gathering, the client checks the session again and that check has no answer after 1 second
@@ -38,6 +38,10 @@ A check of a session that the client already knows SHALL not hold the page back 
 #### Scenario: Slow check of the session fails
 - **WHEN** that check then gets no answer or an answer with status 500, and the data of the gathering arrive
 - **THEN** the page of the gathering shows in the frame of the organizer area and stays, and no error page shows
+
+#### Scenario: Slow check fails on a page with a notice
+- **WHEN** a page opens with a notice after 1 second, such as the one about a member who was taken off a gathering, and the check of the session then fails
+- **THEN** the page stays with its notice and no error page shows
 
 ### Requirement: Failure of critical data
 When critical data fail, the page SHALL show the notice of "Page that does not load" without waiting for the other data. A skeleton that already stands SHALL first stay for its shortest time. While "Try again", in German "Erneut versuchen", runs on that notice, the notice SHALL stay and no skeleton SHALL come back.
@@ -55,6 +59,10 @@ When critical data fail, the page SHALL show the notice of "Page that does not l
 - **WHEN** "Try again" on that notice failed and the organizer presses it again
 - **THEN** the failed requests go out again and the notice stays until they have their answers
 
+#### Scenario: Another page during a retry
+- **WHEN** "Try again" on that notice runs, the organizer opens another page and its critical data have no answer 1 second after that press
+- **THEN** the main area shows the skeleton of the other page
+
 ### Requirement: Shortest time of a skeleton
 A skeleton that has appeared SHALL stay for at least 500 milliseconds. The content or the failure SHALL then replace it without a transition.
 
@@ -63,7 +71,7 @@ A skeleton that has appeared SHALL stay for at least 500 milliseconds. The conte
 - **THEN** the skeleton stays until 500 milliseconds after it appeared and the responses then replace it
 
 ### Requirement: Data of a link before the press
-The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. A failure of such a request before the press SHALL show nothing, and the open page SHALL keep its content, its input and its alerts. A value that was saved while such a request ran SHALL stay. When the page behind the link holds a form, the form SHALL open with the values that the press loaded.
+The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. A failure of such a request before the press SHALL show nothing, and the open page SHALL keep its content, its input and its alerts. An answer with status 401 before the press SHALL not lead to the sign-in page. A value that was saved while such a request ran SHALL stay, also when the request answers after the save. When the page behind the link holds a form, the form SHALL open with the values that the press loaded.
 
 #### Scenario: Pointer rests on a link
 - **WHEN** an organizer rests the pointer on a gathering in the gathering list without a press
@@ -80,6 +88,15 @@ The client SHALL request the data of the page behind a link of the client when t
 #### Scenario: Request before the press fails on an open form
 - **WHEN** an organizer has changed a field of a settings form, rests the pointer on "Cancel" without a press and the request for the settings fails
 - **THEN** the form stays with the changed field and no failure shows
+
+#### Scenario: Session ended before the press
+- **WHEN** the session has ended and an organizer with a changed field in a settings form rests the pointer on "Cancel" without a press
+- **THEN** the form stays with the changed field
+- **AND** a press on "Cancel" leads to the sign-in page
+
+#### Scenario: Save while the request runs
+- **WHEN** the organizer rests the pointer on "Cancel", saves the form and the request for the settings answers after that with the old value
+- **THEN** the client keeps the saved value
 
 #### Scenario: Request before the press for data that failed
 - **WHEN** a list of the open page shows its alert and the organizer rests the pointer on a link whose page needs the same data
@@ -102,6 +119,10 @@ When data that already show load again and that load ends without an answer or w
 #### Scenario: Responses fail to load again
 - **WHEN** the page of a gathering shows its responses, they load again and the server answers with status 500
 - **THEN** the page still shows the responses
+
+#### Scenario: Address that shows is opened again
+- **WHEN** the step "Check the invitation" shows, a navigation leads to the same address and the gathering or the project fails to load again
+- **THEN** the step stays and no error page shows
 
 #### Scenario: List with an alert
 - **WHEN** the list of members shows, it loads again and the server answers with status 500
@@ -190,6 +211,10 @@ The failure of an area SHALL appear in a region with `role="alert"` that stood o
 #### Scenario: Name before the text
 - **WHEN** the responses of a gathering fail
 - **THEN** the region with `role="alert"` reads "Responses: Adunata did not answer. Try again in a moment.", in German "Rückmeldungen: Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", and the visible text has no name in front
+
+#### Scenario: Section that needs its own data
+- **WHEN** the gatherings fail on the page of a member in a project
+- **THEN** the region with `role="alert"` reads "Link to the project: Adunata did not answer. Try again in a moment."
 
 #### Scenario: Area failed before the page appeared
 - **WHEN** the responses fail 0.2 seconds after the press and the gathering answers after 0.5 seconds

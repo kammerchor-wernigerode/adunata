@@ -19,6 +19,9 @@ Tests of the timing hold the request with `heldRequest` from `client/src/testing
 - [x] 2.5 Let the check of a known session hold a navigation only until 1 second after the press. Verify with tests for "Check of the session is slow" and "Slow check of the session fails".
 - [x] 2.6 Put the newest data back after a failed preload and keep the alerts of the open page with the hook `useFailedToLoad`. Verify with tests for "Request before the press for data that failed" and "Retry of a list", and with unit tests for a value that was saved while the preload ran and for a reload that replaced the preload.
 - [x] 2.7 Lead from the page to invite members to a project to the page of the project when its gatherings first answer after a failure and none takes responses. Verify with a test for that retry, with one that a link pressed during the retry leads to its own page and with one that a later reload keeps the step "Check".
+- [x] 2.8 Keep a page that shows when its address is opened again and the session or its critical data fail. Verify with tests for "Slow check fails on a page with a notice" and "Address that shows is opened again" for a gathering and for a project.
+- [x] 2.9 Keep a saved value and an open form through a request that a link sent before the press. Verify with tests for "Session ended before the press" and "Save while the request runs", and with unit tests for data that a save outdates while the request runs.
+- [x] 2.10 End the retry of the error page without its load when another page was opened meanwhile. Verify with a test for "Another page during a retry".
 
 ## 3. Skeleton, area and announcements
 
@@ -28,7 +31,7 @@ Tests of the timing hold the request with `heldRequest` from `client/src/testing
 - [x] 3.4 Add the area on top of `LoadFailed` and `useRetry`. Verify with tests for "Answer right after the skeleton appeared", "Retry runs", "Retry works", "Retry fails", "Name before the text" and "Area failed before the page appeared".
 - [x] 3.5 Move the focus to the main area when the skeleton of a page appears, with the function behind the skip link, and let `useBreadcrumbs` treat a pending page as not shown. Verify with tests for "Pressed link is gone", for a pressed link that stays, such as one in the sidebar, for the first page of a visit and for "Skeleton of a page".
 - [x] 3.6 Add "Skeleton" and "Area of a page" to the glossary in section 12 of arc42. Verify with `python3 dev/markdown_links.py`.
-- [x] 3.7 Show the failure of the line-up on the page of an invitation and of the gatherings on the page of a member in a project in the section that needs them. Verify with tests for "Area that only some records have" on both pages.
+- [x] 3.7 Show the failure of the line-up on the page of an invitation and of the gatherings on the page of a member in a project in the section that needs them. Verify with tests for "Area that only some records have" on both pages and with one for "Section that needs its own data".
 
 ## 4. Page of one gathering
 

@@ -70,11 +70,15 @@ One function starts all requests of a page at once, waits for the critical ones,
 
 The router counts a finished preload as a loaded match, whatever `defaultPreloadGcTime` says, and would show the page while its loader still runs behind it. A form would then take outdated values, and saving it would overwrite newer ones. All loaders therefore block. The member list also loads again when only its filter changes. Its loader starts that reload and returns, so the filter does not wait.
 
-The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock. When the client already knows a session, the check holds a navigation only until 1 second after the press. The page then goes on, so its skeleton can appear, and a later answer with status 401 leads to the sign-in page as for any request. When the check fails after that second, the page shows and stays, because good data survive a failed reload everywhere, and the session that the client knows is such data. Each request for data checks the session on the server anyway, and the next press checks it again. An error page that replaces a page already in use was rejected. A preload, a visit without a known session and a navigation to the same path, which starts no clock, wait for the answer.
+The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock. When the client already knows a session, the check holds a navigation only until 1 second after the press. The page then goes on, so its skeleton can appear, and a later answer with status 401 leads to the sign-in page as for any request. When the check fails after that second, the page shows and stays, because good data survive a failed reload everywhere, and the session that the client knows is such data. Each request for data checks the session on the server anyway, and the next press checks it again. An error page that replaces a page already in use was rejected. A preload and a visit without a known session wait for the answer. A navigation to the address that shows already, such as the one of `useArrivalNotice`, does not wait at all. One that changes only the search, such as a new press on "Members", waits, but a failure of the check does not replace the page.
+
+The router runs the loader again when the address that shows is opened once more. `_organizer/route.tsx` then hands the loaders a query client that answers with the data in the cache when a request fails, so the page keeps its content. It covers every page of the organizers, and no loader needs a rule of its own. The first opening of a page still fails with its critical data.
 
 ### Failure of a preload
 
-A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that a press has joined. A value that was saved while the request ran stays too, so the client puts back the newest data and not those from before the request. Turning the preload off for such links was rejected, because each new link would need that decision.
+A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that a press has joined. A value that was saved while the request ran stays too, so the client puts back the newest data and not those from before the request. A save that outdates the data while the request runs keeps them out of date, because the answer may come from before the save. Before a press the client cancels such a request. A save that writes its answer into the cache cancels the running requests for the same data first.
+
+An answer with status 401 to such a request changes nothing before the press either. The sign-in page would otherwise take the input of an open form from a person who only moved the pointer. The press asks again and leads to the sign-in page. Turning the preload off for such links was rejected, because each new link would need that decision.
 
 ### Session and interface texts
 
@@ -99,7 +103,7 @@ Before the gathering is there, nobody knows whether it is in a project. The load
 
 The cost is one or two requests that the page does not use. Guessing from the cached gathering list was rejected, because a wrong guess lets a skeleton appear before 1 second. Failures of data that the gathering does not need stay without effect. If the time zone is still missing when the head appears, the line of the times keeps its height empty. A failed load of the settings keeps today's fallback.
 
-Two other pages also have data that decide only about one section, namely the line-up on the page of an invitation and the gatherings on the page of a member in a project. When these fail, the page keeps its content and its input, and the section shows its heading with the failure and "Try again", which loads only these data. While they load for the first time, nothing stands there, because the section may not belong to the member and a skeleton would then announce something that never comes.
+Two other pages also have data that decide only about one section, namely the line-up on the page of an invitation and the gatherings on the page of a member in a project. When these fail, the page keeps its content and its input, and the section shows its heading with the failure and "Try again", which loads only these data. A region with `role="alert"` announces the failure with the name of the section, as in every area. While they load for the first time, nothing stands there, because the section may not belong to the member and a skeleton would then announce something that never comes.
 
 ### Alerts outside of an area
 
@@ -117,6 +121,10 @@ One component in `client/src/components/` takes a name, a source, a skeleton, th
 - An area whose heading comes with its data gets a heading for its failure.
 
 `LoadFailed` keeps its use on the other pages.
+
+### Leaving the error page during a retry
+
+"Try again" on the error page turns skeletons off while the page behind the notice loads. When the organizer has opened another page in the meantime, the retry ends without that step, so the other page keeps its clock and its skeleton.
 
 ### The page of one gathering
 
