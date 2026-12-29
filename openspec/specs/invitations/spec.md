@@ -1010,3 +1010,70 @@ The invitation mail and the reminder mail of a gathering with times SHALL name t
 #### Scenario: Gathering without times
 - **WHEN** an organizer invites a member to a gathering without times
 - **THEN** subject and head name the days as before
+
+### Requirement: Stored choice ends with the session
+When the session of the organizer ends, by signing out or because it expired, the client SHALL remove the ticks, the search and the view that it stored for every step "Choice", from memory and from the session storage. It SHALL do so in the tab of the sign-out and in every other tab once a request there shows that the session has ended. This limits the requirement "Browser history of the invitation steps".
+
+#### Scenario: Reload after the session expired
+- **WHEN** an organizer ticks two members for a gathering, the session expires unnoticed and the organizer reloads the page
+- **THEN** the sign-in page opens and the session storage holds neither the ticked members nor the search
+
+#### Scenario: Refused save shows that the session expired
+- **WHEN** an organizer ticks two members for a gathering, opens the form for a new member, the session expires and the server answers "Save", in German "Speichern", with status 401
+- **THEN** the sign-in page opens and the session storage holds neither the ticked members nor the search
+
+#### Scenario: Refused save while the session cannot be checked
+- **WHEN** an organizer ticks two members for a gathering, opens the form for a new member, and the server answers "Save", in German "Speichern", with status 401 and every check of the session with status 500
+- **THEN** the session storage holds neither the ticked members nor the search
+
+#### Scenario: Organizer left the form before the refused save
+- **WHEN** an organizer ticks two members for a gathering, saves a change of a gathering, opens another page before the answer, and the server then answers the save with status 401
+- **THEN** the organizer stays on the other page, and the session storage holds neither the ticked members nor the search
+
+#### Scenario: Preselection shows that the session expired
+- **WHEN** an organizer ticks two members for a gathering, the session expires and the server answers the request of a preselection with status 401
+- **THEN** the step "Choice" shows without a tick and with an error notice, and the session storage does not hold the ticked members
+
+#### Scenario: Failed sign-out
+- **WHEN** an organizer ticks two members for a gathering, presses "Sign out", in German "Abmelden", and the server answers with status 500
+- **THEN** the step "Choice" still shows both ticks
+
+### Requirement: Preselection that loads while the session ends
+A preselection that is still loading when the client removes the stored choices because the session ended SHALL tick nobody.
+
+#### Scenario: Preselection still loads when the choice is removed
+- **WHEN** an organizer applies a preselection in the step "Choice" and the client removes the stored choices before the members of the preselection have loaded
+- **THEN** the preselection ticks nobody once its members have loaded
+
+### Requirement: Step "Choice" after a new sign-in
+An entry of the step "Choice" shown again after a new sign-in SHALL show the choice that the entry started with. Copies in the browser history are not part of this requirement. While the browser refuses to write to the session storage, the entry holds the latest choice in the browser history, so it MAY show that choice again after a new sign-in.
+
+#### Scenario: Another organizer after signing out
+- **WHEN** an organizer ticks two members for a gathering, enters a search and signs out, and another organizer signs in in the same tab without a reload and goes back in the history to the step "Choice"
+- **THEN** the step "Choice" shows without a tick and without a search, and the session storage holds neither the ticked members nor the search
+
+#### Scenario: Session expires in the step "Choice"
+- **WHEN** an organizer ticks two members for a gathering and enters a search, a request then shows that the session has expired, and the organizer signs in again in the same tab without a reload and goes back in the history to the step "Choice"
+- **THEN** the step "Choice" shows without a tick and without a search, and the session storage holds neither the ticked members nor the search
+
+### Requirement: Running preselection
+While the members of a chosen preselection load, the button of "Apply a preselection", in German "Vorauswahl übernehmen", SHALL be locked, keep the focus, open no list and show the sign that "Sign of a running request" of `user-interface` describes. The rest of the step "Choice" SHALL stay usable. When the history moves to another entry, the button there SHALL not be locked, and it SHALL not be locked after a return either, because the answer then changes nothing.
+
+#### Scenario: Slow line-up
+- **WHEN** an organizer chooses the line-up of a project as preselection and the server holds the answer for more than 1 second
+- **THEN** a spinner stands in place of the icon of the button, a press on the button opens no list, and ticking a member by hand still works
+
+#### Scenario: Return while the preselection loads
+- **WHEN** a chosen preselection still loads and the organizer jumps in the history to another entry with the step "Choice" and back
+- **THEN** the button is not locked, and the answer changes no tick
+
+#### Scenario: All active members
+- **WHEN** an organizer chooses "All active members ({count})", in German "Alle aktiven Mitglieder ({count})"
+- **THEN** the ticks appear at once and the button is not locked
+
+### Requirement: Sign of a running send after a return
+When an organizer returns to the step "Check" of an invitation whose send still runs, "Send {count} invitations", in German "{count} Einladungen senden", SHALL be locked and show the sign that "Sign of a running request" of `user-interface` describes, counted from the press.
+
+#### Scenario: Return after more than a second
+- **WHEN** an organizer presses "Send {count} invitations", jumps in the history to another invitation and returns more than 1 second after the press, before the server answers
+- **THEN** the button shows the spinner at once and a press on it sends nothing

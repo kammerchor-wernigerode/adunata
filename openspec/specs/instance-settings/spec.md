@@ -141,7 +141,7 @@ Only an organizer SHALL be able to read or change the settings through the API. 
 - **THEN** the server answers with status 401 and changes nothing
 
 ### Requirement: Settings the API returns
-The API SHALL return the changeable settings and `http.public-url`, `localization.time-zone`, `mail.sender`, `mail.retry-hours`, `smtp.host`, `smtp.port`, `smtp.encryption` and `smtp.username`. For the password of the mail server it SHALL return only whether one is set. It SHALL return nothing of the tables `database` and `bootstrap`, of `http.listen-address`, of `http.trusted-proxies` and of mail confinement.
+The API SHALL return the changeable settings and `http.public-url`, `localization.time-zone`, `mail.sender`, `mail.retry-hours`, `smtp.host`, `smtp.port`, `smtp.encryption` and `smtp.username`. For the password of the mail server it SHALL return only whether one is set. It SHALL return nothing of the tables `database` and `bootstrap`, of `http.listen-address` and of mail confinement.
 
 #### Scenario: Password of the mail server
 - **WHEN** the operator set `ADNT_SMTP_PASSWORD_FILE` to a file with a password and an organizer reads the settings
@@ -149,7 +149,7 @@ The API SHALL return the changeable settings and `http.public-url`, `localizatio
 
 #### Scenario: Settings the page leaves out
 - **WHEN** an organizer reads the settings of an instance with mail confinement
-- **THEN** the answer names neither the database, the first organizer, the listen address, the trusted proxies nor the redirect address
+- **THEN** the answer names neither the database, the first organizer, the listen address nor the redirect address
 
 #### Scenario: Hours a mail waits
 - **WHEN** the operator set `ADNT_MAIL_RETRY_HOURS` to `48` and an organizer reads the settings
@@ -520,9 +520,9 @@ When the server answers that a period is not confirmed and the operator has lock
 The command SHALL print a control character in a value, such as a line break, as a space, both in the list and when it reads a single setting. It SHALL leave out line breaks at the end of a value. So each setting takes at most one line.
 
 #### Scenario: Value of several lines
-- **WHEN** the environment sets `http.trusted-proxies` to two networks with a comma and a line break between them
-- **THEN** the list holds both networks in the one line of `http.trusted-proxies`
-- **AND** `adunata config http.trusted-proxies` prints both networks as one line
+- **WHEN** the environment sets `smtp.username` to two words with a line break between them
+- **THEN** the list holds both words in the one line of `smtp.username`
+- **AND** `adunata config smtp.username` prints both words as one line
 
 ### Requirement: No secret from the command
 The command SHALL never print a secret. For `database.password` and `smtp.password` it SHALL print `set` or `not set`, also when the password comes from a file, with the source that decides about the password. In `database.url` it SHALL replace a password with `***`. A refusal SHALL never repeat the value that the operator passed.

@@ -10,8 +10,8 @@ See proposal.md for the motivation and the specs for the behavior. This section 
 - Delivery renders a mail when it is queued and stores the finished text, with the secret of the personal link in it. Delivery has no event at the moment a mail is sent and knows no sending context.
 - Participation creates the secret of a link when it queues the mail and stores only the hash in the invitation, so the old link stops in that transaction.
 - Participation stores nothing about what a mail told a member. An invitation knows only whether it is notified.
-- Every action that queues mails about gatherings first locks the members it addresses with a share lock, before it waits for a gathering, as [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) and [ADR 0038](../../../docs/decisions/0038-share-lock-on-members-before-mail-is-queued.md) say.
-- A foreign key from a table of one context into a table of another has no cascade. The owning context deletes its rows in the use case that reacts to the event, as [how contexts connect](../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) says.
+- Every action that queues mails about gatherings first locks the members it addresses with a share lock, before it waits for a gathering, as [concurrency](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) and [ADR 0038](../../../../docs/decisions/0038-share-lock-on-members-before-mail-is-queued.md) say.
+- A foreign key from a table of one context into a table of another has no cascade. The owning context deletes its rows in the use case that reacts to the event, as [how contexts connect](../../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) says.
 - The binary runs two timers, the delivery of the outbox every 2 seconds and the deletion of expired data every hour.
 
 ## Goals / Non-Goals
@@ -87,7 +87,7 @@ Each due row has a transaction of its own. A row that fails keeps the others goi
 
 ### 5. A timer of the binary calls the use case for due rows
 
-The binary gets a third timer next to the delivery of the outbox. It runs at the same interval, calls the use case of Participation and logs only failures, as [background work](../../../docs/arc42/08-cross-cutting-concepts.md#background-work) describes. The use case needs no proof of an organizer, because the decision of the organizer is already stored with the row.
+The binary gets a third timer next to the delivery of the outbox. It runs at the same interval, calls the use case of Participation and logs only failures, as [background work](../../../../docs/arc42/08-cross-cutting-concepts.md#background-work) describes. The use case needs no proof of an organizer, because the decision of the organizer is already stored with the row.
 
 Running it from the loop of Delivery was rejected, because Delivery would then call Participation.
 
@@ -99,7 +99,7 @@ The earlier date is written by the same function that writes the full date of th
 
 The mail carries the reference of the invitation when it has a button, so the state of the newest mail on the page of the invitation covers it. A mail without a button carries none. A change of a mail address takes the newest mail with the reference for the one that carried the link, so such a mail would hide a link in the old mailbox. Older mails about the invitation that wait are withdrawn in both cases.
 
-The mail carries the calendar file, built when the mail is queued, as [ADR 0026](../../../docs/decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md) decides for the other mails about a gathering.
+The mail carries the calendar file, built when the mail is queued, as [ADR 0026](../../../../docs/decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md) decides for the other mails about a gathering.
 
 ### 7. The link changes when the mail is composed
 
@@ -119,16 +119,16 @@ When the dialog closes, the focus goes to the first refused field after a refusa
 
 ### Decision records
 
-No decision of this change needs a new record under [ADR 0029](../../../docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md).
+No decision of this change needs a new record under [ADR 0029](../../../../docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md).
 
 |Decision|Where it is documented|Reason|
 |-|-|-|
-|1 and 2|[Relations between contexts](../../../docs/arc42/05-building-block-view.md#relations-between-contexts)|The section holds the events between Planning and Participation and what Planning asks of a receiver.|
-|3|[Participation](../../../docs/arc42/05-building-block-view.md#participation) in the building block view and [retention of personal data](../../../docs/arc42/08-cross-cutting-concepts.md#retention-of-personal-data)|The sections hold what Participation keeps and when it deletes it.|
-|4|[Mail delivery](../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) and [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency)|The sections hold how a context hands a mail to Delivery and the order of locks. [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md) and [ADR 0038](../../../docs/decisions/0038-share-lock-on-members-before-mail-is-queued.md) stay as they are, because every mail still enters the outbox in the transaction of the use case that causes it and that use case locks the members first.|
-|5|[Background work](../../../docs/arc42/08-cross-cutting-concepts.md#background-work)|The section names the timers.|
-|6|The status of [ADR 0026](../../../docs/decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md)|The record lists the mails that carry the calendar file. Its status gets one sentence for the change mail, as it got one for the mails of a project. The decision itself does not change, so no new record follows.|
-|7|[Personal links](../../../docs/arc42/08-cross-cutting-concepts.md#personal-links)|The section says which mail stores a new hash.|
+|1 and 2|[Relations between contexts](../../../../docs/arc42/05-building-block-view.md#relations-between-contexts)|The section holds the events between Planning and Participation and what Planning asks of a receiver.|
+|3|[Participation](../../../../docs/arc42/05-building-block-view.md#participation) in the building block view and [retention of personal data](../../../../docs/arc42/08-cross-cutting-concepts.md#retention-of-personal-data)|The sections hold what Participation keeps and when it deletes it.|
+|4|[Mail delivery](../../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) and [concurrency](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency)|The sections hold how a context hands a mail to Delivery and the order of locks. [ADR 0006](../../../../docs/decisions/0006-outbox-for-mail.md) and [ADR 0038](../../../../docs/decisions/0038-share-lock-on-members-before-mail-is-queued.md) stay as they are, because every mail still enters the outbox in the transaction of the use case that causes it and that use case locks the members first.|
+|5|[Background work](../../../../docs/arc42/08-cross-cutting-concepts.md#background-work)|The section names the timers.|
+|6|The status of [ADR 0026](../../../../docs/decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md)|The record lists the mails that carry the calendar file. Its status gets one sentence for the change mail, as it got one for the mails of a project. The decision itself does not change, so no new record follows.|
+|7|[Personal links](../../../../docs/arc42/08-cross-cutting-concepts.md#personal-links)|The section says which mail stores a new hash.|
 |8 and 9|None|They are details of one read and of one form.|
 
 ### Affected arc42 sections
@@ -162,7 +162,7 @@ The guide `docs/operating/personal-data.md` is no part of arc42. It gets a row f
 
 Migration `0032` creates the two tables in the schema of Participation and fills nothing. A gathering that was changed before this change is deployed tells nobody about that earlier change, because no row exists for it.
 
-The release before knows neither table. It could not delete a member who has a row, and the rows would not expire while it runs. So the migration ends with the statement that raises the oldest version of the schema to its own number, as [Migrations](../../../CONTRIBUTING.md#migrations) asks until the first stable release. The release before then refuses to start on the migrated database, and a rollback needs the backup from before the update.
+The release before knows neither table. It could not delete a member who has a row, and the rows would not expire while it runs. So the migration ends with the statement that raises the oldest version of the schema to its own number, as [Migrations](../../../../CONTRIBUTING.md#migrations) asks until the first stable release. The release before then refuses to start on the migrated database, and a rollback needs the backup from before the update.
 
 ## Open Questions
 

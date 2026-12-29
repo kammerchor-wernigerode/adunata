@@ -88,15 +88,31 @@ Adunata SHALL validate the whole configuration before it opens a port or touches
 - **THEN** Adunata exits with a non-zero status and a message that names both settings
 
 #### Scenario: Malformed value
-- **WHEN** the public base URL is not an absolute HTTPS URL
+- **WHEN** the public base URL is not an absolute HTTP or HTTPS URL
 - **THEN** Adunata exits with a message that names the setting and the expected format
 
 ### Requirement: Public base URL
-Adunata SHALL build every link it sends by mail from the configured public base URL. It SHALL require that URL to use HTTPS unless its host is localhost.
+Adunata SHALL build every link it sends by mail from the configured public base URL. It SHALL accept a URL with HTTP or HTTPS for every host and SHALL log no warning about HTTP.
 
 #### Scenario: Link in a mail
 - **WHEN** Adunata sends a mail that contains a link to the instance
 - **THEN** the link starts with the configured public base URL
+
+#### Scenario: HTTP on a host other than localhost
+- **WHEN** an operator starts Adunata with the public base URL `http://adunata.example.org:8080`
+- **THEN** Adunata starts, logs no warning about the URL and sends mails whose links start with `http://adunata.example.org:8080`
+
+#### Scenario: Other scheme
+- **WHEN** an operator starts Adunata with the public base URL `ftp://adunata.example.org`
+- **THEN** Adunata exits with a message that names the setting and the expected format
+
+#### Scenario: Port that does not exist
+- **WHEN** an operator starts Adunata with the public base URL `http://adunata.example.org:80800`
+- **THEN** Adunata exits with a message that names the setting and the expected format
+
+#### Scenario: IPv6 address in its long form
+- **WHEN** the public base URL is `http://[fd00:0:0:0:0:0:0:1]:8080` and somebody requests a sign-in link on the page at `http://[fd00::1]:8080`
+- **THEN** Adunata accepts the request
 
 ### Requirement: Time zone of the instance
 The operator SHALL set the time zone of the instance as an IANA name. Adunata SHALL refuse to start without it, with a name it does not know or with a name that the capability `gatherings` does not accept for a time of a gathering.
@@ -108,13 +124,6 @@ The operator SHALL set the time zone of the instance as an IANA name. Adunata SH
 #### Scenario: Time zone without a city
 - **WHEN** an operator starts Adunata with the time zone `CET`
 - **THEN** Adunata names the setting as invalid and exits before it touches the database
-
-### Requirement: Trusted proxies
-The operator SHALL be able to name the networks of reverse proxies that Adunata trusts. Adunata SHALL take the network address of a request from the header `X-Forwarded-For` only when the request comes from such a network. Without the setting Adunata SHALL trust only the loopback addresses.
-
-#### Scenario: Header from an untrusted client
-- **WHEN** a client that is not a trusted proxy sends a request with its own `X-Forwarded-For` header
-- **THEN** Adunata uses the address of the connection and ignores the header
 
 ### Requirement: Privacy notice and imprint
 The operator SHALL be able to set the address of a privacy notice and of an imprint. Adunata SHALL link each one that is set on every page and in the invitation, reminder, cancellation and sign-in mails. In a mail the links SHALL form the same footer after the content, in the HTML part inside the surface. Each link SHALL carry the label "Privacy notice", in German "Datenschutzerklärung", or "Imprint", in German "Impressum", in the language of the recipient.
@@ -201,29 +210,6 @@ The name of the environment variable of a setting SHALL be `ADNT_`, the table, `
 #### Scenario: Name of the variable
 - **WHEN** an operator looks up the variable for `organizer-mail` in the table `bootstrap`
 - **THEN** its name is `ADNT_BOOTSTRAP_ORGANIZER_MAIL`
-
-### Requirement: Values in the configuration file
-A key SHALL take a string, an integer, a boolean where a setting is a switch or, where a setting takes a list, a non-empty array of strings. A password or a username SHALL take only a string. An empty string SHALL count as not set. Adunata SHALL refuse to start when a value has a type the setting does not take, and its message SHALL name the file and the key but not the value.
-
-#### Scenario: Unsupported type
-- **WHEN** the configuration file sets `port` in the table `smtp` to `true`
-- **THEN** Adunata exits with a non-zero status and a message that names the key `smtp.port`
-
-#### Scenario: Password as a number
-- **WHEN** the configuration file sets `password` in the table `database` to the bare number `0x1F`
-- **THEN** Adunata exits with a non-zero status and a message that names the key `database.password`
-
-#### Scenario: Empty list of proxies
-- **WHEN** the configuration file sets `trusted-proxies` in the table `http` to an empty array
-- **THEN** Adunata exits with a non-zero status and a message that names the key `http.trusted-proxies`
-
-#### Scenario: Empty string
-- **WHEN** the configuration file sets `privacy-url` in the table `legal` to an empty string
-- **THEN** Adunata starts without a link to a privacy notice
-
-#### Scenario: Switch as a boolean
-- **WHEN** the configuration file sets `confine = true` and `confine-to = "test@example.org"` in the table `mail` and an operator starts `serve --dev`
-- **THEN** Adunata starts with mail confinement on
 
 ### Requirement: TLS to the database
 Adunata SHALL take the TLS mode of the database connection from the parameter `sslmode` or its alias `ssl-mode` of the database URL and default to `prefer`. With `verify-ca` or `verify-full` it SHALL check the certificate of the database against the trust store of the host and the authority in the file that `sslrootcert` names, and with `verify-full` also the host name.
@@ -538,3 +524,53 @@ Adunata SHALL refuse a mail address of these settings in the same way when it ho
 #### Scenario: Typographic quote in the address of the sender
 - **WHEN** `ADNT_MAIL_SENDER` is `Adunata <„adunata@example.org>`
 - **THEN** Adunata reports `ADNT_MAIL_SENDER` as malformed
+
+### Requirement: Values of the name for EHLO
+`ADNT_SMTP_HELLO_NAME` SHALL take a domain name in ASCII or an address literal. A domain name SHALL have at most 253 characters. Its labels SHALL have 1 to 63 letters, digits and hyphens, with no hyphen at either end, and the last label SHALL not consist of digits alone. An address literal SHALL be an IPv4 address in square brackets or an IPv6 address after `IPv6:` in square brackets. Adunata SHALL refuse to start with any other value.
+
+#### Scenario: Accepted values
+- **WHEN** an operator sets `ADNT_SMTP_HELLO_NAME` to `adunata.example.org`, `server`, `xn--bcher-kva.example`, `[192.0.2.1]` or `[IPv6:2001:db8::1]`
+- **THEN** Adunata accepts the configuration
+
+#### Scenario: Space or line break
+- **WHEN** the value holds a space, a tab or a line break at its start, inside it or at its end, such as `adunata.example.org` followed by a line break
+- **THEN** Adunata exits with status 78 before it touches the database, and its message names `ADNT_SMTP_HELLO_NAME` and the expected format but not the value
+
+#### Scenario: Malformed domain name
+- **WHEN** the value is `adunata..example.org`, `adunata.example.org.`, `-adunata.example.org`, `my_server.example.org` or `bücher.example`, has a label of 64 characters or has 254 characters
+- **THEN** Adunata reports `ADNT_SMTP_HELLO_NAME` as malformed
+
+#### Scenario: Address without its literal form
+- **WHEN** the value is `192.0.2.1`, `2001:db8::1`, `[2001:db8::1]` or `[adunata.example.org]`
+- **THEN** Adunata reports `ADNT_SMTP_HELLO_NAME` as malformed
+
+#### Scenario: Refused value in the configuration file
+- **WHEN** the configuration file sets `hello-name` in the table `smtp` to `my server`
+- **THEN** Adunata reports `ADNT_SMTP_HELLO_NAME` as malformed
+
+#### Scenario: Empty value
+- **WHEN** `ADNT_SMTP_HELLO_NAME` is empty and no other source sets the name
+- **THEN** Adunata starts as without the setting
+
+### Requirement: Types of values in the configuration file
+A key SHALL take a string, an integer or, where a setting is a switch, a boolean. A password or a username SHALL take only a string. An empty string SHALL count as not set. Adunata SHALL refuse to start when a value has a type the setting does not take, and its message SHALL name the file and the key but not the value.
+
+#### Scenario: Unsupported type
+- **WHEN** the configuration file sets `port` in the table `smtp` to `true`
+- **THEN** Adunata exits with a non-zero status and a message that names the key `smtp.port`
+
+#### Scenario: Password as a number
+- **WHEN** the configuration file sets `password` in the table `database` to the bare number `0x1F`
+- **THEN** Adunata exits with a non-zero status and a message that names the key `database.password`
+
+#### Scenario: Empty string
+- **WHEN** the configuration file sets `privacy-url` in the table `legal` to an empty string
+- **THEN** Adunata starts without a link to a privacy notice
+
+#### Scenario: Switch as a boolean
+- **WHEN** the configuration file sets `confine = true` and `confine-to = "test@example.org"` in the table `mail` and an operator starts `serve --dev`
+- **THEN** Adunata starts with mail confinement on
+
+#### Scenario: Array
+- **WHEN** the configuration file sets `host` in the table `smtp` to an array of strings
+- **THEN** Adunata exits with a non-zero status and a message that names the key `smtp.host`

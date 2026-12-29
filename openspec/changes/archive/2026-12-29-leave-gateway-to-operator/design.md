@@ -104,7 +104,7 @@ The change reverses parts of ADR 0010, so it needs a record under ADR 0029. The 
 - The test of the rate limit concerns tests, which ADR 0029 excludes.
 - The text of the product site is no architecture.
 
-The record for the limit and the cookie is [ADR 0040](../../../docs/decisions/0040-tasks-of-a-gateway-left-to-the-operator.md).
+The record for the limit and the cookie is [ADR 0040](../../../../docs/decisions/0040-tasks-of-a-gateway-left-to-the-operator.md).
 
 ## Risks / Trade-offs
 
