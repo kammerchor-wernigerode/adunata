@@ -313,13 +313,13 @@ jobs:
         run: |
           jobs='^(Build and check Adunata|Test release archive and image) [(]'
           {
-            gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?per_page=100" --jq "
-              .check_runs[] | select(.app.slug == \"github-actions\" and .conclusion == \"success\" and (.name | test(\"$jobs\")))
-              | {state: \"success\", context: .name, target_url: .html_url,
-                  description: \"Passed at \(.head_sha[:8]), no build reads the changes since\"}"
             gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/status?per_page=100" --jq "
               .statuses[] | select(.state == \"success\" and (.context | test(\"$jobs\")))
               | {state, context, target_url, description}"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?per_page=100" --jq "
+              .check_runs[] | select(.app.slug == \"github-actions\" and .conclusion == \"success\" and (.name | test(\"$jobs\")))
+              | {state: \"success\", context: (.name + \" (earlier run)\"), target_url: .html_url,
+                  description: \"Passed at \(.head_sha[:8]), no build reads the changes since\"}"
           } | while read -r status; do
             gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" --input - <<< "$status"
           done
