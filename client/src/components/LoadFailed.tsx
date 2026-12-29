@@ -6,7 +6,7 @@ import { useTranslate } from '@/l10n/translate'
 import { failedToLoad } from '@/lib/dataOf'
 import { resultRendered } from '@/lib/resultRendered'
 
-type Reloaded = { status: string; data: unknown } | false
+type Reloaded = Parameters<typeof failedToLoad>[0] | false
 
 type LoadFailedProps = { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[] }
 

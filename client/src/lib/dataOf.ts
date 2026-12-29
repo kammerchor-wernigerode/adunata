@@ -11,15 +11,13 @@ export function dataOf<R extends { status: number; data: unknown }>(response: R 
   return response.data
 }
 
-type QueryResult = { status: string; data: unknown; isFetchedAfterMount?: boolean }
-
 /** Whether a query failed, either because its request threw or because the API answered with an error status. */
-export function hasFailed(state: QueryResult): boolean {
-  const reloadsAfterShownFailure = state.status === 'pending' && state.isFetchedAfterMount === true
-  return state.status === 'error' || reloadsAfterShownFailure || (statusOf(state.data) ?? 0) >= 400
+export function hasFailed(state: { status: string; data: unknown }): boolean {
+  return state.status === 'error' || (statusOf(state.data) ?? 0) >= 400
 }
 
 /** Whether a query failed for another reason than a missing session, which sends the organizer to the sign-in page instead. */
-export function failedToLoad(state: QueryResult): boolean {
-  return hasFailed(state) && statusOf(state.data) !== 401
+export function failedToLoad(result: { status: string; data: unknown; isFetchedAfterMount: boolean }): boolean {
+  const reloadsAfterShownFailure = result.status === 'pending' && result.isFetchedAfterMount
+  return reloadsAfterShownFailure || (hasFailed(result) && statusOf(result.data) !== 401)
 }
