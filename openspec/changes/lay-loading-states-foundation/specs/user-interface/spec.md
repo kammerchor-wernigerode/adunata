@@ -117,6 +117,10 @@ A request that went out for a link before its press SHALL leave the open page as
 - **WHEN** a link to the page that shows has another search, its request for the session still runs, the organizer presses the link and the request answers with status 401
 - **THEN** the sign-in page shows
 
+#### Scenario: Request of another link during a press on the same page
+- **WHEN** the request for the gathering list went out for a link on the member list, the organizer then presses a link to the member list with another search and the request for the gathering list answers with status 401
+- **THEN** the member list stays
+
 #### Scenario: Save while the request runs
 - **WHEN** the organizer rests the pointer on "Cancel", saves the form and the request for the settings answers after that with the old value
 - **THEN** the client keeps the saved value
@@ -126,7 +130,7 @@ A request that went out for a link before its press SHALL leave the open page as
 - **THEN** the alert with "Try again" stays while the request runs
 
 ### Requirement: No silent retry
-A request that loads data SHALL fail at its first failure and SHALL not repeat on its own before the failure shows. While the browser reports that the device is offline, such a request SHALL still go out and fail at once. Two requests are exceptions and SHALL repeat up to three times when no answer comes. The one for the interface texts SHALL also wait for the connection, because the client can show no page without them. The one for the legal links repeats, because no page shows that it failed.
+A request that loads data SHALL fail at its first failure and SHALL not repeat on its own before the failure shows. While the browser reports that the device is offline, such a request SHALL still go out and fail at once. Two requests are exceptions and SHALL repeat up to three times when they fail. The one for the interface texts SHALL also wait for the connection, because the client can show no page without them. The one for the legal links repeats, because no page shows that it failed.
 
 #### Scenario: No answer
 - **WHEN** an organizer opens a gathering and the request for its responses fails without an answer

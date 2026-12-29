@@ -24,7 +24,7 @@ None.
 
 - `user-interface`: New requirements for loading a page, the skeleton, the area, the announcements, the focus while a page loads and the remembered shape. "Motion", "Frame by session" and "Breadcrumbs while a page loads or fails" change.
 - `gatherings`: New requirements for loading the page of one gathering. "Section and question to delete a gathering" and "Sentence of consequence of a deletion" change, because the section no longer waits for the responses. The form of a gathering offers another attempt when its projects fail.
-- `projects`: The form of a gathering that was left shows no alert below its buttons on return. The notice in place of its field "Projects" stays.
+- `projects`: The form of a gathering that was left shows no alert below its buttons on return. The notice in its field "Projects" stays.
 - `invitations`: The choice of members names the projects that failed to load and offers another attempt.
 - `responses`: The kept search, filters and sorting of the overview survive a skeleton and a failure.
 
