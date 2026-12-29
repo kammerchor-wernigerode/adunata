@@ -16,6 +16,7 @@ import { matchesName } from '@/roster/matchesName'
 import { applyPreselection, type GatheringOption } from './choice'
 import { MemberRow } from './MemberRow'
 import { Preselection } from './Preselection'
+import { choiceClearings } from './storedChoices'
 
 export type Choice = NonNullable<HistoryState['invite']>
 
@@ -126,8 +127,9 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
 
   async function applyLoaded(memberIds: Promise<number[] | undefined>) {
     const movesAtStart = moves.current
+    const clearingsAtStart = choiceClearings()
     const loaded = await memberIds.catch(() => undefined)
-    if (!mounted.current || moves.current !== movesAtStart) return
+    if (!mounted.current || moves.current !== movesAtStart || choiceClearings() !== clearingsAtStart) return
     if (!loaded) {
       setApplied([])
       setPreselectionFailed(true)

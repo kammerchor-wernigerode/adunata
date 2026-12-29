@@ -23,6 +23,7 @@ import {
   getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
+import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
@@ -1099,6 +1100,24 @@ describe('stored choice at the end of the session', () => {
     server.use(http.get('*/api/session', failure), http.put('*/api/organizers/2', expired))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
+  })
+
+  it('ticks nobody through a preselection that was still loading when the choices were cleared', async () => {
+    openChoice({ projects: [project(1, 'Passion 2028', 1)], lineUp: [hannah] })
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/gatherings/6/invitations', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.json([invitation(6, ada)])
+      }),
+    )
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(pending).toHaveLength(1))
+    act(clearStoredChoices)
+    for (const answer of pending) answer()
+    await applyPreselection(/Passion 2028/)
+    await waitFor(() => expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('true'))
+    expect(statusLine().textContent).toBe('1 applied. 1 of 3 active members selected')
   })
 
   it('keeps the ticks after a failed sign-out', async () => {

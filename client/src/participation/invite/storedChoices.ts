@@ -5,7 +5,7 @@ import type { Choice } from './ChoiceStep'
 
 const oldKeyPrefix = 'adunata.invite-choice.'
 
-type StoredChoices = { choices: Record<string, Choice>; latest: string | undefined; refused: string[] }
+type StoredChoices = { choices: Record<string, Choice>; latest: string | undefined; refused: string[]; clearings: number }
 
 function isChoice(value: unknown): value is Choice {
   if (typeof value !== 'object' || value === null) return false
@@ -18,7 +18,7 @@ function isChoices(value: unknown): value is StoredChoices['choices'] {
 }
 
 function noChoices(): StoredChoices {
-  return { choices: {}, latest: undefined, refused: [] }
+  return { choices: {}, latest: undefined, refused: [], clearings: 0 }
 }
 
 function parseChoices(text: string): StoredChoices | undefined {
@@ -63,8 +63,12 @@ function removeChoicesOfOldForm() {
   }
 }
 
+export function choiceClearings(): number {
+  return useStoredChoices.getState().clearings
+}
+
 export function clearStoredChoices(): void {
-  useStoredChoices.setState(noChoices())
+  useStoredChoices.setState(({ clearings }) => ({ ...noChoices(), clearings: clearings + 1 }))
   useStoredChoices.persist.clearStorage()
   removeChoicesOfOldForm()
 }
