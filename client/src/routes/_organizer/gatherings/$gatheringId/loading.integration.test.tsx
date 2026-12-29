@@ -190,6 +190,21 @@ describe('page of a gathering that loads', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it('counts the second from the press when the loader of the pressed page leads to the gathering', async () => {
+    const [gathering, overview] = [ofGathering(), ofResponses()]
+    const { clock, router } = await gatheringList(gathering.handler, overview.handler)
+    act(() => void router.navigate({ to: '/gatherings/$gatheringId/invite', params: { gatheringId: '5' } }))
+    await gathering.asked()
+    await clock.pass(900)
+    gathering.answer(HttpResponse.json({ ...weekend, cancelled: true }))
+    await overview.asked()
+    await clock.pass(99)
+    expect(listStands()).toBe(true)
+    await clock.pass(1)
+    await waitFor(() => expect(queryTitle()).toBeTruthy())
+    expect(skeletons().length).toBeGreaterThan(0)
+  })
+
   it('names the section of a gathering in a project before anything else is there', async () => {
     const [overview, lineUp] = [ofResponses(), held('gatherings/5/line-up')]
     const { clock } = await pressedGathering(getGetGatheringMockHandler(inProject), overview.handler, lineUp.handler)

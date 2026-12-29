@@ -37,16 +37,21 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     defaultPendingMinMs: 500,
   })
   let openedPath: string | undefined
+  let loadingEntry: number | undefined
   router.subscribe('onBeforeNavigate', ({ toLocation }) => {
+    const { __TSR_index: entry } = toLocation.state
+    const redirected = entry === loadingEntry
+    loadingEntry = entry
     if (toLocation.pathname === openedPath) return
     openedPath = toLocation.pathname
-    startPageClock()
+    if (!redirected) startPageClock()
     clearLoadingAnnouncement()
   })
   onExpiredSession(queryClient, () => {
     if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })
   })
   router.subscribe('onResolved', ({ toLocation }) => {
+    loadingEntry = undefined
     if (currentDestination(toLocation.pathname)?.to !== '/members') resetMemberList()
     resetOverviewViewOutside(gatheringOf(router.state.matches.at(-1)))
   })
