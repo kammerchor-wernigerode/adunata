@@ -1020,10 +1020,10 @@ async function tickTwoAndSearch() {
   return rendered
 }
 
-async function signOutWith(status: number) {
+async function signOutWith(status: number, sessionStatus = 401) {
   server.use(
     http.delete('*/api/session', () => {
-      if (status === 204) server.use(http.get('*/api/session', expired))
+      if (status === 204) server.use(http.get('*/api/session', () => new HttpResponse(null, { status: sessionStatus })))
       return new HttpResponse(null, { status })
     }),
   )
@@ -1065,6 +1065,12 @@ describe('stored choice at the end of the session', () => {
     reloadInBrowser(rendered)
     await screen.findByRole('heading', { level: 1, name: 'Sign in' })
     expect(storedInSession()).not.toContain('ticked')
+  })
+
+  it('stores no choice any more after signing out while the session cannot be checked', async () => {
+    await tickTwoAndSearch()
+    await signOutWith(204, 500)
+    await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
   })
 
   it('keeps the ticks after a failed sign-out', async () => {
