@@ -197,16 +197,16 @@ The client SHALL offer sign-out only as the last entry of the account menu, afte
 When sign-out fails, the client SHALL name the failure directly above the trigger of the account menu, so the message stays visible after the menu closes. A dialog "Menu", in German "Menü", that holds the account menu SHALL stay open then. While that dialog is closed, the header of the narrow form SHALL show the message. The message SHALL stay when the window crosses the width at which the organizer area changes its form.
 
 #### Scenario: Sign-out fails
-- **WHEN** an organizer chooses sign-out and the server answers with an error
-- **THEN** the menu closes, the organizer stays on the page, "Something went wrong. Try again." stands directly above the trigger and the trigger has the focus
+- **WHEN** an organizer chooses sign-out and the server answers with status 500
+- **THEN** the menu closes, the organizer stays on the page, "Adunata could not do this. If it happens again, tell the operator the error {id}." stands directly above the trigger and the trigger has the focus
 
 #### Scenario: Sign-out fails in the dialog
 - **WHEN** an organizer chooses sign-out in the dialog "Menu", the server answers with an error and the window then widens from 390 px to 1280 px
 - **THEN** the dialog stays open with the message until the window widens, and the sidebar then shows the message above its trigger
 
 #### Scenario: Sign-out fails after the dialog was closed
-- **WHEN** an organizer chooses sign-out in the dialog "Menu" at 390 px, closes the dialog and the server then answers with an error
-- **THEN** the header shows "Something went wrong. Try again." and the button "Menu" keeps the focus
+- **WHEN** an organizer chooses sign-out in the dialog "Menu" at 390 px, closes the dialog and the server then answers with status 500
+- **THEN** the header shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the button "Menu" keeps the focus
 
 ### Requirement: Role saved after the member
 The form of a member SHALL save the fields of the member first and the organizer role after them, and the role only when its checkbox changed. When Adunata refuses the role, the saved fields SHALL stay and the form SHALL stay open, SHALL show the reason at the checkbox of the role as its description and SHALL move the keyboard focus to it. The form SHALL send nothing when the checkbox of the role is on while the checkbox "Active", in German "Aktiv", is off.
@@ -229,7 +229,7 @@ The form of a member SHALL save the fields of the member first and the organizer
 
 #### Scenario: Request for the role fails
 - **WHEN** an organizer saves a member with a changed role and the server answers the request for the role with status 500
-- **THEN** the fields of the member are saved, the form stays open and shows "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", where it shows that text for a save that failed
+- **THEN** the fields of the member are saved, the form stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", where it shows that text for a save that failed
 
 ### Requirement: Roles in the member list
 The member list SHALL read who holds the organizer role apart from the members and SHALL show the label of the role for each member who holds it. When the roles cannot be read, the member list and the form of a member SHALL show the error that they show when the members cannot be read.
@@ -307,7 +307,7 @@ The request for a sign-in link SHALL count an address as incomplete when it does
 - **THEN** no request goes out and the field shows "This mail address is incomplete. Enter an address such as name@example.org."
 
 ### Requirement: Domain outside ASCII in the request for a sign-in link
-The request for a sign-in link SHALL also count an address as incomplete when the conversion of international domains does not turn its domain into a host name of letters, digits, hyphens and dots without an empty part.
+The request for a sign-in link SHALL also count an address as incomplete when the conversion of international domains does not turn its domain into a host name of letters, digits, hyphens and dots without an empty part. It SHALL count an address as incomplete too when a part of its domain between dots, as typed, starts or ends with a hyphen.
 
 #### Scenario: Full-width sign in the domain
 - **WHEN** someone enters `ada@example，org`, `ada@example.org）` or `ada@example.org…` and presses "Send sign-in link"
@@ -315,6 +315,14 @@ The request for a sign-in link SHALL also count an address as incomplete when th
 
 #### Scenario: Letters outside ASCII in the domain
 - **WHEN** someone enters `ada@bücher.example` and presses "Send sign-in link"
+- **THEN** the request goes out
+
+#### Scenario: Hyphen at the edge of a part of the domain
+- **WHEN** someone enters `ada@bücher-.example`, `ada@-bücher.example` or `ada@example.bücher-` and presses "Send sign-in link"
+- **THEN** no request goes out and the field shows "This mail address is incomplete. Enter an address such as name@example.org."
+
+#### Scenario: Hyphen inside a part of the domain
+- **WHEN** someone enters `ada@bücher-laden.example` and presses "Send sign-in link"
 - **THEN** the request goes out
 
 ### Requirement: Sign-in link after a change of the mail address
@@ -368,3 +376,42 @@ With less than 8rem of room above the trigger, the menu SHALL cover the trigger 
 #### Scenario: Tap on a trigger that the menu covers
 - **WHEN** an organizer taps the trigger on a touch screen at 320 by 256 px with the text at 200 % and the menu opens under the finger before it is lifted
 - **THEN** the menu stays open and no entry is chosen
+
+### Requirement: Waiting sign-in mail goes with its link
+When a member loses the organizer role or an organizer gets a new mail address, Adunata SHALL delete every sign-in mail to the member that still waits in the outbox, in the transaction that deletes the unused sign-in links of the member. A change that keeps the links SHALL keep the mail. A sign-in mail that an earlier release queued without the reference `sign-in/<id>` MAY stay.
+
+#### Scenario: Role revoked during an outage
+- **WHEN** an organizer requests a sign-in link while the mail server is unreachable, another organizer revokes the role of the first and the mail server comes back within one hour of the request
+- **THEN** the outbox holds no sign-in mail to the first organizer after the revocation, and the mail server receives none
+
+#### Scenario: Several waiting mails
+- **WHEN** three sign-in mails to an organizer wait and another organizer revokes the role of the first
+- **THEN** the outbox holds none of the three
+
+#### Scenario: Organizer deactivated
+- **WHEN** a sign-in mail to an organizer waits and another organizer deactivates the first
+- **THEN** the outbox no longer holds the mail
+
+#### Scenario: Address changed
+- **WHEN** a sign-in mail to an organizer waits and another organizer saves a new mail address for the first
+- **THEN** the outbox no longer holds the mail, and neither the old nor the new address receives it
+
+#### Scenario: Deactivated with a new address in one save
+- **WHEN** a sign-in mail and an invitation mail to an organizer wait and another organizer deactivates the first and changes the mail address in the same save
+- **THEN** the outbox no longer holds the sign-in mail and still holds the invitation mail for the new address
+
+#### Scenario: Only the name or the case of the address changes
+- **WHEN** a sign-in mail to an organizer waits and an organizer changes the last name of the first or only the case of letters in the mail address
+- **THEN** the mail still waits, and its link works
+
+#### Scenario: Last organizer keeps the role
+- **WHEN** a sign-in mail to the only active organizer waits and an organizer tries to revoke that role or to deactivate that member
+- **THEN** Adunata refuses, the mail still waits and its link works
+
+#### Scenario: Change that fails
+- **WHEN** a revocation of the role, a deactivation or a change of the mail address fails and is rolled back while a sign-in mail to the member waits
+- **THEN** the mail still waits, and its link works
+
+#### Scenario: Role returns
+- **WHEN** the role of an organizer with a waiting sign-in mail is revoked and granted again and the organizer requests a new sign-in link
+- **THEN** the outbox holds exactly one waiting sign-in mail to the organizer, and its link works
