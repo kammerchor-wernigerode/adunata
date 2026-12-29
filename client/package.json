@@ -14,6 +14,7 @@
     "e2e": "playwright test",
     "lint:editorconfig": "cd .. && EC_VERSION=v4.0.2 editorconfig-checker",
     "lint:licenses": "pnpm licenses list --json > node_modules/.licenses.json && pnpm licenses list --json --prod > node_modules/.licenses-prod.json && node scripts/check-licenses.mjs node_modules/.licenses.json node_modules/.licenses-prod.json",
+    "lint:peers": "pnpm peers check",
     "check:generated": "sh scripts/check-generated.sh"
   },
   "dependencies": {
@@ -49,7 +50,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "axe-core": "^4.14.1",
     "editorconfig-checker": "^7.0.0",
     "jsdom": "^31.3.0",
