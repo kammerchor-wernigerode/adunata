@@ -88,7 +88,7 @@ The examples for Docker and Podman set a subnet and a gateway only so that `ADNT
 |3 Context and scope|The channel of organizers and members is HTTP from a browser, directly or through a reverse proxy that can add HTTPS. The section says that the public URL may use either scheme.|
 |4 Solution strategy|The row "Sign-in" links the new record.|
 |7 Deployment view|The proxy is an optional, recommended node. The element table links the list of tasks in the installation guide and the record. The trusted proxies go from the table of ways to run Adunata.|
-|8 Cross-cutting concepts|"Authentication and authorization" names the limit per organizer and the rule for the cookie. "Process model" no longer names the limit in memory.|
+|8 Cross-cutting concepts|"Authentication and authorization" names the limit per organizer and the rule for the cookie. "Concurrency" says that requests for one organizer take turns. "Process model" no longer names the limit in memory.|
 |9 Architecture decisions|The new record joins the table, and ADR 0010 counts as partly superseded.|
 |11 Risks and technical debt|A new accepted risk. A sender of many requests for sign-in links could learn from the time of the answers who is an organizer or a member. A limit in the proxy slows that down.|
 |12 Glossary|"Trusted proxy" goes.|

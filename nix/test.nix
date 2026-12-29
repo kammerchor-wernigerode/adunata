@@ -798,6 +798,7 @@ pkgs.testers.runNixOSTest {
         assert within_limit == ["202"] * 20, output
         assert "429" in beyond_limit, output
         accepted = beyond_limit.count("202")
+        assert accepted <= 1, output
         assert queued() == before + accepted, "nginx passed on a request beyond the limit"
         assert machine.succeed(link_request(trust, other_client, "organizer@example.org")).strip() == "202"
         assert queued() == before + accepted + 1, "clients share one limit"

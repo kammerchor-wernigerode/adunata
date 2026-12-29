@@ -468,7 +468,7 @@ Adunata does not set `Strict-Transport-Security`, so the example does. With its 
 
 ### nginx
 
-nginx gets no certificate and does not redirect HTTP to HTTPS by itself. This example for nginx on the same host does both parts with two servers. nginx writes an access log by default . For compression, set `gzip on` and name the types of scripts and styles in `gzip_types`, because nginx otherwise compresses HTML only. Put it into a file that nginx includes in its `http` block, such as `/etc/nginx/conf.d/adunata.conf`, and set the paths of your certificate and its key:
+nginx gets no certificate and does not redirect HTTP to HTTPS by itself. This example for nginx on the same host does both parts with two servers. nginx writes an access log by default. For compression, set `gzip on` and name the types of scripts and styles in `gzip_types`, because nginx otherwise compresses HTML only. Put it into a file that nginx includes in its `http` block, such as `/etc/nginx/conf.d/adunata.conf`, and set the paths of your certificate and its key:
 
 ```nginx
 server {
