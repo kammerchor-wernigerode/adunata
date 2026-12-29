@@ -1,16 +1,7 @@
 import type { InvitationStatus, OverviewRow, Section } from '@/api/generated/model'
+import type { BedFilter, CarFilter, Criteria, SectionFilter, Sort } from '@/participation/overviewStore'
 
 export const statuses: InvitationStatus[] = ['accepted', 'tentative', 'declined', 'pending']
-
-export type StatusFilter = 'all' | InvitationStatus
-export type BedFilter = 'need' | 'offer'
-export type CarFilter = 'car' | 'no-car' | 'ride'
-/** The id of a section as text, or none for members without a section. */
-export type SectionFilter = `${number}` | 'none'
-export type Sort = 'name' | 'arrival'
-export type Grouping = 'status' | 'section' | 'none'
-
-export type Criteria = { term: string; status: StatusFilter; beds: BedFilter[]; cars: CarFilter[]; sections: SectionFilter[] }
 
 export const bedTests: Record<BedFilter, (row: OverviewRow) => boolean> = {
   need: (row) => row.beds === 'need',
@@ -30,7 +21,7 @@ export function inSection(row: OverviewRow, section: SectionFilter): boolean {
 /** Drops chosen sections that a refetch no longer offers a chip for, such as a section another organizer deleted. */
 export function withAvailableSections(criteria: Criteria, rows: OverviewRow[], sections: Section[]): Criteria {
   const available = new Set<SectionFilter>(sections.map((section) => `${section.id}` as const))
-  if (rows.some((row) => inSection(row, 'none'))) available.add('none')
+  if (sections.length > 0 && rows.some((row) => inSection(row, 'none'))) available.add('none')
   return { ...criteria, sections: criteria.sections.filter((section) => available.has(section)) }
 }
 

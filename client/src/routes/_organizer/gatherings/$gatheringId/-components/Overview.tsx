@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey, useOverview } from '@/api/generated/api'
 import type { Gathering, Section } from '@/api/generated/model'
@@ -10,14 +10,13 @@ import { Label } from '@/components/ui/label'
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { dayOf } from '@/lib/dayOrTime'
+import { changeOverviewView, noFilter, useOverviewView, type Criteria, type Grouping, type SectionFilter, type Sort } from '@/participation/overviewStore'
 import { DownloadOverview } from './DownloadOverview'
 import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
-import { matches, sortRows, withAvailableSections, type Criteria, type Grouping, type SectionFilter, type Sort } from './rows'
-
-const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [], sections: [] }
+import { matches, sortRows, withAvailableSections } from './rows'
 
 function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
   const sectionName = (filter: SectionFilter) =>
@@ -46,18 +45,20 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const id = useId()
   const overview = useOverview(gathering.id)
   const queryClient = useQueryClient()
-  const [chosen, setCriteria] = useState<Criteria>(noFilter)
-  const [expanded, setExpanded] = useState(false)
-  const [sort, setSort] = useState<Sort>('name')
-  const [chosenGrouping, setGrouping] = useState<Grouping>('section')
+  const { criteria: chosen, expanded, sort, grouping: chosenGrouping } = useOverviewView(gathering.id)
   const [notice, setNotice] = useState<Message>()
   const [focusNotice, setFocusNotice] = useState(false)
   const needChip = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
   const data = dataOf(overview.data)
+  const criteria = data ? withAvailableSections(chosen, data.rows, data.sections) : chosen
+
+  useEffect(() => {
+    if (criteria.sections.length < chosen.sections.length) setCriteria(criteria)
+  })
+
   if (!data) return null
   const { rows, sections } = data
-  const criteria = withAvailableSections(chosen, rows, sections)
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
   if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return null
   const shown = sortRows(
@@ -67,6 +68,10 @@ export function Overview({ gathering }: { gathering: Gathering }) {
     locale,
   )
   const names = filterNames(translate, sections, criteria)
+
+  function setCriteria(next: Criteria) {
+    changeOverviewView(gathering.id, { criteria: next })
+  }
 
   async function reminded(message: Message) {
     await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
@@ -82,8 +87,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
 
   function showMissingBeds() {
     flushSync(() => {
-      setExpanded(true)
-      setCriteria((current) => (current.beds.includes('need') ? current : { ...current, beds: [...current.beds, 'need'] }))
+      changeOverviewView(gathering.id, { expanded: true, criteria: criteria.beds.includes('need') ? criteria : { ...criteria, beds: [...criteria.beds, 'need'] } })
     })
     needChip.current?.focus()
   }
@@ -113,7 +117,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
         criteria={criteria}
         onChange={setCriteria}
         expanded={expanded}
-        onExpandedChange={setExpanded}
+        onExpandedChange={(open) => changeOverviewView(gathering.id, { expanded: open })}
         needChip={needChip}
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -125,7 +129,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           onPage
           label={translate('overview-sort')}
           value={sort}
-          onChange={(value) => setSort(value as Sort)}
+          onChange={(value) => changeOverviewView(gathering.id, { sort: value as Sort })}
           options={[
             { value: 'name', label: translate('overview-sort-name') },
             { value: 'arrival', label: translate('overview-sort-arrival') },
@@ -139,8 +143,8 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           onPage
           label={translate('overview-group-by')}
           value={grouping}
-          onChange={(value) => setGrouping(value as Grouping)}
-          onPickShown={() => setGrouping(grouping)}
+          onChange={(value) => changeOverviewView(gathering.id, { grouping: value as Grouping })}
+          onPickShown={() => changeOverviewView(gathering.id, { grouping })}
           options={[
             { value: 'status', label: translate('overview-group-status') },
             ...(sections.length > 0 ? [{ value: 'section', label: translate('overview-group-section') }] : []),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OverviewRow } from '@/api/generated/model'
-import { matches, withAvailableSections, type Criteria } from './rows'
+import type { Criteria } from '@/participation/overviewStore'
+import { matches, withAvailableSections } from './rows'
 
 const row: OverviewRow = {
   invitationId: 1,
@@ -40,5 +41,9 @@ describe('available sections', () => {
     const chosen: Criteria = { ...noFilter, sections: ['3', '7', 'none'] }
     expect(withAvailableSections(chosen, [row], [{ id: 7, name: 'Alto' }]).sections).toEqual(['7'])
     expect(withAvailableSections(chosen, [{ ...row, sectionId: null }], [{ id: 7, name: 'Alto' }]).sections).toEqual(['7', 'none'])
+  })
+
+  it('drops the choice of members without a section once no section exists', () => {
+    expect(withAvailableSections({ ...noFilter, sections: ['none'] }, [{ ...row, sectionId: null }], []).sections).toEqual([])
   })
 })
