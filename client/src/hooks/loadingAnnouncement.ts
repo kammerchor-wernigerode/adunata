@@ -1,28 +1,45 @@
+import { trimPathRight, useMatch } from '@tanstack/react-router'
 import { useEffect, useId } from 'react'
 import { create } from 'zustand'
 
-type Standing = 'page' | 'area' | 'failure'
+type Standing = { what: 'page' | 'area' | 'failure'; path: string }
 
 type Loading = {
+  openedPath: string | undefined
   standing: ReadonlyMap<string, Standing>
-  announced: boolean
-  pageHadSkeleton: boolean
+  announcedOn: string | undefined
+  pageSkeletonOn: string | undefined
 }
 
-const nothingLoads: Loading = { standing: new Map(), announced: false, pageHadSkeleton: false }
+const nothingLoads = { standing: new Map(), announcedOn: undefined, pageSkeletonOn: undefined }
 
-const useLoading = create<Loading>()(() => nothingLoads)
+const useLoading = create<Loading>()(() => ({ openedPath: undefined, ...nothingLoads }))
 
-function announce(id: string, what: Standing) {
-  useLoading.setState(({ standing, announced, pageHadSkeleton }) => ({
-    standing: new Map(standing).set(id, what),
-    announced: announced || what !== 'failure',
-    pageHadSkeleton: pageHadSkeleton || what === 'page',
+function announce(id: string, what: Standing['what'], path: string) {
+  useLoading.setState(({ standing, announcedOn, pageSkeletonOn }) => ({
+    standing: new Map(standing).set(id, { what, path }),
+    announcedOn: what === 'failure' ? announcedOn : path,
+    pageSkeletonOn: what === 'page' ? path : pageSkeletonOn,
   }))
 }
 
 function withdraw(id: string) {
   useLoading.setState(({ standing }) => ({ standing: new Map([...standing].filter(([other]) => other !== id)) }))
+}
+
+function usePathOfPage(): string {
+  return useMatch({ strict: false, select: ({ pathname }) => trimPathRight(pathname) })
+}
+
+export function announceLoadingOf(pathname: string): void {
+  useLoading.setState({ openedPath: trimPathRight(pathname) })
+}
+
+export function forgetLoadingOfLeftPage(): void {
+  useLoading.setState(({ openedPath, announcedOn, pageSkeletonOn }) => ({
+    announcedOn: announcedOn === openedPath ? announcedOn : undefined,
+    pageSkeletonOn: pageSkeletonOn === openedPath ? pageSkeletonOn : undefined,
+  }))
 }
 
 export function clearLoadingAnnouncement(): void {
@@ -34,34 +51,38 @@ export function useClearedLoadingAnnouncement(): void {
 }
 
 export function usePageHadSkeleton(): boolean {
-  return useLoading((state) => state.pageHadSkeleton)
+  const path = usePathOfPage()
+  return useLoading(({ pageSkeletonOn }) => pageSkeletonOn === path)
 }
 
 export function useAnnouncedPageSkeleton(page: string): void {
+  const path = usePathOfPage()
+
   useEffect(() => {
-    announce(page, 'page')
+    announce(page, 'page', path)
     return () => withdraw(page)
-  }, [page])
+  }, [page, path])
 }
 
 export function useAnnouncedArea(state: 'skeleton' | 'failed' | 'loaded'): void {
   const id = useId()
+  const path = usePathOfPage()
 
   useEffect(() => {
-    if (state === 'failed') announce(id, 'failure')
+    if (state === 'failed') announce(id, 'failure', path)
     if (state !== 'skeleton') return undefined
-    announce(id, 'area')
+    announce(id, 'area', path)
     return () => withdraw(id)
-  }, [id, state])
+  }, [id, state, path])
 
   useEffect(() => () => withdraw(id), [id])
 }
 
 export function useLoadingMessage(): string | undefined {
-  return useLoading(({ standing, announced }) => {
-    const all = [...standing.values()]
+  return useLoading(({ openedPath, standing, announcedOn }) => {
+    const all = [...standing.values()].filter(({ path }) => path === openedPath).map(({ what }) => what)
     if (all.includes('page')) return 'loading-page'
     if (all.includes('area')) return 'loading-part'
-    return announced && all.length === 0 ? 'loading-done' : undefined
+    return announcedOn !== undefined && announcedOn === openedPath && all.length === 0 ? 'loading-done' : undefined
   })
 }

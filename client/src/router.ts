@@ -4,7 +4,7 @@ import { NotFound } from '@/app/NotFound'
 import { RouteError } from '@/app/RouteError'
 import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
-import { clearLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
+import { announceLoadingOf, forgetLoadingOfLeftPage } from '@/hooks/loadingAnnouncement'
 import type { StartAndEnd } from '@/lib/dayOrTime'
 import { countPress, startPageClock } from '@/lib/pageClock'
 import { type ShownPage, shownPageOf } from '@/lib/shownPage'
@@ -48,13 +48,14 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     }
     openedPath = toLocation.pathname
     if (!redirected) startPageClock()
-    clearLoadingAnnouncement()
+    announceLoadingOf(openedPath)
   })
   onExpiredSession(queryClient, () => {
     if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })
   })
   router.subscribe('onResolved', ({ toLocation }) => {
     loadingEntry = undefined
+    forgetLoadingOfLeftPage()
     if (currentDestination(toLocation.pathname)?.to !== '/members') resetMemberList()
     resetOverviewViewOutside(gatheringOf(router.state.matches.at(-1)))
   })

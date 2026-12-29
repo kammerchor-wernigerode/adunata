@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http, type RequestHandler } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -13,6 +13,7 @@ import {
   getListInvitationsMockHandler,
   getListLineUpAtMockHandler,
   getListMembersMockHandler,
+  getListOrganizersMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
@@ -255,6 +256,23 @@ describe('page of a gathering that loads', () => {
     await waitFor(() => expect(listStands()).toBe(true))
     expect(loadingRegion()).toBe(region)
     expect(region.textContent).toBe('')
+  })
+
+  it('says again that a part loads after a return before the other page appeared', async () => {
+    const [overview, members] = [ofResponses(), held('members')]
+    const { clock, router, queryClient } = await pressedGathering(overview.handler)
+    await clock.pass(1000)
+    await waitFor(() => expect(queryTitle()).toBeTruthy())
+    server.use(members.handler, getListOrganizersMockHandler([]))
+    await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
+    act(() => void router.navigate({ to: '/members' }))
+    await members.asked()
+    expect(loadingRegion().textContent).toBe('')
+    act(() => router.history.back())
+    await waitFor(() => expect(loadingRegion().textContent).toBe('Part of the page is still loading.'))
+    await clock.pass(500)
+    overview.answer(HttpResponse.json(responses))
+    await waitFor(() => expect(loadingRegion().textContent).toBe('Everything is loaded.'))
   })
 
   it('keeps the region that announces it when the narrow frame gives way to the wide one', async () => {
