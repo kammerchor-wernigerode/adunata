@@ -385,6 +385,19 @@ describe('form of a table', () => {
     expect(screen.queryByText('Saved.')).toBeNull()
   })
 
+  it('ends a save while the legal links still load', async () => {
+    instance()
+    renderApp('/settings/legal')
+    await enter('Address of the imprint', 'https://example.org/imprint')
+    const links = heldRequest('*/api/legal-links')
+    server.use(links.handler)
+    await userEvent.click(save())
+    await links.asked()
+    await saved()
+    await waitFor(() => expect(isLocked(save())).toBe(false))
+    links.answer(HttpResponse.json({}))
+  })
+
   it('sends only the changed settings and shows the new name in the header and the tab', async () => {
     const requests = instance({ stored: { 'contact.mail': 'orga@example.org' } })
     renderApp('/settings/ensemble')
