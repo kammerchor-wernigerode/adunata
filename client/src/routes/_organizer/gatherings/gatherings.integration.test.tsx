@@ -674,6 +674,15 @@ describe('gathering form', () => {
     expect(within(upcoming).getByRole('link', { name: 'Rehearsal weekend' })).toBeTruthy()
   })
 
+  it('returns to the gathering on cancel when changing it', async () => {
+    signedIn()
+    server.use(getGetGatheringMockHandler(march), getListInvitationsMockHandler([]), getListMembersMockHandler([]), getOverviewMockHandler(emptyOverview), listing([march], []))
+    const { router } = renderApp('/gatherings/1/edit')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await screen.findByRole('heading', { level: 1, name: /^(Rehearsal weekend in March|Gatherings)$/ })
+    expect(router.state.location.pathname).toBe('/gatherings/1')
+  })
+
   it('marks a last day before the first day', async () => {
     signedIn()
     const stored = storing()

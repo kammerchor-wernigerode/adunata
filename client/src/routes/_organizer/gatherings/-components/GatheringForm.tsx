@@ -392,6 +392,12 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     if (!wasLeft()) await navigate({ to: '/sign-in' })
   }
 
+  function cancel() {
+    if (gathering) return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(gathering.id) } })
+    if (returnTo) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } })
+    return navigate({ to: '/gatherings' })
+  }
+
   function showStoredOnReturn(stored: Gathering) {
     showStep(undefined)
     if (!gathering) return startNext(stored)
@@ -790,11 +796,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                             {translate('gathering-save-next')}
                           </Button>
                         )}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => (returnTo ? navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } }) : navigate({ to: '/gatherings' }))}
-                        >
+                        <Button type="button" variant="outline" onClick={cancel}>
                           {translate('member-cancel')}
                         </Button>
                       </div>
