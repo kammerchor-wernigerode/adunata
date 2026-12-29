@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http, type RequestHandler } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -299,6 +299,43 @@ describe('request before the press', () => {
     expect(await screen.findByRole('heading', { level: 2, name: answered })).toBeTruthy()
     expect(skeletons()).toHaveLength(0)
     expect(requests.filter((request) => request === 'GET /api/gatherings/5/overview')).toHaveLength(1)
+  })
+
+  it('leads to the skeleton of the page when the gathering is still missing one second after the press', async () => {
+    const gathering = ofGathering()
+    const { link, clock } = await gatheringList(gathering.handler)
+    await userEvent.hover(link)
+    await clock.pass(60)
+    await gathering.asked()
+    await clock.pass(3000)
+    await userEvent.click(link)
+    await clock.pass(999)
+    expect(listStands()).toBe(true)
+    await clock.pass(31)
+    await waitFor(() => expect(skeletons()).toHaveLength(1))
+    gathering.answer(HttpResponse.json(weekend))
+    await clock.pass(500)
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
+  })
+
+  it('waits for the gathering when the press comes while the session is still checked', async () => {
+    const [session, gathering] = [held('session'), ofGathering()]
+    const { link, clock, queryClient } = await gatheringList()
+    server.use(session.handler, gathering.handler)
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    await userEvent.hover(link)
+    await clock.pass(60)
+    await session.asked()
+    await userEvent.click(link)
+    session.answer(HttpResponse.json(ada))
+    await gathering.asked()
+    await clock.pass(900)
+    expect(listStands()).toBe(true)
+    await clock.pass(130)
+    await waitFor(() => expect(skeletons()).toHaveLength(1))
+    gathering.answer(HttpResponse.json(weekend))
+    await clock.pass(500)
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
   })
 
   it('goes out again with the press after it failed and shows nothing before', async () => {

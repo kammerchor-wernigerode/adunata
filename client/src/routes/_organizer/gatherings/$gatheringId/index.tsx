@@ -35,15 +35,12 @@ import { PartOfProjects } from './-components/PartOfProjects'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep] },
-  loader: {
-    handler: ({ context: { queryClient }, params: { gatheringId }, preload }) => loadGatheringPage(queryClient, gatheringId, preload),
-    staleReloadMode: 'blocking',
-  },
+  loader: ({ context: { queryClient }, params: { gatheringId } }) => loadGatheringPage(queryClient, gatheringId),
   pendingComponent: GatheringSkeleton,
   component: GatheringPage,
 })
 
-function loadGatheringPage(queryClient: QueryClient, gatheringId: string, preload: boolean) {
+function loadGatheringPage(queryClient: QueryClient, gatheringId: string) {
   const id = Number(gatheringId)
   const critical = loadGathering(queryClient, gatheringId)
   const overview = queryClient.query(getOverviewQueryOptions(id))
@@ -60,7 +57,7 @@ function loadGatheringPage(queryClient: QueryClient, gatheringId: string, preloa
     return [overview, ...(open ? ofInvitations : []), ...(hasTimes(gathering) ? [settings] : [])]
   }
 
-  return loadPage({ preload, critical, secondary: [overview, invitations, members, lineUp, sections, settings], waitsFor })
+  return loadPage({ critical, secondary: [overview, invitations, members, lineUp, sections, settings], waitsFor })
 }
 
 /** The organizer's view of one gathering. It opens on the page colour with the place, the title with the action to edit it, the day strip, the projects of the gathering, the deadline and the description. */

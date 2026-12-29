@@ -3,11 +3,13 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
+import { getListGatheringsQueryKey, getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListMembersMockHandler, getListOrganizersMockHandler, getListProjectsMockHandler, getListSectionsMockHandler, getReadSettingsMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
+import { resultRendered } from '@/lib/resultRendered'
 import { failure, gone } from '@/testing/answers'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
@@ -73,6 +75,40 @@ describe('request for data that fails', () => {
     await act(() => queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }))
     expect(await screen.findByText(noAnswer)).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Ada Lovelace/ })).toBeNull()
+  })
+})
+
+describe('request of a link before the press', () => {
+  it('opens a form only with the values that the press loads', async () => {
+    serve()
+    const { router, queryClient } = renderApp('/members')
+    const link = await screen.findByRole('link', { name: /Ada Lovelace/ })
+    await act(() => router.preloadRoute({ to: '/members/$memberId', params: { memberId: '1' } }))
+    await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
+    const members = heldRequest('*/api/members')
+    server.use(members.handler)
+    await userEvent.click(link)
+    await members.asked()
+    await act(resultRendered)
+    expect(screen.queryByLabelText('Last name')).toBeNull()
+    members.answer(HttpResponse.json([{ ...ada, lastName: 'Byron' }]))
+    expect((await screen.findByLabelText<HTMLInputElement>('Last name')).value).toBe('Byron')
+  })
+
+  it('keeps the shown page until the press has its data when it failed before', async () => {
+    serve(http.get('*/api/gatherings', failure))
+    const { queryClient } = renderApp('/gatherings/new')
+    const link = await screen.findByRole('link', { name: 'Gatherings' })
+    await userEvent.hover(link)
+    await waitFor(() => expect(queryClient.getQueryState(getListGatheringsQueryKey())?.status).toBe('error'))
+    const gatherings = heldRequest('*/api/gatherings')
+    server.use(gatherings.handler)
+    await userEvent.click(link)
+    await gatherings.asked()
+    await act(resultRendered)
+    expect(screen.getByRole('heading', { level: 1, name: 'Create gathering' })).toBeTruthy()
+    gatherings.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
   })
 })
 

@@ -30,6 +30,7 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
     defaultPreloadGcTime: 0,
+    defaultStaleReloadMode: 'blocking',
     defaultGcTime: 0,
     defaultPendingMs: 1030,
     defaultPendingMinMs: 500,

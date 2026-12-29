@@ -17,10 +17,7 @@ import { changeableTables, isLocked, isTableLocked, serverTables } from './-comp
 import { useSettings } from './-components/useSettings'
 
 export const Route = createFileRoute('/_organizer/settings/')({
-  loader: {
-    ...settingsLoader,
-    handler: (options) => Promise.all([settingsLoader.handler(options), options.context.queryClient.prefetchQuery(getListSectionsQueryOptions())]),
-  },
+  loader: (options) => Promise.all([settingsLoader(options), options.context.queryClient.prefetchQuery(getListSectionsQueryOptions())]),
   component: SettingsPage,
 })
 

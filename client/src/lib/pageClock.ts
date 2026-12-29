@@ -1,15 +1,19 @@
 const longestWait = 1000
 
 let pressedAt = 0
+let presses = 0
 
 export function startPageClock() {
   pressedAt = Date.now()
+  presses += 1
 }
 
 export function failedBeforePress({ state }: { state: { errorUpdatedAt: number } }): boolean {
   return state.errorUpdatedAt < pressedAt
 }
 
-export function untilPageAppears(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, pressedAt + longestWait - Date.now()))
+export async function untilPageAppears(): Promise<void> {
+  const seen = presses
+  await new Promise((resolve) => setTimeout(resolve, pressedAt + longestWait - Date.now()))
+  if (presses !== seen) await untilPageAppears()
 }

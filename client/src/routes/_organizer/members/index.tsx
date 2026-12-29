@@ -65,15 +65,14 @@ function useMemberListAddress(): ParsedLocation {
 export const Route = createFileRoute('/_organizer/members/')({
   loader: ({ cause, context: { queryClient } }) => {
     const sections = queryClient.prefetchQuery(getListSectionsQueryOptions())
-    if (cause === 'stay')
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getListOrganizersQueryKey() }),
-        sections,
-      ])
+    if (cause === 'stay') {
+      void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+      void queryClient.invalidateQueries({ queryKey: getListOrganizersQueryKey() })
+      return undefined
+    }
     return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListOrganizersQueryOptions()), sections])
   },
-  shouldReload: ({ cause }) => cause === 'stay' && !chipNavigation.load?.skips,
+  shouldReload: ({ cause }) => cause === 'enter' || (cause === 'stay' && !chipNavigation.load?.skips),
   validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
