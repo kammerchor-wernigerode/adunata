@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getListGatheringsQueryKey, getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getListGatheringsQueryKey, getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListMembersMockHandler, getListOrganizersMockHandler, getListProjectsMockHandler, getListSectionsMockHandler, getReadSettingsMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { resultRendered } from '@/lib/resultRendered'
@@ -143,6 +143,22 @@ describe('another attempt at a page that did not load', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(sections).toBeDefined()
     expect(queryClient.getQueryData(getListSectionsQueryKey())).toBe(sections)
+  })
+})
+
+describe('session that answers with status 404', () => {
+  it('lets "Try again" ask for it once more', async () => {
+    silenceProvokedErrors('The API answered with status 404')
+    serve()
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: /Ada Lovelace/ })
+    server.use(http.get('*/api/session', gone))
+    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
+    await act(() => router.navigate({ to: '/gatherings' }))
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    server.use(getCurrentSessionMockHandler(ada))
+    await userEvent.click(retry)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
   })
 })
 
