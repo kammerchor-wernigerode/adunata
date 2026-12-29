@@ -42,9 +42,9 @@ A mutator for the fetch call was rejected, because it would also throw for the r
 |Data with status 200 and a failed reload|`loaded`, out of date|
 |No data and an error, or 404|`failed`|
 
-`dataOf(query.data)` goes from every component. Components of pages without areas read the data through one helper on the query that throws for `failed`. Otherwise a first load that fails without a loader, such as the sections in `MemberForm.tsx`, would now stay silent instead of showing the error page. Loaders check an answer with a helper of their own. `failedToLoad` keeps its meaning for the lists that show `LoadFailed` today, so a list whose reload failed still shows its alert.
+`dataOf(query.data)` goes from every component. Components of pages without areas read the data through one helper on the query that throws for `failed`. Otherwise a first load that fails without a loader would now stay silent instead of showing the error page. A form that already takes input is the exception, because the error page would drop that input. When the sections fail in `MemberForm.tsx`, `LoadFailed` stands in place of the field and the form stays. Loaders check an answer with a helper of their own. `failedToLoad` keeps its meaning for the lists that show `LoadFailed` today, so a list whose reload failed still shows its alert.
 
-A page that showed the error page after a reload with status 500 now keeps its content, as it already does when no answer comes. #711 adds the notice about it.
+A page that showed the error page after a reload with status 500 now keeps its content, as it already does when no answer comes. After a saved response the page of an invitation then shows the answer of the server to the save, as the public page does, so its status never contradicts the notice. #711 adds the notice about it.
 
 ### Defaults of the query client
 
@@ -64,7 +64,7 @@ A page that showed the error page after a reload with status 500 now keeps its c
 
 ### Clock and loader
 
-A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. A preload does not touch the clock.
+A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. Neither does a redirect of a loader, which the router recognises because it replaces the entry of the history that still loads. A preload does not touch the clock.
 
 One function starts all requests of a page at once, waits for the critical ones, rejects with the first critical failure and then waits for the secondary ones until 1 second on the clock. A secondary failure never rejects. A preload waits in the same way, because the router can hand a loader that still runs to the press. When a press comes while the loader waits, the second counts from that press.
 
@@ -133,7 +133,7 @@ One component in `client/src/components/` takes a name, a source, a skeleton, th
 - `InvitationActions` finds out from the invitations whether nobody is invited. Both endpoints build their entries with the same function `entries_of`, so the counts agree, also after a member was taken out. The question to cancel still reads the overview, if it is there, for its exact sentence.
 - The notices after a navigation stay outside of the area, because they take the focus on arrival.
 - An open question keeps its text, as `user-interface` says.
-- When the deletion has succeeded, the page cancels the requests of the gathering and stops its queries until the list opens. The areas then keep what they showed.
+- When the deletion has succeeded, the page at once cancels the requests of the gathering and stops its queries until the list opens. It does not wait for the sign of the deletion first, because an answer with status 404 could arrive meanwhile. The members and the sections belong to other pages too, so their requests go on, and the section of the invitations shows a failure of them after the deletion as still loading. The areas then keep what they showed.
 
 ### Skeleton
 

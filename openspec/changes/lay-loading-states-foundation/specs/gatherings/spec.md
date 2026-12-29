@@ -79,6 +79,14 @@ From the success of the deletion of a gathering until the gathering list opens, 
 - **WHEN** an organizer deletes a gathering whose responses still load, the deletion succeeds, the responses then answer with status 404 and the gathering list has no answer yet
 - **THEN** the page shows no failure, and the gathering list opens once it has loaded
 
+#### Scenario: Members or sections fail after the deletion
+- **WHEN** an organizer deletes a gathering while the members, or in a project the sections, still load, the deletion succeeds and that request then fails before the gathering list has its answer
+- **THEN** the section of the invitations keeps its skeleton and the page shows no failure
+
+#### Scenario: Responses are gone while the deletion shows its sign
+- **WHEN** the button of the deletion shows that it runs, the responses answer with status 404 and the deletion then succeeds
+- **THEN** the page shows no failure until the gathering list opens
+
 ## MODIFIED Requirements
 
 ### Requirement: Sentence of consequence of a deletion

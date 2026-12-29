@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: One step for a fast page
-A press that opens a page SHALL start one clock and the requests of the page, all at once as soon as the session is known. Until 1 second after the press the page that is already shown SHALL stay. When all data arrive before that, the new page SHALL appear complete and without a skeleton. A page without a skeleton of its own keeps the shown page until its data are there.
+A press that opens a page SHALL start one clock, also for a page it leads on to, and the requests of the page, all at once as soon as the session is known. Until 1 second after the press the page that is already shown SHALL stay. When all data arrive before that, the new page SHALL appear complete and without a skeleton. A page without a skeleton of its own SHALL keep the shown page until the data that its loader waits for are there.
 
 #### Scenario: Everything arrives in time
 - **WHEN** an organizer opens a gathering from the gathering list, the gathering has its answer and the responses get theirs before 1 second has passed
@@ -16,6 +16,10 @@ A press that opens a page SHALL start one clock and the requests of the page, al
 #### Scenario: Notice starts a second navigation
 - **WHEN** an organizer invites members, the page of the gathering opens with the notice about them after more than 1 second and the responses are still missing
 - **THEN** the skeleton of the responses stays without a gap, and the clock does not start again
+
+#### Scenario: Pressed page leads to another page
+- **WHEN** an organizer opens the page to invite members to a gathering, the gathering answers after 0.9 seconds as cancelled and the responses have no answer
+- **THEN** the page of the gathering appears 1 second after the press with a skeleton in place of the responses
 
 ### Requirement: Page after 1 second
 From 1 second after the press the page SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area.
@@ -177,6 +181,10 @@ The device SHALL remember from the last load what a skeleton cannot know: the nu
 #### Scenario: Nothing personal
 - **WHEN** an organizer has opened a gathering in a project with invited members
 - **THEN** the record in the local storage holds two numbers and one yes or no value and nothing else
+
+#### Scenario: Project of a cancelled gathering
+- **WHEN** an organizer has opened a cancelled gathering in a project and the line-up has no answer
+- **THEN** the record says that projects exist
 
 ### Requirement: States of an area
 An area is a part of a page that has a heading and may fail on its own. It SHALL show exactly one of its skeleton, its content, its empty state or its failure. An empty state SHALL show only after an answer. The other areas SHALL stay usable while one loads or has failed. An area that only some records have SHALL show nothing until an answer says that the record has it, or until its data fail.
