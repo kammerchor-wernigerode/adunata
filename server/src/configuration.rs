@@ -5,6 +5,7 @@ use std::path::Path;
 
 use axum::http::Uri;
 use lettre::message::Mailbox;
+use lettre::transport::smtp::extension::ClientId;
 use roster_application::{
     MailAddress, PersonName, Refusal, holds_character_refused_in_mail_address,
 };
@@ -34,6 +35,9 @@ const PASSWORD_NOT_SET: &str = "not set";
 const MASK: &str = "***";
 const MAX_ENSEMBLE_NAME_LENGTH: usize = 60;
 const MAX_WEB_ADDRESS_LENGTH: usize = 2000;
+const MAX_DOMAIN_NAME_LENGTH: usize = 253;
+const MAX_LABEL_LENGTH: usize = 63;
+const IPV6_TAG: &str = "IPv6:";
 const MAX_PERIOD_LENGTH: usize = 10;
 const PERIOD_FORMAT: &str =
     "never or a whole number of days from 0 to 4294967295 with at most 10 digits";
@@ -417,6 +421,7 @@ pub struct Smtp {
     pub host: String,
     pub port: u16,
     pub encryption: Encryption,
+    pub hello_name: Option<ClientId>,
     pub username: Option<String>,
     pub password: Option<String>,
 }
@@ -674,7 +679,7 @@ impl fmt::Display for Problem {
 }
 
 /// Every setting as its table and key. The name of each variable derives from them.
-const SETTINGS: [(&str, &str); 27] = [
+const SETTINGS: [(&str, &str); 28] = [
     ("http", "public-url"),
     ("http", "listen-address"),
     ("http", "trusted-proxies"),
@@ -684,6 +689,7 @@ const SETTINGS: [(&str, &str); 27] = [
     ("smtp", "host"),
     ("smtp", "port"),
     ("smtp", "encryption"),
+    ("smtp", "hello-name"),
     ("smtp", "username"),
     ("smtp", "password"),
     ("smtp", "password-file"),
@@ -1125,6 +1131,15 @@ fn load_smtp(problems: &mut Vec<Problem>, sources: &[Source], variable: Source) 
         Some(with_default(variable, "ADNT_SMTP_ENCRYPTION", DEFAULT_SMTP_ENCRYPTION).as_str()),
         Encryption::parse,
     );
+    let hello_name = variable("ADNT_SMTP_HELLO_NAME").and_then(|value| {
+        parse(
+            problems,
+            "ADNT_SMTP_HELLO_NAME",
+            "a domain name in ASCII such as adunata.example.org or an address literal such as [192.0.2.1] or [IPv6:2001:db8::1]",
+            Some(&value),
+            client_id,
+        )
+    });
     let username = variable("ADNT_SMTP_USERNAME");
     let password = secret(
         problems,
@@ -1136,9 +1151,46 @@ fn load_smtp(problems: &mut Vec<Problem>, sources: &[Source], variable: Source) 
         host: host?,
         port: port?,
         encryption: encryption?,
+        hello_name,
         username,
         password,
     })
+}
+
+fn client_id(value: &str) -> Option<ClientId> {
+    let literal = value
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'));
+    match literal {
+        Some(address) => address_literal(address),
+        None => is_domain_name(value).then(|| ClientId::Domain(value.to_owned())),
+    }
+}
+
+fn address_literal(address: &str) -> Option<ClientId> {
+    match address.split_at_checked(IPV6_TAG.len()) {
+        Some((tag, address)) if tag.eq_ignore_ascii_case(IPV6_TAG) => {
+            address.parse().ok().map(ClientId::Ipv6)
+        }
+        _ => address.parse().ok().map(ClientId::Ipv4),
+    }
+}
+
+fn is_domain_name(value: &str) -> bool {
+    let ends_in_digits = value
+        .rsplit('.')
+        .next()
+        .is_some_and(|label| label.bytes().all(|byte| byte.is_ascii_digit()));
+    value.len() <= MAX_DOMAIN_NAME_LENGTH && value.split('.').all(is_label) && !ends_in_digits
+}
+
+fn is_label(label: &str) -> bool {
+    (1..=MAX_LABEL_LENGTH).contains(&label.len())
+        && label
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        && !label.starts_with('-')
+        && !label.ends_with('-')
 }
 
 fn load_mail_retry_hours(problems: &mut Vec<Problem>, variable: Source) -> Option<u32> {
@@ -2678,6 +2730,109 @@ mod tests {
         assert_eq!(
             links.imprint.as_deref(),
             Some("https://example.org/our%20imprint")
+        );
+    }
+
+    fn with_hello_name(value: &str) -> HashMap<&'static str, String> {
+        let mut variables = required();
+        variables.insert("ADNT_SMTP_HELLO_NAME", value.to_owned());
+        variables
+    }
+
+    fn domain_name_of(length: usize) -> String {
+        let label = "a".repeat(63);
+        let name = [label.as_str(); 4].join(".");
+        name[name.len() - length..].to_owned()
+    }
+
+    #[test]
+    fn hello_name_is_a_domain_name_or_an_address_literal() {
+        let longest = domain_name_of(253);
+        for value in [
+            "adunata.example.org",
+            "server",
+            "xn--bcher-kva.example",
+            "[192.0.2.1]",
+            "[IPv6:2001:db8::1]",
+            &longest,
+        ] {
+            let sent = load(&with_hello_name(value))
+                .unwrap_or_else(|problems| panic!("{value}: {problems:?}"))
+                .smtp
+                .hello_name
+                .map(|name| name.to_string());
+            assert_eq!(sent.as_deref(), Some(value));
+        }
+    }
+
+    #[test]
+    fn ipv6_tag_of_the_hello_name_ignores_case() {
+        for value in ["[IPV6:2001:db8::1]", "[ipv6:2001:db8::1]"] {
+            let configuration = load(&with_hello_name(value)).expect(value);
+            assert_eq!(
+                configuration.smtp.hello_name,
+                Some(ClientId::Ipv6("2001:db8::1".parse().unwrap()))
+            );
+        }
+    }
+
+    #[test]
+    fn hello_name_that_would_break_the_command_or_is_no_name_is_refused() {
+        let long_label = format!("{}.example.org", "a".repeat(64));
+        let too_long = domain_name_of(254);
+        for value in [
+            " adunata.example.org",
+            "adunata.example.org ",
+            "adunata .example.org",
+            "adunata\t.example.org",
+            "\nadunata.example.org",
+            "adunata.example.org\n",
+            "adunata.example.org\r\nMAIL FROM:<a@example.org>",
+            "[192.0.2.1]\n",
+            "adunata..example.org",
+            "adunata.example.org.",
+            "-adunata.example.org",
+            "adunata-.example.org",
+            "my_server.example.org",
+            "bücher.example",
+            &long_label,
+            &too_long,
+            "192.0.2.1",
+            "2001:db8::1",
+            "[2001:db8::1]",
+            "[adunata.example.org]",
+            "[IPv6:192.0.2.1]",
+            "[]",
+        ] {
+            let problems = problems(&with_hello_name(value));
+            assert!(
+                matches!(
+                    problems.as_slice(),
+                    [Problem::Malformed {
+                        setting: "ADNT_SMTP_HELLO_NAME",
+                        ..
+                    }]
+                ),
+                "{value:?}: {problems:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn hello_name_in_file_is_checked_and_its_message_hides_the_value() {
+        let settings = file_settings("[smtp]\nhello-name = \"my server\"\n");
+        let environment = required();
+        let problems = Configuration::load(&[&|name| environment.get(name).cloned(), &|name| {
+            settings.get(name).cloned()
+        }])
+        .err()
+        .expect("configuration must be rejected");
+        let messages: Vec<String> = problems.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            messages,
+            [
+                "ADNT_SMTP_HELLO_NAME must be a domain name in ASCII such as adunata.example.org or an address literal such as [192.0.2.1] or [IPv6:2001:db8::1]"
+            ]
         );
     }
 
