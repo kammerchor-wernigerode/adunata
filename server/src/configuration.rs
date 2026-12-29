@@ -1530,10 +1530,11 @@ fn position(text: &str, offset: usize) -> (usize, usize) {
 }
 
 fn parse_public_url(value: &str) -> Option<PublicUrl> {
-    let url = url::Url::parse(value).ok()?;
-    let web = matches!(url.scheme(), "http" | "https");
+    let url = url::Url::parse(value)
+        .ok()
+        .filter(|_| is_web_address(value))?;
     let plain = url.query().is_none() && url.fragment().is_none();
-    (web && plain).then(|| PublicUrl {
+    plain.then(|| PublicUrl {
         base: url.as_str().trim_end_matches('/').to_owned(),
     })
 }
@@ -2891,6 +2892,7 @@ mod tests {
             "https://adunata.example.org/?a=b",
             "http://adunata.example.org:80800",
             "http://:8080",
+            "https:adunata.example.org",
         ] {
             let mut variables = required();
             variables.insert("ADNT_HTTP_PUBLIC_URL", url.to_owned());
