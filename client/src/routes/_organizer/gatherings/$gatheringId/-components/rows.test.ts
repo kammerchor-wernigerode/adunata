@@ -42,4 +42,8 @@ describe('available sections', () => {
     expect(withAvailableSections(chosen, [row], [{ id: 7, name: 'Alto' }]).sections).toEqual(['7'])
     expect(withAvailableSections(chosen, [{ ...row, sectionId: null }], [{ id: 7, name: 'Alto' }]).sections).toEqual(['7', 'none'])
   })
+
+  it('drops the choice of members without a section once no section exists', () => {
+    expect(withAvailableSections({ ...noFilter, sections: ['none'] }, [{ ...row, sectionId: null }], []).sections).toEqual([])
+  })
 })

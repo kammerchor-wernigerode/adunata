@@ -21,7 +21,7 @@ export function inSection(row: OverviewRow, section: SectionFilter): boolean {
 /** Drops chosen sections that a refetch no longer offers a chip for, such as a section another organizer deleted. */
 export function withAvailableSections(criteria: Criteria, rows: OverviewRow[], sections: Section[]): Criteria {
   const available = new Set<SectionFilter>(sections.map((section) => `${section.id}` as const))
-  if (rows.some((row) => inSection(row, 'none'))) available.add('none')
+  if (sections.length > 0 && rows.some((row) => inSection(row, 'none'))) available.add('none')
   return { ...criteria, sections: criteria.sections.filter((section) => available.has(section)) }
 }
 

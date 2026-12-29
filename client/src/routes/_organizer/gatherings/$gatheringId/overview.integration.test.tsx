@@ -2311,6 +2311,26 @@ describe('return to the overview', () => {
     expect(names()).toEqual(['Ben Kraus', 'Moritz Lange'])
   })
 
+  it('drops the chip "No section" with the last section and leaves it off once a section exists again', async () => {
+    let shown: Overview = sectionedOverview
+    organizerHandlers()
+    server.use(getOverviewMockHandler(() => shown))
+    const { queryClient } = renderApp('/gatherings/5')
+    const fetchAgain = () => act(() => queryClient.refetchQueries({ queryKey: getOverviewQueryKey(5) }))
+    await rowOf('Anna Becker')
+    await openFilters()
+    await userEvent.click(screen.getByRole('button', { name: 'No section 1' }))
+    shown = overviewOf(sectioned.map((row) => ({ ...row, sectionId: null })))
+    await fetchAgain()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^No section/ })).toBeNull())
+    expect(screen.getByText('6 invitations')).toBeTruthy()
+    expect(names()).toHaveLength(6)
+    shown = sectionedOverview
+    await fetchAgain()
+    await waitFor(() => expect(chips()).toContain('No section 1'))
+    expect(overviewState()).toEqual({ ...untouched, moreFilters: 'open' })
+  })
+
   it('leaves the chip "No section" off when it appears again', async () => {
     let shown: Overview = sectionedOverview
     organizerHandlers()
