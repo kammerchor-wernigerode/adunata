@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { getListSectionsQueryKey } from '@/api/generated/api'
-import { getCurrentSessionMockHandler, getListMembersMockHandler, getListSectionsMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getListGatheringsMockHandler, getListMembersMockHandler, getListSectionsMockHandler } from '@/api/generated/api.msw'
 import type { FieldError, InstanceSettings, Member, Setting, SettingChanges } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { resultRendered } from '@/lib/resultRendered'
@@ -280,6 +280,7 @@ describe('retry of the settings while the sections fail', () => {
 
   it.each(['during', 'after'])('leaves the focus on a link of the navigation when the organizer moved to it and the sections fail %s the retry', async (moment) => {
     wideContainers()
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
     const { failSections, failSettings } = await retrySettings()
     if (moment === 'after') await failSettings()
     const link = screen.getByRole('link', { name: 'Gatherings' })

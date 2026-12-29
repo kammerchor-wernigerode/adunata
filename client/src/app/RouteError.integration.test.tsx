@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
@@ -61,6 +61,7 @@ describe('page that does not load', () => {
     server.use(
       getLegalLinksMockHandler({}),
       getCurrentSessionMockHandler(ada),
+      getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
       http.get('*/api/gatherings/1', () => (holding ? new Promise<Response>((resolve) => answers.push(resolve)) : HttpResponse.error())),
     )
     renderApp('/gatherings/1')
