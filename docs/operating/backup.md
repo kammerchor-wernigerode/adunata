@@ -17,9 +17,10 @@ For [Podman with systemd](installation.md#podman-with-systemd), run the commands
 |`docker compose logs postgres`|`journalctl -u adunata-postgres`|
 |Set `image` in the Compose file|Set `Image` in `/etc/containers/systemd/adunata.container` and run `systemctl daemon-reload`|
 |`docker save` and `docker load`|`podman save` and `podman load`|
+|`"sha256:$(docker compose images --quiet adunata)"`|`"$(podman inspect adunata --format '{{.Image}}')"`, while Adunata runs, or else the image that `Image` in `adunata.container` names|
 |The command that prints the image with its digest|`podman inspect adunata --format '{{.ImageName}} {{.ImageDigest}}'`, while Adunata runs|
 
-On a new host, put the files back, create the secret from its saved value with `podman secret create adunata-database-password <file>` and run `systemctl daemon-reload`. Do this before you start PostgreSQL. Delete the file with the value afterwards.
+On a new host, put the files back, create each secret from its saved value, such as `podman secret create adunata-database-password <file>`, and run `systemctl daemon-reload`. Do this before you start PostgreSQL. Delete the files with the values afterwards.
 
 ## Back up
 
@@ -31,7 +32,7 @@ Copy the settings and the secrets whenever they change.
 |-|-|-|
 |[NixOS](installation.md#nixos)|The configuration of the system with its `flake.lock` and every file outside it that it names, such as the [configuration file](configuration.md#configuration-file) in `services.adunata.configFile`, an environment file or the certificate of an authority in `sslrootcert`|The files that `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` name. If a secret manager such as sops-nix or agenix creates them from encrypted files, also the key that decrypts these files, often the SSH host key|
 |[Container](installation.md#container)|The Compose file with its override files, `.env`, every file under `env_file` and every file it mounts, such as a [configuration file](configuration.md#configuration-file) or the certificate of an authority|The files under `secrets` in the Compose file, such as `database-password`|
-|[Podman with systemd](installation.md#podman-with-systemd)|The files in `/etc/containers/systemd`, `/etc/adunata/adunata.env` and every file that they mount|The value that `podman secret inspect --showsecret --format '{{.SecretData}}' adunata-database-password` prints|
+|[Podman with systemd](installation.md#podman-with-systemd)|The files in `/etc/containers/systemd`, `/etc/adunata/adunata.env` and every file that they mount|The value of every secret that the files name under `Secret`. `podman secret inspect --showsecret --format '{{.SecretData}}' adunata-database-password` prints the one of the database|
 |[Release binary](installation.md#release-binary)|`/etc/adunata/adunata.env`, the unit `/etc/systemd/system/adunata.service`, the directory `/etc/systemd/system/adunata.service.d` with the changes from `systemctl edit` and every file that the settings name|`/etc/adunata/database-password` and `/etc/adunata/smtp-password`|
 
 Settings can hold a secret as a plain value, see [Secrets](configuration.md#secrets). Protect such settings like a secret.

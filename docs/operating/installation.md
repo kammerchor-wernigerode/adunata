@@ -32,7 +32,7 @@ The commands under [Container](#container) and [Release binary](#release-binary)
 
 ## NixOS
 
-The module builds Adunata from source on the machine that builds the system, because no binary cache holds the result. On an ARM server with 2 cores and 4 GB of memory, the build took about 15 minutes with its downloads. It used about 1 GB of memory and pushed about 1 GB of other services into swap. The downloads were about 630 MB and took 3.1 GB in the Nix store. Another server needs other values. The build runs again for each new version of Adunata. It also runs again when an update of the nixpkgs of your system changes the Rust compiler or another build tool, even if Adunata stays the same. A small server can [use the release binary](#release-binary-on-nixos) instead.
+The module builds Adunata from source on the machine that builds the system, because no binary cache holds the result. On an ARM server with 2 cores and 4 GB of memory, a build needs about 15 minutes with its downloads. It needs about 1 GB of memory and can push other running services into swap. The downloads are about 630 MB and take 3.1 GB in the Nix store. Another server needs other values. The build runs again for each new version of Adunata. It also runs again when an update of the nixpkgs of your system changes the Rust compiler or another build tool, even if Adunata stays the same. A small server can [use the release binary](#release-binary-on-nixos) instead.
 
 Add Adunata to the inputs of your system flake and import its module. Replace `v<version>` with the tag of the newest release, which the [list of releases](https://github.com/kammerchor-wernigerode/adunata/releases) names. This way of installing needs a release, so it does not work while the list is empty:
 
@@ -346,7 +346,7 @@ With `Notify=healthy` systemd counts the service as started once `adunata health
 
 systemd restarts Adunata five seconds after a failure, but not after status 65 or 78, see [Commands](#commands). `journalctl -u adunata` shows the log.
 
-On an ARM server with few users, Adunata, nginx and the healthchecks together used at most 41 MiB of memory in 18 days. PostgreSQL is not part of this value.
+On an ARM server with few users, Adunata, nginx and the healthchecks together need about 41 MiB of memory at most. PostgreSQL needs its own memory on top.
 
 #### Run a command with Podman
 
@@ -369,14 +369,14 @@ Both blocks take other commands too, such as `grant-organizer organizer@example.
 
 #### Update with Podman
 
-Read [Updates](#updates) first. Then pull the image and restart the service:
+Read [Updates](#updates) first. With the tag of a full version, or to move to another minor version, change `Image` in `adunata.container` to the newer release and run `systemctl daemon-reload`. Then pull the image that `Image` names and restart the service, here for the tag `latest`:
 
 ```sh
 podman pull ghcr.io/kammerchor-wernigerode/adunata:latest
 systemctl restart adunata
 ```
 
-With the tag of a full version, change `Image` in `adunata.container` to the newer release instead and run `systemctl daemon-reload` before the restart.
+The restart alone pulls no newer image under the same tag.
 
 `podman auto-update` can do this by itself. Set `Image` to the tag of a minor version, such as `2027.0`, because its patch releases need no action from you. Add the line `AutoUpdate=registry` below `Image`. Then run `systemctl daemon-reload`, restart Adunata and turn on the timer, which looks for a new image once a day:
 
@@ -552,12 +552,34 @@ The binary runs the server with `adunata serve`, which the image, the example un
 
 ### Find the cause of status 65
 
-Status 65 has two causes that need different actions. Either the schema of the database does not fit the release or a [setting in the database](configuration.md#settings-in-the-database) has an invalid value. A script can tell them apart with `adunata config http.public-url`. This command checks the schema and then reads a setting that the database cannot hold, so an invalid value there does not matter. It needs the release, the settings and the passwords of the service. Put `config http.public-url` in place of `config --unset retention.comment-days` in the block for your way of installing under [Change a setting while the server is down](#change-a-setting-while-the-server-is-down) and leave out the line that starts the service. On NixOS, keep every line, because the start of the service runs the check there. The result is in `journalctl -u adunata`. If the log shows the public URL on a line of its own, the check ended with 0.
+Status 65 has two causes that need different actions. Either the schema of the database does not fit the release or a [setting in the database](configuration.md#settings-in-the-database) has an invalid value. A script can tell them apart with `adunata config http.public-url`. This command checks the schema and then reads a setting that the database cannot hold, so an invalid value there does not matter. It needs the release, the settings and the passwords of the service.
+
+In a container and with the release binary, put `config http.public-url` in place of `config --unset retention.comment-days` in the block for your way of installing under [Change a setting while the server is down](#change-a-setting-while-the-server-is-down) or [Run a command with Podman](#run-a-command-with-podman). Leave out the line that starts the service. The block then ends with the status of the check.
+
+On NixOS, run this block as root while the service is down. The unit runs the check once in place of the server, and the block prints its status:
+
+```sh
+binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\([^ ]*\) serve.*/\1/p')
+mkdir -p /run/systemd/system/adunata.service.d
+printf '[Service]\nType=oneshot\nRestart=no\nExecStart=\nExecStart=%s config http.public-url\n' "$binary" > /run/systemd/system/adunata.service.d/check.conf
+systemctl daemon-reload
+before=$(systemctl show --property=InvocationID --value adunata)
+systemctl restart adunata || true
+if [ "$(systemctl show --property=InvocationID --value adunata)" = "$before" ]; then
+  echo "The check did not run, see systemctl status adunata" >&2
+else
+  systemctl show --property=ExecMainStatus --value adunata
+fi
+rm /run/systemd/system/adunata.service.d/check.conf
+systemctl daemon-reload
+```
+
+The status tells what to do:
 
 |Status of the check|Cause|Action|
 |-|-|-|
 |0|The schema fits. A setting has an invalid value, which the log of `serve` names.|Remove the value with `adunata config --unset <setting>` and start the service.|
-|65|The schema does not fit the release. The log names the reason.|Start the release that ran before or a newer one, as [Updates](#updates) and [Return to an older release](#return-to-an-older-release) describe.|
+|65|The schema does not fit the release. The log of `serve` names the reason.|If a migration failed, start the release that ran before, because the database is unchanged. If a newer release has migrated the database, start that release again, see [Return to an older release](#return-to-an-older-release). [Updates](#updates) describes the case that a migration has changed before the first stable release.|
 |Any other|The check could not read the schema.|Follow the table above and run the check again.|
 
 Do not let a script delete or recreate the database after status 65 alone. A single invalid setting causes that status too, and the script would delete all data because of it.
@@ -642,7 +664,7 @@ The command prints the values to standard output. Its log goes to standard error
 
 #### Change a setting while the server is down
 
-An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The blocks for NixOS that read `/proc` and the calls with `docker compose exec` need a running service. The calls below work without one, on NixOS too. Podman with systemd has [a block of its own](#run-a-command-with-podman). They remove the value of `retention.comment-days`.
+An invalid value in the database stops the start with status 65, unless the environment or the configuration file sets that setting. The blocks for NixOS that read `/proc` and the calls with `docker compose exec` need a running service. The calls below work without one, on NixOS too. They remove the value of `retention.comment-days`. Podman with systemd has [a block of its own](#run-a-command-with-podman).
 
 In a container, start a second container of the same service for the command and then the service:
 
@@ -668,7 +690,7 @@ systemctl restart adunata
 On NixOS, let the unit run the command once before it starts the server. The command then gets the settings, the passwords and the configuration file of the unit. Run this block as root. It also starts the service:
 
 ```sh
-binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\(.*\) serve$/\1/p')
+binary=$(systemctl cat adunata | sed -n 's/^ExecStart=\([^ ]*\) serve.*/\1/p')
 mkdir -p /run/systemd/system/adunata.service.d
 printf '[Service]\nExecStartPre=%s\n' "$binary config --unset retention.comment-days" > /run/systemd/system/adunata.service.d/repair.conf
 systemctl daemon-reload
@@ -709,7 +731,7 @@ Only the newest minor version gets fixes, also for vulnerabilities. A fix arrive
 
 With the container, the tag `latest` follows every stable release, also a minor release that needs an action. A release that misses a setting or refuses one of the environment, the configuration file or a secret file stops before it changes the database. The earlier image then starts again. A release has no such check for anything else that it needs, such as a newer PostgreSQL. To read "Before you update" first, run the tag of a minor version, such as `2027.0`, or the tag of a full version. The tag of a minor version follows only its patch releases. The table under [Container](#container) compares the tags.
 
-If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). You run a commit from `main` if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. With the [release binary on NixOS](#release-binary-on-nixos), you run the release that `version` in its package names. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v<version>`:
+If you run a commit from `main` and change to a release, that release must contain the commit you run. An older release may lack a migration that `main` has already applied. Adunata then starts only if the database still supports that release, see [Return to an older release](#return-to-an-older-release). With the [release binary on NixOS](#release-binary-on-nixos) you never run a commit from `main`. Otherwise you run one if the flake input has no tag in its URL or if the image has the tag `nightly` or `sha-<commit>`. On NixOS, `flake.lock` names the commit as `rev` of the input `adunata`. A `sha-<commit>` tag names it itself. For `nightly`, read the digest of the image that runs as the guide to [backup and restore](backup.md#database) describes, because the tag moves on. The annotation `org.opencontainers.image.revision` of the image with that digest names the commit, see [Container](#container). Then compare the commit with the tag of the release, here `v<version>`:
 
 ```sh
 gh api "repos/kammerchor-wernigerode/adunata/compare/<commit>...v<version>" --jq .status

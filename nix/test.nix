@@ -721,8 +721,19 @@ pkgs.testers.runNixOSTest {
         assert_grants_role(nixos, repair.replace(unset_comment_days, f"grant-organizer {organizer}"))
         store_invalid_comment_days(nixos)
         assert_start_stops_with_65(nixos)
-        nixos.execute(f"bash -c {shlex.quote(repair.replace(unset_comment_days, 'config http.public-url'))}")
-        nixos.wait_until_succeeds("journalctl --unit=adunata.service --output=cat | grep -x http://localhost:8080", timeout=60)
+        check_schema = guide_block("Find the cause of status 65", "ExecMainStatus")
+        assert run_block(nixos, check_schema) == "0\n"
+        query(nixos, "ALTER TABLE _sqlx_migrations RENAME TO hidden_migrations")
+        assert run_block(nixos, check_schema) == "65\n"
+        missing_dependency = "/run/systemd/system/adunata.service.d/missing.conf"
+        nixos.succeed(
+            "systemctl reset-failed adunata.service",
+            f"printf '[Unit]\\nRequires=missing.service\\n' > {missing_dependency}",
+        )
+        assert run_block(nixos, check_schema) == "", "the check reports the status of an earlier run"
+        nixos.succeed(f"rm {missing_dependency}")
+        query(nixos, "ALTER TABLE hidden_migrations RENAME TO _sqlx_migrations")
+        nixos.succeed("systemctl reset-failed adunata.service")
         run_block(nixos, repair)
         nixos.wait_for_open_port(8080)
         assert_serves_adunata(nixos)
