@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListGatheringsQueryKey, getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getLegalLinksQueryKey, getListGatheringsQueryKey, getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListMembersMockHandler, getListOrganizersMockHandler, getListProjectsMockHandler, getListSectionsMockHandler, getReadSettingsMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
 import { resultRendered } from '@/lib/resultRendered'
@@ -84,6 +84,18 @@ describe('request for data that fails', () => {
     await act(() => queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }))
     expect(await screen.findByText(noAnswer)).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Ada Lovelace/ })).toBeNull()
+  })
+})
+
+describe('legal links', () => {
+  it('load without a press after their request got no answer once', async () => {
+    serve(http.get('*/api/legal-links', () => HttpResponse.error(), { once: true }), getLegalLinksMockHandler({ imprintUrl: 'https://choir.example/imprint' }))
+    const clock = stopClock()
+    renderApp('/members')
+    await screen.findByRole('link', { name: /Ada Lovelace/ })
+    expect(screen.queryByRole('link', { name: 'Imprint' })).toBeNull()
+    await clock.pass(1000)
+    expect(await screen.findByRole('link', { name: 'Imprint' })).toBeTruthy()
   })
 })
 
@@ -202,6 +214,23 @@ describe('another attempt at a page that did not load', () => {
     expect(screen.getByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
     members.answer(HttpResponse.json([ada]))
     expect(await screen.findByLabelText('Last name')).toBeTruthy()
+  })
+
+  it('brings back the legal links that failed with the page', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    serve(http.get('*/api/gatherings/5', failure), http.get('*/api/legal-links', () => HttpResponse.error()))
+    const clock = stopClock()
+    const { queryClient } = renderApp('/gatherings/5')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    for (const pause of [1000, 2000, 4000]) {
+      await waitFor(() => expect(queryClient.getQueryState(getLegalLinksQueryKey())?.fetchStatus).toBe('fetching'))
+      await act(resultRendered)
+      await clock.pass(pause)
+    }
+    await waitFor(() => expect(queryClient.getQueryState(getLegalLinksQueryKey())?.status).toBe('error'))
+    server.use(getLegalLinksMockHandler({ imprintUrl: 'https://choir.example/imprint' }), http.get('*/api/gatherings/5', gone))
+    await userEvent.click(retry)
+    expect(await screen.findByRole('link', { name: 'Imprint' })).toBeTruthy()
   })
 
   it('leaves a page opened in the meantime with its own clock', async () => {

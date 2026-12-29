@@ -43,6 +43,8 @@ export function RouteError({ error }: { error?: unknown }) {
     const { pathname } = router.state.location
     const sessionChecked = await finished(() => queryClient.query(sessionQueryOptions()))
     if (!sessionChecked && surrounding !== 'narrow') return false
+    const ofFrame = queryClient.getQueryCache().findAll({ predicate: isMissingInFrame })
+    void finished(() => Promise.all(ofFrame.map((query) => query.fetch())))
     const missing = queryClient.getQueryCache().findAll({ predicate: isMissing })
     if (!(await finished(() => Promise.all(missing.map((query) => query.fetch()))))) return false
     if (router.state.location.pathname !== pathname) return false
@@ -74,6 +76,10 @@ export function RouteError({ error }: { error?: unknown }) {
     section
   )
   return surrounding ? content : <PageFrame kind={frame}>{content}</PageFrame>
+}
+
+function isMissingInFrame(query: Query) {
+  return query.getObserversCount() > 0 && hasFailed(query.state) && !holdsSession(query)
 }
 
 function failsPage(query: Query, error: unknown) {
