@@ -343,7 +343,7 @@ function cells(job, r, n) {
     build: current || r.gate ? 'pass' : 'stop',
     gate: r.gate === 'PASS' ? 'pass' : r.gate ? 'stop' : 'none',
     review: reviews.includes('CHANGES') || reviews.includes('invalid') ? 'stop' : reviews.length && reviews.every((v) => v === 'PASS') ? 'pass' : 'none',
-    remote: r.unchanged && (r.remote === 'PASS' || job.stage === 'publish') ? 'unneeded' : r.remote === 'PASS' ? 'pass' : r.remote ? 'stop' : 'none',
+    remote: r.unchanged && (r.remote === 'PASS' || current && job.stage === 'publish') ? 'unneeded' : r.remote === 'PASS' ? 'pass' : r.remote ? 'stop' : 'none',
     merge: r.conflict ? 'stop' : 'none',
   }
   const step = job.stage === 'publish' && r.unchanged ? 'merge' : LIVE_ROW[job.stage]
