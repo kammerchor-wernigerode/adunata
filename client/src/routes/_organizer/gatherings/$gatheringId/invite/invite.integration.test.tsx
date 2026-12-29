@@ -1090,6 +1090,7 @@ describe('stored choice at the end of the session', () => {
     server.use(http.get('*/api/session', failure), refusedSave)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
   })
 
   it('stores no choice any more after a refused change of a role, also when the session cannot be checked', async () => {
@@ -1100,6 +1101,7 @@ describe('stored choice at the end of the session', () => {
     server.use(http.get('*/api/session', failure), http.put('*/api/organizers/2', expired))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
   })
 
   it('ticks nobody through a preselection that was still loading when the choices were cleared', async () => {
