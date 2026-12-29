@@ -12,7 +12,7 @@ Tests of the timing hold the request with `heldRequest` from `client/src/testing
 
 ## 2. Clock, loader and router
 
-- [x] 2.1 Add the clock and the function that loads critical and secondary data in `client/src/lib/`. Verify with tests with a fake clock that a critical failure rejects while a secondary request is held, that the wait ends at 1 second after the press and not later, that a secondary failure does not reject and that a preload does not wait.
+- [x] 2.1 Add the clock and the function that loads critical and secondary data in `client/src/lib/`. Verify with tests with a fake clock that a critical failure rejects while a secondary request is held, that the wait ends at 1 second after the press and not later, that a secondary failure does not reject and that a press during the wait starts the second again.
 - [x] 2.2 Set the options of the router from the design and start the clock on a change of the path. Verify with tests for "Pointer rests on a link", "Press while the data load", "Request before the press failed" and "Notice starts a second navigation", and with a test that a second visit to a page renders its content.
 - [x] 2.3 Change the retry of `RouteError` as the design says. Verify with tests for "Retry of the page", and that good data of another query stay in the cache.
 - [x] 2.4 Replace the loader of `$gatheringId/route.tsx` by `loadGathering` in the five pages below it. Verify with the existing tests of these pages, and with a test per page that an unknown gathering still leads to the gathering list.

@@ -48,7 +48,7 @@ A skeleton that has appeared SHALL stay for at least 500 milliseconds. The conte
 - **THEN** the skeleton stays until 500 milliseconds after it appeared and the responses then replace it
 
 ### Requirement: Data of a link before the press
-The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. A failure of such a request before the press SHALL show nothing.
+The client SHALL request the data of the page behind a link of the client when the pointer rests on the link or a finger touches it. A press SHALL use these requests and SHALL still start its own clock. A failure of such a request before the press SHALL show nothing, and the open page SHALL keep its content and its input. When the page behind the link holds a form, the form SHALL open with the values that the press loaded.
 
 #### Scenario: Pointer rests on a link
 - **WHEN** an organizer rests the pointer on a gathering in the gathering list without a press
@@ -62,8 +62,12 @@ The client SHALL request the data of the page behind a link of the client when t
 - **WHEN** the request that went out before the press failed and the organizer then presses the link
 - **THEN** the request goes out again and the page shows its answer
 
+#### Scenario: Request before the press fails on an open form
+- **WHEN** an organizer has changed a field of a settings form, rests the pointer on "Cancel" without a press and the request for the settings fails
+- **THEN** the form stays with the changed field and no failure shows
+
 ### Requirement: No silent retry
-A request that loads data SHALL fail at its first failure and SHALL not repeat on its own before the failure shows. While the browser reports that the device is offline, such a request SHALL still go out and fail at once.
+A request that loads data SHALL fail at its first failure and SHALL not repeat on its own before the failure shows. While the browser reports that the device is offline, such a request SHALL still go out and fail at once. The request for the interface texts is the exception. It SHALL repeat up to three times and SHALL wait for the connection, because the client can show no page without them.
 
 #### Scenario: No answer
 - **WHEN** an organizer opens a gathering and the request for its responses fails without an answer

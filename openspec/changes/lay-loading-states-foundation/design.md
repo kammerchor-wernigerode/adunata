@@ -57,6 +57,7 @@ A page that showed the error page after a reload with status 500 now keeps its c
 |`defaultPreload`|`'intent'`|Pointer and finger, as the issue asks|
 |`defaultPreloadStaleTime`|0|The query library alone decides whether data are fresh|
 |`defaultPreloadGcTime`|0|The router keeps no page that nobody opened, because the query library holds the data|
+|`defaultStaleReloadMode`|`'blocking'`|The router counts a finished preload as a loaded page and would show it while its loader still runs|
 |`defaultGcTime`|0|A later visit would otherwise render nothing|
 |`defaultPendingMs`|1030|Slightly above the wait of the loader, so no skeleton flashes|
 |`defaultPendingMinMs`|500|Shortest time of a skeleton|
@@ -65,9 +66,21 @@ A page that showed the error page after a reload with status 500 now keeps its c
 
 A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. A preload does not touch the clock.
 
-One function starts all requests of a page at once, waits for the critical ones, rejects with the first critical failure and then waits for the secondary ones until 1 second on the clock. A secondary failure never rejects. During a preload it only starts the requests and returns. The loader of the press then joins the running requests through the query cache and waits by its own clock. The router counts a finished preload as a loaded match, whatever `defaultPreloadGcTime` says, and would show the page while its loader still runs behind it. The loader of a page with secondary data therefore sets `staleReloadMode` to `'blocking'`. A default for all routes was rejected, because a filter of the member list would then wait for the reload of the list.
+One function starts all requests of a page at once, waits for the critical ones, rejects with the first critical failure and then waits for the secondary ones until 1 second on the clock. A secondary failure never rejects. A preload waits in the same way, because the router can hand a loader that still runs to the press. When a press comes while the loader waits, the second counts from that press.
+
+The router counts a finished preload as a loaded match, whatever `defaultPreloadGcTime` says, and would show the page while its loader still runs behind it. A form would then take outdated values, and saving it would overwrite newer ones. All loaders therefore block. The member list also loads again when only its filter changes. Its loader starts that reload and returns, so the filter does not wait.
 
 The check of the session in `_organizer/route.tsx` stays before the loaders, because no request for data should go out for a visitor without a session. Its time counts on the same clock.
+
+### Failure of a preload
+
+A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that a press has joined. Turning the preload off for such links was rejected, because each new link would need that decision.
+
+### Session and interface texts
+
+The check of the session fails for status 404 too. A session has no record that could be missing, and the cached answer would leave "Try again" without effect for a minute.
+
+The request for the interface texts keeps three more attempts and waits for a connection. Without the texts the client can show no page, and its notice offers no retry.
 
 ### Each page below a gathering loads the gathering
 
@@ -85,6 +98,8 @@ Before the gathering is there, nobody knows whether it is in a project. The load
 |With times|Settings, for the time zone, with `settingsUntilFailure`|
 
 The cost is one or two requests that the page does not use. Guessing from the cached gathering list was rejected, because a wrong guess lets a skeleton appear before 1 second. Failures of data that the gathering does not need stay without effect. If the time zone is still missing when the head appears, the line of the times keeps its height empty. A failed load of the settings keeps today's fallback.
+
+Two other pages also have data that decide only about one section, namely the line-up on the page of an invitation and the gatherings on the page of a member in a project. When these fail, the section stays away and the page keeps its content and its input.
 
 A cancelled or ended gathering offers nothing in the section of the invitations today, so its section needs no data and shows no skeleton.
 
