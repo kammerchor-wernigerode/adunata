@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { browserStorage } from '@/lib/browserStorage'
+import { browserStorage, followOtherTabs } from '@/lib/browserStorage'
 
 export type Order = 'project' | 'date'
 
@@ -16,6 +16,8 @@ export const useOrder = create<OrderState>()(
     storage: browserStorage(() => localStorage, { parse: parseOrder, format: ({ order }) => order }),
   }),
 )
+
+followOtherTabs(useOrder)
 
 export function chooseOrder(order: Order): void {
   useOrder.setState({ order })

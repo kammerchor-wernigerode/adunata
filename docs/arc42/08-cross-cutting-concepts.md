@@ -379,9 +379,10 @@ Each kind of state has one place.
 |Rule|Reason|
 |-|-|
 |Names, mail addresses and search terms go neither into the address nor into the local storage.|They are personal data. An address ends up in the history of the browser and in links, and the local storage outlives the session.|
-|State in memory that holds personal data ends with the session of the organizer. The clearing uses the way in which the client learns of that end and adds no detection of its own.|The next person who signs in on the same page does not see it.|
-|A store belongs to the domain module or the route that owns the state. No single store holds the state of the whole client.|Code that changes together stays together.|
-|A store reaches the storage of the browser only through the adapter `browserStorage`. It checks stored data before the store uses it. When the browser refuses to write, the store keeps the value in memory until the page reloads, and the adapter tells the store about the refusal. The person sees no message.|A blocked or full storage and invalid data have the same effect everywhere and never break a page.|
+|State in memory or in the session storage that holds personal data ends with the session of the organizer. The clearing uses the way in which the client learns of that end and adds no detection of its own.|The next person who signs in in the same tab does not see it.|
+|A store belongs to the route, the domain module or the shared block that owns the state. No single store holds the state of the whole client.|Code that changes together stays together.|
+|A store reaches the storage of the browser only through the adapter `browserStorage`. It checks stored data before the store uses it. When the browser refuses to write, the store keeps the value in memory until the page reloads, and the adapter tells the store about the refusal. The person sees no message. Unsaved input is the exception. Its store uses that report to fall back to the history entry, as the rule for unsaved input above says.|A blocked or full storage and invalid data never break a page, and unsaved input still survives a reload.|
+|A store in the local storage follows a change that another tab makes.|A preference belongs to the device and not to one tab.|
 
 ## Process model
 

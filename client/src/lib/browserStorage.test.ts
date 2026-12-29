@@ -57,4 +57,17 @@ describe('storage of the browser behind a store', () => {
     expect(store.getState()).toEqual({ open: true })
     expect(onRefusal).toHaveBeenCalledOnce()
   })
+
+  it('lets a store record the refusal in its own state', () => {
+    const store = openStore(refuse, () => store.setState({ open: false }))
+    store.setState({ open: true })
+    expect(store.getState()).toEqual({ open: false })
+  })
+
+  it('does not take an error of the store for a refusal', () => {
+    const onRefusal = vi.fn<() => void>()
+    const { setItem } = browserStorage<Open>(() => memoryStorage(), { parse: parseOpen, format: refuse, onRefusal })
+    expect(() => setItem(key, { state: { open: true } })).toThrow('refused')
+    expect(onRefusal).not.toHaveBeenCalled()
+  })
 })

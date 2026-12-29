@@ -24,9 +24,9 @@ Accepted. Extends the list of libraries in [ADR 0008](0008-client-libraries.md),
 
 Every store that writes to the storage of the browser treats a refusal and invalid data the same way.
 
-A value that the browser refuses to store lasts until the page reloads.
+A value that the browser refuses to store lasts until the page reloads, unless its store has a fallback of its own.
 
-A store reads the storage of the browser once, when its code loads. A second tab that is already open shows a changed preference only after a reload.
+A store reads the storage of the browser once, when its code loads. A store for a preference therefore has to listen for changes from other tabs, and a list that is open in two tabs changes in both.
 
 A store lives as long as the page is loaded. Tests that render the client have to reset it, and a store that holds personal data has to be cleared when the session of the organizer ends.
 

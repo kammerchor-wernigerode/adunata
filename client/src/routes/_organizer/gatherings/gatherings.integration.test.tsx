@@ -1408,6 +1408,23 @@ describe('gathering list by project', () => {
     expect(localStorage.getItem('adunata.gathering-order')).toBe('date')
   })
 
+  it('stands by project when the device holds an unknown order', async () => {
+    localStorage.setItem('adunata.gathering-order', 'newest')
+    byProject([march], [], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    expect(chip('By project').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('follows an order chosen in another tab', async () => {
+    byProject([march], [], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    localStorage.setItem('adunata.gathering-order', 'date')
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'adunata.gathering-order' })))
+    expect(chip('By date').getAttribute('aria-checked')).toBe('true')
+  })
+
   it('opens by date again on the way back from a project through the menu', async () => {
     byProject([march], [], [oratorio])
     server.use(
