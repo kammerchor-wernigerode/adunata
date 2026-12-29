@@ -64,7 +64,7 @@ A page that showed the error page after a reload with status 500 now keeps its c
 
 ### Clock and loader
 
-A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. Neither does a redirect of a loader, which the router recognises because it replaces the entry of the history that still loads. A press on the same page with another search counts only as a press for a request that it joins. The query client for the page that shows counts it for each request that the loaders ask for, so a request of another link still leaves the page as it is. The clock stays as it is, because the shown page does not change. A preload does not touch the clock.
+A module in `client/src/lib/` holds the clock. The router starts it when a navigation changes the path, and "Try again" on the error page starts it too. A navigation to the same path, such as the one of `useArrivalNotice`, does not. Neither does a redirect of a loader, which the router recognises because it replaces the entry of the history that still loads. A press on the same page with another search leaves the clock as it is, because the shown page does not change. A preload does not touch the clock.
 
 One function starts all requests of a page at once, waits for the critical ones, rejects with the first critical failure and then waits for the secondary ones until 1 second on the clock. A secondary failure never rejects. A preload waits in the same way, because the router can hand a loader that still runs to the press. When a press comes while the loader waits, the second counts from that press.
 
@@ -76,9 +76,21 @@ The router runs the loader again when the address that shows is opened once more
 
 ### Failure of a preload
 
-A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that a press has joined. A value that was saved while the request ran stays too, so the client puts back the newest data and not those from before the request. A save that outdates the data while the request runs keeps them out of date, because the answer may come from before the save. Before a press the client cancels such a request. A save that writes its answer into the cache cancels the running requests for the same data first.
+A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that a press uses. A value that was saved while the request ran stays too, so the client puts back the newest data and not those from before the request. A save that outdates the data while the request runs keeps them out of date, because the answer may come from before the save. Before a press the client cancels such a request. A save that writes its answer into the cache cancels the running requests for the same data first.
 
 An answer with status 401 to such a request changes nothing before the press either. The sign-in page would otherwise take the input of an open form from a person who only moved the pointer. The press asks again and leads to the sign-in page. Turning the preload off for such links was rejected, because each new link would need that decision.
+
+One rule decides whether a press uses a request that went out for a link. It does when the pressed page has the path of that link, when its loaders ask for the same data or when a component that appears shows them. The path counts, because the router then hands the running loader of the link to the press, and the search is no part of that decision. The rule does not ask which page shows or whether one still loads, so it gives these answers.
+
+|Press while the request of a link runs|Request|
+|-|-|
+|On that link, or on its path with another search|Used|
+|A second time, while the page still loads|Used|
+|On the address that shows, when the link leads there|Used|
+|On another path whose page needs the same data|Used|
+|On another path whose page needs other data|Not used, so the open page stays as it is until the pressed one appears|
+
+A count of all presses was rejected. It also counted for the requests of links that nobody pressed, and each exception from it left another case open. "Try again" on the error page uses the requests that it asks for in the same way.
 
 ### Session and interface texts
 

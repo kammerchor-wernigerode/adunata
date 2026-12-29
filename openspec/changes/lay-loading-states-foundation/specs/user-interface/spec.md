@@ -98,7 +98,7 @@ The client SHALL request the data of the page behind a link of the client when t
 - **THEN** the page appears in one step with its responses, and no request went out twice
 
 ### Requirement: Open page before the press
-A request that went out for a link before its press SHALL leave the open page as it is. Its failure SHALL show nothing, and the open page SHALL keep its content, its input and its alerts. An answer with status 401 before the press SHALL not lead to the sign-in page. A value that was saved while such a request ran SHALL stay, also when the request answers after the save.
+A request that went out for a link before its press SHALL leave the open page as it is. Its failure SHALL show nothing, and the open page SHALL keep its content, its input and its alerts. An answer with status 401 before the press SHALL not lead to the sign-in page. A press SHALL count only for the requests that the pressed page uses. A value that was saved while such a request ran SHALL stay, also when the request answers after the save.
 
 #### Scenario: Request before the press failed
 - **WHEN** the request that went out before the press failed and the organizer then presses the link
@@ -116,6 +116,14 @@ A request that went out for a link before its press SHALL leave the open page as
 #### Scenario: Press on the same page with another search
 - **WHEN** a link to the page that shows has another search, its request for the session still runs, the organizer presses the link and the request answers with status 401
 - **THEN** the sign-in page shows
+
+#### Scenario: Second press while the page still loads
+- **WHEN** an organizer has pressed a link to the member list, which still loads, then presses a link to it with another search whose request for the session already runs, and the request answers with status 401
+- **THEN** the sign-in page shows
+
+#### Scenario: Request of another link while a pressed page loads
+- **WHEN** the request for the gathering list went out for a link on the member list, the organizer then presses "Settings", whose page still loads, and the request for the gathering list answers with status 401
+- **THEN** the member list stays until the page of the settings appears
 
 #### Scenario: Request of another link during a press on the same page
 - **WHEN** the request for the gathering list went out for a link on the member list, the organizer then presses a link to the member list with another search and the request for the gathering list answers with status 401
