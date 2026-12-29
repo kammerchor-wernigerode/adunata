@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OverviewRow } from '@/api/generated/model'
-import { matches, withAvailableSections, type Criteria } from './rows'
+import type { Criteria } from '@/participation/overviewStore'
+import { matches, withAvailableSections } from './rows'
 
 const row: OverviewRow = {
   invitationId: 1,

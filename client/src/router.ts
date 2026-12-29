@@ -5,10 +5,17 @@ import { RouteError } from '@/app/RouteError'
 import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
 import type { StartAndEnd } from '@/lib/dayOrTime'
+import { resetOverviewViewOutside } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
 import { routeTree } from './routeTree.gen'
 
 export type RouterContext = { queryClient: QueryClient }
+
+function gatheringOf(page: { params: object; search: object } | undefined): number | undefined {
+  if (page && 'gatheringId' in page.params) return Number(page.params.gatheringId)
+  if (page && 'gathering' in page.search) return Number(page.search.gathering)
+  return undefined
+}
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
   const router = createRouter({ routeTree, history, context: { queryClient }, defaultErrorComponent: RouteError, defaultNotFoundComponent: NotFound, notFoundMode: 'root' })
@@ -17,6 +24,7 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
   })
   router.subscribe('onResolved', ({ toLocation }) => {
     if (currentDestination(toLocation.pathname)?.to !== '/members') resetMemberList()
+    resetOverviewViewOutside(gatheringOf(router.state.matches.at(-1)))
   })
   return router
 }

@@ -5,29 +5,41 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { http, HttpResponse, type RequestHandler } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { sessionQueryOptions } from '@/access/useOrganizer'
 import { getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
+  getGetProjectMockHandler,
   getLegalLinksMockHandler,
+  getListAskedMockHandler,
+  getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListLineUpAtMockHandler,
+  getListLineUpMockHandler,
   getListMembersMockHandler,
+  getListProjectGatheringsMockHandler,
+  getListProjectsMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
+  getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, Overview, OverviewRow, Totals } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { LocalizationContext, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
+import { forgetChoicesInMemory } from '@/participation/invite/storedChoices'
+import { forgetSends } from '@/participation/invite/useInvitationSend'
 import { createAppRouter } from '@/router'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 import { forgetDownloads } from './-components/useOverviewDownload'
@@ -796,22 +808,28 @@ function headings(): string[] {
     .filter((text) => /\(\d+\)$/.test(text))
 }
 
-describe('sections of the overview', () => {
-  const sections = [
-    { id: 1, name: 'Alto' },
-    { id: 2, name: 'Bass' },
-    { id: 3, name: 'Tenor' },
-  ]
-  const sectioned: OverviewRow[] = [
-    { ...rows[0]!, sectionId: 1 },
-    { ...rows[1]!, sectionId: 2 },
-    { ...rows[2]!, sectionId: 1 },
-    { ...rows[3]!, sectionId: 2 },
-    { ...rows[4]!, sectionId: 1 },
-    { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, sectionId: null },
-  ]
-  const sectionedOverview = { ...overviewOf(sectioned), sections }
+const sections = [
+  { id: 1, name: 'Alto' },
+  { id: 2, name: 'Bass' },
+  { id: 3, name: 'Tenor' },
+]
+const sectioned: OverviewRow[] = [
+  { ...rows[0]!, sectionId: 1 },
+  { ...rows[1]!, sectionId: 2 },
+  { ...rows[2]!, sectionId: 1 },
+  { ...rows[3]!, sectionId: 2 },
+  { ...rows[4]!, sectionId: 1 },
+  { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, sectionId: null },
+]
+const sectionedOverview = { ...overviewOf(sectioned), sections }
 
+async function addFirstSection(queryClient: QueryClient) {
+  server.use(getOverviewMockHandler(sectionedOverview))
+  await queryClient.invalidateQueries()
+  await screen.findByRole('region', { name: 'Staffing' })
+}
+
+describe('sections of the overview', () => {
   it('offers a counted chip per section in their order and the chip without a section last', async () => {
     const { container } = organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
@@ -913,12 +931,6 @@ describe('sections of the overview', () => {
     expect(headings()).toEqual(['Alto (2)', 'Bass (1)'])
   })
 
-  async function addFirstSection(queryClient: QueryClient) {
-    server.use(getOverviewMockHandler(sectionedOverview))
-    await queryClient.invalidateQueries()
-    await screen.findByRole('region', { name: 'Staffing' })
-  }
-
   it.each([
     ['the mouse', () => userEvent.click(screen.getByRole('option', { name: 'Status' }))],
     ['Enter', () => userEvent.keyboard('{Enter}')],
@@ -1013,20 +1025,6 @@ function staffingRows(): string[][] {
 }
 
 describe('staffing of the overview', () => {
-  const sections = [
-    { id: 1, name: 'Alto' },
-    { id: 2, name: 'Bass' },
-    { id: 3, name: 'Tenor' },
-  ]
-  const sectioned: OverviewRow[] = [
-    { ...rows[0]!, sectionId: 1 },
-    { ...rows[1]!, sectionId: 2 },
-    { ...rows[2]!, sectionId: 1 },
-    { ...rows[3]!, sectionId: 2 },
-    { ...rows[4]!, sectionId: 1 },
-    { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, sectionId: null },
-  ]
-  const sectionedOverview = { ...overviewOf(sectioned), sections }
   const allSectioned: OverviewRow[] = [...sectioned.slice(0, 5), { ...sectioned[5]!, sectionId: 1 }]
   const many = Array.from({ length: 13 }, (_, index) => ({ id: index + 1, name: `Section ${index + 1}` }))
 
@@ -2080,5 +2078,346 @@ describe('notify members', () => {
       ]),
     )
     expect(await screen.findByRole('button', { name: 'Remind 2 members' })).toBeTruthy()
+  })
+})
+
+type RenderedApp = Pick<ReturnType<typeof renderApp>, 'router' | 'queryClient'>
+
+const project = { id: 7, name: 'Weihnachtsoratorium' }
+const inProject: Gathering = { ...weekend, projectIds: [7], projects: [project] }
+
+function handlersOfOtherPages() {
+  const listed = { ...project, description: null, firstDay: null, lastDay: null, gatheringCount: 1, past: false }
+  server.use(
+    getReadSettingsMockHandler({ settings: [], mailPasswordSet: true }),
+    getListProjectsMockHandler([]),
+    getGetGatheringCountsMockHandler(pendingInvitations(6)),
+    getListGatheringsMockHandler({ upcoming: [{ gathering: weekend, counts: pendingInvitations(6) }], past: [], projects: [] }),
+    getGetProjectMockHandler(listed),
+    getListLineUpMockHandler([]),
+    getListAskedMockHandler([]),
+    getListProjectGatheringsMockHandler({ upcoming: [{ gathering: inProject, counts: pendingInvitations(6), otherProjects: [] }], pastAndCancelled: [] }),
+  )
+}
+
+function overviewState() {
+  const more = screen.getByRole('button', { name: /^More filters/ })
+  return {
+    search: screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search name' }).value,
+    status: screen.getByRole('radio', { checked: true }).textContent,
+    chips: screen
+      .queryAllByRole('button', { pressed: true })
+      .filter((button) => !button.closest('[data-slot=staffing]'))
+      .map((chip) => chip.textContent),
+    moreFilters: more.getAttribute('aria-expanded') === 'true' ? 'open' : 'closed',
+    sort: screen.getByRole('combobox', { name: 'Sort by' }).textContent,
+    group: screen.getByRole('combobox', { name: 'Group by' }).textContent,
+    names: names(),
+  }
+}
+
+const everyone = ['Anna Becker', 'Sophie Graf', 'Lena Wolf', 'Ben Kraus', 'Moritz Lange', 'Paul Ernst']
+const untouched = { search: '', status: 'All 6', chips: [], moreFilters: 'closed', sort: 'Name', group: 'Section', names: everyone }
+const narrowed = { search: 'Becker', status: 'Accepted 3', chips: ['Alto 3', 'Needs beds 2', 'With car 2'], moreFilters: 'open', sort: 'Arrival', group: 'Status', names: ['Anna Becker'] }
+
+async function openNarrowed(gathering: Gathering = weekend) {
+  organizerHandlers(gathering, sectionedOverview)
+  handlersOfOtherPages()
+  const app = renderApp('/gatherings/5')
+  await rowOf('Anna Becker')
+  await openFilters()
+  for (const name of ['Alto 3', 'Needs beds 2', 'With car 2']) await userEvent.click(screen.getByRole('button', { name }))
+  await userEvent.click(screen.getByRole('radio', { name: 'Accepted 3' }))
+  await chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Arrival')
+  await chooseOption(screen.getByRole('combobox', { name: 'Group by' }), 'Status')
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search name' }), 'Becker')
+  expect(overviewState()).toEqual(narrowed)
+  return app
+}
+
+async function openPending(gathering: Gathering, ...handlers: RequestHandler[]) {
+  organizerHandlers(gathering)
+  handlersOfOtherPages()
+  server.use(...handlers, getOverviewMockHandler(sectionedOverview))
+  renderApp('/gatherings/5')
+  await rowOf('Anna Becker')
+  await userEvent.click(screen.getByRole('radio', { name: 'Pending 2' }))
+  expect(names()).toEqual(['Sophie Graf', 'Paul Ernst'])
+}
+
+async function openInvitation(name: string) {
+  await userEvent.click(await screen.findByRole('link', { name }))
+  await screen.findByRole('heading', { level: 1, name: `Invitation of ${name}` })
+}
+
+async function chooseInBreadcrumbs(name: string) {
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Parent pages' })).getByRole('link', { name }))
+}
+
+async function overviewShows(title = 'Rehearsal weekend') {
+  await screen.findByRole('heading', { level: 1, name: title })
+  await screen.findByRole('searchbox', { name: 'Search name' })
+}
+
+async function openFormOfGathering() {
+  await userEvent.click(screen.getByRole('link', { name: 'Edit gathering' }))
+  await screen.findByRole('heading', { level: 1, name: 'Edit Rehearsal weekend' })
+}
+
+describe('return to the overview', () => {
+  afterEach(() => {
+    forgetSends()
+    forgetChoicesInMemory()
+  })
+
+  it.each<[string, string, (app: RenderedApp) => Promise<void>]>([
+    [
+      'the breadcrumbs of an invitation',
+      'Rehearsal weekend',
+      async () => {
+        await openInvitation('Anna Becker')
+        await chooseInBreadcrumbs('Rehearsal weekend')
+      },
+    ],
+    [
+      'Back in the browser',
+      'Rehearsal weekend',
+      async ({ router }) => {
+        await openInvitation('Anna Becker')
+        act(() => router.history.back())
+      },
+    ],
+    [
+      '"Cancel" in the form of the gathering',
+      'Rehearsal weekend',
+      async () => {
+        await openFormOfGathering()
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      },
+    ],
+    [
+      '"Save" in the form of the gathering',
+      'Choir weekend',
+      async () => {
+        const renamed = { ...weekend, title: 'Choir weekend' }
+        server.use(
+          http.put('*/api/gatherings/5', () => {
+            server.use(getGetGatheringMockHandler(renamed))
+            return HttpResponse.json(renamed)
+          }),
+        )
+        await openFormOfGathering()
+        const title = screen.getByLabelText('Title')
+        await userEvent.clear(title)
+        await userEvent.type(title, 'Choir weekend')
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      },
+    ],
+  ])('keeps search, filters, "More filters", sorting and grouping on %s', async (_way, title, leaveAndReturn) => {
+    const app = await openNarrowed()
+    await leaveAndReturn(app)
+    await overviewShows(title)
+    expect(overviewState()).toEqual(narrowed)
+  })
+
+  it('keeps "Pending" after a member was taken off the gathering', async () => {
+    let shown = sectionedOverview
+    const sophie = { invitationId: 5, memberId: 5, firstName: 'Sophie', lastName: 'Graf', sectionId: 1, active: true, status: 'pending' as const, notified: true, takenOut: false }
+    await openPending(
+      inProject,
+      getOverviewMockHandler(() => shown),
+      getListLineUpAtMockHandler([sophie]),
+      http.post('*/api/gatherings/5/line-up', () => {
+        shown = { ...overviewOf(sectioned.filter((row) => row.invitationId !== 5)), sections }
+        return HttpResponse.json({ takenOff: 1, takenBack: 0 })
+      }),
+    )
+    await openInvitation('Sophie Graf')
+    await confirmQuestion('Take off this gathering: Sophie Graf', 'Take off this gathering')
+    expect(await screen.findByText('Sophie Graf was taken off this gathering.')).toBeTruthy()
+    await waitFor(() => expect(names()).toEqual(['Paul Ernst']))
+    expect(overviewState().status).toBe('Pending 1')
+  })
+
+  it('keeps "Pending" after members were invited and lists the new one', async () => {
+    let shown = sectionedOverview
+    await openPending(
+      weekend,
+      getOverviewMockHandler(() => shown),
+      getListInvitationsMockHandler([{ id: 5, memberId: 5, firstName: 'Sophie', lastName: 'Graf', linkActive: true, notified: true, mail: 'sent' }]),
+      getListMembersMockHandler([{ id: 9, firstName: 'Clara', lastName: 'Neu', mail: 'clara@example.org', language: 'en', active: true, sectionId: 1 }]),
+      http.post('*/api/gatherings/5/invitations', () => {
+        shown = { ...overviewOf([...sectioned, { ...sectioned[4]!, invitationId: 9, firstName: 'Clara', lastName: 'Neu' }]), sections }
+        return HttpResponse.json({ count: 1 }, { status: 201 })
+      }),
+    )
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite more members' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara Neu/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Send invitation' }))
+    expect(await screen.findByText('One member invited.')).toBeTruthy()
+    await waitFor(() => expect(names()).toEqual(['Sophie Graf', 'Clara Neu', 'Paul Ernst']))
+    expect(overviewState().status).toBe('Pending 3')
+  })
+
+  it.each([
+    ['link', 'Cancel', 'gathering', 'Edit the line-up at this gathering', 'Line-up at Rehearsal weekend'],
+    ['button', 'Save', 'gathering', 'Edit the line-up at this gathering', 'Line-up at Rehearsal weekend'],
+    ['link', 'Cancel', 'project', 'Add member', 'Line-up of Weihnachtsoratorium'],
+    ['button', 'Save', 'project', 'Add member', 'Line-up of Weihnachtsoratorium'],
+  ])('keeps "Pending" on the %s "%s" in the line-up of the %s', async (role, way, _page, link, heading) => {
+    await openPending(inProject)
+    await userEvent.click(await screen.findByRole('link', { name: link }))
+    await screen.findByRole('heading', { level: 1, name: heading })
+    await userEvent.click(screen.getByRole(role, { name: way }))
+    await overviewShows()
+    expect(overviewState()).toEqual({ ...untouched, status: 'Pending 2', names: ['Sophie Graf', 'Paul Ernst'] })
+  })
+
+  it('keeps the search out of every address, state of the history and storage of the browser', async () => {
+    organizerHandlers()
+    handlersOfOtherPages()
+    const history = createMemoryHistory({ initialEntries: ['/gatherings/5'] })
+    const visited: string[] = []
+    history.subscribe(({ location }) => visited.push(JSON.stringify(location)))
+    renderApp(history)
+    await rowOf('Anna Becker')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search name' }), 'becker')
+    await openInvitation('Anna Becker')
+    await chooseInBreadcrumbs('Rehearsal weekend')
+    await overviewShows()
+    expect(overviewState().search).toBe('becker')
+    expect(visited).toHaveLength(2)
+    expect(visited.join().toLowerCase()).not.toContain('becker')
+    expect(JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]).toLowerCase()).not.toContain('becker')
+  })
+
+  it('drops the chip of a section that was deleted in the meantime', async () => {
+    let shown: Overview = sectionedOverview
+    organizerHandlers()
+    handlersOfOtherPages()
+    server.use(getOverviewMockHandler(() => shown))
+    const { queryClient } = renderApp('/gatherings/5')
+    await rowOf('Anna Becker')
+    await openFilters()
+    await userEvent.click(screen.getByRole('button', { name: 'Alto 3' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Bass 2' }))
+    await openInvitation('Ben Kraus')
+    shown = { ...overviewOf(sectioned.map((row) => (row.sectionId === 1 ? { ...row, sectionId: null } : row))), sections: sections.slice(1) }
+    await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(5) })
+    await chooseInBreadcrumbs('Rehearsal weekend')
+    await waitFor(() => expect(chips()).toEqual(['Bass 2', 'Tenor 0', 'No section 4']))
+    expect(overviewState().chips).toEqual(['Bass 2'])
+    expect(names()).toEqual(['Ben Kraus', 'Moritz Lange'])
+  })
+
+  it('leaves the chip "No section" off when it appears again', async () => {
+    let shown: Overview = sectionedOverview
+    organizerHandlers()
+    server.use(getOverviewMockHandler(() => shown))
+    const { queryClient } = renderApp('/gatherings/5')
+    const fetchAgain = () => act(() => queryClient.refetchQueries({ queryKey: getOverviewQueryKey(5) }))
+    await rowOf('Anna Becker')
+    await openFilters()
+    await userEvent.click(screen.getByRole('button', { name: 'No section 1' }))
+    expect(names()).toEqual(['Paul Ernst'])
+    shown = { ...overviewOf([...sectioned.slice(0, 5), { ...sectioned[5]!, sectionId: 3 }]), sections }
+    await fetchAgain()
+    await waitFor(() => expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 1']))
+    shown = sectionedOverview
+    await fetchAgain()
+    await waitFor(() => expect(chips()).toContain('No section 1'))
+    expect(overviewState()).toEqual({ ...untouched, moreFilters: 'open' })
+  })
+})
+
+describe('end of the kept overview', () => {
+  it.each([
+    [
+      'the gathering list',
+      async () => {
+        await chooseInBreadcrumbs('Gatherings')
+        await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+      },
+    ],
+    [
+      'the page of a project',
+      async () => {
+        await userEvent.click(within(partOf()).getByRole('link', { name: 'Weihnachtsoratorium' }))
+        await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+      },
+    ],
+  ])('shows the defaults when the gathering is opened from %s', async (_page, openPage) => {
+    await openNarrowed(inProject)
+    await openPage()
+    await userEvent.click(await screen.findByRole('link', { name: /Rehearsal weekend/ }))
+    await overviewShows()
+    expect(overviewState()).toEqual(untouched)
+  })
+
+  it('never shows the state of one gathering in the overview of another, nor after the way back', async () => {
+    const { router } = await openNarrowed()
+    server.use(http.get('*/api/gatherings/:id', ({ params }) => HttpResponse.json(params.id === '6' ? { ...weekend, id: 6, title: 'Concert' } : weekend)))
+    const shownWithConcert: string[] = []
+    const observer = new MutationObserver(() => {
+      const search = screen.queryByRole<HTMLInputElement>('searchbox', { name: 'Search name' })
+      if (search && screen.queryByRole('heading', { level: 1, name: 'Concert' })) shownWithConcert.push(`${search.value}, ${screen.getByRole('radio', { checked: true }).textContent}`)
+    })
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+    onTestFinished(() => observer.disconnect())
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '6' } }))
+    await overviewShows('Concert')
+    expect(overviewState()).toEqual(untouched)
+    expect([...new Set(shownWithConcert)]).toEqual([', All 6'])
+    act(() => router.history.back())
+    await overviewShows()
+    expect(overviewState()).toEqual(untouched)
+  })
+
+  it('shows the defaults after a reload', async () => {
+    const { router } = await openNarrowed()
+    cleanup()
+    renderApp(router.history)
+    await overviewShows()
+    expect(overviewState()).toEqual(untouched)
+  })
+
+  it.each<[string, (endAtServer: () => void) => Promise<void>]>([
+    [
+      'a sign-out',
+      async (endAtServer) => {
+        server.use(
+          http.delete('*/api/session', () => {
+            endAtServer()
+            return new HttpResponse(null, { status: 204 })
+          }),
+        )
+        await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+        await userEvent.click(await screen.findByRole('button', { name: 'Account of Ada Lovelace' }))
+        await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+      },
+    ],
+    [
+      'an answer with status 401',
+      async (endAtServer) => {
+        endAtServer()
+        server.use(http.put('*/api/invitations/:id/response', () => new HttpResponse(null, { status: 401 })))
+        await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+      },
+    ],
+  ])('shows the next organizer in the same tab the defaults after %s', async (_end, endSession) => {
+    const { router, queryClient } = await openNarrowed()
+    await openInvitation('Anna Becker')
+    let signedOut = false
+    server.use(http.get('*/api/session', () => (signedOut ? new HttpResponse(null, { status: 401 }) : HttpResponse.json({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }))))
+    await endSession(() => {
+      signedOut = true
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    signedOut = false
+    await queryClient.resetQueries({ queryKey: sessionQueryOptions().queryKey })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await overviewShows()
+    expect(overviewState()).toEqual(untouched)
   })
 })

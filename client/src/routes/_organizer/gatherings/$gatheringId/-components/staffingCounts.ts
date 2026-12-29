@@ -1,5 +1,6 @@
 import type { InvitationStatus, OverviewRow } from '@/api/generated/model'
-import { inSection, statuses, type SectionFilter } from './rows'
+import type { SectionFilter } from '@/participation/overviewStore'
+import { inSection, statuses } from './rows'
 
 export type Staffing = Record<InvitationStatus, number> & { total: number }
 

@@ -1,16 +1,7 @@
 import type { InvitationStatus, OverviewRow, Section } from '@/api/generated/model'
+import type { BedFilter, CarFilter, Criteria, SectionFilter, Sort } from '@/participation/overviewStore'
 
 export const statuses: InvitationStatus[] = ['accepted', 'tentative', 'declined', 'pending']
-
-export type StatusFilter = 'all' | InvitationStatus
-export type BedFilter = 'need' | 'offer'
-export type CarFilter = 'car' | 'no-car' | 'ride'
-/** The id of a section as text, or none for members without a section. */
-export type SectionFilter = `${number}` | 'none'
-export type Sort = 'name' | 'arrival'
-export type Grouping = 'status' | 'section' | 'none'
-
-export type Criteria = { term: string; status: StatusFilter; beds: BedFilter[]; cars: CarFilter[]; sections: SectionFilter[] }
 
 export const bedTests: Record<BedFilter, (row: OverviewRow) => boolean> = {
   need: (row) => row.beds === 'need',
