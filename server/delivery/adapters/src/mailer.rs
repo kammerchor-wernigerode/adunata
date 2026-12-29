@@ -5,6 +5,7 @@ use lettre::message::header::{ContentType, HeaderName, HeaderValue};
 use lettre::message::{Attachment, Mailbox, MultiPart};
 use lettre::transport::smtp::Error;
 use lettre::transport::smtp::authentication::Credentials;
+use lettre::transport::smtp::extension::ClientId;
 use lettre::transport::smtp::response::{Code, Severity};
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
@@ -24,6 +25,7 @@ pub struct SmtpServer {
     pub host: String,
     pub port: u16,
     pub encryption: Encryption,
+    pub hello_name: Option<ClientId>,
     pub credentials: Option<(String, String)>,
 }
 
@@ -38,6 +40,10 @@ pub fn transport(server: &SmtpServer) -> Result<SmtpTransport, Error> {
         Some((username, password)) => {
             builder.credentials(Credentials::new(username.clone(), password.clone()))
         }
+        None => builder,
+    };
+    let builder = match &server.hello_name {
+        Some(name) => builder.hello_name(name.clone()),
         None => builder,
     };
     Ok(builder.build())

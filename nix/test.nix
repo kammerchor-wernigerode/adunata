@@ -323,6 +323,7 @@ pkgs.testers.runNixOSTest {
             "ADNT_LOCALIZATION_DEFAULT_LANGUAGE",
             "ADNT_RETENTION_COMMENT_DAYS",
             "ADNT_RETENTION_RESPONSE_DAYS",
+            "ADNT_SMTP_HELLO_NAME",
         } & set(unit["variables"])
         assert not locked, f"the module locks settings that nobody set: {locked}"
         assert unit["credentials"] == [], unit

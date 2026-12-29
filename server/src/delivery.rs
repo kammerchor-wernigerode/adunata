@@ -50,6 +50,7 @@ fn server_of(smtp: &Smtp) -> SmtpServer {
             Encryption::Tls => delivery_adapters::Encryption::Tls,
             Encryption::None => delivery_adapters::Encryption::None,
         },
+        hello_name: smtp.hello_name.clone(),
         credentials: smtp.username.clone().zip(smtp.password.clone()),
     }
 }
@@ -135,11 +136,12 @@ pub mod testing {
             .unwrap_or_else(|| panic!("{name} must name the port of the test Mailpit"))
     }
 
-    fn smtp(port: u16, encryption: Encryption) -> Smtp {
+    pub fn smtp(port: u16, encryption: Encryption) -> Smtp {
         Smtp {
             host: "127.0.0.1".to_owned(),
             port,
             encryption,
+            hello_name: None,
             username: None,
             password: None,
         }
@@ -291,7 +293,7 @@ mod tests {
         use crate::configuration::GivenSettings;
         use crate::database::testing::fresh_database;
         use crate::delivery::testing::{
-            delivery, delivery_with, mailpit_get, mailpit_message, mailpit_raw, setting_port,
+            delivery, delivery_with, mailpit_get, mailpit_message, mailpit_raw, setting_port, smtp,
             unique_token,
         };
         use crate::participation::testing::suppliers;
@@ -301,6 +303,7 @@ mod tests {
             Clock, Frame, MemberId, NewMessage, NewestMessage, Progress, Recipient, Reference,
             newest_messages_in, queue_message_in,
         };
+        use lettre::transport::smtp::extension::ClientId;
         use participation_application::{InvitationId, MailSubject, Messages, ProjectId};
         use sqlx::PgConnection;
         use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
@@ -971,6 +974,54 @@ mod tests {
             let message = mailpit_message(&token).await;
             assert_eq!(message["From"]["Address"], "adunata@example.org");
             assert_eq!(message["To"][0]["Address"], "organizer@example.org");
+        }
+
+        async fn first_command_with(hello_name: Option<ClientId>) -> String {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let smtp = Smtp {
+                hello_name,
+                ..smtp(port, Encryption::None)
+            };
+            let sender = "Adunata <adunata@example.org>".parse().unwrap();
+            let delivery = Delivery::new(&smtp, sender, time::Duration::hours(24), None).unwrap();
+            let first_command = async {
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut stream = tokio::io::BufReader::new(stream);
+                stream.write_all(b"220 localhost\r\n").await.unwrap();
+                let mut command = String::new();
+                stream.read_line(&mut command).await.unwrap();
+                command
+            };
+            tokio::select! {
+                command = first_command => command,
+                result = delivery.mailer.transport.test_connection() => {
+                    panic!("the client gave up before it sent a command: {result:?}")
+                }
+            }
+        }
+
+        #[tokio::test]
+        async fn mail_server_receives_the_configured_name() {
+            for (name, command) in [
+                (
+                    ClientId::Domain("adunata.example.org".to_owned()),
+                    "EHLO adunata.example.org\r\n",
+                ),
+                (
+                    ClientId::Ipv6("2001:db8::1".parse().unwrap()),
+                    "EHLO [IPv6:2001:db8::1]\r\n",
+                ),
+            ] {
+                assert_eq!(first_command_with(Some(name)).await, command);
+            }
+        }
+
+        #[tokio::test]
+        async fn mail_server_receives_the_host_name_without_a_configured_name() {
+            let command = first_command_with(None).await;
+            assert_eq!(command, format!("EHLO {}\r\n", ClientId::default()));
+            assert_ne!(command, "EHLO [127.0.0.1]\r\n");
         }
 
         #[tokio::test]
