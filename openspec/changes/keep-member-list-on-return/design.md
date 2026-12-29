@@ -3,7 +3,7 @@
 ## Context
 
 - `client/src/routes/_organizer/members/index.tsx` holds search, filter and page in `useState`. The chips come from the search parameter `sections`. The page returns to 1 when `chosenKey`, the sorted chips, changes.
-- `MemberForm.tsx` navigates to plain `/members` on "Cancel" and in `done`, which "Save" and the deletion share. `$memberId/index.tsx` goes there too when the member does not exist, once in `beforeLoad` and once with `<Navigate>`.
+- `MemberForm.tsx` navigates to plain `/members` on "Cancel" and in `done`, which "Save" and the deletion share. `$memberId/index.tsx` goes there too when the member does not exist, once in `loader` and once with `<Navigate>`.
 - The breadcrumb "Members" of both forms comes from `destinationSteps.members` in `client/src/app/steps.ts`, and `client/src/app/Breadcrumbs.tsx` renders it as a link without search parameters. "Members" in the header is a link in `client/src/app/OrganizerNavigation.tsx`, which sidebar and dialog share.
 - The [state of the client](../../../docs/arc42/08-cross-cutting-concepts.md#state-of-the-client) puts state that outlives a page into Zustand, keeps search terms out of address and local storage and ends personal data in memory with the session.
 
@@ -38,7 +38,14 @@ The session storage would also survive a reload. It was rejected, because the is
 
 ### Address decides about the chips
 
-The list keeps reading its chips from the address. The store holds a copy for two purposes. The ways back put it into their address, and the list compares it with the chips of the address to know whether the page still belongs to them. If they differ, the list writes the new chips and page 1 in an effect. It compares the chips as a set and only once members and sections are loaded, as today, so a failed load does not lose the page. A return with the same chips keeps the page, and Back to an entry with other chips shows page 1.
+The list keeps reading its chips from the address. The store holds the parameter `sections` of the address twice, because its two uses need it at different times.
+
+- `sections` is for the ways back, which put it into their address. The list writes it at once, also when a load fails. "Add member" works after a failed load too, and its way back must neither lose the chips nor bring earlier ones back.
+- `sectionsOfPage` says which chips the kept page belongs to. The list compares it with the address and shows page 1 when the chips differ. It writes the value only once members and sections are loaded, so a failed load does not lose the page.
+
+The comparison takes both values as the set of chips that the page offers now. So another order, a value that names no chip and a chip "No section" that disappears with the last such member all keep the page. A return with the same chips keeps the page, and Back to an entry with other chips shows page 1.
+
+The store holds the parameter as the address has it and not the resolved chips, because the chips are unknown without data. A way back can therefore carry a value that names no chip. The list ignores it, as it does in any address.
 
 A redirect from `/members` to the kept chips was rejected. It would turn chips on in an entry of the history that had none.
 
@@ -58,9 +65,9 @@ A mark in the state of the history entry was rejected. Back to an entry with the
 
 The own member entry in the account menu opens a form of a member. From the member list it counts as such a form, and from another destination it returns to the unfiltered list.
 
-### Limit of the page only where it is shown
+### Limit of the page once the list is loaded
 
-The list shows the smaller of the kept page and the number of pages, and turning starts from the shown page. It does not write the limited page into the store, because the number of pages is 1 while the list has no data, and the page would be lost.
+The list shows the smaller of the kept page and the number of pages, and turning starts from the shown page. Once members and sections are loaded, it writes the shown page into the store. Otherwise a list that grows again, for example by a new member, would jump to a page that the organizer had not left. Without data it writes nothing, because the number of pages is 1 then and the page would be lost.
 
 ### Architecture documentation and records
 
@@ -69,5 +76,5 @@ No section of arc42 changes. [Section 8](../../../docs/arc42/08-cross-cutting-co
 ## Risks / Trade-offs
 
 - [The listener in the router resets the store while the list is still visible] → It listens to `onResolved` and not to an event before the load. The tests of "Member list while another page loads" cover it with a search and a page.
-- [A reset in the header while the address still holds the old chips writes those chips back] → The effect writes them with page 1, and the new address removes them right after. Search and filter stay empty.
+- [A reset in the header while the address still holds the old chips writes those chips back] → The effect writes them back with page 1, and the new address removes them right after. Search and filter stay empty.
 - [A store outlives a test] → `reloadStores` in `client/src/testing/stores.ts` resets the new store as well.

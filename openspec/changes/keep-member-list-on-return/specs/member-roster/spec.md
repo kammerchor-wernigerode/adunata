@@ -37,6 +37,14 @@ When an organizer returns from the form of a member or of a new member to the me
 - **WHEN** an organizer with the chip "Alto" on and the search "an" opens the form of a member who does not exist anymore, so that the member list opens instead
 - **THEN** the chip "Alto" is on and the search field reads "an"
 
+#### Scenario: Chip disappears with its last member
+- **WHEN** an organizer on page 2 of the chips "Alto" and "No section", in German "Ohne Register", deletes the only member without a section and page 2 still exists afterwards
+- **THEN** the chip "Alto" is on, the chip "No section" is gone and the list shows page 2
+
+#### Scenario: Return after a failed load
+- **WHEN** an organizer opens the member list at an address, its load fails, and the organizer chooses "Add member", in German "Mitglied hinzufügen", and presses "Cancel", in German "Abbrechen"
+- **THEN** the search parameter `sections` of the address reads as it did before "Add member", also when it was missing and an earlier member list had chips on
+
 ### Requirement: Start again with Members in the header
 Choosing "Members", in German "Mitglieder", in the header SHALL open the member list with an empty search, "Show" set to "All", in German "Alle", no chip and page 1, from the form of a member and from the open member list alike. A click that opens the link in another tab or window SHALL leave the member list of this tab as it is.
 
@@ -79,7 +87,7 @@ The search term of the member list SHALL appear neither in the address nor in th
 - **THEN** the search field reads "lovelace", and neither an address nor a state in the history, nor the local storage, nor the session storage contains "lovelace"
 
 ### Requirement: Page behind the end of the member list
-When the filtered member list has fewer pages than the page it is on, it SHALL show the last page that exists.
+When the filtered member list has fewer pages than the page it is on, it SHALL show the last page that exists and stay on that page when the list grows again.
 
 #### Scenario: Deletion empties the last page
 - **WHEN** an organizer on page 2 of 26 members opens the only member of that page and deletes the member
@@ -88,6 +96,10 @@ When the filtered member list has fewer pages than the page it is on, it SHALL s
 #### Scenario: Save shortens the filtered list
 - **WHEN** an organizer on page 3 of 51 members of the filter "Active", in German "Aktive", makes the only member of that page inactive and saves
 - **THEN** the list shows members 26 to 50 and the paging reads "Page 2 of 2", in German "Seite 2 von 2"
+
+#### Scenario: List grows again
+- **WHEN** an organizer on page 2 of 26 members deletes the only member of that page and then adds a member
+- **THEN** the list shows members 1 to 25 and the count reads "1 to 25 of 26 members", in German "1 bis 25 von 26 Mitgliedern"
 
 ## MODIFIED Requirements
 
@@ -100,7 +112,7 @@ After an organizer deletes a member, the member list SHALL open with a success a
 
 #### Scenario: Name not in the address
 - **WHEN** the member list shows the alert after a deletion
-- **THEN** the address of the page is `/members`, with the search parameter `sections` only if chips are on, and never holds the name
+- **THEN** the address of the page is `/members`, with the search parameter `sections` only if the address of the member list held it before, and never holds the name
 
 #### Scenario: Reload
 - **WHEN** an organizer opens `/members` from the navigation
