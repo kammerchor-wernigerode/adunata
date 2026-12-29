@@ -52,7 +52,7 @@ A route that previews the change before the save was considered, like the join c
 
 ### 3. Participation keeps what a member has yet to hear
 
-A new table of Participation holds, for a member and a gathering, the schedule the member heard last: first day, last day, start and end time with their time zones and the places. A row exists only while the member is behind.
+A new table of Participation holds, for a member and a gathering, the schedule the member heard last: first day, last day, start and end time with their time zones and the places. A row exists while the member is behind, and after a restored state until the mails of the gathering no longer wait.
 
 - When the event of decision 1 arrives, Participation inserts the schedule before the save for every member who heard of the gathering and has no row. These are the members with a notified invitation, the ones a mail of a project named it to and the ones whose old link opens a project. Members who declined or are taken out are among them, because they can come back later. A member with a row keeps it, because that member already missed an earlier change.
 - A member is to tell when the member has a row and the row differs from the gathering as it is now. This one comparison answers the restored state and the parts that the mail names. A save that restores the state a member heard leaves the row in place while mails of the gathering wait, because a further save can change the state again. The row goes when the wait ends, and until then neither the export nor the page of the invitation shows it.

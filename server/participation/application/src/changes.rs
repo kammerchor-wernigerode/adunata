@@ -147,6 +147,12 @@ pub async fn schedule_of_gathering_changed_in<C: Send, S: Store<C>, P: Suppliers
             .await?;
     }
     let audience = Audience::at(store, connection, gathering).await?;
+    let behind: Vec<MemberId> = audience
+        .heard
+        .iter()
+        .filter(|(_, known)| **known != current)
+        .map(|(member, _)| *member)
+        .collect();
     let told = audience.into_told(&planned);
     let sends = told.iter().any(|told| notify_members || told.waits);
     if !sends || !planned.gathering.takes_members() {
@@ -157,9 +163,7 @@ pub async fn schedule_of_gathering_changed_in<C: Send, S: Store<C>, P: Suppliers
         .plan_change_mails(connection, gathering, due_at)
         .await?;
     if notify_members {
-        store
-            .let_mails_wait_unless_heard(connection, gathering, &current)
-            .await?;
+        store.let_mails_wait(connection, gathering, &behind).await?;
     }
     Ok(())
 }

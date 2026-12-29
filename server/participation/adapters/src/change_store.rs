@@ -155,21 +155,15 @@ impl ChangeRepository<PgConnection> for Tables {
         Ok(found.into_iter().map(MemberId).collect())
     }
 
-    async fn let_mails_wait_unless_heard(
+    async fn let_mails_wait(
         &self,
         connection: &mut PgConnection,
         gathering: GatheringId,
-        current: &HeardSchedule,
+        members: &[MemberId],
     ) -> Result<(), Failure> {
-        let heard = self.heard_schedules_at(connection, gathering).await?;
-        let behind: Vec<i64> = heard
-            .into_iter()
-            .filter(|(_, heard)| heard != current)
-            .map(|(member, _)| member.0)
-            .collect();
         sqlx::query("UPDATE participation.heard_schedules SET mail_waits = true WHERE gathering_id = $1 AND member_id = ANY($2)")
             .bind(gathering.0)
-            .bind(behind)
+            .bind(identifiers::members(members))
             .execute(connection)
             .await?;
         Ok(())

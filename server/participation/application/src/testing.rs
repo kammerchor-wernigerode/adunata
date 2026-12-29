@@ -858,18 +858,15 @@ impl ChangeRepository<Connection> for Ports {
         }))
     }
 
-    async fn let_mails_wait_unless_heard(
+    async fn let_mails_wait(
         &self,
         _: &mut Connection,
         gathering: GatheringId,
-        current: &HeardSchedule,
+        members: &[MemberId],
     ) -> Result<(), Failure> {
         self.write(|stored| {
-            let behind = |(place, heard): &(&(GatheringId, MemberId), &HeardSchedule)| {
-                place.0 == gathering && *heard != current
-            };
-            let waiting = stored.heard.iter().filter(behind);
-            stored.waiting.extend(waiting.map(|(place, _)| *place));
+            let places = members.iter().map(|member| (gathering, *member));
+            stored.waiting.extend(places);
         });
         Ok(())
     }
