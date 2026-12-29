@@ -1,7 +1,8 @@
 import type { Gathering, OverviewRow, Section } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
+import type { Grouping } from '@/participation/overviewStore'
 import { RowList } from './RowList'
-import { statuses, type Grouping } from './rows'
+import { statuses } from './rows'
 
 type Group = { key: string; name: string; rows: OverviewRow[] }
 

@@ -10,7 +10,8 @@ import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
 import { columnsWidth } from '@/lib/columnsWidth'
 import { cn } from '@/lib/utils'
-import { bedTests, carTests, inSection, statuses, type BedFilter, type CarFilter, type Criteria, type SectionFilter, type StatusFilter } from './rows'
+import type { BedFilter, CarFilter, Criteria, SectionFilter, StatusFilter } from '@/participation/overviewStore'
+import { bedTests, carTests, inSection, statuses } from './rows'
 
 type OverviewFiltersProps = {
   rows: OverviewRow[]
