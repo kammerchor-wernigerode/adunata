@@ -426,9 +426,9 @@ A failure belongs to one class, and each class has one answer on every page.
 |Class|On a load|On a write|
 |-|-|-|
 |Failed request, which is no answer, an unreadable answer or an unexpected status|Without data the page or its area shows a failure with a retry. With data they stay, and a warning with a retry says that they are the last state.|The text stands at the control, and the input stays.|
-|Missing record|The page for a missing record takes the place of the page. A page that holds input keeps it and says above it that the record is gone.|The text names the record and links to a page that still exists.|
+|Missing record|The page for a missing record takes the place of the page. A page that holds input keeps it and says above it that the record is gone.|The text names the record, or the one above it when that is gone too, and links to a page that still exists.|
 |Refused request|The same as a failed request|The text names the reason, at the field where one is wrong.|
-|Missing session|The sign-in page follows.|The text says that the session ended, and the input stays.|
+|Missing session|The sign-in page follows.|The sign-in page opens at once, and the control shows no text, as [End of the session](#end-of-the-session) describes.|
 |Fault in the client|The page about a fault takes the place of the page and offers to load the document again.|The same, when showing the result fails|
 
 A failed request and a fault differ in what helps. A failed request can work a moment later, so its page loads the data again. A fault in the code returns with the same data, and a script that did not load stays missing until the document loads again. Blaming the server for a fault would also send the operator to the wrong place. Every request therefore fails with an error of its own class, and the error page treats every other error as a fault. Looking for the error among the failed requests was rejected, because each new attempt replaces the error of the one before.
