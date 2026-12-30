@@ -505,12 +505,6 @@ describe('form of a project', () => {
     expect(deutsch('project-edit-title', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium bearbeiten')
   })
 
-  it('sends the form of an unknown project to the gathering list', async () => {
-    signedIn()
-    const { router } = renderApp('/projects/5/edit')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
   it('sends a save of a project deleted meanwhile to the gathering list', async () => {
     signedIn()
     const { router, queryClient } = renderApp('/projects/7/edit')
@@ -628,7 +622,7 @@ describe('deletion of a project', () => {
     expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 
-  it('opens the gathering list when "Back" reaches the page of the deleted project', async () => {
+  it('shows the page for a missing record when "Back" reaches the page of the deleted project', async () => {
     signedIn()
     const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/projects/7', '/projects/7/edit'], initialIndex: 2 }))
     await confirmQuestion('Delete project')
@@ -642,9 +636,9 @@ describe('deletion of a project', () => {
     )
     act(() => router.history.back())
     await waitFor(() => expect(requested).toEqual(['7']))
-    await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
-    expect(router.state.location.pathname).toBe('/gatherings')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'This page does not exist' })).toBeTruthy()
+    expect(screen.getByText('Perhaps the project was deleted.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7')
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
     expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
@@ -698,12 +692,6 @@ describe('page of a project', () => {
     const { router } = renderApp('/projects/7')
     await userEvent.click(await screen.findByRole('link', { name: 'Edit project' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7/edit'))
-  })
-
-  it('sends the page of an unknown project to the gathering list', async () => {
-    signedIn()
-    const { router } = renderApp('/projects/5')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
   it('shows no saved alert again after Back', async () => {

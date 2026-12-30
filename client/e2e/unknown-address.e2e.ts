@@ -6,8 +6,12 @@ import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
 
-for (const session of ['with', 'without'] as const) {
-  test(`page for an unknown address ${session} a session keeps its layout and passes axe at both widths and in both colour schemes`, async ({ page }) => {
+for (const [kind, path, session] of [
+  ['an unknown address', '/no/such/page', 'with'],
+  ['an unknown address', '/no/such/page', 'without'],
+  ['a missing record', '/settings/sections/99', 'with'],
+] as const) {
+  test(`page for ${kind} ${session} a session keeps its layout and passes axe at both widths and in both colour schemes`, async ({ page }) => {
     await serve(page)
     if (session === 'without') await page.route('**/api/session', (route) => route.fulfill({ status: 401 }))
     for (const width of [1280, 390]) {
@@ -15,7 +19,7 @@ for (const session of ['with', 'without'] as const) {
         const at = `${width} px, ${colorScheme}`
         await page.setViewportSize({ width, height: 844 })
         await page.emulateMedia({ colorScheme })
-        await open(page, '/no/such/page')
+        await open(page, path)
         await untilSettled(page)
         const heading = page.getByRole('heading', { level: 1, name: 'This page does not exist' })
         await expect(heading, at).toBeFocused()

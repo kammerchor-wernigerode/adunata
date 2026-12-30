@@ -48,9 +48,10 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')
     const gathering = Number(search.gathering)
     return Number.isSafeInteger(gathering) && gathering > 0 ? { gathering } : {}
   },
-  loader: async ({ context: { queryClient }, params: { projectId } }) => {
-    await loadProject(queryClient, projectId)
-    const id = Number(projectId)
+  loader: async (load) => {
+    await loadProject(load)
+    const { queryClient } = load.context
+    const id = Number(load.params.projectId)
     await Promise.all([
       queryClient.fetchQuery(getListMembersQueryOptions()),
       queryClient.fetchQuery(getListSectionsQueryOptions()),

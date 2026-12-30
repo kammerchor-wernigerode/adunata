@@ -423,13 +423,6 @@ describe('page "Edit line-up"', () => {
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
   })
 
-  it('sends an unknown project to the gathering list', async () => {
-    serve()
-    server.use(http.get('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
-    const { router } = renderApp('/projects/8/line-up')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
   it('goes to the gathering list when the project is deleted while the page is open', async () => {
     const { router, queryClient } = lineUpPage('/projects/7/line-up')
     await screen.findByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })

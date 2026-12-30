@@ -10,7 +10,7 @@ import type { StartAndEnd } from '@/lib/dayOrTime'
 import { startPageClock } from '@/lib/pageClock'
 import { type ShownPage, shownPageOf } from '@/lib/shownPage'
 import { resetOverviewViewOutside } from '@/participation/overviewStore'
-import { resetMemberList } from '@/roster/memberListStore'
+import { resetMemberList } from '@/lib/memberListStore'
 import { routeTree } from './routeTree.gen'
 
 export type RouterContext = { queryClient: QueryClient; shownPage: () => ShownPage | undefined }

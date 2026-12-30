@@ -46,10 +46,11 @@ function withChoice(choices: Record<number, boolean>, id: number, on: boolean, s
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/line-up/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/line-up', text: 'breadcrumbs-line-up' }] },
   remountDeps: ({ params }) => params.gatheringId,
-  loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
-    const id = Number(gatheringId)
-    const gathering = await loadGathering(queryClient, gatheringId)
-    if (gathering && (gathering.projectIds.length === 0 || gathering.cancelled || gathering.ended)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
+  loader: async (load) => {
+    const { queryClient } = load.context
+    const id = Number(load.params.gatheringId)
+    const gathering = await loadGathering(load)
+    if (gathering && (gathering.projectIds.length === 0 || gathering.cancelled || gathering.ended)) throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
     await Promise.all([queryClient.fetchQuery(getListLineUpAtQueryOptions(id)), queryClient.fetchQuery(getListSectionsQueryOptions())])
   },
   component: GatheringLineUpPage,

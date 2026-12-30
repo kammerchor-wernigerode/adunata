@@ -4,11 +4,11 @@ Scenario names refer to the specs of this change. Tests hold a request with `hel
 
 ## 1. Missing record on load
 
-- [ ] 1.1 Add the table of missing records, let `NotFound` take an entry of it and stand in the surrounding frame, and add the sentences and links to `server/locales/en.ftl` and `de.ftl`. Verify with tests that an unknown address looks as before and with "First load" of the page for a missing record.
-- [ ] 1.2 Throw the missing record in `loadGathering`, `loadProject` and the loaders of the member, the section, the invitation and the member of a project in place of their redirects. Verify with a test for each scenario of "Page for a missing record", among them every address below a record, and for "Member gone before the form opens".
-- [ ] 1.3 Show the page for a missing record when a reload finds the record of a page without input gone, in place of `<Navigate>`. Verify with tests for "Gathering deleted by somebody else", "Member left while the question is open" and "Back to the page of the deleted project", and that the tests of "No failure after deleting a gathering" still pass.
-- [ ] 1.4 Extend `client/e2e/unknown-address.e2e.ts` by the page for a missing record. Verify "Automatic check".
-- [ ] 1.5 Update the white box of the client in section 5 of arc42 and the rule about an unknown address in section 8. Verify with `python3 dev/markdown_links.py`.
+- [x] 1.1 Add the table of missing records, let `NotFound` take an entry of it and stand in the surrounding frame, and add the sentences and links to `server/locales/en.ftl` and `de.ftl`. Verify with tests that an unknown address looks as before and with "First load" of the page for a missing record.
+- [x] 1.2 Throw the missing record in `loadGathering`, `loadProject` and the loaders of the member, the section, the invitation and the member of a project in place of their redirects. Verify with a test for each scenario of "Page for a missing record", among them every address below a record, and for "Member gone before the form opens".
+- [x] 1.3 Show the page for a missing record when a reload finds the record of a page without input gone, in place of `<Navigate>`. Verify with tests for "Gathering deleted by somebody else", "Member left while the question is open" and "Back to the page of the deleted project", and that the tests of "No failure after deleting a gathering" still pass.
+- [x] 1.4 Extend `client/e2e/unknown-address.e2e.ts` by the page for a missing record. Verify "Automatic check".
+- [x] 1.5 Update the white box of the client in section 5 of arc42 and the rule about an unknown address in section 8. Verify with `python3 dev/markdown_links.py`.
 
 ## 2. Missing record on write
 

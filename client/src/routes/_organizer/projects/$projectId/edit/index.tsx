@@ -10,7 +10,7 @@ import { ProjectForm } from '../../-components/ProjectForm'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/edit/')({
   staticData: { steps: [destinationSteps.gatherings, projectStep, { to: '/projects/$projectId/edit', text: 'breadcrumbs-edit' }] },
-  loader: ({ context: { queryClient }, params: { projectId } }) => loadProject(queryClient, projectId),
+  loader: (load) => loadProject(load),
   component: EditProjectPage,
 })
 

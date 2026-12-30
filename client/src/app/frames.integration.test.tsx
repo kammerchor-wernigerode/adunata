@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { sessionQueryOptions } from '@/access/useOrganizer'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
+import { gone } from '@/testing/answers'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
+import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked } from '@/testing/signs'
@@ -21,6 +23,7 @@ const noInvitation = [
   http.get('*/api/invitation', () => new HttpResponse(null, { status: 404 })),
   http.get('*/api/project', () => new HttpResponse(null, { status: 404 })),
 ]
+const missing = 'This page does not exist'
 const notLoading = 'The page is not loading right now'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
@@ -319,6 +322,67 @@ describe('page for an unknown address', () => {
       ['Gatherings', null],
       ['Members', null],
       ['Settings', null],
+    ])
+  })
+})
+
+describe('page for a missing record', () => {
+  const concert = { id: 5, title: 'Concert', projectIds: [], cancelled: false, ended: false }
+  const oratorio = { id: 7, name: 'Weihnachtsoratorium', description: '' }
+
+  function serveRecords() {
+    serve(
+      signedIn,
+      http.get('*/api/gatherings/99', gone),
+      http.get('*/api/gatherings/99/*', gone),
+      http.get('*/api/projects/99', gone),
+      http.get('*/api/projects/99/*', gone),
+      http.get('*/api/projects/99/line-up/3', gone),
+      http.get('*/api/gatherings/5', () => HttpResponse.json(concert)),
+      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [] })),
+      http.get('*/api/projects/7', () => HttpResponse.json(oratorio)),
+      http.get('*/api/projects/7/line-up/99', gone),
+    )
+  }
+
+  const gathering = ['Perhaps the gathering was deleted.', 'To the gatherings', '/gatherings'] as const
+  const project = ['Perhaps the project was deleted.', 'To the gatherings', '/gatherings'] as const
+
+  it.each([
+    ['/gatherings/99', ...gathering],
+    ['/gatherings/99/edit', ...gathering],
+    ['/gatherings/99/invite', ...gathering],
+    ['/gatherings/99/line-up', ...gathering],
+    ['/gatherings/99/invitations/3', ...gathering],
+    ['/projects/99', ...project],
+    ['/projects/99/edit', ...project],
+    ['/projects/99/invite', ...project],
+    ['/projects/99/line-up', ...project],
+    ['/projects/99/members/3', ...project],
+    ['/members/99', 'Perhaps the member was deleted.', 'To the members', '/members'],
+    ['/settings/sections/99', 'Perhaps the section was deleted.', 'To the sections', '/settings/sections'],
+    ['/gatherings/5/invitations/99', 'Perhaps the member no longer stands at this gathering.', 'To the gathering', '/gatherings/5'],
+    ['/projects/7/members/99', 'Perhaps the member no longer takes part.', 'To the project', '/projects/7'],
+  ])('keeps the address %s and names the record', async (path, sentence, link, target) => {
+    serveRecords()
+    const { router } = renderApp(path)
+    const heading = await screen.findByRole('heading', { level: 1, name: missing })
+    expect(linkInMain(link).closest('[data-column=narrow] section')?.textContent).toBe(`${sentence}${link}`)
+    expect(linkInMain(link).getAttribute('href')).toBe(target)
+    expect(router.state.location.pathname).toBe(path)
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(document.title).toBe(`${missing} · Adunata`)
+    await expectFrame('max-w-frame')
+  })
+
+  it('shows only the known pages above as breadcrumbs, all as links', async () => {
+    wideContainers()
+    serveRecords()
+    renderApp('/settings/sections/99')
+    await screen.findByRole('heading', { level: 1, name: missing })
+    expect(breadcrumbs()).toEqual([
+      ['Settings', '/settings'],
+      ['Sections', '/settings/sections'],
     ])
   })
 })

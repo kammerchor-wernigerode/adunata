@@ -2699,6 +2699,8 @@ describe('ways back to the member list', () => {
     else {
       await app.queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
       await userEvent.click(screen.getByRole('link', { name: 'Hanna M065' }))
+      await screen.findByText('Perhaps the member was deleted.')
+      await userEvent.click(screen.getByRole('link', { name: 'To the members' }))
     }
     await waitFor(() => expect(listState(app)).toEqual(altosWithoutOne))
   })

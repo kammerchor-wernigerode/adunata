@@ -1,4 +1,4 @@
-import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query'
+import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
@@ -14,6 +14,7 @@ import {
   useGetGathering,
 } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { DayStrip } from '@/components/DayStrip'
 import { GatheringTimes } from '@/components/GatheringTimes'
@@ -26,8 +27,8 @@ import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { loadPage } from '@/lib/loadPage'
-import { loadedData } from '@/lib/source'
-import { loadGathering } from '../-components/loadGathering'
+import { loadedData, statusOf } from '@/lib/source'
+import { type GatheringLoad, loadGathering } from '../-components/loadGathering'
 import { DeleteGathering } from './-components/DeleteGathering'
 import { GatheringSkeleton } from './-components/GatheringSkeleton'
 import { InvitationActions } from './-components/InvitationActions'
@@ -36,14 +37,15 @@ import { PartOfProjects } from './-components/PartOfProjects'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep] },
-  loader: ({ context: { queryClient }, params: { gatheringId } }) => loadGatheringPage(queryClient, gatheringId),
+  loader: (load) => loadGatheringPage(load),
   pendingComponent: GatheringSkeleton,
   component: GatheringPage,
 })
 
-function loadGatheringPage(queryClient: QueryClient, gatheringId: string) {
-  const id = Number(gatheringId)
-  const critical = loadGathering(queryClient, gatheringId)
+function loadGatheringPage(load: GatheringLoad) {
+  const { queryClient } = load.context
+  const id = Number(load.params.gatheringId)
+  const critical = loadGathering(load)
   const overview = queryClient.query(getOverviewQueryOptions(id))
   const invitations = queryClient.query(getListInvitationsQueryOptions(id))
   const members = queryClient.query(getListMembersQueryOptions())
@@ -70,6 +72,7 @@ function GatheringPage() {
   const gathering = useGetGathering(Number(gatheringId), { query: { enabled: deletedId !== Number(gatheringId) } })
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  if (statusOf(gathering.data) === 404) return <NotFound data="gathering" />
   const data = loadedData(gathering)
   if (!data) return null
   const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data

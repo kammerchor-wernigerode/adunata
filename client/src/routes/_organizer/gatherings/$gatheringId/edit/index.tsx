@@ -10,7 +10,7 @@ import { loadGathering } from '../../-components/loadGathering'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/edit', text: 'breadcrumbs-edit' }] },
-  loader: ({ context: { queryClient }, params: { gatheringId } }) => Promise.all([loadGathering(queryClient, gatheringId), queryClient.prefetchQuery(getListProjectsQueryOptions())]),
+  loader: (load) => Promise.all([loadGathering(load), load.context.queryClient.prefetchQuery(getListProjectsQueryOptions())]),
   remountDeps: ({ params }) => params,
   component: EditGatheringPage,
 })

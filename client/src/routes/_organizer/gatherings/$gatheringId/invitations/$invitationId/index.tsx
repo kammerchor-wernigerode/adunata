@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
+import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import {
   answerForMember,
@@ -28,6 +28,7 @@ import { answeredData, loadedData } from '@/lib/source'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
+import { reportMissing } from '@/lib/missingRecords'
 import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { sessionHasEnded } from '@/lib/session'
@@ -48,11 +49,13 @@ const invitationStep: Step = {
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
-  loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
+  loader: async (load) => {
+    const { queryClient } = load.context
+    const { gatheringId, invitationId } = load.params
     void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
-    const [, overview] = await Promise.all([loadGathering(queryClient, gatheringId), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
+    const [, overview] = await Promise.all([loadGathering(load), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
     const rows = answeredData(overview)?.rows
-    if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
+    if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) reportMissing('invitation', load)
   },
   component: InvitationPage,
 })

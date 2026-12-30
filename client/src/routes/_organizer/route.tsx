@@ -13,7 +13,7 @@ export const Route = createFileRoute('/_organizer')({
     if (preload) {
       const queryClient = aheadOfPress(context.queryClient)
       signInWithoutSession(await queryClient.query(sessionQueryOptions()))
-      return { queryClient }
+      return { queryClient, stays: false }
     }
     const page = context.shownPage()
     const stays = page?.pathname === trimPathRight(location.pathname)
@@ -23,11 +23,11 @@ export const Route = createFileRoute('/_organizer')({
     const known = context.queryClient.getQueryData(options.queryKey)?.status === 200
     if (!known) {
       signInWithoutSession(await queryClient.query(options))
-      return { queryClient }
+      return { queryClient, stays }
     }
     const checkingClient = pageClockRuns() ? queryClient : onShownPage(context.queryClient)
     await Promise.race([checkingClient.query(options).then(signInWithoutSession), ...longestWait(sameEntry, stays)])
-    return { queryClient }
+    return { queryClient, stays }
   },
   component: OrganizerArea,
 })

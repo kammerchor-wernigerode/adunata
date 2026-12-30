@@ -201,20 +201,6 @@ describe('page of one member in a project', () => {
     expect(deutsch('line-up-member-stays', { name: 'Clara Grün', title: 'Generalprobe', others: 'Passion' })).toBe('Clara Grün bleibt an Generalprobe, denn Clara Grün wirkt auch in Passion mit.')
   })
 
-  it('sends a member outside the line-up to the page of the project', async () => {
-    serve()
-    server.use(http.get('*/api/projects/7/line-up/3', () => new HttpResponse(null, { status: 404 })))
-    const { router } = renderApp('/projects/7/members/3')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
-  })
-
-  it('sends an unknown project to the gathering list', async () => {
-    serve()
-    server.use(http.get('*/api/projects/8', () => new HttpResponse(null, { status: 404 })), http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects: [] })))
-    const { router } = renderApp('/projects/8/members/2')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
   it('shows the error of the route when the member fails to load', async () => {
     silenceProvokedErrors('The API answered with status 500')
     serve()
@@ -262,13 +248,16 @@ describe('page of one member in a project', () => {
     expect(router.state.location.pathname).toBe('/projects/7/members/2')
   })
 
-  it('opens the page of the project without a request when the member leaves the line-up behind the question', async () => {
+  it('shows the page for a missing record without a request when the member leaves the line-up behind the question', async () => {
     const changes = serve()
     const { queryClient, router } = renderApp('/projects/7/members/2')
     await openQuestion('Remove from the line-up')
     server.use(http.get('*/api/projects/7/line-up/2', () => new HttpResponse(null, { status: 404 })))
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up/2'] }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    const heading = await screen.findByRole('heading', { level: 1, name: 'This page does not exist' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(screen.getByText('Perhaps the member no longer takes part.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7/members/2')
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(changes).toEqual([])
   })

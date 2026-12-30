@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
+import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { getListMembersQueryOptions, getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
 import type { Section } from '@/api/generated/model'
@@ -6,6 +6,7 @@ import { destinationSteps, nameFrom, sectionsStep, type Step } from '@/app/steps
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
+import { reportMissing } from '@/lib/missingRecords'
 import { answeredData, loadedData } from '@/lib/source'
 import { SectionForm } from '../-components/SectionForm'
 
@@ -16,10 +17,11 @@ const sectionStep: Step = {
 
 export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/')({
   staticData: { steps: [destinationSteps.settings, sectionsStep, sectionStep] },
-  loader: async ({ context: { queryClient }, params: { sectionId } }) => {
+  loader: async (load) => {
+    const { queryClient } = load.context
     const [sections] = await Promise.all([queryClient.query(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())])
     const list = answeredData(sections)
-    if (list && !list.some((section) => String(section.id) === sectionId)) throw redirect({ to: '/settings/sections' })
+    if (list && !list.some((section) => String(section.id) === load.params.sectionId)) reportMissing('section', load)
   },
   remountDeps: ({ params }) => params,
   component: EditSectionPage,

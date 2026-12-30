@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
+import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getListMembersQueryOptions, getListOrganizersQueryOptions, useListMembers, useListOrganizers } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
@@ -6,8 +6,9 @@ import { destinationSteps, nameFrom, type Step } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
+import { memberListSearch } from '@/lib/memberListStore'
+import { reportMissing } from '@/lib/missingRecords'
 import { answeredData, loadedData } from '@/lib/source'
-import { memberListSearch } from '@/roster/memberListStore'
 import { MemberForm } from '../-components/MemberForm'
 
 const memberStep: Step = {
@@ -21,14 +22,15 @@ const memberStep: Step = {
 
 export const Route = createFileRoute('/_organizer/members/$memberId/')({
   staticData: { steps: [destinationSteps.members, memberStep] },
-  loader: async ({ context: { queryClient }, params: { memberId } }) => {
+  loader: async (load) => {
+    const { queryClient } = load.context
     const [members, organizers] = await Promise.all([
       queryClient.query(getListMembersQueryOptions()),
       queryClient.query(getListOrganizersQueryOptions()),
     ])
     answeredData(organizers)
     const list = answeredData(members)
-    if (list && !list.some((member) => String(member.id) === memberId)) throw redirect({ to: '/members', search: memberListSearch() })
+    if (list && !list.some((member) => String(member.id) === load.params.memberId)) reportMissing('member', load)
   },
   remountDeps: ({ params }) => params,
   component: EditMemberPage,

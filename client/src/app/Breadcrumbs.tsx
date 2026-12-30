@@ -4,7 +4,7 @@ import { Fragment } from 'react'
 import { useBreadcrumbs } from '@/app/useBreadcrumbs'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { useTranslate } from '@/l10n/translate'
-import { sectionsSearch, useMemberList } from '@/roster/memberListStore'
+import { sectionsSearch, useMemberList } from '@/lib/memberListStore'
 
 const hiddenOnNarrowPage = '@max-reading/page:hidden'
 

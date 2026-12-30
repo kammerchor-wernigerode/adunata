@@ -284,6 +284,10 @@ nav-settings = Einstellungen
 nav-menu = Menü
 nav-close = Schließen
 nav-to-gatherings = Zu den Treffen
+nav-to-members = Zu den Mitgliedern
+nav-to-sections = Zu den Registern
+nav-to-gathering = Zum Treffen
+nav-to-project = Zum Projekt
 nav-sign-out = Abmelden
 breadcrumbs-label = Übergeordnete Seiten
 breadcrumbs-edit = Bearbeiten
@@ -1281,6 +1285,12 @@ running-sign-in = Anmeldung läuft …
 
 not-found-title = Diese Seite gibt es nicht
 not-found-text = Prüfe die Adresse.
+not-found-gathering = Vielleicht wurde das Treffen gelöscht.
+not-found-project = Vielleicht wurde das Projekt gelöscht.
+not-found-member = Vielleicht wurde das Mitglied gelöscht.
+not-found-section = Vielleicht wurde das Register gelöscht.
+not-found-invitation = Vielleicht steht das Mitglied nicht mehr an diesem Treffen.
+not-found-project-member = Vielleicht wirkt das Mitglied nicht mehr mit.
 not-found-to-sign-in = Zur Anmeldung
 
 language-name-de = Deutsch

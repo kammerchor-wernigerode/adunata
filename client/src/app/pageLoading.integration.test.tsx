@@ -17,6 +17,7 @@ import { stopClock } from '@/testing/stoppedClock'
 const server = setupApiServer(...notFoundAheadOfGathering)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
+const missing = 'This page does not exist'
 const notLoading = 'The page is not loading right now'
 const noAnswer = 'Adunata did not answer. Try again in a moment.'
 
@@ -311,11 +312,11 @@ describe('another attempt at a page that did not load', () => {
       http.get('*/api/gatherings/6', failure),
     )
     const { router } = renderApp('/gatherings/6')
-    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await screen.findByRole('heading', { level: 1, name: missing })
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     failing = false
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: missing })).toBeTruthy()
   })
 
   it('keeps good data whose last reload failed', async () => {
@@ -330,7 +331,7 @@ describe('another attempt at a page that did not load', () => {
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     failing = false
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: missing })).toBeTruthy()
     expect(sections).toBeDefined()
     expect(queryClient.getQueryData(getListSectionsQueryKey())).toBe(sections)
   })
@@ -349,14 +350,5 @@ describe('session that answers with status 404', () => {
     server.use(getCurrentSessionMockHandler(ada))
     await userEvent.click(retry)
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
-  })
-})
-
-describe('gathering that does not exist', () => {
-  it.each(['', '/edit', '/invite', '/line-up', '/invitations/40'])('leads from /gatherings/5%s to the gathering list', async (page) => {
-    serve(http.get('*/api/gatherings/5', gone), http.get('*/api/gatherings/5/*', gone))
-    const { router } = renderApp(`/gatherings/5${page}`)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 })

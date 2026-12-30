@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { useGetProject } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
@@ -22,7 +23,7 @@ import { ProjectLineUp } from '../-components/ProjectLineUp'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/')({
   staticData: { steps: [destinationSteps.gatherings, projectStep] },
-  loader: ({ context: { queryClient }, params: { projectId } }) => loadProject(queryClient, projectId),
+  loader: (load) => loadProject(load),
   component: ProjectPage,
 })
 
@@ -47,7 +48,7 @@ function ProjectPage() {
     if (reminded || invited !== undefined) noticeRef.current?.focus()
   }, [reminded, invited])
 
-  if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
+  if (statusOf(query.data) === 404) return <NotFound data="project" />
   const project = loadedData(query)
   if (!project) return null
 

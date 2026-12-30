@@ -23,7 +23,7 @@ import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAn
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
-import { memberListSearch } from '@/roster/memberListStore'
+import { memberListSearch } from '@/lib/memberListStore'
 import { DeleteMember } from './DeleteMember'
 import { ExportMember } from './ExportMember'
 import { memberSchema, type MemberValues } from './memberSchema'

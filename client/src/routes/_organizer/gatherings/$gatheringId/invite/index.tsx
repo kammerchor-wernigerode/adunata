@@ -40,10 +40,10 @@ type InviteSearch = { step?: 'check' }
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
-  loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
-    const gathering = await loadGathering(queryClient, gatheringId)
+  loader: async (load) => {
+    const gathering = await loadGathering(load)
     if (gathering && (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0)) {
-      throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
+      throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
     }
   },
   remountDeps: ({ params }) => params,

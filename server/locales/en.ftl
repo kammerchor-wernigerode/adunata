@@ -208,6 +208,10 @@ nav-settings = Settings
 nav-menu = Menu
 nav-close = Close
 nav-to-gatherings = To the gatherings
+nav-to-members = To the members
+nav-to-sections = To the sections
+nav-to-gathering = To the gathering
+nav-to-project = To the project
 nav-sign-out = Sign out
 breadcrumbs-label = Parent pages
 breadcrumbs-edit = Edit
@@ -1199,6 +1203,12 @@ running-sign-in = Signing in …
 
 not-found-title = This page does not exist
 not-found-text = Check the address.
+not-found-gathering = Perhaps the gathering was deleted.
+not-found-project = Perhaps the project was deleted.
+not-found-member = Perhaps the member was deleted.
+not-found-section = Perhaps the section was deleted.
+not-found-invitation = Perhaps the member no longer stands at this gathering.
+not-found-project-member = Perhaps the member no longer takes part.
 not-found-to-sign-in = To the sign-in
 
 language-name-de = Deutsch
