@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter, type LinkProps } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type FieldError as FormError, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form'
@@ -68,16 +68,19 @@ type Step = { values: GatheringInput; check: JoinCheck; error?: Message }
 
 type FormValues = GatheringValues & { responseDeadlineDays?: number | null }
 
+type Destination = Pick<LinkProps, 'to' | 'params'>
+
 type Props = {
   gathering?: Gathering
   invited?: number
   project?: number
+  fromList?: boolean
   /** Called when the step "Check the change" opens or closes, so the page hides its title while the step stands in its place. */
   onStepChange?: (open: boolean) => void
 }
 
-/** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. A gathering with invited members that joins a project passes the step "Check the change" first. */
-export function GatheringForm({ gathering, invited = 0, project, onStepChange }: Props) {
+/** The form that creates a gathering or, given one, changes it. A gathering with invited members that joins a project passes the step "Check the change" first. */
+export function GatheringForm({ gathering, invited = 0, project, fromList = false, onStepChange }: Props) {
   const id = useId()
   const joinSaveId = `${id}-join-save`
   const translate = useTranslate()
@@ -95,7 +98,11 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
   const projectsQuery = useListProjects()
   const projects = useLast(availableData(projectsQuery)) ?? []
   const [firstProjects] = useState(projects)
-  const [origin, setOrigin] = useState(projects.find((candidate) => candidate.id === project)?.id)
+  const [firstProject] = useState(project)
+  const [deletedProjects, setDeletedProjects] = useState<number[]>([])
+  const openedFrom = gathering ? project : firstProject
+  const origin = firstProjects.find(({ id: known }) => known === openedFrom && !deletedProjects.includes(known))?.id
+  const returnsToView = gathering !== undefined && (fromList || project !== undefined)
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [enteredAmount, setEnteredAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [enteredUnit, setEnteredUnit] = useState<DeadlineUnit>('days')
@@ -380,12 +387,12 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(`/api/gatherings/${result.data.id}/`) })
       const { title, start, end } = result.data
       const savedGathering = { title, start, end }
-      const returnsTo = !addAnother && origin !== undefined && result.data.projectIds.includes(origin) ? origin : undefined
+      const returnsTo = !gathering && !addAnother && origin !== undefined && result.data.projectIds.includes(origin) ? origin : undefined
       const invitations = returnsTo === undefined ? undefined : await invitationsAfterSave(result.data.id)
       if (wasLeft()) return showStoredOnReturn(result.data)
       if (addAnother) return startNext(result.data)
       if (returnsTo !== undefined) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnsTo) }, state: { savedGathering: { ...savedGathering, invitationCount: invitations } } })
-      return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) }, state: fromStep ? { savedGathering } : undefined })
+      return navigate({ ...destinationOf(result.data.id), state: returnsToView || fromStep ? { savedGathering } : undefined })
     }
     if (result.status !== 422) return refuseWith(messageOfAnswer(result, gatheringTexts))
     return refuseInput(values, result.data.errors)
@@ -396,8 +403,13 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
     return answer?.status === 200 ? invitationCount(answer.data) : undefined
   }
 
+  function destinationOf(gatheringId: number): Destination {
+    if (!returnsToView) return { to: '/gatherings/$gatheringId', params: { gatheringId: String(gatheringId) } }
+    return origin === undefined ? { to: '/gatherings' } : { to: '/projects/$projectId', params: { projectId: String(origin) } }
+  }
+
   function cancel() {
-    if (gathering) return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(gathering.id) } })
+    if (gathering) return navigate(destinationOf(gathering.id))
     if (origin) return navigate({ to: '/projects/$projectId', params: { projectId: String(origin) } })
     return navigate({ to: '/gatherings' })
   }
@@ -444,8 +456,8 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
     const known = [...projects, ...cachedProjects(), ...firstProjects]
     const deletedNames = deleted.map((projectId) => known.find((candidate) => candidate.id === projectId)?.name ?? '')
     form.setError('projectIds', { type: 'server', message: refused[0]?.code, types: { cancelled: joinRefused, deletedNames } })
-    if (origin !== undefined && deleted.includes(origin)) setOrigin(undefined)
     if (deleted.length > 0) {
+      setDeletedProjects((before) => [...before, ...deleted])
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
     }
@@ -755,7 +767,7 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
                             projects={projects}
                             disabled={pending}
                             gathering={gathering}
-                            origin={origin}
+                            origin={gathering ? undefined : origin}
                             value={value}
                             onChange={(projectIds) => {
                               setInvitedAtTick(invited)

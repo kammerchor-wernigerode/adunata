@@ -435,10 +435,12 @@ test('page of a project shows two groups from 1728 px', async ({ page }) => {
   near(bass.top, alto.top, 'sections of the line-up')
   expect(bass.left).toBeGreaterThan(alto.right)
   await expect(page.getByRole('button', { name: /^Alto/ })).toHaveCount(0)
-  const gatheringLink = page.getByRole('main').getByRole('link', { name: gathering.title })
+  const gatheringLink = page.getByRole('main').getByRole('link', { name: gathering.title, exact: true })
   const [title, counts] = [await boxOf(gatheringLink), await boxOf(groupOf(page, 'left').getByText(/41/).first())]
+  const edit = await boxOf(page.getByRole('link', { name: `Edit ${gathering.title}` }))
   expect(counts.left).toBeGreaterThan(title.right)
-  expect(counts.right).toBeGreaterThan((await boxOf(groupOf(page, 'left'))).right - 32)
+  expect(edit.left).toBeGreaterThan(counts.right)
+  expect(edit.right).toBeGreaterThan((await boxOf(groupOf(page, 'left'))).right - 32)
   const [ownSection, askedSection] = [await boxOf(page.locator('section[aria-labelledby=line-up-heading]')), await boxOf(page.locator('section[aria-labelledby=asked-heading]'))]
   near(askedSection.top, ownSection.bottom + 32, 'asked members')
   await resize(page, 1727)
@@ -525,7 +527,7 @@ test('pressed fold keeps its place beside a line-up shorter than the gatherings 
   const fold = page.getByRole('button', { name: 'Past and cancelled (30)' })
   const before = await boxOf(fold)
   await fold.click()
-  await expect(page.getByRole('main').getByRole('link', { name: gathering.title })).toHaveCount(34)
+  await expect(page.getByRole('main').getByRole('link', { name: gathering.title, exact: true })).toHaveCount(34)
   await untilNextFrame(page)
   near((await boxOf(fold)).top, before.top, 'pressed fold')
 })

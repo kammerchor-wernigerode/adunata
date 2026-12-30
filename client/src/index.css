@@ -63,6 +63,10 @@
     --container-name-column: 14rem;
     --container-name-column-narrow: 9rem;
     --container-overview-side: 26rem;
+    --container-row-date: 4.5rem;
+    --container-row-responses: 14rem;
+    --container-row-action: 2.75rem;
+    --container-row-with-action: 18rem;
     --overview-side-share: 40%;
     --font-weight-title: 650;
     --animate-skeleton: skeleton-pulse 1.8s ease-in-out infinite;

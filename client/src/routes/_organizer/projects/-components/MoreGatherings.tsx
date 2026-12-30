@@ -8,7 +8,7 @@ import { foldTriggerClasses } from '@/components/foldTrigger'
 import { cn } from '@/lib/utils'
 
 /** Gatherings behind a trigger that starts closed and looks like a year of past gatherings. */
-export function MoreGatherings({ label, heading: Heading, gatherings }: { label: string; heading: 'h3' | 'h4'; gatherings: ProjectGathering[] }) {
+export function MoreGatherings({ label, heading: Heading, gatherings, projectId }: { label: string; heading: 'h3' | 'h4'; gatherings: ProjectGathering[]; projectId: number }) {
   return (
     <Collapsible asChild>
       <Section padded={false} className="overflow-hidden">
@@ -21,7 +21,7 @@ export function MoreGatherings({ label, heading: Heading, gatherings }: { label:
           </CollapsibleTrigger>
         </Heading>
         <CollapsibleContent className="border-t border-border">
-          <GatheringList gatherings={gatherings} />
+          <GatheringList gatherings={gatherings} projectId={projectId} />
         </CollapsibleContent>
       </Section>
     </Collapsible>

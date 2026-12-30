@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { getListLineUpQueryKey, useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
+import { getListLineUpQueryKey, getListProjectGatheringsQueryOptions, useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
@@ -24,7 +24,12 @@ import { ProjectLineUp } from '../-components/ProjectLineUp'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/')({
   staticData: { steps: [destinationSteps.gatherings, projectStep] },
-  loader: (load) => loadProject(load),
+  loader: async (load) => {
+    const { queryClient } = load.context
+    const gatherings = getListProjectGatheringsQueryOptions(Number(load.params.projectId))
+    const holdsOlderRows = queryClient.getQueryData(gatherings.queryKey) !== undefined
+    await Promise.all([loadProject(load), holdsOlderRows && queryClient.prefetchQuery(gatherings)])
+  },
   remountDeps: ({ params }) => params,
   component: ProjectPage,
 })

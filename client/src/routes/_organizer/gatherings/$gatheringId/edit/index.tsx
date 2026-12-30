@@ -13,8 +13,15 @@ import { invitationCount } from '@/participation/invitationCount'
 import { GatheringForm } from '../../-components/GatheringForm'
 import { loadGathering } from '../../-components/loadGathering'
 
+type Origin = { from?: 'list'; project?: number }
+
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/edit', text: 'breadcrumbs-edit' }] },
+  validateSearch: (search: Record<string, unknown>): Origin => {
+    const project = Number(search.project)
+    if (Number.isSafeInteger(project) && project > 0) return { from: undefined, project }
+    return { from: search.from === 'list' ? 'list' : undefined, project: undefined }
+  },
   loader: async (load) => {
     const { queryClient } = load.context
     const [projects, counts] = await Promise.all([
@@ -33,6 +40,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/'
 function EditGatheringPage() {
   const translate = useTranslate()
   const { gatheringId } = Route.useParams()
+  const { from, project } = Route.useSearch()
   const gathering = useGetGathering(Number(gatheringId))
   const counts = useGetGatheringCounts(Number(gatheringId))
   const projects = useListProjects()
@@ -47,7 +55,7 @@ function EditGatheringPage() {
       <div hidden={checking}>
         <PageTitle title={translate('gathering-edit-title', { title: data.title })} />
       </div>
-      <GatheringForm gathering={data} invited={invitationCount(lastCounts)} onStepChange={setChecking} />
+      <GatheringForm gathering={data} invited={invitationCount(lastCounts)} project={project} fromList={from === 'list'} onStepChange={setChecking} />
     </>
   )
 }
