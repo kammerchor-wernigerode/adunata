@@ -7,7 +7,7 @@ On a phone the line with "Sort by" and "Group by", in German "Sortieren nach" an
 ## What Changes
 
 - Each label forms a pair with its select, and a line never breaks inside a pair while both fit on one line.
-- On a narrow page the two pairs stand below each other, "Sort by" first, and both selects start at the same left edge.
+- On a narrow page the two pairs stand below each other, "Sort by" first. Both selects start at the same left edge where each line has room for the wider label.
 - On a wide page both pairs stay on one line, as today.
 - Where a label and its select do not fit on one line, the select stands directly below its own label.
 - The skeleton of the overview shows the two pairs in the same arrangement.

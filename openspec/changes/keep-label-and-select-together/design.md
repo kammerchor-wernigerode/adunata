@@ -23,12 +23,12 @@ A select is a native control on a coarse pointer, as wide as its widest option, 
 
 - A label and its select never stand on different lines while both fit on one line.
 - On a narrow screen the pairs stand below each other, "Sort by" first, with the label left and the select right of it.
-- Both selects start at the same left edge.
+- Both selects start at the same left edge. The first decision goes before this one, so it holds where each line has room for the wider label.
 - On a wide screen both pairs stay on one line, as today.
 
 ### Two wrapping pairs in one container
 
-Each label and its select get a wrapping flex container of their own. The outer container is a column below `reading` and a wrapping row from there on. The gaps stay 1rem between items on a line and 0.5rem between lines. Both pairs with the longest German texts need about 30rem, and a page of 34rem has 32rem inside its padding. If enlarged or longer texts ever need more, the row breaks between the pairs.
+Each label and its select get a wrapping flex container of their own. The outer container is a column below `reading` and a wrapping row from there on. The gap is 1rem between items on a line and between the pairs, as `user-interface` asks for stacked fields, and 0.5rem between a label and a select below it. Both pairs with the longest German texts need about 30rem, and a page of 34rem has 32rem inside its padding. If enlarged or longer texts ever need more, the row breaks between the pairs.
 
 The markup stays the same in both forms, so a container query decides and not `useWidthInRem`, as "User interface" in section 8 of the architecture documentation asks.
 
@@ -36,9 +36,9 @@ The markup stays the same in both forms, so a container query decides and not `u
 
 Below `reading` each label grows up to the width of the wider of the two labels. It carries the text of the other label in a data attribute and renders it with `::after` as a block without height and with `visibility: hidden`. The label is a flex row by default, so it becomes a column in this form for the hidden text to lie below and not beside the visible one. The hidden text does not enter the accessible name of the select. On a wide page the hidden text is off, so the distance between label and select stays as today.
 
-The width of the hidden text takes no part in the decision about the line break, because a flex container breaks its lines by the width of its items before they grow. The label starts at `min-content`. Its own text does not wrap, while the hidden text may break after every character, so `min-content` is the width of its own text. The label then grows into the free room up to `max-content`, the width of the wider text. A line without room for the wider label still keeps its select beside its label, which then starts further left.
+The width of the hidden text takes no part in the decision about the line break, because a flex container breaks its lines by the width of its items before they grow. The label starts at `min-content`. Its own text lies in an element with the width `max-content`, while the hidden text may break after every character, so `min-content` is the width of its own text on one line. The label then grows into the free room up to `max-content`, the width of the wider text. A line without room for the wider label still keeps its select beside its label, which then starts further left. The element of the own text is at most as wide as the label, and the label shrinks to the width of its pair, so a text wider than the pair wraps instead of reaching beyond the page.
 
-The skeleton uses the same classes and the translated texts of the labels, so its bars stand where the selects appear.
+The skeleton uses the same classes and the translated texts of the labels, so its bars stand where the selects appear. The bar of a select takes its width from the invisible text of the choice of the first visit, with the padding of the select. On a coarse pointer it takes the widest option, as a native select does. A fixed width would break the pair at another width than the select once the text is enlarged.
 
 Alternatives:
 
