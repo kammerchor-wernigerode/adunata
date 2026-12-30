@@ -25,5 +25,5 @@ None.
 - `server/access/application/src/roles.rs`: the use case `grant_role` and its refusals.
 - `server/access/adapters/src/organizers.rs`: the answer to the new refusal.
 - Tests in `server/access/application/src/roles.rs`, `server/src/members.rs` and `server/src/sign_in_mails.rs`.
-- `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/10-quality-requirements.md`.
+- `docs/arc42/08-cross-cutting-concepts.md`, `docs/arc42/10-quality-requirements.md` and `docs/arc42/11-risks-and-technical-debt.md`.
 - No change to the schema of the database, the dependencies, the client or its texts. The route already documents status 401.

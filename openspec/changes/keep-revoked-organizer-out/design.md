@@ -59,6 +59,7 @@ Like the first decision, this belongs to "Concurrency" and needs no record.
 
 - `docs/arc42/08-cross-cutting-concepts.md`, "Concurrency": the paragraph that begins "A member stands first" says that the grant locks the role of the acting organizer after the member, why, and that a grant therefore waits for a running loss of any role. Its reason against a lock on every role becomes that the rule concerns one role only, because the grant now holds the member before it stores the role.
 - `docs/arc42/10-quality-requirements.md`: the scenario "Order of locks" names the new test for the grant and the deactivation. The scenario "Simultaneous changes" names the regression test for the grant during a revocation.
+- `docs/arc42/11-risks-and-technical-debt.md`: the risk about a mail server that stays silent says that a waiting loss of the role, also through the deletion of an organizer, holds up every grant by an organizer, and that a waiting grant holds up changes of the member who is to get the role.
 
 ## Risks / Trade-offs
 

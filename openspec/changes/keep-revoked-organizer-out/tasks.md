@@ -18,3 +18,4 @@ Each test starts the grant with the session of the acting organizer while a tran
 
 - [x] 3.1 Update the paragraph "A member stands first" under "Concurrency" in `docs/arc42/08-cross-cutting-concepts.md` as the section arc42 of `design.md` says. Verify that the paragraph matches the order of calls in `grant_role`.
 - [x] 3.2 Name the test of task 2.4 in the scenario "Order of locks" and the test of task 2.1 in the scenario "Simultaneous changes" in `docs/arc42/10-quality-requirements.md`. Verify that the names match the tests and that `python3 dev/markdown_links.py` prints nothing.
+- [x] 3.3 Add the waiting grant to the risk about a silent mail server in `docs/arc42/11-risks-and-technical-debt.md` as the section arc42 of `design.md` says. Verify that it matches the risks in `design.md`.
