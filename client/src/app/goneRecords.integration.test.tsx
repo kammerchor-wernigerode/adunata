@@ -2,11 +2,12 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { JoinCheck } from '@/api/generated/model'
 import { gone, refusal } from '@/testing/answers'
 import { confirmQuestion, openQuestion, renderApp } from '@/testing/app'
-import { row, serveRecords, totals } from '@/testing/records'
+import { heldRequest } from '@/testing/heldRequest'
+import { atGathering, row, serveRecords, totals } from '@/testing/records'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -18,6 +19,16 @@ function mainHeading() {
 function textsAbout(text: string) {
   return screen.queryAllByText(text, { exact: false, selector: '[data-slot="alert"] *' })
 }
+
+function watchFor(text: string) {
+  let named = false
+  const observer = new MutationObserver(() => (named ||= textsAbout(text).length > 0))
+  observer.observe(document.body, { childList: true, subtree: true })
+  onTestFinished(() => observer.disconnect())
+  return () => named
+}
+
+const unauthorized = () => new HttpResponse(null, { status: 401 })
 
 async function change(field: HTMLElement) {
   if (field.getAttribute('role') === 'checkbox') await userEvent.click(field)
@@ -114,15 +125,57 @@ describe('page with input whose record disappears', () => {
     )
     const { router, queryClient } = renderApp(path)
     await openQuestion(action)
-    let named = false
-    const observer = new MutationObserver(() => (named ||= textsAbout(text).length > 0))
-    observer.observe(document.body, { childList: true, subtree: true })
-    onTestFinished(() => observer.disconnect())
+    const wasNamed = watchFor(text)
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: action }))
     void queryClient.invalidateQueries()
     await screen.findByText(notice)
     expect(router.state.location.pathname).toBe(list)
-    expect(named).toBe(false)
+    expect(wasNamed()).toBe(false)
+  })
+
+  it('never calls an invitation missing that the organizer takes off the gathering there', async () => {
+    const deleted = serveRecords(server)
+    server.use(
+      http.post('*/api/gatherings/6/line-up', () => {
+        deleted.add('invitation')
+        return HttpResponse.json({ takenOff: 1, takenBack: 0 })
+      }),
+    )
+    const { router, queryClient } = renderApp('/gatherings/6/invitations/40')
+    await openQuestion('Take off this gathering: Clara Schumann')
+    const lineUp = heldRequest('*/api/gatherings/6/line-up')
+    server.use(lineUp.handler)
+    const wasNamed = watchFor(ofInvitation.text)
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Take off this gathering' }))
+    await lineUp.asked()
+    await waitFor(() => expect(queryClient.getQueryData<{ data: { rows: unknown[] } }>(['/api/gatherings/6/overview'])?.data.rows).toEqual([]))
+    lineUp.answer(HttpResponse.json([{ ...atGathering, takenOut: true }]))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/6'))
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal' })
+    expect(wasNamed()).toBe(false)
+  })
+
+  it('offers no retry beside the text when the gathering of a project was deleted', async () => {
+    const deleted = serveRecords(server)
+    const { queryClient } = renderApp('/gatherings/6/invitations/40')
+    await screen.findByRole('button', { name: 'Take off this gathering: Clara Schumann' })
+    deleted.add('gathering')
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(textsAbout(ofGathering.text)).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Take off this gathering: Clara Schumann' })).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('does not call an invitation missing when the session has ended', async () => {
+    serveRecords(server)
+    const { router, queryClient } = renderApp('/gatherings/5/invitations/40')
+    const answer = await screen.findByRole('radio', { name: 'No' })
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue()
+    server.use(http.get('*/api/gatherings/5/overview', unauthorized))
+    await act(() => queryClient.invalidateQueries({ queryKey: ['/api/gatherings/5/overview'] }))
+    expect(navigate).toHaveBeenCalledWith({ to: '/sign-in' })
+    expect(document.contains(answer)).toBe(true)
+    expect(textsAbout(ofInvitation.text)).toEqual([])
   })
 })
 

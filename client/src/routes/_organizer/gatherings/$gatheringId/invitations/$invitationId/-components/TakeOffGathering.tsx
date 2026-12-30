@@ -10,10 +10,18 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
 import { useTranslate } from '@/l10n/translate'
-import { availableData, isAreaOutOfDate } from '@/lib/source'
+import { availableData, isAreaOutOfDate, isGone } from '@/lib/source'
 import { messageOfAnswer } from '@/lib/refusal'
 
-export function TakeOffGathering({ gathering, invitationId, name, warnedAbove }: { gathering: Gathering; invitationId: number; name: string; warnedAbove: boolean }) {
+type TakeOffGatheringProps = {
+  gathering: Gathering
+  invitationId: number
+  name: string
+  warnedAbove: boolean
+  onQuestionChange: (asking: boolean) => void
+}
+
+export function TakeOffGathering({ gathering, invitationId, name, warnedAbove, onQuestionChange }: TakeOffGatheringProps) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -25,8 +33,13 @@ export function TakeOffGathering({ gathering, invitationId, name, warnedAbove }:
   const offered = lineUp?.some((member) => member.invitationId === invitationId && !member.takenOut) === true
   const shown = offered || asking
   useFocusAfterQuestion(asking, shown ? 'section' : 'none')
-  const failed = open && !lineUp && !asking && failedToLoad(lineUpQuery)
+  const failed = open && !lineUp && !asking && !isGone(lineUpQuery) && failedToLoad(lineUpQuery)
   const consequence = translate('taken-out-consequence', { name })
+
+  function keepSectionWhileAsking(questionOpen: boolean) {
+    setAsking(questionOpen)
+    onQuestionChange(questionOpen)
+  }
 
   async function takeOff() {
     const result = await changeLineUpAt(gathering.id, { takeOff: [invitationId] })
@@ -53,7 +66,7 @@ export function TakeOffGathering({ gathering, invitationId, name, warnedAbove }:
             description={consequence}
             runningText="running-save"
             onConfirm={takeOff}
-            onOpenChange={setAsking}
+            onOpenChange={keepSectionWhileAsking}
           />
         </Section>
       )}

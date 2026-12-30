@@ -75,6 +75,7 @@ function InvitationPage() {
   const gathering = useGetGathering(Number(gatheringId))
   const overview = useOverview(Number(gatheringId))
   const [notice, setNotice] = useState<Message>()
+  const [asking, setAsking] = useState(false)
   const { action, failure, submit } = useSubmission()
   const resendId = useId()
   const revokeId = useId()
@@ -84,9 +85,9 @@ function InvitationPage() {
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone()
   const currentRow = overviewData?.rows.find((candidate) => String(candidate.invitationId) === invitationId)
   const row = useLast(currentRow)
-  const gatheringGone = [gathering, overview].some(isGone)
   const inProject = gatheringData !== undefined && gatheringData.projectIds.length > 0 && !gatheringData.cancelled && !gatheringData.ended
   const lineUpAt = useListLineUpAt(Number(gatheringId), { query: { enabled: inProject } })
+  const gatheringGone = [gathering, overview, lineUpAt].some(isGone)
   if (!gatheringData) return null
   if (!row) return overviewData ? <NotFound data="invitation" /> : null
   const { invitationId: invitation, firstName } = row
@@ -120,7 +121,7 @@ function InvitationPage() {
 
   return (
     <>
-      <RecordGone record={gatheringGone ? 'gathering' : 'invitation'} gone={gatheringGone || !currentRow} />
+      <RecordGone record={gatheringGone ? 'gathering' : 'invitation'} gone={gatheringGone || (overviewData !== undefined && !currentRow && !asking)} />
       <LastState queries={above} areas={['this-gathering-heading']} />
       <PageTitle title={translate('invitation-page-title', { name })} subtitle={span} />
       <NarrowColumn>
@@ -201,7 +202,7 @@ function InvitationPage() {
                   </div>
                 </Section>
               )}
-              <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} warnedAbove={above.length > 0} />
+              <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} warnedAbove={above.length > 0} onQuestionChange={setAsking} />
             </>
           }
         />
