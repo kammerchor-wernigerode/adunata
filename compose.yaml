@@ -2,7 +2,7 @@ name: adunata
 
 services:
   postgres:
-    image: postgres:17.11
+    image: postgres:17.12
     environment:
       POSTGRES_USER: adunata
       POSTGRES_PASSWORD: adunata
