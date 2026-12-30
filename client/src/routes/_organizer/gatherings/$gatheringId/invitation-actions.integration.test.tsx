@@ -6,7 +6,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getGetGatheringCountsQueryKey, getListProjectGatheringsQueryKey } from '@/api/generated/api'
+import { getGetGatheringCountsQueryKey, getListProjectGatheringsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -225,6 +225,24 @@ describe('invitation actions', () => {
     server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
     await openQuestion('Cancel gathering')
     expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' })).toBeTruthy()
+  })
+
+  it('names only members with a mail while the overview loads again and once that has failed', async () => {
+    const { queryClient } = organizerPage()
+    await screen.findByRole('link', { name: 'Invite more members' })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    const soft = { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' }
+    act(() => void queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(5) }))
+    await reload.asked()
+    await openQuestion('Cancel gathering')
+    expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
+    await closeQuestion()
+    reload.answer(HttpResponse.error())
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    await openQuestion('Cancel gathering')
+    expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
   })
 
   it('keeps the question open when cancelling fails', async () => {
