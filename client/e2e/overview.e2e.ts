@@ -368,16 +368,26 @@ for (const language of languages) {
       expect(arrangements.size, 'arrangements that the widths cover').toBe(2)
     })
 
-    test('stays in place when the skeleton gives way on a phone', async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 844 })
-      await openOverview(page)
-      await untilSettled(page)
-      const loaded = await controlBoxes(page, language)
-      const bars = await openSkeleton(page)
-      await untilSettled(page)
-      const skeleton = await Promise.all((await bars.all()).map(boxOf))
-      for (const index of [1, 3]) expect(Math.abs(skeleton[index]!.x - loaded[index]!.x), `left edge of part ${index}`).toBeLessThanOrEqual(1)
-    })
+    for (const touch of [false, true]) {
+      test.describe(touch ? 'with native selects' : 'with the selects of the client', () => {
+        test.use({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch })
+
+        for (const fontSize of ['100%', '200%']) {
+          test(`stays in place when the skeleton gives way on a phone with text at ${fontSize}`, async ({ page }) => {
+            await openOverview(page)
+            await enlargeText(page, fontSize)
+            const loaded = await controlBoxes(page, language)
+            const bars = await openSkeleton(page)
+            await enlargeText(page, fontSize)
+            const skeleton = await Promise.all((await bars.all()).map(boxOf))
+            for (const index of [1, 3]) {
+              expect(Math.abs(skeleton[index]!.x - loaded[index]!.x), `left edge of part ${index}`).toBeLessThanOrEqual(1)
+              expect(Math.abs(skeleton[index]!.y - skeleton[0]!.y - loaded[index]!.y + loaded[0]!.y), `distance of part ${index} from the first label`).toBeLessThanOrEqual(1)
+            }
+          })
+        }
+      })
+    }
   })
 }
 
