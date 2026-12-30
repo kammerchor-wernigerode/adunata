@@ -42,7 +42,7 @@ export const row: OverviewRow = {
   active: true,
   mail: 'failed',
 }
-export const inProject: LineUpMember = { memberId: 2, firstName: 'Clara', lastName: 'Schumann', sectionId: 3, active: true, counts, lapsingAcceptances: 0, remindable: false, linkActive: false }
+export const inProject: LineUpMember = { memberId: 2, firstName: 'Clara', lastName: 'Schumann', sectionId: 3, active: true, counts, lapsingAcceptances: 0, remindable: false, notifiable: false, linkActive: false }
 export const atGathering: GatheringLineUpMember = { invitationId: 40, memberId: 2, firstName: 'Clara', lastName: 'Schumann', sectionId: 3, active: true, status: 'pending', notified: true, takenOut: false }
 
 export function serveRecords(server: SetupServer) {

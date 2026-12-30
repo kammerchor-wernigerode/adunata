@@ -11,11 +11,16 @@ use utoipa_axum::routes;
 use web::{DayOrTime, ErrorCode, Wired, action, field_error, invalid};
 
 use crate::representation::{
-    InvitationRequest, InvitationStatus, Invited, MailState, ReminderRequest, ResponseCounts, edges,
+    InvitationRequest, InvitationStatus, Invited, LineUpMailRequest, MailState, ResponseCounts,
+    edges,
 };
 use crate::wiring::{answered, found};
 use crate::{Organizer, Tables, Wiring};
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate field of the API contract"
+)]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LineUpMember {
@@ -28,7 +33,9 @@ pub struct LineUpMember {
     pub counts: ResponseCounts,
     /// The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.
     pub lapsing_acceptances: i64,
-    /// Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there.
+    /// Whether the member receives the notification of the project: the member is active, was notified at no gathering of the project and stands at one or more that are neither cancelled nor ended.
+    pub notifiable: bool,
+    /// Whether the member receives the reminder of the project: the member is active, was notified at a gathering of the project and has no response at one or more gatherings of the project that take responses, without being taken out there.
     pub remindable: bool,
     /// Whether the link of the member to the project works now.
     pub link_active: bool,
@@ -44,6 +51,7 @@ impl From<application::LineUpMember> for LineUpMember {
             active: listed.member.active,
             counts: listed.counts.into(),
             lapsing_acceptances: listed.lapsing_acceptances,
+            notifiable: listed.notifiable,
             remindable: listed.remindable,
             link_active: listed.link_active,
         }
@@ -181,6 +189,10 @@ impl From<application::AskedDecline> for AskedDecline {
 }
 
 /// One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines at gatherings that still lie in the project.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate field of the API contract"
+)]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LineUpEntry {
@@ -192,6 +204,8 @@ pub struct LineUpEntry {
     pub link: Option<ProjectLinkState>,
     pub gatherings: Vec<MemberGathering>,
     pub declines: Vec<AskedDecline>,
+    /// Whether the member receives the notification of the project, as in the line-up.
+    pub notifiable: bool,
     /// Whether the member receives the reminder of the project, as in the line-up.
     pub remindable: bool,
 }
@@ -214,6 +228,7 @@ impl From<application::LineUpEntry> for LineUpEntry {
                 .map(MemberGathering::from)
                 .collect(),
             declines: entry.declines.into_iter().map(AskedDecline::from).collect(),
+            notifiable: entry.notifiable,
             remindable: entry.remindable,
         }
     }
@@ -253,6 +268,7 @@ pub fn router<S: Wiring>() -> OpenApiRouter<S> {
         .routes(routes!(invite_to_project))
         .routes(routes!(revoke_link))
         .routes(routes!(stop_asking))
+        .routes(routes!(notify_line_up))
         .routes(routes!(remind_line_up))
 }
 
@@ -506,11 +522,44 @@ async fn invite_to_project<S: Wiring>(
 
 #[utoipa::path(
     post,
+    path = "/api/projects/{id}/notifications",
+    params(("id" = i64, Path, description = "Id of the project")),
+    request_body = LineUpMailRequest,
+    responses(
+        (status = 201, description = "The notification of the project queued for each active member of the line-up who was notified at no gathering of the project and stands at one or more that are neither cancelled nor ended, with a new link to the project in place of an old one. It names those gatherings and notifies the member at each of them. With `memberIds` only those members among them. The answer counts the queued mails and is 0 with nobody to notify", body = Invited),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such project"),
+    )
+)]
+async fn notify_line_up<S: Wiring>(
+    Organizer(organizer): Organizer,
+    Wired(state): Wired<S>,
+    Path(id): Path<i64>,
+    Json(request): Json<LineUpMailRequest>,
+) -> Response {
+    let notified = application::notify_line_up(
+        &state.transactions(),
+        &Tables,
+        &state.suppliers(),
+        &state.instance(),
+        &organizer,
+        ProjectId(id),
+        request.chosen().as_deref(),
+    )
+    .await;
+    action(
+        "notify the line-up of a project",
+        answered(notified, refused, invited),
+    )
+}
+
+#[utoipa::path(
+    post,
     path = "/api/projects/{id}/reminders",
     params(("id" = i64, Path, description = "Id of the project")),
-    request_body = ReminderRequest,
+    request_body = LineUpMailRequest,
     responses(
-        (status = 201, description = "The reminder of the project queued for each active member of the line-up who has no response at one or more gatherings of the project that take responses, with a new link to the project in place of an old one. With `memberIds` only those members among them. The answer counts the queued reminders and is 0 with nobody to remind", body = Invited),
+        (status = 201, description = "The reminder of the project queued for each active member of the line-up who was notified at a gathering of the project and has no response at one or more gatherings of the project that take responses, with a new link to the project in place of an old one. With `memberIds` only those members among them. The answer counts the queued reminders and is 0 with nobody to remind", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )
@@ -519,7 +568,7 @@ async fn remind_line_up<S: Wiring>(
     Organizer(organizer): Organizer,
     Wired(state): Wired<S>,
     Path(id): Path<i64>,
-    Json(request): Json<ReminderRequest>,
+    Json(request): Json<LineUpMailRequest>,
 ) -> Response {
     let reminded = application::remind_line_up(
         &state.transactions(),

@@ -57,6 +57,7 @@ const clara: LineUpEntry = {
   asked: false,
   link: null,
   declines: [],
+  notifiable: false,
   remindable: false,
   gatherings: [
     gathering(5, 'Stimmprobe', { takenOut: true }),
@@ -307,6 +308,7 @@ const mia: LineUpEntry = {
   active: true,
   asked: true,
   link: { state: 'active', mail: 'sent' },
+  notifiable: false,
   remindable: false,
   declines: [
     { gatheringId: 6, title: 'Probe', start: { date: '2027-03-12' }, end: { date: '2027-03-14' }, comment: 'Bin im Urlaub' },
@@ -819,6 +821,8 @@ function serveRemindable(initial: LineUpEntry, count = 1) {
 
 const remindable: LineUpEntry = { ...clara, link: { state: 'active', mail: 'sent' }, remindable: true }
 
+const notNotified: LineUpEntry = { ...clara, link: null, notifiable: true }
+
 describe('action "Resend" of a member of the line-up', () => {
   it('offers "Resend" before "Revoke link" with its sentence before the buttons', async () => {
     serveRemindable(remindable)
@@ -874,6 +878,73 @@ describe('action "Resend" of a member of the line-up', () => {
     await pressWithFocusOnBody(resend)
     expect(await within(linkSection()).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(within(linkSection()).getByRole('button', { name: 'Resend' })))
+  })
+
+  it('sends the invitation to a member who is not notified and offers the reminder afterwards', async () => {
+    let entry = notNotified
+    const requests: unknown[] = []
+    serve(entry)
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+      http.post('*/api/projects/7/notifications', async ({ request }) => {
+        requests.push(await request.json())
+        entry = remindable
+        return HttpResponse.json({ count: 1 }, { status: 201 })
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('not notified yet')
+    expect(linkSection().textContent).toContain('Resend sends the invitation to the project.')
+    expect(linkSection().textContent).not.toContain('Resend sends the reminder of the project.')
+    await userEvent.click(within(linkSection()).getByRole('button', { name: 'Resend' }))
+    const notice = (await screen.findByText('Invitation sent to Clara Grün.')).closest('[data-slot="alert"]')!
+    await waitFor(() => expect(document.activeElement).toBe(notice))
+    expect(notice.getAttribute('data-variant')).toBe('success')
+    expect(requests).toEqual([{ memberIds: [2] }])
+    expect(linkSection().textContent).toContain('link works, mail sent')
+    expect(linkSection().textContent).toContain('Resend sends the reminder of the project.')
+    expect(deutsch('project-link-notify-hint')).toBe('Neu senden schickt die Einladung zum Projekt.')
+    expect(deutsch('project-link-notified', { name: 'Clara Grün' })).toBe('Einladung an Clara Grün gesendet.')
+  })
+
+  it('says that no invitation went out to a member notified meanwhile and reads the member again', async () => {
+    let entry = notNotified
+    serve(entry)
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+      http.post('*/api/projects/7/notifications', () => {
+        entry = remindable
+        return HttpResponse.json({ count: 0 }, { status: 201 })
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Resend' }))
+    const error = await screen.findByText('No invitation went out, because Clara Grün is inactive, no longer in the line-up, notified already or has no gathering left.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    await waitFor(() => expect(linkSection().textContent).toContain('Resend sends the reminder of the project.'))
+    expect(screen.queryByText('Invitation sent to Clara Grün.')).toBeNull()
+    expect(deutsch('project-link-notified-nobody', { name: 'Clara Grün' })).toBe(
+      'Es ging keine Einladung hinaus, weil Clara Grün inaktiv ist, nicht mehr mitwirkt, schon benachrichtigt ist oder kein Treffen mehr hat.',
+    )
+  })
+
+  it('reads the member again and keeps the failure when the answer to a sent invitation is lost', async () => {
+    silenceProvokedErrors('fetch failed')
+    let entry = notNotified
+    serve(entry)
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+      http.post('*/api/projects/7/notifications', () => {
+        entry = remindable
+        return HttpResponse.error()
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Resend' }))
+    expect((await within(linkSection()).findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
+    expect(linkSection().textContent).toContain('Resend sends the reminder of the project.')
+    expect(screen.queryByText('Invitation sent to Clara Grün.')).toBeNull()
   })
 
   it('offers "Resend" and no "Revoke link" to a member added by hand with an open gathering', async () => {

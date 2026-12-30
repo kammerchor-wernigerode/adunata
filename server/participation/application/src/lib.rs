@@ -52,7 +52,8 @@ pub use participation_domain::{
 pub use projects::{
     AskedDecline, AskedMember, LineUpChange, LineUpEntry, LineUpMember, LineUpRefusal, LineUpSaved,
     MemberGathering, ProjectLinkState, ask_members, asked_members, change_line_up,
-    line_up_of_project, member_of_project, remind_line_up, revoke_project_link, stop_asking,
+    line_up_of_project, member_of_project, notify_line_up, remind_line_up, revoke_project_link,
+    stop_asking,
 };
 pub use record::{
     InvitationRecord, ParticipationRecord, ProjectLinkRecord, ProjectRecord, StoredChange,

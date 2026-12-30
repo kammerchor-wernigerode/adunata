@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
+import { getListLineUpQueryKey, useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
@@ -46,12 +46,12 @@ function ProjectPage() {
   const sections = useListSections()
   const asked = useListAsked(Number(projectId))
   const queryClient = useQueryClient()
-  const [reminded, setReminded] = useState<Message>()
+  const [sent, setSent] = useState<Message>()
   const noticeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (reminded || invited !== undefined) noticeRef.current?.focus()
-  }, [reminded, invited])
+    if (sent || invited !== undefined) noticeRef.current?.focus()
+  }, [sent, invited])
 
   if ([query, gatherings, lineUp, asked].some(isGone)) return <NotFound data="project" />
   const project = loadedData(query)
@@ -70,10 +70,11 @@ function ProjectPage() {
     return invitationCount ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
-  async function remind(message: Message) {
-    setReminded(undefined)
-    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-    setReminded(message)
+  async function showSent(message: Message) {
+    setSent(undefined)
+    void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
+    await queryClient.refetchQueries({ queryKey: getListLineUpQueryKey(Number(projectId)) }, { cancelRefetch: false })
+    setSent(message)
   }
 
   const notice = saved
@@ -87,7 +88,7 @@ function ProjectPage() {
           : askedStopped
             ? translate('asked-stopped', { name: askedStopped })
             : invited !== undefined && translate('invitations-sent', { count: invited })
-  const shown = reminded ? translate(reminded.id, reminded.args) : notice
+  const shown = sent ? translate(sent.id, sent.args) : notice
 
   return (
     <>
@@ -114,7 +115,7 @@ function ProjectPage() {
         left={<ProjectGatherings projectId={project.id} warnedAbove={warnedAbove} />}
         right={
           <>
-            <ProjectLineUp projectId={project.id} warnedAbove={warnedAbove} onReminded={remind} />
+            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={showSent} />
             <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
           </>
         }

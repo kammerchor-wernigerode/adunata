@@ -42,7 +42,7 @@ const erik: Member = { ...ada, id: 5, firstName: 'Erik', lastName: 'Berg', activ
 const hannah: Member = { ...ada, id: 6, firstName: 'Hannah', lastName: 'Grünewald', sectionId: 1 }
 
 function inLineUp(member: Member): LineUpMember {
-  return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false, linkActive: false }
+  return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, notifiable: false, remindable: false, linkActive: false }
 }
 
 const oratorio: ListedProject = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2027-03-12', lastDay: '2027-04-02', gatheringCount: 4, past: false, activeLineUpCount: 0 }

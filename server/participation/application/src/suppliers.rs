@@ -346,6 +346,7 @@ pub enum InvitationMailKind {
 pub enum ProjectMailKind {
     First,
     Again,
+    Notification,
     Reminder,
 }
 

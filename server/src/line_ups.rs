@@ -402,7 +402,7 @@ mod integration {
             .await;
         assert_eq!(
             members[0],
-            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 }, "lapsingAcceptances": 0, "remindable": false, "linkActive": false })
+            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 }, "lapsingAcceptances": 0, "notifiable": false, "remindable": false, "linkActive": false })
         );
         assert_eq!(instance.mails().await, 0);
     }

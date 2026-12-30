@@ -25,7 +25,7 @@ export const project = { id: 7, name: 'Weihnachtsoratorium', description: null, 
 const keys = ['ensemble.name', 'contact.mail', 'legal.imprint-url', 'legal.privacy-url', 'localization.default-language', 'localization.time-zone', 'retention.comment-days', 'retention.response-days', 'http.public-url']
 const values: Record<string, string> = { 'localization.default-language': 'en', 'localization.time-zone': 'Europe/Berlin' }
 const settings = keys.map((key) => ({ key, value: values[key], source: 'default' }))
-const lineUp = members.map(({ id, firstName, lastName }) => ({
+export const lineUp = members.map(({ id, firstName, lastName }) => ({
   memberId: id,
   firstName,
   lastName,
@@ -33,6 +33,7 @@ const lineUp = members.map(({ id, firstName, lastName }) => ({
   active: true,
   counts: { accepted: 0, tentative: 0, declined: 0, pending: 1, notified: 1 },
   lapsingAcceptances: 0,
+  notifiable: false,
   remindable: true,
   linkActive: true,
 }))
