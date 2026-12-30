@@ -29,7 +29,7 @@ import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { loadAgain, loadedData } from '@/lib/source'
+import { loadAgain, loadedData, outOfDate } from '@/lib/source'
 import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
 import { noMemberMatches } from '@/roster/noMemberMatches'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
@@ -112,6 +112,7 @@ function MemberListPage() {
   const address = useMemberListAddress()
   const deleted = address.state.deleted
   const router = useRouter()
+  const routerIdle = useRouterState({ select: (state) => state.status === 'idle' })
   const navigate = Route.useNavigate()
   const sectionsInAddress = sectionsInSearch(address.search).sections
   const members = useListMembers()
@@ -136,6 +137,7 @@ function MemberListPage() {
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
   const loaded = list !== undefined && loadedData(sections) !== undefined
+  const resting = routerIdle && !members.isFetching && !sections.isFetching && outOfDate([members, sections]).length === 0
   const sectionsToKeep = loaded ? chosen.join(',') : sectionsInAddress
   const chosenForPage = chosenSections(sectionsOfPage, sectionList, list ?? [])
   const chipsChanged = loaded && chosen.toSorted().join(',') !== chosenForPage.toSorted().join(',')
@@ -169,9 +171,19 @@ function MemberListPage() {
     if (loaded && (sectionsOfPage !== sectionsToKeep || keptPage !== page)) changeMemberList({ sectionsOfPage: sectionsToKeep, page })
   })
 
-  function changeSections(next: SectionFilter[]) {
+  useEffect(() => {
+    const values = sectionsInAddress?.split(',') ?? []
+    if (!loaded || !resting || !values.includes('none') || chosen.includes('none')) return
+    void replaceSections(values.filter((value) => value !== 'none').join(','))
+  })
+
+  function replaceSections(next: string) {
     chipNavigation.chosen = true
-    const navigated = navigate({ search: sectionsSearch(next.join(',')), replace: true, state: true, resetScroll: false })
+    return navigate({ search: sectionsSearch(next), replace: true, state: true, resetScroll: false })
+  }
+
+  function changeSections(next: SectionFilter[]) {
+    const navigated = replaceSections(next.join(','))
     changeMemberList({ page: 1 })
     return navigated
   }
