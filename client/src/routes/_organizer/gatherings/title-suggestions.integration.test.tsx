@@ -19,6 +19,7 @@ import { chooseToday } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
+import { stopClock } from '@/testing/stoppedClock'
 import { TitleInput } from './-components/TitleInput'
 import type { UsedValue } from './-components/suggestions'
 
@@ -224,6 +225,21 @@ describe('suggestions for the title', () => {
 })
 
 describe('list of gatherings behind the suggestions', () => {
+  it('leaves the form without a skeleton and ready to fill while its first answer is missing', async () => {
+    const list = heldRequest('*/api/gatherings')
+    server.use(list.handler)
+    const clock = stopClock()
+    renderApp('/gatherings/new')
+    await list.asked()
+    await clock.pass(1030)
+    expect(document.querySelector('[data-slot="skeleton-frame"]')).toBeNull()
+    await userEvent.type(title(), 'reh')
+    const places = screen.getByRole<HTMLInputElement>('combobox', { name: 'Places (optional)' })
+    await userEvent.type(places, 'Halle')
+    expect([title().value, places.value]).toEqual(['reh', 'Halle'])
+    list.answer(HttpResponse.json(listOf()))
+  })
+
   it('does not hold a save while it loads again and keeps its suggestions', async () => {
     storing()
     await openNew()
