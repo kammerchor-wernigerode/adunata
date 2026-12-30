@@ -31,6 +31,7 @@ export function MailQuestion({ mail, onClose }: { mail: MailToAsk | undefined; o
     event.preventDefault()
     const notice = sent.current && noticeId ? document.getElementById(noticeId) : null
     sent.current = false
+    if (document.activeElement !== document.body) return
     ;(notice ?? document.getElementById(openerId) ?? document.querySelector<HTMLElement>('main h1'))?.focus()
   }
 

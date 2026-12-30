@@ -666,6 +666,20 @@ describe('ended session on the page of an invitation', () => {
     expect(router.state.location.pathname).toBe('/sign-in')
     expect([...alerts]).toEqual([])
   })
+
+  it('leaves the focus on the mail address of the sign-in page after a refused "Send invitation"', async () => {
+    invitationPage()
+    await screen.findByRole('button', { name: 'Send invitation' })
+    server.use(
+      http.post('*/api/invitations/40/resend', () => new HttpResponse(null, { status: 401 })),
+      http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
+    )
+    await confirmQuestion('Send invitation')
+    const mail = await screen.findByRole('textbox', { name: 'Mail address' })
+    await waitFor(() => expect(document.activeElement).toBe(mail))
+    await resultRendered()
+    expect(document.activeElement).toBe(mail)
+  })
 })
 
 describe('sign of a running request', () => {
