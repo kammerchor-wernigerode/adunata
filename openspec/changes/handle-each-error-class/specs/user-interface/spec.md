@@ -192,6 +192,17 @@ The page about a fault in the client SHALL offer the button "Reload page", in Ge
 - **WHEN** someone presses "Reload page"
 - **THEN** the browser loads the document again and the address stays
 
+### Requirement: Alert in place of old data
+When the settings fail to load as the form of a table opens, the page SHALL show the alert with "Try again" in place of the form, also when older settings are known. When the gatherings of a project fail to load as the page for its invitations opens and the older list has none that takes responses, the page SHALL show the alert in place of the choice and SHALL NOT lead to the page of the project. The warning about the last state SHALL NOT stand for these data at the same time.
+
+#### Scenario: Form of a table opens without an answer
+- **WHEN** the page "Settings" shows an old name of the ensemble, an organizer presses "Edit" in the panel "Ensemble" and the server answers with status 500
+- **THEN** the page shows its heading and the alert without a field, and after "Try again" the field holds the name that the server then sends
+
+#### Scenario: Old list of a project without an open gathering
+- **WHEN** the known list of a project holds no gathering that takes responses, another organizer has added one, and the list fails to load as an organizer opens `/projects/<id>/invite`
+- **THEN** the alert stands in place of the choice, and after "Try again" the choice shows
+
 ## MODIFIED Requirements
 
 ### Requirement: Something that no longer exists
@@ -245,7 +256,7 @@ A list or a page that fails to load SHALL show the text of "Request without a us
 - **THEN** the page shows "Adunata did not answer. Try again in a moment."
 
 ### Requirement: Content stays after a failed reload
-When data that already show load again and that load ends without an answer or with a status other than 200, 401 and 404, a page or an area that uses them SHALL keep its content and show the warning of "Warning about the last state". An alert in place of a list SHALL show only while the list has never loaded, and SHALL stay while "Try again" runs.
+When data that already show load again and that load ends without an answer or with a status other than 200, 401 and 404, a page or an area that uses them SHALL keep its content and show the warning of "Warning about the last state". An alert in place of a list SHALL show only while the list has never loaded or while "Alert in place of old data" asks for it, and SHALL stay while "Try again" runs.
 
 #### Scenario: Responses fail to load again
 - **WHEN** the page of a gathering shows its responses, they load again and the server answers with status 500
