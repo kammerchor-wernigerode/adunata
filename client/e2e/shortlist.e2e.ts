@@ -82,7 +82,11 @@ test('organizer shortlists members, takes one out again and sends no mail', asyn
   await expectAccessible(page, 'page of the project')
 
   await section.getByRole('link', { name: 'Shortlist members' }).click()
+  const note = page.getByRole('listitem').filter({ has: rowOf(page, leaves) }).getByText('shortlisted', { exact: true }).locator('..')
+  const widthOfNote = await note.evaluate((element) => element.getBoundingClientRect().width)
   await rowOf(page, leaves).click()
+  const removedNote = page.getByRole('listitem').filter({ has: rowOf(page, leaves) }).getByText('is removed', { exact: true }).locator('..')
+  expect(await removedNote.evaluate((element) => element.getBoundingClientRect().width), 'room of the note after a cleared tick').toBe(widthOfNote)
   await page.getByRole('button', { name: 'Save' }).click()
   const left = page.getByRole('region', { name: 'Shortlisted (1)' })
   await expect(left.getByRole('listitem')).toHaveText([`${stays.firstName} ${longName}`])

@@ -53,7 +53,6 @@ import { usePreselection } from '@/participation/invite/usePreselection'
 import { matchesName } from '@/roster/matchesName'
 import { noMemberMatches } from '@/roster/noMemberMatches'
 import { loadProject } from '../../-components/loadProject'
-import { longest } from './-components/longest'
 import { ShortlistRow } from './-components/ShortlistRow'
 
 type View = 'all' | 'shortlisted'
@@ -135,9 +134,11 @@ function ShortlistPage() {
     ...(added.length > 0 ? [translate('shortlist-status-added', { count: added.length })] : []),
     ...(removed.length > 0 ? [translate('shortlist-status-removed', { count: removed.length })] : []),
   ])
-  const statusRoom = statusOf(
-    preselection.appliedRoom,
-    ['shortlist-status-added', 'shortlist-status-removed'].map((text) => longest([1, listed.length].map((count) => translate(text, { count })))),
+  const outermostCounts = [...new Set([1, listed.length])]
+  const statusRooms = outermostCounts.flatMap((addedCount) =>
+    outermostCounts.map((removedCount) =>
+      statusOf(preselection.appliedRoom, [translate('shortlist-status-added', { count: addedCount }), translate('shortlist-status-removed', { count: removedCount })]),
+    ),
   )
   const announced = usePausedValue(statusLine, announcePause)
   if (gone && !(project && shortlist && lineUp && asked)) return <NotFound data="project" />
@@ -237,7 +238,7 @@ function ShortlistPage() {
               </RadioGroup>
             </div>
             <p className="text-sm text-muted-foreground wrap-anywhere">
-              <TextWithRoom room={statusRoom}>{statusLine}</TextWithRoom>
+              <TextWithRoom rooms={statusRooms}>{statusLine}</TextWithRoom>
             </p>
             <p role="status" className="sr-only">
               {announced}

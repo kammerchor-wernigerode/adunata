@@ -166,7 +166,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
           </RadioGroup>
         </div>
         <p className="text-sm text-muted-foreground wrap-anywhere">
-          <TextWithRoom room={statusLine(preselection.appliedRoom, active.length)}>{line}</TextWithRoom>
+          <TextWithRoom rooms={[statusLine(preselection.appliedRoom, active.length)]}>{line}</TextWithRoom>
         </p>
         <p role="status" className="sr-only">
           {announced}
@@ -186,7 +186,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
               label={labels.get(String(member.id))}
               note={
                 reinvitable.has(String(member.id)) && (
-                  <TextWithRoom className="items-center" room={translate('invite-invited-again')}>
+                  <TextWithRoom className="items-center" rooms={[translate('invite-invited-again')]}>
                     {translate(ticked.includes(String(member.id)) ? 'invite-invited-again' : 'invite-asked')}
                   </TextWithRoom>
                 )

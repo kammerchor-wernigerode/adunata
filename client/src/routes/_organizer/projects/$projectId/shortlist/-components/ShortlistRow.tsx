@@ -2,7 +2,6 @@ import type { Member } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
 import { MemberRow } from '@/participation/invite/MemberRow'
 import { TextWithRoom } from '@/participation/invite/TextWithRoom'
-import { longest } from './longest'
 
 type ShortlistRowProps = { member: Member; section?: string; label?: string; shortlisted: boolean; ticked: boolean; disabled: boolean; onTick: (ticked: boolean) => void }
 
@@ -17,7 +16,7 @@ export function ShortlistRow({ member, section, label, shortlisted, ticked, disa
       section={section}
       label={label}
       note={
-        <TextWithRoom className="items-center" room={longest([tickedText, clearedText])}>
+        <TextWithRoom className="items-center" rooms={[tickedText, clearedText]}>
           {ticked ? tickedText : clearedText}
         </TextWithRoom>
       }
