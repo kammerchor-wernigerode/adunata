@@ -17,7 +17,7 @@
 
 ## 3. Page of a project
 
-- [ ] 3.1 Move the grouping, the measured width and the folding out of `ProjectLineUp.tsx` into a component that both sections use, without a change of behavior.
+- [x] 3.1 Move the grouping, the measured width and the folding out of `ProjectLineUp.tsx` into a component that both sections use, without a change of behavior.
 - [ ] 3.2 Add the section "Shortlisted" with its box, its empty state, its folds and its failures, place it before "Line-up" and include its query in the warning about the last state and in the check for a missing project.
 - [ ] 3.3 Turn "Create gathering" and "Invite members" into outline buttons, also in the disabled state.
 - [ ] 3.4 Name the shortlist in the sentence before the deletion of a project.
