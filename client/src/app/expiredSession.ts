@@ -1,6 +1,6 @@
 import { hashKey, type QueryClient } from '@tanstack/react-query'
 import type { AnyRouter } from '@tanstack/react-router'
-import { forgetPage, rememberPage } from '@/access/pageAfterSignIn'
+import { forgetPage, isOrganizerPage, rememberPage } from '@/access/pageAfterSignIn'
 import { noteLostChange, noteSessionEnd, useSessionEnd } from '@/access/sessionEnd'
 import { getCurrentSessionQueryKey } from '@/api/generated/api'
 import { onSignedOutAnswer } from '@/api/organizerRequest'
@@ -9,17 +9,18 @@ import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { resetOverviewView } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
 
-/** Opens the sign-in page once when the session ends while the client is open. An answer 401 to a query other than the session, to a write or to a direct read shows it, and so does the session itself once it turns from 200 to 401. */
+/** Opens the sign-in page once when the session ends while the client is open, and again when another navigation took its place and an answer 401 follows on a page of the organizer area. An answer 401 to a query other than the session, to a write or to a direct read shows it, and so does the session itself once it turns from 200 to 401. */
 export function onExpiredSession(queryClient: QueryClient, router: AnyRouter) {
   const sessionHash = hashKey(getCurrentSessionQueryKey())
   let signedIn = false
 
   function end({ write }: { write: boolean }) {
-    if (useSessionEnd.getState().cause === undefined) {
+    const isFirstReport = useSessionEnd.getState().cause === undefined
+    if (isFirstReport) {
       noteSessionEnd('expired')
       rememberPage(router, router.latestLocation)
-      void openSignIn(queryClient, router)
     }
+    if (isFirstReport || isOrganizerPage(router, router.latestLocation.pathname)) void openSignIn(queryClient, router)
     if (write && useSessionEnd.getState().cause === 'expired') noteLostChange()
   }
 

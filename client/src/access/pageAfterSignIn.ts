@@ -17,8 +17,12 @@ followOtherTabs(usePageAfterSignIn)
 function organizerAddress(router: Matching, address: string): string | undefined {
   const url = parsedUrl(address, window.location.origin)
   if (url?.origin !== window.location.origin) return undefined
-  const [routes, , found] = router.getMatchedRoutes(url.pathname)
-  return found && routes.some(({ id }) => id === '/_organizer') ? url.pathname + url.search : undefined
+  return isOrganizerPage(router, url.pathname) ? url.pathname + url.search : undefined
+}
+
+export function isOrganizerPage(router: Matching, pathname: string): boolean {
+  const [routes, , found] = router.getMatchedRoutes(pathname)
+  return Boolean(found) && routes.some(({ id }) => id === '/_organizer')
 }
 
 export function rememberPage(router: Matching, { pathname, searchStr }: { pathname: string; searchStr: string }) {

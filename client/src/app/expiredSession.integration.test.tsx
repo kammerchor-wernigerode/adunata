@@ -71,6 +71,14 @@ async function signOut() {
   await heading('Sign in')
 }
 
+function openGatheringsBeforeSignInPageShows({ history, navigate }: ReturnType<typeof renderApp>['router']) {
+  const unsubscribe = history.subscribe(({ location }) => {
+    if (location.pathname !== '/sign-in') return
+    unsubscribe()
+    void navigate({ to: '/gatherings' })
+  })
+}
+
 function descriptionOf(element: HTMLElement) {
   return element.getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)?.textContent).join(' ')
 }
@@ -187,6 +195,33 @@ describe('several requests after the session ended', () => {
     await saveRefused()
     await mailField()
     expect(router.history.length).toBe(entries + 1)
+  })
+})
+
+describe('navigation that takes the place of the one to the sign-in page', () => {
+  it.each([
+    ['whose load is refused', expired],
+    ['whose load still answers', () => HttpResponse.json({ upcoming: [], past: [], projects: [] })],
+  ])('ends on the sign-in page after a page %s', async (_case, answer) => {
+    const { router } = renderApp('/members')
+    await heading('Members')
+    endSession(http.post('*/api/projects', expired), http.get('*/api/gatherings', answer))
+    openGatheringsBeforeSignInPageShows(router)
+    await saveRefused()
+    await mailField()
+    expect(router.history.location.pathname).toBe('/sign-in')
+    expect(warning()).toBe(signedOutText + changeLostText)
+  })
+
+  it('ends on the sign-in page without a warning after a sign-out', async () => {
+    wideContainers()
+    const { router } = renderApp('/members')
+    await heading('Members')
+    server.use(http.get('*/api/gatherings', expired))
+    openGatheringsBeforeSignInPageShows(router)
+    await signOut()
+    expect(router.history.location.pathname).toBe('/sign-in')
+    expect(warning()).toBeUndefined()
   })
 })
 
