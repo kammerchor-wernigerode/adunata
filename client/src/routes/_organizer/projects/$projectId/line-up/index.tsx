@@ -19,6 +19,7 @@ import { ActionBar } from '@/components/ActionBar'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
 import { LastState } from '@/components/LastState'
+import { NoMatch } from '@/components/NoMatch'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
 import { SearchField } from '@/components/SearchField'
@@ -35,6 +36,7 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
 import { matchesName } from '@/roster/matchesName'
+import { noMemberMatches } from '@/roster/noMemberMatches'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { loadProject } from '../../-components/loadProject'
 import { LineUpRow } from './-components/LineUpRow'
@@ -66,7 +68,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')
   component: LineUpPage,
 })
 
-/** The page "Edit line-up", which adds active members to the line-up of a project, takes members out of it and returns to the page it was opened from. */
+/** The page "Set line-up", which adds active members to the line-up of a project, takes members out of it and returns to the page it was opened from. */
 function LineUpPage() {
   const translate = useTranslate()
   const queryClient = useQueryClient()
@@ -131,8 +133,9 @@ function LineUpPage() {
     setView(next)
   }
 
-  function resetSearch() {
+  function resetSearchAndView() {
     setSearch('')
+    setView('all')
     fields.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
   }
 
@@ -174,14 +177,7 @@ function LineUpPage() {
             {announced}
           </p>
         </FieldSet>
-        {rows.length === 0 && search.trim() && (
-          <div className="flex flex-col items-start gap-3">
-            <p>{translate('line-up-empty-search')}</p>
-            <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={resetSearch}>
-              {translate('invite-reset-search')}
-            </Button>
-          </div>
-        )}
+        {rows.length === 0 && <NoMatch message={noMemberMatches(translate, search, view !== 'all')} onReset={resetSearchAndView} />}
         {rows.length > 0 && (
           <ul className="-mt-2 divide-y divide-border border-t border-border">
             {rows.map((member) => (

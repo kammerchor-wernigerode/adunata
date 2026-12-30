@@ -4,8 +4,10 @@ import { getListGatheringsQueryOptions, useListGatherings } from '@/api/generate
 import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
+import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
@@ -29,7 +31,14 @@ function GatheringListPage() {
   const failed = failedToLoad(gatherings)
   const list = failed ? undefined : loadedData(gatherings)
   const order = useOrder((state) => state.order)
+  const empty = list !== undefined && list.projects.length + list.upcoming.length + list.past.length === 0
   const ordered = list !== undefined && list.projects.length > 0
+
+  const create = (
+    <Button asChild>
+      <Link to="/gatherings/new">{translate('gatherings-create')}</Link>
+    </Button>
+  )
 
   return (
     <>
@@ -42,9 +51,7 @@ function GatheringListPage() {
             <Button asChild variant="outline">
               <Link to="/projects/new">{translate('projects-create')}</Link>
             </Button>
-            <Button asChild>
-              <Link to="/gatherings/new">{translate('gatherings-create')}</Link>
-            </Button>
+            {!empty && create}
           </div>
         }
       />
@@ -55,7 +62,16 @@ function GatheringListPage() {
       )}
       {failed && <LoadFailed retry={gatherings.refetch} focusAfterwards={titleId} />}
       {ordered && <GatheringOrder order={order} onChange={chooseOrder} />}
-      {list && (ordered && order === 'project' ? <ByProject list={list} /> : <ByDate list={list} />)}
+      {empty && (
+        <Section aria-labelledby={`${titleId}-empty`}>
+          <Empty>
+            <EmptyTitle id={`${titleId}-empty`}>{translate('gatherings-empty-title')}</EmptyTitle>
+            <EmptyDescription>{translate('gatherings-empty-text')}</EmptyDescription>
+            {create}
+          </Empty>
+        </Section>
+      )}
+      {list && !empty && (ordered && order === 'project' ? <ByProject list={list} /> : <ByDate list={list} />)}
     </>
   )
 }

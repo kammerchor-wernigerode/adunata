@@ -60,6 +60,7 @@ function ProjectLinkPage() {
           </p>
         )}
       </Section>
+      {gatherings.length === 0 && <p className="text-muted-foreground">{translate('gatherings-no-upcoming')}</p>}
       {current.map((gathering) => (
         <ProjectCard key={`${secret}:${gathering.id}`} gathering={gathering} inLineUp={inLineUp} instanceTimeZone={instanceTimeZone} secret={secret} outOfDate={page.isError} />
       ))}

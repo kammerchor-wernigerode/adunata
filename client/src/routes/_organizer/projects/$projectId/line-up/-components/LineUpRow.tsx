@@ -4,7 +4,7 @@ import { useTranslate } from '@/l10n/translate'
 
 type LineUpRowProps = { member: Member; section?: string; inLineUp?: LineUpMember; ticked: boolean; disabled: boolean; onTick: (ticked: boolean) => void }
 
-/** A row of the page "Edit line-up" with a check box, name and section. A ticked member of the line-up carries "in the line-up", and "Inactive" when inactive. A member of the line-up without a tick carries "is removed" with the acceptances that lapse. A ticked member outside the line-up carries "joins". */
+/** A row of the page "Set line-up" with a check box, name and section. A ticked member of the line-up carries "in the line-up", and "Inactive" when inactive. A member of the line-up without a tick carries "is removed" with the acceptances that lapse. A ticked member outside the line-up carries "joins". */
 export function LineUpRow({ member, section, inLineUp, ticked, disabled, onTick }: LineUpRowProps) {
   const translate = useTranslate()
   const id = `line-up-member-${member.id}`

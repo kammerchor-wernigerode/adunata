@@ -3,10 +3,10 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import type { Gathering, Overview, Section } from '@/api/generated/model'
+import { NoMatch } from '@/components/NoMatch'
 import { SearchField } from '@/components/SearchField'
 import { SelectField } from '@/components/SelectField'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
@@ -18,7 +18,6 @@ import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
-import { showsResponses } from './showsResponses'
 import { matches, sortRows, withAvailableSections } from './rows'
 
 function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
@@ -61,7 +60,18 @@ export function OverviewContent({ gathering, overview, lastState }: { gathering:
 
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
   const takenOutText = takenOut && <Alert variant="error">{translate('error-invitation-gone')}</Alert>
-  if (!showsResponses(gathering, overview)) return takenOutText && <div role="alert">{takenOutText}</div>
+  if (rows.length === 0) {
+    return (
+      <>
+        {takenOutText && <div role="alert">{takenOutText}</div>}
+        {(gathering.cancelled || gathering.ended) && (
+          <p ref={countLine} tabIndex={-1} className="text-muted-foreground">
+            {translate('gatherings-cancelled-invitees', { count: 0 })}
+          </p>
+        )}
+      </>
+    )
+  }
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
     sort,
@@ -103,9 +113,13 @@ export function OverviewContent({ gathering, overview, lastState }: { gathering:
     needChip.current?.focus()
   }
 
-  function filterFromStaffing(next: Criteria) {
+  function filterAndFocusCount(next: Criteria) {
     flushSync(() => setCriteria(next))
     countLine.current?.focus()
+  }
+
+  function filterFromStaffing(next: Criteria) {
+    filterAndFocusCount(next)
     countLine.current?.scrollIntoView({ block: 'start' })
   }
 
@@ -175,12 +189,7 @@ export function OverviewContent({ gathering, overview, lastState }: { gathering:
       {shown.length > 0 ? (
         <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} onTakenOut={showTakenOut} />
       ) : (
-        <div className="flex flex-col items-start gap-3">
-          <p className="max-w-reading wrap-anywhere">{emptyMessage(translate, sections, criteria)}</p>
-          <Button variant="outline" onClick={() => setCriteria(noFilter)}>
-            {translate('overview-reset')}
-          </Button>
-        </div>
+        <NoMatch message={emptyMessage(translate, sections, criteria)} onReset={() => filterAndFocusCount(noFilter)} />
       )}
       <DownloadOverview key={gathering.id} gatheringId={gathering.id} />
     </div>

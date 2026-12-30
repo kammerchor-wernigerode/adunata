@@ -224,7 +224,7 @@ test('focus passes the left group before the right one', async ({ page }) => {
   const onInvitation = await tabUntil(page, page.getByRole('button', { name: 'Revoke link' }))
   expect(onInvitation.join(' ')).toMatch(/^(left )+(right ?)+$/)
   await show(page, projectPage, 1920)
-  const onProject = await tabUntil(page, page.getByRole('link', { name: 'Edit line-up' }))
+  const onProject = await tabUntil(page, page.getByRole('link', { name: 'Set line-up' }))
   expect(onProject.join(' ')).toMatch(/^above (left )+(right ?)+$/)
 })
 
@@ -468,7 +468,7 @@ test('project without content shows two groups', async ({ page }) => {
   expect(await sideBySide(page)).toBe(true)
   await expect(groupOf(page, 'left').getByRole('heading', { name: 'Gatherings' })).toBeVisible()
   await expect(groupOf(page, 'right').getByRole('heading', { name: 'Line-up (0)' })).toBeVisible()
-  await expect(groupOf(page, 'right').getByRole('link', { name: 'Edit line-up' })).toBeVisible()
+  await expect(groupOf(page, 'right').getByRole('link', { name: 'Set line-up' })).toBeVisible()
 })
 
 test('gatherings of a project stay in view while they fit the window', async ({ page }) => {

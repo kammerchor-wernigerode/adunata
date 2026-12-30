@@ -1,6 +1,7 @@
 import { createFileRoute, Link, type ParsedLocation, type RouterEvents, useRouter, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import {
   getListMembersQueryKey,
   getListMembersQueryOptions,
@@ -15,6 +16,7 @@ import type { Member } from '@/api/generated/model'
 import { ListSection } from '@/components/ListSection'
 import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
+import { NoMatch } from '@/components/NoMatch'
 import { PageTitle } from '@/components/PageTitle'
 import { Paging } from '@/components/Paging'
 import { SearchField } from '@/components/SearchField'
@@ -25,9 +27,11 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
-import { useTranslate, type Translate } from '@/l10n/translate'
+import { useTranslate } from '@/l10n/translate'
+import { resultRendered } from '@/lib/resultRendered'
 import { loadAgain, loadedData } from '@/lib/source'
 import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
+import { noMemberMatches } from '@/roster/noMemberMatches'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
 
@@ -90,14 +94,6 @@ function matches(member: Member, search: string, filter: StatusFilter, sections:
   return status && sectioned && text.includes(needle)
 }
 
-function emptyMessage(translate: Translate, search: string, filtered: boolean): string {
-  const term = search.trim()
-  if (term && filtered) return translate('members-empty-both', { term })
-  if (term) return translate('members-empty-search', { term })
-  if (filtered) return translate('members-empty-filter')
-  return translate('members-empty')
-}
-
 function changeSearch(search: string) {
   changeMemberList({ search, page: 1 })
 }
@@ -143,6 +139,7 @@ function MemberListPage() {
   const chosenForPage = chosenSections(sectionsOfPage, sectionList, list ?? [])
   const chipsChanged = loaded && chosen.toSorted().join(',') !== chosenForPage.toSorted().join(',')
   const filtered = filter !== 'all' || chosen.length > 0
+  const narrowed = search.trim() !== '' || filtered
   const found = list?.filter((member) => matches(member, search, filter, chosen)) ?? []
   const pages = Math.max(1, Math.ceil(found.length / pageSize))
   const page = chipsChanged ? 1 : Math.min(keptPage, pages)
@@ -173,13 +170,16 @@ function MemberListPage() {
 
   function changeSections(next: SectionFilter[]) {
     chipNavigation.chosen = true
-    void navigate({ search: sectionsSearch(next.join(',')), replace: true, state: true, resetScroll: false })
+    const navigated = navigate({ search: sectionsSearch(next.join(',')), replace: true, state: true, resetScroll: false })
     changeMemberList({ page: 1 })
+    return navigated
   }
 
-  function reset() {
-    changeMemberList({ search: '', filter: 'all', page: 1 })
-    if (sectionsInAddress !== undefined) changeSections([])
+  async function reset() {
+    flushSync(() => changeMemberList({ search: '', filter: 'all', page: 1 }))
+    if (sectionsInAddress !== undefined) await changeSections([])
+    await resultRendered()
+    count.current?.focus()
   }
 
   function turn(next: number) {
@@ -214,7 +214,7 @@ function MemberListPage() {
             </RadioGroupChip>
           ))}
         </RadioGroup>
-        {list && sectionList.length > 0 && <SectionFilters members={list} sections={sectionList} chosen={chosen} onChange={changeSections} />}
+        {list && sectionList.length > 0 && <SectionFilters members={list} sections={sectionList} chosen={chosen} onChange={(next) => void changeSections(next)} />}
         {deleted && (
           <Alert variant="success" tabIndex={-1} data-arrival-focus>
             {translate('members-deleted', { name: deleted })}
@@ -233,16 +233,8 @@ function MemberListPage() {
         </div>
       </div>
       {failed && <LoadFailed retry={() => loadAgain([members, organizers, sections])} focusAfterwards={titleId} />}
-      {list && found.length === 0 && (
-        <div className="flex flex-col items-start gap-3">
-          <p className="max-w-reading wrap-anywhere">{emptyMessage(translate, search, filtered)}</p>
-          {(search.trim() || filtered) && (
-            <Button variant="outline" onClick={reset}>
-              {translate('overview-reset')}
-            </Button>
-          )}
-        </div>
-      )}
+      {list && found.length === 0 && narrowed && <NoMatch message={noMemberMatches(translate, search, filtered)} onReset={() => void reset()} />}
+      {list && found.length === 0 && !narrowed && <p className="text-muted-foreground">{translate('members-empty')}</p>}
       {shown.length > 0 && (
         <ListSection className="overflow-hidden">
           <ul className="divide-y divide-border">

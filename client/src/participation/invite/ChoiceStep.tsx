@@ -3,6 +3,7 @@ import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState }
 import { listInvitations, listLineUp } from '@/api/generated/api'
 import type { ListedProject, Member } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
+import { NoMatch } from '@/components/NoMatch'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -15,6 +16,7 @@ import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { matchesName } from '@/roster/matchesName'
+import { noMemberMatches } from '@/roster/noMemberMatches'
 import { applyPreselection, type GatheringOption } from './choice'
 import { MemberRow } from './MemberRow'
 import { Preselection, preselectionId } from './Preselection'
@@ -168,8 +170,8 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     status.current?.focus()
   }
 
-  function resetSearch() {
-    change({ search: '' })
+  function resetSearchAndView() {
+    change({ search: '', view: 'all' })
     members.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
   }
 
@@ -228,14 +230,9 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
           </Button>
         )}
       </FieldSet>
-      {emptyList && <p>{translate(emptyList)}</p>}
+      {emptyList && <p className="text-muted-foreground">{translate(emptyList)}</p>}
       {!emptyList && rows.length === 0 && (
-        <div className="flex flex-col items-start gap-3">
-          <p>{translate('members-empty-search', { term })}</p>
-          <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={resetSearch}>
-            {translate('invite-reset-search')}
-          </Button>
-        </div>
+        <NoMatch message={noMemberMatches(translate, term, choice.view !== 'all')} onReset={resetSearchAndView} />
       )}
       {rows.length > 0 && (
         <ul className="-mt-2 divide-y divide-border border-t border-border">

@@ -631,7 +631,7 @@ describe('area of the page of a gathering that fails', () => {
 
   it('shows no failure of the list of members in a project, which it does not need there', async () => {
     await pressedGathering(getGetGatheringMockHandler(inProject), http.get('*/api/members', failure))
-    expect(await screen.findByRole('link', { name: 'Edit the line-up at this gathering' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Set the line-up at this gathering' })).toBeTruthy()
     expect(alerts()).toEqual([])
   })
 

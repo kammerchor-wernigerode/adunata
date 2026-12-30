@@ -1393,7 +1393,12 @@ describe('rows and pages of the member list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('1 to 25 of 97 members'))
     await waitFor(() => expect(countStatus().textContent).toBe('1 to 25 of 97 members'))
+    await followDestination('Members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     expect(deutsch('members-empty-search', { term: 'xyz' })).toBe('Kein Mitglied passt auf die Suche „xyz“.')
     expect(deutsch('members-empty-filter')).toBe('Kein Mitglied passt auf den Filter.')
   })
@@ -1763,6 +1768,7 @@ describe('section filter of the member list', () => {
     expect(pressed()).toEqual([])
     expect(names()).toHaveLength(6)
     await waitFor(() => expect(router.state.location.href).toBe('/members'))
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('1 to 6 of 6 members'))
   })
 
   it('announces a section chip at once', async () => {

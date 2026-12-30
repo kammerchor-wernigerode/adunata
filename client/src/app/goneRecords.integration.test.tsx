@@ -8,7 +8,7 @@ import { failure, gone, refusal } from '@/testing/answers'
 import { confirmQuestion, openQuestion, renderApp } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { lastStateWarning, retryIn } from '@/testing/lastState'
-import { atGathering, row, serveRecords, totals } from '@/testing/records'
+import { concert, atGathering, row, serveRecords, totals } from '@/testing/records'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -348,6 +348,21 @@ describe('resend to a member who no longer stands at the gathering', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Resend mail to Clara Schumann' }))
     expect(await screen.findByText(ofInvitation.text)).toBeTruthy()
     await waitFor(() => expect(document.activeElement?.id).toBe('invitations-heading'))
+  })
+
+  it('leads to the text about nobody when the gathering is cancelled', async () => {
+    const deleted = serveRecords(server)
+    server.use(
+      http.get('*/api/gatherings/5', () => HttpResponse.json({ ...concert, cancelled: true })),
+      http.post('*/api/invitations/40/cancellation-mail', () => {
+        deleted.add('invitation')
+        return gone()
+      }),
+    )
+    renderApp('/gatherings/5')
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend mail to Clara Schumann' }))
+    expect(await screen.findByText(ofInvitation.text)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Nobody was invited.')))
   })
 
   it('takes the text away once another resend is refused for a reason of its own', async () => {

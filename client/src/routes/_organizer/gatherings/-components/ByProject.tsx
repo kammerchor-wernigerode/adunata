@@ -9,7 +9,7 @@ import { ProjectGroup } from './ProjectGroup'
 import { projectSections } from './projectGroups'
 import { YearBox } from './YearBox'
 
-/** The gathering list by project: current projects, gatherings without a project and past projects in years. */
+/** The gathering list by project: current projects, gatherings without a project and past projects in years if there are any. */
 export function ByProject({ list }: { list: List }) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -18,18 +18,16 @@ export function ByProject({ list }: { list: List }) {
 
   return (
     <>
-      <GatheringSection title={translate('gatherings-current-projects')} empty={current.length === 0}>
+      <GatheringSection title={translate('gatherings-current-projects')} emptyText={current.length === 0 && translate('gatherings-no-current-projects')}>
         {current.map((group) => (
           <ProjectGroup key={group.project.id} group={group} inYear={false} />
         ))}
       </GatheringSection>
-      <GatheringSection title={translate('gatherings-without-project')} empty={upcomingWithoutProject.length === 0 && pastWithoutProject.length === 0}>
-        {upcomingWithoutProject.length > 0 ? (
+      <GatheringSection title={translate('gatherings-without-project')} emptyText={upcomingWithoutProject.length === 0 && translate('gatherings-no-upcoming')}>
+        {upcomingWithoutProject.length > 0 && (
           <Section padded={false} className="overflow-hidden">
             <GatheringList gatherings={upcomingWithoutProject} />
           </Section>
-        ) : (
-          <p className="text-muted-foreground">{translate('gatherings-none')}</p>
         )}
         {pastWithoutProject.length > 0 && (
           <>
@@ -38,26 +36,28 @@ export function ByProject({ list }: { list: List }) {
           </>
         )}
       </GatheringSection>
-      <GatheringSection title={translate('gatherings-past-projects')} empty={pastProjects.length === 0}>
-        <div className="flex flex-col gap-4 edge-to-edge:gap-2">
-          {pastProjects.map(({ year, groups }, index) => (
-            <YearBox
-              key={year}
-              year={year}
-              count={translate('gatherings-projects-count', { count: groups.length })}
-              heading="h3"
-              open={isOpen(year, index)}
-              onOpenChange={(open) => choose(year, open)}
-            >
-              <div className="flex flex-col divide-y divide-border">
-                {groups.map((group) => (
-                  <ProjectGroup key={group.project.id} group={group} inYear />
-                ))}
-              </div>
-            </YearBox>
-          ))}
-        </div>
-      </GatheringSection>
+      {pastProjects.length > 0 && (
+        <GatheringSection title={translate('gatherings-past-projects')}>
+          <div className="flex flex-col gap-4 edge-to-edge:gap-2">
+            {pastProjects.map(({ year, groups }, index) => (
+              <YearBox
+                key={year}
+                year={year}
+                count={translate('gatherings-projects-count', { count: groups.length })}
+                heading="h3"
+                open={isOpen(year, index)}
+                onOpenChange={(open) => choose(year, open)}
+              >
+                <div className="flex flex-col divide-y divide-border">
+                  {groups.map((group) => (
+                    <ProjectGroup key={group.project.id} group={group} inYear />
+                  ))}
+                </div>
+              </YearBox>
+            ))}
+          </div>
+        </GatheringSection>
+      )}
     </>
   )
 }

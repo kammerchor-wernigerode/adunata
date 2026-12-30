@@ -85,6 +85,20 @@ describe('place of the warning about the last state', () => {
     await act(() => queryClient.invalidateQueries())
     await warningAbovePage()
   })
+
+  it('is above the page of a cancelled gathering to which nobody was invited', async () => {
+    serveRecords(server)
+    server.use(
+      http.get('*/api/gatherings/5', () => HttpResponse.json({ ...concert, cancelled: true })),
+      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, totals })),
+    )
+    const { queryClient } = renderApp('/gatherings/5')
+    await screen.findByText('Nobody was invited.')
+    failing('*/api/gatherings/5/overview')
+    await act(() => queryClient.invalidateQueries())
+    await warningAbovePage()
+    expect(screen.getByText('Nobody was invited.')).toBeTruthy()
+  })
 })
 
 describe('retry from the warning about the last state', () => {
@@ -170,7 +184,7 @@ describe('area of a project that fails on the first load', () => {
     const section = (await areaHeading('Line-up')).closest('section')!
     expect(await within(section).findByRole('button', { name: 'Try again' })).toBeTruthy()
     expect(within(section).getByRole('link', { name: 'Invite members' })).toBeTruthy()
-    expect(within(section).getByRole('link', { name: 'Edit line-up' })).toBeTruthy()
+    expect(within(section).getByRole('link', { name: 'Set line-up' })).toBeTruthy()
     await userEvent.click(await screen.findByRole('button', { name: 'Asked (1)' }))
     expect(screen.getByRole('link', { name: 'Ada Lovelace' })).toBeTruthy()
     expect(lastStateWarnings()).toHaveLength(0)

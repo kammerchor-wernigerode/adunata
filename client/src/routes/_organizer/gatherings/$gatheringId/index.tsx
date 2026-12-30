@@ -84,7 +84,7 @@ function GatheringPage() {
   const data = loadedData(gathering)
   if (!data) return null
   const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
-  const responsesShow = showsResponses(data, availableData(overview))
+  const responsesShow = showsResponses(availableData(overview))
   const above = queriesAbovePage(responsesShow ? [gathering] : [gathering, overview], responsesShow ? [[overview], needed] : [needed])
   const warnedAbove = above.length > 0
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]

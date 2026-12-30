@@ -190,6 +190,18 @@ describe('page of a project', () => {
     expect(deutsch('project-link-no-response')).toBe('Keine Antwort')
   })
 
+  it('says that a project without a gathering has none ahead', async () => {
+    openLink(() => HttpResponse.json({ ...asked, gatherings: [] }))
+    expect(await screen.findByText('No upcoming gatherings.')).toBeTruthy()
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('shows only the folded gatherings when all of them have ended', async () => {
+    openLink(() => HttpResponse.json({ ...asked, gatherings: [gathering(1, { state: 'ended' })] }))
+    expect(await screen.findByRole('button', { name: 'Past (1)' })).toBeTruthy()
+    expect(screen.queryByText('No upcoming gatherings.')).toBeNull()
+  })
+
   it('has no past section without a past gathering', async () => {
     openLink(() => HttpResponse.json(asked))
     await card('Probe 1')

@@ -51,6 +51,25 @@ const weekend: Gathering = {
 }
 const adaInvited: Invitation = { id: 40, memberId: 1, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, notified: true, mail: 'failed' }
 
+const claraRow: OverviewRow = {
+  invitationId: 41,
+  firstName: 'Clara',
+  lastName: 'Schumann',
+  status: 'pending',
+  arrival: null,
+  departure: null,
+  beds: null,
+  bedCount: null,
+  comment: null,
+  changedBy: null,
+  changedAt: null,
+  outsideSpan: false,
+  linkActive: false,
+  notified: false,
+  active: true,
+  mail: null,
+}
+
 function organizerPage(invitations: Invitation[] = [adaInvited], history?: RouterHistory, gathering = weekend) {
   server.use(
     getLegalLinksMockHandler({}),
@@ -82,10 +101,35 @@ describe('invitation actions', () => {
   })
 
   it('offers no link on a cancelled gathering', async () => {
+    const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
     organizerPage([adaInvited], undefined, { ...weekend, cancelled: true })
+    server.use(getOverviewMockHandler({ rows: [claraRow], totals, sections: [], cancellationMails: 0 }))
     expect(await screen.findByText('Cancelled')).toBeTruthy()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Invite/ })).toBeNull()
+  })
+
+  it('keeps the message after an action on a gathering that was cancelled without invitations', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
+    history.push('/gatherings/5', { invited: 1 })
+    organizerPage([], history, { ...weekend, cancelled: true })
+    expect(await screen.findByText('Nobody was invited.')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
+    expect(screen.getByText('One member invited.')).toBeTruthy()
+  })
+
+  it('moves the focus to "Cancelled" and leaves the section out after the cancellation of a gathering without invitations', async () => {
+    server.use(http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 204 })))
+    organizerPage([])
+    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    await openQuestion('Cancel gathering')
+    server.use(getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await confirmQuestion('Cancel gathering')
+    const statement = await screen.findByText('Cancelled')
+    await waitFor(() => expect(document.activeElement).toBe(statement))
+    expect(await screen.findByText('Nobody was invited.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2, name: /invited|Invitations/ })).toBeNull()
   })
 
   it('shows the invited members as a success alert that takes the focus on arrival', async () => {
@@ -244,24 +288,6 @@ function withTakenOut(members: GatheringLineUpMember[]) {
 describe('gathering in a project', () => {
   const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
   const inTwo: Partial<Gathering> = { projectIds: [7, 8], projects: [{ id: 8, name: 'Passion' }, { id: 7, name: 'Weihnachtsoratorium' }] }
-  const claraRow: OverviewRow = {
-    invitationId: 41,
-    firstName: 'Clara',
-    lastName: 'Schumann',
-    status: 'pending',
-    arrival: null,
-    departure: null,
-    beds: null,
-    bedCount: null,
-    comment: null,
-    changedBy: null,
-    changedAt: null,
-    outsideSpan: false,
-    linkActive: false,
-    notified: false,
-    active: true,
-    mail: null,
-  }
   const claraInvited: Invitation = { id: 41, memberId: 2, firstName: 'Clara', lastName: 'Schumann', linkActive: false, notified: false, mail: null }
   const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
 
@@ -275,34 +301,34 @@ describe('gathering in a project', () => {
     const { container } = projectPage()
     const heading = await screen.findByRole('heading', { level: 2, name: 'At this gathering' })
     const section = heading.closest('section')!
-    const add = await within(section).findByRole('link', { name: 'Add member' })
+    const add = await within(section).findByRole('link', { name: 'Set line-up' })
     expect(add.getAttribute('data-variant')).toBe('outline')
     expect(add.getAttribute('href')).toBe('/projects/7/line-up?gathering=5')
     expect(add.compareDocumentPosition(within(section).getByRole('button', { name: 'Cancel gathering' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Invite/ })).toBeNull()
     expect(await violations(container)).toEqual([])
     expect(deutsch('line-up-at-gathering')).toBe('An diesem Treffen')
-    expect(deutsch('line-up-add-member')).toBe('Mitglied hinzufügen')
+    expect(deutsch('line-up-set')).toBe('Mitwirkende festlegen')
   })
 
   it.each([
     ['cancelled', { ...inProject, cancelled: true }],
     ['ended', { ...inProject, begun: true, ended: true }],
-  ])('offers no way to add a member to a %s gathering', async (_, gathering) => {
+  ])('offers no way into the line-up of the project for a %s gathering', async (_, gathering) => {
     projectPage(gathering)
     await screen.findByRole('heading', { level: 2, name: 'At this gathering' })
     await screen.findByRole('link', { name: 'Clara Schumann' })
-    expect(screen.queryByRole('link', { name: /Add member/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Set line-up/ })).toBeNull()
   })
 
   it('offers one link per project for a gathering in two projects', async () => {
     projectPage({ ...inProject, ...inTwo })
-    const first = await screen.findByRole('link', { name: 'Add member to Weihnachtsoratorium' })
-    const second = screen.getByRole('link', { name: 'Add member to Passion' })
+    const first = await screen.findByRole('link', { name: 'Set line-up of Weihnachtsoratorium' })
+    const second = screen.getByRole('link', { name: 'Set line-up of Passion' })
     expect(first.getAttribute('href')).toBe('/projects/7/line-up?gathering=5')
     expect(second.getAttribute('href')).toBe('/projects/8/line-up?gathering=5')
     expect(first.className).toContain('whitespace-normal')
-    expect(deutsch('line-up-add-member-to', { name: 'Passion' })).toBe('Mitglied zu Passion hinzufügen')
+    expect(deutsch('line-up-set-of', { name: 'Passion' })).toBe('Mitwirkende im Projekt Passion festlegen')
   })
 
   it('shows a gathering without members with the way to the project', async () => {
@@ -312,7 +338,7 @@ describe('gathering in a project', () => {
     const project = screen.getByRole('link', { name: 'To the project' })
     expect(project.getAttribute('href')).toBe('/projects/7')
     expect(project.getAttribute('data-variant')).toBe('default')
-    expect(screen.getByRole('link', { name: 'Add member' }).getAttribute('data-variant')).toBe('outline')
+    expect(screen.getByRole('link', { name: 'Set line-up' }).getAttribute('data-variant')).toBe('outline')
     expect(screen.queryByRole('region', { name: 'Responses' })).toBeNull()
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(await violations(container)).toEqual([])
@@ -328,8 +354,8 @@ describe('gathering in a project', () => {
     expect(section.getByRole('link', { name: 'Weihnachtsoratorium' }).getAttribute('href')).toBe('/projects/7')
     expect(section.getByRole('link', { name: 'Passion' }).getAttribute('href')).toBe('/projects/8')
     expect(screen.getAllByRole('link').filter((link) => link.getAttribute('data-variant') === 'default')).toEqual([])
-    expect(section.getByRole('link', { name: 'Add member to Weihnachtsoratorium' })).toBeTruthy()
-    expect(section.getByRole('link', { name: 'Add member to Passion' })).toBeTruthy()
+    expect(section.getByRole('link', { name: 'Set line-up of Weihnachtsoratorium' })).toBeTruthy()
+    expect(section.getByRole('link', { name: 'Set line-up of Passion' })).toBeTruthy()
     expect(section.queryByRole('link', { name: 'To the project' })).toBeNull()
   })
 
@@ -355,7 +381,7 @@ describe('gathering in a project', () => {
     expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' })).toBeTruthy()
   })
 
-  it('names the saved line-up on arrival from the page "Edit line-up"', async () => {
+  it('names the saved line-up on arrival from the page "Set line-up"', async () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
     history.push('/gatherings/5', { lineUpSaved: { joined: 2, removed: 0 } })
     projectPage(inProject, [claraRow], history)
@@ -366,13 +392,13 @@ describe('gathering in a project', () => {
     expect(screen.getByRole('button', { name: 'Notify one member' })).toBeTruthy()
   })
 
-  it('offers to edit the line-up at this gathering', async () => {
+  it('offers to set the line-up at this gathering', async () => {
     projectPage()
-    const edit = await screen.findByRole('link', { name: 'Edit the line-up at this gathering' })
+    const edit = await screen.findByRole('link', { name: 'Set the line-up at this gathering' })
     expect(edit.getAttribute('href')).toBe('/gatherings/5/line-up')
     expect(edit.getAttribute('data-variant')).toBe('outline')
-    expect(edit.compareDocumentPosition(screen.getByRole('link', { name: 'Add member' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-    expect(deutsch('taken-out-edit')).toBe('Mitwirkende an diesem Treffen bearbeiten')
+    expect(edit.compareDocumentPosition(screen.getByRole('link', { name: 'Set line-up' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(deutsch('taken-out-set')).toBe('Mitwirkende an diesem Treffen festlegen')
   })
 
   it.each([
@@ -382,7 +408,7 @@ describe('gathering in a project', () => {
     projectPage(gathering)
     withTakenOut([takenOut(42, 'Ben', 'Adler')])
     await screen.findByRole('link', { name: 'Clara Schumann' })
-    expect(screen.queryByRole('link', { name: 'Edit the line-up at this gathering' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Set the line-up at this gathering' })).toBeNull()
     expect(screen.queryByRole('heading', { name: /Taken out/ })).toBeNull()
   })
 
@@ -404,7 +430,7 @@ describe('gathering in a project', () => {
 
   it('shows no list while nobody is taken out', async () => {
     projectPage()
-    await screen.findByRole('link', { name: 'Edit the line-up at this gathering' })
+    await screen.findByRole('link', { name: 'Set the line-up at this gathering' })
     expect(screen.queryByRole('heading', { name: /Taken out/ })).toBeNull()
   })
 
@@ -511,7 +537,7 @@ describe('gathering in a project', () => {
     projectPage(inProject, [])
     withTakenOut([takenOut(42, 'Ben', 'Adler')])
     expect(await screen.findByRole('heading', { level: 2, name: 'Nobody at this gathering yet' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Edit the line-up at this gathering' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Set the line-up at this gathering' })).toBeTruthy()
     expect(await screen.findByRole('heading', { level: 3, name: 'Taken out (1)' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Responses' })).toBeNull()
   })
