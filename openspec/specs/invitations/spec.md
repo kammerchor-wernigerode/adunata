@@ -173,17 +173,17 @@ The HTML part of the invitation mail SHALL show, in this order, the head, the gr
 - **THEN** the heading and the place line of the HTML part show the text as written and the HTML part holds no `<b>` or `<i>` element from it
 
 ### Requirement: Project in the head of the invitation mail
-For a gathering in one or more projects the head SHALL end below the full date with "Part of {names}", in German "Teil von {names}", as a muted paragraph with `class="muted"` in 14 px in the sans-serif typeface. The mail SHALL hold no link to a project and no description of a project, and its subject, its preheader and its calendar file SHALL stay as they are without a project.
+For a gathering in one or more projects the head SHALL end below the full date with "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, as a muted paragraph with `class="muted"` in 14 px in the sans-serif typeface. The mail SHALL hold no link to a project and no description of a project, and its subject, its preheader and its calendar file SHALL stay as they are without a project.
 
 #### Scenario: Head of a gathering in a project
 - **WHEN** an organizer invites a member whose language is English to the gathering of the scenario "Head and button of the HTML part", which lies in the project "Weihnachtsoratorium 2027", or resends the invitation
 - **THEN** the HTML part shows "Part of Weihnachtsoratorium 2027" directly after the full date and before the greeting, as a paragraph with `class="muted"` in 14 px that sets no font family of its own
-- **AND** a member whose language is German gets the German text instead: "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
+- **AND** a member whose language is German gets the German text instead: "Part of Weihnachtsoratorium 2027", in German "Teil des Projekts Weihnachtsoratorium 2027"
 - **AND** the mail holds no link to a page under `/projects`, its subject and preheader equal those of the same gathering without a project, and its calendar file names no project
 
 #### Scenario: Two projects with long names in the head
 - **WHEN** Adunata invites a member whose language is English to a gathering in two projects whose names have 100 characters each
-- **THEN** the HTML part shows both full names by name ignoring case joined by " and ", in German " und ", after "Part of", in German "Teil von"
+- **THEN** the HTML part shows both full names by name ignoring case joined by " and ", in German " und ", after "Part of", in German "Teil der Projekte"
 
 #### Scenario: Project name with markup
 - **WHEN** a gathering lies in the project `<b>Passion</b>` and Adunata sends the invitation to a member whose language is English
@@ -191,27 +191,30 @@ For a gathering in one or more projects the head SHALL end below the full date w
 
 #### Scenario: Head of a gathering without a project
 - **WHEN** Adunata invites a member to a gathering that lies in no project
-- **THEN** the HTML part holds no "Part of", in German "Teil von", and the greeting follows the full date
+- **THEN** the HTML part holds no "Part of", in German "Teil des Projekts" or "Teil der Projekte", and the greeting follows the full date
 
 ### Requirement: Plain text part of the invitation mail
-The plain text part of the invitation mail SHALL carry the same content in the same order, opening with the place line, the title and the full date, with the times of a gathering that has them, on their own lines and showing the full personal link where the HTML part shows the button. For a gathering in one or more projects the line "Part of {names}", in German "Teil von {names}", SHALL follow the full date on a line of its own, before the empty line and the greeting.
+The plain text part of the invitation mail SHALL carry the same content in the same order, opening with the place line, the title and the full date, with the times of a gathering that has them, on their own lines and showing the full personal link where the HTML part shows the button.
 
 #### Scenario: Plain text part
 - **WHEN** Adunata queues the invitation mail of the scenario "Head and button of the HTML part"
 - **THEN** the plain text part starts with the lines "Kloster Drübeck, March 2027", "Probenwochenende" and "Friday, March 12 to Sunday, March 14, 2027", in German "Kloster Drübeck, März 2027", "Probenwochenende" and "Freitag, 12. bis Sonntag, 14. März 2027", and holds the full personal link on a line of its own
 
+### Requirement: Project line in the plain text part of the invitation mail
+For a gathering in one or more projects the plain text part of the invitation mail SHALL hold the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, on a line of its own after the full date, before the empty line and the greeting.
+
 #### Scenario: Plain text part of a gathering in a project
 - **WHEN** Adunata invites the member Mehmet whose language is English to the gathering "Probenwochenende Frühjahr" at Kloster Drübeck from 12 to 14 March 2027, which lies in the project "Weihnachtsoratorium 2027"
 - **THEN** the plain text part starts with the lines "Kloster Drübeck, March 2027", "Probenwochenende Frühjahr", "Friday, March 12 to Sunday, March 14, 2027" and "Part of Weihnachtsoratorium 2027", followed by an empty line and "Hello Mehmet,"
-- **AND** a member whose language is German gets the German texts instead: the place line "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", the full date "Friday, March 12 to Sunday, March 14, 2027", in German "Freitag, 12. bis Sonntag, 14. März 2027", the fourth line "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027", and the greeting after the empty line "Hello Mehmet,", in German "Hallo Mehmet,"
+- **AND** a member whose language is German gets the German texts instead: the place line "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", the full date "Friday, March 12 to Sunday, March 14, 2027", in German "Freitag, 12. bis Sonntag, 14. März 2027", the fourth line "Part of Weihnachtsoratorium 2027", in German "Teil des Projekts Weihnachtsoratorium 2027", and the greeting after the empty line "Hello Mehmet,", in German "Hallo Mehmet,"
 
 #### Scenario: Plain text part of a gathering in two projects
 - **WHEN** Adunata invites a member to a gathering in the projects "Weihnachtsoratorium 2027" and "Passion 2028"
-- **THEN** the fourth line of the plain text part reads "Part of Passion 2028 and Weihnachtsoratorium 2027", in German "Teil von Passion 2028 und Weihnachtsoratorium 2027"
+- **THEN** the fourth line of the plain text part reads "Part of Passion 2028 and Weihnachtsoratorium 2027", in German "Teil der Projekte Passion 2028 und Weihnachtsoratorium 2027"
 
 #### Scenario: Plain text part of a gathering without a project
 - **WHEN** Adunata invites a member to a gathering that lies in no project
-- **THEN** the plain text part holds no "Part of", in German "Teil von", and the full date is followed by an empty line and the greeting
+- **THEN** the plain text part holds no "Part of", in German "Teil des Projekts" or "Teil der Projekte", and the full date is followed by an empty line and the greeting
 
 ### Requirement: Personal link
 Each notified invitation SHALL have its own link that identifies it through a random secret of at least 128 bits. An invitation that is not notified SHALL have no link. Adunata SHALL store only a hash of the secret.
@@ -255,7 +258,7 @@ A personal link SHALL expire when its gathering has ended. An expired link SHALL
 - **THEN** Adunata shows that the gathering is over, offers no form and lists no attendees
 
 ### Requirement: Resend and revoke
-An organizer SHALL be able to resend an invitation. Resending SHALL create a new link and revoke the old one. An organizer SHALL be able to revoke a link without sending a new one.
+An organizer SHALL be able to resend an invitation. The page of one invitation SHALL offer it as "Send invitation", in German "Einladung senden". Resending SHALL create a new link and revoke the old one. An organizer SHALL be able to revoke a link without sending a new one.
 
 #### Scenario: Resend
 - **WHEN** an organizer resends an invitation
@@ -368,13 +371,13 @@ When the operator set neither the name of the ensemble nor a contact mail addres
 - **THEN** the HTML part holds "Answer with the button.", in German "Antworte über den Button.", the plain text part holds "Answer through the link.", in German "Antworte über den Link.", and neither part holds "A reply to this mail", in German "Eine Antwort auf diese Mail"
 
 ### Requirement: Project in the head of the reminder mail
-For a gathering in one or more projects its head SHALL show "Part of {names}", in German "Teil von {names}", in both parts as the invitation mail does.
+For a gathering in one or more projects its head SHALL show "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, in both parts as the invitation mail does.
 
 #### Scenario: Reminder of a gathering in a project
 - **WHEN** Adunata reminds the member Mehmet whose language is English of the gathering "Probenwochenende Frühjahr" at Kloster Drübeck from 12 to 14 March 2027, which lies in the project "Weihnachtsoratorium 2027"
 - **THEN** the plain text part starts with the lines "Kloster Drübeck, March 2027", "Probenwochenende Frühjahr", "Friday, March 12 to Sunday, March 14, 2027" and "Part of Weihnachtsoratorium 2027", followed by an empty line and "Hello Mehmet,"
 - **AND** the HTML part shows "Part of Weihnachtsoratorium 2027" after the full date and before the greeting as a paragraph with `class="muted"` in 14 px
-- **AND** a member whose language is German gets the German texts instead: the place line "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", the full date "Friday, March 12 to Sunday, March 14, 2027", in German "Freitag, 12. bis Sonntag, 14. März 2027", the fourth line "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027", and the greeting after the empty line "Hello Mehmet,", in German "Hallo Mehmet,", and the HTML part shows "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
+- **AND** a member whose language is German gets the German texts instead: the place line "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", the full date "Friday, March 12 to Sunday, March 14, 2027", in German "Freitag, 12. bis Sonntag, 14. März 2027", the fourth line "Part of Weihnachtsoratorium 2027", in German "Teil des Projekts Weihnachtsoratorium 2027", and the greeting after the empty line "Hello Mehmet,", in German "Hallo Mehmet,", and the HTML part shows "Part of Weihnachtsoratorium 2027", in German "Teil des Projekts Weihnachtsoratorium 2027"
 
 ### Requirement: Reminder mail with the name of the ensemble
 When the operator set the name of the ensemble and no contact mail address, the reply lines of the reminder mail SHALL follow the requirement on the reply lines of the reminder with the name in the capability `mail-delivery`.
@@ -564,8 +567,8 @@ An answer of its member through a link to a project SHALL make an invitation not
 - **WHEN** an organizer revoked the link of a notified invitation and its member answers the gathering through the link to the project
 - **THEN** Adunata stores the answer and the invitation stays notified with its link revoked
 
-### Requirement: Notify members
-"Notify members", in German "Mitglieder benachrichtigen", SHALL send the invitation mail, with its calendar file and a new personal link, to every active member at the gathering who is not notified yet, SHALL make each of these invitations notified and SHALL report their count. Inactive members SHALL stay not notified. Adunata SHALL refuse it for a gathering that is cancelled or has ended, with the same errors as a resend, and SHALL accept it after the first day and after the deadline.
+### Requirement: Notify the line-up at a gathering
+"Notify line-up" on the page of a gathering, in German "Mitwirkende benachrichtigen", SHALL send the invitation mail, with its calendar file and a new personal link, to every active member at the gathering who is not notified yet, SHALL make each of these invitations notified and SHALL report their count. Inactive members SHALL stay not notified.
 
 #### Scenario: Notify the line-up
 - **WHEN** a gathering has three invitations that are not notified, two of active members and one of an inactive member, and one notified invitation, and an organizer notifies the members
@@ -574,6 +577,13 @@ An answer of its member through a link to a project SHALL make an invitation not
 #### Scenario: Nobody to notify
 - **WHEN** every active member at a gathering is notified and an organizer notifies the members
 - **THEN** Adunata queues no mail and reports a count of 0
+
+#### Scenario: No organizer session
+- **WHEN** a request to notify the members of a gathering comes without a valid organizer session
+- **THEN** Adunata answers with status 401 and queues no mail
+
+### Requirement: Gatherings whose line-up can be notified
+Adunata SHALL refuse "Notify line-up" for a gathering that is cancelled or has ended, with the same errors as a resend, and SHALL accept it after the first day and after the deadline.
 
 #### Scenario: Cancelled gathering
 - **WHEN** an organizer notifies the members of a cancelled gathering
@@ -586,10 +596,6 @@ An answer of its member through a link to a project SHALL make an invitation not
 #### Scenario: Gathering has begun
 - **WHEN** a gathering has begun and has not ended and an organizer notifies its members
 - **THEN** Adunata queues the mails
-
-#### Scenario: No organizer session
-- **WHEN** a request to notify the members of a gathering comes without a valid organizer session
-- **THEN** Adunata answers with status 401 and queues no mail
 
 ### Requirement: No plain invitation to a gathering in a project
 A member SHALL reach a gathering of a project only through the line-up. Adunata SHALL refuse `POST /api/gatherings/{id}/invitations` for a gathering that lies in a project, with status 422 and the code `inProject` on the field `gathering`, and SHALL create no invitation and queue no mail.
@@ -698,7 +704,7 @@ While the browser refuses writes to the session storage, "Continue" SHALL store 
 - **THEN** the step "Choice" shows without the removed tick and with every other tick
 
 ### Requirement: Empty list of the step "Choice"
-When the step "Choice" has no active member to list, it SHALL show "No active members yet.", in German "Noch keine aktiven Mitglieder.", in place of the rows, whatever the search and the view are. Otherwise, when the view "Selected" holds nobody, it SHALL show "Nobody is selected yet.", in German "Noch niemand ausgewählt.", in place of the rows, whatever the search is. Both SHALL be plain text without a button. The view "Selected" SHALL list only members who have a check box.
+When the step "Choice" has no active member to list, it SHALL show "No active members yet.", in German "Noch keine aktiven Mitglieder.", in place of the rows, whatever the search and the view are. Otherwise, when the view "Selected" holds nobody, it SHALL show "Nobody is selected yet.", in German "Noch niemand ausgewählt.", in place of the rows, whatever the search is. Both SHALL be muted text without a button. The view "Selected" SHALL list only members who have a check box.
 
 #### Scenario: No active member
 - **WHEN** an organizer opens the step "Choice" while no member is active
@@ -710,11 +716,7 @@ When the step "Choice" has no active member to list, it SHALL show "No active me
 
 #### Scenario: Nobody selected with a search
 - **WHEN** an organizer without a tick enters "xyz" in the search and switches the view to "Selected"
-- **THEN** the place of the rows shows "Nobody is selected yet." and neither the text about the search nor "Reset search"
-
-#### Scenario: Search without a hit
-- **WHEN** an organizer enters "xyz" in the search of the view "All" and no active member matches
-- **THEN** the place of the rows shows "No member matches the search “xyz”." with the button "Reset search"
+- **THEN** the place of the rows shows "Nobody is selected yet." and neither the text about the search nor "Reset search and filters"
 
 #### Scenario: Last tick removed in the view "Selected"
 - **WHEN** an organizer with one ticked member removes that tick in the view "Selected"
@@ -727,6 +729,17 @@ When the step "Choice" has no active member to list, it SHALL show "No active me
 #### Scenario: One of two selected members was invited meanwhile
 - **WHEN** the history shows a step "Choice" in the view "Selected" with the ticks of two members, of whom one has been invited to the gathering since
 - **THEN** the view "Selected" lists only the other member, with a tick, and the status line counts one selected member
+
+### Requirement: Search without a hit in the step "Choice"
+When "Empty list of the step "Choice"" names no other text and the search leaves no row, alone or together with the view "Selected", the step "Choice" SHALL offer "Reset search and filters", in German "Suche und Filter zurücksetzen", which empties the search, chooses the view "All" and moves the focus to the search field.
+
+#### Scenario: Search without a hit
+- **WHEN** an organizer enters "xyz" in the search of the view "All" and no active member matches
+- **THEN** the place of the rows shows "No member matches the search “xyz”." with the button "Reset search and filters"
+
+#### Scenario: Search without a hit in the view "Selected"
+- **WHEN** an organizer with one ticked member chooses the view "Selected", enters "xyz" in the search and then presses "Reset search and filters"
+- **THEN** the place of the rows first shows "No member matches the search “xyz” and the filter.", then every active member stands under the view "All", the tick is still set and the search field has the focus
 
 ### Requirement: Notices of the step "Choice"
 The sentence about an applied preselection, the alert about a preselection that failed to load and the alert "Choose at least one member." SHALL show only above the ticks they belong to. When the history moves to another entry that shows the step "Choice", they SHALL be gone. A preselection still loading at that moment SHALL change no tick and show no notice.
@@ -970,7 +983,7 @@ A change of the mail address SHALL keep a personal link whose mail still waits, 
 - **THEN** the link of the invitation mail stops working
 
 ### Requirement: New personal link after a change of the mail address
-When the organizer chose to send new links, Adunata SHALL send for each personal link to a gathering that stopped the mail that "Resend" sends, with a new link, to the new address. It SHALL send none for a gathering that is cancelled or has ended, for a taken out invitation and for an inactive member. Those links SHALL stop all the same.
+When the organizer chose to send new links, Adunata SHALL send for each personal link to a gathering that stopped the mail that "Send invitation" sends, with a new link, to the new address. It SHALL send none for a gathering that is cancelled or has ended, for a taken out invitation and for an inactive member. Those links SHALL stop all the same.
 
 #### Scenario: New link
 - **WHEN** an organizer changes the address of a member with a mailed link to an upcoming gathering and chooses "Save and send new links"
@@ -1024,15 +1037,15 @@ When the session of the organizer ends, by signing out or because it expired, th
 
 #### Scenario: Refused save while the session cannot be checked
 - **WHEN** an organizer ticks two members for a gathering, opens the form for a new member, and the server answers "Save", in German "Speichern", with status 401 and every check of the session with status 500
-- **THEN** the session storage holds neither the ticked members nor the search
+- **THEN** the sign-in page opens and the session storage holds neither the ticked members nor the search
 
 #### Scenario: Organizer left the form before the refused save
 - **WHEN** an organizer ticks two members for a gathering, saves a change of a gathering, opens another page before the answer, and the server then answers the save with status 401
-- **THEN** the organizer stays on the other page, and the session storage holds neither the ticked members nor the search
+- **THEN** the sign-in page opens and the session storage holds neither the ticked members nor the search
 
 #### Scenario: Preselection shows that the session expired
 - **WHEN** an organizer ticks two members for a gathering, the session expires and the server answers the request of a preselection with status 401
-- **THEN** the step "Choice" shows without a tick and with an error notice, and the session storage does not hold the ticked members
+- **THEN** the sign-in page opens and the session storage does not hold the ticked members
 
 #### Scenario: Failed sign-out
 - **WHEN** an organizer ticks two members for a gathering, presses "Sign out", in German "Abmelden", and the server answers with status 500
