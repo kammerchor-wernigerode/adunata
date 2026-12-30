@@ -1732,11 +1732,19 @@ The count of skipped asked members in the status line SHALL use the same list of
 - **THEN** neither Ben nor Mia is ticked and the status line contains "2 asked members stay unticked."
 
 ### Requirement: Step "Check" of the selection for a project
-The step "Check the invitation", in German "Einladung prüfen", SHALL read "{count} members receive an invitation to {name}. The mail names these {gatherings} gatherings.", in German "{count} Mitglieder bekommen eine Einladung zum Projekt {name}. Die Mail nennt diese {gatherings} Treffen.", and for one member "One member receives an invitation to {name}. The mail names these {gatherings} gatherings.", in German "Ein Mitglied bekommt eine Einladung zum Projekt {name}. Die Mail nennt diese {gatherings} Treffen."
+The step "Check the invitation", in German "Einladung prüfen", SHALL read "{count} members receive an invitation to {name}. The mail names these {gatherings} gatherings.", in German "{count} Mitglieder bekommen eine Einladung zum Projekt {name}. Die Mail nennt diese {gatherings} Treffen."
 
 #### Scenario: Two members and three gatherings
 - **WHEN** an organizer ticks two members on the selection of Weihnachtsoratorium with 3 upcoming gatherings and presses "Continue"
 - **THEN** the step reads "2 members receive an invitation to Weihnachtsoratorium. The mail names these 3 gatherings.", lists the 3 gatherings with title and days by first day and offers "Send 2 invitations"
+
+### Requirement: Step "Check" for one member of the selection for a project
+For one member the step "Check the invitation" SHALL read "One member receives an invitation to {name}. The mail names these {gatherings} gatherings.", in German "Ein Mitglied bekommt eine Einladung zum Projekt {name}. Die Mail nennt diese {gatherings} Treffen."
+
+#### Scenario: One member and three gatherings
+
+- **WHEN** an organizer ticks one member on the selection of Weihnachtsoratorium with 3 upcoming gatherings and presses "Continue"
+- **THEN** the step reads "One member receives an invitation to Weihnachtsoratorium. The mail names these 3 gatherings."
 
 ### Requirement: Second sentence of the step "Check" with one gathering
 With one gathering the second sentence SHALL read "The mail names this gathering.", in German "Die Mail nennt dieses Treffen."
@@ -2868,11 +2876,14 @@ As long as the gathering of the old link lies in the project, the page opened th
 - **THEN** the page of Clara in Weihnachtsoratorium opens without the notice
 
 ### Requirement: Recipients of the reminder of a project
-The reminder of a project SHALL go to each active member of the line-up of the project who is notified at a gathering of the project, as "Member notified in a project" defines, and stands at one or more open gatherings of the project. An open gathering of a member SHALL be a gathering of the project that takes responses, as "Gatherings that take responses" defines, where the member has an invitation that is not taken out and has no response. A tentative response SHALL count as a response. An inactive member of the line-up and an asked member SHALL never receive it.
+The reminder of a project SHALL go to each active member of the line-up of the project who is notified at a gathering of the project, as "Member notified in a project" defines, and stands at one or more open gatherings of the project, as "Open gathering of a member in a project" defines. An inactive member of the line-up and an asked member SHALL never receive it.
 
 #### Scenario: Who counts
 - **WHEN** the line-up of a project with one upcoming gathering that takes responses holds Anna, who answered Yes, Ben, who has no response and is notified, Clara, who has no response, is notified and whose link to the project is revoked, Dora, who has no response and is inactive, Emil, who has no response and is taken out at the gathering, and Finn, who has no response and is not notified yet, and Mia is asked for the project
 - **THEN** the reminder of the project goes to Ben and Clara only
+
+### Requirement: Open gathering of a member in a project
+An open gathering of a member SHALL be a gathering of the project that takes responses, as "Gatherings that take responses" defines, where the member has an invitation that is not taken out and has no response. A tentative response SHALL count as a response.
 
 #### Scenario: Gatherings that take no responses
 - **WHEN** a member of the line-up has no response at a cancelled gathering, at a begun gathering and at a gathering whose deadline passed, and at no other gathering of the project
@@ -3057,11 +3068,19 @@ While the send runs, Escape, "Back" and a click outside the dialog SHALL leave i
 - **THEN** the button "Remind line-up" has `aria-disabled="true"`
 
 ### Requirement: Text and names of the dialog "Remind the line-up?"
-The text SHALL read "{count} members of the line-up receive a reminder by mail with a new link to the project. Their old link stops working then.", in German "{count} Mitwirkende bekommen per Mail eine Erinnerung mit einem neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.", and with one recipient "One member of the line-up receives a reminder by mail with a new link to the project. Their old link stops working then.", in German "Ein Mitwirkender bekommt per Mail eine Erinnerung mit einem neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.".
+The text SHALL read "{count} members of the line-up receive a reminder by mail with a new link to the project. Their old link stops working then.", in German "{count} Mitwirkende bekommen per Mail eine Erinnerung mit einem neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.".
 
 #### Scenario: Eleven recipients
 - **WHEN** the dialog opens with 11 recipients
 - **THEN** its text reads "11 members of the line-up receive a reminder by mail with a new link to the project. Their old link stops working then."
+
+### Requirement: Text of the dialog "Remind the line-up?" for one recipient
+With one recipient the text of the dialog "Remind the line-up?" SHALL read "One member of the line-up receives a reminder by mail with a new link to the project. Their old link stops working then.", in German "Ein Mitwirkender bekommt per Mail eine Erinnerung mit einem neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.".
+
+#### Scenario: One recipient
+
+- **WHEN** the dialog opens with one recipient
+- **THEN** its text reads "One member of the line-up receives a reminder by mail with a new link to the project. Their old link stops working then."
 
 ### Requirement: Names in the dialog "Remind the line-up?"
 Below its text the dialog SHALL name up to twelve recipients as text, joined by commas and "and", in German "und", and with more SHALL show them behind the button "Show names", in German "Namen zeigen".
@@ -3537,7 +3556,7 @@ A change of the mail address SHALL keep a link to a project whose mail still wai
 - **THEN** the outbox holds that one mail with the new address and its link opens the project
 
 ### Requirement: New link to a project after a change of the mail address
-When the organizer chose to send new links, Adunata SHALL send for each project with a link that stopped the mail with a new link that it can send today. An active asked member SHALL get the mail of "Invite again" and a member of the line-up who is a recipient of the reminder of the project SHALL get that reminder. A member of the line-up who is a recipient of the notification SHALL get the mail "Notify line-up" in its place. What the member is before the first of these mails SHALL decide for every project. The new mail SHALL replace a waiting mail of the project and its link. Where neither can go out, no mail SHALL go out and the link SHALL stop all the same.
+When the organizer chose to send new links, Adunata SHALL send for each project with a link that stopped the mail with a new link that it can send today. An active asked member SHALL get the mail of "Invite again" and a member of the line-up who is a recipient of the reminder of the project SHALL get that reminder. The new mail SHALL replace a waiting mail of the project and its link. Where no mail of the project can go out, the link SHALL stop all the same.
 
 #### Scenario: Asked member
 - **WHEN** Mia is asked for a project with a gathering that takes responses and an organizer changes her address and chooses "Save and send new links"
@@ -3554,6 +3573,9 @@ When the organizer chose to send new links, Adunata SHALL send for each project 
 #### Scenario: Everything answered
 - **WHEN** the same change concerns a notified member of the line-up who answered every gathering that takes responses
 - **THEN** the link stops working and no mail of the project goes out
+
+### Requirement: Notification after a change of the mail address
+When the organizer chose to send new links, a member of the line-up who is a recipient of the notification of a project SHALL get the mail "Notify line-up" in place of the reminder. Whether the member is asked or a recipient of the notification or of the reminder before the first of these mails SHALL decide for every project.
 
 #### Scenario: Member of the line-up who is not notified
 - **WHEN** a mail of the project named only "Probe" to Clara, "Probe" was cancelled, Clara was then added to the line-up by hand and stands only at "Konzert", not notified yet, and an organizer changes her address and chooses "Save and send new links"

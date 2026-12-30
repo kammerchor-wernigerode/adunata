@@ -561,12 +561,27 @@ The form of a gathering SHALL show title and places as fields and the day strip 
 - **THEN** the form shows no italic line of the place, and the day strip with three cells stands below the fields of the first and the last day
 
 ### Requirement: Project line on pages about a gathering
-A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip, or below the line of the times of a gathering with times, and muted in small text, the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several. `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places. A gathering without a project SHALL show no line.
+A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip, or below the line of the times of a gathering with times, and muted in small text, the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several. A gathering without a project SHALL show no line.
 
 #### Scenario: Response page of a gathering in a project
 - **WHEN** a member whose language is English opens the personal link of an open gathering with a description that lies in the project "Weihnachtsoratorium 2027"
 - **THEN** directly below the day strip and before the description the page shows "Part of Weihnachtsoratorium 2027" muted in small text, and the line holds no link
 - **AND** a member whose language is German gets the German text instead: "Part of Weihnachtsoratorium 2027", in German "Teil des Projekts Weihnachtsoratorium 2027"
+
+#### Scenario: Gathering without a project
+- **WHEN** a member opens the personal link of a gathering that lies in no project and an organizer opens its overview
+- **THEN** neither page shows "Part of", in German "Teil des Projekts" or "Teil der Projekte", the day strip of the response page is followed by the description of the gathering, and the day strip of the overview is followed by the notes for a cancelled or ended gathering, the deadline and the description
+
+#### Scenario: Response page in every state with a day strip
+- **WHEN** a member opens the personal link of a gathering in the project "Passion 2028" that is cancelled, that has begun or that has ended
+- **THEN** the page shows "Part of Passion 2028", in German "Teil des Projekts Passion 2028", below the day strip in each of the three states
+
+#### Scenario: Gathering with times in a project
+- **WHEN** a member opens the personal link of a gathering with times that lies in the project "Passion 2028"
+- **THEN** the line of the times stands directly below the day strip and "Part of Passion 2028", in German "Teil des Projekts Passion 2028", directly below that line
+
+### Requirement: Names in the project line
+In the project line of a gathering `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places.
 
 #### Scenario: Two projects by name ignoring case
 - **WHEN** a gathering lies in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and a member whose language is English opens its personal link
@@ -580,21 +595,9 @@ A gathering that lies in one or more projects SHALL show on a page or in a mail 
 - **WHEN** a gathering lies in the projects "C", "A" and "B" and an organizer opens its overview
 - **THEN** the line reads "Part of A, B, and C", in German "Teil der Projekte A, B und C"
 
-#### Scenario: Gathering without a project
-- **WHEN** a member opens the personal link of a gathering that lies in no project and an organizer opens its overview
-- **THEN** neither page shows "Part of", in German "Teil des Projekts" or "Teil der Projekte", the day strip of the response page is followed by the description of the gathering, and the day strip of the overview is followed by the notes for a cancelled or ended gathering, the deadline and the description
-
-#### Scenario: Response page in every state with a day strip
-- **WHEN** a member opens the personal link of a gathering in the project "Passion 2028" that is cancelled, that has begun or that has ended
-- **THEN** the page shows "Part of Passion 2028", in German "Teil des Projekts Passion 2028", below the day strip in each of the three states
-
 #### Scenario: Renamed project on the next load
 - **WHEN** an organizer renames the project "Passion 2028" to "Passion 2029" and then opens the overview of a gathering in it, and a member opens the personal link of that gathering
 - **THEN** both pages read "Part of Passion 2029", in German "Teil des Projekts Passion 2029"
-
-#### Scenario: Gathering with times in a project
-- **WHEN** a member opens the personal link of a gathering with times that lies in the project "Passion 2028"
-- **THEN** the line of the times stands directly below the day strip and "Part of Passion 2028", in German "Teil des Projekts Passion 2028", directly below that line
 
 ### Requirement: Project line in a mail about a gathering
 A mail SHALL show the line below the full date of its head, with the names as they were when Adunata stored the mail.
@@ -689,7 +692,7 @@ A search field SHALL show a magnifier or a visible label, an accessible name and
 - **THEN** the field shows the hint "⌘ K"
 
 ### Requirement: Empty list after filter or search
-A list that a filter or a search leaves empty SHALL name the cause, the search term and that filters apply, and offer one button that resets both. It SHALL quote the search term. The controls of the list SHALL stay, and the message and the button SHALL stand in place of the rows. The suggestions inside a field, such as the list of time zones, are no such list and keep their own text without a button. The message SHALL keep the inset of the rest of the page. The view "Selected" of the step "Choice" of an invitation is an exception while nobody is selected. It SHALL show the text of the capability `invitations` without a button, because the list waits for a first tick and "All" stands right above it.
+A list that a filter or a search leaves empty SHALL name the cause, quote the search term, say that filters apply and offer one button that resets both. The controls of the list SHALL stay, and the message and the button SHALL stand in place of the rows. The suggestions inside a field, such as the list of time zones, are no such list and keep their own text without a button. The message SHALL keep the inset of the rest of the page. "View "Selected" without a tick" names the exception.
 
 #### Scenario: Search finds nobody
 - **WHEN** an organizer searches the overview for "xyz" and nobody matches
@@ -698,6 +701,9 @@ A list that a filter or a search leaves empty SHALL name the cause, the search t
 #### Scenario: Reset
 - **WHEN** the organizer chooses "Reset search and filters", in German "Suche und Filter zurücksetzen"
 - **THEN** the search is empty, every filter is off and the list shows every row
+
+### Requirement: View "Selected" without a tick
+While nobody is selected, the view "Selected" of the step "Choice" of an invitation SHALL show the text of the capability `invitations` without a button, because the list waits for a first tick and "All" stands right above it.
 
 #### Scenario: Nobody selected for an invitation
 - **WHEN** an organizer without a tick switches the step "Choice" of an invitation to the view "Selected"
@@ -2464,15 +2470,11 @@ An answer with status 403 SHALL show "Adunata accepts nothing from the address o
 - **THEN** the control shows "Adunata accepts nothing from the address of this page. Tell the operator.", in German "Adunata nimmt von der Adresse dieser Seite nichts an. Sag dem Betreiber Bescheid."
 
 ### Requirement: Failure after the session ended
-When the server answers a request of an organizer with status 401, the sign-in page SHALL open at once, after a load as after a write and also when the organizer has left the page that sent the request. It SHALL not wait for a check of the session and MAY open before a spinner has shown for its shortest time. The control SHALL show no text about it, also not after a new sign-in. "Open page before the press" limits this for a request that went out before the press. "Answer from before a new sign-in" limits it for a request of an earlier session.
+When the server answers a request of an organizer with status 401, the sign-in page SHALL open at once, after a load as after a write and also when the organizer has left the page that sent the request. It SHALL not wait for a check of the session and MAY open before a spinner has shown for its shortest time. "Open page before the press" limits this for a request that went out before the press. "Answer from before a new sign-in" limits it for a request of an earlier session.
 
 #### Scenario: Button after the session ended
 - **WHEN** an organizer presses "Take back", in German "Wieder aufnehmen", after the session ended
 - **THEN** the sign-in page opens without waiting for a check of the session, and the section shows no alert before
-
-#### Scenario: Form after the session ended
-- **WHEN** an organizer saves a project, a member, a section, a gathering, the settings or the response of a member and the server answers with status 401
-- **THEN** the sign-in page opens each time and the form shows no alert before
 
 #### Scenario: Load after the session ended
 - **WHEN** an organizer opens the list of members and the server answers `GET /api/members` with status 401
@@ -2493,6 +2495,13 @@ When the server answers a request of an organizer with status 401, the sign-in p
 #### Scenario: Invalid personal link
 - **WHEN** a signed-in organizer opens a personal link that is not valid
 - **THEN** the page for an invalid link shows and the sign-in page does not open
+
+### Requirement: No text about the end of a session
+When the server answers a request of an organizer with status 401, the control SHALL show no text about it, also not after a new sign-in.
+
+#### Scenario: Form after the session ended
+- **WHEN** an organizer saves a project, a member, a section, a gathering, the settings or the response of a member and the server answers with status 401
+- **THEN** the sign-in page opens each time and the form shows no alert before
 
 ### Requirement: Focus after a refusal without a field
 After a refusal that no field explains, the focus SHALL lie on the pressed button once it is enabled again, under the limits of "Limits of the focus after a failed request". In a question before a destructive action the focus SHALL lie on "Back", in German "Zurück", unless "Failure in the question" applies, because a second confirmation cannot succeed.
@@ -3050,7 +3059,7 @@ A page that shows a record SHALL leave out an optional value that is not set. Th
 The button that resets SHALL read "Reset search and filters", in German "Suche und Filter zurücksetzen", where the list has a search and filters or views, whichever of them emptied it. Where a list has only a search, it SHALL read "Reset search", in German "Suche zurücksetzen".
 
 #### Scenario: Search with views
-- **WHEN** an organizer searches the page "Edit line-up", which has the views "All" and "Line-up", for "xyz" and no member matches
+- **WHEN** an organizer searches the page "Set line-up", which has the views "All" and "Line-up", for "xyz" and no member matches
 - **THEN** the button reads "Reset search and filters"
 
 ### Requirement: Focus after a reset

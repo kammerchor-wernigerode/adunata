@@ -194,11 +194,14 @@ For a gathering in one or more projects the head SHALL end below the full date w
 - **THEN** the HTML part holds no "Part of", in German "Teil des Projekts" or "Teil der Projekte", and the greeting follows the full date
 
 ### Requirement: Plain text part of the invitation mail
-The plain text part of the invitation mail SHALL carry the same content in the same order, opening with the place line, the title and the full date, with the times of a gathering that has them, on their own lines and showing the full personal link where the HTML part shows the button. For a gathering in one or more projects the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, SHALL follow the full date on a line of its own, before the empty line and the greeting.
+The plain text part of the invitation mail SHALL carry the same content in the same order, opening with the place line, the title and the full date, with the times of a gathering that has them, on their own lines and showing the full personal link where the HTML part shows the button.
 
 #### Scenario: Plain text part
 - **WHEN** Adunata queues the invitation mail of the scenario "Head and button of the HTML part"
 - **THEN** the plain text part starts with the lines "Kloster Drübeck, March 2027", "Probenwochenende" and "Friday, March 12 to Sunday, March 14, 2027", in German "Kloster Drübeck, März 2027", "Probenwochenende" and "Freitag, 12. bis Sonntag, 14. März 2027", and holds the full personal link on a line of its own
+
+### Requirement: Project line in the plain text part of the invitation mail
+For a gathering in one or more projects the plain text part of the invitation mail SHALL hold the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, on a line of its own after the full date, before the empty line and the greeting.
 
 #### Scenario: Plain text part of a gathering in a project
 - **WHEN** Adunata invites the member Mehmet whose language is English to the gathering "Probenwochenende Frühjahr" at Kloster Drübeck from 12 to 14 March 2027, which lies in the project "Weihnachtsoratorium 2027"
@@ -565,7 +568,7 @@ An answer of its member through a link to a project SHALL make an invitation not
 - **THEN** Adunata stores the answer and the invitation stays notified with its link revoked
 
 ### Requirement: Notify the line-up at a gathering
-"Notify line-up" on the page of a gathering, in German "Mitwirkende benachrichtigen", SHALL send the invitation mail, with its calendar file and a new personal link, to every active member at the gathering who is not notified yet, SHALL make each of these invitations notified and SHALL report their count. Inactive members SHALL stay not notified. Adunata SHALL refuse it for a gathering that is cancelled or has ended, with the same errors as a resend, and SHALL accept it after the first day and after the deadline.
+"Notify line-up" on the page of a gathering, in German "Mitwirkende benachrichtigen", SHALL send the invitation mail, with its calendar file and a new personal link, to every active member at the gathering who is not notified yet, SHALL make each of these invitations notified and SHALL report their count. Inactive members SHALL stay not notified.
 
 #### Scenario: Notify the line-up
 - **WHEN** a gathering has three invitations that are not notified, two of active members and one of an inactive member, and one notified invitation, and an organizer notifies the members
@@ -574,6 +577,13 @@ An answer of its member through a link to a project SHALL make an invitation not
 #### Scenario: Nobody to notify
 - **WHEN** every active member at a gathering is notified and an organizer notifies the members
 - **THEN** Adunata queues no mail and reports a count of 0
+
+#### Scenario: No organizer session
+- **WHEN** a request to notify the members of a gathering comes without a valid organizer session
+- **THEN** Adunata answers with status 401 and queues no mail
+
+### Requirement: Gatherings whose line-up can be notified
+Adunata SHALL refuse "Notify line-up" for a gathering that is cancelled or has ended, with the same errors as a resend, and SHALL accept it after the first day and after the deadline.
 
 #### Scenario: Cancelled gathering
 - **WHEN** an organizer notifies the members of a cancelled gathering
@@ -586,10 +596,6 @@ An answer of its member through a link to a project SHALL make an invitation not
 #### Scenario: Gathering has begun
 - **WHEN** a gathering has begun and has not ended and an organizer notifies its members
 - **THEN** Adunata queues the mails
-
-#### Scenario: No organizer session
-- **WHEN** a request to notify the members of a gathering comes without a valid organizer session
-- **THEN** Adunata answers with status 401 and queues no mail
 
 ### Requirement: No plain invitation to a gathering in a project
 A member SHALL reach a gathering of a project only through the line-up. Adunata SHALL refuse `POST /api/gatherings/{id}/invitations` for a gathering that lies in a project, with status 422 and the code `inProject` on the field `gathering`, and SHALL create no invitation and queue no mail.
@@ -698,7 +704,7 @@ While the browser refuses writes to the session storage, "Continue" SHALL store 
 - **THEN** the step "Choice" shows without the removed tick and with every other tick
 
 ### Requirement: Empty list of the step "Choice"
-When the step "Choice" has no active member to list, it SHALL show "No active members yet.", in German "Noch keine aktiven Mitglieder.", in place of the rows, whatever the search and the view are. Otherwise, when the view "Selected" holds nobody, it SHALL show "Nobody is selected yet.", in German "Noch niemand ausgewählt.", in place of the rows, whatever the search is. Both SHALL be muted text without a button. When only the search leaves no row, the step SHALL offer "Reset search and filters", in German "Suche und Filter zurücksetzen", which empties the search, chooses the view "All" and moves the focus to the search field. The view "Selected" SHALL list only members who have a check box.
+When the step "Choice" has no active member to list, it SHALL show "No active members yet.", in German "Noch keine aktiven Mitglieder.", in place of the rows, whatever the search and the view are. Otherwise, when the view "Selected" holds nobody, it SHALL show "Nobody is selected yet.", in German "Noch niemand ausgewählt.", in place of the rows, whatever the search is. Both SHALL be muted text without a button. The view "Selected" SHALL list only members who have a check box.
 
 #### Scenario: No active member
 - **WHEN** an organizer opens the step "Choice" while no member is active
@@ -712,10 +718,6 @@ When the step "Choice" has no active member to list, it SHALL show "No active me
 - **WHEN** an organizer without a tick enters "xyz" in the search and switches the view to "Selected"
 - **THEN** the place of the rows shows "Nobody is selected yet." and neither the text about the search nor "Reset search and filters"
 
-#### Scenario: Search without a hit
-- **WHEN** an organizer enters "xyz" in the search of the view "All" and no active member matches
-- **THEN** the place of the rows shows "No member matches the search “xyz”." with the button "Reset search and filters"
-
 #### Scenario: Last tick removed in the view "Selected"
 - **WHEN** an organizer with one ticked member removes that tick in the view "Selected"
 - **THEN** the row of the member stays without a tick and the text "Nobody is selected yet." does not show
@@ -727,6 +729,13 @@ When the step "Choice" has no active member to list, it SHALL show "No active me
 #### Scenario: One of two selected members was invited meanwhile
 - **WHEN** the history shows a step "Choice" in the view "Selected" with the ticks of two members, of whom one has been invited to the gathering since
 - **THEN** the view "Selected" lists only the other member, with a tick, and the status line counts one selected member
+
+### Requirement: Search without a hit in the step "Choice"
+When only the search leaves no row, the step "Choice" SHALL offer "Reset search and filters", in German "Suche und Filter zurücksetzen", which empties the search, chooses the view "All" and moves the focus to the search field.
+
+#### Scenario: Search without a hit
+- **WHEN** an organizer enters "xyz" in the search of the view "All" and no active member matches
+- **THEN** the place of the rows shows "No member matches the search “xyz”." with the button "Reset search and filters"
 
 #### Scenario: Search without a hit in the view "Selected"
 - **WHEN** an organizer with one ticked member chooses the view "Selected", enters "xyz" in the search and then presses "Reset search and filters"

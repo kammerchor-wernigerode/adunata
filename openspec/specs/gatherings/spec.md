@@ -136,7 +136,7 @@ The subject of the mail that informs of a cancellation SHALL name the title and 
 - **THEN** Adunata sends every member it informs a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Cancelled: Probenwochenende, March 12–14, 2027`, in German `Abgesagt: Probenwochenende, 12.–14. März 2027`
 
 ### Requirement: Cancellation mail content
-The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Cancelled: ", in German "Abgesagt: ", and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place, which names title and span and in German no place, followed by "There is nothing more for you to do.", in German "Du musst nichts weiter tun.", and the sentence about the calendar file. Its plain text part SHALL carry the same content.
+The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Cancelled: ", in German "Abgesagt: ", and the title, a day strip, then the greeting, the sentence that the gathering does not take place, which names title and span and in German no place, followed by "There is nothing more for you to do.", in German "Du musst nichts weiter tun.", and the sentence about the calendar file. Its plain text part SHALL carry the same content.
 
 #### Scenario: Content of the cancellation mail
 - **WHEN** an organizer cancels the gathering "Probenwochenende" at Kloster Drübeck from 12 to 14 March 2027 and a member's language is German
@@ -146,6 +146,14 @@ The HTML part of the mail SHALL show the head of a mail about a gathering with t
 #### Scenario: Legal links in the cancellation mail
 - **WHEN** the operator set the address of a privacy notice and of an imprint and an organizer cancels a gathering for a member whose language is German
 - **THEN** both parts of the cancellation mail end with links labelled "Privacy notice", in German "Datenschutzerklärung", and "Imprint", in German "Impressum", to the two addresses, after the sentence about the calendar file
+
+### Requirement: Day strip of the cancellation mail
+The day strip of the cancellation mail SHALL have a dashed edge. Every weekday and every number in it SHALL be struck through on its own.
+
+#### Scenario: Struck days
+
+- **WHEN** an organizer cancels a gathering from 12 to 14 March 2027 and a member's language is English
+- **THEN** the day strip of the mail has a dashed edge, and "Fri", "12", "Sat", "13", "Sun" and "14" are each struck through on their own
 
 ### Requirement: Project line of the cancellation mail
 For a gathering in one or more projects the head of both parts SHALL end with the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, below the full date, as the invitation mail shows it.
@@ -179,7 +187,14 @@ The invitation links of a cancelled gathering SHALL show that it is cancelled an
 - **THEN** Adunata shows that the gathering is cancelled and offers no form
 
 ### Requirement: Gathering list
-Adunata SHALL show organizers the gathering list in the order "By project" or "By date", as the choice "Order" holds. Without a project the list SHALL stand by date. By date, Adunata SHALL show the current projects as "Current projects in the list by date" describes, then upcoming gatherings, ordered by first day, and then past gatherings separately. Without an upcoming gathering the section "Upcoming", in German "Kommende", SHALL read "No upcoming gatherings.", in German "Keine kommenden Treffen." Without a past one the section "Past", in German "Vergangene", SHALL be left out. "Empty gathering list" describes the list without any gathering and any project.
+Adunata SHALL show organizers the gathering list in the order "By project" or "By date", as the choice "Order" holds. Without a project the list SHALL stand by date. "Empty gathering list" describes the list without any gathering and any project.
+
+#### Scenario: No project
+- **WHEN** an organizer opens the gathering list while no project but an upcoming and a past gathering exist, also on a device that remembers "By date" or "By project"
+- **THEN** the page shows no choice "Order" and no section "Current projects" and shows "Upcoming" and "Past" as the list by date
+
+### Requirement: Sections of the gathering list by date
+By date, Adunata SHALL show the current projects as "Current projects in the list by date" describes, then upcoming gatherings, ordered by first day, and then past gatherings separately. Without an upcoming gathering the section "Upcoming", in German "Kommende", SHALL read "No upcoming gatherings.", in German "Keine kommenden Treffen." Without a past one the section "Past", in German "Vergangene", SHALL be left out.
 
 #### Scenario: Gathering has ended
 - **WHEN** the last day of a gathering has passed
@@ -188,10 +203,6 @@ Adunata SHALL show organizers the gathering list in the order "By project" or "B
 #### Scenario: No past gatherings
 - **WHEN** an organizer opens the gathering list by date without past gatherings
 - **THEN** the page shows "Upcoming" and no section "Past"
-
-#### Scenario: No project
-- **WHEN** an organizer opens the gathering list while no project but an upcoming and a past gathering exist, also on a device that remembers "By date" or "By project"
-- **THEN** the page shows no choice "Order" and no section "Current projects" and shows "Upcoming" and "Past" as the list by date
 
 ### Requirement: Past years of the gathering list
 Adunata SHALL group past gatherings by the year of their first day, latest year first and latest gathering first within a year. Each year SHALL show its number of gatherings and SHALL open and close on its own.
@@ -299,7 +310,7 @@ A row in the group of a project SHALL name the other projects of its gathering b
 - **THEN** the row reads "also in Johannes and passion", in German "auch in den Projekten Johannes und passion"
 
 ### Requirement: Part of line in a row
-In the list by date, upcoming and past, a row of a gathering in one or more projects SHALL show "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, below the location, muted in small text and without a link, as "Project line on pages about a gathering" of `user-interface` describes the line. A row that stands under a project, in the group of a project or on the page of a project, SHALL never show "Part of". A row of the section "Without project" SHALL name no project.
+In the list by date, upcoming and past, a row of a gathering in one or more projects SHALL show "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, below the location, muted in small text and without a link, as "Project line on pages about a gathering" of `user-interface` describes the line.
 
 #### Scenario: Row of a gathering in projects
 - **WHEN** an organizer opens the gathering list by date with an upcoming gathering in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and an open past year with a gathering in the project "Passion 2028"
@@ -309,6 +320,9 @@ In the list by date, upcoming and past, a row of a gathering in one or more proj
 #### Scenario: Row of a gathering without a project
 - **WHEN** the gathering list by date shows a gathering that lies in no project
 - **THEN** its row shows no "Part of", in German "Teil des Projekts" or "Teil der Projekte"
+
+### Requirement: Rows without a part of line
+A row that stands under a project, in the group of a project or on the page of a project, SHALL never show "Part of". A row of the section "Without project" SHALL name no project.
 
 #### Scenario: Row under a project
 - **WHEN** an organizer opens the page of the project "Weihnachtsoratorium 2027" with a gathering that also lies in "Passion 2028"
@@ -1104,11 +1118,18 @@ The head of a group SHALL be a heading that holds the name of the project as its
 - **THEN** the head of its group shows the whole name over several lines and never cuts it
 
 ### Requirement: Gatherings without a project in the gathering list
-By project, the section "Without project", in German "Ohne Projekt", SHALL show the upcoming gatherings without a project by first day. Below them an `h3` "Past", in German "Vergangene", SHALL show the past gatherings without a project in collapsible years like the list by date, each year button inside an `h4`. Without past gatherings without a project the `h3` "Past" SHALL be left out. Without upcoming ones the section SHALL read "No upcoming gatherings.", in German "Keine kommenden Treffen.", above "Past" where that stands.
+By project, the section "Without project", in German "Ohne Projekt", SHALL show the upcoming gatherings without a project by first day. Without upcoming ones the section SHALL read "No upcoming gatherings.", in German "Keine kommenden Treffen.", above "Past" where that stands.
 
 #### Scenario: Upcoming and past without a project
 - **WHEN** gatherings without a project lie in the next month and in 2025
 - **THEN** "Without project" shows the upcoming rows, then "Past" with the year 2025 as a button inside an `h4`
+
+#### Scenario: Every gathering in a project
+- **WHEN** every gathering lies in a project
+- **THEN** "Without project" reads "No upcoming gatherings." and shows no heading "Past"
+
+### Requirement: Past gatherings without a project in the gathering list
+Below the upcoming gatherings of the section "Without project" an `h3` "Past", in German "Vergangene", SHALL show the past gatherings without a project in collapsible years like the list by date, each year button inside an `h4`. Without past gatherings without a project the `h3` "Past" SHALL be left out.
 
 #### Scenario: Only past gatherings without a project
 - **WHEN** every gathering without a project has ended
@@ -1117,10 +1138,6 @@ By project, the section "Without project", in German "Ohne Projekt", SHALL show 
 #### Scenario: No past gathering without a project
 - **WHEN** no past gathering lies outside a project
 - **THEN** "Without project" shows no heading "Past"
-
-#### Scenario: Every gathering in a project
-- **WHEN** every gathering lies in a project
-- **THEN** "Without project" reads "No upcoming gatherings." and shows no heading "Past"
 
 ### Requirement: Past projects in the gathering list
 By project, the section "Past projects", in German "Vergangene Projekte", SHALL show the past projects in collapsible years by the year of their last day, latest year first. The button of a year SHALL sit inside an `h3`, carry `aria-expanded` and name the year and the number, as "2 projects", in German "2 Projekte", or "1 project", in German "1 Projekt". Inside a year each project SHALL stand as a group with the latest last day first. Without a past project the section SHALL be left out.
@@ -1436,7 +1453,7 @@ After a confirmed cancellation the button "Cancel gathering" is gone, so the foc
 - **THEN** the focus is on "Cancelled", in German "Abgesagt", in the head of the overview
 
 ### Requirement: Question before cancelling a gathering
-"Cancel gathering", in German "Treffen absagen", SHALL open the question "Cancel {title}?", in German "{title} absagen?", as "Question before a destructive action" of `user-interface` describes. While the last loaded overview is up to date, its description SHALL name the number of its field `cancellationMails`, "12 members get the cancellation mail.", in German "12 Mitglieder bekommen die Mail zur Absage.", or "One member gets the cancellation mail.", in German "Ein Mitglied bekommt die Mail zur Absage.". When nobody gets the mail, the question SHALL have no description. The button "Cancel gathering" SHALL stay on the page while the question is open.
+"Cancel gathering", in German "Treffen absagen", SHALL open the question "Cancel {title}?", in German "{title} absagen?", as "Question before a destructive action" of `user-interface` describes. The button "Cancel gathering" SHALL stay on the page while the question is open.
 
 #### Scenario: Question
 - **WHEN** an organizer presses "Cancel gathering" on the overview of the gathering "Probe", whose overview carries `cancellationMails` 12
@@ -1449,6 +1466,19 @@ After a confirmed cancellation the button "Cancel gathering" is gone, so the foc
 #### Scenario: Back
 - **WHEN** the organizer presses "Back" in the question
 - **THEN** no request goes out, the gathering stays open and "Cancel gathering" has the focus
+
+### Requirement: Number of mails in the question before cancelling a gathering
+While the last loaded overview is up to date, the description of the question before cancelling a gathering SHALL name the number of the field `cancellationMails` of the overview, "12 members get the cancellation mail.", in German "12 Mitglieder bekommen die Mail zur Absage.", or "One member gets the cancellation mail.", in German "Ein Mitglied bekommt die Mail zur Absage.". When nobody gets the mail, the question SHALL have no description.
+
+#### Scenario: One mail
+
+- **WHEN** an organizer presses "Cancel gathering" on an overview that carries `cancellationMails` 1
+- **THEN** the question shows "One member gets the cancellation mail."
+
+#### Scenario: No mail
+
+- **WHEN** an organizer presses "Cancel gathering" on an overview that carries `cancellationMails` 0
+- **THEN** the question has no description
 
 ### Requirement: Gathering cancelled behind the question
 When the server refuses the cancellation because the gathering was cancelled or has ended meanwhile, the question SHALL close without an error and the overview SHALL load again. When the gathering was deleted meanwhile, the gathering list SHALL open.
