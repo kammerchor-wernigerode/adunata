@@ -401,8 +401,8 @@ project-invite-check-gatherings = { $count ->
        *[other] The mail names these { $count } gatherings.
     }
 project-invite-check-asked = { $count ->
-        [one] One of them is asked already and receives a new link.
-       *[other] { $count } of them are asked already and receive a new link.
+        [one] One of them is asked already and receives a new link. Their old link stops working then.
+       *[other] { $count } of them are asked already and receive a new link. Their old link stops working then.
     }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
@@ -463,8 +463,8 @@ overview-remind = { $count ->
     }
 overview-remind-title = Remind members?
 overview-remind-text = { $count ->
-        [one] One member receives a new link. Their old link stops working.
-       *[other] { $count } members receive a new link. Their old link stops working.
+        [one] One member receives a reminder by mail with a new link. Their old link stops working.
+       *[other] { $count } members receive a reminder by mail with a new link. Their old link stops working.
     }
 overview-remind-send = Send reminders
 overview-remind-back = Back
@@ -776,6 +776,7 @@ gathering-change-text = { $count ->
        *[other] The mail goes to { $count } members in 5 minutes.
     }
 gathering-change-replaces = It replaces the waiting mail about an earlier change. Without a new mail, the waiting one goes out with the new state.
+gathering-change-link = Whoever gets a new link with the mail can no longer use the old one then.
 gathering-change-mail-left = The waiting mail went out meanwhile. Choose again.
 gathering-change-send = Save and send mail
 gathering-change-without = Save without a new mail
@@ -943,8 +944,8 @@ line-up-set = Set line-up
 line-up-remind = Remind line-up ({ $count })
 line-up-remind-title = Remind the line-up?
 line-up-remind-text = { $count ->
-        [one] One member of the line-up receives a new link to the project. Their old link stops working then.
-       *[other] { $count } members of the line-up receive a new link to the project. Their old link stops working then.
+        [one] One member of the line-up receives a reminder by mail with a new link to the project. Their old link stops working then.
+       *[other] { $count } members of the line-up receive a reminder by mail with a new link to the project. Their old link stops working then.
     }
 line-up-group = { $name } ({ $count })
 line-up-no-section = No section ({ $count })
@@ -1079,8 +1080,8 @@ notify-members = { $count ->
     }
 notify-title = Notify members?
 notify-text = { $count ->
-        [one] One member of the line-up receives the invitation to { $title }.
-       *[other] { $count } members of the line-up receive the invitation to { $title }.
+        [one] One member of the line-up receives the invitation to { $title } by mail.
+       *[other] { $count } members of the line-up receive the invitation to { $title } by mail.
     }
 notify-show-names = Show names
 notify-send = Notify

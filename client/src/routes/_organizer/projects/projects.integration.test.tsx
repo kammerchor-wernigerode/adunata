@@ -1591,7 +1591,7 @@ describe('action "Remind line-up" of a project', () => {
     const calls = remindCalls([{ ...recipients(1)[0]!, firstName: 'Ben', lastName: 'Adler' }])
     renderApp('/projects/7')
     const dialog = await openReminder('Remind line-up (1)')
-    expect(within(dialog).getByText('One member of the line-up receives a new link to the project. Their old link stops working then.')).toBeTruthy()
+    expect(within(dialog).getByText('One member of the line-up receives a reminder by mail with a new link to the project. Their old link stops working then.')).toBeTruthy()
     expect(within(dialog).getByText('Ben Adler')).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Send reminders' })).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Back' })))
@@ -1599,8 +1599,8 @@ describe('action "Remind line-up" of a project', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toEqual([])
     expect(deutsch('line-up-remind-title')).toBe('Mitwirkende erinnern?')
-    expect(deutsch('line-up-remind-text', { count: 1 })).toBe('Ein Mitwirkender bekommt einen neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.')
-    expect(deutsch('line-up-remind-text', { count: 11 })).toBe('11 Mitwirkende bekommen einen neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.')
+    expect(deutsch('line-up-remind-text', { count: 1 })).toBe('Ein Mitwirkender bekommt per Mail eine Erinnerung mit einem neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.')
+    expect(deutsch('line-up-remind-text', { count: 11 })).toBe('11 Mitwirkende bekommen per Mail eine Erinnerung mit einem neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.')
   })
 
   it('counts eleven recipients in its text', async () => {
@@ -1608,7 +1608,7 @@ describe('action "Remind line-up" of a project', () => {
     remindCalls(recipients(11))
     renderApp('/projects/7')
     const dialog = await openReminder('Remind line-up (11)')
-    expect(within(dialog).getByText('11 members of the line-up receive a new link to the project. Their old link stops working then.')).toBeTruthy()
+    expect(within(dialog).getByText('11 members of the line-up receive a reminder by mail with a new link to the project. Their old link stops working then.')).toBeTruthy()
   })
 
   it('closes with Escape, "Back" and a click outside and returns the focus to its button', async () => {

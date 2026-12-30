@@ -474,8 +474,8 @@ project-invite-check-gatherings = { $count ->
        *[other] Die Mail nennt diese { $count } Treffen.
     }
 project-invite-check-asked = { $count ->
-        [one] Eines davon ist schon angefragt und bekommt einen neuen Link.
-       *[other] { $count } davon sind schon angefragt und bekommen einen neuen Link.
+        [one] Eines davon ist schon angefragt und bekommt einen neuen Link. Sein alter Link funktioniert dann nicht mehr.
+       *[other] { $count } davon sind schon angefragt und bekommen einen neuen Link. Ihr alter Link funktioniert dann nicht mehr.
     }
 invitation-link-active = Link gültig
 invitation-link-revoked = Link widerrufen
@@ -536,8 +536,8 @@ overview-remind = { $count ->
     }
 overview-remind-title = Mitglieder erinnern?
 overview-remind-text = { $count ->
-        [one] Ein Mitglied bekommt einen neuen Link. Sein alter Link funktioniert dann nicht mehr.
-       *[other] { $count } Mitglieder bekommen einen neuen Link. Ihr alter Link funktioniert dann nicht mehr.
+        [one] Ein Mitglied bekommt per Mail eine Erinnerung mit einem neuen Link. Sein alter Link funktioniert dann nicht mehr.
+       *[other] { $count } Mitglieder bekommen per Mail eine Erinnerung mit einem neuen Link. Ihr alter Link funktioniert dann nicht mehr.
     }
 overview-remind-send = Erinnerungen senden
 overview-remind-back = Zurück
@@ -852,6 +852,7 @@ gathering-change-text = { $count ->
        *[other] Die Mail wird in 5 Minuten an { $count } Mitglieder verschickt.
     }
 gathering-change-replaces = Sie ersetzt die wartende Mail zu einer früheren Änderung. Ohne neue Mail wird die wartende mit dem neuen Stand verschickt.
+gathering-change-link = Wer mit der Mail einen neuen Link bekommt, kann den alten dann nicht mehr nutzen.
 gathering-change-mail-left = Die wartende Mail ist inzwischen verschickt. Wähle noch einmal.
 gathering-change-send = Speichern und Mail senden
 gathering-change-without = Speichern ohne neue Mail
@@ -1019,8 +1020,8 @@ line-up-set = Mitwirkende festlegen
 line-up-remind = Mitwirkende erinnern ({ $count })
 line-up-remind-title = Mitwirkende erinnern?
 line-up-remind-text = { $count ->
-        [one] Ein Mitwirkender bekommt einen neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.
-       *[other] { $count } Mitwirkende bekommen einen neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.
+        [one] Ein Mitwirkender bekommt per Mail eine Erinnerung mit einem neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.
+       *[other] { $count } Mitwirkende bekommen per Mail eine Erinnerung mit einem neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.
     }
 line-up-group = { $name } ({ $count })
 line-up-no-section = Ohne Register ({ $count })
@@ -1152,8 +1153,8 @@ notify-members = { $count ->
     }
 notify-title = Mitglieder benachrichtigen?
 notify-text = { $count ->
-        [one] Einer der Mitwirkenden bekommt die Einladung zu { $title }.
-       *[other] { $count } Mitwirkende bekommen die Einladung zu { $title }.
+        [one] Einer der Mitwirkenden bekommt die Einladung zu { $title } per Mail.
+       *[other] { $count } Mitwirkende bekommen die Einladung zu { $title } per Mail.
     }
 notify-show-names = Namen zeigen
 notify-send = Benachrichtigen
