@@ -74,7 +74,6 @@ declare module '@tanstack/react-router' {
     deletedMembers?: number
     /** The name of a section or project just saved, which the page it opens names in its alert. */
     saved?: string
-    /** The gathering just created from the page of a project, changed from a row of a list or saved from the step "Check the change", which the page of the project, the gathering list or the overview of the gathering names in its alert. After a new gathering the page of the project also names the number of members who stand at it, if that number is known. */
     savedGathering?: StartAndEnd & { title: string; invitationCount?: number }
     /** The ticks, search and view that an entry of the choice of members to invite starts with. Later changes live in the session storage, or here when the browser refuses to write to it. */
     invite?: { ticked: string[]; search: string; view: 'all' | 'selected' }

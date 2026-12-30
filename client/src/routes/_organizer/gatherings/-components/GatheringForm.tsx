@@ -79,7 +79,7 @@ type Props = {
   onStepChange?: (open: boolean) => void
 }
 
-/** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts a new gathering with that project ticked and returns there. A changed gathering returns to that page or, with `fromList`, to the gathering list, otherwise to its own page. Once the project is known to be deleted, the gathering list takes its place. A gathering with invited members that joins a project passes the step "Check the change" first. */
+/** The form that creates a gathering or, given one, changes it. A gathering with invited members that joins a project passes the step "Check the change" first. */
 export function GatheringForm({ gathering, invited = 0, project, fromList = false, onStepChange }: Props) {
   const id = useId()
   const joinSaveId = `${id}-join-save`

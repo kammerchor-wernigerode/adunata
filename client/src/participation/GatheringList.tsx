@@ -17,7 +17,7 @@ function isEditable({ cancelled, ended }: Gathering) {
   return !cancelled && !ended
 }
 
-/** Gatherings as rows inside a section: date block, title with places, and where their responses stand. A row under a project names the other projects of its gathering, any other row names all of them. The form that a row opens returns to the page of `projectId`, otherwise to the gathering list. */
+/** Gatherings as rows inside a section: date block, title with places, and where their responses stand. A row under a project names the other projects of its gathering, any other row names all of them. */
 export function GatheringList({ gatherings, projectId }: { gatherings: Row[]; projectId?: number }) {
   const translate = useTranslate()
   const { locale } = useLocale()
