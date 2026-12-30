@@ -32,7 +32,7 @@ export function GatheringList({ gatherings, projectId }: { gatherings: Row[]; pr
             className={cn(
               'grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-3',
               withActions
-                ? '@min-[18rem]/page:grid-cols-[4.5rem_minmax(0,1fr)_2.75rem] @columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem_2.75rem]'
+                ? '@row-with-action/page:grid-cols-[4.5rem_minmax(0,1fr)_var(--container-row-action)] @columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem_var(--container-row-action)]'
                 : '@columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem]',
             )}
           >
@@ -67,7 +67,7 @@ export function GatheringList({ gatherings, projectId }: { gatherings: Row[]; pr
                 asChild
                 variant="ghost"
                 size="icon"
-                className="col-start-2 justify-self-end text-muted-foreground @min-[18rem]/page:col-start-3 @min-[18rem]/page:row-start-1 @columns/page:col-start-4"
+                className="col-start-2 justify-self-end text-muted-foreground @row-with-action/page:col-start-3 @row-with-action/page:row-start-1 @columns/page:col-start-4"
               >
                 <Link
                   to="/gatherings/$gatheringId/edit"
