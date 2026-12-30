@@ -45,7 +45,7 @@ pub trait InvitationRepository<C>: Sync {
         &self,
         connection: &mut C,
         ids: &[InvitationId],
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 
     fn delete_invitations_of(
         &self,
@@ -57,7 +57,7 @@ pub trait InvitationRepository<C>: Sync {
         &self,
         connection: &mut C,
         gatherings: &[GatheringId],
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 }
 
 pub trait InvitationQueries<C>: Sync {
@@ -105,11 +105,17 @@ pub trait LineUpRepository<C>: Sync {
         line_up: &LineUp,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 
-    fn delete_line_ups(
+    fn lock_line_ups(
         &self,
         connection: &mut C,
         projects: &[ProjectId],
     ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn delete_line_ups(
+        &self,
+        connection: &mut C,
+        projects: &[ProjectId],
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 
     fn delete_from_line_ups(
         &self,
@@ -121,13 +127,13 @@ pub trait LineUpRepository<C>: Sync {
         &self,
         connection: &mut C,
         gatherings: &[GatheringId],
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 
     fn clear_comments_of_declines_at(
         &self,
         connection: &mut C,
         gatherings: &[GatheringId],
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 }
 
 pub trait LineUpQueries<C>: Sync {
@@ -230,7 +236,7 @@ pub trait ChangeRepository<C>: Sync {
         &self,
         connection: &mut C,
         gatherings: &[GatheringId],
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 
     fn members_with_waiting_mail(
         &self,

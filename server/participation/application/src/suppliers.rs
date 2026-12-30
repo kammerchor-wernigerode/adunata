@@ -333,7 +333,7 @@ pub trait Messages<C>: Sync {
         &self,
         connection: &mut C,
         about: &[MailSubject],
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

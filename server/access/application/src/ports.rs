@@ -174,7 +174,7 @@ pub trait SignInLinkRepository<C>: Sync {
         &self,
         connection: &mut C,
         now: SystemTime,
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 }
 
 pub trait SessionRepository<C>: Sync {
@@ -206,7 +206,7 @@ pub trait SessionRepository<C>: Sync {
         &self,
         connection: &mut C,
         now: SystemTime,
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
+    ) -> impl Future<Output = Result<u64, Failure>> + Send;
 }
 
 pub trait SignInMail<C>: Sync {

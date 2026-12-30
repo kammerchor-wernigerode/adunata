@@ -113,7 +113,7 @@ where
         &self,
         connection: &mut PgConnection,
         about: &[MailSubject],
-    ) -> Result<(), Failure> {
+    ) -> Result<u64, Failure> {
         remove_messages_in(&self.delivery, connection, &references_to(about)).await
     }
 }

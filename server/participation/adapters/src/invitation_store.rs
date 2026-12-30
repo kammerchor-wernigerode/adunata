@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 use time::{OffsetDateTime, PrimitiveDateTime};
 use use_case::Failure;
 
+use crate::deletion::delete_rows;
 use crate::{Tables, identifiers};
 
 const SELECT: &str = "SELECT invitations.id, invitations.gathering_id, invitations.member_id, invitations.secret_hash, invitations.notified, invitations.taken_out, responses.status, responses.arrival, responses.departure, responses.beds, responses.bed_count, responses.car, responses.needs_ride, responses.free_seats, responses.comment, responses.changed_by, responses.changed_at FROM participation.invitations LEFT JOIN participation.responses ON responses.invitation_id = invitations.id";
@@ -305,12 +306,12 @@ impl InvitationRepository<PgConnection> for Tables {
         &self,
         connection: &mut PgConnection,
         ids: &[InvitationId],
-    ) -> Result<(), Failure> {
-        sqlx::query("DELETE FROM participation.invitations WHERE id = ANY($1)")
-            .bind(identifiers::invitations(ids))
-            .execute(connection)
-            .await?;
-        Ok(())
+    ) -> Result<u64, Failure> {
+        let statements = [
+            "DELETE FROM participation.responses WHERE invitation_id = ANY($1)",
+            "DELETE FROM participation.invitations WHERE id = ANY($1)",
+        ];
+        delete_rows(connection, &statements, &identifiers::invitations(ids)).await
     }
 
     async fn delete_invitations_of(
@@ -325,19 +326,20 @@ impl InvitationRepository<PgConnection> for Tables {
         .fetch_all(&mut *connection)
         .await?;
         let held: Vec<InvitationId> = held.into_iter().map(InvitationId).collect();
-        self.delete_invitations(connection, &held).await
+        self.delete_invitations(connection, &held).await?;
+        Ok(())
     }
 
     async fn clear_comments_of_responses_at(
         &self,
         connection: &mut PgConnection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
-        sqlx::query("UPDATE participation.responses SET comment = NULL FROM participation.invitations WHERE invitations.id = responses.invitation_id AND responses.comment IS NOT NULL AND invitations.gathering_id = ANY($1)")
+    ) -> Result<u64, Failure> {
+        let cleared = sqlx::query("UPDATE participation.responses SET comment = NULL FROM participation.invitations WHERE invitations.id = responses.invitation_id AND responses.comment IS NOT NULL AND invitations.gathering_id = ANY($1)")
             .bind(identifiers::gatherings(gatherings))
             .execute(connection)
             .await?;
-        Ok(())
+        Ok(cleared.rows_affected())
     }
 }
 
