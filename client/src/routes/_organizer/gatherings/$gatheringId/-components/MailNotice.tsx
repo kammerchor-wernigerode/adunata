@@ -38,9 +38,12 @@ export function MailNotice({ row, gathering, mails }: { row: OverviewRow; gather
     return true
   }
 
-  function passFocusToButton(notice: HTMLDivElement | null) {
+  function passFocusOn(notice: HTMLDivElement | null) {
     return () => {
-      if (notice?.contains(document.activeElement)) queueMicrotask(() => document.getElementById(openerId)?.focus())
+      if (!notice?.contains(document.activeElement)) return
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) (document.getElementById(openerId) ?? document.getElementById(noticeId))?.focus()
+      })
     }
   }
 
@@ -80,7 +83,7 @@ export function MailNotice({ row, gathering, mails }: { row: OverviewRow; gather
       )}
       <div role="status" className="empty:-mt-2">
         {sent?.notice && (
-          <Alert ref={passFocusToButton} id={noticeId} variant="success" tabIndex={-1}>
+          <Alert ref={passFocusOn} id={noticeId} variant="success" tabIndex={-1}>
             {translate(sent.notice, { name: row.firstName })}
           </Alert>
         )}

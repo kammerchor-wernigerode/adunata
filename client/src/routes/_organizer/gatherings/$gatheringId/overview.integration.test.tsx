@@ -2727,6 +2727,21 @@ describe('notice after a resend from the overview', () => {
     expect(sent).toEqual(['/api/invitations/5/resend'])
   })
 
+  it('keeps the focus when the overview then moves the row to another group', async () => {
+    recordInvitationRequests(204)
+    organizerPage(weekend, overviewOf([failedRow]))
+    await rowOf('Sophie Graf')
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    await confirmQuestion(...invitationTo('Sophie Graf'))
+    await reload.asked()
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('New link resent to Sophie.'))
+    reload.answer(HttpResponse.json(overviewOf([{ ...failedRow, status: 'declined', mail: 'waiting' }])))
+    expect(await screen.findByRole('heading', { name: /Declined/ })).toBeTruthy()
+    const notice = within(await rowOf('Sophie Graf')).getByText('New link resent to Sophie.').closest('[data-slot="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(notice))
+  })
+
   it('goes when a filter hides the row and stays away when the row returns', async () => {
     const { row } = await resendFrom(weekend, 'waiting')
     await within(row).findByText('New link resent to Sophie.')
