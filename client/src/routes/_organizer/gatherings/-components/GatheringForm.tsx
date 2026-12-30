@@ -13,7 +13,7 @@ import {
   type changeGatheringResponse,
   type checkJoinResponse,
   type createGatheringResponse,
-  getListGatheringsQueryKey,
+  getListGatheringsQueryOptions,
   getListProjectsQueryKey,
   getListProjectsQueryOptions,
   useListGatherings,
@@ -385,7 +385,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
     if (result.status === 200 || result.status === 201) {
-      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      void reloadGatherings()
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
@@ -401,6 +401,14 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     }
     if (result.status !== 422) return refuseWith(messageOfAnswer(result, gatheringTexts))
     return refuseInput(values, result.data.errors)
+  }
+
+  async function reloadGatherings() {
+    const options = getListGatheringsQueryOptions()
+    const list = queryClient.getQueryState(options.queryKey)
+    const firstRequestRuns = list?.fetchStatus === 'fetching' && list.data === undefined
+    if (firstRequestRuns) await queryClient.prefetchQuery(options)
+    await queryClient.invalidateQueries({ queryKey: options.queryKey })
   }
 
   async function invitationsAfterSave(gatheringId: number) {
@@ -464,7 +472,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     if (deleted.length > 0) {
       setDeletedProjects((before) => [...before, ...deleted])
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
-      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      void reloadGatherings()
     }
     if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
   }

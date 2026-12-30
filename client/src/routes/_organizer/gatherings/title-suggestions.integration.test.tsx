@@ -256,6 +256,27 @@ describe('list of gatherings behind the suggestions', () => {
     list.answer(HttpResponse.json(listOf()))
   })
 
+  it('loads again when a save overtakes its first request', async () => {
+    const list = heldRequest('*/api/gatherings')
+    server.use(list.handler)
+    storing()
+    const { queryClient } = await openNew()
+    await list.asked()
+    server.use(getListGatheringsMockHandler(listOf('Winter party')))
+    await userEvent.type(title(), 'Winter party')
+    await chooseDays()
+    await saveAndAddAnother()
+    await screen.findByRole('link', { name: 'Winter party' })
+    list.answer(HttpResponse.json(listOf()))
+    await waitFor(() => expect(queryClient.getQueryState(getListGatheringsQueryKey())?.status).toBe('success'))
+    await act(resultRendered)
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    await act(resultRendered)
+    await userEvent.clear(title())
+    await userEvent.type(title(), 'win')
+    expect(options()).toEqual(['Winter party'])
+  })
+
   it('leaves the form without a failure and able to save when it fails', async () => {
     const saved = storing()
     server.use(http.get('*/api/gatherings', () => new HttpResponse(null, { status: 500 })))
