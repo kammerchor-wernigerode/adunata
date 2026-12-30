@@ -42,7 +42,7 @@ The `Command` of shadcn was rejected for the list. It marks the first entry on i
 Enter ends a place and saves the form today. A mark that appears on its own or under a resting pointer would change what Enter does without the organizer noticing. The entry under the pointer gets a hover surface and no mark. Keys during the composition of a character go to the input method, as today.
 
 ### Choosing without losing the focus
-A press on a suggestion prevents the default of `mousedown`, so the input keeps the focus and `PlacesField` does not commit the typed part first. Choosing a place sets the typed text to the suggestion and commits it with `commitTyped`, which keeps position, announcement and duplicates in one place. Choosing a title goes through `form.setValue`.
+A press on a suggestion prevents the default of `mousedown`, so the input keeps the focus and `PlacesField` does not commit the typed part first. Choosing a place sets the typed text to the suggestion and commits it with `commitTyped`, which keeps position, announcement and duplicates in one place. Choosing a title takes the same way into the form as typing one, so a title that was refused before is checked again.
 
 ### No stored place with a comma
 `commit` splits text at commas and the server refuses such a place, so it is left out of the suggestions.
