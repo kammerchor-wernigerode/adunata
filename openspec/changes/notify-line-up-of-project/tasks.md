@@ -15,15 +15,15 @@
 
 ## 3. Page of a project
 
-- [ ] 3.1 Change `notify-members`, `notify-title` and `notify-sent` and add the sentence of the question about a project in `server/locales/en.ftl` and `server/locales/de.ftl`, with the texts of the specs. Verify with assertions on the English and German texts in the client tests.
-- [ ] 3.2 Turn `RemindLineUp.tsx` into one dialog for both actions and show "Notify line-up" in `ProjectLineUp.tsx` after "Invite members". Verify with tests in `projects.integration.test.tsx` for the order of the four actions, the missing button, a project whose only gathering has begun, the dialog with one and with several recipients, a failed send, the focus on the notice and the state after the send. The existing tests of the reminder pass unchanged.
-- [ ] 3.3 Check the dialog with a project name of 100 characters at 320 px in an end-to-end test next to the existing ones of the page of a project.
+- [x] 3.1 Change `notify-members`, `notify-title` and `notify-sent` and add the sentence of the question about a project in `server/locales/en.ftl` and `server/locales/de.ftl`, with the texts of the specs. Verify with assertions on the English and German texts in the client tests.
+- [x] 3.2 Turn `RemindLineUp.tsx` into one dialog for both actions and show "Notify line-up" in `ProjectLineUp.tsx` after "Invite members". Verify with tests in `projects.integration.test.tsx` for the order of the four actions, the missing button, a project whose only gathering has begun, the dialog with one and with several recipients, a failed send, the focus on the notice and the state after the send. The existing tests of the reminder pass unchanged.
+- [x] 3.3 Check the dialog with a project name of 100 characters at 320 px in an end-to-end test next to the existing ones of the page of a project.
 
 ## 4. Page of one member and page of a gathering
 
-- [ ] 4.1 In `ProjectLinkSection.tsx` let "Resend" send the notification for a `notifiable` member, with its sentence, notice and text for nobody. Verify with tests in `member.integration.test.tsx` for the request, the notice with the focus and the count 0.
-- [ ] 4.2 Update the tests that quote the old label, title or notice of the page of a gathering: `overview.integration.test.tsx`, `invitation-actions.integration.test.tsx`, `invitation.e2e.ts`, `overlays.e2e.ts` and `line-up.e2e.ts`. Verify that `git grep -nE "Notify (one member|[0-9]+ members|members)" -- client server` prints nothing.
+- [x] 4.1 In `ProjectLinkSection.tsx` let "Resend" send the notification for a `notifiable` member, with its sentence, notice and text for nobody. Verify with tests in `member.integration.test.tsx` for the request, the notice with the focus and the count 0.
+- [x] 4.2 Update the tests that quote the old label, title or notice of the page of a gathering: `overview.integration.test.tsx`, `invitation-actions.integration.test.tsx`, `invitation.e2e.ts`, `overlays.e2e.ts` and `line-up.e2e.ts`. Verify that `git grep -nE "Notify (one member|[0-9]+ members|members)" -- client server` prints nothing.
 
 ## 5. Documentation
 
-- [ ] 5.1 Update sections 5, 8 and 12 in `docs/arc42/` as `design.md` lists. Verify that `python3 dev/markdown_links.py` prints nothing and that no sentence still says that the reminder goes to a member who was never notified.
+- [x] 5.1 Update sections 5, 8 and 12 in `docs/arc42/` as `design.md` lists. Verify that `python3 dev/markdown_links.py` prints nothing and that no sentence still says that the reminder goes to a member who was never notified.
