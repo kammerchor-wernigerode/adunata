@@ -78,7 +78,7 @@ A page collects its queries that decide about the warning, which are its critica
 
 Two pages do not start from old data. The form of a table of the settings copies its values once when it opens, so old values would stay in the fields after a retry. The page for the invitations to a project leads away when no gathering takes responses, and an old list cannot decide that. Both show `LoadFailed` until the load works. A form that is already open keeps its input and shows the warning.
 
-The list of invitations to a gathering answers a missing gathering with status 200 and an empty list. The page for its invitations therefore asks for the gathering first in "Try again" and takes a new list of invitations only once the gathering has answered.
+The list of invitations to a gathering answers a missing gathering with status 200 and an empty list. The page for its invitations therefore asks for the gathering first in "Try again" and takes a new list of invitations only once the gathering has answered. When the gathering fails to load again, the page keeps the list it holds. It takes a first list even then, because without one it could not show the choice.
 
 The place of the warning does not change while its retry runs. `LastState` tells the page when a retry starts and ends, and `queriesAbovePage` keeps the warning above the page in between, also when only one area is still out of date.
 

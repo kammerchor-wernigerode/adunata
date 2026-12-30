@@ -34,8 +34,8 @@ A page of the organizer area whose record does not exist SHALL look like the pag
 - **THEN** the page reads "Perhaps the project was deleted." with the link "To the gatherings"
 
 #### Scenario: Only a list knows that the record is gone
-- **WHEN** an organizer opens the choice of members to invite to a gathering, and once more to a project, the record loads and a list of it answers with status 404 before the choice has shown
-- **THEN** the page for a missing record shows and names the gathering or the project
+- **WHEN** an organizer opens the choice of members to invite to a project, the project loads and a list of it answers with status 404 before the choice has shown
+- **THEN** the page for a missing record shows and names the project
 
 #### Scenario: Closed gathering exists
 - **WHEN** an organizer opens the invite page, and once more the line-up page, of a gathering that is cancelled or has ended
