@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { resultRendered } from '@/lib/resultRendered'
 import { failure } from '@/testing/answers'
-import { renderApp } from '@/testing/app'
+import { confirmQuestion, renderApp } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { lastStateText, lastStateWarnings, retryIn, warningAbovePage, warningBelow } from '@/testing/lastState'
 import { concert, inProject, row, serveRecords, totals } from '@/testing/records'
@@ -17,6 +17,7 @@ const server = setupApiServer()
 showSignsAtOnce()
 
 const noAnswer = () => HttpResponse.error()
+const accepted = () => new HttpResponse(null, { status: 204 })
 const askedMember = { memberId: 1, firstName: 'Ada', lastName: 'Lovelace', active: true, declineCount: 0 }
 
 function failing(...paths: string[]) {
@@ -185,6 +186,45 @@ describe('retry from the warning about the last state', () => {
       await waitFor(() => expect(document.activeElement).toBe(retryIn(warning)))
     },
   )
+})
+
+describe('warning about the last state after an action that changes the shown rows', () => {
+  it.each([
+    { action: 'a resend', act: async () => userEvent.click(screen.getByRole('button', { name: 'Resend mail to Clara Schumann' })) },
+    { action: 'the cancellation', act: () => confirmQuestion('Cancel gathering') },
+  ])('stays after $action until the responses have loaded', async ({ act: press }) => {
+    const { queryClient } = openPage('/gatherings/5')
+    const heading = await areaHeading('0 of 1 have answered')
+    failing('*/api/gatherings/5/overview')
+    await act(() => queryClient.invalidateQueries())
+    await warningBelow(heading)
+    const overview = heldRequest('*/api/gatherings/5/overview')
+    server.use(http.post('*/api/invitations/40/resend', accepted), http.post('*/api/gatherings/5/cancellation', accepted), overview.handler)
+    await press()
+    await overview.asked()
+    await act(resultRendered)
+    expect(screen.queryByText('mail failed')).toBeNull()
+    expect(lastStateWarnings()).toHaveLength(1)
+    overview.answer(HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, totals }))
+    await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
+  })
+
+  it('stays after new invitations until the list of the invited members has loaded', async () => {
+    const { queryClient } = openPage('/gatherings/5/invite')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    failing('*/api/gatherings/5/invitations')
+    await act(() => queryClient.invalidateQueries())
+    await warningAbovePage()
+    const invitations = heldRequest('*/api/gatherings/5/invitations')
+    server.use(http.post('*/api/gatherings/5/invitations', () => HttpResponse.json({ count: 1 }, { status: 201 })), invitations.handler)
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.')
+    await invitations.asked()
+    expect(lastStateWarnings()).toHaveLength(1)
+    invitations.answer(HttpResponse.json([]))
+    await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
+  })
 })
 
 describe('page with input that fails to load again', () => {

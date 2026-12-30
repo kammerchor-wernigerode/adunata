@@ -32,6 +32,7 @@ import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
+import { changeCached } from '@/lib/changeCached'
 import { hasTimes } from '@/lib/dayOrTime'
 import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invite/choice'
 import { preselectionId } from '@/participation/invite/Preselection'
@@ -150,7 +151,7 @@ function InvitePage() {
 
   function addInvitedToList() {
     const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: 0, memberId, firstName, lastName, linkActive: true, notified: true }))
-    queryClient.setQueryData<listInvitationsResponse>(getListInvitationsQueryKey(id), (cached) => (cached?.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
+    changeCached<listInvitationsResponse>(queryClient, getListInvitationsQueryKey(id), (cached) => (cached.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
   }
 
   function refreshLists() {
