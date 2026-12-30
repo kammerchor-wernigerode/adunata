@@ -11,7 +11,7 @@ These files come from it, and each one was changed for Adunata from 2026-11-21 o
 
 The main changes:
 
-- The checks are Adunata's checks up to integration, with and without Nix.
+- `factory/checks.sh` holds Adunata's checks up to integration, with and without Nix. No script of the factory runs it. A builder may run it. CI runs these checks after the push. The gate checks only whether a branch changes a protected file.
 - A feature becomes an OpenSpec change on the job branch, which replaces the spec of the original. The reviewers check the code against it.
 - The role `approver` of the original is removed. No agent decides about a merge. After CI and the review bots pass, `factory/bin/job merge` sends a branch that changes a path of `human_paths` in `config.json` to a person and merges every other one once each comment of the last local review has a reply. A failing check or an open remark sends the job back to the builder.
 - The factory runs in coding agents other than Claude Code too.
@@ -28,7 +28,7 @@ The main changes:
 - A conflict with the base branch that `factory/bin/job publish` or `factory/bin/job merge` finds starts a new round, in which the builder merges the base and resolves the conflict. The script writes the files in conflict to `round-N/conflict.md`. In the last allowed round the job goes to a person. So does a job whose builder is blocked, and a job that a person had already approved stays with that person.
 - CodeRabbit reads only the pull requests of jobs with high risk. The description of every other one opts out.
 - A job has up to five rounds instead of three. A text round after a normal round does not count.
-- The builder has no Stop hook. It runs single checks while it works and `factory/checks.sh` as its last step. The gate confirms that run.
+- The builder has no Stop hook. It builds and tests its change and decides how much to run.
 - Two steps follow the reviews. `factory/bin/job publish` waits for pending checks, syncs the base branch, pushes once per round and opens the pull request ready. A round that changed only texts since a remote review whose checks passed skips the sync, so that CI builds nothing again, and a round without a commit skips the push too. A second run waits for CI and the review bots and writes `round-N/review-remote.md`, so the orchestrator learns of the free place as soon as the push is done. The wait ends once the reviews are done and a comment sends the job back. The builder then starts while CI still runs and looks at the remaining checks before it finishes. `factory/bin/job merge` then decides by the changed paths and merges the verified head.
 - The builder commits and never pushes. Only the scripts push.
 - The builder starts fresh in every round. It writes its replies to comments and threads into replies.json. The next review reads them with the threads of the last remote review and raises again what stays open. A blocking comment that raises an answered blocking comment again sends the job to a human. After the push the script posts the replies on the threads and resolves every thread of the last remote review.

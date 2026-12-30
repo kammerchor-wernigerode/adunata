@@ -22,7 +22,7 @@ worktree           → factory/<job-id> from origin/<base>
 spec-writer (opus) → an OpenSpec change on the branch, with spec.md pointing to it; a small fix gets only spec.md
 route (script)     → the same set, plus the OpenSpec reviewer when spec.md names a change
 builder (opus)     → a new one each round; commits only, never pushes; a settle run only replies
-gate (script)      → checks.sh; FAIL → builder gets the log, no reviewers start
+gate (script)      → no protected file changed; FAIL → builder restores it, no reviewers start. CI runs the checks after the push
 review             → code review (script) + routed ui and openspec, parallel, wait for all; blocking → builder
 publish (script)   → all PASS: wait for pending checks, sync origin/<base> (a conflict → builder), one push, PR opened ready "Closes #<n>" or marked ready; only texts changed since a remote CHANGES: no sync, and without a commit no push
 remote (script)    → wait for CI and the review bots, or only for the reviews when they object → round-N/review-remote.md; CHANGES → builder → gate → review, but feedback that waits sends the job to the builder whatever the verdict
@@ -37,9 +37,8 @@ A job has at most `max_rounds` build rounds (`config.json`). A round is one buil
 
 ```
 <repo>/factory/config.json                     concurrency, stash, rounds, labels, routing, CI, prices
-<repo>/factory/checks.sh                       the repo's checks; the gate runs it
 <repo>/factory/bin/job                         the only writer of job.json and overview.json
-<repo>/factory/bin/gate                        runs checks.sh in a worktree → round-N/checks.md
+<repo>/factory/bin/gate                        looks for changed protected files → round-N/checks.md
 <repo>/factory/bin/route                       risk + surfaces, and the change that spec.md names → the job's agents
 <repo>/factory/jobs/overview.json              the open jobs and the last five finished ones; the dashboard polls it, and every change of a job writes it
 <repo>/factory/jobs/<job-id>/job.json          the job's state
@@ -67,7 +66,7 @@ Read `job.json` with `cat` when you need a field. Read agents' files only by the
 Each role is a file in `<repo>/.claude/agents/<role>.md`: frontmatter with `name`, `description`, `tools`, `model` and `effort`, then the instructions. The `effort` fits the role's task, so a job's quality never depends on the effort of your session. How you start one depends on the harness you run in:
 
 - **Claude Code**: use the Agent tool in the background with `subagent_type` set to the role. Pass `model` from `job.json` `agents` for the reviewers, and never for intake, spec-writer or builder: their frontmatter sets it. Never pass `effort`: the frontmatter sets it for every role.
-- **Another harness with subagents**, such as Codex or Antigravity: start a subagent with your harness's own tool. Its prompt is `Read <repo>/.claude/agents/<role>.md and follow everything after its frontmatter as your instructions.` followed by the prompt below. Take the model of a reviewer from `agents` in `job.json` and the model of every other role from its frontmatter. If your harness offers no matching one, use its default. Set the effort from the frontmatter if your harness lets you, else tell the user once that roles run at the default effort. The tool list binds only in Claude Code. The gate still decides.
+- **Another harness with subagents**, such as Codex or Antigravity: start a subagent with your harness's own tool. Its prompt is `Read <repo>/.claude/agents/<role>.md and follow everything after its frontmatter as your instructions.` followed by the prompt below. Take the model of a reviewer from `agents` in `job.json` and the model of every other role from its frontmatter. If your harness offers no matching one, use its default. Set the effort from the frontmatter if your harness lets you, else tell the user once that roles run at the default effort. The tool list binds only in Claude Code. The gate still fails a changed protected file. CI decides about the code.
 - **A frontend that can start an agent in an existing directory**, such as T3 Code with a thread bound to an existing worktree: start every role that works in the worktree there, at the job's `worktree` from `job.json`. The role's reply is its last line in that thread. The scripts still create and remove the worktree, so hooks such as git-worktree-init run as for any `git worktree add`.
 - **A harness without subagents**: act as each role yourself, one at a time, by reading its file and following it. Run one job at a time then, whatever `concurrency` says, and keep to the one file each role writes.
 
@@ -103,7 +102,7 @@ When an agent or script finishes, advance its job at once, also when the job is 
 **gate.** Run `factory/bin/gate <id>`. It prints `GATE: PASS` or `GATE: FAIL`.
 
 - PASS: `factory/bin/job advance <id> review` and go to **review**. It fixes the reviewers of the round as the keys of `reviews` in `job.json` and writes `round-<N>/earlier-comments.json`.
-- FAIL: `factory/bin/job advance <id> build`. If it refuses because this was the last round, `factory/bin/job advance <id> needs-human` instead. Otherwise start a new builder for the next round with `The gate failed: read round-<N-1>/checks.md and checks.log, fix it, commit, and update build.md.` No reviewer runs on a failing build.
+- FAIL: `factory/bin/job advance <id> build`. If it refuses because this was the last round, `factory/bin/job advance <id> needs-human` instead. Otherwise start a new builder for the next round with `The gate failed: read round-<N-1>/checks.md, restore the protected files it lists as point 4 of "Read first" in builder.md says, commit, and update build.md.` No reviewer runs on such a branch.
 
 **review.** Start every reviewer of the round at once, so they run in parallel. The keys of `reviews` in `job.json` name them:
 

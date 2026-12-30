@@ -1,6 +1,6 @@
 ---
 name: markdown-links
-description: Check and repair the links between Markdown files of Adunata with dev/markdown_links.py. Use after moving, renaming or deleting a Markdown file or a heading, after archiving an OpenSpec change, before committing documentation, specs or OpenSpec changes and whenever factory/checks.sh or the flake check markdownLinks reports a broken link.
+description: Check and repair the links between Markdown files of Adunata with dev/markdown_links.py. Use after moving, renaming or deleting a Markdown file or a heading, after archiving an OpenSpec change, before committing documentation, specs or OpenSpec changes and whenever CI or the flake check markdownLinks reports a broken link.
 ---
 
 # Markdown links
@@ -69,4 +69,4 @@ Archiving moves `openspec/changes/<name>/` one level deeper to `openspec/changes
 
 ## Where it runs
 
-`factory/checks.sh` runs the script, so the gate of the software factory fails on a broken link. With Nix the check is `markdownLinks` of the flake target `lint`. The gate also runs the tests of the script in `dev/test_markdown_links.py`, as the check `scriptTests` of the same target. [Tests and lints](../../../CONTRIBUTING.md#tests-and-lints) names the command for them.
+CI runs the script for every pull request, as the check `markdownLinks` of the flake targets `quick` and `lint`, so a broken link costs a failed run. CI also runs the tests of the script in `dev/test_markdown_links.py`, as the check `scriptTests` of the same targets. [Tests and lints](../../../CONTRIBUTING.md#tests-and-lints) names the command for them.

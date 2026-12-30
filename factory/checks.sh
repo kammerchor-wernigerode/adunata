@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Adunata's checks up to integration. Exit 0 only when the branch is fit to review.
-#
-# The factory's gate runs this script from the main checkout with a job's worktree as the
-# working directory. People run it from the root of their checkout before a push.
+# Adunata's checks up to integration, for a full run on your own machine. CI runs them
+# again. Start the script in the root of the checkout.
 # With Nix it builds the flake target `integration`, which sees only files that Git tracks.
 # Without Nix it runs the checks of that target that need no Nix, one by one, and needs the
 # services of compose.yaml. CONTRIBUTING.md names the checks that only Nix runs.

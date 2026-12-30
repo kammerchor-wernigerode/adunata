@@ -77,7 +77,7 @@ Decisions you made where the request was ambiguous, each with a one-line reason.
 - Prefer the smallest change that fully meets the issue, read through intake's Scope. Don't add options, fallbacks or "nice to have" extras.
 - Reuse what exists. If the repo already has a pattern for this (a component, a helper, a doc convention), name it and require it.
 - Include the documentation updates the change needs as requirements or tasks, as `AGENTS.md` and `openspec/config.yaml` describe.
-- `factory/checks.sh` runs the repo's tests, lint and build on every round, so don't restate it as a criterion. Ask for new tests where the behaviour can be tested.
+- CI runs the repo's tests, lint and build after the push of a round, and the builder decides how much to run before. So don't restate it as a criterion or a task. Ask for new tests where the behaviour can be tested.
 - Never require a change to a file matching `protected_paths` in `factory/config.json`: the gate fails any branch that modifies one.
 - Leave `git status --porcelain` empty in the worktree when you finish.
 
