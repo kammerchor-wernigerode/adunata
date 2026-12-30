@@ -59,7 +59,9 @@ A skeleton was rejected. It would need the announcement and the shortest time of
 
 ### Existing refresh is enough
 
-The forms and the actions that create, change, cancel or delete a gathering already invalidate the list. The page adds no refresh of its own. Cancelling and deleting start this load without waiting for it, because the page now observes the list and a slow answer would otherwise keep a finished action running. After a step the focus goes to the main heading, as after every change of the page.
+The forms and the actions that create, change, cancel or delete a gathering already invalidate the list. The page adds no refresh of its own. Cancelling and taking a member back start this load without waiting for it, because the page now observes the list and a slow answer would otherwise keep a finished action running. After a step the focus goes to the main heading, as after every change of the page.
+
+The list of gatherings waits for its data when it opens, so a load that runs at that moment would hold it back. After a deletion, and after a cancellation that finds the gathering deleted, the client therefore takes the gathering out of the loaded list, opens the page with it and loads the list again afterwards. A loader that never waits for a loaded list was rejected, because the list would then open with outdated entries after every other change.
 
 ### Architecture documentation
 

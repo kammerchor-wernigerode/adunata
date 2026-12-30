@@ -10,8 +10,8 @@
 - [x] 2.2 Add the component with the two links and show it as the first element of the head. Verify with integration tests of the page that both links have name and address, that a step opens the neighbour with the focus on its main heading, that a cancelled gathering shows the links, and that the link without a target is disabled, has no address and is skipped by Tab
 - [x] 2.3 Request the list of gatherings in the loader as secondary data and give `GatheringSkeleton` a row of the same height. Verify with integration tests in `loading.integration.test.tsx` that the page appears after 1 second with disabled links when only the list is missing, that they get their targets once it arrives, and that a failed list shows no failure
 - [x] 2.4 Update section 8 of `docs/arc42/` with the exception for data that only give a link its target. Verify that `python3 dev/markdown_links.py` prints nothing
-
 - [x] 2.5 Start the reload of the list after a cancellation and a deletion without waiting for it, and read the notice about invited members with `useArrivalNotice`. Verify with integration tests that both actions end with a list that has no answer and that Back shows no notice on the page of the neighbour
+- [x] 2.6 Start the reload of the list after "Take back" without waiting for it, and take a deleted gathering out of the loaded list before the list of gatherings opens. Verify with integration tests that, with a list that has no answer, the notice about the member shows and the list of gatherings opens without the deleted gathering
 
 ## 3. Browser
 
