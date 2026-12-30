@@ -33,7 +33,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/'
     if (counts.status === 404) reportMissing('gathering', load)
     else answeredData(counts)
   },
-  remountDeps: ({ params }) => params,
+  remountDeps: ({ params, search }) => ({ ...params, ...search }),
   component: EditGatheringPage,
 })
 
