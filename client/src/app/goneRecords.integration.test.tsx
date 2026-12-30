@@ -252,6 +252,37 @@ describe('page with input whose record disappears', () => {
     expect(screen.queryByRole('checkbox', { name: /Clara/ })).toBeNull()
   })
 
+  it('keeps who is invited on /gatherings/5/invite when the deleted gathering fails to load beside its empty list of invitations', async () => {
+    serveRecords(server)
+    const invitation = { id: 40, memberId: 2, firstName: 'Clara', lastName: 'Schumann', linkActive: true, notified: true }
+    server.use(http.get('*/api/gatherings/5/invitations', () => HttpResponse.json([invitation])))
+    const { queryClient } = renderApp('/gatherings/5/invite')
+    await screen.findByText('invited')
+    server.use(
+      http.get('*/api/gatherings/5', failure),
+      http.get('*/api/gatherings/5/invitations', () => HttpResponse.json([])),
+    )
+    await act(() => queryClient.invalidateQueries())
+    await lastStateWarning()
+    expect(queryClient.getQueryData(getListInvitationsQueryKey(5))).toMatchObject({ data: [] })
+    expect(screen.getByText('invited')).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: /Clara/ })).toBeNull()
+  })
+
+  it('shows the choice on /gatherings/5/invite when its first list of invitations loads while the gathering fails to load again', async () => {
+    serveRecords(server)
+    server.use(http.get('*/api/gatherings/5/invitations', failure))
+    renderApp('/gatherings/5/invite')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    server.use(
+      http.get('*/api/gatherings/5', failure),
+      http.get('*/api/gatherings/5/invitations', () => HttpResponse.json([])),
+    )
+    await userEvent.click(retry)
+    expect(await screen.findByRole('checkbox', { name: /Clara/ })).toBeTruthy()
+    await lastStateWarning()
+  })
+
   it('does not call an invitation missing when the session has ended', async () => {
     serveRecords(server)
     const { router, queryClient } = renderApp('/gatherings/5/invitations/40')

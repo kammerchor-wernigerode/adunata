@@ -85,7 +85,10 @@ function InvitePage() {
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone(data !== undefined && hasTimes(data))
   const memberList = loadFailed ? undefined : loadedData(members)
   const sectionList = loadFailed ? undefined : loadedData(sections)
-  const lastInvitationList = useLast(loadFailed || gone || gathering.isFetching ? undefined : loadedData(invitations))
+  const [invitationsTaken, setInvitationsTaken] = useState(false)
+  const mayBelongToDeletedGathering = gone || gathering.isFetching || (gathering.isError && invitationsTaken)
+  const lastInvitationList = useLast(loadFailed || mayBelongToDeletedGathering ? undefined : loadedData(invitations))
+  if (!invitationsTaken && lastInvitationList) setInvitationsTaken(true)
   const currentInvitationList = loadFailed ? undefined : lastInvitationList
   const [shownInvitationList, setShownInvitationList] = useState(currentInvitationList)
   if (!leaving && shownInvitationList !== currentInvitationList) setShownInvitationList(currentInvitationList)
