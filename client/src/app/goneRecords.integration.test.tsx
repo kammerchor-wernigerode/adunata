@@ -115,6 +115,39 @@ describe('page with input whose record disappears', () => {
     },
   )
 
+  it.each([
+    ['/gatherings/5/invite', '*/api/gatherings/5/invitations', 'gathering'],
+    ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
+  ])('moves the focus to the main heading of the page for a missing record when "Try again" on %s finds the record gone', async (path, address, record) => {
+    const deleted = serveRecords(server)
+    server.use(http.get(address, failure, { once: true }))
+    renderApp(path)
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    deleted.add(record)
+    await userEvent.click(retry)
+    expect(await screen.findByText(`Perhaps the ${record} was deleted.`)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(mainHeading()))
+  })
+
+  it.each([
+    ['/gatherings/5/invite', '*/api/gatherings/5/invitations', 'gathering'],
+    ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
+  ])('asks for the gatherings again behind "To the gatherings" when %s finds its record gone', async (path, address, record) => {
+    const deleted = serveRecords(server)
+    server.use(http.get(address, failure, { once: true }))
+    renderApp(path)
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    deleted.add(record)
+    await userEvent.click(retry)
+    const link = await screen.findByRole('link', { name: 'To the gatherings' })
+    const gatherings = heldRequest('*/api/gatherings')
+    server.use(gatherings.handler)
+    await userEvent.click(link)
+    await gatherings.asked()
+    gatherings.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+    await waitFor(() => expect(mainHeading().textContent).toBe('Gatherings'))
+  })
+
   it('moves the focus to the main heading when "Try again" in the warning finds the record gone', async () => {
     const deleted = serveRecords(server)
     const { queryClient } = renderApp('/gatherings/5/edit')

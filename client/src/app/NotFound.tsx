@@ -6,6 +6,7 @@ import { type FrameKind, useFrame } from '@/app/frame'
 import { PageNotice } from '@/app/PageNotice'
 import { RecordLink } from '@/components/RecordLink'
 import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
+import { useRecordGone } from '@/hooks/shownReasons'
 import { useTranslate } from '@/l10n/translate'
 import { isRecordKind, missingRecords } from '@/lib/missingRecords'
 
@@ -21,6 +22,7 @@ export function NotFound({ data }: { data?: unknown }) {
   const frame = surrounding ?? ownFrame
   const record = isRecordKind(data) ? data : undefined
   useClearedLoadingAnnouncement()
+  useRecordGone(record)
 
   useEffect(() => {
     if (frame) focusArrival()
