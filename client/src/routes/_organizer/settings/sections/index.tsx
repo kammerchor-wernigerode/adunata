@@ -56,6 +56,7 @@ function SectionListPage() {
   const failed = failedToLoad(sections) || (failedToLoad(members) && sectionList !== undefined && sectionList.length > 0)
   const memberList = failedToLoad(members) ? undefined : loadedData(members)
   const list = memberList && sectionList
+  const shownQueries = sectionList?.length ? [sections, members] : [sections]
   const unassigned = memberList ? countMembers(memberList, 'none') : 0
 
   useEffect(() => {
@@ -101,7 +102,7 @@ function SectionListPage() {
 
   return (
     <>
-      <LastState queries={failed ? [] : [sections, members]} />
+      <LastState queries={failed ? [] : shownQueries} />
       <PageTitle id={`${id}-title`} title={translate('sections-title')} action={sectionList && sectionList.length > 0 ? add : undefined} />
       <p className="-mt-2 max-w-reading text-muted-foreground">{translate('sections-hint')}</p>
       {saved && (

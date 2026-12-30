@@ -17,7 +17,7 @@ import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answe
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, statusRegions, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
-import { warningAbovePage } from '@/testing/lastState'
+import { lastStateWarnings, warningAbovePage } from '@/testing/lastState'
 import { setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
@@ -279,6 +279,20 @@ describe('list of sections', () => {
     renderApp('/settings/sections')
     expect(await screen.findByRole('heading', { level: 2, name: 'No sections yet' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('warns about old data without sections only when the sections fail to load again', async () => {
+    signedIn([])
+    const { queryClient } = renderApp('/settings/sections')
+    await screen.findByRole('heading', { level: 2, name: 'No sections yet' })
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(queryClient.getQueryState(getListMembersQueryKey())?.status).toBe('error'))
+    await act(resultRendered)
+    expect(lastStateWarnings()).toEqual([])
+    server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.invalidateQueries())
+    await warningAbovePage()
   })
 
   it('invites to add the first section without a page action', async () => {
