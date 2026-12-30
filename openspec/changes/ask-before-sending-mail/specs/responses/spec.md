@@ -50,6 +50,17 @@ The notice of "Notice after resending from the overview" SHALL stand in a region
 - **WHEN** an organizer confirms "Send invitation" for a row and the server accepts
 - **THEN** the region that stood in the row before the press holds the notice, and a screen reader announces it
 
+### Requirement: Reload of the overview after resending
+After the server has accepted a resend from a row of the overview, the question SHALL close and the notice SHALL take the focus without waiting until the overview has loaded again. When the loaded overview reports the new mail as failed while the notice has the focus, the button that replaces the notice SHALL take the focus.
+
+#### Scenario: Overview still loads
+- **WHEN** the server accepts a resend from a row and the overview then takes long to load again
+- **THEN** the question is closed and the notice has the focus while the overview still loads
+
+#### Scenario: Button replaces the notice
+- **WHEN** the notice has the focus and the overview loads again with the mail of that row failed
+- **THEN** the notice is gone and the button to resend has the focus
+
 ## MODIFIED Requirements
 
 ### Requirement: Notice in a row of the overview
@@ -168,12 +179,12 @@ A click on the remind button SHALL open a dialog that names the number of member
 - **WHEN** the dialog is open and the organizer has not confirmed
 - **THEN** Adunata sends nothing
 
-### Requirement: Dialog of "Notify members"
-The button SHALL open a shadcn `Dialog` with the title "Notify members?", in German "Mitglieder benachrichtigen?", the text "4 members of the line-up receive the invitation to {title} by mail.", in German "4 Mitwirkende bekommen die Einladung zu {title} per Mail.", and below it the names as text, joined as places are joined. With more than twelve names they SHALL stand behind "Show names", in German "Namen zeigen". It SHALL offer "Notify", in German "Benachrichtigen", and "Back", in German "Zurück".
+### Requirement: Dialog of "Notify line-up" on the overview
+The button SHALL open a shadcn `Dialog` with the title "Notify the line-up?", in German "Mitwirkende benachrichtigen?", the text "4 members of the line-up receive the invitation to {title} by mail.", in German "4 Mitwirkende bekommen die Einladung zu {title} per Mail.", and below it the names as text, joined as places are joined. With more than twelve names they SHALL stand behind "Show names", in German "Namen zeigen". It SHALL offer "Notify", in German "Benachrichtigen", and "Back", in German "Zurück".
 
 #### Scenario: Dialog with four names
-- **WHEN** an organizer chooses "Notify 4 members" on the overview of "Probe"
-- **THEN** a dialog opens with "Notify members?", "4 members of the line-up receive the invitation to Probe by mail.", the four names joined with "and", "Notify" and "Back", and no mail is queued
+- **WHEN** an organizer chooses "Notify line-up (4)" on the overview of "Probe"
+- **THEN** a dialog opens with "Notify the line-up?", "4 members of the line-up receive the invitation to Probe by mail.", the four names joined with "and", "Notify" and "Back", and no mail is queued
 
 #### Scenario: Many names
 - **WHEN** an organizer opens the dialog for 13 members

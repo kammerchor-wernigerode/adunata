@@ -23,14 +23,14 @@ The three places render their button only while the data offers the action, and 
 
 ### Decisions of the issue
 
-- Each of the four buttons opens a dialog that names the member, the mail and the end of the old link.
+- Each button that mails one member opens a dialog that names the member, the mail and the end of the old link.
 - `user-interface` holds the rule and its limit to three kinds of actions. An action that changes several things at once need not ask when it can be undone.
 - The step "Check" counts as the question. An action that already asks names the mail in that question and asks once.
 - The mail with a sign-in link needs no question.
 
 ### `QuestionDialog` with the primary variant
 
-The four buttons use `QuestionDialog`. It gains a property for the variant of its confirming button, with the destructive one as the default. A mail is no loss of data, and the dialogs that remind and notify already send with the primary variant, so an error colour here would weaken its meaning. A new dialog component was the alternative and would repeat lock, failure and focus.
+The five buttons use `QuestionDialog`. It gains a property for the variant of its confirming button, with the destructive one as the default. A mail is no loss of data, and the dialogs that remind and notify already send with the primary variant, so an error colour here would weaken its meaning. A new dialog component was the alternative and would repeat lock, failure and focus.
 
 ### The question does not depend on its button
 
@@ -42,7 +42,7 @@ The notice of a row outlives a change of its group too. `OverviewContent` rememb
 
 The page of one invitation starts afresh for each invitation with `remountDeps`. Without it a jump in the history to another invitation would keep the question about the member of the page before.
 
-"Revoke link" keeps its own failure region on both pages. The failures of the four buttons show only in the question.
+"Revoke link" keeps its own failure region on both pages. The failures of the five buttons show only in the question.
 
 ### Labels that name the mail
 
@@ -50,16 +50,33 @@ The page of one invitation starts afresh for each invitation with `remountDeps`.
 
 The notices of success keep their texts.
 
-### Texts of the four questions
+### Texts of the five questions
 
 |Action|Title|Description|
 |-|-|-|
 |"Send invitation"|"Send invitation to {name}?"|"{name} gets a mail with the invitation to {title}."|
 |"Send cancellation"|"Send cancellation to {name}?"|"{name} gets a mail with the cancellation of {title}."|
 |"Invite again"|"Invite {name} again?"|"{name} gets a mail with the invitation to the project {project}."|
+|"Send invitation" for a project|"Send invitation to {name}?"|"{name} gets a mail with the invitation to the project {project}."|
 |"Send reminder"|"Send reminder to {name}?"|"{name} gets a mail with the reminder of the project {project}."|
 
-While a working link exists, "The mail holds a new link. The old link stops working then." follows, except for the cancellation. It is one text of the catalog for three questions. The specs hold the German texts.
+While a working link exists, "The mail holds a new link. The old link stops working then." follows, except for the cancellation. It is one text of the catalog for four questions. The specs hold the German texts.
+
+### Invitation and reminder on the page of a member of a project
+
+A member of the line-up receives either the invitation to the project or its reminder, never both. `ProjectLinkSection` renders one button whose label, request and texts follow the kind. Its id follows the kind too. After "No invitation went out, …" the section can offer the reminder in its place, and the focus then goes to the main heading instead of a button that sends another mail.
+
+### Old link in the dialog "Notify the line-up?"
+
+The notification replaces the link of its member. Most recipients never had one, but a member who was asked before and then joined the line-up by hand can hold a link that works. So the dialog of a project adds a sentence about the link only when a recipient has one, which `linkActive` of the line-up says. The sentence speaks of whoever has a link, because it does not hold for all of them. The dialog on the overview of a gathering needs no such sentence, because its recipients have no link to that gathering yet.
+
+### Reload of the overview after a mail from a row
+
+The question closes as soon as the server has accepted the mail, and the overview loads behind it. Waiting for that load would keep the notice out of reach on a slow connection. The load can report the new mail as failed and swap the notice for the button. The button then takes the focus when the notice had it.
+
+### Order of the archive
+
+This change builds on `notify-line-up-of-project`, which introduces the invitation to a project for one member, and its deltas change requirements of that change. So `notify-line-up-of-project` is archived first.
 
 ### Name for one member, number for a group
 
@@ -77,7 +94,7 @@ Which members get a new link is decided when the mail is composed, five minutes 
 
 `docs/arc42/08-cross-cutting-concepts.md` changes in two places:
 
-- "Personal links" names "Resend" as a sender of the reminder of a project. The name becomes "Send reminder".
+- "Personal links" names "Resend" as a sender of the invitation to a project and of its reminder. The names become "Send invitation" and "Send reminder".
 - The rule in "User interface" about dialogs that send a request says that a question before a mail to one member uses `QuestionDialog` too, and that every action that mails somebody else asks first, with a link to `user-interface`.
 
 No other section is affected. No decision needs a record, because section 8 holds the rule and the component, and labels and texts are behavior that the specs hold.

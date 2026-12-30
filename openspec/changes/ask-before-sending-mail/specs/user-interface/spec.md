@@ -6,7 +6,7 @@
 An action of an organizer that sends a mail to somebody else SHALL ask before it sends. Going back SHALL send nothing. The step "Check" of an invitation SHALL count as the question. An action that already asks for another reason SHALL ask only once and name the mail in that question. A mail that people request for themselves, such as the one with a sign-in link, SHALL need no question.
 
 #### Scenario: Mail to one member
-- **WHEN** an organizer presses "Send invitation" on the page of an invitation, "Send invitation" or "Send cancellation" in a row of the overview, or "Invite again" or "Send reminder" on the page of a member of a project
+- **WHEN** an organizer presses "Send invitation" on the page of an invitation, "Send invitation" or "Send cancellation" in a row of the overview, or "Invite again", "Send invitation" or "Send reminder" on the page of a member of a project
 - **THEN** no request goes out and a question is open each time
 
 #### Scenario: Going back
@@ -59,7 +59,7 @@ The question of "Send invitation", "Send cancellation", "Invite again" for one m
 - **THEN** the question closes, no request goes out and the button that opened it has the focus
 
 #### Scenario: Server fails
-- **WHEN** an organizer confirms each of the four questions and the server answers with status 500
+- **WHEN** an organizer confirms each of these questions and the server answers with status 500
 - **THEN** each question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and its confirming button is enabled and has the focus
 
 #### Scenario: Refusal
