@@ -1258,8 +1258,19 @@ mod integration {
         instance.start("PUT", format!("/api/organizers/{member}"), Value::Null)
     }
 
+    async fn until_grant_waits(
+        instance: &Instance,
+        granting: &mut JoinHandle<(StatusCode, Value)>,
+    ) {
+        let ended = tokio::select! {
+            ended = granting => Some(ended.unwrap()),
+            () = until_requests_wait(&instance.pool, 1) => None,
+        };
+        assert_eq!(ended, None, "the grant ended without waiting for the role");
+    }
+
     #[tokio::test]
-    async fn a_grant_to_another_member_during_the_revocation_of_the_acting_organizer() {
+    async fn a_grant_while_its_organizer_loses_the_role_counts_only_if_the_revocation_fails() {
         for (revoked, expected) in [
             (true, StatusCode::UNAUTHORIZED),
             (false, StatusCode::NO_CONTENT),
@@ -1268,8 +1279,8 @@ mod integration {
             let clara = instance.organizer("clara").await["id"].as_i64().unwrap();
             let ada = instance.add(&ada()).await["id"].as_i64().unwrap();
             let revoking = revocation_in_progress(&instance, instance.root).await;
-            let granting = start_grant(&instance, ada);
-            until_requests_wait(&instance.pool, 1).await;
+            let mut granting = start_grant(&instance, ada);
+            until_grant_waits(&instance, &mut granting).await;
             let holders = if revoked {
                 revoking.commit().await.unwrap();
                 vec![clara]
@@ -1289,8 +1300,8 @@ mod integration {
         let clara = instance.organizer("clara").await["id"].as_i64().unwrap();
         let ada = instance.add(&ada()).await["id"].as_i64().unwrap();
         let revoking = revocation_in_progress(&instance, clara).await;
-        let granting = start_grant(&instance, ada);
-        until_requests_wait(&instance.pool, 1).await;
+        let mut granting = start_grant(&instance, ada);
+        until_grant_waits(&instance, &mut granting).await;
         revoking.commit().await.unwrap();
         let (status, body) = granting.await.unwrap();
         assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
@@ -1325,8 +1336,8 @@ mod integration {
                     .unwrap();
                 }
                 let member = if to_themselves { instance.root } else { ada };
-                let granting = start_grant(&instance, member);
-                until_requests_wait(&instance.pool, 1).await;
+                let mut granting = start_grant(&instance, member);
+                until_grant_waits(&instance, &mut granting).await;
                 losing.commit().await.unwrap();
                 let (status, body) = granting.await.unwrap();
                 assert_eq!(status, StatusCode::UNAUTHORIZED, "{case}: {body}");
@@ -1346,8 +1357,8 @@ mod integration {
             .execute(&mut *holding)
             .await
             .unwrap();
-        let granting = start_grant(&instance, id);
-        until_requests_wait(&instance.pool, 1).await;
+        let mut granting = start_grant(&instance, id);
+        until_grant_waits(&instance, &mut granting).await;
         let deactivating = instance.start_change(&deactivated(&clara));
         until_requests_wait(&instance.pool, 2).await;
         holding.rollback().await.unwrap();
