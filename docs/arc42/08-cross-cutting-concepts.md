@@ -415,9 +415,11 @@ The data of a page are critical or secondary.
 |Kind|Meaning|Failure|
 |-|-|-|
 |Critical|The title or the main content needs them.|The whole page shows its error notice at once.|
-|Secondary|They belong to an [area of the page](12-glossary.md) or only give a link its target.|For data of an area, only the area shows a failure with its own retry.|
+|Secondary|They belong to an [area of the page](12-glossary.md) or only give a link its target or a field its suggestions.|For data of an area, only the area shows a failure with its own retry.|
 
 Secondary data that only give a link its target, such as the list of gatherings for the links to the previous and the next gathering, belong to no area. The link is disabled until they are there, and no failure shows. When they fail to load again, the link keeps its target without a warning. A failure notice was rejected, because the page that lists the targets reports the failure and offers the retry.
+
+Secondary data that only give a field its suggestions, such as the list of gatherings for the title and the places in the form of a gathering, belong to no area either. The field works without them, so the form never waits for them, and a save does not wait until they have loaded again. No failure shows, and when they fail to load again, the field keeps its suggestions without a warning. A failure notice was rejected, because the form is complete without suggestions.
 
 The loader of a page starts all its requests together and waits for them, so that a fast page appears in one step. One clock counts from the press that opens the page, also when the loader leads to another page. Once it runs out, the page appears with what is there, and a [skeleton](12-glossary.md) stands for each missing area. While critical data are missing, the skeleton of the whole page stands instead. A page without a skeleton waits for the data that its loader waits for. The check of a session that the client already knows holds the page back for no longer than this clock. When it fails later, the page stays. A page also stays when its address is opened again and a request then fails. The capability [`user-interface`](../../openspec/specs/user-interface/spec.md) holds the times and the texts.
 

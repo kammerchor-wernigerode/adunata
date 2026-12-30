@@ -196,7 +196,7 @@ describe('step "Check the change"', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     await waitFor(() => expect(document.activeElement).toBe(heading))
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Adventssingen' })).toBeNull()
-    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Title' })).toBeNull()
     expect(paragraphs()).toEqual([
       'Adventssingen joins Weihnachtsoratorium. For its 27 invited members this then holds:',
       '18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.',

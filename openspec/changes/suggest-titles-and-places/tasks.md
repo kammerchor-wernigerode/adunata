@@ -6,9 +6,9 @@
 
 ## 2. List and title
 
-- [ ] 2.1 Add the shared component for the list with its keys and use it for "Title", with the list of gatherings from `useListGatherings`. Change existing tests of client and end-to-end tests that look for a `textbox` named "Title" and give tests that now request the list a handler. Verify with integration tests that the list stays closed on focus and after "Save & add another", that the arrow keys and Enter choose without a save, that Enter without a mark saves the typed title, that a refused save closes the list, that Escape keeps text and focus, and that role, name, active descendant and axe are right
+- [x] 2.1 Add the shared component for the list with its keys and use it for "Title", with the list of gatherings from `useListGatherings`. Change existing tests of client and end-to-end tests that look for a `textbox` named "Title" and give tests that now request the list a handler. Verify with integration tests that the list stays closed on focus and after "Save & add another", that the arrow keys and Enter choose without a save, that Enter without a mark saves the typed title, that a refused save closes the list, that Escape keeps text and focus, and that role, name, active descendant and axe are right
 - [x] 2.2 Invalidate the list of gatherings in `settle()` without waiting for it. Verify with integration tests that a save finishes while that list gets no answer, and that a list with status 500 leaves the form without a failure, without the warning about the last state and able to save
-- [ ] 2.3 Add data that only give a field its suggestions to "State of a source of data" in section 8 of `docs/arc42/`. Verify that `python3 dev/markdown_links.py` prints nothing
+- [x] 2.3 Add data that only give a field its suggestions to "State of a source of data" in section 8 of `docs/arc42/`. Verify that `python3 dev/markdown_links.py` prints nothing
 
 ## 3. Places
 

@@ -47,7 +47,7 @@ const mainHeading = (page: Page) => page.getByRole('heading', { level: 1 })
 const groupOf = (page: Page, side: 'left' | 'right') => page.locator(`[data-group=${side}]`)
 const sectionOf = (page: Page, heading: string) => page.locator('main section').filter({ has: page.getByRole('heading', { name: heading }) })
 const firstCard = (page: Page) => page.locator('main [data-slot=section]').first()
-const titleField = (page: Page) => page.getByRole('textbox', { name: 'Title' })
+const titleField = (page: Page) => page.getByRole('combobox', { name: 'Title' })
 const projects = (page: Page) => page.getByRole('group', { name: 'Projects' })
 
 async function answer(page: Page, path: string, json: unknown): Promise<void> {

@@ -16,6 +16,7 @@ import {
   getListGatheringsQueryKey,
   getListProjectsQueryKey,
   getListProjectsQueryOptions,
+  useListGatherings,
   useListProjects,
 } from '@/api/generated/api'
 import type { Gathering, GatheringInput, JoinCheck, MembersToTell, ValidationErrors } from '@/api/generated/model'
@@ -53,10 +54,12 @@ import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
 import { ProjectsPreview } from './ProjectsPreview'
 import { TimeZoneChoice, type ZoneName } from './TimeZoneChoice'
+import { TitleInput } from './TitleInput'
 import { problemOf, timeProblems, type GatheringField, type GatheringProblem } from './gatheringProblems'
 import { gatheringTexts } from './gatheringTexts'
 import { gatheringSchema } from './gatheringSchema'
 import { dayOfInput, emptyValues, inputOf, valuesOf, zonesOf, type GatheringValues, type TimesOnDays } from './gatheringValues'
+import { usedValues } from './suggestions'
 import { deadlineDays, lastDayToAnswer, type DeadlineUnit } from './deadline'
 import { useChangeMailQuestion } from './useChangeMailQuestion'
 
@@ -97,6 +100,8 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const formPath = useRef('')
   const projectsQuery = useListProjects()
   const projects = useLast(availableData(projectsQuery)) ?? []
+  const gatheringsQuery = useListGatherings()
+  const used = usedValues(availableData(gatheringsQuery) ?? { upcoming: [], past: [] })
   const [firstProjects] = useState(projects)
   const [firstProject] = useState(project)
   const [deletedProjects, setDeletedProjects] = useState<number[]>([])
@@ -784,7 +789,17 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                 left={
                   <>
                     <fieldset disabled={pending} className="contents">
-                      {field('title', translate('gathering-title'), <Input autoComplete="off" aria-required="true" {...control('title')} />)}
+                      {field(
+                        'title',
+                        translate('gathering-title'),
+                        <Controller
+                          control={form.control}
+                          name="title"
+                          render={({ field: { ref, value, onChange, onBlur } }) => (
+                            <TitleInput ref={ref} id={`${id}-title`} value={value} used={used.titles} onChange={onChange} onBlur={onBlur} aria-required="true" {...described('title')} />
+                          )}
+                        />,
+                      )}
                       <Controller
                         control={form.control}
                         name="places"

@@ -269,7 +269,7 @@ describe('dialog about the change mail', () => {
     await saveWithNewPlace()
     await userEvent.click(button('Save and send mail'))
     await dialogIsGone()
-    const title = screen.getByRole('textbox', { name: 'Title' })
+    const title = screen.getByRole('combobox', { name: 'Title' })
     await waitFor(() => expect(document.activeElement).toBe(title))
     expect(title.getAttribute('aria-invalid')).toBe('true')
   })
