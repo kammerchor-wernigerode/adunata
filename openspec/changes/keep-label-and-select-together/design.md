@@ -1,0 +1,56 @@
+# Design
+
+## Context
+
+See proposal.md for the motivation. `OverviewContent.tsx` puts two `Label` and two `SelectField` as four items into one `flex flex-wrap` container. The issue names `Overview.tsx`, but the controls live in `OverviewContent.tsx`. `OverviewSkeleton.tsx` repeats the same four items as bars, so it breaks in the same way.
+
+A select is a native control on a coarse pointer, as wide as its widest option, and a component of the client otherwise, as wide as its chosen value. The arrangement has to hold for both. `PageBody.tsx` provides the container `page`, and `@max-reading/page` is the existing variant for a page narrower than 34rem.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The room that label and select need decides whether a pair breaks, in every language and text size.
+
+**Non-Goals:**
+
+- A shared component for a label beside a select. Only the overview has this arrangement.
+- A change to `SelectField`, `Label` or the filters above.
+
+## Decisions
+
+### Decisions of the issue
+
+- A label and its select never stand on different lines while both fit on one line.
+- On a narrow screen the pairs stand below each other, "Sort by" first, with the label left and the select right of it.
+- Both selects start at the same left edge.
+- On a wide screen both pairs stay on one line, as today.
+
+### Two wrapping pairs in one container
+
+Each label and its select get a wrapping flex container of their own. The outer container is a column below `reading` and a wrapping row from there on. The gaps stay 1rem between items on a line and 0.5rem between lines. Both pairs with the longest German texts need about 30rem, and a page of 34rem has 32rem inside its padding. If enlarged or longer texts ever need more, the row breaks between the pairs.
+
+The markup stays the same in both forms, so a container query decides and not `useWidthInRem`, as "User interface" in section 8 of the architecture documentation asks.
+
+### Same left edge through equally wide labels
+
+Below `reading` each label reserves the width of the wider of the two labels. It carries the text of the other label in a data attribute and renders it with `::after` as a block without height and with `visibility: hidden`. The label is a flex row by default, so it becomes a column in this form for the hidden text to lie below and not beside the visible one. The hidden text does not enter the accessible name of the select. On a wide page the hidden text is off, so the distance between label and select stays as today.
+
+Alternatives:
+
+- A grid with one column for the labels and one for the selects aligns the selects too. It cannot move a select below its label by the room it needs, only at a fixed width. The labels differ in length between languages, so one width would break an English pair that still fits.
+- A fixed minimum width of the labels has the same weakness and goes wrong with the next change of a text.
+
+### Pair without enough room
+
+The issue leaves open how a pair breaks at 320 px and with text at 200 %. The select moves directly below its own label, at the left edge of the pair. At 320 px with text at 100 % both languages still fit on one line.
+
+Each pair breaks on its own, because the first decision of the issue holds for each label and its select. The two selects differ a little in width, so in a narrow range of widths one pair may stand on one line while the other breaks. Each select is still next to its own label there.
+
+### Architecture documentation
+
+No section of `docs/arc42/` changes. The rules in "User interface" of section 8 already say that layout follows its container and that a container query serves a layout whose markup stays the same. No decision needs a record, because the arrangement of two controls follows these rules and changes no existing record.
+
+## Risks / Trade-offs
+
+- [The hidden text could reach a screen reader] → `visibility: hidden` keeps it out of the accessibility tree, and the existing tests find both selects by their exact names. An end-to-end test runs them in a real browser.
