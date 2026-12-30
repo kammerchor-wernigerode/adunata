@@ -2334,14 +2334,14 @@ async function deleteOnlyMemberWithoutSectionOnPage2() {
       return HttpResponse.json(clara, { status: 201 })
     }),
   )
-  const { router } = renderApp('/members?sections=3,none')
+  const app = renderApp('/members?sections=3,none')
   await screen.findByRole('link', { name: 'Member M001' })
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-  await act(() => router.navigate({ to: '/members/$memberId', params: { memberId: '159' } }))
+  await act(() => app.router.navigate({ to: '/members/$memberId', params: { memberId: '159' } }))
   await screen.findByRole('heading', { level: 1, name: 'Edit Member M060' })
   await confirmQuestion('Delete member')
   await screen.findByText('Member M060 was deleted.')
-  return router
+  return app
 }
 
 describe('kept state of the member list', () => {
@@ -2462,7 +2462,7 @@ describe('kept state of the member list', () => {
   })
 
   it('leaves the chip "No section" off when a new member brings it back', async () => {
-    const router = await deleteOnlyMemberWithoutSectionOnPage2()
+    const { router } = await deleteOnlyMemberWithoutSectionOnPage2()
     await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
     await fillAndSaveNewMember()
     await screen.findByRole('heading', { level: 1, name: 'Members' })
@@ -2625,6 +2625,184 @@ describe('kept state of the member list', () => {
     await app.queryClient.resetQueries({ queryKey: sessionQueryOptions().queryKey })
     await act(() => app.router.navigate({ to: '/members' }))
     await waitFor(() => expect(listState(app)).toEqual(unfiltered('1 to 25 of 80 members')))
+  })
+})
+
+async function openWithOneMemberWithoutSection(at: string | ReturnType<typeof createMemoryHistory>, firstRow = 'Member M001') {
+  wideContainers()
+  const altos = many(59).map((member) => Object.assign(member, { sectionId: 3 }))
+  const last: Member = { ...ada, id: 159, firstName: 'Member', lastName: 'M060', mail: 'm60@example.org', sectionId: null }
+  let members = [...altos, last]
+  const requests = { members: 0 }
+  signedIn(members, sectionList, [])
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  server.use(
+    getListMembersMockHandler(() => {
+      requests.members++
+      return members
+    }),
+    http.delete('*/api/members/159', () => {
+      members = altos
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.put('*/api/members/159', async ({ request }) => {
+      const changed = { ...last, ...((await request.json()) as MemberChange) }
+      members = [...altos, changed]
+      return HttpResponse.json(changed)
+    }),
+  )
+  const app = renderApp(at)
+  await screen.findByRole('link', { name: firstRow })
+  const reloadWith = (next: Member[]) => {
+    members = next
+    return act(() => app.queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+  }
+  return {
+    ...app,
+    requests,
+    reloadWithoutLast: () => reloadWith(altos),
+    reloadWithLast: () => reloadWith([...altos, last]),
+  }
+}
+
+async function openMemberWithOnlyNoSectionOn() {
+  const app = await openWithOneMemberWithoutSection('/members')
+  await userEvent.click(chip('No section 1'))
+  await waitFor(() => expect(app.router.state.location.search).toEqual({ sections: 'none' }))
+  await openMember('Member M060')
+  return app
+}
+
+describe('address of the member list without the chip "No section" that is gone', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('drops only "none" on the open list and keeps page, history and focus without a request', async () => {
+    const app = await openWithOneMemberWithoutSection('/members?sections=3,none,999')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    const entries = app.router.history.length
+    searchField().focus()
+    await app.reloadWithoutLast()
+    await settled(app)
+    expect(app.router.state.location.search.sections).toBe('3,999')
+    expect(pressed()).toEqual(['Alto 59'])
+    expect(visibleCount().textContent).toBe('26 to 50 of 59 members')
+    expect(app.router.history.length).toBe(entries)
+    expect(document.activeElement).toBe(searchField())
+    expect(app.requests.members).toBe(2)
+  })
+
+  it('shows the chip turned off and keeps the page when it appears again on the open list', async () => {
+    const app = await openWithOneMemberWithoutSection('/members?sections=3,none')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await app.reloadWithoutLast()
+    await settled(app)
+    await app.reloadWithLast()
+    await settled(app)
+    expect(chip('No section 1')).toBeTruthy()
+    expect(pressed()).toEqual(['Alto 59'])
+    expect(app.router.state.location.search.sections).toBe('3')
+    expect(visibleCount().textContent).toBe('26 to 50 of 59 members')
+  })
+
+  it('leaves the chip off after a load that failed once the chip was gone', async () => {
+    const app = await deleteOnlyMemberWithoutSectionOnPage2()
+    await settled(app)
+    server.use(http.get('*/api/organizers', () => new HttpResponse(null, { status: 500 })))
+    await act(() => app.queryClient.resetQueries({ queryKey: getListOrganizersQueryKey() }))
+    await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.queryByRole('toolbar', { name: 'Sections' })).toBeNull()
+    server.use(getListOrganizersMockHandler([]))
+    await userEvent.click(screen.getByRole('link', { name: 'Add member' }))
+    await fillAndSaveNewMember()
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    await settled(app)
+    expect(chip('No section 1')).toBeTruthy()
+    expect(pressed()).toEqual(['Alto 59'])
+    expect(app.router.state.location.search.sections).toBe('3')
+    expect(visibleCount().textContent).toBe('26 to 50 of 59 members')
+  })
+
+  it('returns to the plain address after the deletion of the only member of the only chip and focuses the alert', async () => {
+    const app = await openMemberWithOnlyNoSectionOn()
+    await confirmQuestion('Delete member')
+    const alert = await screen.findByText('Member M060 was deleted.')
+    await settled(app)
+    expect(app.router.state.location.href).toBe('/members')
+    expect(pressed()).toEqual([])
+    expect(screen.getByText('Member M060 was deleted.')).toBe(alert)
+    expect(document.activeElement).toBe(alert.closest('[data-slot="alert"]'))
+  })
+
+  it('returns to the plain address after the only member of the only chip got a section', async () => {
+    const app = await openMemberWithOnlyNoSectionOn()
+    await chooseOption(await screen.findByLabelText('Section'), 'Bass')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    await settled(app)
+    expect(app.router.state.location.href).toBe('/members')
+    expect(chips()).toEqual(['Alto 59', 'Bass 1', 'Tenor 0'])
+    expect(pressed()).toEqual([])
+  })
+
+  it('shows the chip turned off and keeps the page when it appears again after the return', async () => {
+    const app = await openMemberWithOnlyNoSectionOn()
+    await confirmQuestion('Delete member')
+    await screen.findByText('Member M060 was deleted.')
+    await settled(app)
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await app.reloadWithLast()
+    await settled(app)
+    expect(chip('No section 1')).toBeTruthy()
+    expect(pressed()).toEqual([])
+    expect(app.router.state.location.href).toBe('/members')
+    expect(visibleCount().textContent).toBe('26 to 50 of 60 members')
+  })
+
+  it('drops "none" of a link while every member has a section', async () => {
+    wideContainers()
+    signedIn(sectioned.filter((member) => member.sectionId !== null), sectionList)
+    const app = renderApp('/members?sections=none')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled(app)
+    expect(app.router.state.location.href).toBe('/members')
+    expect(pressed()).toEqual([])
+    expect(names()).toHaveLength(5)
+  })
+
+  it('opens the page the organizer chose when the chip disappears while that page loads', async () => {
+    const app = await openWithOneMemberWithoutSection('/members?sections=none', 'Member M060')
+    const gatherings = holdGatherings()
+    try {
+      await chooseInHeader('Gatherings')
+      await gatherings.requested
+      await app.reloadWithoutLast()
+      await act(resultRendered)
+      expect(chips()).toEqual(['Alto 59', 'Bass 0', 'Tenor 0'])
+      expect(app.router.state.location.pathname).toBe('/gatherings')
+    } finally {
+      gatherings.release()
+    }
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(app.router.state.location.pathname).toBe('/gatherings')
+  })
+
+  it('waits for the reload on Back to an entry with "none" and turns the chip on that it brings', async () => {
+    const app = await openWithOneMemberWithoutSection(createMemoryHistory({ initialEntries: ['/members?sections=none', '/members'], initialIndex: 1 }))
+    await app.reloadWithoutLast()
+    await settled(app)
+    const reload = heldRequest('*/api/members')
+    server.use(reload.handler)
+    act(() => app.router.history.back())
+    await reload.asked()
+    await waitFor(() => expect(app.router.state.status).toBe('idle'))
+    await act(resultRendered)
+    expect(app.router.state.location.search.sections).toBe('none')
+    await act(async () => reload.answer(HttpResponse.json(sectioned)))
+    await settled(app)
+    expect(app.router.state.location.search.sections).toBe('none')
+    expect(pressed()).toEqual(['No section 1'])
   })
 })
 
