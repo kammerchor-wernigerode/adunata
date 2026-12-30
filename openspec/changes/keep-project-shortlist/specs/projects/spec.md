@@ -241,11 +241,15 @@ The page SHALL list every active member and every inactive shortlisted member by
 - **THEN** the row of Ben has a ticked checkbox and reads "shortlisted, Inactive", and Dora has no row
 
 ### Requirement: Members without a checkbox on the page "Shortlist members"
-The row of an active member who is asked or in the line-up SHALL have no checkbox and SHALL read "asked", in German "angefragt", or "in the line-up", in German "wirkt mit". No preselection and no press on "Select all shown" SHALL tick such a member.
+The row of an active member who is asked or in the line-up SHALL have no checkbox and SHALL read "asked", in German "angefragt", or "in the line-up", in German "wirkt mit". A changed tick of a member who becomes asked or joins the line-up while the page is open SHALL be dropped and SHALL not come back when that state ends. No preselection and no press on "Select all shown" SHALL tick such a member.
 
 #### Scenario: Asked member and member of the line-up
 - **WHEN** Hugo is asked for the project, Clara is in its line-up and an organizer applies "All active members ({count})"
 - **THEN** the rows of Hugo and Clara have no checkbox and read "asked" and "in the line-up", and every other active member is ticked
+
+#### Scenario: Member asked for a while
+- **WHEN** an organizer ticks Pia, the page then shows her as "asked" after another organizer invited her, and later shows her with a checkbox again because the asking ended
+- **THEN** Pia is not ticked and "Save" does not send her
 
 ### Requirement: Preselection on the page "Shortlist members"
 "Apply a preselection", in German "Vorauswahl übernehmen", SHALL offer the options of the selection of members for a project, SHALL tick each member with a checkbox among the active members of the choice and SHALL never remove a tick. Its running load, its failed load and the failed load of the projects SHALL behave as in the step "Choice" of an invitation. While the members of a chosen preselection load, "Save" SHALL be locked too, so that no save leaves them out.
@@ -317,6 +321,13 @@ The status line SHALL name the stored shortlist, the rows listed, the new ticks 
 #### Scenario: Cancel
 - **WHEN** an organizer ticks Pia and presses "Cancel"
 - **THEN** no request to change the shortlist goes out and the page of the project opens without an alert and without Pia on the shortlist
+
+### Requirement: Page left while the shortlist or the line-up saves
+When an organizer leaves the page "Shortlist members" or "Set line-up" while its save runs, the save SHALL still take effect. After the answer the organizer SHALL stay on the page they opened, and no success alert SHALL show.
+
+#### Scenario: Other page during the save
+- **WHEN** an organizer presses "Save" on the page "Shortlist members" or "Set line-up", opens "Members" in the navigation and the server then answers that the change is stored
+- **THEN** the list of members stays open and the change is stored
 
 ### Requirement: Failed save of the shortlist
 A failed save of the shortlist SHALL behave as "Failed save of the line-up" describes.

@@ -6,7 +6,7 @@ See `proposal.md` for the motivation and the specs for the behavior. These facts
 
 - Every way to become asked or to join the line-up ends in one of three methods of the aggregate `LineUp` in `server/participation/domain/src/line_up.rs`: `ask`, `ask_through_join` and `join`. The use cases call them directly or through `Placement`.
 - `LineUp` records the members a change touches in `changed`, and `store_line_up` in `server/participation/adapters/src/line_up_store.rs` writes only their rows. Every writer holds the project first, so writers of one project follow each other.
-- `delete_line_ups`, `lock_line_ups` and `delete_from_line_ups` of the same store serve the deletion of a project, the retention and the deletion of a member. The retention finds its projects through `projects_with_line_up_or_links`.
+- `delete_line_ups`, `lock_line_ups` and `delete_from_line_ups` of the same store serve the deletion of a project, the retention and the deletion of a member. The retention finds its projects through `projects_with_rows`.
 - `ChoiceStep.tsx` in `client/src/participation/invite/` holds preselection, search, view, head and rows together with the history of the steps. The page "Set line-up" holds its ticks in the page and shows rows that are added and removed.
 - `ProjectLineUp.tsx` groups by section, measures its width and folds the groups.
 
@@ -52,17 +52,19 @@ No record and no section, because the description of the API is generated from t
 
 ### Expiry and the number in the log
 
-`line_ups_and_links` counts the rows of a shortlist. A new field was rejected, because the shortlist expires with the line-up under one rule. `projects_with_line_up_or_links` also has to find a project that holds only a shortlist, otherwise it would never expire. The question before a shorter retention period names the shortlists too, because an organizer who confirms it loses them for good.
+`line_ups_and_links` counts the rows of a shortlist. A new field was rejected, because the shortlist expires with the line-up under one rule. `projects_with_rows` also has to find a project that holds only a shortlist, otherwise it would never expire. The question before a shorter retention period names the shortlists too, because an organizer who confirms it loses them for good.
 
 Place: the concept "Retention of personal data". No record, because the period and its rule stay.
 
 ### Ticks live in the page
 
-The page keeps its ticks as "Set line-up" does, as changes against the stored shortlist. When the list loads again, unchanged rows follow it, and a member who became asked meanwhile loses the checkbox and the tick. The storage of the selection for an invitation was rejected, because it serves the way between two steps, and this page has one.
+The page keeps its ticks as "Set line-up" does, as changes against the stored shortlist. When the list loads again, unchanged rows follow it, and a member who became asked meanwhile loses the checkbox and the tick, also when the asking ends again while the page is open. The storage of the selection for an invitation was rejected, because it serves the way between two steps, and this page has one.
 
 "Save" is locked while a preselection loads. Otherwise a save would report success without the members the organizer just chose. Dropping the late answer was rejected, because it would leave them out as silently.
 
 "Save" sends the request also without a changed tick. This needs no second path and gives the notice that the issue asks for in every case.
+
+A save that ends after the organizer opened another page leads nowhere, as in the form of a gathering. The check moves out of that form into a hook. "Set line-up" uses it too, because both pages save in the same way. A lock of the navigation during the save was rejected, because a slow answer would hold the organizer on the page.
 
 ### Shared parts of the client
 
@@ -74,7 +76,7 @@ Place: the white box of the client describes the folders and not single componen
 
 ### Layout of the section and the page
 
-The heading of the section, then its button and then the box follow each other as in the section "Line-up". A wireframe of the issue shows the button at this place. The box is the component `Section`. The section shows no line about inactive members, because the issue asks only for the mark at the name. The page stands in the narrow column of "Invite members". Its status line reserves room for its longest text, so a tick moves no row. The state of a changed row is its text, and the grey of the wireframes is no requirement.
+The heading of the section, then its button and then the box follow each other as in the section "Line-up". A wireframe of the issue shows the button at this place. The box is the component `Section`. The section shows no line about inactive members, because the issue asks only for the mark at the name. The page stands in the narrow column of "Invite members". Its status line and the text of each row reserve room for every text they can take, because the text with the most letters is not always the widest. So a tick moves no row. The state of a changed row is its text, and the grey of the wireframes is no requirement.
 
 When only the sections of the ensemble fail to load, the names stand without groups and only "Line-up" shows the failure. So one failed load gives one alert, as the page already promises for "Asked".
 

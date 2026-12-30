@@ -32,6 +32,7 @@
 - [x] 4.5 Add an end-to-end test that shortlists members, sees them on the page of the project, takes one out again and checks that no mail arrived, and check the page at 390 px with text at 200 %.
 - [x] 4.6 Tick only active members through a preselection and lock "Save" while one loads. Test both.
 - [x] 4.7 Name the shortlists in the question before a shorter retention period.
+- [x] 4.8 Drop the tick of a member who becomes asked for good, reserve the room of the widest text in rows and status line and keep the organizer on another page that they opened during a save, there and on "Set line-up". Test each.
 
 ## 5. Documentation
 
