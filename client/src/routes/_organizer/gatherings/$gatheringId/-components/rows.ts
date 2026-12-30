@@ -62,8 +62,9 @@ export function sortRows(rows: OverviewRow[], sort: Sort, firstDay: string, loca
   })
 }
 
-export function isSameMember(a: OverviewRow, b: OverviewRow): boolean {
-  return a.invitationId === b.invitationId || (a.firstName === b.firstName && a.lastName === b.lastName)
+export function isSameMember(row: OverviewRow, takenOut: OverviewRow, listedBefore: number[]): boolean {
+  if (listedBefore.includes(row.invitationId)) return row.invitationId === takenOut.invitationId
+  return row.firstName === takenOut.firstName && row.lastName === takenOut.lastName
 }
 
 export type TakenOutHandler = (row: OverviewRow | undefined) => Promise<void>

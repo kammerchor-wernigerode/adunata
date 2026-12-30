@@ -49,12 +49,12 @@ export function OverviewContent({ gathering, overview, lastState }: { gathering:
   const { criteria: chosen, expanded, sort, grouping: chosenGrouping } = useOverviewView(gathering.id)
   const [notice, setNotice] = useState<Message>()
   const [focusNotice, setFocusNotice] = useState(false)
-  const [takenOut, setTakenOut] = useState<{ row: OverviewRow; left: boolean }>()
+  const [takenOut, setTakenOut] = useState<{ row: OverviewRow; listed: number[]; left: boolean }>()
   const needChip = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
   const { rows, sections } = overview
   const criteria = withAvailableSections(chosen, rows, sections)
-  const takenOutStands = takenOut !== undefined && rows.some((row) => isSameMember(row, takenOut.row))
+  const takenOutStands = takenOut !== undefined && rows.some((row) => isSameMember(row, takenOut.row, takenOut.listed))
   if (takenOut && takenOut.left === takenOutStands) setTakenOut(takenOutStands ? undefined : { ...takenOut, left: true })
 
   useEffect(() => {
@@ -100,7 +100,7 @@ export function OverviewContent({ gathering, overview, lastState }: { gathering:
   }
 
   async function showTakenOut(gone: OverviewRow | undefined) {
-    setTakenOut(gone && { row: gone, left: false })
+    setTakenOut(gone && { row: gone, listed: rows.map((row) => row.invitationId), left: false })
     if (!gone) return
     void queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
     await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })

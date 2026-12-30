@@ -422,6 +422,8 @@ describe('"Cancel" after the record is known to be gone', () => {
   })
 })
 
+const overviewOf = (...rows: object[]) => http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows, sections: [], cancellationMails: 0, totals }))
+
 describe('resend to a member who no longer stands at the gathering', () => {
   it('names it above the list without a link and leads to the line with the count', async () => {
     const deleted = serveRecords(server)
@@ -471,6 +473,26 @@ describe('resend to a member who no longer stands at the gathering', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Resend mail to Clara Schumann' }))
     expect(await screen.findByText(ofInvitation.text)).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Nobody was invited.')))
+  })
+
+  it('takes the text away once the member is back although a member of the same name stands there', async () => {
+    const namesake = { ...row, invitationId: 41, mail: 'sent' as const }
+    serveRecords(server)
+    server.use(
+      overviewOf(row, namesake),
+      http.post('*/api/invitations/40/resend', () => {
+        server.use(overviewOf(namesake))
+        return gone()
+      }),
+    )
+    const { queryClient } = renderApp('/gatherings/5')
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend mail to Clara Schumann' }))
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Clara Schumann' })).toHaveLength(1))
+    expect(screen.getByText(ofInvitation.text)).toBeTruthy()
+    server.use(overviewOf(namesake, { ...row, invitationId: 42 }))
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Clara Schumann' })).toHaveLength(2))
+    expect(screen.queryByText(ofInvitation.text)).toBeNull()
   })
 
   it.each([
