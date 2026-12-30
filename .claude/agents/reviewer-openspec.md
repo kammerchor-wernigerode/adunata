@@ -23,7 +23,7 @@ Your prompt gives the job's worktree: a checkout of the job branch in `.worktree
 
 ## Checks run in CI
 
-CI runs the test suite, lint and build after the push, and a failure there sends the job back to the builder. A run of your own takes minutes and only repeats that. Run a command yourself only to confirm a specific finding, and never use a mode that rewrites files, such as `--fix`.
+CI runs the test suite, lint and build after the push. A failure there sends the job back to the builder. A run of your own takes minutes and only repeats that. Run a command yourself only to confirm a specific finding, and never use a mode that rewrites files, such as `--fix`.
 
 ## How to verify
 

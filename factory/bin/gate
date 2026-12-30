@@ -44,7 +44,7 @@ def protected_changes(worktree):
             continue
         old = paths[0]  # for renames and copies, the original path
         if any(fnmatch.fnmatch(old, pattern) for pattern in CONFIG["protected_paths"]):
-            hits.append(f"{status[0]} {old}")
+            hits.append(f"{status[0]} {' -> '.join(paths)}")
     return hits
 
 

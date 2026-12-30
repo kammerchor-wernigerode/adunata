@@ -11,7 +11,7 @@ These files come from it, and each one was changed for Adunata from 2026-11-21 o
 
 The main changes:
 
-- `factory/checks.sh` holds Adunata's checks up to integration, with and without Nix. No script of the factory runs it, and a builder may. CI runs these checks after the push. The gate checks only whether a branch changes a protected file.
+- `factory/checks.sh` holds Adunata's checks up to integration, with and without Nix. No script of the factory runs it. A builder may run it. CI runs these checks after the push. The gate checks only whether a branch changes a protected file.
 - A feature becomes an OpenSpec change on the job branch, which replaces the spec of the original. The reviewers check the code against it.
 - The role `approver` of the original is removed. No agent decides about a merge. After CI and the review bots pass, `factory/bin/job merge` sends a branch that changes a path of `human_paths` in `config.json` to a person and merges every other one once each comment of the last local review has a reply. A failing check or an open remark sends the job back to the builder.
 - The factory runs in coding agents other than Claude Code too.
