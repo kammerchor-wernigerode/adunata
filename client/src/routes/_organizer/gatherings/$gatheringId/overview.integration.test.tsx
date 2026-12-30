@@ -2686,6 +2686,20 @@ describe('notice after a resend from the overview', () => {
     expect(within(row).queryByRole('button')).toBeNull()
   })
 
+  it('takes the focus while the overview still loads again', async () => {
+    recordInvitationRequests(204)
+    organizerPage(weekend, overviewOf([failedRow]))
+    const row = await rowOf('Sophie Graf')
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    await confirmQuestion(...invitationTo('Sophie Graf'))
+    await reload.asked()
+    const notice = (await within(row).findByText('New link resent to Sophie.')).closest('[data-slot="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(notice))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    reload.answer(HttpResponse.json(overviewOf([{ ...failedRow, mail: 'waiting' }])))
+  })
+
   it('stands in a status region that was there before the question', async () => {
     recordInvitationRequests(204)
     organizerPage(weekend, overviewOf([failedRow]))

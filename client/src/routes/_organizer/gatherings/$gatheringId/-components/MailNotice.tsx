@@ -34,8 +34,14 @@ export function MailNotice({ row, gathering, mails }: { row: OverviewRow; gather
     )
     await resultRendered()
     mails.remember({ invitationId: row.invitationId, notice: cancelled ? 'invitation-cancellation-resent' : 'invitation-resent' })
-    await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
+    void queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
     return true
+  }
+
+  function passFocusToButton(notice: HTMLDivElement | null) {
+    return () => {
+      if (notice?.contains(document.activeElement)) queueMicrotask(() => document.getElementById(openerId)?.focus())
+    }
   }
 
   function ask() {
@@ -74,7 +80,7 @@ export function MailNotice({ row, gathering, mails }: { row: OverviewRow; gather
       )}
       <div role="status" className="empty:-mt-2">
         {sent?.notice && (
-          <Alert id={noticeId} variant="success" tabIndex={-1}>
+          <Alert ref={passFocusToButton} id={noticeId} variant="success" tabIndex={-1}>
             {translate(sent.notice, { name: row.firstName })}
           </Alert>
         )}
