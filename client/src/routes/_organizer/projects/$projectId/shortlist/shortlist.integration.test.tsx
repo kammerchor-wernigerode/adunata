@@ -349,6 +349,21 @@ describe('page "Shortlist members"', () => {
     await waitFor(() => expect(changes).toEqual([{ memberIds: [], removedMemberIds: [] }]))
   })
 
+  it('leaves a member unticked who is no longer asked after the tick was dropped', async () => {
+    const { queryClient } = shortlistPage()
+    const askNow = async (members: Member[]) => {
+      server.use(getListAskedMockHandler(members.map(asked)))
+      await act(() => queryClient.invalidateQueries({ queryKey: getListAskedQueryKey(7) }))
+    }
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Pia/ }))
+    await askNow([hugo, pia])
+    await waitFor(() => expect(row(/Pia/)!.textContent).toBe('Pia Hartwigasked'))
+    await askNow([hugo])
+    expect((await screen.findByRole('checkbox', { name: /Pia/ })).getAttribute('aria-checked')).toBe('false')
+    expect(row(/Pia/)!.textContent).toBe('Pia Hartwig')
+    expect(statusLine()).toBe('3 of 7 shortlisted')
+  })
+
   it('shows the page for a missing record for an unknown project', async () => {
     const { router } = shortlistPage()
     server.use(http.get('*/api/projects/7', gone))

@@ -141,6 +141,8 @@ function ShortlistPage() {
     ),
   )
   const announced = usePausedValue(statusLine, announcePause)
+  const lostTicks = Object.keys(chosen).filter((memberId) => labels.has(Number(memberId)))
+  if (lostTicks.length > 0) setChosen(Object.fromEntries(Object.entries(chosen).filter(([memberId]) => !lostTicks.includes(memberId))))
   if (gone && !(project && shortlist && lineUp && asked)) return <NotFound data="project" />
   if (!project || !shortlist || !lineUp || !asked || !members || !sections || !gatherings) return null
 
