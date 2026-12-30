@@ -561,40 +561,43 @@ The form of a gathering SHALL show title and places as fields and the day strip 
 - **THEN** the form shows no italic line of the place, and the day strip with three cells stands below the fields of the first and the last day
 
 ### Requirement: Project line on pages about a gathering
-A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip, or below the line of the times of a gathering with times, and muted in small text, the line "Part of {names}", in German "Teil von {names}". `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places. A gathering without a project SHALL show no line.
+A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip, or below the line of the times of a gathering with times, and muted in small text, the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, with the names as "Names in the project line" describes. A gathering without a project SHALL show no line.
 
 #### Scenario: Response page of a gathering in a project
 - **WHEN** a member whose language is English opens the personal link of an open gathering with a description that lies in the project "Weihnachtsoratorium 2027"
 - **THEN** directly below the day strip and before the description the page shows "Part of Weihnachtsoratorium 2027" muted in small text, and the line holds no link
-- **AND** a member whose language is German gets the German text instead: "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
-
-#### Scenario: Two projects by name ignoring case
-- **WHEN** a gathering lies in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and a member whose language is English opens its personal link
-- **THEN** the line reads "Part of Passion 2028 and Weihnachtsoratorium 2027", in German "Teil von Passion 2028 und Weihnachtsoratorium 2027"
-
-#### Scenario: Names of mixed case
-- **WHEN** a gathering lies in the projects "Weihnachtsoratorium", "passion" and "Johannes" and a member whose language is English opens its personal link or reads its invitation
-- **THEN** the line reads "Part of Johannes, passion, and Weihnachtsoratorium", in German "Teil von Johannes, passion und Weihnachtsoratorium", on the response page, on the overview, in the list by date and in the mail
-
-#### Scenario: Three projects
-- **WHEN** a gathering lies in the projects "C", "A" and "B" and an organizer opens its overview
-- **THEN** the line reads "Part of A, B, and C", in German "Teil von A, B und C"
+- **AND** a member whose language is German gets the German text instead: "Part of Weihnachtsoratorium 2027", in German "Teil des Projekts Weihnachtsoratorium 2027"
 
 #### Scenario: Gathering without a project
 - **WHEN** a member opens the personal link of a gathering that lies in no project and an organizer opens its overview
-- **THEN** neither page shows "Part of", in German "Teil von", the day strip of the response page is followed by the description of the gathering, and the day strip of the overview is followed by the notes for a cancelled or ended gathering, the deadline and the description
+- **THEN** neither page shows "Part of", in German "Teil des Projekts" or "Teil der Projekte", the day strip of the response page is followed by the description of the gathering, and the day strip of the overview is followed by the notes for a cancelled or ended gathering, the deadline and the description
 
 #### Scenario: Response page in every state with a day strip
 - **WHEN** a member opens the personal link of a gathering in the project "Passion 2028" that is cancelled, that has begun or that has ended
-- **THEN** the page shows "Part of Passion 2028", in German "Teil von Passion 2028", below the day strip in each of the three states
-
-#### Scenario: Renamed project on the next load
-- **WHEN** an organizer renames the project "Passion 2028" to "Passion 2029" and then opens the overview of a gathering in it, and a member opens the personal link of that gathering
-- **THEN** both pages read "Part of Passion 2029", in German "Teil von Passion 2029"
+- **THEN** the page shows "Part of Passion 2028", in German "Teil des Projekts Passion 2028", below the day strip in each of the three states
 
 #### Scenario: Gathering with times in a project
 - **WHEN** a member opens the personal link of a gathering with times that lies in the project "Passion 2028"
-- **THEN** the line of the times stands directly below the day strip and "Part of Passion 2028", in German "Teil von Passion 2028", directly below that line
+- **THEN** the line of the times stands directly below the day strip and "Part of Passion 2028", in German "Teil des Projekts Passion 2028", directly below that line
+
+### Requirement: Names in the project line
+In the project line of a gathering `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places.
+
+#### Scenario: Two projects by name ignoring case
+- **WHEN** a gathering lies in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and a member whose language is English opens its personal link
+- **THEN** the line reads "Part of Passion 2028 and Weihnachtsoratorium 2027", in German "Teil der Projekte Passion 2028 und Weihnachtsoratorium 2027"
+
+#### Scenario: Names of mixed case
+- **WHEN** a gathering lies in the projects "Weihnachtsoratorium", "passion" and "Johannes" and a member whose language is English opens its personal link or reads its invitation
+- **THEN** the line reads "Part of Johannes, passion, and Weihnachtsoratorium", in German "Teil der Projekte Johannes, passion und Weihnachtsoratorium", on the response page, on the overview, in the list by date and in the mail
+
+#### Scenario: Three projects
+- **WHEN** a gathering lies in the projects "C", "A" and "B" and an organizer opens its overview
+- **THEN** the line reads "Part of A, B, and C", in German "Teil der Projekte A, B und C"
+
+#### Scenario: Renamed project on the next load
+- **WHEN** an organizer renames the project "Passion 2028" to "Passion 2029" and then opens the overview of a gathering in it, and a member opens the personal link of that gathering
+- **THEN** both pages read "Part of Passion 2029", in German "Teil des Projekts Passion 2029"
 
 ### Requirement: Project line in a mail about a gathering
 A mail SHALL show the line below the full date of its head, with the names as they were when Adunata stored the mail.
@@ -689,7 +692,7 @@ A search field SHALL show a magnifier or a visible label, an accessible name and
 - **THEN** the field shows the hint "⌘ K"
 
 ### Requirement: Empty list after filter or search
-A list that a filter or a search leaves empty SHALL name the cause, the search term and that filters apply, and offer one button that resets both. The message SHALL keep the inset of the rest of the page. The view "Selected" of the step "Choice" of an invitation is an exception while nobody is selected. It SHALL show the text of the capability `invitations` without a button, because the list waits for a first tick and "All" stands right above it.
+A list that a filter or a search leaves empty SHALL name the cause, quote the search term, say that filters apply and offer one button that resets both. The controls of the list SHALL stay, and the message and the button SHALL stand in place of the rows. The suggestions inside a field, such as the list of time zones, are no such list and keep their own text without a button. The message SHALL keep the inset of the rest of the page. "View "Selected" without a tick" names the exception.
 
 #### Scenario: Search finds nobody
 - **WHEN** an organizer searches the overview for "xyz" and nobody matches
@@ -698,6 +701,9 @@ A list that a filter or a search leaves empty SHALL name the cause, the search t
 #### Scenario: Reset
 - **WHEN** the organizer chooses "Reset search and filters", in German "Suche und Filter zurücksetzen"
 - **THEN** the search is empty, every filter is off and the list shows every row
+
+### Requirement: View "Selected" without a tick
+While nobody is selected, the view "Selected" of the step "Choice" of an invitation SHALL show the text of the capability `invitations` without a button, because the list waits for a first tick and "All" stands right above it.
 
 #### Scenario: Nobody selected for an invitation
 - **WHEN** an organizer without a tick switches the step "Choice" of an invitation to the view "Selected"
@@ -790,26 +796,6 @@ Every page SHALL name the browser tab with its title, " · " and the name the he
 - **WHEN** the operator set no name and an organizer opens the list of members
 - **THEN** the browser tab reads "Members · Adunata", in German "Mitglieder · Adunata"
 
-### Requirement: Overlays within the Content Security Policy
-Opening and closing a dialog, popover or menu SHALL make the browser report no violation of the Content Security Policy and drop no style. While a dialog is open, the page behind it SHALL not scroll. A dialog SHALL look and behave as it does in a browser without the policy.
-
-#### Scenario: Dialog "Notify members"
-- **WHEN** an organizer opens and closes the dialog "Notify members?", in German "Mitglieder benachrichtigen?", on the overview of a gathering served with the policy of Adunata
-- **THEN** the page fires no `securitypolicyviolation` event
-
-#### Scenario: Dialog of the reminder
-- **WHEN** an organizer opens and closes the dialog "Remind members?", in German "Mitglieder erinnern?", on the overview of a gathering with pending members, served with the policy of Adunata
-- **THEN** the page fires no `securitypolicyviolation` event
-
-#### Scenario: Popovers and menu
-- **WHEN** an organizer opens and closes the calendar of a day field, the list of a select, the preselection "Apply a preselection" with its list of choices and the menu of the account, on pages served with the policy of Adunata
-- **THEN** the pages fire no `securitypolicyviolation` event
-
-#### Scenario: Page behind an open dialog
-- **WHEN** an organizer opens a dialog on a page that is taller than the window and turns the mouse wheel over the page behind it
-- **THEN** the page does not scroll and the computed `overflow` of `body` is `hidden`
-- **AND** once the dialog closes, the computed `overflow` of `body` is what it was before the dialog opened
-
 ### Requirement: Side column of the overview summary
 While its page is at least as wide as a list needs for columns, the summary of the overview of a gathering SHALL stand in two columns. The side column with beds, cars and rides SHALL take at most 40 % of the width of the summary and never more than the named width of the side column, and the left column SHALL take the rest. The share SHALL be a name defined in the one place that defines the named widths.
 
@@ -896,11 +882,11 @@ In each scenario below the server answers the request with status 500.
 - **THEN** the step shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled and has the focus
 
 #### Scenario: Controls of a gathering
-- **WHEN** an organizer presses "Resend", in German "Neu senden", next to a failed mail in the overview, "Take back {name}" in the list "Taken out", and "Resend" and "Revoke link", in German "Link widerrufen", on the page of an invitation, and each request fails
+- **WHEN** an organizer presses "Take back {name}" in the list "Taken out" of the overview, and "Revoke link", in German "Link widerrufen", on the page of an invitation, and each request fails
 - **THEN** each control shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
 
 #### Scenario: Controls of a member of a project
-- **WHEN** an organizer presses "Add to the line-up", in German "Von Hand eintragen", on the page of an asked member, and "Invite again", in German "Erneut einladen", "Resend" and "Revoke link" in the section "Link to the project", and each request fails
+- **WHEN** an organizer presses "Add to the line-up", in German "Von Hand eintragen", on the page of an asked member, and "Revoke link" in the section "Link to the project", and each request fails
 - **THEN** each section shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
 
 #### Scenario: Send in a dialog
@@ -915,7 +901,7 @@ In each scenario below the server answers the request with status 500.
 The rule "Focus after a failed request" SHALL hold unless the person has moved the focus to another control, or to the main area with the skip link, during the request. A main area that already had the focus when the person pressed the button SHALL not count as moved. The requirements "Own focus rule of a control", "Focus after a retry whose page was left" and "Focus after retries of several parts" are exceptions to the rule.
 
 #### Scenario: Focus moved during the request
-- **WHEN** an organizer presses "Resend" on the page of an invitation, moves the focus to another link of the page while the request runs and the request fails
+- **WHEN** an organizer presses "Revoke link", in German "Link widerrufen", on the page of an invitation, moves the focus to another link of the page while the request runs and the request fails
 - **THEN** the focus stays on that link
 
 #### Scenario: Skip link during a save that fails
@@ -1070,7 +1056,7 @@ The confirming button of the question SHALL be filled with the error colour. Its
 A dialog that locks the page behind it SHALL darken that page with half transparent black in the light and in the dark colour scheme, without a blur. The dialog SHALL have an edge of 1 px in the colour of the edge of a control, which sets it apart in the dark colour scheme, where its surface is close to the darkened page.
 
 #### Scenario: Backdrop in both schemes
-- **WHEN** an organizer opens the question "Delete Anna Bergmann?" or the dialog "Notify members?" in the light and in the dark colour scheme
+- **WHEN** an organizer opens the question "Delete Anna Bergmann?" or the dialog "Notify the line-up?" in the light and in the dark colour scheme
 - **THEN** black at 50 % covers the whole page behind the dialog and the dialog has an edge of 1 px in the colour of the edge of a field
 
 ### Requirement: Narrow question
@@ -1100,7 +1086,7 @@ Controls that act on a list, such as search, filters and sorting, SHALL stand on
 - **THEN** the chip "By project" or "By date", in German "Nach Projekt" or "Nach Datum", that is not chosen has the computed background colour of the page and the chosen one shows the selected surface
 
 #### Scenario: Same controls inside a form
-- **WHEN** an organizer opens the page "Edit line-up", in German "Mitwirkende bearbeiten", of a project at `/projects/:id/line-up`
+- **WHEN** an organizer opens the page "Set line-up", in German "Mitwirkende festlegen", of a project at `/projects/:id/line-up`
 - **THEN** its search field and its chips that are not chosen have the computed background colour of a card, not of the page
 
 #### Scenario: Paging buttons on the surface colour
@@ -2384,12 +2370,12 @@ Every form, dialog and button that sends a request SHALL show the reason that th
 - **THEN** the dialog stays open and shows "This gathering has begun in the meantime.", in German "Dieses Treffen hat inzwischen begonnen."
 
 #### Scenario: Resend for a cancelled gathering
-- **WHEN** an organizer presses "Resend", in German "Neu senden", on the page of an invitation whose gathering was cancelled after the page opened
-- **THEN** the section shows "This gathering was cancelled in the meantime.", in German "Dieses Treffen wurde inzwischen abgesagt.", and no mail goes out
+- **WHEN** an organizer confirms "Send invitation", in German "Einladung senden", on the page of an invitation whose gathering was cancelled after the page opened
+- **THEN** the question stays open and shows "This gathering was cancelled in the meantime.", in German "Dieses Treffen wurde inzwischen abgesagt.", and no mail goes out
 
 #### Scenario: Cancellation of a gathering that is not cancelled
-- **WHEN** an organizer presses "Resend" at a failed cancellation mail in the overview and the server refuses it with the code `notCancelled`
-- **THEN** the row shows "This gathering is not cancelled, so no cancellation goes out.", in German "Dieses Treffen ist nicht abgesagt, also geht keine Absage hinaus."
+- **WHEN** an organizer confirms "Send cancellation", in German "Absage senden", at a failed cancellation mail in the overview and the server refuses it with the code `notCancelled`
+- **THEN** the question stays open and shows "This gathering is not cancelled, so no cancellation goes out.", in German "Dieses Treffen ist nicht abgesagt, also geht keine Absage hinaus."
 
 #### Scenario: Taking off an ended gathering
 - **WHEN** an organizer confirms "Take off this gathering", in German "Von diesem Treffen nehmen", and the server refuses it with the code `ended`
@@ -2419,15 +2405,15 @@ When the server answers an action with status 404 because its subject no longer 
 - **THEN** the section shows "Mia Zander no longer belongs to this project.", in German "Mia Zander gehört nicht mehr zu diesem Projekt."
 
 #### Scenario: Resend to a member taken out
-- **WHEN** an organizer presses "Resend" on the page of an invitation whose member was taken out at the gathering meanwhile
-- **THEN** the section shows "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen."
+- **WHEN** an organizer confirms "Send invitation", in German "Einladung senden", on the page of an invitation whose member was taken out at the gathering meanwhile
+- **THEN** the question stays open and shows "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen."
 
 #### Scenario: Deletion of something deleted
 - **WHEN** an organizer confirms "Delete gathering", in German "Treffen löschen", and the server answers with status 404
 - **THEN** the gathering list opens as after a deletion
 
 ### Requirement: Text of a failed action
-When the request of an action fails, the control SHALL show the text of the first of these requirements that fits: "Failure after the session ended", "Reason of a refusal", "Something that no longer exists", "Refusal because of the address", "Error inside Adunata", "Request without a usable answer", "Refusal without a reason". The control SHALL keep the rest of its behaviour, such as its ticks.
+When the request of an action fails, the control SHALL show the text of the first of these requirements that fits: "Reason of a refusal", "Something that no longer exists", "Refusal because of the address", "Error inside Adunata", "Request without a usable answer", "Refusal without a reason". After an answer with status 401 to an organizer, "Failure after the session ended" SHALL apply instead. The control SHALL keep the rest of its behaviour, such as its ticks.
 
 #### Scenario: Refused save of the line-up at a gathering
 - **WHEN** an organizer unticks a member on the line-up page of a gathering, presses "Save", in German "Speichern", and the server refuses it with the code `cancelled`
@@ -2484,11 +2470,38 @@ An answer with status 403 SHALL show "Adunata accepts nothing from the address o
 - **THEN** the control shows "Adunata accepts nothing from the address of this page. Tell the operator.", in German "Adunata nimmt von der Adresse dieser Seite nichts an. Sag dem Betreiber Bescheid."
 
 ### Requirement: Failure after the session ended
-When the server answers an action of an organizer with status 401, the control SHALL show "You are signed out. Sign in again.", in German "Du bist abgemeldet. Melde dich neu an.", and Adunata SHALL check the session again, which opens the sign-in page. A form that opens the sign-in page itself SHALL keep doing so without the text. After the check has found the session ended, no page SHALL show this text again after a new sign-in.
+When the server answers a request of an organizer with status 401, the sign-in page SHALL open at once, after a load as after a write and also when the organizer has left the page that sent the request. It SHALL not wait for a check of the session and MAY open before a spinner has shown for its shortest time. "Open page before the press" limits this for a request that went out before the press. "Answer from before a new sign-in" limits it for a request of an earlier session.
 
 #### Scenario: Button after the session ended
-- **WHEN** an organizer presses "Take back", in German "Wieder aufnehmen", after the session ended and the check of the session has not answered yet
-- **THEN** the section shows "You are signed out. Sign in again." and the sign-in page opens once the check has answered
+- **WHEN** an organizer presses "Take back", in German "Wieder aufnehmen", after the session ended
+- **THEN** the sign-in page opens without waiting for a check of the session, and the section shows no alert before
+
+#### Scenario: Load after the session ended
+- **WHEN** an organizer opens the list of members and the server answers `GET /api/members` with status 401
+- **THEN** the sign-in page opens
+
+#### Scenario: Settings read again after a refused save
+- **WHEN** an organizer ticks two members for a gathering and enters a search, opens a settings form, the server refuses "Save" with status 422 and the code `locked` or `unconfirmed` and answers the following `GET /api/settings` with status 401
+- **THEN** the sign-in page opens each time, and the session storage holds neither the ticked members nor the search
+
+#### Scenario: Several requests after the session ended
+- **WHEN** three requests of one page are answered with status 401 one after another
+- **THEN** the sign-in page opens once, with one new entry in the history of the browser
+
+#### Scenario: Other navigation while the sign-in page loads
+- **WHEN** a save is answered with status 401 and the organizer opens the list of gatherings before the sign-in page shows
+- **THEN** the sign-in page opens in the end, also when the server still answers `GET /api/gatherings` with status 200
+
+#### Scenario: Invalid personal link
+- **WHEN** a signed-in organizer opens a personal link that is not valid
+- **THEN** the page for an invalid link shows and the sign-in page does not open
+
+### Requirement: No text about the end of a session
+When the server answers a request of an organizer with status 401, the control SHALL show no text about it, also not after a new sign-in.
+
+#### Scenario: Form after the session ended
+- **WHEN** an organizer saves a project, a member, a section, a gathering, the settings or the response of a member and the server answers with status 401
+- **THEN** the sign-in page opens each time and the form shows no alert before
 
 ### Requirement: Focus after a refusal without a field
 After a refusal that no field explains, the focus SHALL lie on the pressed button once it is enabled again, under the limits of "Limits of the focus after a failed request". In a question before a destructive action the focus SHALL lie on "Back", in German "Zurück", unless "Failure in the question" applies, because a second confirmation cannot succeed.
@@ -2512,7 +2525,7 @@ From the press until its action has ended, a button that sends a request SHALL c
 The pressed button SHALL keep the focus while its request runs. When the lock disables the control that has the focus, or when no control has it, the focus SHALL move to the pressed button at once. A person SHALL still be able to move the focus elsewhere.
 
 #### Scenario: Press on a button
-- **WHEN** someone presses "Try again", "Save", "Resend", an arrow that moves a section or "Send reminders", in German "Erneut versuchen", "Speichern", "Neu senden" and "Erinnerungen senden", and the server holds the answer
+- **WHEN** someone presses "Try again", "Save", the confirming "Send invitation", an arrow that moves a section or "Send reminders", in German "Erneut versuchen", "Speichern", "Einladung senden" and "Erinnerungen senden", and the server holds the answer
 - **THEN** the pressed button has the focus each time
 
 #### Scenario: Enter in a field
@@ -2534,8 +2547,8 @@ A request that ends within 1 second of the press SHALL show no sign beyond the l
 A spinner of one action SHALL not start the spinner of another action whose answer has arrived. While an answer is held back for a spinner that shows, no further spinner SHALL appear, so the spinner of an action that still runs can appear up to 500 milliseconds later.
 
 #### Scenario: Fast answer beside a spinner
-- **WHEN** an organizer presses "Download CSV", presses "Resend" in a row 200 milliseconds later, the server refuses the resend 900 milliseconds after its press and the download still runs
-- **THEN** the row shows the error at once and "Resend" shows no spinner
+- **WHEN** an organizer presses "Download CSV", presses "Take back {name}" in the list "Taken out" 200 milliseconds later, the server refuses that action 900 milliseconds after its press and the download still runs
+- **THEN** the list "Taken out" shows the error at once and "Take back {name}" shows no spinner
 
 ### Requirement: Place of the spinner
 The spinner SHALL take the place of the icon of the button. In a button without an icon it SHALL stand in the middle in place of the label. The label SHALL stay the accessible name of the button, and the spinner SHALL be hidden from a screen reader.
@@ -2581,7 +2594,7 @@ The running text SHALL name the kind of the action. An action that changes store
 - **THEN** the running text is "Saving …", in German "Speichert …"
 
 #### Scenario: Send
-- **WHEN** a reminder, a notification, invitations, "Invite again", "Resend" or a sign-in link is being sent
+- **WHEN** a reminder, a notification, invitations, "Invite again", "Send invitation", "Send cancellation", "Send reminder" or a sign-in link is being sent
 - **THEN** the running text is "Sending …", in German "Sendet …"
 
 #### Scenario: Load
@@ -2627,7 +2640,7 @@ In a dialog only the pressed button SHALL show the sign. The button on the page 
 
 #### Scenario: Overview loads after the send
 - **WHEN** the send has succeeded more than 1 second after the press, the dialog has closed and the overview still loads
-- **THEN** the button "Notify {count} members" shows the spinner until the notice of success stands, and a press on it opens nothing
+- **THEN** the button "Notify line-up ({count})" shows the spinner until the notice of success stands, and a press on it opens nothing
 
 ### Requirement: One step for a fast page
 A press that opens a page SHALL start one clock, also for a page it leads on to, and the requests of the page, all at once as soon as the session is known. Until 1 second after the press the page that is already shown SHALL stay. When all data arrive before that, the new page SHALL appear complete and without a skeleton. A page without a skeleton of its own SHALL keep the shown page until the data that its loader waits for are there.
@@ -2971,3 +2984,193 @@ When the skeleton of a page appears and the pressed link is gone, the focus SHAL
 #### Scenario: Area arrives later
 - **WHEN** the title has the focus, the organizer moves it to "Edit gathering", in German "Treffen bearbeiten", and the responses arrive
 - **THEN** "Edit gathering" still has the focus
+
+### Requirement: One label per action
+Every button and every link that starts an action or opens a page to do so SHALL have the same label for the same action on every page. A label SHALL stand for one action only, so two different actions never share a label. The label SHALL not depend on the data that the action finds, such as an empty line-up.
+
+#### Scenario: Line-up of a project from two pages
+- **WHEN** an organizer opens the page of a project and the overview of an open gathering that is only in this project
+- **THEN** both offer a link with the label "Set line-up", in German "Mitwirkende festlegen", and both links open the page `/projects/<id>/line-up` of this project
+
+#### Scenario: Empty line-up and line-up with members
+- **WHEN** an organizer opens the page of a project without members in the line-up and the page of a project with 25 members in it
+- **THEN** both pages offer "Set line-up" without an explaining text next to it
+
+#### Scenario: "Add member" means a new person
+- **WHEN** an organizer opens the member list, the page of a project and the overview of an open gathering in a project
+- **THEN** only the member list offers "Add member", in German "Mitglied hinzufügen", and it opens the form for a new member at `/members/new`
+
+### Requirement: Object in the label of an action
+An action SHALL take the object of its page, so its label MAY leave that object out. Where the page does not make the object clear, the label SHALL name it.
+
+#### Scenario: Page of a project
+- **WHEN** an organizer opens the page of the project Weihnachtsoratorium
+- **THEN** the link to the page of its line-up reads "Set line-up", without the name of the project
+
+#### Scenario: Gathering in two projects
+- **WHEN** an organizer opens the overview of an open gathering in the projects Weihnachtsoratorium and Passion
+- **THEN** the links read "Set line-up of Weihnachtsoratorium" and "Set line-up of Passion", in German "Mitwirkende im Projekt Weihnachtsoratorium festlegen" and "Mitwirkende im Projekt Passion festlegen"
+
+### Requirement: Same action on another object
+The label of the same action on another object SHALL keep the verb, the word for the people and the place of a number. A question before the action SHALL name the object. A new label SHALL take the words that the texts of Adunata already use for the action.
+
+#### Scenario: Line-up of a project and of one gathering
+- **WHEN** an organizer opens the overview of an open gathering in one project
+- **THEN** it offers "Set line-up" for the project and "Set the line-up at this gathering", in German "Mitwirkende an diesem Treffen festlegen", for this gathering only, with the same verb and the same word for the people
+
+#### Scenario: Question names the object
+- **WHEN** an organizer presses "Delete member" on the form of Anna Bergmann and "Delete project" on the form of the project Passion
+- **THEN** both labels have the verb "Delete" and the questions read "Delete Anna Bergmann?" and "Delete Passion?"
+
+### Requirement: One form per kind of empty state
+A page without any entry of its main content SHALL show a card with a title and one sentence, aligned left and without an icon, and one button with the variant `primary`, which then stands only in the card. A part of a page without an entry SHALL show one sentence, below its heading where it has one. When nothing is left to do, one sentence SHALL say so without a button. The sentence of every kind SHALL have the muted text colour.
+
+#### Scenario: Main content of a page
+- **WHEN** an organizer opens the list of sections while no section exists
+- **THEN** a card shows the title "No sections yet", in German "Noch keine Register", as `h2`, one muted sentence and the link "Add section", in German "Register hinzufügen", with the variant `primary`, all aligned left and without an icon, and the head of the page holds no "Add section"
+
+#### Scenario: Part of a page
+- **WHEN** an organizer opens the page of a project whose line-up is empty
+- **THEN** below the heading of the section "Line-up" one muted sentence reads "Nobody is in the line-up yet.", in German "Noch niemand wirkt mit."
+
+#### Scenario: Nothing left to do
+- **WHEN** every active member is invited to an open gathering in no project
+- **THEN** the section "Invitations" shows "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", muted and without a link to invite
+
+### Requirement: Place and time of an empty state
+An empty state SHALL replace the element it stands for, so no heading, control or frame of the empty list stays, unless the text of its page keeps it. It SHALL appear only after the server has answered, never while the data load or after they failed.
+
+#### Scenario: Answer is missing
+- **WHEN** the gathering list has not loaded yet or its load failed
+- **THEN** the page shows no "No gatherings yet" and no "No upcoming gatherings.", and "Create gathering" stands in the head of the page
+
+### Requirement: Optional value that is not set
+A page that shows a record SHALL leave out an optional value that is not set. The settings SHALL show "Not set", in German "Nicht gesetzt", in its place.
+
+#### Scenario: Gathering without a description
+- **WHEN** an organizer opens a gathering without a description
+- **THEN** the page shows neither a text nor a heading in place of the description
+
+#### Scenario: Setting without a value
+- **WHEN** an organizer opens the settings while an optional setting without a default has no value
+- **THEN** its row reads "Not set"
+
+### Requirement: Label of the button that resets
+The button that resets SHALL read "Reset search and filters", in German "Suche und Filter zurücksetzen", where the list has a search and filters or views, whichever of them emptied it. Where a list has only a search, it SHALL read "Reset search", in German "Suche zurücksetzen".
+
+#### Scenario: Search with views
+- **WHEN** an organizer searches the page "Set line-up", which has the views "All" and "Line-up", for "xyz" and no member matches
+- **THEN** the button reads "Reset search and filters"
+
+### Requirement: Focus after a reset
+The button that resets leaves the page, so the focus SHALL move. It SHALL move to the search field where a form or a step lets a person tick members. On the overview of a gathering and on the list of members it SHALL move to the line with the number of rows. It SHALL never stay on the body of the page.
+
+#### Scenario: Overview of a gathering
+- **WHEN** an organizer presses "Reset search and filters" on the overview of a gathering with 14 invitations
+- **THEN** the line "14 invitations", in German "14 Einladungen", has the focus
+
+#### Scenario: List of members
+- **WHEN** an organizer presses "Reset search and filters" on the list of 97 members
+- **THEN** the line "1 to 25 of 97 members", in German "1 bis 25 von 97 Mitgliedern", has the focus
+
+#### Scenario: Reset after a return
+- **WHEN** an organizer searches the overview for "xyz", opens "Edit gathering", in German "Treffen bearbeiten", returns with "Cancel", in German "Abbrechen", presses "Reset search and filters", opens "Edit gathering" and returns once more
+- **THEN** the search is empty, every filter is off and the list shows every row
+
+### Requirement: Answer from before a new sign-in
+An answer with status 401 to a request that went out before the organizer signed in again in the same tab SHALL neither open the sign-in page nor clear state nor show a warning. An answer with status 401 to a request of the new session SHALL still open the sign-in page.
+
+#### Scenario: Save that answers after a new sign-in
+- **WHEN** an organizer signs out while a save still runs, signs in again in the same tab without a reload, and the server then answers the save with status 401
+- **THEN** the list of gatherings stays open
+
+### Requirement: Overlays under the Content Security Policy
+Opening and closing a dialog, popover or menu SHALL make the browser report no violation of the Content Security Policy and drop no style. While a dialog is open, the page behind it SHALL not scroll. A dialog SHALL look and behave as it does in a browser without the policy.
+
+#### Scenario: Dialog "Notify the line-up?"
+- **WHEN** an organizer opens and closes the dialog "Notify the line-up?", in German "Mitwirkende benachrichtigen?", on the overview of a gathering served with the policy of Adunata
+- **THEN** the page fires no `securitypolicyviolation` event
+
+#### Scenario: Dialog of the reminder
+- **WHEN** an organizer opens and closes the dialog "Remind members?", in German "Mitglieder erinnern?", on the overview of a gathering with pending members, served with the policy of Adunata
+- **THEN** the page fires no `securitypolicyviolation` event
+
+#### Scenario: Popovers and menu
+- **WHEN** an organizer opens and closes the calendar of a day field, the list of a select, the preselection "Apply a preselection" with its list of choices and the menu of the account, on pages served with the policy of Adunata
+- **THEN** the pages fire no `securitypolicyviolation` event
+
+#### Scenario: Page behind an open dialog
+- **WHEN** an organizer opens a dialog on a page that is taller than the window and turns the mouse wheel over the page behind it
+- **THEN** the page does not scroll and the computed `overflow` of `body` is `hidden`
+- **AND** once the dialog closes, the computed `overflow` of `body` is what it was before the dialog opened
+
+### Requirement: Question before a mail to somebody else
+An action of an organizer that sends a mail to somebody else SHALL ask before it sends. Going back SHALL send nothing. The step "Check" of an invitation SHALL count as the question. An action that already asks for another reason SHALL ask only once and name the mail in that question. A mail that people request for themselves, such as the one with a sign-in link, SHALL need no question.
+
+#### Scenario: Mail to one member
+- **WHEN** an organizer presses "Send invitation" on the page of an invitation, "Send invitation" or "Send cancellation" in a row of the overview, or "Invite again", "Send invitation" or "Send reminder" on the page of a member of a project
+- **THEN** no request goes out and a question is open each time
+
+#### Scenario: Going back
+- **WHEN** an organizer presses "Back", in German "Zurück", in one of these questions
+- **THEN** the question closes, no request goes out and the outbox holds no new mail
+
+#### Scenario: Step "Check" of an invitation
+- **WHEN** an organizer presses "Send 2 invitations", in German "2 Einladungen senden", in the step "Check"
+- **THEN** the invitations go out without a dialog
+
+#### Scenario: Action that asks for another reason
+- **WHEN** an organizer confirms the question of "Cancel gathering", which names the mail
+- **THEN** the gathering is cancelled without a second question
+
+#### Scenario: Sign-in link
+- **WHEN** someone presses "Send sign-in link", in German "Anmeldelink senden"
+- **THEN** the request goes out without a question
+
+### Requirement: Content of the question before a mail
+The question before a mail SHALL say who gets the mail and what the mail is about. An action for one member SHALL name the member, or the new mail address when the action is about that address. An action for a group SHALL give the number of members, also when the group holds only one. While the number is not known, the question SHALL describe the members in words. The question SHALL name further consequences, such as a link that stops working.
+
+#### Scenario: One member
+- **WHEN** the question of "Send invitation" for Clara Grün, whose link works, is open
+- **THEN** it names Clara Grün, the invitation and the gathering and says that the old link stops working
+
+#### Scenario: Several members
+- **WHEN** the dialog "Remind members?", in German "Mitglieder erinnern?", opens for 2 members
+- **THEN** it says that 2 members receive a reminder by mail and that their old link stops working
+
+#### Scenario: Unknown number
+- **WHEN** the question of "Cancel gathering" opens before the overview has loaded
+- **THEN** it says "Everyone who has a mail about it is informed by mail."
+
+### Requirement: Actions that may ask
+Only an action that changes several things at once, a destructive action and an action that cannot be undone, such as one that sends a mail, SHALL be allowed to ask the organizer first. Every other action SHALL happen without a question. An action that changes several things at once MAY leave the question out when it can be undone.
+
+#### Scenario: Action that can be undone
+- **WHEN** an organizer presses "Take back {name}" in the list "Taken out" of a gathering
+- **THEN** the member stands at the gathering again and no question opens
+
+### Requirement: Look and behavior of the question before a mail to one member
+The question of "Send invitation", "Send cancellation", "Invite again" for one member and "Send reminder" SHALL follow the requirements for a question before a destructive action, with two exceptions. Its confirming button SHALL have the primary variant and carry no alert colour. Its description SHALL be the text that the capability of the action names.
+
+#### Scenario: Look
+- **WHEN** an organizer opens the question of "Send invitation" in the light and in the dark colour scheme
+- **THEN** a dialog with the role `alertdialog` shows "Back" with the variant `outline` and the focus, and "Send invitation" filled with the primary colour
+
+#### Scenario: Escape
+- **WHEN** the question is open and the organizer presses Escape
+- **THEN** the question closes, no request goes out and the button that opened it has the focus
+
+#### Scenario: Server fails
+- **WHEN** an organizer confirms each of these questions and the server answers with status 500
+- **THEN** each question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and its confirming button is enabled and has the focus
+
+#### Scenario: Refusal
+- **WHEN** an organizer confirms the question of "Send invitation" and the server refuses it with the code `ended`
+- **THEN** the question stays open with "This gathering has ended and can no longer change." and "Back" has the focus
+
+### Requirement: Focus after a question before a mail whose button is gone
+When the page loads new data while the question before a mail to one member is open, the question SHALL stay open, also when the page no longer offers its button. When such a question then closes without a mail, the focus SHALL be on the main heading of the page.
+
+#### Scenario: Button gone behind the question
+- **WHEN** the question of "Send cancellation" in a row of the overview shows a failure, the overview loads again with the mail of that row waiting and the organizer presses "Back"
+- **THEN** the question stayed open until then, the row shows no "Send cancellation" and the main heading has the focus
