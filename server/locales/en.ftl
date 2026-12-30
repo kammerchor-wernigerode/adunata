@@ -607,6 +607,7 @@ overview-empty-filters = Nobody matches the filters.
 overview-empty-both = Nobody matches the search “{ $term }” and the filters.
 overview-nobody-title = Nobody invited yet
 overview-nobody-text = Invite members. Each receives a mail with a personal link.
+overview-closed-nobody = Nobody is at this gathering.
 staffing-title = Staffing
 staffing-explanation = One box for each invited member, in groups of five.
 staffing-key-accepted = Accepted

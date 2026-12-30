@@ -67,7 +67,7 @@ export function OverviewContent({ gathering, overview, lastState, onAsk }: Overv
   })
 
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
-  if (rows.length === 0) return gathering.cancelled || gathering.ended ? <p className="text-muted-foreground">{translate('gatherings-cancelled-invitees', { count: 0 })}</p> : null
+  if (rows.length === 0) return gathering.cancelled || gathering.ended ? <p className="text-muted-foreground">{translate('overview-closed-nobody')}</p> : null
   const names = filterNames(translate, sections, criteria)
 
   function setCriteria(next: Criteria) {
