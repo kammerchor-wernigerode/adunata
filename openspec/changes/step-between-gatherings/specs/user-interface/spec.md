@@ -31,3 +31,18 @@ The left edge of the content and the top of the main heading SHALL stand at the 
 #### Scenario: Next page loads
 - **WHEN** an organizer chooses "Members" on the gathering list and the request for the members has not answered yet
 - **THEN** sidebar, main area and footer of the frame stay the same elements
+
+### Requirement: Failures without a message
+Only data without which a page is still complete SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" of the form of a gathering, the number of invitations in the notice after a save of a gathering, the list of gatherings behind the links to the previous and the next gathering and the time zone of the instance where a page only shows times. The warning about the last state SHALL not stand for them either. Without that time zone a page names the zone of a gathering with its times, and the page of one invitation leaves out the line of the last change.
+
+#### Scenario: Preview fails
+- **WHEN** an organizer ticks a project in the form of a gathering and the line-up of that project fails to load
+- **THEN** the form shows no preview and no failure, and "Save" works
+
+#### Scenario: Number in a notice fails
+- **WHEN** a gathering saves and the number of its invitations for the notice fails to load
+- **THEN** the notice says that the gathering is saved, without the number and without a failure
+
+#### Scenario: List behind the links to other gatherings fails
+- **WHEN** the page of a gathering shows and only the list of gatherings fails to load, for the first time or again
+- **THEN** the page shows neither a failure nor the warning about the last state

@@ -55,13 +55,21 @@ The list joins the secondary requests of the loader, and the page waits for it w
 
 A skeleton was rejected. It would need the announcement and the shortest time of an area for one line, and the height stays the same without it. A failure notice was rejected too, because the breadcrumb "Gatherings" leads to the list, which reports the failure and offers the retry. `availableData` reads the query without throwing, so a failed list never replaces the page by its error notice.
 
+The same holds when a list that is there fails to load again. The page does not count it among the data that decide about the warning about the last state, so the links keep their targets without a warning. "Failures without a message" of `user-interface` lists the data that fail this way, and the list of gatherings joins them.
+
+The change `handle-each-error-class` adds that requirement, so it must be archived before this one.
+
 `GatheringSkeleton` gets a row of the same height, so that the place and the title do not move when the gathering arrives.
 
 ### Existing refresh is enough
 
 The forms and the actions that create, change, cancel or delete a gathering already invalidate the list. The page adds no refresh of its own. Cancelling and taking a member back start this load without waiting for it, because the page now observes the list and a slow answer would otherwise keep a finished action running. After a step the focus goes to the main heading, as after every change of the page.
 
-The list of gatherings waits for its data when it opens, so a load that runs at that moment would hold it back. After a deletion, and after a cancellation that finds the gathering deleted, the client therefore takes the gathering out of the loaded list, opens the page with it and loads the list again afterwards. A loader that never waits for a loaded list was rejected, because the list would then open with outdated entries after every other change.
+The list of gatherings waits for its data when it opens, so a load that runs at that moment would hold it back. After a deletion the client therefore takes the gathering out of the loaded list, opens the page with it and loads the list again afterwards. A loader that never waits for a loaded list was rejected, because the list would then open with outdated entries after every other change.
+
+"No failure after deleting a gathering" assumed that the list always loads before it opens. It now tells a list that the client holds from one that never had an answer.
+
+A cancellation that finds the gathering deleted opens no list. The question stays open and says so, as `handle-each-error-class` decides for every action.
 
 ### Architecture documentation
 
@@ -72,7 +80,7 @@ The list of gatherings waits for its data when it opens, so a load that runs at 
 ## Risks / Trade-offs
 
 - [One overview now follows another directly in the history, so Back could show the notice about invited members on the wrong page] → `InvitationActions` reads it with `useArrivalNotice`, as it reads its other notices, which clears it from the history entry.
-- [After a failed or slow reload the links keep the targets of the last list] → Accepted, because section 8 counts such data as loaded.
+- [After a failed or slow reload the links keep the targets of the last list] → Accepted, because section 8 counts such data as loaded and nearly every old target still exists. A target that was deleted opens the page for a missing record, which leads to the list.
 - [A failed list looks like a gathering without neighbours] → Accepted, because the links are a shortcut and the list stays one press away.
 - [Sighted people cannot read a cut title in full] → Accepted, because the author asked for the ellipsis and the target shows the whole title.
 - [Existing tests render the page without an answer for the list, or count its links] → They get an answer for the list where they need one.

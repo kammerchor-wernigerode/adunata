@@ -73,7 +73,7 @@ The text of a disabled link to the previous or the next gathering SHALL wrap ins
 - **THEN** "Previous gathering" and "Next gathering" show in full and the page does not scroll sideways
 
 ### Requirement: Links to other gatherings without the list of gatherings
-The page of a gathering SHALL request the list of gatherings together with its other data. While that list is missing after 1 second, when it has failed, and when it does not hold the opened gathering, both links SHALL be disabled. At text of 100 % the row SHALL keep its height when the list arrives. Its links SHALL show neither a skeleton nor a failure.
+The page of a gathering SHALL request the list of gatherings together with its other data. While that list is missing after 1 second, when it has failed, and when it does not hold the opened gathering, both links SHALL be disabled. At text of 100 % the row SHALL keep its height when the list arrives. When a list that the client already holds fails to load again, the links SHALL keep its targets. The row SHALL show neither a skeleton nor a failure nor the warning about the last state.
 
 #### Scenario: List is missing
 - **WHEN** the gathering and its areas have loaded and the list of gatherings has no answer after 1 second
@@ -82,6 +82,10 @@ The page of a gathering SHALL request the list of gatherings together with its o
 #### Scenario: List fails
 - **WHEN** the server answers the request for the list of gatherings with status 500
 - **THEN** both links are disabled, the rest of the page stays usable and no failure shows
+
+#### Scenario: List fails to load again
+- **WHEN** the links lead to both neighbours, the list of gatherings loads again and the server answers with status 500
+- **THEN** both links keep their targets, and the page shows neither a failure nor the warning about the last state
 
 #### Scenario: Gathering that the list does not hold
 - **WHEN** the client holds a list from before the opened gathering was created
@@ -111,3 +115,17 @@ The gathering SHALL be critical for its page. The responses and the invitations 
 - **WHEN** an open gathering in a project has loaded and nothing else has an answer after 1 second
 - **THEN** the section reads "At this gathering", in German "An diesem Treffen", and shows a skeleton and an enabled "Cancel gathering"
 
+### Requirement: No failure after deleting a gathering
+From the success of the deletion of a gathering until the gathering list opens, no area of the page SHALL newly show a failure. When the client holds the gathering list already, it SHALL open as "Actions while the list of gatherings loads again" says. Otherwise it SHALL open once it has loaded.
+
+#### Scenario: Responses answer after the deletion
+- **WHEN** an organizer deletes a gathering whose responses still load, the deletion succeeds, the responses then answer with status 404 and the gathering list has never had an answer
+- **THEN** the page shows no failure, and the gathering list opens once it has loaded
+
+#### Scenario: Members or sections fail after the deletion
+- **WHEN** an organizer deletes a gathering while the members, or in a project the sections, still load, the deletion succeeds and that request then fails before the gathering list has had its first answer
+- **THEN** the section of the invitations keeps its skeleton and the page shows no failure
+
+#### Scenario: Responses are gone while the deletion shows its sign
+- **WHEN** the button of the deletion has just begun to show that it runs, the responses answer with status 404 and the deletion succeeds before that sign has stood for its shortest time
+- **THEN** the page shows no failure until the gathering list opens

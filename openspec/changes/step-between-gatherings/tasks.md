@@ -12,6 +12,7 @@
 - [x] 2.4 Update section 8 of `docs/arc42/` with the exception for data that only give a link its target. Verify that `python3 dev/markdown_links.py` prints nothing
 - [x] 2.5 Start the reload of the list after a cancellation and a deletion without waiting for it, and read the notice about invited members with `useArrivalNotice`. Verify with integration tests that both actions end with a list that has no answer and that Back shows no notice on the page of the neighbour
 - [x] 2.6 Start the reload of the list after "Take back" without waiting for it, and take a deleted gathering out of the loaded list before the list of gatherings opens. Verify with integration tests that, with a list that has no answer, the notice about the member shows and the list of gatherings opens without the deleted gathering
+- [x] 2.7 Keep the links with their targets when the list fails to load again. Verify with an integration test that the page shows neither a failure nor the warning about the last state
 
 ## 3. Browser
 
