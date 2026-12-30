@@ -263,7 +263,7 @@ On the page "Settings" and on the form of a table, the focus after "Try again", 
 - **THEN** the heading "Details and rules" has the focus
 
 ### Requirement: Focus after a repeated load of the settings that fails
-After a "Try again", in German "Erneut versuchen", that fails on the page "Settings" or on the form of a table, the "Try again" of the alert that then stands for what the retry did not load SHALL take the focus. The requirements on the focus after a retry of a part in the capability `user-interface` SHALL hold here too, except where "Focus when the sections fail beside a retry of the settings" says otherwise.
+After a "Try again", in German "Erneut versuchen", that fails on the page "Settings" or on the form of a table, the "Try again" of the alert that then stands for what the retry did not load SHALL take the focus. The requirements on the focus after a retry of a part in the capability `user-interface` SHALL hold here too.
 
 #### Scenario: Only one of two loads on the second try
 - **WHEN** sections and settings failed to load, an organizer presses "Try again" and only the sections load
@@ -271,11 +271,11 @@ After a "Try again", in German "Erneut versuchen", that fails on the page "Setti
 
 #### Scenario: Sections fail during the retry of the settings
 - **WHEN** only the settings failed to load, an organizer presses "Try again" below the heading "Details and rules", a repeated load of the sections in the background fails while the settings load and then the settings fail again
-- **THEN** the alert stands below the main heading, the heading "Details and rules" is gone and the "Try again" of the alert has the focus
+- **THEN** the row "Sections" stays with the warning about the last state below "Lists of the ensemble", the alert stands below "Details and rules" and its "Try again" has the focus
 
 #### Scenario: Focus moved during the retry of the settings
 - **WHEN** only the settings failed to load, an organizer presses "Try again" below the heading "Details and rules", moves the focus to a link of the navigation while the settings load, and settings and sections both fail
-- **THEN** the alert stands below the main heading and the link still has the focus
+- **THEN** the alert stands below "Details and rules", the row "Sections" stays with the warning about the last state and the link still has the focus
 
 ### Requirement: Form of a table
 Each table with a changeable setting SHALL have a form in the narrow column at `/settings/ensemble`, `/settings/contact`, `/settings/legal`, `/settings/localization` or `/settings/retention`. Its main heading SHALL name the panel, such as "Edit Contact", in German "Kontakt bearbeiten". It SHALL hold a field for each changeable setting of the table and the time zone as text. A press on "Save", in German "Speichern", SHALL save only this table.
@@ -598,17 +598,6 @@ The command SHALL exit with 65 when it would print a value from the database tha
 #### Scenario: Reader has closed the output
 - **WHEN** an operator pipes `adunata config --list` into a program that stops reading early
 - **THEN** the command does not fail because of that
-
-### Requirement: Focus when the sections fail beside a retry of the settings
-When a retry below the heading "Details and rules" fails, the sections fail to load during it or after it and the alert for the whole page replaces the one below that heading, its "Try again", in German "Erneut versuchen", SHALL take the focus. This SHALL hold only while the person has stayed on the page since the retry and the focus is on the replaced "Try again" or on the body of the page.
-
-#### Scenario: Sections fail after the retry
-- **WHEN** only the settings failed to load, an organizer presses "Try again", the settings fail again, that "Try again" has the focus and then a repeated load of the sections in the background fails
-- **THEN** the alert stands below the main heading, the heading "Details and rules" is gone and the "Try again" of the alert has the focus
-
-#### Scenario: Focus moved after the retry
-- **WHEN** only the settings failed to load, an organizer presses "Try again", the settings fail again, the organizer moves the focus to a link of the navigation and then a repeated load of the sections in the background fails
-- **THEN** the alert stands below the main heading and the link still has the focus
 
 ### Requirement: Invisible characters in the contact mail address
 Adunata SHALL refuse a contact mail address for the database that holds an invisible character, as the capability member-roster defines it, from the page's route and from the command.

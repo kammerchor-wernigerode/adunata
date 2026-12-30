@@ -74,7 +74,7 @@ The form keeps the tick of the places as a value of its own and shows and sends 
 - Section 8: "Calendar file" says that the file is written in the language of the member and why, and the paragraph on mails that wait names the marks.
 - Section 12: a new term for the mark, and "Change mail" names it.
 
-No decision needs a record. Each one fits one of these sections or a specification, and none changes an existing record. [ADR 0026](../../../docs/decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md) stays true.
+No decision needs a record. Each one fits one of these sections or a specification, and none changes an existing record. [ADR 0026](../../../../docs/decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md) stays true.
 
 ## Risks / Trade-offs
 

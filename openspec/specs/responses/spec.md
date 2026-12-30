@@ -295,7 +295,7 @@ The response page SHALL offer the button "Add to calendar", in German "In Kalend
 - **THEN** it answers 404 and the response holds no data of a gathering
 
 ### Requirement: Content of the calendar file
-The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION` only when the gathering has a place, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`. `LOCATION` SHALL hold every place in order, joined by a comma and a space, and escaped like every text of the file.
+The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION` only when the gathering has a place, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`.
 
 #### Scenario: Gathering over three days
 - **WHEN** a member downloads the file of "Rehearsal weekend" without times at the places "Music academy" and "Town hall Springfield" from 12 to 14 March 2027 with the description "Please bring your scores." and "We start with dinner." on two lines
@@ -316,6 +316,13 @@ The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-/
 #### Scenario: Gathering without a place
 - **WHEN** a gathering has no place
 - **THEN** the file holds no line `LOCATION`, whether a member downloads it or a mail carries it
+
+### Requirement: Places in the calendar file
+`LOCATION` of the calendar file SHALL hold every place in order, joined by a comma and a space, with "Probably" once before all of them when the places are marked, and escaped like every text of the file.
+
+#### Scenario: Marked places
+- **WHEN** a member whose language is English downloads the file of a gathering at "Music academy" and "Town hall Springfield" with marked places
+- **THEN** the file holds `LOCATION:Probably Music academy\, Town hall Springfield`
 
 ### Requirement: Identity and updates of the calendar entry
 The `UID` SHALL be a UUID of version 5 per RFC 4122 in the namespace `81aa7074-4fe3-41aa-8af7-5d34430bdd9d` with the name `gathering:<id>:<created>`, where `<id>` is the id of the gathering and `<created>` is its creation time as microseconds since the Unix epoch in decimal digits. It SHALL be the same for every member and every download of a gathering.
@@ -843,14 +850,22 @@ For a gathering without times `DTSTART` SHALL be the first day and `DTEND` the d
 - **THEN** `DTSTART` is the first day and `DTEND` is the day after the last day
 
 ### Requirement: Status in the calendar file
-`STATUS` SHALL be `CANCELLED` for a cancelled gathering and `CONFIRMED` otherwise.
+`STATUS` SHALL be `CANCELLED` for a cancelled gathering, `TENTATIVE` for one that is not cancelled and whose days are marked, and `CONFIRMED` otherwise.
 
 #### Scenario: Cancelled gathering
 - **WHEN** a member downloads the file of a cancelled gathering
 - **THEN** `STATUS` is `CANCELLED`
 
 #### Scenario: Gathering that is not cancelled
-- **WHEN** a member downloads the file of a gathering that is not cancelled
+- **WHEN** a member downloads the file of a gathering that is not cancelled and whose days are not marked
+- **THEN** `STATUS` is `CONFIRMED`
+
+#### Scenario: Marked days
+- **WHEN** a member downloads the file of a gathering with marked days that is not cancelled
+- **THEN** `STATUS` is `TENTATIVE`, and it is `CANCELLED` once the gathering is cancelled
+
+#### Scenario: Only the places are marked
+- **WHEN** a member downloads the file of a gathering with marked places and fixed days
 - **THEN** `STATUS` is `CONFIRMED`
 
 ### Requirement: Properties left out of the calendar file
@@ -976,7 +991,7 @@ A response stored before this change SHALL have no statement about a car, and it
 - **THEN** the response has no statement about a car and the form opens with the question unanswered
 
 ### Requirement: Head of the overview
-The overview SHALL show on the page colour, in this order, the place in italics with month and year, or only month and year in italics for a gathering without a place, the title as main heading with the action "Edit gathering", in German "Treffen bearbeiten", while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description. A cancelled gathering SHALL show its day strip with a dashed edge and the line "Cancelled", in German "Abgesagt".
+The overview SHALL show on the page colour, in this order, the place in italics with month and year, or month and year before marked places, or only month and year in italics for a gathering without a place, the title as main heading with the action "Edit gathering", in German "Treffen bearbeiten", while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description.
 
 #### Scenario: Open gathering
 - **WHEN** an organizer opens the overview of a gathering at Kloster Drübeck in March 2027
@@ -985,6 +1000,17 @@ The overview SHALL show on the page colour, in this order, the place in italics 
 #### Scenario: Gathering without a place
 - **WHEN** an organizer opens the overview of a gathering without a place in March 2027
 - **THEN** the italic line above the title reads "March 2027", in German "März 2027", without a comma before it and without "Place to follow", in German "Ort folgt"
+
+#### Scenario: Marked place
+- **WHEN** an organizer opens the overview of a gathering at "Harz" in March 2027 with marked places
+- **THEN** the italic line reads "March 2027, probably Harz", in German "März 2027, voraussichtlich Harz"
+
+### Requirement: Head of the overview of a cancelled gathering
+The overview of a cancelled gathering SHALL show the day strip with a dashed edge and the line "Cancelled", in German "Abgesagt".
+
+#### Scenario: Cancelled gathering
+- **WHEN** an organizer opens the overview of a cancelled gathering
+- **THEN** the day strip has a dashed edge and the page shows the line "Cancelled", in German "Abgesagt"
 
 ### Requirement: Head of an ended gathering
 An ended gathering SHALL show the line "This gathering is over.", in German "Das Treffen ist vorbei."
@@ -1651,7 +1677,7 @@ Wherever a requirement speaks of the invitations of a gathering, its invited mem
 - **THEN** neither Clara nor Ben receives a mail
 
 ### Requirement: Taken out invitation for organizers
-For an invitation that is taken out, the routes that save a response on the member's behalf, resend and revoke SHALL answer with status 404 and change nothing. The page of one invitation for it SHALL redirect to the overview of the gathering.
+For an invitation that is taken out, the routes that save a response on the member's behalf, resend and revoke SHALL answer with status 404 and change nothing. The page of one invitation for it SHALL be the page for a missing record, as `user-interface` describes it.
 
 #### Scenario: Save a response on the member's behalf
 - **WHEN** an organizer saves a response for an invitation that is taken out
@@ -1667,7 +1693,7 @@ For an invitation that is taken out, the routes that save a response on the memb
 
 #### Scenario: Page of the invitation
 - **WHEN** an organizer opens the page of an invitation that is taken out
-- **THEN** the overview of the gathering opens
+- **THEN** the page reads "Perhaps the member no longer stands at this gathering.", in German "Vielleicht steht das Mitglied nicht mehr an diesem Treffen.", with the link "To the gathering", in German "Zum Treffen"
 
 ### Requirement: Link of a taken out member
 The old personal link of a member taken out at a gathering, whether taken off it or out of the line-up, SHALL still open its page in the state `takenOut`. It SHALL refuse a response with status 422 and the code `takenOut` at the field `gathering` and store nothing, and it SHALL refuse the calendar file with status 404. A link that never existed SHALL stay the page of an invalid link.
@@ -2401,8 +2427,15 @@ The response page and the overview of a gathering SHALL show the times of a gath
 - **THEN** the line is muted and only the days of the strip are struck through
 
 #### Scenario: Gathering without times
-- **WHEN** a member opens the personal link of a gathering without times
+- **WHEN** a member opens the personal link of a gathering without times whose days are not marked
 - **THEN** the page shows no such line
+
+### Requirement: Marked days below the day strip
+With marked days the line directly below the day strip SHALL carry the mark and SHALL also show for a gathering without times, as "Marked days beside their days" of `user-interface` says.
+
+#### Scenario: Marked days
+- **WHEN** a member opens the personal link of a gathering from Friday 18:00 to Sunday 15:00 with marked days
+- **THEN** the line reads "Probably Fri 18:00 to Sun 15:00", in German "Voraussichtlich Fr., 18:00 bis So., 15:00"
 
 ### Requirement: The whole time of a gathering with times
 For a gathering with times the second line of "The whole time", in German "Die ganze Zeit", SHALL be the compact form of `user-interface`.
@@ -2761,3 +2794,51 @@ After the server has accepted a resend from a row of the overview, the question 
 #### Scenario: Row moves to another group
 - **WHEN** the notice has the focus, the list is grouped by status and the overview loads again with a new status of that member
 - **THEN** the row stands in the group of the new status and its notice has the focus
+
+### Requirement: Last state on the response page
+When the data of the response page fail to load again, the warning about the last state of `user-interface` SHALL stand above the first section. The same text SHALL stand below "Save response", in German "Antwort speichern", and below "Save decline", in German "Absage speichern", as an `Alert` of the kind warning without a button and without a live role, because the upper one is out of sight while somebody fills in the form.
+
+#### Scenario: Reload fails during an answer
+- **WHEN** a member has chosen Yes and entered a comment, the page loads again and the server does not answer
+- **THEN** the choice and the comment stay, "Adunata did not answer. You see the last state." stands above the first section with "Try again" and below "Save response" without a button, and the focus stays in the comment
+
+#### Scenario: Later load works
+- **WHEN** a later load of the page works
+- **THEN** both texts are gone and the choice and the comment stay
+
+#### Scenario: Reload fails after a save
+- **WHEN** a member saves a response and the page then fails to load again
+- **THEN** the page shows the saved response, and the warning stands above the first section
+
+### Requirement: Link that stops while the response page shows
+When a reload of the response page answers that the link is not valid, the page of an invalid link SHALL open, also while the form holds input, because the response could not be saved any more.
+
+#### Scenario: Link replaced during an answer
+- **WHEN** a member has entered a comment, the page loads again and the server knows the link neither for a gathering nor for a project
+- **THEN** the page shows "This link is not valid", in German "Dieser Link ist nicht gültig"
+
+### Requirement: Mail from a row to a member who no longer stands at the gathering
+When the server answers "Send invitation" or "Send cancellation" from a row of the overview with status 404, the overview SHALL load again behind the open question. The question SHALL read "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen.", without a link. When the row is gone as the question closes, the focus SHALL go to the main heading. When the gathering is gone too, the page for a missing record SHALL open.
+
+#### Scenario: Member taken out meanwhile
+- **WHEN** an organizer confirms "Send invitation" for the row of Clara, whom another organizer took out meanwhile, and the server answers with status 404
+- **THEN** the question stays open with the text and without a link, and the row of Clara is gone behind it
+
+#### Scenario: Back after the row is gone
+- **WHEN** the organizer then presses "Back"
+- **THEN** the question closes, the page shows no text about Clara and the main heading has the focus
+
+#### Scenario: Gathering deleted meanwhile
+- **WHEN** an organizer confirms "Send invitation" in a row and the gathering was deleted meanwhile
+- **THEN** the page for a missing record opens and reads "Perhaps the gathering was deleted."
+
+### Requirement: Language of a mark in the calendar file
+The word before marked places in `LOCATION` SHALL be in the stored language of the member who downloads the file or gets the mail with it.
+
+#### Scenario: Member who reads German
+- **WHEN** a member whose stored language is German downloads the file of a gathering at "Hannover" and "Celle" with marked places, in a browser set to English
+- **THEN** `LOCATION` holds the text for "Probably Hannover\, Celle" in the language of the member, in German "Voraussichtlich Hannover\, Celle"
+
+#### Scenario: File of a mail and of the page
+- **WHEN** the same member gets the invitation mail and downloads the file from the response page without a change in between
+- **THEN** both files are equal

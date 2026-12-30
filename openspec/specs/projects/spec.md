@@ -81,15 +81,15 @@ From top it SHALL show the heading "Create project", in German "Projekt anlegen"
 - **THEN** the page shows the heading "Create project", the fields "Name" and "Description (optional)", "Save" and "Cancel" and no section "Delete project"
 
 ### Requirement: Address of the form of a project
-The form SHALL live at `/projects/new` for a new project and at `/projects/<id>/edit` for an existing one, in the narrow column. The form of a deleted or unknown project SHALL redirect to the gathering list, also when the project is deleted while its form is open and the organizer saves it.
+The form SHALL live at `/projects/new` for a new project and at `/projects/<id>/edit` for an existing one, in the narrow column. The address of a deleted or unknown project SHALL show the page for a missing record, as `user-interface` describes it. When the project is deleted while its form is open, the form SHALL stay with its input.
 
 #### Scenario: Unknown project
 - **WHEN** an organizer opens `/projects/<id>/edit` for an id that no project has
-- **THEN** the gathering list opens
+- **THEN** the page reads "Perhaps the project was deleted." and the address stays
 
 #### Scenario: Saved after a deletion elsewhere
 - **WHEN** another organizer deletes the project Weihnachtsoratorium while its form is open and the organizer presses "Save"
-- **THEN** the gathering list opens
+- **THEN** the form keeps every value and shows "This project no longer exists." with the link "To the gatherings"
 
 ### Requirement: Delete section in the form of a project
 The form of an existing project SHALL end with the section "Delete project", in German "Projekt löschen".
@@ -255,11 +255,11 @@ The browser tab SHALL show the name of the project.
 - **THEN** the title of the document names Weihnachtsoratorium
 
 ### Requirement: Unknown project and failed load of the page of a project
-A deleted or unknown project SHALL redirect to the gathering list. A failed load of the page SHALL show the error of the route.
+A deleted or unknown project SHALL show the page for a missing record, as `user-interface` describes it. A failed load of the page SHALL show the error of the route.
 
 #### Scenario: Unknown project
 - **WHEN** an organizer opens `/projects/<id>` for an id that no project has
-- **THEN** the gathering list opens
+- **THEN** the page reads "Perhaps the project was deleted." and the address stays
 
 ### Requirement: Gatherings on the page of a project
 Below the description the page SHALL show the section "Gatherings", in German "Treffen", as `h2` with "Create gathering", in German "Treffen anlegen", to the right of the heading with the variant `outline`.
@@ -330,95 +330,33 @@ A failed load of the gatherings SHALL show the failure of a load with a way to t
 - **THEN** the page shows the head and the failure of the load with a button to try again
 
 ### Requirement: Create a gathering from a project
-"Create gathering" on the page of a project SHALL open the form of a new gathering with this project ticked. That form SHALL never send a save that leaves out this project, unless the organizer removed its tick, the first list of projects does not hold it or the server refused it as deleted. A form without a project of origin SHALL save without waiting for the list of projects.
+"Create gathering" on the page of a project SHALL open the form of a new gathering with this project ticked. That form SHALL never send a save that leaves out this project, unless the organizer removed its tick, the first list of projects does not hold it or the server refused it as deleted.
 
 #### Scenario: Create from the project
 - **WHEN** an organizer chooses "Create gathering" on the page of the project Weihnachtsoratorium
 - **THEN** the form of a new gathering opens with Weihnachtsoratorium ticked
 
 #### Scenario: Removed tick
-- **WHEN** the organizer removes the tick of Sommer in a form opened from the page of Sommer and presses "Save"
+- **WHEN** the organizer removes the tick of Sommer in the form of a new gathering opened from the page of Sommer and presses "Save"
 - **THEN** the form stores the gathering in no project and opens the page of the gathering
 
 #### Scenario: Form without a project of origin
-- **WHEN** an organizer opens the form of a new gathering from the list of gatherings and presses "Save" while `GET /api/projects` has not answered or has failed
+- **WHEN** an organizer opens the form of a new gathering from the list of gatherings and presses "Save" while `GET /api/projects` loads again and has not answered or has failed
 - **THEN** the form sends `POST /api/gatherings` without waiting and opens the page of the gathering
 
 #### Scenario: Awaited list without the project of origin
-- **WHEN** an organizer opens `/gatherings/new?project=7`, enters the title "Probe" and presses "Save" while `GET /api/projects` has not answered yet, and the list then arrives without the project with the id 7
+- **WHEN** an organizer opens `/gatherings/new?project=7`, the list of projects does not hold the project with the id 7, and the organizer enters the title "Probe" and presses "Save"
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` are `[]` and opens the page of the stored gathering
 
-### Requirement: Save while the list of projects loads
-While the list of projects loads, "Save" and "Save & add another" SHALL wait for it and then send the project of origin ticked.
-
-#### Scenario: Save before the list of projects has loaded
-- **WHEN** an organizer opens the form from the page of the project Sommer, enters the title "Probe" and presses "Save" while `GET /api/projects` has not answered yet, and the list then arrives holding Sommer
-- **THEN** the form sends exactly one `POST /api/gatherings` whose `projectIds` hold the id of Sommer, and only after the list arrived
-
-#### Scenario: Save and add another before the list of projects has loaded
-- **WHEN** the organizer presses "Save & add another" instead while `GET /api/projects` has not answered yet, and the list then arrives holding Sommer
-- **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and stays open with Sommer ticked
-
-### Requirement: Save without a usable list of projects
-When no usable list of projects came, because its load failed or was cancelled, "Save" and "Save & add another" SHALL send nothing, SHALL show "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again.
-
-#### Scenario: Save after the list of projects failed to load
-- **WHEN** an organizer opens the form from the page of the project Sommer, `GET /api/projects` fails, and the organizer enters the title "Probe" and presses "Save"
-- **THEN** the form sends no `POST /api/gatherings`, shows "Adunata did not answer. Try again in a moment." in the alert region below the buttons, keeps "Probe" as the title, stays at the address of the form and "Save" has the focus once it is enabled again
-
-#### Scenario: Save and add another after the list of projects failed to load
-- **WHEN** an organizer opens the form from the page of the project Sommer, `GET /api/projects` fails, and the organizer enters the title "Probe" and presses "Save & add another"
-- **THEN** the form sends no `POST /api/gatherings`, shows "Adunata did not answer. Try again in a moment.", keeps "Probe" as the title, stays at the address of the form and "Save & add another" has the focus once it is enabled again
-
-#### Scenario: Save while the device is offline
-- **WHEN** an organizer opens the form from the page of the project Sommer, the load of the list of projects fails because the browser is offline, and the organizer presses "Save"
-- **THEN** the form sends no `POST /api/gatherings`, shows "Adunata did not answer. Try again in a moment." and "Save" has the focus once it is enabled again
-
-#### Scenario: Save again after the list of projects loads
-- **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again once `GET /api/projects` answers with a list holding Sommer
-- **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and opens the page of Sommer
-
-### Requirement: List of projects fails while the form of a gathering is left
-When the organizer left the form before a usable list of projects came, the form SHALL show no alert below the buttons, neither while it is left nor after the organizer comes back. The notice in the field "Projects" stays. This failed list is the one answer that "Return to a form left during a wait" does not show on return. "Form of a gathering left during a wait" says when the form counts as left and that it sends nothing then.
-
-#### Scenario: List of projects fails while the form is left
-- **WHEN** an organizer opens `/gatherings/new?project=7`, the first `GET /api/projects` fails, the organizer enters the title "Probe", presses "Save" while the next `GET /api/projects` has not answered yet, chooses "Gatherings" in the header while the list of gatherings has not answered yet, `GET /api/projects` then fails and the organizer goes back before the list of gatherings opened
-- **THEN** no `POST /api/gatherings` went out, and both while the form is left after `GET /api/projects` failed and after the organizer went back the form shows no "Adunata did not answer. Try again in a moment." below the buttons and "Probe" is still the title
-
-### Requirement: No new load of projects while the form of a gathering is left
-When the organizer left the form before a usable list of projects came, the form SHALL not load the list again until the organizer comes back to the form.
-
-#### Scenario: No further request before the return
-- **WHEN** an organizer opens `/gatherings/new?project=7`, the first `GET /api/projects` fails, the organizer enters the title "Probe", presses "Save" while the next `GET /api/projects` has not answered yet, chooses "Gatherings" in the header while the list of gatherings has not answered yet, `GET /api/projects` then fails and the organizer goes back before the list of gatherings opened
-- **THEN** no further `GET /api/projects` went out before the organizer went back
-
-### Requirement: Focus after a save without a usable list of projects
-After a save without a usable list of projects the focus SHALL lie on the pressed button, and a failure that repeats SHALL show anew, as "Focus after a failed save of a gathering" and "Alert region cleared by each press" of `gatherings` describe.
-
-#### Scenario: List of projects fails twice in a row
-- **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again after the list failed to load again
-- **THEN** the form sends no `POST /api/gatherings`, and the alert region shows "Adunata did not answer. Try again in a moment." as a new element that replaced the alert of the first press
-
-### Requirement: Session ending while a save waits for the list of projects
-When the session ended while "Save" and "Save & add another" wait, they SHALL send nothing and the sign-in page SHALL open. While a save waits for the list, every button of the form SHALL stay disabled, as during any save.
-
-#### Scenario: Session ends while the save waits for the list of projects
-- **WHEN** an organizer presses "Save" in a form opened from the page of the project Sommer while `GET /api/projects` has not answered yet, and it then answers 401
-- **THEN** the form sends no `POST /api/gatherings` and the sign-in page opens
-
-#### Scenario: Buttons disabled while the save waits for the list of projects
-- **WHEN** an organizer presses "Save" in a form opened from the page of the project Sommer while `GET /api/projects` has not answered yet
-- **THEN** every button of the form stays disabled until the save ends, as during any save
-
 ### Requirement: Page opened after saving from a project
-"Save" SHALL open the page of the project only when the gathering the server stored lies in the project the form was opened from, otherwise the page of the gathering.
+"Save" in the form of a new gathering SHALL open the page of the project only when the gathering the server stored lies in the project the form was opened from, otherwise the page of the gathering.
 
 #### Scenario: Stored outside the project
-- **WHEN** the organizer presses "Save" in a form opened from the page of Sommer with Sommer ticked and the server answers with a stored gathering whose `projectIds` do not hold Sommer
+- **WHEN** the organizer presses "Save" in the form of a new gathering opened from the page of Sommer with Sommer ticked and the server answers with a stored gathering whose `projectIds` do not hold Sommer
 - **THEN** the page of the gathering opens and the page of Sommer does not
 
 ### Requirement: Notice after saving a gathering from a project
-After a save from the page of a project, the page of the project SHALL show the notice of `gathering-saved`, such as "Probe, Sat, December 5, 2026 saved.", as a success alert with `data-arrival-focus`. While members stand at the new gathering, the notice SHALL go on with "3 members of the line-up stand at it, not notified yet.", in German "3 Mitwirkende stehen daran, noch nicht benachrichtigt.", with the number of its invitations.
+After the save of a new gathering from the page of a project, the page of the project SHALL show the notice of `gathering-saved`, such as "Probe, Sat, December 5, 2026 saved.", as a success alert with `data-arrival-focus`. When members stand at the gathering, the notice SHALL go on with "3 members of the line-up stand at it, not notified yet.", in German "3 Mitwirkende stehen daran, noch nicht benachrichtigt.", with the number of its invitations.
 
 #### Scenario: Return after saving
 - **WHEN** an organizer saves a new gathering with the title "Probe" on 5 December 2026 from the page of the project Weihnachtsoratorium while the line-up is empty
@@ -429,22 +367,22 @@ After a save from the page of a project, the page of the project SHALL show the 
 - **THEN** the page of Weihnachtsoratorium opens with the focus on "Probe, Sat, December 5, 2026 saved. 3 members of the line-up stand at it, not notified yet."
 
 ### Requirement: Cancel in the form of a gathering from a project
-"Cancel" in a form opened from the page of a project SHALL open the page of the project, also while the list of projects loads and after it failed to load. Once the server refused the project of origin as deleted or the first list of projects does not hold it, "Cancel" SHALL open the list of gatherings.
+"Cancel" in the form of a new gathering opened from the page of a project SHALL open the page of the project. Once the server refused the project of origin as deleted or the first list of projects does not hold it, "Cancel" SHALL open the list of gatherings.
 
 #### Scenario: Cancel returns to the project
-- **WHEN** an organizer presses "Cancel" in a form opened from the page of a project
+- **WHEN** an organizer presses "Cancel" in the form of a new gathering opened from the page of a project
 - **THEN** the page of the project opens
 
 #### Scenario: Cancel while the list of projects fails
-- **WHEN** `GET /api/projects` failed and the organizer presses "Cancel" in a form opened from the page of the project with the id 7
+- **WHEN** `GET /api/projects` failed again while the form was open and the organizer presses "Cancel" in the form of a new gathering opened from the page of the project with the id 7
 - **THEN** the address `/projects/7` opens
 
 #### Scenario: Cancel after the project of origin was deleted
-- **WHEN** an organizer opens the form from the page of the project Sommer, the server answers "Save" that Sommer no longer exists and the organizer presses "Cancel"
+- **WHEN** an organizer opens the form of a new gathering from the page of the project Sommer, the server answers "Save" that Sommer no longer exists and the organizer presses "Cancel"
 - **THEN** the list of gatherings opens
 
 #### Scenario: Cancel when the first list of projects lacks the project of origin
-- **WHEN** an organizer opens the form from the page of the project with the id 7, the first list of projects does not hold it and the organizer presses "Cancel"
+- **WHEN** an organizer opens the form of a new gathering from the page of the project with the id 7, the first list of projects does not hold it and the organizer presses "Cancel"
 - **THEN** the list of gatherings opens
 
 ### Requirement: Narrow page of a project
@@ -662,7 +600,7 @@ In a wide container the groups SHALL stand side by side in columns of at least 1
 - **THEN** the groups stand side by side
 
 ### Requirement: Page "Set line-up"
-The page SHALL live at `/projects/<id>/line-up` in the whole frame. It SHALL add members to the line-up and take members out of it. Its browser tab and its heading `h1` SHALL read "Line-up of {name}", in German "Mitwirkende im Projekt {name}". A deleted or unknown project SHALL redirect to the gathering list, and a failed load SHALL show the error of the route.
+The page SHALL live at `/projects/<id>/line-up` in the whole frame. It SHALL add members to the line-up and take members out of it. Its browser tab and its heading `h1` SHALL read "Line-up of {name}", in German "Mitwirkende im Projekt {name}". A deleted or unknown project SHALL show the page for a missing record, as `user-interface` describes it, and a failed load SHALL show the error of the route.
 
 #### Scenario: Open the page
 - **WHEN** an organizer chooses "Set line-up" on the page of the project Weihnachtsoratorium
@@ -674,7 +612,7 @@ The page SHALL live at `/projects/<id>/line-up` in the whole frame. It SHALL add
 
 #### Scenario: Unknown project
 - **WHEN** an organizer opens `/projects/<id>/line-up` for an id that no project has
-- **THEN** the gathering list opens
+- **THEN** the page reads "Perhaps the project was deleted." and the address stays
 
 #### Scenario: Failed load
 - **WHEN** the server answers the load of the page with status 500
@@ -1189,7 +1127,11 @@ Each card SHALL save on its own with its own "Save response". Several cards SHAL
 
 #### Scenario: Reload fails after a save
 - **WHEN** a member enters a comment on the first card, saves the second and the page then fails to load again
-- **THEN** every card stays with the comment on the first card and the live region shows "Adunata did not answer. Try again in a moment."
+- **THEN** every card stays with the comment on the first card and a warning above the first section says "Adunata did not answer. You see the last state." with "Try again"
+
+#### Scenario: Warning below an open card
+- **WHEN** that warning stands and the form of the first card is open
+- **THEN** the same text stands below "Save response" of that card as an `Alert` of the kind warning without a button and without a live role
 
 ### Requirement: Calendar file of a card
 "Add to calendar" on a card SHALL offer the calendar file of that one gathering through the secret of the link to the project, as the response page offers it. A card SHALL offer it whenever the server offers the file, also while the member changes the response, after the deadline, once the gathering has begun and when it is cancelled.
@@ -1549,11 +1491,11 @@ Below the heading the page SHALL show, muted, "in the line-up", in German "wirkt
 - **THEN** the `h1` reads "Mia Zander in Weihnachtsoratorium", the line below reads "asked", and the sections "Gatherings", "Link to the project" and "Line-up" follow in this order
 
 ### Requirement: Access to the page of one member
-A member who is neither in the line-up of the project nor asked for it SHALL redirect to the page of the project. A deleted or unknown project SHALL redirect to the gathering list. A failed load SHALL show the error of the route. Every route the page reads or writes SHALL need an organizer session and SHALL answer with status 401 without one.
+For a member who is neither in the line-up of the project nor asked for it, and for a deleted or unknown project, the address SHALL show the page for a missing record, as `user-interface` describes it. A failed load SHALL show the error of the route. Every route the page reads or writes SHALL need an organizer session and SHALL answer with status 401 without one.
 
 #### Scenario: Member outside the line-up
 - **WHEN** an organizer opens `/projects/<id>/members/<memberId>` for a member who is neither in the line-up of that project nor asked for it
-- **THEN** the page of the project opens
+- **THEN** the page reads "Perhaps the member no longer takes part." with the link "To the project"
 
 #### Scenario: Asked member
 - **WHEN** an organizer opens `/projects/<id>/members/<memberId>` for a member asked for that project
@@ -1561,7 +1503,7 @@ A member who is neither in the line-up of the project nor asked for it SHALL red
 
 #### Scenario: Unknown project
 - **WHEN** an organizer opens the page for a project id that no project has
-- **THEN** the gathering list opens
+- **THEN** the page reads "Perhaps the project was deleted." with the link "To the gatherings"
 
 #### Scenario: Failed load
 - **WHEN** the server answers the load of the page with status 500
@@ -1926,7 +1868,7 @@ The sentence about joining SHALL read "If you answer Yes or Maybe for a gatherin
 - **THEN** the HTML part shows "Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun." 20 px below the request
 
 ### Requirement: Rows of the gatherings in the mail of a project
-Each gathering SHALL be one row with 16 px between rows, showing the place line as `mail-place` forms it in muted italics, the title in 18 px inside a `strong`, the full date as `full-date-*` forms it, or the times as "Times of a gathering in the mails of a project" says, and in muted text the line of its deadline. The titles SHALL be no headings.
+Each gathering SHALL be one row with 16 px between rows, showing the place line as `mail-place` forms it, or with marked places as "Marked places in a line with the month" of `gatherings` says, in muted italics, the title in 18 px inside a `strong`, the full date as `full-date-*` forms it, or the times as "Times of a gathering in the mails of a project" says, and in muted text the line of its deadline. The titles SHALL be no headings.
 
 #### Scenario: Titles are no headings
 - **WHEN** someone reads the HTML part of a mail of a project
@@ -2183,11 +2125,19 @@ A name of 100 characters in the section "Asked" SHALL break inside its row throu
 - **THEN** the page `/projects/<id>/invite` opens with "Selected" chosen in "Show", the rows of Mia and Ben ticked and reading "invited again", and no other row
 
 ### Requirement: Asked members in the selection for a project
-In the selection of members for a project an active asked member SHALL have a check box and carry "asked", in German "angefragt", and once ticked "invited again", in German "wird erneut eingeladen". Only a tick by hand and "Invite again" SHALL tick an asked member. A preselection SHALL never tick one, as "Preselection on the selection for a project" states.
+In the selection of members for a project an active asked member SHALL have a check box and carry "asked", in German "angefragt", and once ticked "invited again", in German "wird erneut eingeladen". The change between the two texts SHALL move no row. Only a tick by hand, on the row or through the checkbox in the head of the list, and "Invite again" SHALL tick an asked member. A preselection SHALL never tick one, as "Preselection on the selection for a project" states.
 
 #### Scenario: Tick an asked member by hand
 - **WHEN** an organizer ticks the asked member Ben in the selection of a project
 - **THEN** Ben's row reads "invited again" and the status line counts him as selected
+
+#### Scenario: Tick an asked member through the head of the list
+- **WHEN** Clara is in the line-up, Ben is asked, Mia is neither and an organizer presses the empty checkbox "Select all shown", in German "Alle angezeigten auswählen"
+- **THEN** Ben and Mia are ticked, Ben's row reads "invited again", Clara's row stays without a check box and the checkbox in the head is ticked
+
+#### Scenario: Longer text moves no row
+- **WHEN** an organizer presses the checkbox "Select all shown" at 390 px while asked members with short and long names show
+- **THEN** each of their rows reads "invited again" and the head and every row keep their position on the page
 
 #### Scenario: Shortcut leaves asked members unticked
 - **WHEN** an organizer applies "All active members (5)" while 2 of the 5 are asked
@@ -2258,7 +2208,7 @@ For every member who is asked or in the line-up the page of the member SHALL sho
 - **THEN** the section reads "link expired, mail sent" and offers none of "Revoke link", "Invite again", "Send invitation" and "Send reminder"
 
 ### Requirement: Failed action in the section "Link to the project"
-A failed action of the section "Link to the project" SHALL show the text that "Text of a failed action" of `user-interface` gives as an `Alert` of the kind error in a region with `role="alert"`. After an action of the section that the server answers with status 404 the page SHALL stay open with that text and SHALL not read the member again, because that read would open the page of the project before anyone reads the reason.
+A failed action of the section "Link to the project" SHALL show the text that "Text of a failed action" of `user-interface` gives as an `Alert` of the kind error in a region with `role="alert"`. After an action of the section that the server answers with status 404 the page SHALL stay open with that text and SHALL not read the member again, because that read would replace the page with the one for a missing record before anyone reads the reason.
 
 #### Scenario: Member left the project meanwhile
 - **WHEN** an organizer presses "Revoke link" on the page of the asked member Mia Zander and the server answers with status 404
@@ -2410,18 +2360,25 @@ After "Stop asking" the member SHALL be neither asked nor in the line-up and MAY
 - **THEN** Mia gets the first mail of the project with a new link and is asked again
 
 ### Requirement: Failed "Stop asking"
-A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. A member who left the project or joined the line-up meanwhile follows "Reading the member again after a failed "Stop asking"".
+A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. A member who left the project meanwhile follows "Reading the member again after a failed "Stop asking"", and one who joined the line-up meanwhile follows "Member who joined the line-up before a failed "Stop asking"".
 
 #### Scenario: Stop asking fails
 - **WHEN** the server answers "Stop asking" with status 500
 - **THEN** the question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and Mia stays asked
 
 ### Requirement: Reading the member again after a failed "Stop asking"
-After a failed "Stop asking" the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt." When that read shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
+After a failed "Stop asking" the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt.", or with "This project no longer exists." when the project is gone too.
 
 #### Scenario: Member left the project meanwhile
 - **WHEN** Mia Zander no longer belongs to the project when an organizer confirms the question of "Stop asking", so the server answers the action and the read with status 404
 - **THEN** the page and the question stay open with "Mia Zander no longer belongs to this project."
+
+#### Scenario: Project deleted meanwhile
+- **WHEN** another organizer deleted the project when an organizer confirms the question of "Stop asking"
+- **THEN** the page and the question stay open with "This project no longer exists." and the link "To the gatherings"
+
+### Requirement: Member who joined the line-up before a failed "Stop asking"
+When the read after a failed "Stop asking" shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
 
 #### Scenario: Member joined the line-up meanwhile
 - **WHEN** Mia joins the line-up through her link while the question of "Stop asking" is open, and the organizer confirms, so the server answers with status 404
@@ -2693,11 +2650,15 @@ Below the heading the step SHALL show a section with an edge named by the headin
 - **THEN** the section named by the heading ends with a region with `role="alert"`, "Save and add to the project" with the variant `primary` and "Back to the form" with the variant `outline`
 
 ### Requirement: Opening and closing sentence of the step
-The opening sentence SHALL read "{title} joins {name}. For its 27 invited members this then holds:", in German "{title} kommt ins Projekt {name}. Für seine 27 Eingeladenen gilt dann:", and for one invited member "{title} joins {name}. For its one invited member this then holds:", in German "{title} kommt ins Projekt {name}. Für das eine eingeladene Mitglied gilt dann:".
+The opening sentence SHALL read "{title} joins {name}. For its 27 invited members this then holds:", in German "{title} kommt ins Projekt {name}. Für die 27 Eingeladenen gilt dann:", and for one invited member "{title} joins {name}. For its one invited member this then holds:", in German "{title} kommt ins Projekt {name}. Für das eine eingeladene Mitglied gilt dann:".
 
 #### Scenario: One invited member
 - **WHEN** the gathering "Adventssingen" has one invited member who declined and an organizer opens the step for Weihnachtsoratorium
 - **THEN** the step reads "Adventssingen joins Weihnachtsoratorium. For its one invited member this then holds:" and ends with "This cannot be taken back. If you take the gathering out later, the one member does not come back."
+
+#### Scenario: Title of any grammatical gender
+- **WHEN** the gathering "Generalprobe" has 27 invited members and an organizer opens the step for the project Passion
+- **THEN** the step reads "Generalprobe joins Passion. For its 27 invited members this then holds:", in German "Generalprobe kommt ins Projekt Passion. Für die 27 Eingeladenen gilt dann:"
 
 ### Requirement: Closing sentence of the step
 The closing sentence SHALL read "This cannot be taken back. If you take the gathering out later, the 9 do not come back.", in German "Das lässt sich nicht zurücknehmen. Hängst du das Treffen später aus, kommen die 9 nicht zurück.". Without a member who becomes asked it SHALL read only "This cannot be taken back.", in German "Das lässt sich nicht zurücknehmen."
@@ -2799,11 +2760,15 @@ With two or more newly ticked projects the step SHALL show the opening sentence 
 - **THEN** the form shows the changed title and the tick, and "Save" has the focus
 
 ### Requirement: Saving from the step
-"Save and add to the project" SHALL save the gathering with every change of the form and the join in one transaction with the confirmation of the check. It SHALL then go where "Save" of the form goes and SHALL carry the notice "{title}, {span} saved.", as the catalog holds `gathering-saved`, which the page of the project or the overview of the gathering shows in its region for notices. Both buttons SHALL be disabled while the save runs.
+"Save and add to the project" SHALL save the gathering with every change of the form and the join in one transaction with the confirmation of the check. It SHALL then go where "Save" of the form goes and SHALL carry the notice "{title}, {span} saved.", as the catalog holds `gathering-saved`, which the page that opens, the page of the project, the gathering list or the overview of the gathering, shows as its notice. Both buttons SHALL be disabled while the save runs.
 
 #### Scenario: Save from the step
-- **WHEN** an organizer chooses "Save and add to the project" in the step of "Adventssingen" from 6 to 7 December 2027
+- **WHEN** an organizer chooses "Save and add to the project" in the step of "Adventssingen" from 6 to 7 December 2027, whose form was opened from its overview
 - **THEN** the overview of "Adventssingen" opens and shows the notice "Adventssingen, 6–7 December 2027 saved." with the span as the form writes it
+
+#### Scenario: Save from the step of a form opened from the list
+- **WHEN** an organizer opens the form of "Adventssingen" from its row in the gathering list and chooses "Save and add to the project" in the step
+- **THEN** the gathering list opens and shows the notice that names "Adventssingen" as saved
 
 ### Requirement: Failed save from the step
 A save that fails without an answer of the server or with an unexpected status SHALL show the text that "Text of a failed action" of `user-interface` gives, as an `Alert` of the kind error in the region with `role="alert"`, and the step SHALL stay open with every value.
@@ -3154,7 +3119,7 @@ Each member of `GET /api/projects/{id}/line-up` and the member of `GET /api/proj
 - **THEN** Ben and Clara carry `"remindable": true` and Anna, Dora, Emil and Finn carry `"remindable": false`
 
 ### Requirement: Back after deleting a project
-After the deletion of a project the gathering list SHALL take the place of the form of the project in the history of the browser, so "Back" never opens the form of the deleted project. When "Back" reaches the page of the deleted project that stood before the form, the gathering list SHALL open instead, without the error page.
+After the deletion of a project the gathering list SHALL take the place of the form of the project in the history of the browser, so "Back" never opens the form of the deleted project. When "Back" reaches the page of the deleted project that stood before the form, the page for a missing record SHALL show, not the project from data loaded before.
 
 #### Scenario: Back from the gathering list
 - **WHEN** an organizer opens the gathering list, then the form of the project Weihnachtsoratorium directly, deletes the project and goes back in the browser from the gathering list that opens
@@ -3162,7 +3127,7 @@ After the deletion of a project the gathering list SHALL take the place of the f
 
 #### Scenario: Back to the page of the deleted project
 - **WHEN** an organizer opens the page of the project Weihnachtsoratorium, then "Edit project", deletes the project and goes back in the browser from the gathering list that opens
-- **THEN** the form of the project does not open, the gathering list shows and no error page appears
+- **THEN** the form of the project does not open and the page reads "Perhaps the project was deleted." with the link "To the gatherings"
 
 ### Requirement: Long name in the texts of deleting a project
 The question before the deletion of a project SHALL wrap a name without spaces inside the dialog.
@@ -3170,37 +3135,6 @@ The question before the deletion of a project SHALL wrap a name without spaces i
 #### Scenario: Name of 100 characters
 - **WHEN** an organizer presses "Delete project" on the form of a project whose name has 100 characters without spaces, shown at 390 px with text at 200 %
 - **THEN** the title of the question shows the whole name and neither the page nor the dialog scrolls horizontally
-
-### Requirement: Form of a gathering left during a wait
-A form of a gathering that the organizer left while it waits SHALL send no save and no check of the join and SHALL open no page. Leaving starts with the navigation away from the form, also while the next page still loads. A navigation that goes back to the form before the next page opened SHALL not count as leaving. A press of a save button while the next page loads SHALL send nothing. This SHALL hold for every wait of the form and of the step "Check the change".
-
-#### Scenario: Left while the save waits for the list of projects
-- **WHEN** an organizer opens `/gatherings/new?project=7`, enters the title "Probe", presses "Save" while `GET /api/projects` has not answered yet, chooses "Gatherings" in the header, and the list then arrives holding the project with the id 7
-- **THEN** no `POST /api/gatherings` goes out and the address stays `/gatherings`
-
-#### Scenario: Save pressed while the next page loads
-- **WHEN** an organizer fills in the form of a new gathering, chooses "Gatherings" in the header and presses "Save" while the list of gatherings has not answered yet
-- **THEN** no `POST /api/gatherings` goes out and the address becomes `/gatherings`
-
-#### Scenario: Back before the next page opened
-- **WHEN** an organizer fills in the form of a new gathering, chooses "Gatherings" in the header, goes back while the list of gatherings has not answered yet and then presses "Save & add another"
-- **THEN** the form saves the gathering and names it as saved
-
-#### Scenario: Left while a save is on its way
-- **WHEN** an organizer presses "Save" in the form of a new gathering, chooses "Gatherings" in the header while `POST /api/gatherings` has not answered yet, and the server then answers 201
-- **THEN** the address stays `/gatherings` and the page of the gathering does not open
-
-#### Scenario: Left while the step "Check the change" opens
-- **WHEN** an organizer ticks Weihnachtsoratorium in the form of a gathering with invited members and chooses "Save", chooses "Gatherings" in the header while the check of the join has not answered yet, and the check then answers that the join changes nothing for any member
-- **THEN** no `PUT /api/gatherings/{id}` goes out and the address stays `/gatherings`
-
-#### Scenario: Left while the step "Check the change" saves
-- **WHEN** an organizer chooses "Save and add to the project" in the step, chooses "Gatherings" in the header while the save has not answered yet, and the save then answers 200
-- **THEN** the address stays `/gatherings` and the overview of the gathering does not open
-
-#### Scenario: Left while the step "Check the change" loads the check again
-- **WHEN** the server refuses the save from the step with `changed`, the organizer chooses "Gatherings" in the header while the new check has not answered yet, and the check then answers
-- **THEN** no `PUT /api/gatherings/{id}` and no further check of the join goes out and the address stays `/gatherings`
 
 ### Requirement: Return to a form left during a wait
 An answer that arrives while the form of a gathering is left SHALL still show in the form and in the step "Check the change". An organizer who comes back before the next page opened SHALL find a stored gathering named as saved and SHALL never store it twice. An answer that stores nothing SHALL leave the form usable without a saved line.
@@ -3502,7 +3436,7 @@ After the confirmation of the question, Adunata SHALL take the member out of the
 
 #### Scenario: Member left while the question is open
 - **WHEN** another organizer takes Clara Grün out of the line-up while the question is open and the page of Clara loads again
-- **THEN** no request to remove goes out and the page of the project opens in place of the page with the question
+- **THEN** no request to remove goes out and the page reads "Perhaps the member no longer takes part." in place of the page with the question
 
 #### Scenario: Member left meanwhile
 - **WHEN** another organizer takes Clara Grün out of the line-up while the question is open and the organizer confirms it
@@ -3684,7 +3618,7 @@ The form of a project SHALL refuse, before it sends anything, a control characte
 - **THEN** the form sends the request
 
 ### Requirement: Times of a gathering on the pages of a project
-The card of a gathering on the page of a project for members SHALL show the times of a gathering with times in the compact form of `user-interface` directly below its day strip. Every line of a page of a project that names a gathering by its span of days SHALL name a gathering with times in the short form in place of that span. The first and the last day of the project itself SHALL stay days.
+The card of a gathering on the page of a project for members SHALL show the times of a gathering with times in the compact form of `user-interface` directly below its day strip. Every line of a page of a project that names a gathering by its span of days SHALL name a gathering with times in the short form in place of that span. The first and the last day of the project itself SHALL stay days. Cards and lines SHALL show the mark of days that are not fixed yet, as `user-interface` says.
 
 #### Scenario: Card of a gathering
 - **WHEN** a member opens the link to a project with a gathering from Friday 18:00 to Sunday 15:00
@@ -3699,8 +3633,16 @@ The card of a gathering on the page of a project for members SHALL show the time
 - **THEN** the head of the project names 12 to 14 March 2027 and no time
 
 #### Scenario: Gathering without times
-- **WHEN** a project holds a gathering without times
+- **WHEN** a project holds a gathering without times whose days are not marked
 - **THEN** every line and card names its days as before
+
+#### Scenario: Card with marked days
+- **WHEN** a member opens the link to a project with a gathering from 12 to 14 March 2027 without times and with marked days
+- **THEN** its card shows "Probably March 12 to 14", in German "Voraussichtlich 12. bis 14. März", below its day strip
+
+#### Scenario: Declined gathering of an asked member
+- **WHEN** an organizer opens the page of an asked member who declined that gathering
+- **THEN** the row of the gathering names its days with "Probably" before them
 
 ### Requirement: Times of a gathering in the mails of a project
 A mail of a project that names a gathering with its full date SHALL name a gathering with times in the full form of `user-interface`. The span of the project in the mail SHALL stay days.
@@ -4027,3 +3969,45 @@ While the link to the project works for one or more recipients of the notificati
 #### Scenario: Nobody has a link
 - **WHEN** the dialog opens and no recipient has a working link to the project
 - **THEN** its text says nothing about a link
+
+### Requirement: Form of a gathering left before its answer
+A form of a gathering that the organizer left while it waits SHALL send no save and no check of the join and SHALL open no page. Leaving starts with the navigation away from the form, also while the next page still loads. A navigation that goes back to the form before the next page opened SHALL not count as leaving. A press of a save button while the next page loads SHALL send nothing. This SHALL hold for every wait of the form and of the step "Check the change".
+
+#### Scenario: Save pressed while the next page loads
+- **WHEN** an organizer fills in the form of a new gathering, chooses "Gatherings" in the header and presses "Save" while the list of gatherings has not answered yet
+- **THEN** no `POST /api/gatherings` goes out and the address becomes `/gatherings`
+
+#### Scenario: Back before the next page opened
+- **WHEN** an organizer fills in the form of a new gathering, chooses "Gatherings" in the header, goes back while the list of gatherings has not answered yet and then presses "Save & add another"
+- **THEN** the form saves the gathering and names it as saved
+
+#### Scenario: Left while a save is on its way
+- **WHEN** an organizer presses "Save" in the form of a new gathering, chooses "Gatherings" in the header while `POST /api/gatherings` has not answered yet, and the server then answers 201
+- **THEN** the address stays `/gatherings` and the page of the gathering does not open
+
+#### Scenario: Left while the step "Check the change" opens
+- **WHEN** an organizer ticks Weihnachtsoratorium in the form of a gathering with invited members and chooses "Save", chooses "Gatherings" in the header while the check of the join has not answered yet, and the check then answers that the join changes nothing for any member
+- **THEN** no `PUT /api/gatherings/{id}` goes out and the address stays `/gatherings`
+
+#### Scenario: Left while the step "Check the change" saves
+- **WHEN** an organizer chooses "Save and add to the project" in the step, chooses "Gatherings" in the header while the save has not answered yet, and the save then answers 200
+- **THEN** the address stays `/gatherings` and the overview of the gathering does not open
+
+#### Scenario: Left while the step "Check the change" loads the check again
+- **WHEN** the server refuses the save from the step with `changed`, the organizer chooses "Gatherings" in the header while the new check has not answered yet, and the check then answers
+- **THEN** no `PUT /api/gatherings/{id}` and no further check of the join goes out and the address stays `/gatherings`
+
+### Requirement: Notice after changing a gathering from a project
+After the save of a changed gathering whose form was opened from its row on the page of a project, the page of the project SHALL show the notice of `gathering-saved` as "Notice after saving a gathering from a project" describes, with its first sentence alone.
+
+#### Scenario: Return after changing a gathering
+- **WHEN** an organizer opens the form of "Probe" on 5 December 2026 with 3 notified members from its row on the page of the project Weihnachtsoratorium, changes the description and saves
+- **THEN** the page of Weihnachtsoratorium opens with the focus on "Probe, Sat, December 5, 2026 saved." and the notice holds no second sentence
+
+### Requirement: Marks of a gathering in the mails of a project
+The entry of a gathering in every mail of a project SHALL show marked places in its place line and marked days in its full date, as the invitation mail does. The span of the project in the mail SHALL carry no mark.
+
+#### Scenario: Entry with both marks
+- **WHEN** Adunata sends the mail of a project with a gathering at "Harz" from 12 to 14 March 2027 without times and with both marks
+- **THEN** its entry reads "March 2027, probably Harz", the title and "Probably Friday, March 12 to Sunday, March 14, 2027" in both parts, in German "März 2027, voraussichtlich Harz" and "Voraussichtlich Freitag, 12. bis Sonntag, 14. März 2027"
+- **AND** the line below the name of the project names March 12–14, 2027 without "probably"

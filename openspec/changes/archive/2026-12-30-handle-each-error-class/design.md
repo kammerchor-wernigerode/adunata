@@ -118,9 +118,9 @@ In the account menu the choice closes the menu. The text therefore stands above 
 
 |Section of arc42|Change|
 |-|-|
-|[5, white box client](../../../docs/arc42/05-building-block-view.md#white-box-client)|`app` also holds the page for a missing record and the page about a fault in the client.|
-|[8, state of a source of data](../../../docs/arc42/08-cross-cutting-concepts.md#state-of-a-source-of-data)|Data that are out of date show a warning. A missing record is told apart from a failure. A table names the error classes with what a load and a write do, and why a failed request and a fault differ.|
-|[8, user interface](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface)|The rule about the page for an unknown address also covers a missing record, whose loader decides.|
+|[5, white box client](../../../../docs/arc42/05-building-block-view.md#white-box-client)|`app` also holds the page for a missing record and the page about a fault in the client.|
+|[8, state of a source of data](../../../../docs/arc42/08-cross-cutting-concepts.md#state-of-a-source-of-data)|Data that are out of date show a warning. A missing record is told apart from a failure. A table names the error classes with what a load and a write do, and why a failed request and a fault differ.|
+|[8, user interface](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface)|The rule about the page for an unknown address also covers a missing record, whose loader decides.|
 
 No decision needs a record. Section 8 of arc42 holds the subject of each, and none changes an existing record.
 
