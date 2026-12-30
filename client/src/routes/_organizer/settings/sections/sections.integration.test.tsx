@@ -813,8 +813,8 @@ describe('list "Members" of a section', () => {
     expect(within(dora).getByText('Inactive')).toBeTruthy()
     expect(rowEnd('Dora Frei')).toBe('')
     expect(checkbox('Dora Frei').closest('li')!.querySelector('label')!.className).toContain('min-h-11')
-    expect(deutsch('section-member-in', { section: 'Tenor' })).toBe('in Tenor')
-    expect(deutsch('section-member-moves', { section: 'Tenor' })).toBe('wechselt von Tenor')
+    expect(deutsch('section-member-in', { section: 'Tenor' })).toBe('im Register Tenor')
+    expect(deutsch('section-member-moves', { section: 'Tenor' })).toBe('wechselt aus dem Register Tenor')
     expect(deutsch('section-member-loses')).toBe('verliert das Register')
   })
 

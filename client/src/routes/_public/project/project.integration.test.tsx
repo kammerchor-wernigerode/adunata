@@ -215,7 +215,7 @@ describe('page of a project', () => {
     expect(notice.closest('[role="alert"]')).toBeNull()
     expect(notice.parentElement?.classList).toContain('border')
     expect(notice.parentElement?.classList).toContain('border-foreground')
-    expect(deutsch('project-moved-gathering', { title: 'Adventssingen', name: 'Weihnachtsoratorium' })).toBe('Adventssingen gehört jetzt zu Weihnachtsoratorium.')
+    expect(deutsch('project-moved-gathering', { title: 'Adventssingen', name: 'Weihnachtsoratorium' })).toBe('Adventssingen gehört jetzt zum Projekt Weihnachtsoratorium.')
   })
 
   it('has no notice when the link is the link of the project', async () => {
@@ -256,7 +256,7 @@ describe('page of a project', () => {
 
 describe('card of a gathering', () => {
   it('shows place, month, title, days and deadline and asks for the status by a named choice', async () => {
-    const { container } = openLink(() =>
+    const { container, switchTo } = openLink(() =>
       HttpResponse.json({ ...asked, gatherings: [gathering(1, { lastDayToAnswer: '2027-03-01', otherProjects: ['Passion'] })] }),
     )
     const region = await card('Probe 1')
@@ -264,7 +264,7 @@ describe('card of a gathering', () => {
     expect(within(region).getByText('Drübeck, March 2027')).toBeTruthy()
     expect(within(region).getByRole('heading', { level: 2, name: 'Probe 1' })).toBeTruthy()
     expect(within(region).getByRole('img', { name: /March/ })).toBeTruthy()
-    expect(within(region).getByText('also in Passion')).toBeTruthy()
+    const alsoIn = within(region).getByText('also in Passion')
     expect(within(region).getByText('Please answer by the end of Mar 1, 2027.')).toBeTruthy()
     const choice = within(region).getByRole('radiogroup', { name: 'Are you coming to Probe 1?' })
     expect(within(choice).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Yes', 'Maybe', 'No'])
@@ -272,7 +272,16 @@ describe('card of a gathering', () => {
     expect(within(region).queryByRole('button', { name: 'Save response' })).toBeNull()
     expect(within(region).queryByText('Other invited members see your name and whether you come.')).toBeNull()
     expect(await violations(container)).toEqual([])
-    expect(deutsch('project-link-question', { title: 'Probe' })).toBe('Kommst du zu Probe?')
+    expect(deutsch('project-link-question', { title: 'Probe' })).toBe('Kommst du zum Treffen Probe?')
+    switchTo('de')
+    expect(alsoIn.textContent).toBe('auch im Projekt Passion')
+  })
+
+  it('names two other projects of a gathering in German', async () => {
+    const { switchTo } = openLink(() => HttpResponse.json({ ...asked, gatherings: [gathering(1, { otherProjects: ['Johannes', 'Passion'] })] }))
+    const alsoIn = within(await card('Probe 1')).getByText('also in Johannes and Passion')
+    switchTo('de')
+    expect(alsoIn.textContent).toBe('auch in den Projekten Johannes und Passion')
   })
 
   it('says that the place of a gathering without one follows', async () => {

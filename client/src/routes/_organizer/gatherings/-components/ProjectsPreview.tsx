@@ -40,7 +40,7 @@ export function ProjectsPreview({ ticked, projects, gathering, invited, lastDay,
     if (lineUpsOf.size === 0) return []
     const named = lists.filter((lineUp) => lineUp.members.some((member) => member.active)).map((lineUp) => lineUp.project)
     const shared = [...lineUpsOf.values()].filter((count) => count > 1).length
-    const args = { count: lineUpsOf.size, names: joinPlaces(named.map((project) => project.name), locale), shared }
+    const args = { count: lineUpsOf.size, projects: named.length, names: joinPlaces(named.map((project) => project.name), locale), shared }
     const first = translate(shared === 0 ? 'projects-preview-join' : named.length === 2 ? 'projects-preview-join-both' : 'projects-preview-join-several', args)
     const inactive = new Set(everyone.filter((member) => !member.active).map((member) => member.memberId)).size
     return inactive > 0 ? [first, translate('projects-preview-inactive', { count: inactive })] : [first]

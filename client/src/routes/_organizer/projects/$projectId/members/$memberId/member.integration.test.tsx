@@ -98,7 +98,7 @@ describe('page of one member in a project', () => {
     expect(heading.nextElementSibling!.textContent).toBe('in the line-up')
     expect(screen.getAllByRole('heading', { level: 2 }).map((section) => section.textContent)).toEqual(['Gatherings', 'Link to the project', 'Line-up'])
     expect(await violations(container)).toEqual([])
-    expect(deutsch('line-up-member-title', { name: 'Clara Grün', project: 'Weihnachtsoratorium' })).toBe('Clara Grün in Weihnachtsoratorium')
+    expect(deutsch('line-up-member-title', { name: 'Clara Grün', project: 'Weihnachtsoratorium' })).toBe('Clara Grün im Projekt Weihnachtsoratorium')
     expect(deutsch('line-up-member-section')).toBe('Mitwirkung')
   })
 
@@ -193,12 +193,21 @@ describe('page of one member in a project', () => {
 
   it('names a gathering that a second line-up keeps', async () => {
     serve({ ...clara, gatherings: [gathering(6, 'Generalprobe', { status: 'accepted', keptBy: ['Passion'] })] })
-    renderApp('/projects/7/members/2')
+    const { switchTo } = renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Line-up' })
     expect(consequence().textContent).toBe(
       'Clara Grün then stands at no upcoming gathering of the project. Clara Grün stays at Generalprobe, because Clara Grün is also in the line-up of Passion.',
     )
-    expect(deutsch('line-up-member-stays', { name: 'Clara Grün', title: 'Generalprobe', others: 'Passion' })).toBe('Clara Grün bleibt an Generalprobe, denn Clara Grün wirkt auch in Passion mit.')
+    switchTo('de')
+    expect(screen.getByText(/Clara Grün bleibt am Treffen Generalprobe, denn Clara Grün wirkt auch im Projekt Passion mit\.$/)).toBeTruthy()
+  })
+
+  it('names the two line-ups that keep a gathering in German', async () => {
+    serve({ ...clara, gatherings: [gathering(6, 'Generalprobe', { status: 'accepted', keptBy: ['Johannes', 'Passion'] })] })
+    const { switchTo } = renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Line-up' })
+    switchTo('de')
+    expect(screen.getByText(/Clara Grün bleibt am Treffen Generalprobe, denn Clara Grün wirkt auch in den Projekten Johannes und Passion mit\.$/)).toBeTruthy()
   })
 
   it('sends a member outside the line-up to the page of the project', async () => {

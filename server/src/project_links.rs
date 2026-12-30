@@ -218,7 +218,7 @@ mod tests {
     fn german_texts() {
         let mail = mail_of("de", &oratorio());
         for expected in [
-            "wir fragen dich, ob du bei Weihnachtsoratorium 2027 mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.",
+            "wir fragen dich, ob du im Projekt Weihnachtsoratorium 2027 mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.",
             "Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun.",
             "Antworten bis einschließlich 25. Februar 2027",
             "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet.",
@@ -483,7 +483,7 @@ mod tests {
         let english = again_of("en", &oratorio(), None);
         assert!(english.text.contains("there is nothing to do. Answer through the link. A reply to this mail does not reach Adunata.\n"), "{}", english.text);
         assert!(
-            mail.text.contains("wir fragen dich noch einmal, ob du bei Weihnachtsoratorium 2027 mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.\n"),
+            mail.text.contains("wir fragen dich noch einmal, ob du im Projekt Weihnachtsoratorium 2027 mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.\n"),
             "{}",
             mail.text
         );
@@ -588,20 +588,20 @@ mod tests {
             (
                 "de",
                 1,
-                "Deine Treffen in Weihnachtsoratorium 2027: eines offen",
-                "Sag uns zu Probenwochenende Frühjahr, ob du kommst.",
+                "Erinnerung: Weihnachtsoratorium 2027, ein Treffen offen",
+                "Sag uns zum Treffen Probenwochenende Frühjahr, ob du kommst.",
             ),
             (
                 "de",
                 2,
-                "Deine Treffen in Weihnachtsoratorium 2027: 2 offen",
-                "Sag uns zu Probenwochenende Frühjahr und Generalprobe, ob du kommst.",
+                "Erinnerung: Weihnachtsoratorium 2027, 2 Treffen offen",
+                "Sag uns zu den Treffen Probenwochenende Frühjahr und Generalprobe, ob du kommst.",
             ),
             (
                 "de",
                 3,
-                "Deine Treffen in Weihnachtsoratorium 2027: 3 offen",
-                "Sag uns zu Probenwochenende Frühjahr und 2 weiteren Treffen, ob du kommst.",
+                "Erinnerung: Weihnachtsoratorium 2027, 3 Treffen offen",
+                "Sag uns zum Treffen Probenwochenende Frühjahr und zu 2 weiteren Treffen, ob du kommst.",
             ),
         ] {
             let mail = reminder_of(language, &all[..count], None);
@@ -706,7 +706,7 @@ mod tests {
     fn reminder_german_texts() {
         let one = reminder_of("de", &oratorio()[1..], Some("Kammerchor"));
         for expected in [
-            "Weihnachtsoratorium 2027\nein offenes Treffen\n\nHallo Mehmet,\n\ndu wirkst bei Weihnachtsoratorium 2027 mit. Sag uns zu den Treffen unten, ob du kommst.\n\nAntworte über den Link. Eine Antwort auf diese Mail kommt nicht an.\n\nhttps://adunata.example.org/project#secret\n",
+            "Weihnachtsoratorium 2027\nein offenes Treffen\n\nHallo Mehmet,\n\ndu wirkst im Projekt Weihnachtsoratorium 2027 mit. Sag uns zu den Treffen unten, ob du kommst.\n\nAntworte über den Link. Eine Antwort auf diese Mail kommt nicht an.\n\nhttps://adunata.example.org/project#secret\n",
             "St. Sylvestri, Dezember 2027\nGeneralprobe\nFreitag, 17. Dezember 2027\nAntworten bis einschließlich 1. Dezember 2027\n",
         ] {
             assert!(one.text.contains(expected), "{expected} in {}", one.text);
@@ -3674,7 +3674,7 @@ mod integration {
         to.sort_unstable();
         assert_eq!(to, vec![ben, clara]);
         for queued in &outbox[before..] {
-            assert_eq!(queued.subject, "Deine Treffen in Passion: eines offen");
+            assert_eq!(queued.subject, "Erinnerung: Passion, ein Treffen offen");
             assert_eq!(queued.project_id, Some(project));
         }
         assert!(instance.asked(project, mia).await);
@@ -3909,8 +3909,8 @@ mod integration {
             "{}",
             mail.text_body
         );
-        assert!(!mail.text_body.contains("Sag uns zu Probe"));
-        let preheader = mail.html_body.find("Sag uns zu Probe").unwrap();
+        assert!(!mail.text_body.contains("Sag uns zum Treffen Probe"));
+        let preheader = mail.html_body.find("Sag uns zum Treffen Probe").unwrap();
         let ensemble = mail.html_body.find("Kammerchor").unwrap();
         let heading = mail.html_body.find("<h1").unwrap();
         assert!(

@@ -197,7 +197,7 @@ reminder-mail-reply-link-contact = Antworte über den Link.
 
 cancellation-mail-subject = Abgesagt: { $title }, { $span }
 cancellation-mail-preheader = Das Treffen findet nicht statt. Du musst nichts weiter tun.
-cancellation-mail-body = { $title } in { $location }, { $span }, findet nicht statt. Du musst nichts weiter tun.
+cancellation-mail-body = { $title }, { $span }, findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-body-without-place = { $title }, { $span }, findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-calendar = Die angehängte Datei markiert den Eintrag in deinem Kalender als abgesagt.
 
@@ -239,26 +239,30 @@ project-mail-subject = { $count ->
        *[other] Einladung: { $name }, { $count } Treffen
     }
 project-mail-preheader = Wirkst du mit? Sag uns zu jedem Treffen, ob du kommst.
-project-mail-request = wir fragen dich, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
+project-mail-request = wir fragen dich, ob du im Projekt { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
 project-mail-join = Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun.
 project-mail-again-subject = { $count ->
         [one] Noch einmal: { $name }, ein Treffen
        *[other] Noch einmal: { $name }, { $count } Treffen
     }
 project-mail-again-preheader = Wir fragen noch einmal, ob du mitwirkst.
-project-mail-again-request = wir fragen dich noch einmal, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
+project-mail-again-request = wir fragen dich noch einmal, ob du im Projekt { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
 project-mail-reminder-subject = { $count ->
-        [one] Deine Treffen in { $name }: eines offen
-       *[other] Deine Treffen in { $name }: { $count } offen
+        [one] Erinnerung: { $name }, ein Treffen offen
+       *[other] Erinnerung: { $name }, { $count } Treffen offen
     }
-project-mail-reminder-preheader = Sag uns zu { $titles }, ob du kommst.
+project-mail-reminder-preheader = { $count ->
+        [one] Sag uns zum Treffen { $titles }, ob du kommst.
+        [2] Sag uns zu den Treffen { $titles }, ob du kommst.
+       *[other] Sag uns zum Treffen { $titles }, ob du kommst.
+    }
 project-mail-reminder-titles-two = { $first } und { $second }
-project-mail-reminder-titles-more = { $first } und { $others } weiteren Treffen
+project-mail-reminder-titles-more = { $first } und zu { $others } weiteren Treffen
 project-mail-reminder-line = { $count ->
         [one] ein offenes Treffen
        *[other] { $count } offene Treffen
     }
-project-mail-reminder-request = du wirkst bei { $name } mit. Sag uns zu den Treffen unten, ob du kommst.
+project-mail-reminder-request = du wirkst im Projekt { $name } mit. Sag uns zu den Treffen unten, ob du kommst.
 project-mail-deadline = Antworten bis einschließlich { $day }
 project-mail-deadline-passed = Die Frist ist abgelaufen.
 project-mail-begun = Das Treffen hat begonnen.
@@ -395,7 +399,10 @@ gathering-save = Speichern
 gathering-save-next = Speichern & Weiter
 gathering-saved = { $title }, { $span } gespeichert.
 gathering-cancelled = Abgesagt
-gathering-part-of = Teil von { $names }
+gathering-part-of = { $count ->
+        [one] Teil des Projekts { $names }
+       *[other] Teil der Projekte { $names }
+    }
 error-last-day-before-first-day = Der letzte Tag kann nicht vor dem ersten liegen.
 error-last-day-invalid = Der letzte Tag kann nicht so weit in der Zukunft liegen.
 error-first-day-in-past = Der erste Tag kann nicht in der Vergangenheit liegen.
@@ -415,7 +422,7 @@ invitations-sent = { $count ->
 invitations-invite-first = Mitglieder einladen
 invitations-invite-more = Weitere Mitglieder einladen
 invite-title = Mitglieder einladen
-invite-gathering = zu { $title }, { $span }
+invite-gathering = zum Treffen { $title }, { $span }
 invite-preselection = Vorauswahl übernehmen
 invite-preselection-choose = Wähle eine Vorauswahl
 invite-preselection-search = Vorauswahl suchen
@@ -443,8 +450,8 @@ invite-none-selected = Noch niemand ausgewählt.
 invite-none-chosen = Wähle mindestens ein Mitglied.
 invite-check-title = Einladung prüfen
 invite-check-count = { $count ->
-        [one] Ein Mitglied bekommt eine Einladung zu { $title }.
-       *[other] { $count } Mitglieder bekommen eine Einladung zu { $title }.
+        [one] Ein Mitglied bekommt eine Einladung zum Treffen { $title }.
+       *[other] { $count } Mitglieder bekommen eine Einladung zum Treffen { $title }.
     }
 invite-check-everyone = Das sind alle aktiven Mitglieder, die noch nicht eingeladen sind.
 invite-check-warning = Eine verschickte Mail lässt sich nicht zurückholen.
@@ -458,8 +465,8 @@ invite-asked = angefragt
 invite-in-line-up = wirkt mit
 invite-invited-again = wird erneut eingeladen
 project-invite-subtitle = { $count ->
-        [one] zu { $name } mit einem kommenden Treffen
-       *[other] zu { $name } mit { $count } kommenden Treffen
+        [one] zum Projekt { $name } mit einem kommenden Treffen
+       *[other] zum Projekt { $name } mit { $count } kommenden Treffen
     }
 project-invite-disabled = Lege zuerst ein kommendes Treffen an.
 project-invite-skipped = { $count ->
@@ -467,8 +474,8 @@ project-invite-skipped = { $count ->
        *[other] { $count } angefragte Mitglieder bleiben ohne Häkchen.
     }
 project-invite-check-count = { $count ->
-        [one] Ein Mitglied bekommt eine Einladung zu { $name }.
-       *[other] { $count } Mitglieder bekommen eine Einladung zu { $name }.
+        [one] Ein Mitglied bekommt eine Einladung zum Projekt { $name }.
+       *[other] { $count } Mitglieder bekommen eine Einladung zum Projekt { $name }.
     }
 project-invite-check-gatherings = { $count ->
         [one] Die Mail nennt dieses Treffen.
@@ -971,8 +978,8 @@ section-members-status-losing = { $count ->
         [one] ein Mitglied verliert sein Register
        *[other] { $count } verlieren ihr Register
     }
-section-member-in = in { $section }
-section-member-moves = wechselt von { $section }
+section-member-in = im Register { $section }
+section-member-moves = wechselt aus dem Register { $section }
 section-member-loses = verliert das Register
 error-section-taken = Ein Register mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 
@@ -1003,11 +1010,14 @@ project-gatherings = Treffen
 project-gatherings-none = Noch keine Treffen. Lege eines an oder hake dieses Projekt im Formular eines vorhandenen Treffens an.
 project-more-upcoming = Weitere kommende Treffen ({ $count })
 project-past-and-cancelled = Vergangen und abgesagt ({ $count })
-project-also-in = auch in { $names }
+project-also-in = { $count ->
+        [one] auch im Projekt { $names }
+       *[other] auch in den Projekten { $names }
+    }
 project-link-asked = Hallo { $firstName }, sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du im Projekt mit. Wirkst du nicht mit, musst du nichts tun.
 project-link-line-up = Hallo { $firstName }, du wirkst im Projekt mit. Kannst du doch nicht, sag die Treffen ab und sprich mit den Leuten, die das Projekt planen.
 project-link-answered = { $answered } von { $total } Treffen beantwortet
-project-link-question = Kommst du zu { $title }?
+project-link-question = Kommst du zum Treffen { $title }?
 project-link-joined = Deine Antwort: { $answer }. Damit wirkst du jetzt mit.
 project-link-past = Vorbei ({ $count })
 project-link-no-response = Keine Antwort
@@ -1037,7 +1047,7 @@ line-up-gathering-saved = { $count ->
         [one] Einer der Mitwirkenden steht daran, noch nicht benachrichtigt.
        *[other] { $count } Mitwirkende stehen daran, noch nicht benachrichtigt.
     }
-line-up-page-title = Mitwirkende von { $name }
+line-up-page-title = Mitwirkende im Projekt { $name }
 line-up-legend = Mitwirkende
 line-up-view = Mitwirkende
 line-up-status = { $members } von { $total } wirken mit
@@ -1059,9 +1069,12 @@ line-up-saved-joined = { $count ->
 line-up-at-gathering = An diesem Treffen
 line-up-set-of = Mitwirkende im Projekt { $name } festlegen
 line-up-nobody-title = Noch niemand an diesem Treffen
-line-up-nobody-text = Wer in { $names } mitwirkt, steht hier.
+line-up-nobody-text = { $count ->
+        [one] Wer im Projekt { $names } mitwirkt, steht hier.
+       *[other] Wer in den Projekten { $names } mitwirkt, steht hier.
+    }
 line-up-to-project = Zum Projekt
-line-up-member-title = { $name } in { $project }
+line-up-member-title = { $name } im Projekt { $project }
 line-up-member-inactive = wirkt mit, inaktiv
 line-up-member-section = Mitwirkung
 line-up-member-consequence = { $name } steht danach an keinem kommenden Treffen des Projekts.
@@ -1069,7 +1082,10 @@ line-up-member-lapse = { $count ->
         [one] Eine Zusage verfällt.
        *[other] { $count } Zusagen verfallen.
     }
-line-up-member-stays = { $name } bleibt an { $title }, denn { $name } wirkt auch in { $others } mit.
+line-up-member-stays = { $count ->
+        [one] { $name } bleibt am Treffen { $title }, denn { $name } wirkt auch im Projekt { $others } mit.
+       *[other] { $name } bleibt am Treffen { $title }, denn { $name } wirkt auch in den Projekten { $others } mit.
+    }
 line-up-member-remove = Aus den Mitwirkenden nehmen
 line-up-member-remove-title = { $name } aus den Mitwirkenden nehmen?
 line-up-member-removed = { $name } ist aus den Mitwirkenden genommen.
@@ -1127,7 +1143,7 @@ taken-out-list = Herausgenommen ({ $count })
 taken-out-take-back = Wieder aufnehmen
 taken-out-take-back-name = { $name } wieder aufnehmen
 taken-out-taken-back = { $name } steht wieder an diesem Treffen, noch nicht benachrichtigt.
-taken-out-page-title = Mitwirkende an { $title }
+taken-out-page-title = Mitwirkende am Treffen { $title }
 taken-out-legend = Mitwirkende an diesem Treffen
 taken-out-view = Herausgenommen
 taken-out-status = { $standing } von { $total } stehen an diesem Treffen
@@ -1154,8 +1170,8 @@ notify-members = { $count ->
     }
 notify-title = Mitglieder benachrichtigen?
 notify-text = { $count ->
-        [one] Einer der Mitwirkenden bekommt die Einladung zu { $title }.
-       *[other] { $count } Mitwirkende bekommen die Einladung zu { $title }.
+        [one] Einer der Mitwirkenden bekommt die Einladung zum Treffen { $title }.
+       *[other] { $count } Mitwirkende bekommen die Einladung zum Treffen { $title }.
     }
 notify-show-names = Namen zeigen
 notify-send = Benachrichtigen
@@ -1168,21 +1184,24 @@ notify-cancelled-nobody = Niemand hat eine Absage bekommen.
 projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
 projects-preview-join = { $count ->
-        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen.
-       *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen.
+        [one] Einer der Mitwirkenden im Projekt { $names } steht nach dem Speichern an diesem Treffen.
+       *[other] { $projects ->
+            [one] { $count } Mitwirkende im Projekt { $names } stehen nach dem Speichern an diesem Treffen.
+           *[other] { $count } Mitwirkende in den Projekten { $names } stehen nach dem Speichern an diesem Treffen.
+        }
     }
 projects-preview-join-both = { $count ->
-        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.
+        [one] Einer der Mitwirkenden in den Projekten { $names } steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.
        *[other] { $shared ->
-            [one] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, einer davon wirkt in beiden mit.
-           *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in beiden mit.
+            [one] { $count } Mitwirkende in den Projekten { $names } stehen nach dem Speichern an diesem Treffen, einer davon wirkt in beiden mit.
+           *[other] { $count } Mitwirkende in den Projekten { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in beiden mit.
         }
     }
 projects-preview-join-several = { $count ->
-        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen und wirkt in mehreren mit.
+        [one] Einer der Mitwirkenden in den Projekten { $names } steht nach dem Speichern an diesem Treffen und wirkt in mehreren mit.
        *[other] { $shared ->
-            [one] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit.
-           *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in mehreren mit.
+            [one] { $count } Mitwirkende in den Projekten { $names } stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit.
+           *[other] { $count } Mitwirkende in den Projekten { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in mehreren mit.
         }
     }
 projects-preview-inactive = { $count ->
@@ -1197,16 +1216,16 @@ error-projects-cancelled = Dieses Treffen wurde inzwischen abgesagt. Ein abgesag
 error-project-deleted = Das Projekt { $name } gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.
 join-check-title = Änderung prüfen
 join-check-opening = { $count ->
-        [one] { $title } kommt in { $name }. Für das eine eingeladene Mitglied gilt dann:
-       *[other] { $title } kommt in { $name }. Für seine { $count } Eingeladenen gilt dann:
+        [one] { $title } kommt ins Projekt { $name }. Für das eine eingeladene Mitglied gilt dann:
+       *[other] { $title } kommt ins Projekt { $name }. Für seine { $count } Eingeladenen gilt dann:
     }
 join-check-entering = { $count ->
-        [one] Ein Mitglied{ $cut } wirkt in { $name } mit, denn es hat zugesagt oder vorläufig zugesagt.
-       *[other] { $count }{ $cut } wirken in { $name } mit, denn sie haben zugesagt oder vorläufig zugesagt.
+        [one] Ein Mitglied{ $cut } wirkt im Projekt { $name } mit, denn es hat zugesagt oder vorläufig zugesagt.
+       *[other] { $count }{ $cut } wirken im Projekt { $name } mit, denn sie haben zugesagt oder vorläufig zugesagt.
     }
 join-check-asked = { $count ->
-        [one] Ein Mitglied{ $cut } steht nicht mehr an { $title } und ist in { $name } angefragt.
-       *[other] { $count }{ $cut } stehen nicht mehr an { $title } und sind in { $name } angefragt.
+        [one] Ein Mitglied{ $cut } steht nicht mehr am Treffen { $title } und ist im Projekt { $name } angefragt.
+       *[other] { $count }{ $cut } stehen nicht mehr am Treffen { $title } und sind im Projekt { $name } angefragt.
     }
 join-check-split = { $declined ->
         [one] Einer davon hat abgesagt
@@ -1224,12 +1243,12 @@ join-check-none-answered = { $count ->
        *[other] Sie haben nie geantwortet.
     }
 join-check-link = { $count ->
-        [one] Sein Link zu { $title } führt dann zum Projekt.
-       *[other] Ihr Link zu { $title } führt dann zum Projekt.
+        [one] Sein Link zum Treffen { $title } führt dann zum Projekt.
+       *[other] Ihr Link zum Treffen { $title } führt dann zum Projekt.
     }
 join-check-from-line-up = { $count ->
-        [one] Einer der Mitwirkenden von { $name }{ $cut } kommt an { $title }.
-       *[other] { $count } Mitwirkende von { $name }{ $cut } kommen an { $title }.
+        [one] Einer der Mitwirkenden im Projekt { $name }{ $cut } kommt zum Treffen { $title } dazu.
+       *[other] { $count } Mitwirkende im Projekt { $name }{ $cut } kommen zum Treffen { $title } dazu.
     }
 join-check-closing = { $count ->
         [0] Das lässt sich nicht zurücknehmen.
@@ -1238,8 +1257,8 @@ join-check-closing = { $count ->
     }
 join-check-save = Speichern und ins Projekt hängen
 join-check-back = Zurück zum Formular
-join-check-changed = An { $title } hat sich inzwischen etwas geändert. Prüfe die Änderung noch einmal.
-project-moved-gathering = { $title } gehört jetzt zu { $name }.
+join-check-changed = Am Treffen { $title } hat sich inzwischen etwas geändert. Prüfe die Änderung noch einmal.
+project-moved-gathering = { $title } gehört jetzt zum Projekt { $name }.
 error-unexpected = Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.
 error-not-accepted = Adunata hat das nicht angenommen. Lade die Seite neu und versuch es noch einmal.
 error-not-accepted-in-form = Adunata hat das nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.
