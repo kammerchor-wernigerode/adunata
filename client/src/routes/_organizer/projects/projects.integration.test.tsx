@@ -1847,7 +1847,7 @@ describe('action "Notify line-up" of a project', () => {
     const invite = await screen.findByRole('button', { name: 'Invite members' })
     expect(invite.getAttribute('aria-disabled')).toBe('true')
     const dialog = await openNotification(1)
-    expect(within(dialog).getByText('One member of the line-up receives one invitation to the whole project Weihnachtsoratorium.')).toBeTruthy()
+    expect(within(dialog).getByText('One member of the line-up receives one invitation to the whole project Weihnachtsoratorium by mail.')).toBeTruthy()
     expect(within(dialog).getByText('First0 Last00')).toBeTruthy()
   })
 
@@ -1857,11 +1857,23 @@ describe('action "Notify line-up" of a project', () => {
     withLineUp([{ ...ben!, firstName: 'Ben', lastName: 'Adler' }, { ...clara!, firstName: 'Clara', lastName: 'Grün' }])
     renderApp('/projects/7')
     const dialog = await openNotification(2)
-    expect(within(dialog).getByText('2 members of the line-up each receive one invitation to the whole project Weihnachtsoratorium.')).toBeTruthy()
+    expect(within(dialog).getByText('2 members of the line-up each receive one invitation to the whole project Weihnachtsoratorium by mail.')).toBeTruthy()
     expect(within(dialog).getByText('Ben Adler and Clara Grün')).toBeTruthy()
     expect(within(dialog).getAllByRole('button').map(labelOf)).toEqual(['Back', 'Notify'])
-    expect(deutsch('line-up-notify-text', { count: 1, name: 'Weihnachtsoratorium' })).toBe('Einer der Mitwirkenden bekommt eine Einladung zum ganzen Projekt Weihnachtsoratorium.')
-    expect(deutsch('line-up-notify-text', { count: 2, name: 'Weihnachtsoratorium' })).toBe('2 Mitwirkende bekommen je eine Einladung zum ganzen Projekt Weihnachtsoratorium.')
+    expect(deutsch('line-up-notify-text', { count: 1, name: 'Weihnachtsoratorium' })).toBe('Einer der Mitwirkenden bekommt per Mail eine Einladung zum ganzen Projekt Weihnachtsoratorium.')
+    expect(deutsch('line-up-notify-text', { count: 2, name: 'Weihnachtsoratorium' })).toBe('2 Mitwirkende bekommen per Mail je eine Einladung zum ganzen Projekt Weihnachtsoratorium.')
+  })
+
+  it('says that the old link ends when one of the recipients has a working link', async () => {
+    signedIn([spanned(1)])
+    const [first, second] = notifiableMembers(2)
+    withLineUp([first!, { ...second!, linkActive: true }])
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    expect(
+      within(dialog).getByText('2 members of the line-up each receive one invitation to the whole project Weihnachtsoratorium by mail. Whoever has a link already can no longer use it then.'),
+    ).toBeTruthy()
+    expect(deutsch('line-up-notify-link')).toBe('Wer schon einen Link hat, kann ihn dann nicht mehr nutzen.')
   })
 
   it('sends nothing on Enter, Escape and a click outside and returns the focus to its button', async () => {

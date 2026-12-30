@@ -1032,9 +1032,10 @@ line-up-remind-text = { $count ->
        *[other] { $count } Mitwirkende bekommen per Mail eine Erinnerung mit einem neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.
     }
 line-up-notify-text = { $count ->
-        [one] Einer der Mitwirkenden bekommt eine Einladung zum ganzen Projekt { $name }.
-       *[other] { $count } Mitwirkende bekommen je eine Einladung zum ganzen Projekt { $name }.
+        [one] Einer der Mitwirkenden bekommt per Mail eine Einladung zum ganzen Projekt { $name }.
+       *[other] { $count } Mitwirkende bekommen per Mail je eine Einladung zum ganzen Projekt { $name }.
     }
+line-up-notify-link = Wer schon einen Link hat, kann ihn dann nicht mehr nutzen.
 line-up-group = { $name } ({ $count })
 line-up-no-section = Ohne Register ({ $count })
 line-up-group-trigger = { $name }, { $count } Mitwirkende
