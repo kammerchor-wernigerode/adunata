@@ -36,12 +36,12 @@ Where a label "Sort by" or "Group by" and its select do not fit on one line, the
 - **THEN** the labels "Sort by", in German "Sortieren nach", and "Group by", in German "Gruppieren nach", wrap and are complete, and no label and no select reaches beyond the edge of the page
 
 ### Requirement: Skeleton of sorting and grouping
-The skeleton of the overview SHALL show the bars for "Sort by" and "Group by" and their selects in two pairs, below each other on a page narrower than 34rem and on one line on a wider page. On a page narrower than 34rem the bars of the selects SHALL stand where the selects with the choices of the first visit replace them, in every text size.
+The skeleton of the overview SHALL show the bars for "Sort by" and "Group by" and their selects in two pairs, below each other on a page narrower than 34rem and on one line on a wider page. On a page narrower than 34rem the bars of the selects SHALL stand where the selects with the choices of the first visit replace them, in every text size, if the ensemble had sections when this browser last showed an overview and has some now, or had none and has none.
 
 #### Scenario: Skeleton on a phone and on a wide page
 - **WHEN** the skeleton of the responses shows at 390 px and at 1280 px with text at 100 %
 - **THEN** at 390 px the two pairs stand below each other, each with the bar of the select right of the bar of the label and both bars of the selects at the same left edge, and at 1280 px all four bars stand on one line
 
 #### Scenario: Overview replaces its skeleton on a phone
-- **WHEN** the overview replaces its skeleton at 390 px with text at 100 % and at 200 %, each once with the client in English and once in German
+- **WHEN** the overview of an ensemble with sections, which this browser has shown before, replaces its skeleton at 390 px with text at 100 % and at 200 %, each once with the client in English and once in German
 - **THEN** both selects start at the left edge of their bars and at the same height below the first label, each within 1 px
