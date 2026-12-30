@@ -40,5 +40,5 @@ Scenario names refer to the specs of this change. Tests hold a request with `hel
 
 ## 6. Whole client
 
-- [ ] 6.1 Search `client/src` for loads that fail without a message and compare them with "Failures without a message". Verify with a test for "Preview fails" and that no `<Navigate>` or `redirect` for a missing record is left.
+- [x] 6.1 Search `client/src` for loads that fail without a message and compare them with "Failures without a message". Verify with a test for "Preview fails" and that no `<Navigate>` or `redirect` for a missing record is left.
 - [ ] 6.2 Run the end-to-end tests and change those that still expect a redirect. Verify that all of them pass.

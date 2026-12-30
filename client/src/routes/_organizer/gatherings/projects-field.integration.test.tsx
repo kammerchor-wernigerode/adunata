@@ -588,6 +588,21 @@ describe('preview below the field of the projects', () => {
     await waitFor(() => expect(preview()).toBeNull())
   })
 
+  it('names no failure of a line-up and saves the gathering without its preview', async () => {
+    signedIn([oratorio])
+    const sent = storing()
+    server.use(http.get('*/api/projects/1/line-up', () => HttpResponse.error()))
+    const { queryClient } = renderApp('/gatherings/new')
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(queryClient.getQueryState(getListLineUpQueryKey(1))?.status).toBe('error'))
+    expect(preview()).toBeNull()
+    expect(screen.queryByText(/did not answer/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    await fillRequired()
+    await userEvent.click(save())
+    await waitFor(() => expect(sent.map((body) => body.projectIds)).toEqual([[1]]))
+  })
+
   it('leaves out the preview when a refetch of a line-up fails', async () => {
     signedIn([oratorio])
     withLineUps({ 1: members(100, 25) })
