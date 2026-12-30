@@ -115,6 +115,32 @@ describe('page with input whose record disappears', () => {
   )
 
   it.each([
+    ['/gatherings/5/invite', '*/api/gatherings/5/invitations', ofGathering.text],
+    ['/projects/7/invite', '*/api/projects/7/asked', ofProject.text],
+  ])('moves the focus to the main heading of %s when "Try again" loads the members beside a list that is gone', async (path, address, text) => {
+    serveRecords(server)
+    server.use(http.get(address, gone), http.get('*/api/members', failure, { once: true }))
+    renderApp(path)
+    await waitFor(() => expect(textsAbout(text)).toHaveLength(1))
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(mainHeading()))
+  })
+
+  it('moves the focus to the main heading when "Try again" in the warning finds the record gone', async () => {
+    const deleted = serveRecords(server)
+    const { queryClient } = renderApp('/gatherings/5/edit')
+    await screen.findByLabelText('Title')
+    server.use(http.get('*/api/gatherings/5', failure, { once: true }))
+    await act(() => queryClient.invalidateQueries())
+    const warning = await lastStateWarning()
+    deleted.add('gathering')
+    await userEvent.click(retryIn(warning))
+    await waitFor(() => expect(textsAbout(ofGathering.text)).toHaveLength(1))
+    await waitFor(() => expect(document.activeElement).toBe(mainHeading()))
+  })
+
+  it.each([
     ['/members/2', '*/api/members/2', ofMember],
     ['/settings/sections/3', '*/api/sections/3', ofSection],
     ['/projects/7/edit', '*/api/projects/7', ofProject],

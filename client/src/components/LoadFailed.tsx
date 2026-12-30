@@ -3,7 +3,7 @@ import { Alert, AlertAction } from '@/components/ui/alert'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
-import { failedToLoad } from '@/lib/source'
+import { failedToLoad, isGone } from '@/lib/source'
 import { resultRendered } from '@/lib/resultRendered'
 
 type Reloaded = Parameters<typeof failedToLoad>[0] | false
@@ -51,5 +51,5 @@ function buttonIdOf(headingId: string) {
 
 function loadedAgain(result: Reloaded | Reloaded[]): boolean {
   if (Array.isArray(result)) return result.every(loadedAgain)
-  return result === false || !failedToLoad(result)
+  return result === false || isGone(result) || !failedToLoad(result)
 }
