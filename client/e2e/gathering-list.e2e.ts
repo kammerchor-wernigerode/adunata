@@ -124,7 +124,9 @@ test('edit action stands beside the title on a phone and below the responses wit
   for (const width of [320, 390]) {
     expect(await actionAt(page, width, '100%'), `${width} px`).toEqual({ fits: true, inside: true, largeEnough: true, besideTitle: true, belowResponses: false })
   }
-  expect(await actionAt(page, 390, '200%')).toEqual({ fits: true, inside: true, largeEnough: true, besideTitle: false, belowResponses: true })
+  for (const fontSize of ['150%', '170%', '200%']) {
+    expect(await actionAt(page, 390, fontSize), `390 px with text at ${fontSize}`).toEqual({ fits: true, inside: true, largeEnough: true, besideTitle: false, belowResponses: true })
+  }
 })
 
 test('responses share one right edge beside a cancelled gathering without an edit action', async ({ page }) => {
