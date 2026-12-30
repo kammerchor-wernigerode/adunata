@@ -54,6 +54,13 @@ describe('neighbours of a gathering', () => {
     expect(idsAround(2, upcoming)).toEqual([1, 3])
   })
 
+  it('cross the border of a project', () => {
+    const inProject = { projectIds: [7], projects: [{ id: 7, name: 'Passion' }] }
+    const upcoming = [listed(1, '2027-06-01', '2027-06-01', inProject), listed(2, '2027-06-02', '2027-06-02', inProject), listed(3, '2027-06-03'), listed(4, '2027-06-04', '2027-06-04', inProject)]
+    expect(idsAround(2, upcoming)).toEqual([1, 3])
+    expect(idsAround(4, upcoming)).toEqual([3, undefined])
+  })
+
   it('are missing on both sides of the only gathering', () => {
     expect(idsAround(1, [listed(1, '2027-06-01')])).toEqual([undefined, undefined])
   })

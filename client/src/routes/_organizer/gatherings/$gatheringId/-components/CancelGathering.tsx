@@ -25,7 +25,7 @@ export function CancelGathering({ gathering, mails, onCancelled, onQuestionChang
     const response = await cancel(gathering.id)
     const { status } = response
     if (status === 404) {
-      await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
       await shownLongEnough()
       await navigate({ to: '/gatherings' })
       return true

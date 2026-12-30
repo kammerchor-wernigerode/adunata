@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import {
   getGetGatheringCountsQueryKey,
@@ -52,7 +52,7 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
   const sections = useListSections({ query: { enabled: open && inProject } })
   const needed: AreaQuery[] = inProject ? [invitations, lineUpAt, sections] : [invitations, members]
   const neededState = stateOfAll(needed)
-  const invitedCount = useRouterState({ select: (state) => state.location.state.invited })
+  const invitedCount = useArrivalNotice('invited')
   const lineUpSaved = useArrivalNotice('lineUpSaved')
   const takenOff = useArrivalNotice('takenOff')
   const gatheringLineUpSaved = useArrivalNotice('gatheringLineUpSaved')
@@ -175,7 +175,7 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
             await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
-            await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+            void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
             await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
           }}
         />

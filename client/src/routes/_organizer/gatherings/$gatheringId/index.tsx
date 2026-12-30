@@ -130,7 +130,7 @@ function GatheringPage() {
           setDeletedId(data.id)
           await queryClient.cancelQueries({ predicate: ofGathering })
           await shownLongEnough()
-          await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+          void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
           await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
           await navigate({ to: '/gatherings', state: { deleted: title }, replace: true })
           queryClient.removeQueries({ predicate: ofGathering })

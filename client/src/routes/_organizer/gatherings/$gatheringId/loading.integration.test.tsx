@@ -374,6 +374,23 @@ describe('links to the neighbours while the list of gatherings is missing', () =
     await waitFor(() => expect(neighbourLinks().map((link) => link.getAttribute('href'))).toEqual(['/gatherings/4', '/gatherings/6']))
   })
 
+  it('hold back neither the end of a cancellation nor the page after a deletion while the list loads again', async () => {
+    serve(
+      http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 204 })),
+      http.delete('*/api/gatherings/5', () => new HttpResponse(null, { status: 204 })),
+    )
+    const { router } = renderApp('/gatherings/5')
+    await openQuestion('Cancel gathering')
+    const list = held('gatherings')
+    server.use(list.handler, getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel gathering' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(list.count()).toBe(1)
+    const question = await openQuestion('Delete gathering')
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete gathering' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
   it('are disabled without a failure when the list fails, and the rest of the page stays', async () => {
     serve(http.get('*/api/gatherings', failure))
     renderApp('/gatherings/5')
