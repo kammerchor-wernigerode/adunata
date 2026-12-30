@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { createRouter, type RouterHistory } from '@tanstack/react-router'
+import { createRouter, type ParsedLocation, type RouterHistory } from '@tanstack/react-router'
+import { rememberPage } from '@/access/pageAfterSignIn'
 import { NotFound } from '@/app/NotFound'
 import { RouteError } from '@/app/RouteError'
 import { currentDestination } from '@/app/destinations'
@@ -13,7 +14,7 @@ import { resetOverviewViewOutside } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
 import { routeTree } from './routeTree.gen'
 
-export type RouterContext = { queryClient: QueryClient; shownPage: () => ShownPage | undefined }
+export type RouterContext = { queryClient: QueryClient; shownPage: () => ShownPage | undefined; rememberPage: (location: ParsedLocation) => void }
 
 function gatheringOf(page: { routeId: string; params: object; search: object } | undefined): number | undefined {
   if (page && 'gatheringId' in page.params) return Number(page.params.gatheringId)
@@ -25,7 +26,7 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
   const router = createRouter({
     routeTree,
     history,
-    context: { queryClient, shownPage: (): ShownPage | undefined => shownPageOf(router) },
+    context: { queryClient, shownPage: (): ShownPage | undefined => shownPageOf(router), rememberPage: (location: ParsedLocation): void => rememberPage(router, location) },
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: NotFound,
     notFoundMode: 'root',

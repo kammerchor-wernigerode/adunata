@@ -378,6 +378,7 @@ Each kind of state has one place.
 |State that outlives the page|Zustand, in memory or in the session storage|
 |State of an action, meaning whether it runs and how it failed last|The shared store `client/src/hooks/actionStore.ts`, which only `useSubmission` starts and ends|
 |Preference for this device|Zustand with its middleware `persist`, in the local storage. The language is the exception. It is a single value that `client/src/l10n/bundle.ts` reads before React renders.|
+|Address of the page that opens after the next sign-in|Zustand with its middleware `persist`, in the local storage, because the link from the mail opens another tab. The address holds identifiers, but no name and no search term. The client checks it before it stores it and again before it opens it, because the storage can hold anything.|
 
 [ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives. For data that a page loads, [State of a source of data](#state-of-a-source-of-data) says whether a request runs or failed.
 
@@ -393,7 +394,7 @@ The sign of an action stays for a minimum time once it has appeared. So the quer
 |State in memory or in the session storage that holds personal data ends with the session of the organizer. One mechanism in [`app`](05-building-block-view.md#white-box-client) learns of an ended session and serves the sign-out too. It does the clearing, so no page adds a detection of its own.|The next person who signs in in the same tab does not see it.|
 |A store belongs to the route, the domain module or the shared block that owns the state. The state of an action belongs to the shared block `client/src/hooks/`. No single store holds the state of the whole client.|Code that changes together stays together.|
 |A store reaches the storage of the browser only through the adapter `browserStorage`. It checks stored data before the store uses it. It stores no version, so the check of a store also has to accept or convert the older forms of its data. The stored choices of an invitation are the exception. They belong to one invitation in progress and are quick to repeat, so their store reads no older form and only removes it when the session ends. When the browser refuses to write, the store keeps the value in memory until the page reloads, and the adapter tells the store about the refusal. The person sees no message. Unsaved input is the exception. Its store uses that report to fall back to the history entry, as the rule for unsaved input above says.|A blocked or full storage and invalid data never break a page, and unsaved input still survives a reload.|
-|A store in the local storage follows a change that another tab makes.|A preference belongs to the device and not to one tab.|
+|A store in the local storage follows a change that another tab makes. To forget a value, it writes an empty one, because the other tabs keep their value when the key is removed.|What the local storage holds belongs to the device and not to one tab.|
 
 ### State of a source of data
 

@@ -5,6 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { rememberedPage } from '@/access/pageAfterSignIn'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -726,6 +727,7 @@ describe('saving from the step "Check the change"', () => {
     for (const answer of gatherings) answer()
     expect(router.state.location.pathname).toBe('/sign-in')
     expect(storedChoice('entry')).toBeUndefined()
+    expect(rememberedPage(router)).toBe('/gatherings')
   })
 
   it('opens the step when the organizer comes back after its check answered while away', async () => {

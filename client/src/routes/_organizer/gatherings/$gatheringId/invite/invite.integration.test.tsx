@@ -1076,7 +1076,7 @@ describe('stored choice at the end of the session', () => {
     const rendered = await tickTwoAndSearch()
     server.use(http.get('*/api/session', expired), http.get('*/api/members', expired))
     await act(() => rendered.queryClient.invalidateQueries())
-    await signInAs(miriam, 'Gatherings')
+    await signInAs(miriam, 'Invite members')
     expect(await choiceAfterGoingBack(rendered)).toEqual({ status: '0 of 3 active members selected', search: '' })
     expect(storedInSession()).not.toMatch(/ticked|han/)
   })
@@ -1158,7 +1158,7 @@ describe('stored choice at the end of the session', () => {
     const alerts = recordAlerts()
     await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
     expect(await screen.findByText('Your last change is not saved.')).toBeTruthy()
-    await signInAs(miriam, 'Gatherings')
+    await signInAs(miriam, 'Invite members')
     expect([...alerts]).toEqual([])
   })
 

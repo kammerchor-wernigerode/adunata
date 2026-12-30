@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type RequestHandler } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { rememberedPage } from '@/access/pageAfterSignIn'
 import { sessionQueryOptions } from '@/access/useOrganizer'
 import { getGetGatheringQueryOptions, getOverviewQueryKey, getOverviewQueryOptions } from '@/api/generated/api'
 import {
@@ -1650,6 +1651,7 @@ describe('download the overview', () => {
     server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
     download.answer(new HttpResponse(null, { status: 401 }))
     await screen.findByText('You are signed out. Sign in again.')
+    expect(rememberedPage(router)).toBe('/members')
     organizerHandlers()
     await queryClient.resetQueries({ queryKey: sessionQueryOptions().queryKey })
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))

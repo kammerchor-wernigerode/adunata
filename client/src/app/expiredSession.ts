@@ -1,5 +1,6 @@
 import { hashKey, type QueryClient } from '@tanstack/react-query'
 import type { AnyRouter } from '@tanstack/react-router'
+import { forgetPage, rememberPage } from '@/access/pageAfterSignIn'
 import { noteLostChange, noteSessionEnd, useSessionEnd } from '@/access/sessionEnd'
 import { getCurrentSessionQueryKey } from '@/api/generated/api'
 import { onSignedOutAnswer } from '@/api/organizerRequest'
@@ -16,6 +17,7 @@ export function onExpiredSession(queryClient: QueryClient, router: AnyRouter) {
   function end({ write }: { write: boolean }) {
     if (useSessionEnd.getState().cause === undefined) {
       noteSessionEnd('expired')
+      rememberPage(router, router.latestLocation)
       void openSignIn(queryClient, router)
     }
     if (write && useSessionEnd.getState().cause === 'expired') noteLostChange()
@@ -40,6 +42,7 @@ export function onExpiredSession(queryClient: QueryClient, router: AnyRouter) {
 
 export function leaveSession(queryClient: QueryClient, router: AnyRouter) {
   noteSessionEnd('signedOut')
+  forgetPage()
   return openSignIn(queryClient, router)
 }
 

@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createProject, getListMembersQueryKey, getListSectionsQueryKey, listOrganizers } from '@/api/generated/api'
 import { getLegalLinksMockHandler, getListGatheringsMockHandler, getListMembersMockHandler, getListProjectsMockHandler, getListSectionsMockHandler, getReadSettingsMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
+import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { recordAlerts, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { setupApiServer } from '@/testing/server'
+import { recordRequests, setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
@@ -17,6 +18,7 @@ const ada: Member = { id: 12, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada
 const expired = () => new HttpResponse(null, { status: 401 })
 const signedOutText = 'You are signed out. Sign in again.'
 const changeLostText = 'Your last change is not saved.'
+const storedPage = 'adunata.page-after-sign-in'
 
 let hasSession = true
 
@@ -146,7 +148,7 @@ describe('warning after the session ended', () => {
     await saveRefused()
     await mailField()
     await openLinkAndSignIn()
-    await heading('Gatherings')
+    await heading('Members')
     await signOut()
     expect(warning()).toBeUndefined()
   })
@@ -183,5 +185,124 @@ describe('several requests after the session ended', () => {
     await saveRefused()
     await mailField()
     expect(router.history.length).toBe(entries + 1)
+  })
+})
+
+describe('page after the next sign-in', () => {
+  it('is the page the session ended on, and only once', async () => {
+    wideContainers()
+    const { router } = renderApp('/members/12')
+    await screen.findByRole('textbox', { name: 'First name' })
+    endSession(http.post('*/api/projects', expired))
+    await saveRefused()
+    await mailField()
+    expect(localStorage.getItem(storedPage)).toBe('/members/12')
+    await openLinkAndSignIn()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members/12'))
+    await signOut()
+    await openLinkAndSignIn()
+    expect(await heading('Gatherings')).toBeTruthy()
+  })
+
+  it('is the list of gatherings after a sign-out', async () => {
+    wideContainers()
+    renderApp('/members/12')
+    await screen.findByRole('textbox', { name: 'First name' })
+    localStorage.setItem(storedPage, '/members/12')
+    window.dispatchEvent(new StorageEvent('storage', { key: storedPage }))
+    await signOut()
+    expect(localStorage.getItem(storedPage), 'a value that the other tabs take over').toBe('')
+    await openLinkAndSignIn()
+    expect(await heading('Gatherings')).toBeTruthy()
+  })
+
+  it('is the list of gatherings once another tab used or cleared the address', async () => {
+    hasSession = false
+    renderApp('/members')
+    await mailField()
+    expect(localStorage.getItem(storedPage)).toBe('/members')
+    localStorage.setItem(storedPage, '')
+    window.dispatchEvent(new StorageEvent('storage', { key: storedPage }))
+    await openLinkAndSignIn()
+    expect(await heading('Gatherings')).toBeTruthy()
+  })
+
+  it('keeps the search of an address opened without a session', async () => {
+    hasSession = false
+    renderApp('/members?sections=3')
+    await mailField()
+    await openLinkAndSignIn()
+    await heading('Members')
+    expect(screen.getByRole('button', { name: /^Alto/ }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('is not the target of a link that was never pressed', async () => {
+    const { router, queryClient } = renderApp('/gatherings')
+    await heading('Gatherings')
+    endSession(http.post('*/api/projects', expired))
+    await queryClient.invalidateQueries({ queryKey: ['/api/session'], refetchType: 'none' })
+    const requests = recordRequests(server)
+    await act(() => router.preloadRoute({ to: '/settings' }))
+    expect(requests).toContain('GET /api/session')
+    expect(localStorage.getItem(storedPage)).toBeNull()
+    await saveRefused()
+    await mailField()
+    expect(localStorage.getItem(storedPage)).toBe('/gatherings')
+  })
+
+  it('is known in the same tab when the browser refuses to store it', async () => {
+    refuseBrowserStorage()
+    const { router } = renderApp('/members/12')
+    await screen.findByRole('textbox', { name: 'First name' })
+    endSession(http.post('*/api/projects', expired))
+    await saveRefused()
+    await mailField()
+    await openLinkAndSignIn()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members/12'))
+  })
+
+  it('leaves the name searched for out of the storage', async () => {
+    renderApp('/members')
+    await userEvent.type(await screen.findByRole('searchbox'), 'lovelace')
+    endSession(http.post('*/api/projects', expired))
+    await saveRefused()
+    await mailField()
+    expect(localStorage.getItem(storedPage)).toBe('/members')
+    expect(JSON.stringify([localStorage, sessionStorage])).not.toContain('lovelace')
+  })
+
+  it('is no personal link, whose secret stays out of the storage', async () => {
+    server.use(
+      http.get('*/api/invitation', () => new HttpResponse(null, { status: 404 })),
+      http.get('*/api/project', () => new HttpResponse(null, { status: 404 })),
+    )
+    window.history.replaceState(null, '', '/invitation#s3cret')
+    const { router, queryClient } = renderApp('/invitation')
+    await heading('This link is not valid')
+    expect(router.state.location.pathname).toBe('/invitation')
+    endSession()
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/session'] }))
+    expect(JSON.stringify([localStorage, sessionStorage])).not.toMatch(/invitation|s3cret/)
+  })
+
+  it('survives an expired sign-in link', async () => {
+    hasSession = false
+    const { router } = renderApp('/members/12')
+    await mailField()
+    server.use(http.post('*/api/sessions', expired, { once: true }))
+    await openLinkAndSignIn()
+    await heading('This link no longer works')
+    await openLinkAndSignIn('def456')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members/12'))
+  })
+
+  it.each(['https://evil.example/members', '//evil.example/members', '/\\evil.example/members', 'javascript:alert(1)', '/sign-in', '/no/such/page'])('is the list of gatherings when the browser stores %s', async (stored) => {
+    hasSession = false
+    localStorage.setItem(storedPage, stored)
+    const { router } = renderApp('/sign-in')
+    await mailField()
+    await openLinkAndSignIn()
+    await heading('Gatherings')
+    expect(router.state.location.pathname).toBe('/gatherings')
   })
 })

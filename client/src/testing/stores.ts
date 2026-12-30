@@ -1,5 +1,6 @@
 import type { StoreApi } from 'zustand'
 import type { PersistStorage } from 'zustand/middleware'
+import { usePageAfterSignIn } from '@/access/pageAfterSignIn'
 import { noteSessionEnd } from '@/access/sessionEnd'
 import { useActions } from '@/hooks/actionStore'
 import { clearLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
@@ -43,6 +44,7 @@ export function reloadStores() {
   reload(useLineUpGroups)
   reload(useSentInvitations)
   reload(useStoredChoices)
+  reload(usePageAfterSignIn)
   noteSessionEnd(undefined)
   useActions.setState(useActions.getInitialState(), true)
   useSends.setState(useSends.getInitialState(), true)
