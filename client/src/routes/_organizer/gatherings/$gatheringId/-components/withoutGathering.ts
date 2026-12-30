@@ -25,7 +25,7 @@ export function withoutGathering(list: GatheringList, id: number): GatheringList
     upcoming,
     past,
     projects: [
-      ...projects.filter((project) => project.gatheringCount === 0),
+      ...projects.filter((project) => project.gatheringCount === 0).toSorted((a, b) => b.id - a.id),
       ...projects.filter((project) => project.gatheringCount > 0 && !project.past),
       ...projects.filter((project) => project.past).toSorted(byLatestLastDay),
     ],
