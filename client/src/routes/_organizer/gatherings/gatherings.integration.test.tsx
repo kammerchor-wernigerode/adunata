@@ -133,6 +133,48 @@ describe('gathering list', () => {
     expect(create.getAttribute('href')).toBe('/gatherings/new')
     await waitFor(() => expect(document.title).toMatch(/^Gatherings · /))
   })
+
+  it('shows one card without a gathering and a project, which alone offers to create a gathering', async () => {
+    signedIn()
+    server.use(listing([], []))
+    const history = createMemoryHistory({ initialEntries: ['/gatherings/new'] })
+    history.push('/gatherings', { deleted: 'Autumn camp' })
+    const { container } = renderApp(history)
+    const card = await screen.findByRole('region', { name: 'No gatherings yet' })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['No gatherings yet'])
+    expect(within(card).getByText('All gatherings with their responses stand here.')).toBeTruthy()
+    const [create, ...others] = screen.getAllByRole('link', { name: 'Create gathering' })
+    expect(others).toEqual([])
+    expect(card.contains(create!)).toBe(true)
+    expect(create!.getAttribute('href')).toBe('/gatherings/new')
+    expect(create!.getAttribute('data-variant')).toBe('default')
+    expectPageAction(screen.getByRole('heading', { level: 1 }), screen.getByRole('link', { name: 'Create project' }))
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    const notice = screen.getByText('Autumn camp was deleted.')
+    expect(notice.closest('[data-arrival-focus]')).toBeTruthy()
+    expect(notice.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('gatherings-empty-title')).toBe('Noch keine Treffen')
+    expect(deutsch('gatherings-empty-text')).toBe('Hier stehen alle Treffen mit ihren Antworten.')
+  })
+
+  it('shows no card while the only gathering has ended', async () => {
+    const { section } = await renderPast([autumn])
+    expect(shownTitles(section)).toEqual(['Autumn camp'])
+    expect(within(screen.getByRole('heading', { level: 2, name: 'Upcoming' }).closest('section')!).getByText('No upcoming gatherings.')).toBeTruthy()
+    expect(screen.queryByText('No gatherings yet')).toBeNull()
+    expect(section.contains(screen.getByRole('link', { name: 'Create gathering' }))).toBe(false)
+    expect(deutsch('gatherings-no-upcoming')).toBe('Keine kommenden Treffen.')
+  })
+
+  it('shows no empty state when the list fails to load', async () => {
+    signedIn()
+    server.use(http.get('*/api/gatherings', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/gatherings')
+    await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.queryByText(/^No (gatherings yet|upcoming gatherings\.)$/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Create gathering' })).toBeTruthy()
+  })
 })
 
 /** Renders the gathering list with the given past gatherings and returns its section "Past". */
@@ -263,10 +305,12 @@ describe('past gatherings by year', () => {
     expect(deutsch('gatherings-cancelled-invitees', { count: 3 })).toBe('3 Eingeladene haben eine Absage bekommen.')
   })
 
-  it('shows no year without past gatherings', async () => {
-    const { section } = await renderPast([])
-    expect(within(section).queryAllByRole('heading', { level: 3 })).toEqual([])
-    expect(within(section).getByText('None yet.')).toBeTruthy()
+  it('leaves out "Past" without past gatherings', async () => {
+    signedIn()
+    server.use(listing([march], []))
+    renderApp('/gatherings')
+    await screen.findByRole('link', { name: march.title })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Upcoming'])
   })
 })
 
@@ -543,7 +587,7 @@ describe('gathering form', () => {
     for (const answer of saves) answer()
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     for (const answer of lists) answer()
-    await screen.findByRole('heading', { level: 2, name: 'Upcoming' })
+    await screen.findByRole('heading', { level: 2, name: 'No gatherings yet' })
     expect(router.state.location.pathname).toBe('/gatherings')
     expect(requests.filter((request) => request.startsWith('GET /api/gatherings/'))).toEqual([])
   })
@@ -624,7 +668,7 @@ describe('gathering form', () => {
     await waitFor(() => expect(lists).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     for (const answer of lists) answer()
-    await screen.findByRole('heading', { level: 2, name: 'Upcoming' })
+    await screen.findByRole('heading', { level: 2, name: 'No gatherings yet' })
     expect(router.state.location.pathname).toBe('/gatherings')
     expect(requests).not.toContain('POST /api/gatherings')
   })
@@ -1425,12 +1469,12 @@ describe('gathering list by project', () => {
       ['By project', 'true'],
       ['By date', 'false'],
     ])
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Current projects', 'Without project', 'Past projects'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Current projects', 'Without project'])
     expect(await violations(container)).toEqual([])
   })
 
   it('opens in the remembered order after a reload', async () => {
-    byProject([march], [], [oratorio])
+    byProject([march], [autumn], [oratorio])
     const first = renderApp('/gatherings')
     await userEvent.click(await screen.findByRole('radio', { name: 'By date' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Upcoming' })).toBeTruthy()
@@ -1501,8 +1545,17 @@ describe('gathering list by project', () => {
     expect(within(head).getByRole('link').getAttribute('href')).toBe('/projects/7')
     expect(within(current).queryAllByRole('listitem')).toEqual([])
     expect(shownTitles(sectionOf('Without project'))).toEqual(['Rehearsal weekend in March', 'Autumn camp'])
-    expect(within(sectionOf('Past projects')).getByText('None yet.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Past projects' })).toBeNull()
     expect(deutsch('project-no-gatherings')).toBe('Noch keine Treffen')
+  })
+
+  it('shows the order and no card with a project and no gathering', async () => {
+    byProject([], [], [projectNamed(7, 'Weihnachtsoratorium')])
+    renderApp('/gatherings')
+    expect(await screen.findByRole('radiogroup', { name: 'Order' })).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Current projects', 'Without project'])
+    expect(sectionOf('Without project').textContent).toBe('Without projectNo upcoming gatherings.')
+    expect(screen.getAllByRole('link', { name: 'Create gathering' })).toHaveLength(1)
   })
 
   it('keeps the order of the current projects and shows every row of eight groups', async () => {
@@ -1536,7 +1589,7 @@ describe('gathering list by project', () => {
     const alsoIn = rows.map((row) => within(row).getByText(/^also in/))
     expect(alsoIn.map((line) => line.textContent)).toEqual(['also in Passion', 'also in Weihnachtsoratorium'])
     expect(alsoIn[0]!.className).toContain('text-sm')
-    expect(within(sectionOf('Without project')).getByText('None yet.')).toBeTruthy()
+    expect(within(sectionOf('Without project')).getByText('No upcoming gatherings.')).toBeTruthy()
     expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
   })
 
@@ -1606,12 +1659,12 @@ describe('gathering list by project', () => {
     expect(shownTitles(section)).toEqual(['Rehearsal weekend in March', 'Autumn camp'])
   })
 
-  it('reads "None yet." above "Past" when every gathering without a project has ended', async () => {
+  it('reads "No upcoming gatherings." above "Past" when every gathering without a project has ended', async () => {
     byProject([], [autumn], [oratorio])
     renderApp('/gatherings')
     await screen.findByRole('heading', { level: 2, name: 'Without project' })
     const section = sectionOf('Without project')
-    const none = within(section).getByText('None yet.')
+    const none = within(section).getByText('No upcoming gatherings.')
     const past = within(section).getByRole('heading', { level: 3, name: 'Past' })
     expect(none.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -1660,7 +1713,8 @@ describe('gathering list by project', () => {
     const section = sectionOf('Past projects')
     expect(within(section).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent.slice(0, 4))).toEqual(['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019'])
     expect(openYears(section)).toEqual(['2026'])
-    expect(within(sectionOf('Current projects')).getByText('None yet.')).toBeTruthy()
+    expect(within(sectionOf('Current projects')).getByText('No current projects.')).toBeTruthy()
+    expect(deutsch('gatherings-no-current-projects')).toBe('Keine aktuellen Projekte.')
   })
 
   it('keeps the open years of each section apart', async () => {
