@@ -6,6 +6,7 @@ import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
+import { dropFromList } from './dropFromList'
 import { showQueuedMail } from './queuedMail'
 
 type CancelGatheringProps = {
@@ -25,9 +26,10 @@ export function CancelGathering({ gathering, mails, onCancelled, onQuestionChang
     const response = await cancel(gathering.id)
     const { status } = response
     if (status === 404) {
-      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
       await shownLongEnough()
+      await dropFromList(queryClient, gathering.id)
       await navigate({ to: '/gatherings' })
+      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
       return true
     }
     const cancelledOrEndedMeanwhile = status === 422

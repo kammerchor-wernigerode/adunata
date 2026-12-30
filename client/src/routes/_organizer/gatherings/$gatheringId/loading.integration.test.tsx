@@ -374,12 +374,13 @@ describe('links to the neighbours while the list of gatherings is missing', () =
     await waitFor(() => expect(neighbourLinks().map((link) => link.getAttribute('href'))).toEqual(['/gatherings/4', '/gatherings/6']))
   })
 
-  it('hold back neither the end of a cancellation nor the page after a deletion while the list loads again', async () => {
+  it('hold back neither the end of a cancellation nor the list without the gathering after a deletion while the list loads again', async () => {
     serve(
+      getListGatheringsMockHandler(threeGatherings),
       http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 204 })),
       http.delete('*/api/gatherings/5', () => new HttpResponse(null, { status: 204 })),
     )
-    const { router } = renderApp('/gatherings/5')
+    renderApp('/gatherings/5')
     await openQuestion('Cancel gathering')
     const list = held('gatherings')
     server.use(list.handler, getGetGatheringMockHandler({ ...weekend, cancelled: true }))
@@ -388,7 +389,36 @@ describe('links to the neighbours while the list of gatherings is missing', () =
     expect(list.count()).toBe(1)
     const question = await openQuestion('Delete gathering')
     await userEvent.click(within(question).getByRole('button', { name: 'Delete gathering' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(screen.getByText('Rehearsal weekend was deleted.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Gathering 4/ })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Gathering 5/ })).toBeNull()
+    list.answer(HttpResponse.json({ ...threeGatherings, upcoming: threeGatherings.upcoming.slice(2) }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Gathering 4/ })).toBeNull())
+  })
+
+  it('do not hold back the list after a cancellation of a deleted gathering while the list loads again', async () => {
+    serve(getListGatheringsMockHandler(threeGatherings), http.post('*/api/gatherings/5/cancellation', gone))
+    renderApp('/gatherings/5')
+    const question = await openQuestion('Cancel gathering')
+    server.use(held('gatherings').handler)
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancel gathering' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Gathering 4/ })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Gathering 5/ })).toBeNull()
+  })
+
+  it('do not hold back the notice about a member taken back while the list loads again', async () => {
+    const ben = { invitationId: 42, memberId: 2, firstName: 'Ben', lastName: 'Adler', sectionId: null, active: true, status: 'pending' as const, notified: false, takenOut: true }
+    serve(getGetGatheringMockHandler(inProject), getListLineUpAtMockHandler([ben]))
+    renderApp('/gatherings/5')
+    const takeBack = await screen.findByRole('button', { name: 'Take back Ben Adler' })
+    const list = held('gatherings')
+    server.use(list.handler, getListLineUpAtMockHandler([{ ...ben, takenOut: false }]), http.post('*/api/gatherings/5/line-up', () => HttpResponse.json({ takenOff: 0, takenBack: 1 })))
+    await userEvent.click(takeBack)
+    expect(await screen.findByText('Ben Adler stands at this gathering again, not notified yet.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'At this gathering' })))
+    expect(list.count()).toBe(1)
   })
 
   it('are disabled without a failure when the list fails, and the rest of the page stays', async () => {

@@ -30,6 +30,7 @@ import { loadPage } from '@/lib/loadPage'
 import { loadedData } from '@/lib/source'
 import { loadGathering } from '../-components/loadGathering'
 import { DeleteGathering } from './-components/DeleteGathering'
+import { dropFromList } from './-components/dropFromList'
 import { GatheringSkeleton } from './-components/GatheringSkeleton'
 import { InvitationActions } from './-components/InvitationActions'
 import { NeighbourLinks } from './-components/NeighbourLinks'
@@ -130,9 +131,10 @@ function GatheringPage() {
           setDeletedId(data.id)
           await queryClient.cancelQueries({ predicate: ofGathering })
           await shownLongEnough()
-          void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
           await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
+          await dropFromList(queryClient, data.id)
           await navigate({ to: '/gatherings', state: { deleted: title }, replace: true })
+          void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
           queryClient.removeQueries({ predicate: ofGathering })
         }}
       />
