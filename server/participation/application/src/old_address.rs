@@ -7,8 +7,8 @@ use use_case::Failure;
 
 use crate::invitations::resend;
 use crate::placing::{hold_gatherings_around, members_as_held, without};
-use crate::projects::{ask, remind};
-use crate::{Clock, Instance, MailSubject, PlannedGathering, Store, Suppliers};
+use crate::projects::{ask, mail_line_up};
+use crate::{Clock, Instance, MailSubject, PlannedGathering, ProjectMailKind, Store, Suppliers};
 
 #[derive(Debug)]
 struct ProjectOpenedMeanwhile;
@@ -100,12 +100,14 @@ async fn send_new_links<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             ask(store, suppliers, instance, connection, project, &[member]).await?
         } else {
             let chosen = [member];
-            remind(
+            let kinds = [ProjectMailKind::Notification, ProjectMailKind::Reminder];
+            mail_line_up(
                 store,
                 suppliers,
                 instance,
                 connection,
                 project,
+                &kinds,
                 Some(&chosen),
             )
             .await?
@@ -260,7 +262,7 @@ mod tests {
             .with_project(7, &[])
             .with_project(8, &[4])
             .with_asked(7, 4, &[2])
-            .with_placed(3, 4)
+            .with_notified(3, 4)
             .with_link(8, 4)
             .with_mail(project(7), 4, MailState::Sent)
             .with_mail(project(8), 4, MailState::Failed);
@@ -295,7 +297,6 @@ mod tests {
                 "hold gatherings of 8",
                 "store line-up 8 with 4",
                 "lock invitations of 4 at 3",
-                "store invitations 4@3",
                 "withdraw mails about project 8 for 4",
                 "queue reminder of project 8 naming 3 with secret-3 for 4"
             ])
@@ -404,6 +405,24 @@ mod tests {
         stop(&ports, true);
         assert!(!project_works(&ports, 7));
         assert!(!sends_mail(&ports));
+    }
+
+    #[test]
+    fn a_member_of_the_line_up_who_is_not_notified_gets_the_notification_alone() {
+        let ports = Ports::with_members(&[4])
+            .with_gathering(gathering(1, &[7]))
+            .with_project(7, &[4])
+            .with_placed(1, 4)
+            .with_link(7, 4)
+            .with_mail(project(7), 4, MailState::Sent);
+        stop(&ports, true);
+        let journal = format!("{:?}", ports.journal());
+        assert_eq!(journal.matches("queue ").count(), 1);
+        assert!(
+            ports
+                .journal()
+                .holds("queue notification of project 7 naming 1 with secret-1 for 4")
+        );
     }
 
     #[test]

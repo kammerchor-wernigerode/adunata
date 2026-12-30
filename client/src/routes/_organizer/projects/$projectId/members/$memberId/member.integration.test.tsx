@@ -57,6 +57,7 @@ const clara: LineUpEntry = {
   asked: false,
   link: null,
   declines: [],
+  notifiable: false,
   remindable: false,
   gatherings: [
     gathering(5, 'Stimmprobe', { takenOut: true }),
@@ -318,6 +319,7 @@ const mia: LineUpEntry = {
   active: true,
   asked: true,
   link: { state: 'active', mail: 'sent' },
+  notifiable: false,
   remindable: false,
   declines: [
     { gatheringId: 6, title: 'Probe', start: { date: '2027-03-12' }, end: { date: '2027-03-14' }, comment: 'Bin im Urlaub' },

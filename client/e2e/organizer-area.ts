@@ -33,6 +33,7 @@ const lineUp = members.map(({ id, firstName, lastName }) => ({
   active: true,
   counts: { accepted: 0, tentative: 0, declined: 0, pending: 1, notified: 1 },
   lapsingAcceptances: 0,
+  notifiable: false,
   remindable: true,
   linkActive: true,
 }))

@@ -302,45 +302,87 @@ impl LineUp {
     }
 
     #[must_use]
+    pub fn to_notify(
+        &self,
+        gatherings: &[Gathering],
+        standings: &[Standing],
+        active: &[MemberId],
+    ) -> Vec<(MemberId, Vec<GatheringId>)> {
+        let own = self.own_standings(gatherings, standings, active);
+        naming(
+            own.filter(|(_, own)| !is_notified(own)),
+            |gathering, standing| gathering.takes_members() && standing.stands(),
+        )
+    }
+
+    #[must_use]
     pub fn to_remind(
         &self,
         gatherings: &[Gathering],
         standings: &[Standing],
         active: &[MemberId],
     ) -> Vec<(MemberId, Vec<GatheringId>)> {
-        let unanswered = |gathering: &Gathering, member: MemberId| {
-            standings.iter().any(|standing| {
-                standing.gathering == gathering.id
-                    && standing.member == member
-                    && standing.stands()
-                    && standing.answer.is_none()
-            })
-        };
-        self.members
-            .iter()
+        let own = self.own_standings(gatherings, standings, active);
+        naming(
+            own.filter(|(_, own)| is_notified(own)),
+            |gathering, standing| {
+                gathering.takes_responses() && standing.stands() && standing.answer.is_none()
+            },
+        )
+    }
+
+    fn own_standings<'a>(
+        &'a self,
+        gatherings: &'a [Gathering],
+        standings: &'a [Standing],
+        active: &'a [MemberId],
+    ) -> impl Iterator<Item = (MemberId, OwnStandings<'a>)> {
+        let members = self.members.iter().copied();
+        members
             .filter(|member| active.contains(member))
-            .map(|member| {
-                let open = gatherings
+            .map(move |member| {
+                let own = gatherings
                     .iter()
                     .filter(|gathering| gathering.lies_in(self.project))
-                    .filter(|gathering| gathering.takes_responses())
-                    .filter(|gathering| unanswered(gathering, *member))
-                    .map(|gathering| gathering.id)
-                    .collect();
-                (*member, open)
+                    .filter_map(|gathering| {
+                        let mut standings = standings.iter();
+                        let standing = standings.find(|standing| {
+                            standing.gathering == gathering.id && standing.member == member
+                        })?;
+                        Some((gathering, standing))
+                    });
+                (member, own.collect())
             })
-            .filter(|(_, open): &(MemberId, Vec<GatheringId>)| !open.is_empty())
-            .collect()
     }
+}
+
+type OwnStandings<'a> = Vec<(&'a Gathering, &'a Standing)>;
+
+fn is_notified(own: &OwnStandings) -> bool {
+    own.iter().any(|(_, standing)| standing.notified)
+}
+
+fn naming<'a>(
+    members: impl Iterator<Item = (MemberId, OwnStandings<'a>)>,
+    is_named: impl Fn(&Gathering, &Standing) -> bool,
+) -> Vec<(MemberId, Vec<GatheringId>)> {
+    let recipients = members.map(|(member, own)| {
+        let gatherings = own
+            .iter()
+            .filter(|(gathering, own)| is_named(gathering, own));
+        let ids: Vec<GatheringId> = gatherings.map(|(gathering, _)| gathering.id).collect();
+        (member, ids)
+    });
+    recipients.filter(|(_, ids)| !ids.is_empty()).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::{
-        MOMENT, accepted, answered, gathering, hash, line_up, members, placed, taken_out,
+        MOMENT, accepted, answered, gathering, hash, line_up, members, notified, placed, taken_out,
     };
-    use crate::{Phase, TakenOut};
+    use crate::{ChangedBy, Phase, TakenOut};
 
     const ANNA: MemberId = MemberId(4);
     const WEEKEND: GatheringId = GatheringId(1);
@@ -549,7 +591,7 @@ mod tests {
             gathering(5, &[7]),
         ];
         let standings = [
-            placed(1, 4),
+            notified(1, 4),
             answered(2, 4, accepted()),
             placed(3, 4),
             placed(4, 4),
@@ -562,6 +604,92 @@ mod tests {
         assert_eq!(
             line_up.to_remind(&gatherings, &standings, &members(&[4, 6, 9])),
             [(ANNA, vec![WEEKEND])]
+        );
+    }
+
+    #[test]
+    fn a_member_notified_anywhere_in_the_project_gets_the_reminder_and_any_other_the_notification()
+    {
+        let line_up = line_up(7, &[4]);
+        let gatherings = [
+            gathering(1, &[7]),
+            gathering(2, &[7]),
+            Gathering {
+                phase: Phase::Ended,
+                ..gathering(3, &[7])
+            },
+            Gathering {
+                cancelled: true,
+                ..gathering(4, &[7])
+            },
+            gathering(5, &[8]),
+        ];
+        let to_notify = vec![(ANNA, vec![WEEKEND, GatheringId(2)])];
+        let to_remind = to_notify.clone();
+        for (at_other_gathering, expected) in [
+            (placed(3, 4), (to_notify.clone(), vec![])),
+            (notified(5, 4), (to_notify, vec![])),
+            (notified(3, 4), (vec![], to_remind.clone())),
+            (notified(4, 4), (vec![], to_remind)),
+        ] {
+            let standings = [placed(1, 4), placed(2, 4), at_other_gathering]
+                .map(|invitation| invitation.standing());
+            let lists = (
+                line_up.to_notify(&gatherings, &standings, &[ANNA]),
+                line_up.to_remind(&gatherings, &standings, &[ANNA]),
+            );
+            assert_eq!(lists, expected);
+        }
+        for notified_there in [notified(2, 4), taken_out(2, 4, TakenOut::ByHand)] {
+            let standings = [placed(1, 4), notified_there].map(|invitation| invitation.standing());
+            assert_eq!(line_up.to_notify(&gatherings, &standings, &[ANNA]), []);
+            let reminded = line_up.to_remind(&gatherings, &standings, &[ANNA]);
+            assert_eq!(reminded[0].1[0], WEEKEND);
+        }
+    }
+
+    #[test]
+    fn a_notification_names_every_gathering_ahead_where_the_active_member_stands() {
+        let line_up = line_up(7, &[4, 5, 6]);
+        let gatherings = [
+            Gathering {
+                phase: Phase::Begun,
+                ..gathering(1, &[7])
+            },
+            Gathering {
+                phase: Phase::DeadlinePassed,
+                ..gathering(2, &[7])
+            },
+            Gathering {
+                phase: Phase::Ended,
+                ..gathering(3, &[7])
+            },
+            Gathering {
+                cancelled: true,
+                ..gathering(4, &[7])
+            },
+            gathering(5, &[7]),
+            gathering(6, &[7]),
+        ];
+        let mut out = placed(5, 4);
+        out.take_out(TakenOut::ByHand);
+        let mut entered_by_organizer = placed(6, 4);
+        entered_by_organizer.respond(accepted(), ChangedBy::Organizer, MOMENT);
+        let standings = [
+            placed(1, 4),
+            placed(2, 4),
+            placed(3, 4),
+            placed(4, 4),
+            out,
+            entered_by_organizer,
+            placed(1, 5),
+            placed(3, 6),
+            placed(1, 9),
+        ]
+        .map(|invitation| invitation.standing());
+        assert_eq!(
+            line_up.to_notify(&gatherings, &standings, &members(&[4, 6, 9])),
+            [(ANNA, vec![WEEKEND, GatheringId(2), GatheringId(6)])]
         );
     }
 }
