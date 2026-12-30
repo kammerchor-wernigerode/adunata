@@ -12,6 +12,7 @@ import type { Translate } from '@/l10n/translate'
 import { gone, refusal } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
+import { lastStateText, lastStateWarnings, retryIn } from '@/testing/lastState'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
@@ -511,8 +512,15 @@ describe('card of a gathering', () => {
     await userEvent.type(within(first).getByLabelText('Comment (optional)'), 'Bin im Urlaub')
     await userEvent.click(within(second).getByRole('radio', { name: 'No' }))
     await userEvent.click(within(second).getByRole('button', { name: 'Save response' }))
-    const failure = await screen.findByText('Adunata did not answer. Try again in a moment.')
-    expect(failure.closest('[role="alert"]')).toBeTruthy()
+    await waitFor(() => expect(within(first).getByText(lastStateText)).toBeTruthy())
+    const [above] = lastStateWarnings()
+    expect(above!.compareDocumentPosition(document.querySelector('main section')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(retryIn(above!)).toBeTruthy()
+    const below = within(first).getByText(lastStateText).closest<HTMLElement>('[data-slot="alert"]')!
+    expect(below.getAttribute('data-variant')).toBe('warning')
+    expect(within(first).getByRole('button', { name: 'Save response' }).compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(below).queryByRole('button')).toBeNull()
+    expect(below.closest('[role="alert"], [role="status"]')).toBeNull()
     expect(within(first).getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Bin im Urlaub')
     expect(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })).toBeTruthy()
   })

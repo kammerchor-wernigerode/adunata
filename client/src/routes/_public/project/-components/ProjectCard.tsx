@@ -28,7 +28,7 @@ import { linkTexts } from '@/participation/responseTexts'
 type View = 'form' | 'answering' | { saved: ResponseValues; joined: boolean }
 
 /** One gathering on the page of a project with its own form, its own save and its own state. */
-export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: { gathering: ProjectPageGathering; inLineUp: boolean; instanceTimeZone: string; secret: string }) {
+export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, outOfDate }: { gathering: ProjectPageGathering; inLineUp: boolean; instanceTimeZone: string; secret: string; outOfDate: boolean }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
@@ -89,6 +89,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: {
         times={times}
         initial={response}
         focusChosen={view === 'form'}
+        outOfDate={outOfDate}
         onSave={save}
         onSaved={saved}
         onAnswer={answering}
@@ -163,6 +164,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret }: {
         times={times}
         initial={response}
         declineOnly
+        outOfDate={outOfDate}
         onSave={save}
         onSaved={saved}
         onAnswer={answering}

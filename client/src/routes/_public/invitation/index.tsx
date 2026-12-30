@@ -7,6 +7,7 @@ import type { ResponseValues } from '@/api/generated/model'
 import { DayStrip } from '@/components/DayStrip'
 import { GatheringTimes } from '@/components/GatheringTimes'
 import { InvalidLink } from '@/participation/InvalidLink'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
@@ -94,6 +95,7 @@ function ResponsePage() {
           times={times}
           initial={response}
           focusQuestion={view === 'form'}
+          outOfDate={page.isError}
           onSave={save}
           onSaved={saved}
           onAnswer={editing ? undefined : () => choose('answering')}
@@ -132,6 +134,7 @@ function ResponsePage() {
           times={times}
           initial={response}
           declineOnly
+          outOfDate={page.isError}
           onSave={save}
           onSaved={saved}
           onAnswer={editing ? undefined : () => choose('answering')}
@@ -152,6 +155,7 @@ function ResponsePage() {
 
   return (
     <>
+      <LastState queries={[page]} />
       <Section>
         <p className="font-heading font-medium text-muted-foreground italic">
           {gathering.places.length > 0 ? joinPlaces(gathering.places, locale) : translate('place-to-follow')}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}

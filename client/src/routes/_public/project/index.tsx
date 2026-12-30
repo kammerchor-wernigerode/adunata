@@ -2,10 +2,10 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ContactSentence } from '@/participation/ContactSentence'
 import { Frame } from '@/components/Frame'
 import { InvalidLink } from '@/participation/InvalidLink'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { ProjectDescription } from '@/planning/ProjectDescription'
 import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { useFragmentSecret } from '@/hooks/useFragmentSecret'
 import { useProjectPage } from '@/participation/useProjectPage'
 import { formatSpan } from '@/l10n/dates'
@@ -17,7 +17,7 @@ import { ProjectCard } from './-components/ProjectCard'
 
 export const Route = createFileRoute('/_public/project/')({ component: ProjectLinkPage })
 
-/** The page a member reaches through the link to a project. Each gathering that has not ended is a card that saves on its own. Past gatherings sit folded below. A reload that fails after the first load keeps the cards with their drafts and says so in the live region. */
+/** The page a member reaches through the link to a project. Each gathering that has not ended is a card that saves on its own. Past gatherings sit folded below. */
 function ProjectLinkPage() {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -27,7 +27,6 @@ function ProjectLinkPage() {
   if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('project-link-invalid')} />
   const data = loadedData(page)
   if (!data) return null
-  const refetchFailed = page.isError
   const { name, description, firstName, inLineUp, gatherings, movedGathering, instanceTimeZone } = data
   const current = gatherings.filter((gathering) => gathering.state !== 'ended')
   const past = gatherings.filter((gathering) => gathering.state === 'ended')
@@ -38,6 +37,7 @@ function ProjectLinkPage() {
 
   return (
     <>
+      <LastState queries={[page]} />
       <Section>
         <PageTitle title={name} subtitle={subtitle} />
         <div role="status">
@@ -46,9 +46,6 @@ function ProjectLinkPage() {
               <p>{translate('project-moved-gathering', { title: movedGathering, name })}</p>
             </Frame>
           )}
-        </div>
-        <div role="alert" className="mt-3 empty:mt-0">
-          {refetchFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
         </div>
         <p className="mt-3">{translate(inLineUp ? 'project-link-line-up' : 'project-link-asked', { firstName })}</p>
         {inLineUp && <ContactSentence />}
@@ -64,7 +61,7 @@ function ProjectLinkPage() {
         )}
       </Section>
       {current.map((gathering) => (
-        <ProjectCard key={`${secret}:${gathering.id}`} gathering={gathering} inLineUp={inLineUp} instanceTimeZone={instanceTimeZone} secret={secret} />
+        <ProjectCard key={`${secret}:${gathering.id}`} gathering={gathering} inLineUp={inLineUp} instanceTimeZone={instanceTimeZone} secret={secret} outOfDate={page.isError} />
       ))}
       {past.length > 0 && <PastGatherings gatherings={past} instanceTimeZone={instanceTimeZone} />}
     </>

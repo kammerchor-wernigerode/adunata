@@ -116,6 +116,7 @@ export function ResponseForm({
   focusQuestion = false,
   inCard = false,
   focusChosen = false,
+  outOfDate = false,
   onSave,
   onSaved,
   onAnswer,
@@ -133,6 +134,7 @@ export function ResponseForm({
   focusQuestion?: boolean
   inCard?: boolean
   focusChosen?: boolean
+  outOfDate?: boolean
   onSave: (values: ResponseValues) => Promise<SaveResult>
   onSaved?: (values: ResponseValues) => void
   onAnswer?: () => void
@@ -613,6 +615,7 @@ export function ResponseForm({
             <ActionButton id={`${id}-save`} action={action} runningText="running-save" type="submit" size="lg" className="w-full">
               {translate(declineOnly ? 'response-save-decline' : 'response-save')}
             </ActionButton>
+            {outOfDate && <Alert variant="warning">{translate('error-last-state')}</Alert>}
           </div>
         )}
         <div role="alert">{errors.form && <FailureAlert failure={errors.form} />}</div>

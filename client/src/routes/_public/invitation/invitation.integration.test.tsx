@@ -16,6 +16,7 @@ import { failedText, failure, gone, notAcceptedInForm, withoutReason } from '@/t
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
+import { lastStateWarnings, retryIn, warningAbovePage } from '@/testing/lastState'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
@@ -103,6 +104,10 @@ function openFragment(target: string) {
     window.location.hash = target
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   })
+}
+
+function formAlert() {
+  return within(screen.getByRole('form')).getByRole('alert')
 }
 
 async function accept() {
@@ -425,6 +430,8 @@ describe('response page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Response saved' })).toBeTruthy()
     expect(screen.queryByRole('form')).toBeNull()
+    const warning = await warningAbovePage()
+    expect(warning.closest('section')).toBeNull()
   })
 
   it('shows times of the instance whatever time zone the browser uses', async () => {
@@ -468,7 +475,7 @@ describe('response page', () => {
     )
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    expect((await screen.findByRole('alert')).textContent).toContain('The gathering has begun')
+    await waitFor(() => expect(formAlert().textContent).toContain('The gathering has begun'))
     expect(screen.getByRole('button', { name: 'Save response' }).hasAttribute('disabled')).toBe(false)
   })
 
@@ -544,7 +551,7 @@ describe('response page', () => {
     server.use(http.put('*/api/invitation/response', () => new HttpResponse('not json', { status: 422 })))
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
+    await waitFor(() => expect(formAlert().textContent).toBe('Adunata did not answer. Try again in a moment.'))
     expect(screen.getByRole('button', { name: 'Save response' }).hasAttribute('disabled')).toBe(false)
   })
 
@@ -554,7 +561,7 @@ describe('response page', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save response' })
     await pressWithFocusOnBody(save)
-    expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
+    await waitFor(() => expect(formAlert().textContent).toBe('Adunata did not answer. Try again in a moment.'))
     await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -566,7 +573,7 @@ describe('response page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save decline' })
     await pressWithFocusOnBody(save)
-    expect((await screen.findByRole('alert')).textContent).toBe('Adunata did not answer. Try again in a moment.')
+    await waitFor(() => expect(formAlert().textContent).toBe('Adunata did not answer. Try again in a moment.'))
     await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -888,7 +895,7 @@ describe('stored responses on the response page', () => {
     openLink(() => HttpResponse.json(page))
     server.use(http.put('*/api/invitation/response', () => HttpResponse.error()))
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
-    const region = screen.getByRole('alert')
+    const region = formAlert()
     expect(region.textContent).toBe('')
     await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Krank')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
@@ -1521,7 +1528,7 @@ describe('refused response and switch of the language', () => {
     await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Urlaub')
     const save = screen.getByRole('button', { name: 'Save response' })
     await userEvent.click(save)
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(text))
+    await waitFor(() => expect(formAlert().textContent).toBe(text))
     expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Urlaub')
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -1614,5 +1621,49 @@ describe('running download of the calendar file', () => {
     await openFragment('e'.repeat(64))
     await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
     expect(screen.queryAllByRole('alert').map((alert) => alert.textContent).join('')).toBe('')
+  })
+})
+
+describe('response page that fails to load again', () => {
+  const answered: InvitationPage = { ...page, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, comment: null } }
+  const forms = [
+    { name: 'open', shown: page, choose: () => screen.findByRole('radio', { name: 'Yes' }), save: 'Save response' },
+    { name: 'closed to all but a decline', shown: { ...answered, state: 'deadlinePassed' as const }, choose: () => screen.findByRole('button', { name: 'I decline' }), save: 'Save decline' },
+  ]
+
+  it.each(forms)('keeps the input of a form that is $name between a warning above the first section and one below "$save" until a load works', async ({ shown, choose, save }) => {
+    let fails = false
+    const { queryClient } = openLink(() => (fails ? failure() : HttpResponse.json(shown)))
+    await userEvent.click(await choose())
+    const comment = screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)')
+    await userEvent.type(comment, 'Komme später')
+    fails = true
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(lastStateWarnings()).toHaveLength(2))
+    const [above, below] = lastStateWarnings()
+    expect(above!.compareDocumentPosition(document.querySelector('main section')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(retryIn(above!)).toBeTruthy()
+    expect(screen.getByRole('button', { name: save }).compareDocumentPosition(below!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(below!).queryByRole('button')).toBeNull()
+    expect(below!.closest('[role="alert"], [role="status"]')).toBeNull()
+    expect(document.activeElement).toBe(comment)
+    fails = false
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
+    expect(document.contains(comment)).toBe(true)
+    expect(comment.value).toBe('Komme später')
+    expect((await choose()).matches('[aria-checked="true"], [aria-pressed="true"]')).toBe(true)
+  })
+
+  it('opens the page of an invalid link in place of a form with input once the server no longer knows the link', async () => {
+    let replaced = false
+    const { queryClient } = openLink(() => (replaced ? gone() : HttpResponse.json(page)))
+    await accept()
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Komme später')
+    replaced = true
+    await act(() => queryClient.invalidateQueries())
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })).toBeTruthy()
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(lastStateWarnings()).toHaveLength(0)
   })
 })
