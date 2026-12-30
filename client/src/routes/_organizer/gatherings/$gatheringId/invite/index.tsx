@@ -28,7 +28,7 @@ import { RecordGone } from '@/components/RecordGone'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useLast } from '@/hooks/useLast'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataUnlessGone, isGone, loadAgain, loadedData } from '@/lib/source'
+import { type AreaQuery, dataUnlessGone, isGone, loadAgain, loadedData } from '@/lib/source'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
@@ -169,12 +169,17 @@ function InvitePage() {
     return isGone(reloaded) ? [reloaded] : [reloaded, ...(await loadAgain(lists))]
   }
 
+  async function reloadOld(old: AreaQuery[]) {
+    const reloaded = await gathering.refetch()
+    return [reloaded, ...(await loadAgain(old.filter((query) => query !== gathering)))]
+  }
+
   const title = shown === 'check' ? translate('invite-check-title') : translate('invite-title')
 
   return (
     <>
       <RecordGone record="gathering" gone={gone} />
-      <LastState queries={loadFailed ? [gathering] : [gathering, ...lists, projects]} />
+      <LastState queries={loadFailed ? [gathering] : [gathering, ...lists, projects]} reload={reloadOld} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && (

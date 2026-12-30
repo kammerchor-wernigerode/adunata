@@ -8,7 +8,7 @@ import type { JoinCheck } from '@/api/generated/model'
 import { failure, gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, openQuestion, renderApp } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { lastStateWarning, retryIn } from '@/testing/lastState'
+import { lastStateWarning, lastStateWarnings, retryIn } from '@/testing/lastState'
 import { concert, atGathering, inProject, row, serveRecords, totals } from '@/testing/records'
 import { setupApiServer } from '@/testing/server'
 
@@ -265,6 +265,24 @@ describe('page with input whose record disappears', () => {
     await act(() => queryClient.invalidateQueries())
     await lastStateWarning()
     expect(queryClient.getQueryData(getListInvitationsQueryKey(5))).toMatchObject({ data: [] })
+    expect(screen.getByText('invited')).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: /Clara/ })).toBeNull()
+  })
+
+  it('keeps who is invited on /gatherings/5/invite when "Try again" in the warning finds the gathering deleted', async () => {
+    const deleted = serveRecords(server)
+    const invitation = { id: 40, memberId: 2, firstName: 'Clara', lastName: 'Schumann', linkActive: true, notified: true }
+    server.use(http.get('*/api/gatherings/5/invitations', () => HttpResponse.json([invitation])))
+    const { queryClient } = renderApp('/gatherings/5/invite')
+    await screen.findByText('invited')
+    server.use(http.get('*/api/gatherings/5/invitations', failure))
+    await act(() => queryClient.invalidateQueries())
+    const warning = await lastStateWarning()
+    deleted.add('gathering')
+    server.use(http.get('*/api/gatherings/5/invitations', () => HttpResponse.json([])))
+    await userEvent.click(retryIn(warning))
+    await waitFor(() => expect(textsAbout(ofGathering.text)).toHaveLength(1))
+    await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
     expect(screen.getByText('invited')).toBeTruthy()
     expect(screen.queryByRole('checkbox', { name: /Clara/ })).toBeNull()
   })
