@@ -55,7 +55,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
   })
 
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
-  if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return null
+  if (rows.length === 0) return gathering.cancelled || gathering.ended ? <p className="text-muted-foreground">{translate('gatherings-cancelled-invitees', { count: 0 })}</p> : null
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
     sort,

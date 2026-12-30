@@ -191,6 +191,21 @@ describe('head of the overview', () => {
     expect(screen.queryByRole('link', { name: 'Edit gathering' })).toBeNull()
   })
 
+  it.each<[string, Partial<Gathering>, string]>([
+    ['cancelled', { cancelled: true }, 'Invitations'],
+    ['ended', { begun: true, ended: true, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }, 'At this gathering'],
+  ])('says only that nobody was invited when a gathering without invitations is %s', async (_, closed, heading) => {
+    const { container } = organizerPage({ ...weekend, ...closed }, { ...overviewOf([]), sections: [{ id: 1, name: 'Alto' }] })
+    expect((await screen.findByText(/^Nobody (was invited|matches the filters)\.$/)).textContent).toBe('Nobody was invited.')
+    expect(screen.queryByRole('heading', { level: 2, name: heading })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Delete gathering' })).toBeTruthy()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search and filters' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Download CSV' })).toBeNull()
+    expect(await violations(container)).toEqual([])
+  })
+
   it('says that an ended gathering is over and offers no action on it', async () => {
     const { container } = organizerPage({ ...weekend, begun: true, ended: true })
     expect(await screen.findByText('This gathering is over.')).toBeTruthy()
