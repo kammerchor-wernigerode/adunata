@@ -7,7 +7,7 @@ The word before marked places in `LOCATION` SHALL be in the stored language of t
 
 #### Scenario: Member who reads German
 - **WHEN** a member whose stored language is German downloads the file of a gathering at "Hannover" and "Celle" with marked places, in a browser set to English
-- **THEN** `LOCATION` holds the German "Voraussichtlich Hannover\, Celle"
+- **THEN** `LOCATION` holds the text for "Probably Hannover\, Celle" in the language of the member, in German "Voraussichtlich Hannover\, Celle"
 
 #### Scenario: File of a mail and of the page
 - **WHEN** the same member gets the invitation mail and downloads the file from the response page without a change in between

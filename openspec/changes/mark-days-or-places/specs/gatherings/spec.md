@@ -65,7 +65,7 @@ Each checkbox for a mark SHALL have a hint below it that also describes it for a
 - **THEN** each has the name "Not fixed yet" and its own hint as its description
 
 ### Requirement: Checkbox of the places without a place
-The checkbox of the places SHALL be disabled and show no tick while the field of the places holds neither an entry nor typed text. A tick set before SHALL come back when the field holds a place again before the form is left.
+The checkbox of the places SHALL be disabled and show no tick while the field of the places holds neither an entry nor typed text. A tick set before SHALL come back when the field holds a place again before the gathering is saved or the form is left.
 
 #### Scenario: Form without a place
 - **WHEN** an organizer opens the form for a new gathering
@@ -80,11 +80,15 @@ The checkbox of the places SHALL be disabled and show no tick while the field of
 - **THEN** the checkbox stays enabled and keeps its tick
 
 ### Requirement: Marks after Save & add another
-After "Save & add another", in German "Speichern & Weiter", the form SHALL keep the mark of the places and clear the mark of start and end.
+After "Save & add another", in German "Speichern & Weiter", the form SHALL keep the mark of the places as the save stored it and clear the mark of start and end.
 
 #### Scenario: Next gathering
 - **WHEN** an organizer saves a new gathering at "Harz" with both checkboxes ticked through "Save & add another"
 - **THEN** the form shows "Harz" with the tick of the places, empty days and no tick below start and end
+
+#### Scenario: Next gathering after one without a place
+- **WHEN** an organizer ticks the checkbox of the places, removes the only place, saves through "Save & add another" and enters "Celle" for the next gathering
+- **THEN** the checkbox of the places has no tick
 
 #### Scenario: Refused save
 - **WHEN** Adunata refuses such a save
