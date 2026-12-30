@@ -214,6 +214,7 @@ mod integration {
             "projects": [
                 {
                     "project": { "id": 400, "name": "Passion" },
+                    "shortlisted": false,
                     "inLineUp": false,
                     "link": {
                         "asked": true, "linkStored": true, "createdAt": "2027-01-10T10:00:00Z",
@@ -222,7 +223,8 @@ mod integration {
                         "gatheringsWithOldLink": [concert],
                     },
                 },
-                { "project": { "id": 401, "name": "Requiem" }, "inLineUp": true, "link": null },
+                { "project": { "id": 401, "name": "Requiem" }, "shortlisted": false, "inLineUp": true, "link": null },
+                { "project": { "id": 402, "name": "Vespers" }, "shortlisted": true, "inLineUp": false, "link": null },
             ],
             "changesToHear": [{
                 "gathering": rehearsal,
@@ -564,7 +566,7 @@ mod integration {
             deletion.commit().await.unwrap();
         });
         assert_eq!(file["invitations"].as_array().unwrap().len(), 2);
-        assert_eq!(file["projects"].as_array().unwrap().len(), 2);
+        assert_eq!(file["projects"].as_array().unwrap().len(), 3);
         assert_eq!(file["mails"].as_array().unwrap().len(), 4);
         assert_eq!(file["organizer"]["role"], true);
         for list in ["signInLinks", "sessions"] {
@@ -582,7 +584,7 @@ mod integration {
 
         use super::*;
 
-        const EXPORTED: [(&str, &str); 60] = [
+        const EXPORTED: [(&str, &str); 61] = [
             ("roster.members.id", "/member/id"),
             ("roster.members.first_name", "/member/firstName"),
             ("roster.members.last_name", "/member/lastName"),
@@ -652,6 +654,10 @@ mod integration {
             (
                 "participation.line_ups.project_id",
                 "/projects/1/project/id",
+            ),
+            (
+                "participation.shortlists.project_id",
+                "/projects/2/project/id",
             ),
             (
                 "participation.project_links.project_id",
@@ -762,11 +768,12 @@ mod integration {
             ),
         ];
 
-        const LEFT_OUT: [&str; 25] = [
+        const LEFT_OUT: [&str; 26] = [
             "participation.invitations.member_id",
             "participation.invitations.secret_hash",
             "participation.responses.invitation_id",
             "participation.line_ups.member_id",
+            "participation.shortlists.member_id",
             "participation.project_links.member_id",
             "participation.project_links.secret_hash",
             "participation.asked_declines.project_id",

@@ -2904,10 +2904,11 @@
       },
       "ExportedProject": {
         "type": "object",
-        "description": "A project whose line-up holds the member or that has a record of a link for the member.",
+        "description": "A project whose line-up or shortlist holds the member or that has a record of a link for the member.",
         "required": [
           "project",
-          "inLineUp"
+          "inLineUp",
+          "shortlisted"
         ],
         "properties": {
           "project": {
@@ -2915,6 +2916,10 @@
           },
           "inLineUp": {
             "type": "boolean"
+          },
+          "shortlisted": {
+            "type": "boolean",
+            "description": "Whether organizers shortlisted the member for the project."
           },
           "link": {
             "oneOf": [

@@ -87,12 +87,14 @@ pub struct ExportedProjectLink {
     gatherings_with_old_link: Vec<ExportedGathering>,
 }
 
-/// A project whose line-up holds the member or that has a record of a link for the member.
+/// A project whose line-up or shortlist holds the member or that has a record of a link for the member.
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportedProject {
     project: ExportedProjectName,
     in_line_up: bool,
+    /// Whether organizers shortlisted the member for the project.
+    shortlisted: bool,
     link: Option<ExportedProjectLink>,
 }
 
@@ -230,6 +232,7 @@ impl From<ProjectRecord> for ExportedProject {
         Self {
             project: record.project.into(),
             in_line_up: record.in_line_up,
+            shortlisted: record.shortlisted,
             link: record.link.map(ExportedProjectLink::from),
         }
     }

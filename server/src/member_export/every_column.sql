@@ -3,7 +3,7 @@ INSERT INTO roster.members (id, first_name, last_name, mail, language, active, s
 INSERT INTO planning.gatherings (id, title, places, first_day, last_day, cancelled_at) OVERRIDING SYSTEM VALUE VALUES
     (300, 'Rehearsal weekend', ARRAY['Drübeck Abbey'], '2027-03-14', '2027-03-16', NULL),
     (301, 'Concert', ARRAY['Drübeck Abbey'], '2020-05-01', '2020-05-02', '2020-04-01T00:00:00Z');
-INSERT INTO planning.projects (id, name) OVERRIDING SYSTEM VALUE VALUES (400, 'Passion'), (401, 'Requiem');
+INSERT INTO planning.projects (id, name) OVERRIDING SYSTEM VALUE VALUES (400, 'Passion'), (401, 'Requiem'), (402, 'Vespers');
 INSERT INTO participation.invitations (id, gathering_id, member_id, secret_hash, created_at, notified, taken_out) OVERRIDING SYSTEM VALUE VALUES
     (500, 300, 1200, '\x01', '2027-02-01T10:00:00Z', true, NULL),
     (501, 301, 1200, NULL, '2020-03-01T10:00:00Z', false, 'line_up');
@@ -11,6 +11,7 @@ INSERT INTO participation.responses (invitation_id, status, arrival, departure, 
     (500, 'accepted', '2027-03-14T18:00', '2027-03-16T15:00', 'need', 2, true, 3, false, 'Late on Friday', 'member', '2027-02-20T08:30:00Z'),
     (501, 'accepted', NULL, NULL, 'none', NULL, false, NULL, true, NULL, 'organizer', '2020-03-02T10:00:00Z');
 INSERT INTO participation.line_ups (project_id, member_id) VALUES (401, 1200);
+INSERT INTO participation.shortlists (project_id, member_id) VALUES (402, 1200);
 INSERT INTO participation.project_links (project_id, member_id, secret_hash, asked, created_at) VALUES (400, 1200, '\x02', true, '2027-01-10T10:00:00Z');
 INSERT INTO participation.asked_declines (project_id, member_id, gathering_id, comment, changed_at) VALUES (400, 1200, 300, 'On holiday', '2027-01-11T10:00:00Z');
 INSERT INTO participation.project_mail_gatherings (project_id, member_id, gathering_id) VALUES (400, 1200, 300);

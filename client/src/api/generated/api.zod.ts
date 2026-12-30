@@ -868,6 +868,7 @@ export const ExportMemberResponse = zod.object({
   "name": zod.string()
 }),
   "inLineUp": zod.boolean(),
+  "shortlisted": zod.boolean().describe('Whether organizers shortlisted the member for the project.'),
   "link": zod.union([zod.object({
   "asked": zod.boolean(),
   "linkStored": zod.boolean().describe('Whether the hash of a personal link is stored.'),
@@ -895,7 +896,7 @@ export const ExportMemberResponse = zod.object({
   "lastDay": zod.iso.date()
 }))
 }),zod.null()]).optional()
-}).describe('A project whose line-up holds the member or that has a record of a link for the member.')).describe('The projects by name.'),
+}).describe('A project whose line-up or shortlist holds the member or that has a record of a link for the member.')).describe('The projects by name.'),
   "changesToHear": zod.array(zod.object({
   "gathering": zod.object({
   "id": zod.int(),

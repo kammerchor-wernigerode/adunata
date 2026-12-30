@@ -2,17 +2,17 @@
 
 ## 1. Shortlist in the domain and the database
 
-- [ ] 1.1 Give `LineUp` in `server/participation/domain/src/line_up.rs` its shortlisted members, a method that adds and removes them and the removal in `ask`, `ask_through_join` and `join`. Test that each of the three ends the state, that asked members and the line-up are never added, that a member in both lists stays as before and that the end of the asking and of the line-up brings nobody back.
-- [ ] 1.2 Add the migration for `participation.shortlists` with the raised oldest version and change the pair in `each_new_migration_decides_which_releases_still_run` in `server/src/database.rs`.
-- [ ] 1.3 Load and store the shortlist in `server/participation/adapters/src/line_up_store.rs`, only for the members a change touches, and include it in the lock and the deletion of line-ups and in the deletion of a member.
-- [ ] 1.4 Let the retention find a project that holds only a shortlist and count its rows in `line_ups_and_links`. Test both, and that a project within the period or without a gathering keeps its shortlist.
+- [x] 1.1 Give `LineUp` in `server/participation/domain/src/line_up.rs` its shortlisted members, a method that adds and removes them and the removal in `ask`, `ask_through_join` and `join`. Test that each of the three ends the state, that asked members and the line-up are never added, that a member in both lists stays as before and that the end of the asking and of the line-up brings nobody back.
+- [x] 1.2 Add the migration for `participation.shortlists` with the raised oldest version and change the pair in `each_new_migration_decides_which_releases_still_run` in `server/src/database.rs`.
+- [x] 1.3 Load and store the shortlist in `server/participation/adapters/src/line_up_store.rs`, only for the members a change touches, and include it in the lock and the deletion of line-ups and in the deletion of a member.
+- [x] 1.4 Let the retention find a project that holds only a shortlist and count its rows in `line_ups_and_links`. Test both, and that a project within the period or without a gathering keeps its shortlist.
 
 ## 2. Use cases, routes and export
 
-- [ ] 2.1 Add the use cases that read and change the shortlist in `server/participation/application/src/`, with the locks in the order of `change_line_up`, and test the refusals and the members left out.
+- [x] 2.1 Add the use cases that read and change the shortlist in `server/participation/application/src/`, with the locks in the order of `change_line_up`, and test the refusals and the members left out.
 - [ ] 2.2 Add `GET` and `POST /api/projects/{id}/shortlist` with their description and test session, unknown project, two saves one after the other and a save against an invitation at the same moment.
 - [ ] 2.3 Test against the database that an invitation, a join of a gathering with invited members, an answer that joins the line-up and "Set line-up" take a member off the shortlist, and that the deletions of a project and of a member take its rows along.
-- [ ] 2.4 Add `shortlisted` to the projects in the export and list the columns of the new table in the test of `server/src/member_export.rs`.
+- [x] 2.4 Add `shortlisted` to the projects in the export and list the columns of the new table in the test of `server/src/member_export.rs`.
 - [ ] 2.5 Generate `client/openapi.json` and the API client anew.
 
 ## 3. Page of a project
