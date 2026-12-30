@@ -302,6 +302,22 @@ describe('another attempt at a page that did not load', () => {
     await waitFor(() => expect(document.querySelector('[data-slot="skeleton-frame"]')).toBeTruthy())
   })
 
+  it('opens the page although a record missing on an earlier page fails to load', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    let failing = true
+    serve(
+      http.get('*/api/gatherings/5', () => (failing ? failure() : gone())),
+      http.get('*/api/gatherings/6', gone, { once: true }),
+      http.get('*/api/gatherings/6', failure),
+    )
+    const { router } = renderApp('/gatherings/6')
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    failing = false
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+  })
+
   it('keeps good data whose last reload failed', async () => {
     silenceProvokedErrors('The API answered with status 500')
     let failing = true

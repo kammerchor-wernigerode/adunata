@@ -31,7 +31,7 @@ export function RouteError({ error }: { error?: unknown }) {
   const failing = useRef(new Set<string>())
 
   useEffect(() => {
-    for (const query of queryClient.getQueryCache().findAll({ predicate: (candidate) => failsPage(candidate, error) })) failing.current.add(query.queryHash)
+    for (const { queryHash } of causesOf(error, queryClient.getQueryCache().findAll({ predicate: isFailedData }))) failing.current.add(queryHash)
   }, [queryClient, error])
 
   function isMissing({ queryHash, state }: Query) {
@@ -78,10 +78,15 @@ export function RouteError({ error }: { error?: unknown }) {
   return surrounding ? content : <PageFrame kind={frame}>{content}</PageFrame>
 }
 
-function isMissingInFrame(query: Query) {
-  return query.getObserversCount() > 0 && hasFailed(query.state) && !holdsSession(query)
+function isFailedData(query: Query) {
+  return hasFailed(query.state) && !holdsSession(query)
 }
 
-function failsPage(query: Query, error: unknown) {
-  return hasFailed(query.state) && !holdsSession(query) && (query.state.status === 'success' || query.state.error === error)
+function isMissingInFrame(query: Query) {
+  return query.getObserversCount() > 0 && isFailedData(query)
+}
+
+function causesOf(error: unknown, failed: Query[]) {
+  const withThisError = failed.filter(({ state }) => state.error === error)
+  return withThisError.length > 0 ? withThisError : failed.filter(({ state }) => state.status === 'success')
 }
