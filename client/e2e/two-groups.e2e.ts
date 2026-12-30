@@ -282,18 +282,15 @@ test('form of a gathering shows the projects beside the data from 1184 px', asyn
   expect(await line()).toBe('')
 })
 
-test('notice of projects that failed to load stands beside the data of a gathering', async ({ page }) => {
+test('form whose projects failed to load shows both groups after "Try again"', async ({ page }) => {
   await page.route('**/api/projects', (route) => route.fulfill({ status: 500 }))
   await show(page, form, 1184)
-  const notice = projects(page).locator('[data-slot=alert]')
-  await expect(notice).toBeVisible()
-  const title = await boxOf(titleField(page))
-  near((await boxOf(notice)).left, title.right + 32, 'gap')
-  await notice.getByRole('button', { name: 'Try again' }).focus()
-  await page.keyboard.press('Tab')
-  await expect(titleField(page)).toBeFocused()
-  await resize(page, 390)
-  expect((await boxOf(notice)).bottom).toBeLessThanOrEqual((await boxOf(titleField(page))).top)
+  await expect(page.getByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeVisible()
+  await expect(titleField(page)).toHaveCount(0)
+  await answer(page, 'projects', [project])
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(titleField(page)).toBeVisible()
+  expect(await sideBySide(page)).toBe(true)
 })
 
 test('card of the form is as wide as the frame on a wide screen', async ({ page }) => {

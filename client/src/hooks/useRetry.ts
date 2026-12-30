@@ -7,13 +7,13 @@ import { noAnswer } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
 import { succeeded } from '@/lib/succeeded'
 
-type Run = { id: string; pageLeft: boolean; knownIds: Set<string>; reloadedIds: string[] | undefined }
+type Run = { id: string; pageLeft: boolean; focusReturned: boolean; knownIds: Set<string>; reloadedIds: string[] | undefined; warningId: string | undefined }
 
 let last: Run | undefined
 const running = new Set<Run>()
 const mounted = new Set<string>()
 
-export function useRetry(id: string, reloadedIds?: string[]) {
+export function useRetry(id: string, reloadedIds?: string[], warningId?: string) {
   const { action, submit } = useSubmission()
   const router = useRouter()
 
@@ -23,14 +23,14 @@ export function useRetry(id: string, reloadedIds?: string[]) {
     return () => {
       mounted.delete(id)
       const left = last
-      if (left?.id === id && !running.has(left)) queueMicrotask(() => forget(left))
+      if (left?.id === id && left.focusReturned) queueMicrotask(() => forget(left))
     }
   }, [id])
 
   function retry(reload: (mayMoveFocus: () => boolean) => Promise<boolean>) {
     countPress()
     const loading = [...running].filter((other) => !other.pageLeft).map((other) => other.id)
-    const run: Run = { id, pageLeft: false, knownIds: new Set([...mounted, ...loading]), reloadedIds }
+    const run: Run = { id, pageLeft: false, focusReturned: false, knownIds: new Set([...mounted, ...loading]), reloadedIds, warningId }
     const mayMoveFocus = () => !run.pageLeft && !laterRetryRuns(id)
     return submit(
       async () => {
@@ -40,6 +40,7 @@ export function useRetry(id: string, reloadedIds?: string[]) {
         const loaded = await succeeded(() => reload(mayMoveFocus))
         running.delete(run)
         void resultRendered().then(() => {
+          run.focusReturned = true
           if (last !== run) return
           returnFocus()
           if (!mounted.has(run.id)) forget(run)
@@ -60,8 +61,9 @@ function laterRetryRuns(id: string) {
 
 function buttonAfterLastRetry() {
   if (!last || mounted.has(last.id)) return last?.id
-  const { knownIds, reloadedIds } = last
-  return [...mounted].find((id) => !knownIds.has(id) && (reloadedIds?.includes(id) ?? true))
+  const { knownIds, reloadedIds, warningId } = last
+  const madeToAppear = [...mounted].find((id) => !knownIds.has(id) && (reloadedIds?.includes(id) ?? true))
+  return madeToAppear ?? [...mounted].find((id) => id === warningId)
 }
 
 function returnFocus() {
@@ -79,16 +81,20 @@ function forget(run: Run) {
 
 function forgetWithPage(run: Run, router: AnyRouter) {
   const { location, resolvedLocation } = router.state
-  const page = (resolvedLocation ?? location).pathname
-  if (location.pathname !== page) {
+  const page = addressOf(resolvedLocation ?? location)
+  if (addressOf(location) !== page) {
     leavePage(run)
     return
   }
   const unsubscribe = router.subscribe('onBeforeLoad', ({ toLocation }) => {
-    if (toLocation.pathname === page) return
+    if (addressOf(toLocation) === page) return
     leavePage(run)
     unsubscribe()
   })
+}
+
+function addressOf({ pathname, hash }: { pathname: string; hash: string }) {
+  return `${pathname}#${hash}`
 }
 
 function leavePage(run: Run) {

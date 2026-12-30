@@ -7,8 +7,8 @@ import { changeProject, createProject, getGetProjectQueryKey, getListGatheringsQ
 import { CreateProjectBody } from '@/api/generated/api.zod'
 import type { Project, ProjectChange } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -17,7 +17,6 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { statusOf } from '@/lib/source'
 import { trimmed } from '@/lib/invisibleCharacter'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
@@ -32,9 +31,9 @@ function namesProjects({ queryKey }: { queryKey: readonly unknown[] }) {
   return [getListProjectsQueryKey()[0], getListGatheringsQueryKey()[0]].some((prefix) => String(queryKey[0]).startsWith(prefix))
 }
 
-const saveTexts = { ...formTexts, 'name.taken': 'error-project-taken' }
+const saveTexts = { ...formTexts, 'name.taken': 'error-project-taken', gone: 'error-project-gone' }
 
-export function ProjectForm({ project }: { project?: Project }) {
+export function ProjectForm({ project, onDeleteQuestionChange }: { project?: Project; onDeleteQuestionChange?: (open: boolean) => void }) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -83,12 +82,6 @@ export function ProjectForm({ project }: { project?: Project }) {
       focusAfterSave.focus(`${id}-${first}`)
       return true
     }
-    if (project && statusOf(result) === 404) {
-      queryClient.removeQueries({ queryKey: getGetProjectQueryKey(project.id) })
-      void queryClient.invalidateQueries({ predicate: namesProjects })
-      await navigate({ to: '/gatherings' })
-      return true
-    }
     return messageOfAnswer(result, saveTexts)
   }
 
@@ -124,7 +117,7 @@ export function ProjectForm({ project }: { project?: Project }) {
         <form noValidate onSubmit={submit}>
           <FieldGroup>
             <div role="alert" className="empty:hidden">
-              {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+              {failure && <FailureAlert failure={failure} />}
             </div>
             <fieldset disabled={pending} className="contents">
               {labelled('name', translate('section-name'), <Input autoComplete="off" aria-required="true" {...inputProps('name')} />)}
@@ -146,6 +139,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           key={project.id}
           project={project}
           locked={pending}
+          onQuestionChange={onDeleteQuestionChange}
           onDeleted={() => {
             queryClient.removeQueries({ queryKey: getGetProjectQueryKey(project.id) })
             void queryClient.invalidateQueries({ predicate: namesProjects })

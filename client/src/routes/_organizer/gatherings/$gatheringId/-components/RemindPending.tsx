@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { remind } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
-import { Alert } from '@/components/ui/alert'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -60,7 +60,7 @@ export function RemindPending({
           <DialogDescription>{translate('overview-remind-text', { count })}</DialogDescription>
         </DialogHeader>
         <div role="alert" className="empty:hidden">
-          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+          {failure && <FailureAlert failure={failure} />}
         </div>
         <DialogFooter>
           <DialogClose asChild>

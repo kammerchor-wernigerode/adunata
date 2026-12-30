@@ -226,6 +226,23 @@ describe('selection of members for a project', () => {
     expect(router.history.length).toBe(1)
   })
 
+  it('offers "Try again" in place of leaving when an old list without an open gathering fails to load again', async () => {
+    handlers({ upcoming: [] })
+    const { router, queryClient } = renderApp('/projects/7')
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    await waitFor(() => expect(queryClient.getQueryState(getListProjectGatheringsQueryKey(7))?.status).toBe('success'))
+    server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })))
+    await queryClient.invalidateQueries({ refetchType: 'none' })
+    await act(() => router.navigate({ to: '/projects/$projectId/invite', params: { projectId: '7' } }))
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(router.state.location.pathname).toBe('/projects/7/invite')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    handlers()
+    await userEvent.click(retry)
+    expect(await screen.findByRole('checkbox', { name: /Mia Lorenz/ })).toBeTruthy()
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Invite members'))
+  })
+
   it('leaves an organizer who pressed another link on the way there when "Try again" finds no gathering that takes responses', async () => {
     handlers()
     server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })))

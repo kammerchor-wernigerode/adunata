@@ -1,4 +1,5 @@
-import { useId, type ComponentProps } from 'react'
+import { useId, useState, type ComponentProps } from 'react'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
@@ -9,13 +10,16 @@ import { useSettings } from './useSettings'
 export function SettingsFormPage({ table, children }: Pick<ComponentProps<typeof SettingsForm>, 'table' | 'children'>) {
   const titleId = useId()
   const translate = useTranslate()
-  const { failed, loaded, refetch } = useSettings()
+  const { query, failed, loaded } = useSettings()
+  const [openedOutOfDate, setOpenedOutOfDate] = useState(query.isError)
+  if (openedOutOfDate && !query.isError) setOpenedOutOfDate(false)
   return (
     <>
+      <LastState queries={openedOutOfDate ? [] : [query]} />
       <PageTitle id={titleId} title={translate('settings-edit-table', { table: translate(table.title) })} />
       <NarrowColumn>
-        {failed && <LoadFailed retry={refetch} focusAfterwards={titleId} />}
-        {loaded && (
+        {(failed || openedOutOfDate) && <LoadFailed retry={query.refetch} focusAfterwards={titleId} />}
+        {loaded && !openedOutOfDate && (
           <SettingsForm table={table} settings={loaded.settings}>
             {children}
           </SettingsForm>

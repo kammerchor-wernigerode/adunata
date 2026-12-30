@@ -1,13 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject } from '@/api/generated/api'
+import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject, useListProjectGatherings } from '@/api/generated/api'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, nameFrom, projectStep, type Step } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { loadedData, statusOf } from '@/lib/source'
+import { reportMissing } from '@/lib/missingRecords'
+import { isGone, loadedData, queriesAbovePage, statusOf } from '@/lib/source'
 import { loadProject } from '../../../-components/loadProject'
 import { AskedDeclines } from './-components/AskedDeclines'
 import { MemberGatherings } from './-components/MemberGatherings'
@@ -25,10 +28,13 @@ const memberStep: Step = {
 export const Route = createFileRoute('/_organizer/projects/$projectId/members/$memberId/')({
   staticData: { steps: [destinationSteps.gatherings, projectStep, memberStep] },
   remountDeps: ({ params }) => params,
-  loader: async ({ context: { queryClient }, params: { projectId, memberId } }) => {
-    await loadProject(queryClient, projectId)
-    const entry = await queryClient.fetchQuery(getGetLineUpEntryQueryOptions(Number(projectId), Number(memberId)))
-    if (statusOf(entry) === 404) throw redirect({ to: '/projects/$projectId', params: { projectId } })
+  loader: async (load) => {
+    await loadProject(load)
+    const { projectId, memberId } = load.params
+    const entry = await load.context.queryClient.fetchQuery(getGetLineUpEntryQueryOptions(Number(projectId), Number(memberId)))
+    if (statusOf(entry) !== 404) return
+    await loadProject(load, { staleTime: 0 })
+    reportMissing('projectMember', load)
   },
   component: MemberInProjectPage,
 })
@@ -40,18 +46,21 @@ function MemberInProjectPage() {
   const { projectId, memberId } = Route.useParams()
   const projectQuery = useGetProject(Number(projectId))
   const entryQuery = useGetLineUpEntry(Number(projectId), Number(memberId))
+  const gatheringsQuery = useListProjectGatherings(Number(projectId))
   const [notice, setNotice] = useState<Message>()
+  const [retriedAbove, setRetriedAbove] = useState(false)
   const noticeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (notice) noticeRef.current?.focus()
   }, [notice])
 
-  if (statusOf(projectQuery.data) === 404) return <Navigate to="/gatherings" />
-  if (statusOf(entryQuery.data) === 404) return <Navigate to="/projects/$projectId" params={{ projectId }} />
+  if ([projectQuery, gatheringsQuery].some(isGone)) return <NotFound data="project" />
+  if (isGone(entryQuery)) return <NotFound data="projectMember" />
   const project = loadedData(projectQuery)
   const entry = loadedData(entryQuery)
   if (!project || !entry) return null
+  const above = queriesAbovePage([projectQuery, entryQuery], entry.asked && entry.active ? [[gatheringsQuery]] : [], retriedAbove)
   const name = `${entry.firstName} ${entry.lastName}`
   const subtitle = entry.asked ? (entry.active ? 'invite-asked' : 'asked-state-inactive') : entry.active ? 'line-up-in' : 'line-up-member-inactive'
 
@@ -63,6 +72,7 @@ function MemberInProjectPage() {
 
   return (
     <>
+      <LastState queries={above} areas={['project-link-heading']} onRetryChange={setRetriedAbove} />
       <PageTitle title={translate('line-up-member-title', { name, project: project.name })} subtitle={translate(subtitle)} />
       {notice && (
         <Alert ref={noticeRef} id={noticeId} variant="success" tabIndex={-1}>
@@ -74,7 +84,7 @@ function MemberInProjectPage() {
         left={entry.asked ? <AskedDeclines declines={entry.declines} /> : <MemberGatherings gatherings={entry.gatherings} />}
         right={
           <>
-            <ProjectLinkSection projectId={project.id} projectName={project.name} noticeId={noticeId} entry={entry} onDone={done} />
+            <ProjectLinkSection projectId={project.id} projectName={project.name} noticeId={noticeId} entry={entry} warnedAbove={above.length > 0} onDone={done} />
             <MemberLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
           </>
         }

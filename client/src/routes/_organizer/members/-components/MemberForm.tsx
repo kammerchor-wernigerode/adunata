@@ -5,10 +5,10 @@ import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hoo
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, getListSectionsQueryOptions, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { FieldFailed } from '@/components/FieldFailed'
 import { Section } from '@/components/Section'
 import { SelectField } from '@/components/SelectField'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -285,7 +285,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                 {translate('member-cancel')}
               </Button>
             </div>
-            <div role="alert">{refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}</div>
+            <div role="alert">{refusal && <FailureAlert failure={refusal} />}</div>
           </FieldGroup>
         </form>
       </Section>

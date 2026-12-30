@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { TriangleAlert } from 'lucide-react'
-import { getOverviewQueryKey, resend, resendCancellation } from '@/api/generated/api'
+import { getGathering, getOverviewQueryKey, resend, resendCancellation } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import type { Outcome } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { messageOfAnswer } from '@/lib/refusal'
+import { messageOfAnswerBelow } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
 import { showQueuedMail } from './queuedMail'
 import { needsNotice, offersMail, type RowMails } from './useRowMails'
@@ -25,16 +25,21 @@ export function MailNotice({ row, gathering, mails }: { row: OverviewRow; gather
   const noticed = needsNotice(row)
   if (!noticed && !sent) return null
 
+  function loadOverviewAgain() {
+    return queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
+  }
+
   async function send(): Promise<Outcome> {
     const result = await (cancelled ? resendCancellation : resend)(row.invitationId)
-    if (result.status !== 204) return messageOfAnswer(result, { gone: 'error-invitation-gone' })
+    if (result.status === 404) void loadOverviewAgain()
+    if (result.status !== 204) return messageOfAnswerBelow({ read: () => getGathering(gathering.id), gone: 'error-gathering-gone' }, result, { gone: 'error-invitation-gone' })
     mails.remember({ invitationId: row.invitationId })
     await showQueuedMail(queryClient, gathering.id, (shown) =>
       shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !cancelled } : shown,
     )
     await resultRendered()
     mails.remember({ invitationId: row.invitationId, notice: cancelled ? 'invitation-cancellation-resent' : 'invitation-resent' })
-    void queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
+    void loadOverviewAgain()
     return true
   }
 

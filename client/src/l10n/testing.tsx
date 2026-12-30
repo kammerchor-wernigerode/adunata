@@ -6,7 +6,7 @@ import { LocalizationContext, type Localization } from './translate'
 
 function localizationIn(locale: Locale): Localization {
   const catalog = createBundle(locale, readFileSync(path.join(import.meta.dirname, `../../../server/locales/${locale}.ftl`), 'utf8'))
-  return { locale, chosenLocale: locale, translate: (id, args) => formatMessage([catalog], id, args), setLocale: () => {} }
+  return { locale, chosenLocale: locale, localeFailed: false, translate: (id, args) => formatMessage([catalog], id, args), setLocale: () => {} }
 }
 
 const localizations = { en: localizationIn('en'), de: localizationIn('de') }

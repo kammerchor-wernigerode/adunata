@@ -1,12 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { useId } from 'react'
 import { useListProjectGatherings } from '@/api/generated/api'
-import { LoadFailed } from '@/components/LoadFailed'
+import { Area } from '@/components/Area'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { isAreaOutOfDate, loadedData } from '@/lib/source'
 import { GatheringList } from '@/participation/GatheringList'
 import { MoreGatherings } from './MoreGatherings'
 
@@ -14,9 +13,8 @@ import { MoreGatherings } from './MoreGatherings'
 const openUpcoming = 4
 
 /** The section "Gatherings" of the page of a project with the way to create one in it. */
-export function ProjectGatherings({ projectId }: { projectId: number }) {
+export function ProjectGatherings({ projectId, warnedAbove }: { projectId: number; warnedAbove: boolean }) {
   const failedToLoad = useFailedToLoad()
-  const headingId = useId()
   const translate = useTranslate()
   const query = useListProjectGatherings(projectId)
   const failed = failedToLoad(query)
@@ -29,7 +27,7 @@ export function ProjectGatherings({ projectId }: { projectId: number }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <h2 id={headingId} tabIndex={-1}>
+        <h2 id="project-gatherings-heading" tabIndex={-1}>
           {translate('project-gatherings')}
         </h2>
         <Button asChild variant={empty ? 'default' : 'outline'} className="h-auto min-h-11 py-2 whitespace-normal">
@@ -38,7 +36,16 @@ export function ProjectGatherings({ projectId }: { projectId: number }) {
           </Link>
         </Button>
       </div>
-      {failed && <LoadFailed retry={query.refetch} focusAfterwards={headingId} />}
+      <Area
+        name={translate('project-gatherings')}
+        source={failed ? 'failed' : 'loaded'}
+        skeleton={null}
+        retry={query.refetch}
+        headingId="project-gatherings-heading"
+        outOfDate={!warnedAbove && isAreaOutOfDate([query])}
+      >
+        {(lastState) => lastState}
+      </Area>
       {empty && <p className="max-w-reading text-muted-foreground">{translate('project-gatherings-none')}</p>}
       {open.length > 0 && (
         <>

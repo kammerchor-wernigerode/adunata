@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
@@ -22,6 +23,7 @@ import type { Gathering, Invitation, Member, Overview, OverviewRow } from '@/api
 import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked } from '@/testing/signs'
 import { stopClock } from '@/testing/stoppedClock'
@@ -682,6 +684,7 @@ describe('focus while the page of a gathering loads', () => {
   })
 
   it('stays where the person put it when an area arrives', async () => {
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)))
     const overview = ofResponses()
     const { clock } = await pressedGathering(overview.handler)
     await clock.pass(2000)

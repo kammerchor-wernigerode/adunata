@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { LineUpEntry } from '@/api/generated/model'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
 import { useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
@@ -39,7 +39,7 @@ export function MemberLineUp({ projectId, entry, onDone }: MemberLineUpProps) {
         <RemoveFromLineUp projectId={projectId} entry={entry} disabled={pending} onQuestionChange={keepViewWhileAsking} />
       )}
       <div role="alert" className="mt-2 max-w-reading empty:hidden">
-        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+        {failure && <FailureAlert failure={failure} />}
       </div>
     </Section>
   )

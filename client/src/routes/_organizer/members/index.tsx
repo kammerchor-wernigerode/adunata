@@ -14,6 +14,7 @@ import {
 } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { ListSection } from '@/components/ListSection'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NoMatch } from '@/components/NoMatch'
 import { PageTitle } from '@/components/PageTitle'
@@ -28,7 +29,7 @@ import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { loadedData } from '@/lib/source'
+import { loadAgain, loadedData } from '@/lib/source'
 import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
 import { noMemberMatches } from '@/roster/noMemberMatches'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
@@ -182,14 +183,6 @@ function MemberListPage() {
     count.current?.focus()
   }
 
-  function retry() {
-    return Promise.all([
-      failedToLoad(members) && members.refetch(),
-      failedToLoad(organizers) && organizers.refetch(),
-      failedToLoad(sections) && sections.refetch(),
-    ])
-  }
-
   function turn(next: number) {
     changeMemberList({ page: next })
     window.scrollTo(0, 0)
@@ -198,6 +191,7 @@ function MemberListPage() {
 
   return (
     <>
+      <LastState queries={failed ? [] : [members, organizers, sections]} />
       <PageTitle
         id={titleId}
         title={translate('members-title')}
@@ -239,7 +233,7 @@ function MemberListPage() {
           </p>
         </div>
       </div>
-      {failed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
+      {failed && <LoadFailed retry={() => loadAgain([members, organizers, sections])} focusAfterwards={titleId} />}
       {list && found.length === 0 && narrowed && <NoMatch message={noMemberMatches(translate, search, filtered)} onReset={() => void reset()} />}
       {list && found.length === 0 && !narrowed && <p className="text-muted-foreground">{translate('members-empty')}</p>}
       {shown.length > 0 && (

@@ -5,6 +5,7 @@ import { useOrganizer } from '@/access/useOrganizer'
 import { AccountMenu } from '@/app/AccountMenu'
 import { focusArrival } from '@/app/focusArrival'
 import { OrganizerNavigation } from '@/app/OrganizerNavigation'
+import { useAccountFailure } from '@/app/useAccountFailure'
 import type { SignOut } from '@/app/useSignOut'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -15,6 +16,7 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
   const translate = useTranslate()
   const router = useRouter()
   const organizer = useOrganizer()
+  const failure = useAccountFailure(signOut)
   const [open, setOpen] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const content = useRef<HTMLDivElement>(null)
@@ -84,9 +86,9 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
           {translate('nav-menu')}
         </Button>
       </SheetTrigger>
-      {signOut.failure && !open && (
+      {failure && !open && (
         <p role="alert" className="order-last basis-full">
-          {translate(signOut.failure.id, signOut.failure.args)}
+          {failure}
         </p>
       )}
       <SheetContent ref={content} leaving={leaving} aria-describedby={undefined} onClick={closeAfterChoice} onCloseAutoFocus={placeFocus}>

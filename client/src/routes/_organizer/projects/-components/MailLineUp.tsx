@@ -2,7 +2,7 @@ import { useId, useRef } from 'react'
 import type { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
-import { Alert } from '@/components/ui/alert'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -99,7 +99,7 @@ export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps)
           <p className="wrap-anywhere">{names}</p>
         )}
         <div role="alert" className="empty:hidden">
-          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+          {failure && <FailureAlert failure={failure} />}
         </div>
         <DialogFooter>
           <DialogClose asChild>

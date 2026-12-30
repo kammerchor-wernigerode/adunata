@@ -11,12 +11,14 @@ import { failure, gone } from '@/testing/answers'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
+import { lastStateWarnings, retryIn, warningAbovePage } from '@/testing/lastState'
 import { isLocked } from '@/testing/signs'
 import { stopClock } from '@/testing/stoppedClock'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
+const missing = 'This page does not exist'
 const notLoading = 'The page is not loading right now'
 const noAnswer = 'Adunata did not answer. Try again in a moment.'
 
@@ -76,14 +78,58 @@ describe('request for data that fails', () => {
     await waitFor(() => expect(screen.queryByText(noAnswer)).toBeNull())
   })
 
-  it('replaces a list that shows by its alert', async () => {
+  it('keeps a list that shows with the warning about the last state until a later load works on its own', async () => {
+    serve()
+    const { queryClient } = renderApp('/members')
+    const link = await screen.findByRole('link', { name: /Ada Lovelace/ })
+    link.focus()
+    server.use(http.get('*/api/members', failure))
+    void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    const warning = await warningAbovePage()
+    expect(retryIn(warning)).toBeTruthy()
+    expect(screen.queryByText(noAnswer)).toBeNull()
+    expect(document.activeElement).toBe(link)
+    server.use(getListMembersMockHandler([ada]))
+    void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    await waitFor(() => expect(lastStateWarnings()).toEqual([]))
+    expect(link.isConnected).toBe(true)
+    expect(document.activeElement).toBe(link)
+  })
+
+  it('shows no sign while data load again on their own', async () => {
+    serve()
+    const { queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: /Ada Lovelace/ })
+    const members = heldRequest('*/api/members')
+    server.use(members.handler)
+    const main = screen.getByRole('main')
+    const before = main.innerHTML
+    const clock = stopClock()
+    void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    await members.asked()
+    await clock.pass(1000)
+    expect(main.innerHTML).toBe(before)
+    members.answer(HttpResponse.json([ada]))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  })
+
+  it('locks "Try again" of the warning during a retry that fails and gives it the focus afterwards', async () => {
     serve()
     const { queryClient } = renderApp('/members')
     await screen.findByRole('link', { name: /Ada Lovelace/ })
     server.use(http.get('*/api/members', failure))
-    await act(() => queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }))
-    expect(await screen.findByText(noAnswer)).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /Ada Lovelace/ })).toBeNull()
+    void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    const warning = await warningAbovePage()
+    const members = heldRequest('*/api/members')
+    server.use(members.handler)
+    await userEvent.click(retryIn(warning))
+    await members.asked()
+    await act(resultRendered)
+    expect(warning.isConnected && isLocked(retryIn(warning))).toBe(true)
+    members.answer(failure())
+    await waitFor(() => expect(isLocked(retryIn(warning))).toBe(false))
+    expect(warning.isConnected).toBe(true)
+    expect(document.activeElement).toBe(retryIn(warning))
   })
 })
 
@@ -311,11 +357,11 @@ describe('another attempt at a page that did not load', () => {
       http.get('*/api/gatherings/6', failure),
     )
     const { router } = renderApp('/gatherings/6')
-    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await screen.findByRole('heading', { level: 1, name: missing })
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     failing = false
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: missing })).toBeTruthy()
   })
 
   it('keeps good data whose last reload failed', async () => {
@@ -330,7 +376,7 @@ describe('another attempt at a page that did not load', () => {
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     failing = false
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: missing })).toBeTruthy()
     expect(sections).toBeDefined()
     expect(queryClient.getQueryData(getListSectionsQueryKey())).toBe(sections)
   })
@@ -349,14 +395,5 @@ describe('session that answers with status 404', () => {
     server.use(getCurrentSessionMockHandler(ada))
     await userEvent.click(retry)
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
-  })
-})
-
-describe('gathering that does not exist', () => {
-  it.each(['', '/edit', '/invite', '/line-up', '/invitations/40'])('leads from /gatherings/5%s to the gathering list', async (page) => {
-    serve(http.get('*/api/gatherings/5', gone), http.get('*/api/gatherings/5/*', gone))
-    const { router } = renderApp(`/gatherings/5${page}`)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 })
