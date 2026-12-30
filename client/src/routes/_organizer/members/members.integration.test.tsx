@@ -622,6 +622,24 @@ describe('member form', () => {
     expect(firstName.value).toBe('Augusta')
   })
 
+  it('names a deleted section with the focus while the sections do not load', async () => {
+    signedIn([{ ...clara, sectionId: 12 }])
+    server.use(
+      http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })),
+      http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })),
+    )
+    const { container } = renderApp('/members/2')
+    await screen.findByRole('group', { name: 'Section' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const refused = (await screen.findByText('This section no longer exists. Choose another one.')).closest('[role="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(refused))
+    expect(await violations(container)).toEqual([])
+    server.use(getListSectionsMockHandler(voices))
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Section')))
+    expect(refused?.isConnected).toBe(true)
+  })
+
   it('returns the focus to "Save" after a failed save of a new member', async () => {
     signedIn()
     server.use(http.post('*/api/members', () => new HttpResponse(null, { status: 500 })))

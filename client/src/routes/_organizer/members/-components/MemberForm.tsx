@@ -86,8 +86,9 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
       void queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
     const first = fields.find((field) => serverErrors.some((error) => error.field === field))
     setAsking(false)
-    focusAfterQuestion.current = first && `${id}-${first}`
-    if (first) focusAfterSave.focus(`${id}-${first}`)
+    const refusedId = first === 'sectionId' && sectionsMissing ? `${id}-sectionId-error` : first && `${id}-${first}`
+    focusAfterQuestion.current = refusedId
+    if (refusedId) focusAfterSave.focus(refusedId)
     else focusAfterSave.focusPressed()
   }
 
@@ -182,7 +183,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
 
   function errorOf(field: FieldPath<MemberValues>) {
     const message = messageOfError(field, errors[field], memberTexts)
-    return <FieldError id={`${id}-${field}-error`} errors={message ? [{ message: translate(message.id, message.args) }] : []} />
+    return <FieldError id={`${id}-${field}-error`} tabIndex={field === 'sectionId' ? -1 : undefined} errors={message ? [{ message: translate(message.id, message.args) }] : []} />
   }
 
   return (
@@ -231,24 +232,28 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                 {errorOf('language')}
               </Field>
               <FieldFailed failed={sectionsMissing} name={translate('member-section')} retry={sectionsQuery.refetch} focusAfterwards={`${id}-sectionId`} />
-              {!sectionsMissing && (sections.length > 0 || errors.sectionId) && (
+              {(errors.sectionId !== undefined || (!sectionsMissing && sections.length > 0)) && (
                 <Field data-invalid={errors.sectionId ? true : undefined}>
-                  <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>
-                  <Controller
-                    control={form.control}
-                    name="sectionId"
-                    render={({ field: { ref, value, onChange } }) => (
-                      <SelectField
-                        ref={ref}
-                        id={`${id}-sectionId`}
-                        label={translate('member-section')}
-                        value={String(value ?? '')}
-                        onChange={(chosen) => onChange(chosen === '' ? null : Number(chosen))}
-                        options={[{ value: '', label: translate('member-section-none') }, ...sections.map((section) => ({ value: String(section.id), label: section.name }))]}
-                        {...described('sectionId')}
+                  {!sectionsMissing && (
+                    <>
+                      <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>
+                      <Controller
+                        control={form.control}
+                        name="sectionId"
+                        render={({ field: { ref, value, onChange } }) => (
+                          <SelectField
+                            ref={ref}
+                            id={`${id}-sectionId`}
+                            label={translate('member-section')}
+                            value={String(value ?? '')}
+                            onChange={(chosen) => onChange(chosen === '' ? null : Number(chosen))}
+                            options={[{ value: '', label: translate('member-section-none') }, ...sections.map((section) => ({ value: String(section.id), label: section.name }))]}
+                            {...described('sectionId')}
+                          />
+                        )}
                       />
-                    )}
-                  />
+                    </>
+                  )}
                   {errorOf('sectionId')}
                 </Field>
               )}
