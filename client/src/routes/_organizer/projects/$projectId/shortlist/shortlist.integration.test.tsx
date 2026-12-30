@@ -197,6 +197,22 @@ describe('page "Shortlist members"', () => {
     expect(box(/Ben/).getAttribute('aria-checked')).toBe('false')
   })
 
+  it('locks "Save" until the members of a preselection are ticked', async () => {
+    const { changes } = shortlistPage()
+    const answers: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/8/line-up', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    await applyPreselection(/Passion/)
+    const save = screen.getByRole('button', { name: 'Save' })
+    expect(save.hasAttribute('disabled')).toBe(true)
+    await userEvent.click(box(/Ada/))
+    expect(box(/Ada/).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]!(HttpResponse.json([inLineUp(pia)]))
+    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false))
+    await userEvent.click(save)
+    await waitFor(() => expect(changes).toEqual([{ memberIds: [pia.id, ada.id], removedMemberIds: [] }]))
+  })
+
   it('does not offer the line-up of the project itself', async () => {
     shortlistPage()
     await userEvent.click(await screen.findByRole('button', { name: /Apply a preselection/ }))

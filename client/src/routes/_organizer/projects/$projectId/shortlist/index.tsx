@@ -261,7 +261,7 @@ function ShortlistPage() {
             </ShownMembers>
           )}
           <ActionBar alert={(preselection.failed && <Alert variant="error">{translate('error-unexpected')}</Alert>) || (failure && <FailureAlert failure={failure} />)}>
-            <ActionButton id={saveId} action={action} runningText="running-save" onClick={() => void save()}>
+            <ActionButton id={saveId} action={action} runningText="running-save" disabled={preselection.action?.running} onClick={() => void save()}>
               {translate('member-save')}
             </ActionButton>
             <Button asChild variant="outline" className={`h-auto min-h-11 py-2 whitespace-normal ${lockedLink}`}>
