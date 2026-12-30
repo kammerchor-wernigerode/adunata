@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Reminder of a project while an earlier mail has not arrived
-When the newest mail of the project to a recipient of the reminder still waits in the outbox or failed, the mail that replaces it SHALL also name each gathering that this mail named, that is neither cancelled nor ended and where the member stands. If the reminder alone would not name one of these gatherings, the member SHALL get the mail "Notify line-up" in place of the reminder, with these gatherings and the open ones by first day. The route and the notice SHALL count it as a reminder.
+When the newest mail of the project to a recipient of the reminder still waits in the outbox or failed, the mail that replaces it SHALL also name each gathering of the project that this mail named, that is neither cancelled nor ended and where the member stands. If the reminder alone would drop one of them, the member SHALL get the mail "Notify line-up" in place of the reminder, with these gatherings and the open ones by first day. The route and the notice SHALL count it as a reminder.
 
 #### Scenario: Waiting notification with a begun gathering
 - **WHEN** the mail "Notify line-up" to Clara names the begun gathering "Probe" and the open gathering "Konzert" and still waits, and an organizer reminds the line-up
@@ -26,7 +26,7 @@ When the newest mail of the project to a recipient of the reminder still waits i
 - **THEN** the new mail to Clara names "Probe" and "Konzert"
 
 ### Requirement: Reminder of a project after an earlier mail that needs no repeat
-When the newest mail of the project to the member was sent, or when the reminder names every gathering that has to be repeated, the member SHALL get the reminder with the open gatherings alone. A gathering that was cancelled or has ended since, or where the member was taken out since, SHALL not be repeated.
+When the newest mail of the project to the member was sent, or when the reminder names every gathering that has to be repeated, the member SHALL get the reminder with the open gatherings alone. A gathering that was cancelled, has ended or has left the project since, or where the member was taken out since, SHALL not be repeated.
 
 #### Scenario: Notification was sent
 - **WHEN** the mail "Notify line-up" to Clara named the begun gathering "Probe" and the open gathering "Konzert" and was sent, and an organizer reminds the line-up
@@ -42,6 +42,10 @@ When the newest mail of the project to the member was sent, or when the reminder
 
 #### Scenario: Gathering cancelled since
 - **WHEN** the waiting mail "Notify line-up" to Clara names "Probe" and "Konzert", "Probe" is then cancelled and an organizer reminds the line-up
+- **THEN** the only waiting mail of the project to Clara is the reminder, which names only "Konzert"
+
+#### Scenario: Gathering left the project since
+- **WHEN** the waiting mail "Notify line-up" to Clara names the begun gathering "Probe" and the open gathering "Konzert", "Probe" then leaves the project and an organizer reminds the line-up
 - **THEN** the only waiting mail of the project to Clara is the reminder, which names only "Konzert"
 
 ### Requirement: Mail "Notify line-up" that names only begun gatherings

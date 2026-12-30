@@ -21,6 +21,7 @@ See proposal.md for the motivation. The facts that shape the approach:
 - Reminders of a single gathering, the dialog of the overview of a gathering and the invitation to a project stay as they are.
 - A sent mail is never repeated.
 - The recipients and the count of the reminder stay as they are.
+- A gathering that left the project is not repeated. "Gatherings a mail of the project names" limits every mail of a project to the gatherings of that project, and the link of the mail opens a page that no longer shows the gathering.
 
 ## Decisions
 
