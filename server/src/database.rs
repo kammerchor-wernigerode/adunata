@@ -2236,6 +2236,11 @@ mod integration {
             for ((_, table), before) in TABLES_OF_PARTICIPATION.iter().zip(before) {
                 assert_eq!(rows_of(&pool, table).await, before, "{table}");
             }
+            assert_eq!(
+                count_of(&pool, "SELECT count(*) FROM participation.project_mail_gatherings WHERE in_newest_mail").await,
+                1,
+                "a mail that failed before the update must keep the gatherings it named"
+            );
             for owner in ["roster.members", "planning.gatherings", "planning.projects"] {
                 let refused = sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {owner}")))
                     .execute(&pool)
