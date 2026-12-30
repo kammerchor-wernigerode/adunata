@@ -17,6 +17,13 @@ The fields "Title", in German "Titel", and "Places (optional)", in German "Orte 
 - **WHEN** an organizer types the title "Summer party" and the place "Harzburg", which no gathering has, and saves
 - **THEN** Adunata stores the gathering with "Summer party" and "Harzburg"
 
+### Requirement: Own values of an edited gathering
+The form of a stored gathering SHALL NOT count the title and the places of that gathering for the suggestions, so it suggests only values that another gathering has.
+
+#### Scenario: Value of the edited gathering only
+- **WHEN** only one gathering has the place "Wernigerodee" and an organizer opens this entry for changes in its form and deletes the last "e"
+- **THEN** no list shows
+
 ### Requirement: Opening the suggestions
 The list SHALL open when an organizer types and at least one suggestion fits the typed text. The focus, text that the form fills in and an entry opened for changes SHALL NOT open it before the organizer types. Without typed text or without a fitting suggestion no list and no message SHALL show.
 
@@ -52,7 +59,7 @@ A suggestion SHALL fit when it holds the typed characters in their order, also w
 - **THEN** the list suggests "Köln"
 
 ### Requirement: Order and number of the suggestions
-The list SHALL show at most 5 suggestions, the closest match first. A value that starts with the typed text SHALL stand before one with a later word that starts with it, that one before a value that holds it only inside a word, and that one before a value with other characters between the typed ones. Equally close values SHALL stand by the number of gatherings that have them, the highest first, and then by alphabet.
+The list SHALL show at most 5 suggestions, the closest match first. A value that starts with the typed text SHALL stand before one with a later word that starts with it, that one before a value that holds it only inside a word, and that one before a value with other characters between the typed ones. Equally close values SHALL stand by the number of gatherings that have them, the highest first, and then by the alphabet of the language that Adunata shows.
 
 #### Scenario: Match before frequency
 - **WHEN** five gatherings are titled "Dress rehearsal", one is titled "Rehearsal weekend" and an organizer types "reh"
@@ -157,6 +164,10 @@ The form SHALL not wait for the list of gatherings, neither when it opens nor wh
 #### Scenario: List fails
 - **WHEN** an organizer opens the form of a new gathering, the server answers the request for the list of gatherings with status 500 and the organizer fills the form and saves
 - **THEN** no list and no failure shows, and Adunata stores the gathering
+
+#### Scenario: Save before the first answer
+- **WHEN** an organizer stores "Winter party" with "Save & add another" before the first request for the list of gatherings has its answer
+- **THEN** Adunata requests the list again after that answer, and typing "win" into the title suggests "Winter party" once the new answer is there
 
 #### Scenario: List without an answer after the save
 - **WHEN** the suggestions have loaded, an organizer stores a gathering with "Save & add another" and the list of gatherings then gets no answer
