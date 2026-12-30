@@ -270,7 +270,18 @@ The release archive and the image also carry an SBOM in CycloneDX, `sbom.cdx.jso
 
 CI decides what may reach `main`. It runs the checks up to `integration` in the job `build` and runs the end-to-end tests, the image and the NixOS VM test once a pull request is ready for review. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. [Continuous integration](docs/maintenance/ci.md) describes the jobs.
 
-Build and test your change before a push, because a failed run of CI costs a round of feedback. You decide how much to run. The commands under [Tests and lints](#tests-and-lints) and the single [targets of the flake](#targets-of-the-flake) answer fast. A run of every check up to `integration` also finds a fault in a place you did not think of. It takes longer, above all when several run at once. One script starts it, in the root of the checkout:
+Build and test your change before a push, because a failed run of CI costs a round of feedback. You decide how much to run. These commands test the part that you changed:
+
+|Directory|Command|Tests|
+|-|-|-|
+|`server/`|`cargo test -p planning-domain -p planning-application -p planning-adapters`|The crates of one context, here Planning. The tests of `planning-adapters` need PostgreSQL. The other adapter crates hold no tests against PostgreSQL. Those tests are modules of the binary|
+|`server/`|`cargo test -p adunata --bins -- gatherings::`|The modules of the binary whose path contains `gatherings::`. It compiles the whole binary and needs PostgreSQL and Mailpit|
+|`client/`|`pnpm exec vitest run src/routes/_organizer/members/`|The unit and integration tests in one folder, here a page. `pnpm run test:integration` runs every integration test, even with a path after it|
+|Root|`nix build .#checks.<system>.planning`|The same tests as the first row. It starts its own PostgreSQL, so no service has to run. A change to the Rust code of a context that Planning does not use keeps the result|
+
+A single check of the [targets of the flake](#targets-of-the-flake) that compiles the server, such as `clippy` or `serverIntegrationTests`, compiles every crate of it after a change in Rust. It takes minutes where `cargo` takes seconds, because `cargo` compiles only what changed.
+
+A run of every check up to `integration` also finds a fault in a place you did not think of. It takes longer, above all when several run at once. One script starts it, in the root of the checkout:
 
 ```sh
 factory/checks.sh
@@ -291,6 +302,8 @@ The flake groups its checks into targets that build on each other like the phase
 |`test`|Unit tests of server and client|`build`|
 |`integration`|Integration tests of server and client, startup tests of the binary, the integration and startup tests of the server again on the oldest supported version of PostgreSQL in the check `oldestPostgresqlTests`, the contract and the integration tests on [the schema of a newer release](#tests-on-the-schema-of-a-newer-release)|`test`|
 |`nixos`|The NixOS VM test, Linux only|`integration`|
+
+The check `planning` belongs to no target, because `integration` already runs its tests. CI evaluates it and does not build it, so build it yourself after a change of its services or of `nix/context.nix`. `server/planning/default.nix` describes it and names the services that its tests need. `nix/context.nix` builds it and reads the crates that Planning uses from the `Cargo.toml` files.
 
 The target `quick` stands beside them. It holds the checks of `lint` that read files without a build, and CI runs it alone when [no build reads the changed files](docs/maintenance/ci.md#quick-checks).
 
