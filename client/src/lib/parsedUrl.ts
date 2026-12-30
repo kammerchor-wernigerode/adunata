@@ -1,6 +1,6 @@
-export function parsedUrl(address: string): URL | undefined {
+export function parsedUrl(address: string, base?: string): URL | undefined {
   try {
-    return new URL(address)
+    return new URL(address, base)
   } catch {
     return undefined
   }

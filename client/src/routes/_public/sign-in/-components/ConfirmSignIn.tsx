@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
+import { forgetPage, rememberedPage } from '@/access/pageAfterSignIn'
 import { getCurrentSessionQueryKey, signIn } from '@/api/generated/api'
 import { ActionButton } from '@/components/ActionButton'
 import { PageTitle } from '@/components/PageTitle'
@@ -15,7 +16,7 @@ import { messageOfAnswer } from '@/lib/refusal'
 /** The confirmation of a sign-in link, which gives way to the expired link. The button has the focus from the start, so Enter signs in, and its description names the heading and the text a screen reader would skip. */
 export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequestNew: () => void }) {
   const translate = useTranslate()
-  const navigate = useNavigate()
+  const router = useRouter()
   const queryClient = useQueryClient()
   const [invalid, setInvalid] = useState(false)
 
@@ -40,7 +41,9 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
       window.history.replaceState(null, '', window.location.pathname)
       queryClient.removeQueries({ type: 'inactive' })
       await queryClient.resetQueries({ queryKey: getCurrentSessionQueryKey() })
-      await navigate({ to: '/gatherings' })
+      const page = rememberedPage(router)
+      forgetPage()
+      await (page ? router.navigate({ href: page }) : router.navigate({ to: '/gatherings' }))
       return true
     }, confirmId)
   }

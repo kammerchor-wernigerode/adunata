@@ -34,9 +34,10 @@ import { noMemberMatches } from '@/roster/noMemberMatches'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
 
-/** The chosen chips of the address as written, also when the address reads like a number. */
 function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: string } {
-  return typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {}
+  if (typeof sections !== 'string' && typeof sections !== 'number') return {}
+  const known = String(sections).split(',').filter((section) => /^(\d+|none)$/.test(section))
+  return known.length > 0 ? { sections: known.join(',') } : {}
 }
 
 /** The chip navigation chosen until its load starts, and the load the page heard start until it resolves, another load supersedes it or the page unmounts. A chip load skips the reload unless it supersedes a load of the member list that reloads. An object, because the router splits the page into a chunk of its own, which cannot assign a binding it imports. */

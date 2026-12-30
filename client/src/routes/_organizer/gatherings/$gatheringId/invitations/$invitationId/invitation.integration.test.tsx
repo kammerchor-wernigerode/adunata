@@ -21,7 +21,7 @@ import { createBundle, formatMessage, type Locale } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { gone, refusal } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressSkipLink, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
@@ -633,8 +633,11 @@ describe('ended session on the page of an invitation', () => {
       http.put('*/api/invitations/40/response', () => new HttpResponse(null, { status: 401 })),
       http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
     )
+    const alerts = recordAlerts()
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+    expect(await screen.findByText('Your last change is not saved.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/sign-in')
+    expect([...alerts]).toEqual([])
   })
 })
 
