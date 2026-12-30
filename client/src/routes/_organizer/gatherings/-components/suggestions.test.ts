@@ -7,11 +7,11 @@ function listed(title: string, places: string[] = []) {
 }
 
 function titlesFor(typed: string, titles: string[]) {
-  return suggestionsFor(typed, usedValues({ upcoming: [], past: titles.map((title) => listed(title)) }).titles, [])
+  return suggestionsFor(typed, usedValues({ upcoming: [], past: titles.map((title) => listed(title)) }, 'en').titles, [])
 }
 
 function placesFor(typed: string, places: string[], chosen: string[] = []) {
-  return suggestionsFor(typed, usedValues({ upcoming: places.map((place) => listed('Probe', [place])), past: [] }).places, chosen)
+  return suggestionsFor(typed, usedValues({ upcoming: places.map((place) => listed('Probe', [place])), past: [] }, 'en').places, chosen)
 }
 
 describe('suggestions for a typed text', () => {
@@ -21,6 +21,14 @@ describe('suggestions for a typed text', () => {
 
   it('puts the more frequent value first between equal matches and the alphabet after it', () => {
     expect(titlesFor('p', ['Probe C', 'Probe B', 'Probe A', 'Probe C'])).toEqual(['Probe C', 'Probe A', 'Probe B'])
+  })
+
+  it.each([
+    ['de', ['Probe Öl', 'Probe Zelt']],
+    ['sv', ['Probe Zelt', 'Probe Öl']],
+  ])('follows the alphabet of the given language %s and not that of the browser', (locale, ordered) => {
+    const { titles } = usedValues({ upcoming: [listed('Probe Zelt'), listed('Probe Öl')], past: [] }, locale)
+    expect(suggestionsFor('probe', titles, [])).toEqual(ordered)
   })
 
   it.each([
@@ -41,7 +49,7 @@ describe('suggestions for a typed text', () => {
   })
 
   it('counts upcoming and past gatherings together', () => {
-    const { titles } = usedValues({ upcoming: [listed('Probe B')], past: [listed('Probe A'), listed('Probe B')] })
+    const { titles } = usedValues({ upcoming: [listed('Probe B')], past: [listed('Probe A'), listed('Probe B')] }, 'en')
     expect(suggestionsFor('probe', titles, [])).toEqual(['Probe B', 'Probe A'])
   })
 

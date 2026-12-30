@@ -6,11 +6,9 @@ const mostSuggestions = 5
 
 const key = (value: string) => value.toLocaleLowerCase()
 
-const byAlphabet = new Intl.Collator(undefined, { caseFirst: 'upper' }).compare
-
-const byCount = (a: UsedValue, b: UsedValue) => b.count - a.count || byAlphabet(a.value, b.value)
-
-function countValues(values: string[]): UsedValue[] {
+function countValues(values: string[], locale: string): UsedValue[] {
+  const byAlphabet = new Intl.Collator(locale, { caseFirst: 'upper' }).compare
+  const byCount = (a: UsedValue, b: UsedValue) => b.count - a.count || byAlphabet(a.value, b.value)
   const spellings = new Map<string, number>()
   for (const value of values) spellings.set(value, (spellings.get(value) ?? 0) + 1)
   const joined = new Map<string, UsedValue>()
@@ -23,11 +21,14 @@ function countValues(values: string[]): UsedValue[] {
   return [...joined.values()].toSorted(byCount)
 }
 
-export function usedValues({ upcoming, past }: Pick<GatheringList, 'upcoming' | 'past'>): { titles: UsedValue[]; places: UsedValue[] } {
+export function usedValues({ upcoming, past }: Pick<GatheringList, 'upcoming' | 'past'>, locale: string): { titles: UsedValue[]; places: UsedValue[] } {
   const gatherings = [...upcoming, ...past].map(({ gathering }) => gathering)
   return {
-    titles: countValues(gatherings.map(({ title }) => title)),
-    places: countValues(gatherings.flatMap(({ places }) => places).filter((place) => !place.includes(','))),
+    titles: countValues(gatherings.map(({ title }) => title), locale),
+    places: countValues(
+      gatherings.flatMap(({ places }) => places).filter((place) => !place.includes(',')),
+      locale,
+    ),
   }
 }
 
