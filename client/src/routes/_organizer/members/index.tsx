@@ -29,7 +29,7 @@ import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { loadAgain, loadedData } from '@/lib/source'
+import { loadAgain, loadedData, outOfDate } from '@/lib/source'
 import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
 import { noMemberMatches } from '@/roster/noMemberMatches'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
@@ -137,7 +137,7 @@ function MemberListPage() {
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
   const loaded = list !== undefined && loadedData(sections) !== undefined
-  const resting = routerIdle && !members.isFetching && !sections.isFetching
+  const resting = routerIdle && !members.isFetching && !sections.isFetching && outOfDate([members, sections]).length === 0
   const sectionsToKeep = loaded ? chosen.join(',') : sectionsInAddress
   const chosenForPage = chosenSections(sectionsOfPage, sectionList, list ?? [])
   const chipsChanged = loaded && chosen.toSorted().join(',') !== chosenForPage.toSorted().join(',')

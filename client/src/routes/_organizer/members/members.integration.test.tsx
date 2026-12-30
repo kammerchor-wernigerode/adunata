@@ -25,7 +25,7 @@ import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answe
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, statusRegions, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
-import { warningAbovePage } from '@/testing/lastState'
+import { retryIn, warningAbovePage } from '@/testing/lastState'
 import { setupApiServer } from '@/testing/server'
 import { instanceIn } from '@/testing/settings'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
@@ -2803,6 +2803,21 @@ describe('address of the member list without the chip "No section" that is gone'
     await settled(app)
     expect(app.router.state.location.search.sections).toBe('none')
     expect(pressed()).toEqual(['No section 1'])
+  })
+
+  it('keeps "none" on Back when the reload fails and turns the chip on that "Try again" brings', async () => {
+    const app = await openWithOneMemberWithoutSection(createMemoryHistory({ initialEntries: ['/members?sections=none', '/members'], initialIndex: 1 }))
+    await app.reloadWithoutLast()
+    await settled(app)
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    act(() => app.router.history.back())
+    const warning = await warningAbovePage()
+    await settled(app)
+    expect(app.router.state.location.search.sections).toBe('none')
+    server.use(getListMembersMockHandler(sectioned))
+    await userEvent.click(retryIn(warning))
+    await waitFor(() => expect(pressed()).toEqual(['No section 1']))
+    expect(app.router.state.location.search.sections).toBe('none')
   })
 
   it('leaves the open dialog "Menu" and its focus alone', async () => {
