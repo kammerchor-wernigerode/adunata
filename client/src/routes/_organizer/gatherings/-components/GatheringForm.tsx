@@ -380,7 +380,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
     if (result.status === 200 || result.status === 201) {
-      await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })

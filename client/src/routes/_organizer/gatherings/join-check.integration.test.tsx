@@ -514,7 +514,7 @@ describe('saving from the step "Check the change"', () => {
     const { queryClient } = renderApp('/gatherings/1/edit')
     await join('Weihnachtsoratorium')
     const save = await screen.findByRole('button', { name: 'Save and add to the project' })
-    vi.spyOn(queryClient, 'invalidateQueries').mockRejectedValueOnce(new Error('invalidation failed'))
+    vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValueOnce().mockRejectedValueOnce(new Error('invalidation failed'))
     await userEvent.click(save)
     expect(await screen.findByText('Your change is saved, but the next page did not open. Reload the page.')).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
