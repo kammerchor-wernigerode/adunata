@@ -109,11 +109,11 @@ After a move the list SHALL show the new order and a status region SHALL say whe
 - **THEN** the list keeps the order of the server and shows an error alert
 
 ### Requirement: List without sections
-Without a section the list SHALL show, below the main heading, a section with the heading "No sections yet", in German "Noch keine Register", the text "Add a section for each voice or instrument, such as soprano or violin.", the sentence "The overview of a gathering then shows how each section is staffed.", and the action "Add section", in German "Register hinzufügen". The page action in the header of the page SHALL be hidden then.
+Without a section the list SHALL show, below the main heading, a section with the heading "No sections yet", in German "Noch keine Register", the sentence "Add entries for voice groups or instruments.", in German "Lege Einträge für Stimmgruppen oder Instrumente an.", and the action "Add section", in German "Register hinzufügen". The page action in the header of the page SHALL be hidden then.
 
 #### Scenario: First visit
 - **WHEN** an organizer opens the list and no section exists
-- **THEN** the page shows "No sections yet", in German "Noch keine Register", with its text "Add a section for each voice or instrument, such as soprano or violin.", in German "Lege für jede Stimme oder jedes Instrument ein Register an, etwa Sopran oder Violine.", the sentence "The overview of a gathering then shows how each section is staffed.", in German "Die Übersicht eines Treffens zeigt dann, wie jedes Register besetzt ist.", and one link "Add section", in German "Register hinzufügen", and no page action
+- **THEN** the page shows "No sections yet", in German "Noch keine Register", with the one sentence "Add entries for voice groups or instruments.", in German "Lege Einträge für Stimmgruppen oder Instrumente an.", and one link "Add section", in German "Register hinzufügen", and no page action
 
 ### Requirement: Form of a section
 The form SHALL stand in the narrow column and have the heading "Add section", in German "Register hinzufügen", for a new section or "Edit Alto" for the section Alto, in German "Alt bearbeiten" for the section Alt, the field "Name", the list "Members", in German "Mitglieder", below it and the buttons "Save", in German "Speichern", and "Cancel", in German "Abbrechen". "Cancel", in German "Abbrechen", SHALL return to the list.
@@ -123,7 +123,7 @@ The form SHALL stand in the narrow column and have the heading "Add section", in
 - **THEN** the list of sections opens and no section was added
 
 ### Requirement: Bar of the form of a section
-"Save" and "Cancel" SHALL stand in a bar at the lower edge of the form, set apart by an edge, which sticks to the bottom of the window while the list scrolls, as "Bar of the page "Edit line-up"" of the projects describes. The bar SHALL hold the region with `role="alert"` of the form above the buttons.
+"Save" and "Cancel" SHALL stand in a bar at the lower edge of the form, set apart by an edge, which sticks to the bottom of the window while the list scrolls, as "Bar of the page "Set line-up"" of the projects describes. The bar SHALL hold the region with `role="alert"` of the form above the buttons.
 
 #### Scenario: Bar sticks while the list scrolls
 - **WHEN** an organizer opens the form of a section at 1280 by 720 px while 100 members exist and scrolls to the middle of the list
@@ -332,23 +332,26 @@ The list SHALL be a `fieldset` with the legend "Members", in German "Mitglieder"
 - **THEN** the form shows no fieldset "Members"
 
 ### Requirement: Rows of the list "Members"
-Each row SHALL be a checkbox whose `label` holds the name and fills the height of the row, at least 2.75rem. An inactive member SHALL carry "Inactive", in German "Inaktiv". The end of a row SHALL say, muted, "in {section}", in German "in {section}", for an unticked member of another section, "moves from {section}", in German "wechselt von {section}", for a ticked member of another section and "loses the section", in German "verliert das Register", for a member of this section without a tick.
+Each row SHALL be a checkbox whose `label` holds the name and fills the height of the row, at least 2.75rem. The end of a row SHALL say, muted, "in {section}", in German "im Register {section}", for an unticked member of another section, "moves from {section}", in German "wechselt aus dem Register {section}", for a ticked member of another section and "loses the section", in German "verliert das Register", for a member of this section without a tick.
 
 #### Scenario: Member of another section
 - **WHEN** Ben is in Tenor and the form of Alto opens
-- **THEN** the row of Ben ends with "in Tenor", and once ticked with "moves from Tenor", in German "wechselt von Tenor"
+- **THEN** the row of Ben ends with "in Tenor", in German "im Register Tenor", and once ticked with "moves from Tenor", in German "wechselt aus dem Register Tenor"
 
 #### Scenario: Member who loses the section
 - **WHEN** an organizer clears the tick of Anna on the form of Alto while Anna is in Alto
 - **THEN** the row of Anna ends with "loses the section", in German "verliert das Register"
 
-#### Scenario: Inactive member
-- **WHEN** the inactive member Dora has no section and the form of Alto opens
-- **THEN** her row carries "Inactive", in German "Inaktiv", and nothing at its end
-
 #### Scenario: Click on the name
 - **WHEN** an organizer clicks the name of Ben
 - **THEN** the checkbox of Ben is ticked
+
+### Requirement: Inactive member in the list "Members"
+The row of an inactive member in the list "Members" SHALL carry "Inactive", in German "Inaktiv".
+
+#### Scenario: Inactive member
+- **WHEN** the inactive member Dora has no section and the form of Alto opens
+- **THEN** her row carries "Inactive", in German "Inaktiv", and nothing at its end
 
 ### Requirement: Search and "Show" in the list "Members"
 Above the list SHALL stand the shared search field and the choice "Show", in German "Anzeigen", with "All", "No section" and "Selected", in German "Alle", "Ohne Register" and "Ausgewählte", with "All" chosen when the form opens. The search SHALL filter the rows by name. "No section" SHALL show the members without a stored section. "Selected" SHALL show the members ticked when the search or "Show" changed last. The Enter key in the search field SHALL never save the form.
@@ -400,11 +403,11 @@ A status line above the list SHALL say how many members are ticked of all listed
 - **THEN** the region with `role="status"` speaks only the line with three ticks, 500 ms after the last tick
 
 ### Requirement: Empty list "Members" after search and "Show"
-When search and "Show" leave no row, the list SHALL name the search term and whether "Show" filters, as "Empty list after filter or search" of the user interface asks. It SHALL offer the button "Reset search and filter", in German "Suche und Filter zurücksetzen". The button SHALL empty the search, choose "All" and move the focus to the search field.
+When search and "Show" leave no row, the list SHALL name the search term and whether "Show" filters, as "Empty list after filter or search" of the user interface asks. It SHALL offer the button "Reset search and filters", in German "Suche und Filter zurücksetzen". The button SHALL empty the search, choose "All" and move the focus to the search field.
 
 #### Scenario: Nothing matches
 - **WHEN** an organizer chooses "No section" and searches for "Anna", whom no member without a section matches
-- **THEN** the list says "No member matches the search “Anna” and the filter.", in German "Kein Mitglied passt auf die Suche „Anna“ und den Filter.", and offers "Reset search and filter"
+- **THEN** the list says "No member matches the search “Anna” and the filter.", in German "Kein Mitglied passt auf die Suche „Anna“ und den Filter.", and offers "Reset search and filters"
 
 #### Scenario: Search alone matches nobody
 - **WHEN** an organizer searches for "xyz" while "All" is chosen
@@ -415,7 +418,7 @@ When search and "Show" leave no row, the list SHALL name the search term and whe
 - **THEN** the list says "No member matches the filter.", in German "Kein Mitglied passt auf den Filter."
 
 #### Scenario: Reset
-- **WHEN** the organizer chooses "Reset search and filter"
+- **WHEN** the organizer chooses "Reset search and filters"
 - **THEN** the search is empty, "All" is chosen, every member has a row and the focus is on the search field
 
 ### Requirement: Saving the members of a section
@@ -449,7 +452,7 @@ A name of 100 characters in the list "Members" SHALL wrap and never be cut. The 
 
 #### Scenario: Long names at 320 px and at 200 %
 - **WHEN** the form of a section lists a member with a last name of 100 characters without spaces who is in another section, shown at 320 px with text at 100 % and at 390 px with text at 200 %
-- **THEN** `document.documentElement.scrollWidth` is not larger than its `clientWidth` and the whole name and "in {section}" stand inside the row
+- **THEN** `document.documentElement.scrollWidth` is not larger than its `clientWidth` and the whole name and "in {section}", in German "im Register {section}", stand inside the row
 
 ### Requirement: Back after deleting a section
 After the deletion of a section the list of sections SHALL take the place of the form of the section in the history of the browser, so "Back" never opens the form of the deleted section. A save of the form SHALL keep adding the list to the history as before.
