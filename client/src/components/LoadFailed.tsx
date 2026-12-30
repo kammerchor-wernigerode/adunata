@@ -6,6 +6,8 @@ import { useTranslate } from '@/l10n/translate'
 import { failedToLoad, isGone } from '@/lib/source'
 import { resultRendered } from '@/lib/resultRendered'
 
+export const lastStateId = 'last-state'
+
 type Reloaded = Parameters<typeof failedToLoad>[0] | false
 
 type LoadFailedProps = { kind?: 'error' | 'warning'; retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[]; announcedElsewhere?: boolean }
@@ -13,7 +15,7 @@ type LoadFailedProps = { kind?: 'error' | 'warning'; retry: () => Promise<Reload
 export function LoadFailed({ kind = 'error', retry, focusAfterwards, alsoReloads, announcedElsewhere }: LoadFailedProps) {
   const translate = useTranslate()
   const id = buttonIdOf(focusAfterwards)
-  const { action, retry: run } = useRetry(id, alsoReloads?.map(buttonIdOf) ?? [])
+  const { action, retry: run } = useRetry(id, (alsoReloads ?? []).map(buttonIdOf), buttonIdOf(lastStateId))
 
   async function reload(mayMoveFocus: () => boolean) {
     const loaded = loadedAgain(await retry())

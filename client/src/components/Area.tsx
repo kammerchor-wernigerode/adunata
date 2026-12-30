@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { AlertRegion } from '@/components/AlertRegion'
-import { lastStateId } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { SkeletonFrame } from '@/components/SkeletonFrame'
@@ -29,7 +28,7 @@ export function Area({ name, source, skeleton, retry, headingId, alsoReloads, ou
 
   const old = state === 'loaded' && outOfDate
   const failure = <LoadFailed retry={retry} focusAfterwards={headingId} alsoReloads={alsoReloads} announcedElsewhere />
-  const lastState = old && <LoadFailed kind="warning" retry={retry} focusAfterwards={headingId} alsoReloads={[...(alsoReloads ?? []), lastStateId]} announcedElsewhere />
+  const lastState = old && <LoadFailed kind="warning" retry={retry} focusAfterwards={headingId} alsoReloads={alsoReloads} announcedElsewhere />
   return (
     <>
       <AlertRegion className="sr-only">

@@ -1,9 +1,7 @@
 import { AlertRegion } from '@/components/AlertRegion'
-import { LoadFailed } from '@/components/LoadFailed'
+import { lastStateId, LoadFailed } from '@/components/LoadFailed'
 import { useTranslate } from '@/l10n/translate'
 import { type AreaQuery, loadAgain, outOfDate } from '@/lib/source'
-
-export const lastStateId = 'last-state'
 
 export function LastState({ queries, areas }: { queries: AreaQuery[]; areas?: string[] }) {
   const translate = useTranslate()

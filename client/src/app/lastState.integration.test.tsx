@@ -133,6 +133,24 @@ describe('retry from the warning about the last state', () => {
     await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
     await waitFor(() => expect(document.activeElement?.id).toBe('overview-answered'))
   })
+
+  it.each(['/members', '/settings/sections', '/settings/sections/3'])(
+    'takes the focus from "Try again" in place of the list on %s when only the last state fails again',
+    async (path) => {
+      serveRecords(server)
+      const members = [{ id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }]
+      failing('*/api/members')
+      const { queryClient } = renderApp(path)
+      const [retry] = await screen.findAllByRole('button', { name: 'Try again' })
+      failing('*/api/sections')
+      await act(() => queryClient.invalidateQueries())
+      server.use(http.get('*/api/members', () => HttpResponse.json(members)))
+      await userEvent.click(retry!)
+      await waitFor(() => expect(document.contains(retry!)).toBe(false))
+      const warning = await warningAbovePage()
+      await waitFor(() => expect(document.activeElement).toBe(retryIn(warning)))
+    },
+  )
 })
 
 describe('page with input that fails to load again', () => {
