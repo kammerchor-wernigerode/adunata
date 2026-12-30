@@ -32,12 +32,19 @@ No decision record is needed. The rule belongs to one page, and the concept of c
 
 ### The cleaning waits until the router and the queries rest
 
-The effect acts only while the router is idle and neither the members nor the sections are being fetched.
+The effect acts only while the router is idle, neither the members nor the sections are being fetched and the last reload of both succeeded.
 
 - While another page loads, the member list is still mounted. A navigation to `/members` at that moment would cancel the one the organizer chose.
 - Back or Forward to an entry with `none` shows the members of the cache first and reloads them in the background. Cleaning on the old data would drop a chip that the answer is about to bring.
+- A reload that fails leaves the old data on the page under the warning about the last state. Those data say as little about the chip as during the reload, so the address keeps `none` until a reload succeeds. `outOfDate` in `client/src/lib/source.ts` already tells this state.
 
-The alternative of cleaning at once needs less code, but breaks both cases.
+The alternative of cleaning at once needs less code, but breaks all three cases.
+
+### The dialog "Menu" ignores a change of the address in place
+
+`OrganizerMenu` closes on every navigation that changes the address, and closing moves the focus. The cleaning can happen behind the open dialog, for example after a reload when the window gets the focus. The dialog therefore ignores a navigation that keeps both the path and the entry of the history. It compares the index of the entry, as `client/src/router.ts` does. Nobody can start such a navigation from the dialog without the choice of a link, and `closeAfterChoice` closes the dialog for that.
+
+Alternatives: Ignoring every navigation that keeps the path breaks the scenario "Same page without its filter" of `user-interface`, where the dialog closes once the page without the filter has loaded. Holding the cleaning back while the dialog is open makes the list depend on the frame, and the chip could turn itself on in the meantime.
 
 ### Architecture documentation
 
@@ -46,5 +53,5 @@ No section of `docs/arc42/` changes. The address stays the place of the chips, a
 ## Risks / Trade-offs
 
 - [An organizer leaves the list in the moment between the disappearance and the cleaning, and the entry in the history keeps `none`] → The list cleans the address when the organizer comes back, unless a member without a section exists again by then. The chip is on in that case. This is accepted.
-- [The cleaning sends the loader into another load] → It uses `chipNavigation` as a chip does, and the first scenario checks that no request follows. The effect that subscribes `startLoad` has to run before the cleaning on the first mount, so it stays above it.
+- [The cleaning sends the loader into another load] → It uses `chipNavigation` as a chip does, and the first scenario checks that no request for the members follows. The guard of the organizer area may still check the session when its last answer is older than a minute, as on every navigation. The effect that subscribes `startLoad` has to run before the cleaning on the first mount, so it stays above it.
 - [The cleaning loops] → After the navigation the address holds no `none`, so the condition is false.

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Address without the chip that is gone
-Once the member list has loaded and shows no chip "No section", in German "Ohne Register", its address SHALL lose the value `none` of the search parameter `sections` and keep every other value. This SHALL replace the entry of the history, send no request, keep the page of the list and leave the focus where it is. When the chip appears again, it SHALL be off until the organizer or an address chooses it.
+Once the member list has loaded and shows no chip "No section", in German "Ohne Register", its address SHALL lose the value `none` of the search parameter `sections` and keep every other value. This SHALL replace the entry of the history, send no request for members, organizers or sections, keep the page of the list and leave the focus where it is. When the chip appears again, it SHALL be off until the organizer or an address chooses it.
 
 #### Scenario: Chip disappears on the open list
 - **WHEN** an organizer has page 2 of `/members?sections=3,none` open, another organizer deletes the only member without a section, the list reloads and page 2 still exists
@@ -36,3 +36,10 @@ Once the member list has loaded and shows no chip "No section", in German "Ohne 
 #### Scenario: Other page loads meanwhile
 - **WHEN** an organizer on `/members?sections=none` chooses "Gatherings", in German "Treffen", in the header, and the chip "No section", in German "Ohne Register", disappears by a reload before the gathering list shows
 - **THEN** the gathering list opens
+
+### Requirement: Address while the member list may be out of date
+While the last reload of the members or sections has failed, the address of the member list SHALL keep the value `none` of the search parameter `sections`, because the members shown may be out of date.
+
+#### Scenario: Reload fails on the way back
+- **WHEN** an organizer steps back to `/members?sections=none` in the browser, the list still shows members who all have a section, the reload fails and a later "Try again", in German "Erneut versuchen", brings a member without a section
+- **THEN** the search parameter `sections` of the address still reads `none`, and the chip "No section 1", in German "Ohne Register 1", is on
