@@ -98,7 +98,7 @@ The client SHALL request the data of the page behind a link of the client when t
 - **THEN** the page appears in one step with its responses, and no request went out twice
 
 ### Requirement: Open page before the press
-A request that went out for a link before its press SHALL leave the open page as it is. Its failure SHALL show nothing, and the open page SHALL keep its content, its input and its alerts. An answer with status 401 before the press SHALL not lead to the sign-in page. A press SHALL count only for the requests that the pressed page uses. A value that was saved while such a request ran SHALL stay, also when the request answers after the save.
+A request that went out for a link before its press SHALL leave the open page as it is until the next press on any link or on "Try again". Until then its failure SHALL show nothing, an answer with status 401 SHALL not lead to the sign-in page, and the open page SHALL keep its content, its input and its alerts. A value that was saved while such a request ran SHALL stay, also when the request answers after the save.
 
 #### Scenario: Request before the press failed
 - **WHEN** the request that went out before the press failed and the organizer then presses the link
@@ -113,6 +113,17 @@ A request that went out for a link before its press SHALL leave the open page as
 - **THEN** the form stays with the changed field
 - **AND** a press on "Cancel" leads to the sign-in page
 
+#### Scenario: Save while the request runs
+- **WHEN** the organizer rests the pointer on "Cancel", saves the form and the request for the settings answers after that with the old value
+- **THEN** the client keeps the saved value
+
+#### Scenario: Request before the press for data that failed
+- **WHEN** a list of the open page shows its alert and the organizer rests the pointer on a link whose page needs the same data
+- **THEN** the alert with "Try again" stays while the request runs
+
+### Requirement: Request of a link after a press
+After a press on any link or on "Try again", a request that went out for a link before SHALL count as any other request, also when nobody pressed its link. An answer with status 401 SHALL lead to the sign-in page, and a failure can show on the open page. That an input in an open form is lost in rare cases is a known limit.
+
 #### Scenario: Press on the same page with another search
 - **WHEN** a link to the page that shows has another search, its request for the session still runs, the organizer presses the link and the request answers with status 401
 - **THEN** the sign-in page shows
@@ -121,21 +132,13 @@ A request that went out for a link before its press SHALL leave the open page as
 - **WHEN** an organizer has pressed a link to the member list, which still loads, then presses a link to it with another search whose request for the session already runs, and the request answers with status 401
 - **THEN** the sign-in page shows
 
-#### Scenario: Request of another link while a pressed page loads
+#### Scenario: Request of another link after a press
 - **WHEN** the request for the gathering list went out for a link on the member list, the organizer then presses "Settings", whose page still loads, and the request for the gathering list answers with status 401
-- **THEN** the member list stays until the page of the settings appears
+- **THEN** the sign-in page shows
 
-#### Scenario: Request of another link during a press on the same page
-- **WHEN** the request for the gathering list went out for a link on the member list, the organizer then presses a link to the member list with another search and the request for the gathering list answers with status 401
-- **THEN** the member list stays
-
-#### Scenario: Save while the request runs
-- **WHEN** the organizer rests the pointer on "Cancel", saves the form and the request for the settings answers after that with the old value
-- **THEN** the client keeps the saved value
-
-#### Scenario: Request before the press for data that failed
-- **WHEN** a list of the open page shows its alert and the organizer rests the pointer on a link whose page needs the same data
-- **THEN** the alert with "Try again" stays while the request runs
+#### Scenario: Request of a link after "Try again"
+- **WHEN** the request for the gathering list went out for a link on a page with a failed section, the organizer then presses "Try again" and the request for the gathering list answers with status 401
+- **THEN** the sign-in page shows
 
 ### Requirement: No silent retry
 A request that loads data SHALL fail at its first failure and SHALL not repeat on its own before the failure shows. While the browser reports that the device is offline, such a request SHALL still go out and fail at once. Two requests are exceptions and SHALL repeat up to three times when they fail. The one for the interface texts SHALL also wait for the connection, because the client can show no page without them. The one for the legal links repeats, because no page shows that it failed.

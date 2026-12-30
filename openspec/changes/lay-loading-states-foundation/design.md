@@ -76,21 +76,13 @@ The router runs the loader again when the address that shows is opened once more
 
 ### Failure of a preload
 
-A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that a press uses. A value that was saved while the request ran stays too, so the client puts back the newest data and not those from before the request. A save that outdates the data while the request runs keeps them out of date, because the answer may come from before the save. Before a press the client cancels such a request. A save that writes its answer into the cache cancels the running requests for the same data first.
+A preload can load data again that the open page shows, such as the settings behind the link "Cancel" of a settings form. Its failure would turn a list into its alert and drop the input of a form. `_organizer/route.tsx` therefore hands the loaders of a preload a query client that shares the cache and puts the shown data back when such a request fails. The data then count as stale, so the press loads them again. A request that the open page started itself keeps its failure, and so does one that still runs at the next press. A value that was saved while the request ran stays too, so the client puts back the newest data and not those from before the request. A save that outdates the data while the request runs keeps them out of date, because the answer may come from before the save. Before a press the client cancels such a request. A save that writes its answer into the cache cancels the running requests for the same data first.
 
 An answer with status 401 to such a request changes nothing before the press either. The sign-in page would otherwise take the input of an open form from a person who only moved the pointer. The press asks again and leads to the sign-in page. Turning the preload off for such links was rejected, because each new link would need that decision.
 
-One rule decides whether a press uses a request that went out for a link. It does when the pressed page has the path of that link, when its loaders ask for the same data or when a component that appears shows them. The path counts, because the router then hands the running loader of the link to the press, and the search is no part of that decision. The rule does not ask which page shows or whether one still loads, so it gives these answers.
+One rule ends this protection. It holds until the next press on any link or on "Try again", also when the press changes only the search or comes while a page still loads. After that press no request that already runs is protected. Its failure shows as the failure of any other request, and an answer with status 401 leads to the sign-in page. The client counts presses in one number, and a preload compares the number of its start with the current one. The router counts every navigation, also one that the client starts on its own, and `useRetry` counts every "Try again".
 
-|Press while the request of a link runs|Request|
-|-|-|
-|On that link, or on its path with another search|Used|
-|A second time, while the page still loads|Used|
-|On the address that shows, when the link leads there|Used|
-|On another path whose page needs the same data|Used|
-|On another path whose page needs other data|Not used, so the open page stays as it is until the pressed one appears|
-
-A count of all presses was rejected. It also counted for the requests of links that nobody pressed, and each exception from it left another case open. "Try again" on the error page uses the requests that it asks for in the same way.
+The rule has a known limit. After a press, a request for a link that nobody pressed can also show its failure or lead to the sign-in page. In rare cases an input in an open form is lost. This is accepted. A rule that finds out which requests the pressed page uses was rejected, because the router hands over running loaders and pages share requests, so each version of it left another case open.
 
 ### Session and interface texts
 
