@@ -613,7 +613,7 @@ mod tests {
         let line_up = line_up(7, &[4]);
         let gatherings = [
             gathering(1, &[7]),
-            gathering(2, &[7]),
+            gathering(2, &[7, 8]),
             Gathering {
                 phase: Phase::Ended,
                 ..gathering(3, &[7])
