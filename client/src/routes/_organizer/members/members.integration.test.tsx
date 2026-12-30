@@ -2835,6 +2835,24 @@ describe('address of the member list without the chip "No section" that is gone'
     expect(screen.queryByRole('dialog', { name: 'Menu' })).toBe(dialog)
     expect(document.activeElement).toBe(focused)
   })
+
+  it('closes the dialog "Menu" that opened while the list with the chosen chip was still loading', async () => {
+    signedIn(sectioned, sectionList)
+    const app = renderApp('/members')
+    await screen.findByRole('link', { name: 'Nora Ohne' })
+    await openMoreFilters()
+    const session = heldRequest('*/api/session')
+    server.use(session.handler)
+    await app.queryClient.invalidateQueries({ queryKey: ['/api/session'], refetchType: 'none' })
+    await userEvent.click(chip('No section 1'))
+    await session.asked()
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(await screen.findByRole('dialog', { name: 'Menu' })).toBeTruthy()
+    await act(async () => session.answer(HttpResponse.json(ada)))
+    await settled(app)
+    expect(app.router.state.location.search.sections).toBe('none')
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull()
+  })
 })
 
 function answeringSaves() {

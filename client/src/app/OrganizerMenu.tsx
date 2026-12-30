@@ -33,13 +33,17 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
 
   useEffect(() => {
     if (!open) return undefined
+    let pageArriving = router.state.status === 'pending'
     function leaveFor({ pathChanged }: { pathChanged: boolean }) {
       if (pathChanged) changesPage.current = true
       setLeaving(true)
     }
     const unsubscribes = [
       router.subscribe('onBeforeNavigate', (change) => leavesEntry(change) && leaveFor(change)),
-      router.subscribe('onResolved', (change) => leavesEntry(change) && leaveFor(change)),
+      router.subscribe('onResolved', (change) => {
+        if (leavesEntry(change) || (pageArriving && change.hrefChanged)) leaveFor(change)
+        pageArriving = false
+      }),
       router.history.subscribe(({ action }) => ['BACK', 'FORWARD', 'GO'].includes(action.type) && setLeaving(true)),
     ]
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
