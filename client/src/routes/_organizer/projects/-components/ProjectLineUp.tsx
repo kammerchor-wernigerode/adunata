@@ -31,7 +31,7 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
   ].filter((group) => group.members.length > 0)
 }
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to notify the members of the line-up whom no mail reached yet, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to notify the members of the line-up who are not notified at any gathering of the project, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
 export function ProjectLineUp({ project, onSent }: { project: Project; onSent: (notice: Message) => Promise<void> }) {
   const projectId = project.id
   const failedToLoad = useFailedToLoad()
