@@ -189,6 +189,18 @@ describe('question before a destructive action', () => {
   })
 })
 
+describe('question without a period to withdraw', () => {
+  it('offers only the way back and the confirmation, without a running time', async () => {
+    renderQuestion()
+    await open()
+    expect(within(question()).getAllByRole('button')).toEqual([back(), confirming()])
+    expect(screen.getAllByRole('button', { hidden: true })).toHaveLength(3)
+    expect(screen.queryByRole('progressbar', { hidden: true })).toBeNull()
+    expect(screen.queryByRole('timer', { hidden: true })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/second/i)
+  })
+})
+
 describe('question with a late description', () => {
   type Late = Awaited<ReturnType<NonNullable<LoadDescription>>>
 
