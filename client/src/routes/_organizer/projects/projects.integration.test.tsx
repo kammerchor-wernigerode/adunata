@@ -2003,6 +2003,22 @@ describe('action "Notify line-up" of a project', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('keeps the names and the count of the last read that found somebody', async () => {
+    signedIn([spanned(1)])
+    let members = notifiableMembers(3)
+    server.use(http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)))
+    const { queryClient } = renderApp('/projects/7')
+    const dialog = await openNotification(3)
+    members = notifiableMembers(2)
+    await act(() => queryClient.invalidateQueries())
+    expect(await within(dialog).findByText('First0 Last00 and First1 Last01')).toBeTruthy()
+    const question = dialog.textContent
+    members = recipients(2)
+    await act(() => queryClient.invalidateQueries())
+    await screen.findByRole('button', { name: 'Remind line-up (2)', hidden: true })
+    expect(dialog.textContent).toBe(question)
+  })
+
   it('puts the focus on the notice and offers the reminder in its place', async () => {
     signedIn([spanned(1)])
     const calls = notificationCalls(notifiableMembers(11), accepted(11))

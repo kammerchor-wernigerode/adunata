@@ -44,9 +44,9 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
   const nobodyLeft = recipients.length === 0
   const nobodyLeftAfterFailure = nobodyLeft && failure !== undefined
   const [asked, setAsked] = useState({ recipients, texts })
-  const shown = nobodyLeft ? asked : { recipients, texts }
+  if (!nobodyLeft && (asked.recipients !== recipients || asked.texts !== texts)) setAsked({ recipients, texts })
   const names = joinPlaces(
-    shown.recipients.map((member) => `${member.firstName} ${member.lastName}`),
+    asked.recipients.map((member) => `${member.firstName} ${member.lastName}`),
     locale,
   )
 
@@ -56,12 +56,7 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
 
   if (nobodyLeft && !open) return null
 
-  function keepQuestion() {
-    if (!nobodyLeft) setAsked({ recipients, texts })
-  }
-
   function confirm() {
-    keepQuestion()
     return submit(async () => {
       const result = await orFallback(send, undefined)
       if (result?.status !== 201) {
@@ -80,10 +75,7 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) {
-          sent.current = false
-          keepQuestion()
-        }
+        if (next) sent.current = false
         onOpenChange(next)
       }}
     >
@@ -109,9 +101,9 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
       >
         <DialogHeader>
           <DialogTitle>{translate(texts.title.id, texts.title.args)}</DialogTitle>
-          {!nobodyLeftAfterFailure && <DialogDescription className="wrap-anywhere">{[shown.texts.question, shown.texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>}
+          {!nobodyLeftAfterFailure && <DialogDescription className="wrap-anywhere">{[asked.texts.question, asked.texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>}
         </DialogHeader>
-        {nobodyLeftAfterFailure ? null : shown.recipients.length > shownNames ? (
+        {nobodyLeftAfterFailure ? null : asked.recipients.length > shownNames ? (
           <Collapsible>
             <CollapsibleTrigger asChild>
               <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal aria-expanded:bg-card">
