@@ -1164,6 +1164,7 @@ notify-text = { $count ->
 notify-show-names = Namen zeigen
 notify-send = Benachrichtigen
 notify-sent = { $count ->
+        [0] Niemand mehr zu benachrichtigen.
         [one] Ein Mitwirkender benachrichtigt.
        *[other] { $count } Mitwirkende benachrichtigt.
     }

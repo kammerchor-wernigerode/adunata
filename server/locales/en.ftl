@@ -1091,6 +1091,7 @@ notify-text = { $count ->
 notify-show-names = Show names
 notify-send = Notify
 notify-sent = { $count ->
+        [0] Nobody left to notify.
         [one] One member of the line-up notified.
        *[other] { $count } members of the line-up notified.
     }

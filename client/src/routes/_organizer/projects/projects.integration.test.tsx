@@ -1923,6 +1923,16 @@ describe('action "Notify line-up" of a project', () => {
     expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
   })
 
+  it('says that nobody was left when another organizer notified the line-up first', async () => {
+    signedIn([spanned(1)])
+    notificationCalls(notifiableMembers(2), accepted(0))
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    expect(await screen.findByText('Nobody left to notify.')).toBeTruthy()
+    expect(deutsch('notify-sent', { count: 0 })).toBe('Niemand mehr zu benachrichtigen.')
+  })
+
   it('shows the notice once the button is gone while the gatherings of the project still load', async () => {
     signedIn([spanned(1)])
     const calls = notificationCalls(notifiableMembers(2), accepted(2))
