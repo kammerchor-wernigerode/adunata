@@ -54,7 +54,7 @@ The reads carry `notifiable` next to `remindable`. The client cannot derive it, 
 
 ### New link after a change of the mail address
 
-`send_new_links` sends one mail per project. Without a change here a member of the line-up who holds a mailed link and is notified nowhere would lose the link and get nothing, because the reminder now leaves this member out. It sends the notification or the reminder, whichever has the member as a recipient. The choice falls before the send, because the notification makes its member a recipient of the reminder, and two calls in a row could queue two mails.
+`send_new_links` sends one mail per project. Without a change here a member of the line-up who holds a mailed link and is notified nowhere would lose the link and get nothing, because the reminder now leaves this member out. It sends the notification or the reminder, whichever has the member as a recipient. The choice falls before the send, because the notification makes its member a recipient of the reminder, and two calls in a row could queue two mails. It falls for all projects before the first mail goes out, because the mail of one project also notifies the member at a gathering that another project shares.
 
 ### Mail from existing texts
 

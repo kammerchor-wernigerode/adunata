@@ -349,7 +349,7 @@ Each member of `GET /api/projects/{id}/line-up` and the member of `GET /api/proj
 - **THEN** Ben and Clara carry `"remindable": true` and Anna, Dora, Emil and Finn carry `"remindable": false`
 
 ### Requirement: New link to a project after a change of the mail address
-When the organizer chose to send new links, Adunata SHALL send for each project with a link that stopped the mail with a new link that it can send today. An active asked member SHALL get the mail of "Invite again" and a member of the line-up who is a recipient of the reminder of the project SHALL get that reminder. A member of the line-up who is a recipient of the notification SHALL get the mail "Notify line-up" in its place. The new mail SHALL replace a waiting mail of the project and its link. Where neither can go out, no mail SHALL go out and the link SHALL stop all the same.
+When the organizer chose to send new links, Adunata SHALL send for each project with a link that stopped the mail with a new link that it can send today. An active asked member SHALL get the mail of "Invite again" and a member of the line-up who is a recipient of the reminder of the project SHALL get that reminder. A member of the line-up who is a recipient of the notification SHALL get the mail "Notify line-up" in its place. What the member is before the first of these mails SHALL decide for every project. The new mail SHALL replace a waiting mail of the project and its link. Where neither can go out, no mail SHALL go out and the link SHALL stop all the same.
 
 #### Scenario: Asked member
 - **WHEN** Mia is asked for a project with a gathering that takes responses and an organizer changes her address and chooses "Save and send new links"
@@ -370,3 +370,7 @@ When the organizer chose to send new links, Adunata SHALL send for each project 
 #### Scenario: Member of the line-up who is not notified
 - **WHEN** a mail of the project named only "Probe" to Clara, "Probe" was cancelled, Clara was then added to the line-up by hand and stands only at "Konzert", not notified yet, and an organizer changes her address and chooses "Save and send new links"
 - **THEN** the outbox holds exactly one mail of the project to the new address, the mail "Notify line-up" naming "Konzert", and its link opens the project
+
+#### Scenario: Two projects that share a gathering
+- **WHEN** Clara is in the line-ups of two projects, holds a mailed link to each, is notified in neither, both hold the gathering "Konzert" where she stands and whose last day to answer has passed, and an organizer changes her address and chooses "Save and send new links"
+- **THEN** the outbox holds one mail "Notify line-up" for each of the two projects to the new address, and both links open their project
