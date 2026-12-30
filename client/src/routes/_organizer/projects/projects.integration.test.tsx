@@ -28,7 +28,7 @@ import { hasFailed } from '@/lib/source'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { failedText, failure as serverFailure, gone, refusal } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
@@ -1654,6 +1654,47 @@ describe('action "Remind line-up" of a project', () => {
     expect(await within(dialog).findByText('This project no longer exists.')).toBeTruthy()
   })
 
+  it('names the current recipients after the answer to the reminder was lost', async () => {
+    silenceProvokedErrors('fetch failed')
+    signedIn([spanned(1)])
+    let members = recipients(2)
+    server.use(
+      http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
+      http.post('*/api/projects/7/reminders', () => {
+        members = recipients(3)
+        return HttpResponse.error()
+      }),
+    )
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    const send = within(dialog).getByRole('button', { name: 'Send reminders' })
+    await userEvent.click(send)
+    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(within(dialog).getByText('First0 Last00, First1 Last01, and First2 Last02')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(send))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (3)' })
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+
+  it('reads nothing again when the project no longer exists', async () => {
+    signedIn([spanned(1)])
+    let reads = 0
+    server.use(
+      http.get('*/api/projects/7/line-up', () => {
+        reads += 1
+        return HttpResponse.json(recipients(2))
+      }),
+      http.post('*/api/projects/7/reminders', gone),
+    )
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    const readsBefore = reads
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    expect(await within(dialog).findByText('This project no longer exists.')).toBeTruthy()
+    expect(reads).toBe(readsBefore)
+  })
+
   it('states the sent reminders in the language chosen afterwards', async () => {
     signedIn([spanned(1)])
     remindCalls(recipients(11))
@@ -1891,6 +1932,32 @@ describe('action "Notify line-up" of a project', () => {
     expect(screen.getByRole('dialog')).toBe(dialog)
     await waitFor(() => expect(isLocked(notify)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(notify))
+  })
+
+  it('leaves only "Back" and then focuses the main heading when a lost answer leaves no recipient', async () => {
+    silenceProvokedErrors('fetch failed')
+    signedIn([spanned(1)])
+    let members = notifiableMembers(11)
+    server.use(
+      http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
+      http.post('*/api/projects/7/notifications', () => {
+        members = recipients(11)
+        return HttpResponse.error()
+      }),
+    )
+    renderApp('/projects/7')
+    const dialog = await openNotification(11)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    const back = within(dialog).getByRole('button', { name: 'Back' })
+    expect(within(dialog).getAllByRole('button')).toEqual([back])
+    expect(dialog.textContent).toBe('Notify the line-up?Adunata did not answer. Try again in a moment.Back')
+    await waitFor(() => expect(document.activeElement).toBe(back))
+    expect(screen.queryByRole('button', { name: /^Notify line-up/, hidden: true })).toBeNull()
+    await userEvent.click(back)
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Weihnachtsoratorium'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
   })
 
   it('puts the focus on the notice and offers the reminder in its place', async () => {

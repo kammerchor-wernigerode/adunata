@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
@@ -19,7 +19,9 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { joinPlaces } from '@/l10n/places'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { messageOfAnswer } from '@/lib/refusal'
+import { messageOfAnswer, noAnswer } from '@/lib/refusal'
+import { resultRendered } from '@/lib/resultRendered'
+import { orFallback } from '@/lib/succeeded'
 
 const shownNames = 12
 
@@ -30,24 +32,36 @@ type MailLineUpProps = {
   texts: MailTexts
   send: () => ReturnType<typeof remindLineUp>
   onSent: (notice: Message) => Promise<void>
+  onFailed: () => Promise<void>
 }
 
-export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps) {
+export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLineUpProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
   const sent = useRef(false)
   const { open, setOpen, onOpenChange, triggerId, triggerAction, action, pending, failure, submit } = useDialogSubmission()
   const sendId = useId()
+  const nobodyLeft = recipients.length === 0
   const names = joinPlaces(
     recipients.map((member) => `${member.firstName} ${member.lastName}`),
     locale,
   )
 
+  useEffect(() => {
+    if (open && nobodyLeft && !pending) back.current?.focus()
+  }, [open, nobodyLeft, pending])
+
+  if (nobodyLeft && !open) return null
+
   function confirm() {
     return submit(async () => {
-      const result = await send()
-      if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-project-gone' })
+      const result = await orFallback(send, undefined)
+      if (result?.status !== 201) {
+        if (result?.status !== 404) await onFailed()
+        await resultRendered()
+        return result ? messageOfAnswer(result, { gone: 'error-project-gone' }) : noAnswer
+      }
       await shownLongEnough()
       sent.current = true
       setOpen(false)
@@ -64,25 +78,29 @@ export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps)
         onOpenChange(next)
       }}
     >
-      <DialogTrigger asChild>
-        <ActionButton id={triggerId} action={triggerAction} runningText="running-send" variant="outline">
-          {translate(texts.label.id, texts.label.args)}
-        </ActionButton>
-      </DialogTrigger>
+      {!nobodyLeft && (
+        <DialogTrigger asChild>
+          <ActionButton id={triggerId} action={triggerAction} runningText="running-send" variant="outline">
+            {translate(texts.label.id, texts.label.args)}
+          </ActionButton>
+        </DialogTrigger>
+      )}
       <DialogContent
         showCloseButton={false}
+        {...(nobodyLeft && { 'aria-describedby': undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           back.current?.focus()
         }}
         onCloseAutoFocus={(event) => {
-          if (sent.current) event.preventDefault()
+          if (sent.current || nobodyLeft) event.preventDefault()
+          if (!sent.current && nobodyLeft) document.querySelector<HTMLElement>('main h1')?.focus()
           sent.current = false
         }}
       >
         <DialogHeader>
           <DialogTitle>{translate(texts.title.id, texts.title.args)}</DialogTitle>
-          <DialogDescription className="wrap-anywhere">{[texts.question, texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>
+          {!nobodyLeft && <DialogDescription className="wrap-anywhere">{[texts.question, texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>}
         </DialogHeader>
         {recipients.length > shownNames ? (
           <Collapsible>
@@ -96,7 +114,7 @@ export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps)
             </CollapsibleContent>
           </Collapsible>
         ) : (
-          <p className="wrap-anywhere">{names}</p>
+          !nobodyLeft && <p className="wrap-anywhere">{names}</p>
         )}
         <div role="alert" className="empty:hidden">
           {failure && <FailureAlert failure={failure} />}
@@ -107,9 +125,11 @@ export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps)
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void confirm()}>
-            {translate(texts.send.id, texts.send.args)}
-          </ActionButton>
+          {!nobodyLeft && (
+            <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void confirm()}>
+              {translate(texts.send.id, texts.send.args)}
+            </ActionButton>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
