@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -115,9 +115,11 @@ describe('warning after the session ended', () => {
     await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
     await mailField()
     expect(warning()).toBe(signedOutText)
+    const announced = within(document.querySelector<HTMLElement>('[data-slot="alert"]')!).getByRole('status')
     save.answer(expired())
     await act(() => saved)
     expect(warning()).toBe(signedOutText + changeLostText)
+    expect(announced.textContent, 'a region that a screen reader knew before the sentence').toBe(changeLostText)
   })
 
   it('stays when the person asks for another address', async () => {

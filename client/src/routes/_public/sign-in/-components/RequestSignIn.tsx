@@ -88,7 +88,9 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
         {expired && (
           <Alert id={`${id}-expired`} variant="warning" className="mb-4">
             <p>{translate('error-signed-out')}</p>
-            {changeLost && <p>{translate('sign-in-change-lost')}</p>}
+            <div role="status" className="mt-2 empty:mt-0">
+              {changeLost && <p>{translate('sign-in-change-lost')}</p>}
+            </div>
           </Alert>
         )}
         <FieldGroup>
