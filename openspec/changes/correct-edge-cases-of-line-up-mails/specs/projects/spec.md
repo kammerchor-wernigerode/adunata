@@ -57,7 +57,7 @@ When every gathering that the mail "Notify line-up" names has begun, the mail SH
 
 #### Scenario: German HTML part with two begun gatherings
 - **WHEN** Adunata sends the mail to a German-speaking member and it names two begun gatherings
-- **THEN** the button reads "View gathering", in German "Treffen ansehen", with `/project#<secret>`, and neither part holds "Sag uns", "Jetzt antworten", "Antworte über" or "Damit hast du noch nicht geantwortet."
+- **THEN** the button reads "View gathering", in German "Treffen ansehen", with `/project#<secret>`, and neither part holds "Tell us", in German "Sag uns", "Answer now", in German "Jetzt antworten", "Answer with the button", in German "Antworte über den Button", "Answer through the link", in German "Antworte über den Link", or "That does not answer the invitation yet.", in German "Damit hast du noch nicht geantwortet."
 
 #### Scenario: One gathering has not begun
 - **WHEN** the mail names a begun gathering and one that takes responses, and another time a begun gathering and one whose deadline passed
