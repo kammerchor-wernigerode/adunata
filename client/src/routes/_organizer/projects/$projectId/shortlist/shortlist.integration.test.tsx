@@ -13,6 +13,7 @@ import {
   getListAskedMockHandler,
   getListGatheringsMockHandler,
   getListMembersMockHandler,
+  getListOrganizersMockHandler,
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
@@ -21,7 +22,7 @@ import type { AskedMember, LineUpMember, ListedProject, Member, ShortlistChange 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone } from '@/testing/answers'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { followDestination, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { concert, counts } from '@/testing/records'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 
@@ -301,6 +302,22 @@ describe('page "Shortlist members"', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Shortlist saved.')).toBeTruthy()
     expect(changes).toEqual([{ memberIds: [], removedMemberIds: [] }])
+  })
+
+  it('opens no page when the organizer leaves while the save runs', async () => {
+    const { queryClient, router } = shortlistPage()
+    const answers: ((response: Response) => void)[] = []
+    server.use(getListOrganizersMockHandler([]), http.post('*/api/projects/7/shortlist', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await followDestination('Members')
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    const reloaded = () => queryClient.getQueryState(getListShortlistQueryKey(7))?.isInvalidated
+    expect(reloaded()).toBe(false)
+    answers[0]!(new HttpResponse(null, { status: 204 }))
+    await waitFor(() => expect(reloaded()).toBe(true))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(router.latestLocation.pathname).toBe('/members')
   })
 
   it('stores nothing after "Cancel"', async () => {

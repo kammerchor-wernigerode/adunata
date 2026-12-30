@@ -17,6 +17,7 @@ import {
   getListLineUpAtMockHandler,
   getListLineUpMockHandler,
   getListMembersMockHandler,
+  getListOrganizersMockHandler,
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
@@ -26,7 +27,7 @@ import {
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked } from '@/testing/signs'
 
@@ -394,6 +395,23 @@ describe('page "Set line-up"', () => {
     answers[0]!(HttpResponse.json({ count: 1, removed: 0 }, { status: 201 }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(queryClient.getQueryState(getListGatheringsQueryKey())?.isInvalidated).toBe(true)
+  })
+
+  it('opens no page when the organizer leaves while the save runs', async () => {
+    const { queryClient, router } = lineUpPage('/projects/7/line-up')
+    const answers: ((response: Response) => void)[] = []
+    server.use(getListOrganizersMockHandler([]), http.post('*/api/projects/7/line-up', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await followDestination('Members')
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    const reloaded = () => queryClient.getQueryState(getListLineUpQueryKey(7))?.isInvalidated
+    expect(reloaded()).toBe(false)
+    answers[0]!(HttpResponse.json({ count: 1, removed: 0 }, { status: 201 }))
+    await waitFor(() => expect(reloaded()).toBe(true))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(router.latestLocation.pathname).toBe('/members')
   })
 
   it('cancels to the page of the project without a change', async () => {

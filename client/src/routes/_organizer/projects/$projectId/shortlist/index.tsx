@@ -42,6 +42,7 @@ import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useLast } from '@/hooks/useLast'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
+import { useWasLeft } from '@/hooks/useWasLeft'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
@@ -111,6 +112,7 @@ function ShortlistPage() {
   const { action, pending, failure, submit, reset } = useSubmission()
   const preselection = usePreselection({ onApply: applyMembers })
   const saveId = useId()
+  const wasLeft = useWasLeft()
 
   const labels = new Map([
     ...(asked ?? []).map((member) => [member.memberId, translate('invite-asked')] as const),
@@ -201,7 +203,7 @@ function ShortlistPage() {
       await shownLongEnough()
       if (result.status !== 204) return messageOfAnswer(result, { ...formTexts, gone: 'error-project-gone' })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-      await navigate({ ...projectPage, state: { shortlistSaved: true } })
+      if (!wasLeft()) await navigate({ ...projectPage, state: { shortlistSaved: true } })
       return true
     }, saveId)
   }
