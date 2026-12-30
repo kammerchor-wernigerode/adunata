@@ -327,13 +327,14 @@ describe('address of the form', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
   })
 
-  it('decides the way back anew when the history jumps to another entry of the same form', async () => {
+  it('decides the way back anew and keeps the input when the history jumps to another entry of the same form', async () => {
     serve()
     const history = createMemoryHistory({ initialEntries: ['/gatherings/1/edit?from=list', '/gatherings/1/edit?project=7'], initialIndex: 1 })
     const { router } = renderApp(history)
-    await screen.findByRole('button', { name: 'Cancel' })
+    await rename()
     act(() => history.back())
     await waitFor(() => expect(router.state.resolvedLocation?.href).toBe('/gatherings/1/edit?from=list'))
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Generalprobe')
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/(gatherings|projects\/7)$/))
     expect(router.state.location.pathname).toBe('/gatherings')

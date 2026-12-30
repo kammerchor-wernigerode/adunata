@@ -98,7 +98,10 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const projectsQuery = useListProjects()
   const projects = useLast(availableData(projectsQuery)) ?? []
   const [firstProjects] = useState(projects)
-  const [origin, setOrigin] = useState(projects.find((candidate) => candidate.id === project)?.id)
+  const [firstProject] = useState(project)
+  const [deletedProjects, setDeletedProjects] = useState<number[]>([])
+  const openedFrom = gathering ? project : firstProject
+  const origin = firstProjects.find(({ id: known }) => known === openedFrom && !deletedProjects.includes(known))?.id
   const returnsToView = gathering !== undefined && (fromList || project !== undefined)
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [enteredAmount, setEnteredAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
@@ -453,8 +456,8 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     const known = [...projects, ...cachedProjects(), ...firstProjects]
     const deletedNames = deleted.map((projectId) => known.find((candidate) => candidate.id === projectId)?.name ?? '')
     form.setError('projectIds', { type: 'server', message: refused[0]?.code, types: { cancelled: joinRefused, deletedNames } })
-    if (origin !== undefined && deleted.includes(origin)) setOrigin(undefined)
     if (deleted.length > 0) {
+      setDeletedProjects((before) => [...before, ...deleted])
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
     }
