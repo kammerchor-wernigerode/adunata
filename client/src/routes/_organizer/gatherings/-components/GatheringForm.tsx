@@ -89,6 +89,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const { locale } = useLocale()
   const [refusal, setRefusal] = useState<Message>()
   const [saved, setSaved] = useState<Gathering>()
+  const [previousFirstDay, setPreviousFirstDay] = useState<string>()
   const [step, setStep] = useState<Step>()
   const { ask, dialog } = useChangeMailQuestion()
   const places = useRef<PlacesFieldHandle>(null)
@@ -530,6 +531,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   function startNext(stored: Gathering) {
     changeDeadline(deadlineAmount, deadlineUnit)
     form.reset({ ...form.getValues(), title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: '', lastDay: '', projectIds: stored.projectIds })
+    setPreviousFirstDay(dayOf(stored.start))
     setSaved(stored)
   }
 
@@ -694,6 +696,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
             }}
             firstDay={name === 'firstDay' ? today : chosenFirstDay || undefined}
             storedDay={name === 'firstDay' ? storedFirstDay : undefined}
+            openingDay={name === 'firstDay' ? previousFirstDay : undefined}
             gridLabel={translate(name === 'firstDay' ? 'gathering-first-day' : 'gathering-last-day')}
             navigationLabel={translate(name === 'firstDay' ? 'gathering-first-day-months' : 'gathering-last-day-months')}
             className="h-auto min-h-11 w-full justify-between border-input py-2 text-left font-normal whitespace-normal"
