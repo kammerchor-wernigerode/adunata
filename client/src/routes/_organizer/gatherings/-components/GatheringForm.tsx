@@ -99,9 +99,11 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const countsQuery = useGetGatheringCounts(gathering?.id ?? 0, { query: { enabled: gathering !== undefined } })
   const counts = failedToLoad(countsQuery) ? undefined : loadedData(countsQuery)
   const invited = gathering ? counts && invitationCount(counts) : 0
-  const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
-  if (settledOrigin === undefined && projects !== undefined) {
-    setSettledOrigin(originIn(projects, project))
+  const originNow = originIn(projects, project)
+  const originOpen = projectsFailed && project !== undefined && originNow?.project === undefined
+  const [settledOrigin, setSettledOrigin] = useState(originOpen ? undefined : originNow)
+  if (settledOrigin === undefined && originNow !== undefined && !originOpen) {
+    setSettledOrigin(originNow)
     if (project !== undefined) setRefusal(undefined)
   }
   const origin = settledOrigin?.project
@@ -123,7 +125,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     defaultValues: gathering ? valuesOf(gathering) : emptyValues(origin ? [origin] : []),
   })
   const { errors } = form.formState
-  const projectsMissing = projectsFailed && (projects === undefined || errors.projectIds !== undefined)
+  const projectsMissing = projectsFailed && (projects === undefined || settledOrigin === undefined || errors.projectIds !== undefined)
   const { action, pending, submit: run } = useSubmission()
   const focusAfterSave = useFocusAfterSave(pending)
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })

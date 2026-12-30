@@ -299,6 +299,32 @@ describe('field of the projects', () => {
     expect(within(field()).queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
+  it.each([
+    { older: 'without a project', list: [] },
+    { older: 'that lacks the project', list: [project(1, 'Passion')] },
+  ])('keeps the project it was opened from when an older list $older fails to load again', async ({ list }) => {
+    signedIn([])
+    failingProjectPage()
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
+    const sent = storing()
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
+    queryClient.setQueryData(getListProjectsQueryOptions().queryKey, { status: 200, data: list, headers: new Headers() }, { updatedAt: 1 })
+    await fillRequired()
+    expect(queryClient.getQueryState(getListProjectsQueryKey())?.status).toBe('error')
+    const retry = within(field()).getByRole('button', { name: 'Try again' })
+    await userEvent.click(save())
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeTruthy()
+    await waitFor(() => expect(isLocked(save())).toBe(false))
+    expect(sent).toEqual([])
+    await projectsSettled(queryClient)
+    server.use(getListProjectsMockHandler([project(1, 'Passion'), project(7, 'Sommer')]))
+    await userEvent.click(retry)
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    await userEvent.click(save())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
+  })
+
   it('keeps a refusal with its focus in one field when the projects fail to load after it', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer')])
     answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 }))
