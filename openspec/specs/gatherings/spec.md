@@ -1448,12 +1448,15 @@ When the server refuses the cancellation because the gathering was cancelled or 
 - **WHEN** another organizer deletes the gathering while the question is open and the organizer presses "Cancel gathering" in the question
 - **THEN** the gathering list opens
 
-### Requirement: Section and question to delete a gathering
-The overview of a gathering SHALL show a section "Delete gathering", in German "Treffen löschen", below the section of invitations, in every state of the gathering, as soon as the gathering itself has loaded. It SHALL not wait for the responses. Its button "Delete gathering" SHALL open the question "Delete {title}?", in German "{title} löschen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence as its description. It SHALL sit outside the page header.
+### Requirement: Section to delete a gathering
+The overview of a gathering SHALL show a section "Delete gathering", in German "Treffen löschen", below the section of invitations, in every state of the gathering, as soon as the gathering itself has loaded. It SHALL not wait for the responses. It SHALL hold the button "Delete gathering" and sit outside the page header.
 
 #### Scenario: Section in every state
 - **WHEN** an organizer opens an open gathering, a cancelled one and an ended one
 - **THEN** each overview shows the heading "Delete gathering" with the button "Delete gathering", in German "Treffen löschen", with the variant `outline`, and the header of a cancelled or ended gathering still shows no "Edit gathering"
+
+### Requirement: Question to delete a gathering
+The button "Delete gathering" of the section "Delete gathering" SHALL open the question "Delete {title}?", in German "{title} löschen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence as its description.
 
 #### Scenario: Question
 - **WHEN** an organizer presses "Delete gathering" on the overview of an open gathering "Probenwochenende" with 12 notified invitations
