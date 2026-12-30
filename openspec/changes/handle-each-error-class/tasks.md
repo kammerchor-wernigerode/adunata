@@ -20,8 +20,8 @@ Scenario names refer to the specs of this change. Tests hold a request with `hel
 
 ## 3. Form of a gathering
 
-- [ ] 3.1 Make the projects and the counts critical in the loaders of both forms. Verify with tests for every scenario of "Data of the form of a gathering".
-- [ ] 3.2 Remove from `GatheringForm.tsx` and `ProjectsField.tsx` the notice of a missing list, the open origin, the wait of a save for the list and the refusal without counts. Remove the tests of the requirements that this change removes. Verify with tests for "Form without a project of origin", "Awaited list without the project of origin", "Counts fail to load" and "Counts arrive", and with the existing tests of the step "Check the change".
+- [x] 3.1 Make the projects and the counts critical in the loaders of both forms. Verify with tests for every scenario of "Data of the form of a gathering".
+- [x] 3.2 Remove from `GatheringForm.tsx` and `ProjectsField.tsx` the notice of a missing list, the open origin, the wait of a save for the list and the refusal without counts. Remove the tests of the requirements that this change removes. Verify with tests for "Form without a project of origin", "Awaited list without the project of origin", "Counts fail to load" and "Counts arrive", and with the existing tests of the step "Check the change".
 
 ## 4. Last state after a failed reload
 

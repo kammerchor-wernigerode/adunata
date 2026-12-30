@@ -1,7 +1,7 @@
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type FieldError as FormError, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form'
 import {
   changeGathering,
@@ -16,16 +16,13 @@ import {
   getListGatheringsQueryKey,
   getListProjectsQueryKey,
   getListProjectsQueryOptions,
-  useGetGatheringCounts,
   useListProjects,
 } from '@/api/generated/api'
-import type { Gathering, GatheringInput, JoinCheck, MembersToTell, Project, ValidationErrors } from '@/api/generated/model'
+import type { Gathering, GatheringInput, JoinCheck, MembersToTell, ValidationErrors } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
-import { AlertRegion } from '@/components/AlertRegion'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
 import { FailureAlert } from '@/components/FailureAlert'
-import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
 import { TwoGroups } from '@/components/TwoGroups'
@@ -37,10 +34,10 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { shownLongEnough } from '@/hooks/actionStore'
-import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { instanceTimeZoneIn, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
+import { useLast } from '@/hooks/useLast'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { formatDay } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
@@ -74,13 +71,14 @@ type FormValues = GatheringValues & { responseDeadlineDays?: number | null }
 
 type Props = {
   gathering?: Gathering
+  invited?: number
   project?: number
   /** Called when the step "Check the change" opens or closes, so the page hides its title while the step stands in its place. */
   onStepChange?: (open: boolean) => void
 }
 
 /** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. A gathering with invited members that joins a project passes the step "Check the change" first. */
-export function GatheringForm({ gathering, project, onStepChange }: Props) {
+export function GatheringForm({ gathering, invited = 0, project, onStepChange }: Props) {
   const id = useId()
   const joinSaveId = `${id}-join-save`
   const translate = useTranslate()
@@ -95,20 +93,9 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const places = useRef<PlacesFieldHandle>(null)
   const formPath = useRef('')
   const projectsQuery = useListProjects()
-  const projectsFailed = useFailedToLoad()(projectsQuery)
-  const projects = availableData(projectsQuery)
-  const countsQuery = useGetGatheringCounts(gathering?.id ?? 0, { query: { enabled: gathering !== undefined } })
-  const counts = failedToLoad(countsQuery) ? undefined : loadedData(countsQuery)
-  const invited = gathering ? counts && invitationCount(counts) : 0
-  const originNow = originIn(projects, project)
-  const originOpen = projectsFailed && project !== undefined && originNow?.project === undefined
-  const [settledOrigin, setSettledOrigin] = useState(originOpen ? undefined : originNow)
-  if (settledOrigin === undefined && originNow !== undefined && !originOpen) {
-    setSettledOrigin(originNow)
-    if (project !== undefined) setRefusal(undefined)
-  }
-  const origin = settledOrigin?.project
-  const returnTo = settledOrigin ? origin : project
+  const projects = useLast(availableData(projectsQuery)) ?? []
+  const [firstProjects] = useState(projects)
+  const [origin, setOrigin] = useState(projects.find((candidate) => candidate.id === project)?.id)
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [enteredAmount, setEnteredAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [enteredUnit, setEnteredUnit] = useState<DeadlineUnit>('days')
@@ -126,7 +113,6 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     defaultValues: gathering ? valuesOf(gathering) : emptyValues(origin ? [origin] : []),
   })
   const { errors } = form.formState
-  const projectsMissing = projectsFailed && (projects === undefined || settledOrigin === undefined || errors.projectIds !== undefined)
   const { action, pending, submit: run } = useSubmission()
   const focusAfterSave = useFocusAfterSave(pending)
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
@@ -138,21 +124,14 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const instance = useInstanceTimeZone(timed || storedZones !== undefined)
   const [chosenOtherZones, setChosenOtherZones] = useState<boolean>()
   const savedSpan = useGatheringSpan(saved)
-  const [tickChanged, setTickChanged] = useState(false)
-  if (tickChanged && invited === undefined) setTickChanged(false)
+  const [invitedAtTick, setInvitedAtTick] = useState<number>()
+  if (invitedAtTick !== undefined && invitedAtTick !== invited) setInvitedAtTick(undefined)
   const { amount: deadlineAmount, unit: deadlineUnit, refusedDay } = deadlineBefore(chosenFirstDay)
   const recheck = useRef<GatheringField[]>([])
   const [refusedOnSave, setRefusedOnSave] = useState<string[]>([])
   const storedFirstDay = gathering && dayOf(gathering.start)
   const clearedFirstDay = useRef('')
   const chosenDeadline = deadlineDays(deadlineAmount, deadlineUnit)
-  const originApplied = useRef(gathering !== undefined || origin !== undefined)
-
-  useLayoutEffect(() => {
-    if (originApplied.current || origin === undefined) return
-    originApplied.current = true
-    form.setValue('projectIds', [origin])
-  }, [origin, form])
 
   useEffect(() => {
     const names = recheck.current
@@ -190,7 +169,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       const problems = timeProblems(values, zones, { start: false, end: false })
       const input = { ...inputOf(values, zones), responseDeadlineDays: values.responseDeadlineDays }
       if (problems.length > 0) refuseFields(values.projectIds, problems)
-      else if (!(await finished(() => saveWithTicks(input, addAnother)))) {
+      else if (!(await finished(() => save(input, addAnother)))) {
         await shownLongEnough()
         refuseWith(noAnswer)
       }
@@ -207,9 +186,13 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   async function instanceTimeZoneToSend() {
-    const settings = await usableData(instance.query)
+    const { query } = instance
+    const answer = query.isFetching ? await query.refetch({ cancelRefetch: false }) : query
+    if (wasLeft() || statusOf(answer.data) === 401) return undefined
+    const settings = failedToLoad(answer) ? undefined : loadedData(answer)
     const timeZone = instanceTimeZoneIn(settings)
-    if (settings !== undefined && timeZone === undefined) refuseWith(noAnswer)
+    if (timeZone === undefined) refuseWith(noAnswer)
+    if (settings === undefined) void query.refetch()
     return timeZone
   }
 
@@ -233,39 +216,6 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     return lateDayFits ? { amount: daysBetween(lateDay, firstDay), unit: 'days', refusedDay: '' } : { amount: enteredAmount, unit: enteredUnit, refusedDay: lateDay }
   }
 
-  async function saveWithTicks(values: GatheringInput, addAnother: boolean) {
-    const projectIds = await ticksToSend(values.projectIds ?? [])
-    if (projectIds === undefined) return
-    const invitations = await invitationsBeforeSave()
-    if (invitations !== undefined) await save({ ...values, projectIds }, addAnother, invitations > 0)
-  }
-
-  /** The ticks to save. A new gathering from a project waits for a list of projects that still loads and adds the project of origin when that list holds it. Undefined when the form was left, when the session ended or when no usable list came, which names the failure and loads the list again. */
-  async function ticksToSend(ticked: number[]) {
-    if (gathering || project === undefined || settledOrigin !== undefined) return ticked
-    const list = await usableData(projectsQuery)
-    if (list === undefined) return undefined
-    const holdsOrigin = list.some((candidate) => candidate.id === project)
-    return !holdsOrigin || ticked.includes(project) ? ticked : [...ticked, project]
-  }
-
-  async function invitationsBeforeSave() {
-    if (!gathering) return 0
-    const current = await usableData(countsQuery, { id: 'error-gathering-gone' })
-    return current && invitationCount(current)
-  }
-
-  async function usableData<R extends { status: number; data: unknown }>(query: UseQueryResult<R, unknown>, gone = noAnswer) {
-    const answer = query.isFetching ? await query.refetch({ cancelRefetch: false }) : query
-    if (wasLeft() || statusOf(answer.data) === 401) return undefined
-    const data = failedToLoad(answer) ? undefined : loadedData(answer)
-    if (data === undefined) {
-      refuseWith(statusOf(answer.data) === 404 ? gone : noAnswer)
-      void query.refetch()
-    }
-    return data
-  }
-
   function wasLeft() {
     return router.latestLocation.pathname !== formPath.current
   }
@@ -287,8 +237,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     }
   }
 
-  async function save(values: GatheringInput, addAnother: boolean, membersInvited: boolean) {
-    if (membersInvited && joins(values)) return openStep(values)
+  async function save(values: GatheringInput, addAnother: boolean) {
+    if (invited > 0 && joins(values)) return openStep(values)
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
     await shownLongEnough()
     return actOnSave(result, values, addAnother)
@@ -429,7 +379,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(`/api/gatherings/${result.data.id}/`) })
       const { title, start, end } = result.data
       const savedGathering = { title, start, end }
-      const returnsTo = !addAnother && returnTo !== undefined && result.data.projectIds.includes(returnTo) ? returnTo : undefined
+      const returnsTo = !addAnother && origin !== undefined && result.data.projectIds.includes(origin) ? origin : undefined
       const invitations = returnsTo === undefined ? undefined : await invitationsAfterSave(result.data.id)
       if (wasLeft()) return showStoredOnReturn(result.data)
       if (addAnother) return startNext(result.data)
@@ -453,7 +403,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   function cancel() {
     if (gathering) return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(gathering.id) } })
-    if (returnTo) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } })
+    if (origin) return navigate({ to: '/projects/$projectId', params: { projectId: String(origin) } })
     return navigate({ to: '/gatherings' })
   }
 
@@ -496,13 +446,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     const joinRefused = refused.some((error) => error.code === 'cancelled')
     const kept = ticked.filter((projectId) => !deleted.includes(projectId) && (!joinRefused || (gathering?.projectIds ?? []).includes(projectId)))
     form.setValue('projectIds', kept)
-    const known = [...(projects ?? []), ...cachedProjects(), ...(settledOrigin?.firstList ?? [])]
+    const known = [...projects, ...cachedProjects(), ...firstProjects]
     const deletedNames = deleted.map((projectId) => known.find((candidate) => candidate.id === projectId)?.name ?? '')
     form.setError('projectIds', { type: 'server', message: refused[0]?.code, types: { cancelled: joinRefused, deletedNames } })
-    setSettledOrigin((current) => {
-      const settled = current ?? originIn(cachedProjects(), project)
-      return settled?.project !== undefined && deleted.includes(settled.project) ? { ...settled, project: undefined } : current
-    })
+    if (origin !== undefined && deleted.includes(origin)) setOrigin(undefined)
     if (deleted.length > 0) {
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
@@ -801,26 +748,24 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                     <div role="status" className={saved ? undefined : 'sr-only'}>
                       {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
                     </div>
-                    <AlertRegion className="sr-only">{projectsMissing && `${translate('projects-field')}: ${translate('error-unexpected')}`}</AlertRegion>
-                    {(projectsMissing || (projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
+                    {(projects.length > 0 || errors.projectIds !== undefined) && (
                       <Controller
                         control={form.control}
                         name="projectIds"
                         render={({ field: { value, onChange } }) => (
                           <ProjectsField
                             id={`${id}-projectIds`}
-                            projects={projectsMissing ? [] : (projects ?? [])}
+                            projects={projects}
                             disabled={pending}
                             gathering={gathering}
                             origin={origin}
                             value={value}
                             onChange={(projectIds) => {
-                              setTickChanged(true)
+                              setInvitedAtTick(invited)
                               onChange(projectIds)
                             }}
                             error={textOfProjectsError()}
-                            failure={projectsMissing && <LoadFailed retry={projectsQuery.refetch} focusAfterwards={`${id}-projectIds-legend`} announcedElsewhere />}
-                            preview={!projectsMissing && <ProjectsPreview ticked={value} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
+                            preview={<ProjectsPreview ticked={value} projects={projects} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={invitedAtTick === invited} />}
                           />
                         )}
                       />
@@ -875,7 +820,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
         <JoinCheckStep
           title={step.values.title}
           check={step.check}
-          order={(projects ?? []).map((candidate) => candidate.id)}
+          order={projects.map((candidate) => candidate.id)}
           error={step.error}
           action={action}
           saveId={joinSaveId}
@@ -895,9 +840,4 @@ function daysBetween(day: string, firstDay: string) {
 /** Whether the server refused the ticks because the outcome of the join changed since it was checked. */
 function refusedAsChanged({ errors }: ValidationErrors) {
   return errors.some((error) => error.field === 'projectIds' && error.code === 'changed')
-}
-
-/** The project of origin as the first usable list settles it once: kept when the list holds it, dropped when not. Keeps that list, so a project a later list drops still has its name. Undefined while no list has loaded. */
-function originIn(projects: Project[] | undefined, project: number | undefined) {
-  return projects && { project: projects.some((candidate) => candidate.id === project) ? project : undefined, firstList: projects }
 }

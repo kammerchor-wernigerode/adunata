@@ -3,6 +3,7 @@ import { getListProjectsQueryOptions } from '@/api/generated/api'
 import { destinationSteps } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
+import { answeredData } from '@/lib/source'
 import { GatheringForm } from '../-components/GatheringForm'
 
 export const Route = createFileRoute('/_organizer/gatherings/new/')({
@@ -11,7 +12,9 @@ export const Route = createFileRoute('/_organizer/gatherings/new/')({
     const project = Number(search.project)
     return Number.isSafeInteger(project) && project > 0 ? { project } : {}
   },
-  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListProjectsQueryOptions()),
+  loader: async ({ context: { queryClient } }) => {
+    answeredData(await queryClient.query(getListProjectsQueryOptions()))
+  },
   component: NewGatheringPage,
 })
 
