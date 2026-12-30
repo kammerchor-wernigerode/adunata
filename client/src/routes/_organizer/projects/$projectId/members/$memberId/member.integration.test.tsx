@@ -557,6 +557,21 @@ describe('page of an asked member in a project', () => {
     expect((await within(linkSection()).findByText('Mia Zander no longer belongs to this project.')).closest('[role="alert"]')).toBeTruthy()
   })
 
+  it.each([
+    ['"Revoke link"', () => http.post('*/api/projects/7/members/4/revocation', gone), async () => userEvent.click(screen.getByRole('button', { name: 'Revoke link' }))],
+    ['"Stop asking"', () => http.delete('*/api/projects/7/asked/4', gone), async () => confirmQuestion('Stop asking')],
+    ['the check of "Add to the line-up"', () => http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 1 }, { status: 201 })), async () => userEvent.click(screen.getByRole('button', { name: 'Add to the line-up' }))],
+  ])('names the deleted project and not the member after %s', async (_, handler, press) => {
+    serveAsked()
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('button', { name: 'Revoke link' })
+    server.use(handler(), http.get('*/api/projects/7/line-up/4', gone), http.get('*/api/projects/7', gone))
+    await press()
+    const text = await screen.findByText('This project no longer exists.', { exact: false })
+    expect(within(text).getByRole('link', { name: 'To the gatherings', hidden: true }).getAttribute('href')).toBe('/gatherings')
+    expect(screen.queryByText('Mia Zander no longer belongs to this project.', { exact: false })).toBeNull()
+  })
+
   it('states an addition in the language chosen afterwards', async () => {
     serveAsked()
     const { switchTo } = renderApp('/projects/7/members/4')

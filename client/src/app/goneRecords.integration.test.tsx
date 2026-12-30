@@ -320,6 +320,34 @@ describe('action on a record that no longer exists', () => {
   })
 })
 
+describe('action on a record below one that no longer exists', () => {
+  it.each([
+    ['Resend', http.post('*/api/invitations/40/resend', gone)],
+    ['Revoke link', http.post('*/api/invitations/40/revocation', gone)],
+    ['Save response', http.put('*/api/invitations/40/response', gone)],
+  ])('names the deleted gathering after "%s" on the page of one invitation', async (action, handler) => {
+    const deleted = serveRecords(server)
+    server.use(handler)
+    renderApp('/gatherings/5/invitations/40')
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    deleted.add('gathering')
+    await userEvent.click(screen.getByRole('button', { name: action }))
+    await waitFor(() => expect(textsAbout(ofGathering.text)).toHaveLength(1))
+    expect(within(textsAbout(ofGathering.text)[0]!).getByRole('link', { name: 'To the gatherings' }).getAttribute('href')).toBe('/gatherings')
+    expect(textsAbout(ofInvitation.text)).toEqual([])
+  })
+
+  it('keeps the text about the invitation when nobody knows whether the gathering is gone', async () => {
+    serveRecords(server)
+    server.use(http.post('*/api/invitations/40/resend', gone))
+    renderApp('/gatherings/5/invitations/40')
+    const resend = await screen.findByRole('button', { name: 'Resend' })
+    server.use(http.get('*/api/gatherings/5', failure))
+    await userEvent.click(resend)
+    await waitFor(() => expect(textsAbout(ofInvitation.text)).toHaveLength(1))
+  })
+})
+
 describe('"Cancel" after the record is known to be gone', () => {
   it('shows the page for a missing record after a refused save', async () => {
     const deleted = serveRecords(server)

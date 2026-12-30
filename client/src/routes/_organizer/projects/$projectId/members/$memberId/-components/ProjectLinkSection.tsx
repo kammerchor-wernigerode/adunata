@@ -8,11 +8,11 @@ import { Section } from '@/components/Section'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { messageOfAnswer } from '@/lib/refusal'
+import { messageOfAnswer, messageOfAnswerBelow } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
 import { availableData, isAreaOutOfDate } from '@/lib/source'
 import { takesResponses } from '../../../../-components/takesResponses'
-import { memberGone, namesGone, projectGone } from './goneTexts'
+import { memberGone, namesGone, projectAbove, projectGone } from './goneTexts'
 
 type ProjectLinkSectionProps = {
   projectId: number
@@ -69,7 +69,7 @@ export function ProjectLinkSection({ projectId, entry, warnedAbove, onDone }: Pr
   function revoke() {
     return act(async () => {
       const result = await revokeLink(projectId, entry.memberId)
-      return result.status === 204 || messageOfAnswer(result, { gone: memberGone(name) })
+      return result.status === 204 || messageOfAnswerBelow(projectAbove(projectId), result, { gone: memberGone(name) })
     }, { id: 'invitation-revoked', args: { name } }, revokeId)
   }
 

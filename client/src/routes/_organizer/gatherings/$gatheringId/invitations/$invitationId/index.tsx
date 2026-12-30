@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import {
   answerForMember,
+  getGathering,
   getOverviewQueryKey,
   getOverviewQueryOptions,
   getReadSettingsQueryOptions,
@@ -36,7 +37,7 @@ import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTi
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { reportMissing } from '@/lib/missingRecords'
 import { reloadAfterSave } from '@/lib/reloadAfterSave'
-import { formTexts, messageOfAnswer } from '@/lib/refusal'
+import { formTexts, messageOfAnswerBelow } from '@/lib/refusal'
 import { loadGathering } from '../../../-components/loadGathering'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
@@ -96,6 +97,7 @@ function InvitationPage() {
   const overviewKey = getOverviewQueryKey(Number(gatheringId))
   const offersTakeOff = inProject && availableData(lineUpAt)?.some((member) => member.invitationId === invitation && !member.takenOut) === true
   const above = queriesAbovePage(inProject && !offersTakeOff ? [gathering, overview, lineUpAt] : [gathering, overview], offersTakeOff ? [[lineUpAt]] : [])
+  const gatheringAbove = { read: () => getGathering(Number(gatheringId)), gone: 'error-gathering-gone' }
   const refresh = () => queryClient.invalidateQueries({ queryKey: overviewKey })
 
   function showStored(stored: ResponseValues) {
@@ -111,7 +113,7 @@ function InvitationPage() {
     setNotice(undefined)
     return submit(async () => {
       const result = await send(invitation)
-      if (result.status !== 204) return messageOfAnswer(result, invitationTexts)
+      if (result.status !== 204) return messageOfAnswerBelow(gatheringAbove, result, invitationTexts)
       await refresh()
       setNotice({ id: success, args: { name: firstName } })
       return true
@@ -150,7 +152,7 @@ function InvitationPage() {
                     return { status: 'saved', values: result.data }
                   }
                   if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
-                  return { status: 'failed', failure: messageOfAnswer(result, { ...formTexts, ...invitationTexts }) }
+                  return { status: 'failed', failure: await messageOfAnswerBelow(gatheringAbove, result, { ...formTexts, ...invitationTexts }) }
                 }}
               />
             </Section>
