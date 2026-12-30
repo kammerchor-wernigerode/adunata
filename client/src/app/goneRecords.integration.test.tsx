@@ -109,6 +109,7 @@ describe('page with input whose record disappears', () => {
       await queryClient.invalidateQueries({ refetchType: 'none' })
       await act(() => router.navigate({ to: path }))
       await waitFor(() => expect(textsAbout(text)).toHaveLength(1))
+      expect(textsAbout(text)[0]!.compareDocumentPosition(mainHeading()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(document.contains(control)).toBe(true)
       expect(inputOf(control)).toBe(entered)
     },
