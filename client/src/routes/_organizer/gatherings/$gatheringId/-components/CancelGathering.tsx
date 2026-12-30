@@ -1,22 +1,28 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { cancel } from '@/api/generated/api'
+import { cancel, overview } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
+import { orFallback } from '@/lib/succeeded'
 import { showQueuedMail } from './queuedMail'
 
 type CancelGatheringProps = {
   gathering: Gathering
-  mails: number | undefined
   onCancelled: () => Promise<void>
   onQuestionChange: (open: boolean) => void
 }
 
-export function CancelGathering({ gathering, mails, onCancelled, onQuestionChange }: CancelGatheringProps) {
+export function CancelGathering({ gathering, onCancelled, onQuestionChange }: CancelGatheringProps) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
-  const consequence = mails === undefined ? translate('line-up-cancel-consequence') : mails > 0 ? translate('gathering-delete-mails', { count: mails }) : undefined
+
+  async function loadConsequence() {
+    const response = await orFallback(() => overview(gathering.id), undefined)
+    if (response?.status !== 200) return undefined
+    const { cancellationMails } = response.data
+    return { description: cancellationMails > 0 ? translate('gathering-delete-mails', { count: cancellationMails }) : undefined }
+  }
 
   async function confirm() {
     const response = await cancel(gathering.id)
@@ -34,7 +40,8 @@ export function CancelGathering({ gathering, mails, onCancelled, onQuestionChang
       <DestructiveQuestion
         label={translate('gathering-cancel')}
         title={translate('gathering-cancel-title', { title: gathering.title })}
-        description={consequence}
+        description={translate('line-up-cancel-consequence')}
+        loadDescription={loadConsequence}
         runningText="running-cancel"
         onConfirm={confirm}
         onOpenChange={onQuestionChange}

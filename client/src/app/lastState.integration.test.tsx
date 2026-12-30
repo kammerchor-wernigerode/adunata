@@ -269,9 +269,9 @@ describe('retry from the warning about the last state of a page that gives way t
 
 describe('warning about the last state after an action that changes the shown rows', () => {
   it.each([
-    { action: 'a resend', act: () => confirmQuestion('Send invitation to Clara Schumann', 'Send invitation') },
-    { action: 'the cancellation', act: () => confirmQuestion('Cancel gathering') },
-  ])('stays after $action until the responses have loaded', async ({ act: press }) => {
+    { action: 'a resend', loads: 1, act: () => confirmQuestion('Send invitation to Clara Schumann', 'Send invitation') },
+    { action: 'the cancellation', loads: 2, act: () => confirmQuestion('Cancel gathering') },
+  ])('stays after $action until the responses have loaded', async ({ loads, act: press }) => {
     const { queryClient } = openPage('/gatherings/5')
     const heading = await areaHeading('0 of 1 have answered')
     failing('*/api/gatherings/5/overview')
@@ -280,7 +280,7 @@ describe('warning about the last state after an action that changes the shown ro
     const overview = heldRequest('*/api/gatherings/5/overview')
     server.use(http.post('*/api/invitations/40/resend', accepted), http.post('*/api/gatherings/5/cancellation', accepted), overview.handler)
     await press()
-    await overview.asked()
+    await waitFor(() => expect(overview.count()).toBe(loads))
     await act(resultRendered)
     expect(screen.queryByText('mail failed')).toBeNull()
     expect(lastStateWarnings()).toHaveLength(1)

@@ -12,7 +12,9 @@ type Answer = Awaited<ReturnType<Parameters<typeof DestructiveQuestion>[0]['onCo
 
 afterEach(cleanup)
 
-function renderQuestion(texts: { title: string; description?: string } = { title: 'Delete Alto?', description: 'Alto has 22 members.' }) {
+type LoadDescription = Parameters<typeof DestructiveQuestion>[0]['loadDescription']
+
+function renderQuestion(texts: { title: string; description?: string; loadDescription?: LoadDescription } = { title: 'Delete Alto?', description: 'Alto has 22 members.' }) {
   const answers: ((answer: Answer) => void)[] = []
   const onConfirm = vi.fn<() => Promise<Answer>>(() => new Promise((resolve) => answers.push(resolve)))
   const queryClient = createQueryClient()
@@ -32,6 +34,8 @@ const trigger = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Del
 const question = () => screen.getByRole('alertdialog')
 const back = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Back' })
 const confirming = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Delete section' })
+
+const described = (description: string) => screen.getByRole('alertdialog', { name: 'Delete Alto?', description })
 
 async function open() {
   await userEvent.click(trigger())
@@ -182,6 +186,60 @@ describe('question before a destructive action', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     await open()
     expect(screen.getByRole('alertdialog', { name: 'Delete Tenor?', description: 'Tenor has one member.' })).toBeTruthy()
+  })
+})
+
+describe('question with a late description', () => {
+  type Late = Awaited<ReturnType<NonNullable<LoadDescription>>>
+
+  function renderLateQuestion() {
+    const loads: ((late: Late) => void)[] = []
+    const rendered = renderQuestion({ title: 'Delete Alto?', description: 'Alto has members.', loadDescription: () => new Promise((resolve) => loads.push(resolve)) })
+    return { ...rendered, arrive: (opening: number, late: Late) => act(async () => loads[opening]!(late)) }
+  }
+
+  it('shows the late description', async () => {
+    const { arrive } = renderLateQuestion()
+    await open()
+    expect(described('Alto has members.')).toBeTruthy()
+    await arrive(0, { description: 'Alto has 22 members.' })
+    expect(described('Alto has 22 members.')).toBeTruthy()
+  })
+
+  it('ends up without a description when the late one is empty', async () => {
+    const { arrive } = renderLateQuestion()
+    await open()
+    await arrive(0, {})
+    expect(question().querySelector('[data-slot="alert-dialog-description"]')).toBeNull()
+  })
+
+  it('keeps its text when nothing late is known', async () => {
+    const { arrive } = renderLateQuestion()
+    await open()
+    await arrive(0, undefined)
+    expect(described('Alto has members.')).toBeTruthy()
+  })
+
+  it('ignores the late description of an earlier opening', async () => {
+    const { arrive } = renderLateQuestion()
+    await open()
+    await userEvent.click(back())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await open()
+    await arrive(0, { description: 'Alto has 21 members.' })
+    expect(described('Alto has members.')).toBeTruthy()
+    await arrive(1, { description: 'Alto has 22 members.' })
+    expect(described('Alto has 22 members.')).toBeTruthy()
+  })
+
+  it('ignores a late description after the confirmation, also once the action has failed', async () => {
+    const { arrive, answer } = renderLateQuestion()
+    await open()
+    await userEvent.click(confirming())
+    await arrive(0, { description: 'Alto has 22 members.' })
+    expect(described('Alto has members.')).toBeTruthy()
+    await answer({ id: 'error-unexpected' })
+    expect(described('Alto has members.')).toBeTruthy()
   })
 })
 
