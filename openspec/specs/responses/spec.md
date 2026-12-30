@@ -337,7 +337,7 @@ The `UID` SHALL be a UUID of version 5 per RFC 4122 in the namespace `81aa7074-4
 - **THEN** its `version` is 0 and its `changed_at` equals its `created_at`
 
 ### Requirement: Overview as a CSV file
-Adunata SHALL let an organizer download the overview of a gathering as a CSV file. The file SHALL hold a heading row and one row per invitation of the gathering, in the order of the overview, whatever status filter the page shows. It SHALL hold no row of totals. A failed download SHALL leave the page as it is. Without an organizer session the download SHALL fail with 401, and for an unknown gathering with 404.
+Adunata SHALL let an organizer download the overview of a gathering as a CSV file. The file SHALL hold a heading row and one row per invitation of the gathering, in the order of the overview, whatever status filter the page shows. It SHALL hold no row of totals. A failed download SHALL leave the page as it is, unless the session has ended. Without an organizer session the download SHALL fail with 401, and for an unknown gathering with 404.
 
 #### Scenario: Every invitation
 - **WHEN** an organizer filters the overview of a gathering with three invitations by pending and downloads the file
@@ -357,7 +357,7 @@ Adunata SHALL let an organizer download the overview of a gathering as a CSV fil
 
 #### Scenario: Session expired while the overview is open
 - **WHEN** an organizer searches the overview for "Anna", the session expires and the organizer presses "Download CSV"
-- **THEN** the browser saves no file, the address stays the same, and the overview still shows "Anna" in the search and the rows that match it
+- **THEN** the browser saves no file and the sign-in page opens
 
 #### Scenario: Gathering deleted while the overview is open
 - **WHEN** another organizer deletes the gathering while its overview is open and the organizer presses "Download CSV"
@@ -461,18 +461,18 @@ The file name SHALL be the title of the gathering, a space, its first day as `YY
 - **THEN** the browser saves it as `Probe _Süd__Nord 2027-03-14.csv`, and the ASCII fallback in the header is `Probe _S_d__Nord 2027-03-14.csv`
 
 ### Requirement: Download link on the overview
-The overview SHALL offer a link that downloads the file in the language of the interface, also for a cancelled or ended gathering. Next to it the page SHALL show, without hover or click, the notice "The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.", in German "Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst." The link SHALL be a shadcn component.
+The overview SHALL offer a link that downloads the file in the language of the interface, also for a cancelled or ended gathering, as long as the gathering has an invitation. Next to it the page SHALL show, without hover or click, the notice "The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.", in German "Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst." The link SHALL be a shadcn component.
 
 #### Scenario: Link and notice
-- **WHEN** an organizer with an English interface opens the overview of a gathering
+- **WHEN** an organizer with an English interface opens the overview of a gathering with an invitation
 - **THEN** the page shows the link "Download CSV" and the English notice next to it
 
 #### Scenario: German interface
-- **WHEN** an organizer with a German interface opens the overview
+- **WHEN** an organizer with a German interface opens the overview of a gathering with an invitation
 - **THEN** the page shows the link "Download CSV", in German "CSV herunterladen", its address names the language `de`, and the German notice is next to it
 
 #### Scenario: Closed gathering
-- **WHEN** the gathering is cancelled or has ended
+- **WHEN** the gathering is cancelled or has ended and has an invitation
 - **THEN** the overview still shows the link and the notice
 
 ### Requirement: Decline after the deadline
@@ -772,11 +772,11 @@ The overview SHALL show an invitation whose mail failed for good and offer to re
 - **THEN** the overview shows the invitation, offers to resend it and the summary reads "1 mail failed", in German "1 Mail gescheitert"
 
 ### Requirement: Confirmation before reminders are sent
-A click on the remind button SHALL open a dialog that names the number of members, says that each of them receives a new link and that the old link stops working, and offers to confirm or to go back. Adunata SHALL send nothing before the organizer confirms.
+A click on the remind button SHALL open a dialog that names the number of members, says that each of them receives a reminder by mail with a new link and that the old link stops working, and offers to confirm or to go back. For 2 members it SHALL read "2 members receive a reminder by mail with a new link. Their old link stops working.", in German "2 Mitglieder bekommen per Mail eine Erinnerung mit einem neuen Link. Ihr alter Link funktioniert dann nicht mehr.". Adunata SHALL send nothing before the organizer confirms.
 
 #### Scenario: Dialog after the click
 - **WHEN** an organizer clicks the remind button
-- **THEN** a dialog opens that names the number of members, says that each of them receives a new link and that the old link stops working, and offers to confirm or to go back
+- **THEN** a dialog opens that names the number of members, says that each of them receives a reminder by mail with a new link and that the old link stops working, and offers to confirm or to go back
 
 #### Scenario: Nothing sent before confirmation
 - **WHEN** the dialog is open and the organizer has not confirmed
@@ -1104,45 +1104,45 @@ In a wide container the rows SHALL show name, status, presence bar and details i
 - **THEN** the page scrolls only vertically and every status label and button is complete
 
 ### Requirement: Notice in a row of the overview
-For a notified invitation whose mail failed or whose link is revoked, the row SHALL show the notice "mail failed", in German "Mail gescheitert", or "link revoked", in German "Link widerrufen", after the sign of a warning, with no alert box, and, as "Resend button in a row of the overview" says, the button "Resend", in German "Neu senden". When the row lacks the space, the button SHALL move below the notice. A row that is not notified SHALL show no such notice.
+For a notified invitation whose mail failed or whose link is revoked, the row SHALL show the notice "mail failed", in German "Mail gescheitert", or "link revoked", in German "Link widerrufen", after the sign of a warning, with no alert box, and, as "Resend button in a row of the overview" says, the button "Send invitation", in German "Einladung senden", or "Send cancellation", in German "Absage senden". When the row lacks the space, the button SHALL move below the notice. A row that is not notified SHALL show no such notice.
 
 #### Scenario: Revoked link
 - **WHEN** the link of a member is revoked and the gathering is open
-- **THEN** the row shows the sign of a warning and "link revoked", in German "Link widerrufen", and the button "Resend", in German "Neu senden"
+- **THEN** the row shows the sign of a warning and "link revoked", in German "Link widerrufen", and the button "Send invitation", in German "Einladung senden"
 
 #### Scenario: Not notified
 - **WHEN** an invitation is not notified and the gathering is open
-- **THEN** the row shows neither the sign of a warning nor "link revoked" nor "Resend"
+- **THEN** the row shows neither the sign of a warning nor "link revoked" nor "Send invitation"
 
 ### Requirement: Accessible name of the resend button
-The accessible name of the button "Resend" SHALL name the member, such as "Resend mail to Emil Petersen", in German "Mail neu senden an Emil Petersen".
+The accessible name of the button that resends a mail SHALL name the member, such as "Send invitation to Emil Petersen", in German "Einladung senden an Emil Petersen", or "Send cancellation to Emil Petersen", in German "Absage senden an Emil Petersen".
 
 #### Scenario: Failed mail
 - **WHEN** the invitation mail of Emil Petersen failed and the gathering is open
-- **THEN** his row shows the sign of a warning and "mail failed", in German "Mail gescheitert", and a button with the accessible name "Resend mail to Emil Petersen", in German "Mail neu senden an Emil Petersen"
+- **THEN** his row shows the sign of a warning and "mail failed", in German "Mail gescheitert", and a button with the accessible name "Send invitation to Emil Petersen", in German "Einladung senden an Emil Petersen"
 
 ### Requirement: Outcome of resending from the overview
-After the server accepts a resend from a row of the overview, the notice "mail failed", in German "Mail gescheitert", and the button SHALL disappear until the overview has loaded again, also when the row leaves the list through a filter and returns. From then on the loaded row SHALL decide whether it shows the button. If the server refuses or fails, the button SHALL stay and an error alert SHALL name the failure. The alert SHALL disappear once the row no longer offers the button.
+After the server accepts a resend from a row of the overview, the notice "mail failed", in German "Mail gescheitert", and the button SHALL disappear until the overview has loaded again, also when the row leaves the list through a filter and returns. From then on the loaded row SHALL decide whether it shows the button. If the server refuses or fails, the button SHALL stay and the question SHALL stay open and name the failure. The row SHALL show no error alert.
 
 #### Scenario: Resend accepted
 - **WHEN** an organizer resends an invitation or a cancellation and the server accepts
-- **THEN** the button "Resend", in German "Neu senden", disappears from that row and the page loads the overview again
+- **THEN** the button disappears from that row and the page loads the overview again
 
 #### Scenario: Overview does not load after a resend
 - **WHEN** the server accepts a resend and the overview then fails to load because of the network
-- **THEN** the row shows no button "Resend", in German "Neu senden", until the overview has loaded again, also after a search that hid the row, and shows it then if the mail failed
+- **THEN** the row shows no button to resend until the overview has loaded again, also after a search that hid the row, and shows it then if the mail failed
 
 #### Scenario: Action gone after a failure
 - **WHEN** a resend of a cancellation to a member with a revoked link failed and the overview then loads with the mail waiting
-- **THEN** the row shows "link revoked", in German "Link widerrufen", without the button and without an error alert
+- **THEN** the row shows "link revoked", in German "Link widerrufen", without the button and without an error alert behind the question
 
 #### Scenario: Resend refused
 - **WHEN** an organizer resends an invitation or a cancellation and the server refuses
-- **THEN** the button stays and the row shows an error alert
+- **THEN** the button stays, and the question stays open and shows an error alert
 
 #### Scenario: Closed gathering
 - **WHEN** the gathering has ended and a member's mail failed
-- **THEN** the row shows the sign of a warning with the notice and no button "Resend", in German "Neu senden"
+- **THEN** the row shows the sign of a warning with the notice and no button to resend
 
 ### Requirement: Gathering without invitations
 An overview of an open gathering in no project without invitations SHALL show, instead of summary, search, filters and list, a section "Nobody invited yet", in German "Noch niemand eingeladen", that says each member receives a mail with a personal link and offers the link "Invite members", in German "Mitglieder einladen", in the primary look, which opens the choice of members. The overview SHALL offer no button that invites members directly.
@@ -1400,15 +1400,15 @@ While "Section" is chosen in "Group by", the overview SHALL group the shown rows
 - **THEN** the heading reads "Alto (2)"
 
 ### Requirement: Notify action on the overview
-While an active member at a gathering is not notified yet and the gathering is neither cancelled nor ended, the summary of the overview SHALL offer next to the remind button "Notify 4 members", in German "4 Mitglieder benachrichtigen", or "Notify one member", in German "Ein Mitglied benachrichtigen", with the variant `primary`, counting these members. It SHALL be the one `primary` action of the overview.
+While an active member at a gathering is not notified yet and the gathering is neither cancelled nor ended, the summary of the overview SHALL offer next to the remind button "Notify line-up ({count})", in German "Mitwirkende benachrichtigen ({count})", with the variant `primary`, where `{count}` counts these members and is part of the accessible name. It SHALL be the one `primary` action of the overview.
 
 #### Scenario: Button names the count
 - **WHEN** an organizer opens the overview of an open gathering at which four active members and one inactive member are not notified yet
-- **THEN** the summary shows the button "Notify 4 members" with the variant `primary`
+- **THEN** the summary shows the button "Notify line-up (4)", in German "Mitwirkende benachrichtigen (4)", with the variant `primary`
 
 #### Scenario: One member
 - **WHEN** one active member at an open gathering is not notified yet
-- **THEN** the summary shows "Notify one member"
+- **THEN** the summary shows "Notify line-up (1)"
 
 #### Scenario: Everyone notified
 - **WHEN** every active member at a gathering is notified
@@ -1418,19 +1418,19 @@ While an active member at a gathering is not notified yet and the gathering is n
 - **WHEN** a gathering with members who are not notified yet is cancelled or has ended
 - **THEN** the overview shows no button to notify
 
-### Requirement: Dialog of "Notify members"
-The button SHALL open a shadcn `Dialog` with the title "Notify members?", in German "Mitglieder benachrichtigen?", the text "4 members of the line-up receive the invitation to {title}.", in German "4 Mitwirkende bekommen die Einladung zu {title}.", and below it the names as text, joined as places are joined. With more than twelve names they SHALL stand behind "Show names", in German "Namen zeigen". It SHALL offer "Notify", in German "Benachrichtigen", and "Back", in German "Zurück".
+### Requirement: Dialog of "Notify line-up" on the overview
+The button SHALL open a shadcn `Dialog` with the title "Notify the line-up?", in German "Mitwirkende benachrichtigen?", the text "4 members of the line-up receive the invitation to {title} by mail.", in German "4 Mitwirkende bekommen die Einladung zum Treffen {title} per Mail.", and below it the names as text, joined as places are joined. With more than twelve names they SHALL stand behind "Show names", in German "Namen zeigen". It SHALL offer "Notify", in German "Benachrichtigen", and "Back", in German "Zurück".
 
 #### Scenario: Dialog with four names
-- **WHEN** an organizer chooses "Notify 4 members" on the overview of "Probe"
-- **THEN** a dialog opens with "Notify members?", "4 members of the line-up receive the invitation to Probe.", the four names joined with "and", "Notify" and "Back", and no mail is queued
+- **WHEN** an organizer chooses "Notify line-up (4)" on the overview of "Probe"
+- **THEN** a dialog opens with "Notify the line-up?", "4 members of the line-up receive the invitation to Probe by mail.", the four names joined with "and", "Notify" and "Back", and no mail is queued
 
 #### Scenario: Many names
 - **WHEN** an organizer opens the dialog for 13 members
 - **THEN** the names stand behind "Show names", and choosing it shows all 13
 
-### Requirement: Focus in the dialog of "Notify members"
-On opening the dialog of "Notify members" the focus SHALL lie on "Back", so that Enter sends nothing. The dialog SHALL trap Tab, close with Escape while no send runs and return the focus to its trigger. Nothing SHALL be sent before "Notify".
+### Requirement: Focus in the dialog of "Notify line-up" on the overview
+On opening this dialog the focus SHALL lie on "Back", so that Enter sends nothing. The dialog SHALL trap Tab, close with Escape while no send runs and return the focus to its trigger. Nothing SHALL be sent before "Notify".
 
 #### Scenario: Focus on opening
 - **WHEN** an organizer opens the dialog
@@ -1442,14 +1442,14 @@ On opening the dialog of "Notify members" the focus SHALL lie on "Back", so that
 
 #### Scenario: Escape
 - **WHEN** an organizer opens the dialog and presses Escape
-- **THEN** the dialog closes, the focus is on "Notify 4 members" and no mail is queued
+- **THEN** the dialog closes, the focus is on "Notify line-up (4)" and no mail is queued
 
-### Requirement: Outcome of "Notify members"
-After the server accepts, the dialog SHALL close, the overview SHALL reload and the success alert "4 members notified.", in German "4 Mitglieder benachrichtigt.", or "One member notified.", in German "Ein Mitglied benachrichtigt.", SHALL stand in the summary and take the focus. When the server refuses or fails, the dialog SHALL stay open and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"` inside it, and nothing SHALL be sent.
+### Requirement: Outcome of "Notify line-up" on the overview
+After the server accepts, the dialog SHALL close, the overview SHALL reload and the success alert "4 members of the line-up notified.", in German "4 Mitwirkende benachrichtigt.", or "One member of the line-up notified.", in German "Ein Mitwirkender benachrichtigt.", SHALL stand in the summary and take the focus. When the server reports a count of 0, the alert SHALL read "Nobody left to notify.", in German "Niemand mehr zu benachrichtigen." When the server refuses or fails, the dialog SHALL stay open and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"` inside it, and nothing SHALL be sent.
 
 #### Scenario: Server accepts
 - **WHEN** an organizer confirms with "Notify" and the server reports a count of 4
-- **THEN** the dialog closes, the rows no longer read "not notified yet", the button to notify is gone and the focus is on "4 members notified."
+- **THEN** the dialog closes, the rows no longer read "not notified yet", the button to notify is gone and the focus is on "4 members of the line-up notified."
 
 #### Scenario: Server refuses
 - **WHEN** an organizer confirms with "Notify" and the server answers with status 422 and the code `cancelled`
@@ -1460,11 +1460,11 @@ After the server accepts, the dialog SHALL close, the overview SHALL reload and 
 - **THEN** the dialog stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
 
 ### Requirement: Row that is not notified
-A row of an invitation that is not notified SHALL show its status, "Pending", in German "Offen", while nobody answered, and below it, muted, "not notified yet", in German "noch nicht benachrichtigt", without a sign and without colour. It SHALL show neither "link revoked" nor "Resend".
+A row of an invitation that is not notified SHALL show its status, "Pending", in German "Offen", while nobody answered, and below it, muted, "not notified yet", in German "noch nicht benachrichtigt", without a sign and without colour. It SHALL show neither "link revoked" nor "Send invitation".
 
 #### Scenario: Row of a member from the line-up
 - **WHEN** an organizer opens the overview of a gathering at which a member stands who is not notified yet
-- **THEN** the row of the member shows "Pending" and "not notified yet" and no sign of a warning, "link revoked" or "Resend"
+- **THEN** the row of the member shows "Pending" and "not notified yet" and no sign of a warning, "link revoked" or "Send invitation"
 
 #### Scenario: Answered by an organizer before the mail
 - **WHEN** an organizer saved an acceptance for an active member who is not notified yet and opens the overview
@@ -1478,76 +1478,54 @@ For a gathering in a project the row of an inactive member SHALL show "Inactive"
 - **THEN** the row of Ben shows "Inactive"
 
 ### Requirement: Section "At this gathering"
-For a gathering in a project the section "Invitations" SHALL be named "At this gathering", in German "An diesem Treffen", SHALL offer no action to invite and SHALL keep "Cancel gathering". While the gathering is neither cancelled nor ended it SHALL offer "Add member", in German "Mitglied hinzufügen", with the variant `outline`, as its first action above "Cancel gathering", as a link in the look of a button that opens the page "Edit line-up" of the project with the overview as its origin.
+For a gathering in a project the section "Invitations" SHALL be named "At this gathering", in German "An diesem Treffen", SHALL offer no action to invite and SHALL keep "Cancel gathering". While the gathering is neither cancelled nor ended it SHALL offer "Set line-up", in German "Mitwirkende festlegen", with the variant `outline`, as its first action above "Cancel gathering", as a link in the look of a button that opens the page "Set line-up" of the project with the overview as its origin.
 
 #### Scenario: Gathering in one project
 - **WHEN** an organizer opens the overview of an open gathering in the project Weihnachtsoratorium with members at it
-- **THEN** the section reads "At this gathering", shows no link to invite, shows "Add member" above "Cancel gathering", and "Add member" opens "Line-up of Weihnachtsoratorium" with the sentence about the whole project
+- **THEN** the section reads "At this gathering", shows no link to invite, shows "Set line-up" above "Cancel gathering", and "Set line-up" opens "Line-up of Weihnachtsoratorium" with the sentence about the whole project
 
 #### Scenario: Closed gathering
 - **WHEN** an organizer opens the overview of a cancelled or ended gathering in a project
-- **THEN** the section shows no "Add member"
+- **THEN** the section shows no "Set line-up"
 
 #### Scenario: Gathering without a project
 - **WHEN** an organizer opens the overview of an open gathering in no project with invitations
 - **THEN** the section reads "Invitations" and offers the link to invite as before
 
-### Requirement: Add member in two projects
-For a gathering in two projects the section SHALL show one link per project in place of "Add member", each reading "Add member to {name}", in German "Mitglied zu {name} hinzufügen", and opening the page "Edit line-up" of that project. In a wide container the links SHALL stand side by side, in a narrow one below each other. A name of 100 characters SHALL break inside its link.
+### Requirement: Set line-up in two projects
+For a gathering in two projects the section SHALL show one link per project in place of "Set line-up", each reading "Set line-up of {name}", in German "Mitwirkende im Projekt {name} festlegen", and opening the page "Set line-up" of that project. In a wide container the links SHALL stand side by side, in a narrow one below each other. A name of 100 characters SHALL break inside its link.
 
 #### Scenario: Two projects
 - **WHEN** an organizer opens the overview of an open gathering in the projects Weihnachtsoratorium and Passion
-- **THEN** the section shows "Add member to Weihnachtsoratorium" and "Add member to Passion", and each opens the page "Edit line-up" of its project
+- **THEN** the section shows "Set line-up of Weihnachtsoratorium" and "Set line-up of Passion", and each opens the page "Set line-up" of its project
 
 #### Scenario: Long name at enlarged text
 - **WHEN** one of the projects has a name of 100 characters without spaces and the overview is shown at 390 px with text at 200 %
 - **THEN** the whole link text is visible inside the page and the page scrolls only vertically
 
 ### Requirement: Gathering in a project without members
-An open gathering in a project without invitations SHALL show, in place of the summary and the list, the section "Nobody at this gathering yet", in German "Noch niemand an diesem Treffen", with "Whoever is in the line-up of {name} stands here.", in German "Wer in {name} mitwirkt, steht hier.", the link "To the project", in German "Zum Projekt", in the look of a `primary` button, and "Add member" with the variant `outline`, side by side in a wide container and below each other in a narrow one.
+An open gathering in a project without invitations SHALL show, in place of the summary and the list, the section "Nobody at this gathering yet", in German "Noch niemand an diesem Treffen", with "Whoever is in the line-up of {name} stands here.", in German "Wer im Projekt {name} mitwirkt, steht hier.", the link "To the project", in German "Zum Projekt", in the look of a `primary` button, and "Set line-up" with the variant `outline`, side by side in a wide container and below each other in a narrow one.
 
 #### Scenario: One project
 - **WHEN** an organizer opens the overview of an open gathering in the project Weihnachtsoratorium without invitations
-- **THEN** the page shows "Nobody at this gathering yet", "Whoever is in the line-up of Weihnachtsoratorium stands here.", "To the project", which opens the page of the project, and "Add member", and no summary
+- **THEN** the page shows "Nobody at this gathering yet", "Whoever is in the line-up of Weihnachtsoratorium stands here.", "To the project", which opens the page of the project, and "Set line-up", and no summary
 
 ### Requirement: Gathering in two projects without members
-For an open gathering in two projects without any invitation `{name}` in the sentence of "Nobody at this gathering yet" SHALL join both names as places are joined, each project SHALL get a link of its own in place of "To the project" that reads its name, and "Add member" SHALL split into one link per project, as in "Add member in two projects".
+For an open gathering in two projects without any invitation `{name}` in the sentence of "Nobody at this gathering yet" SHALL join both names as places are joined, in German after "in den Projekten", each project SHALL get a link of its own in place of "To the project" that reads its name, and "Set line-up" SHALL split into one link per project, as in "Set line-up in two projects".
 
 #### Scenario: Two projects
 - **WHEN** an organizer opens the overview of an open gathering in the projects Weihnachtsoratorium and Passion without invitations
-- **THEN** the page reads "Whoever is in the line-up of Weihnachtsoratorium and Passion stands here." and shows the links "Weihnachtsoratorium", "Passion", "Add member to Weihnachtsoratorium" and "Add member to Passion"
-
-### Requirement: Cancelling a gathering in a project
-For a gathering in a project and for a gathering with an invitation that is not notified yet, the description of the question before a cancellation SHALL read "Everyone who has a mail about it is informed by mail.", in German "Alle, die eine Mail dazu haben, werden per Mail informiert.", in place of the description for a gathering without a project.
-
-#### Scenario: Question in a project
-- **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe" in a project
-- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail."
-
-#### Scenario: Question after leaving the project
-- **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe", which left its project and keeps an invitation that is not notified
-- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail."
-
-### Requirement: Cancelling a gathering with asked members or unknown invitations
-For a gathering whose overview counts more members in `cancellationMails` than it has rows, because a mail of a project named it to a member without a notified invitation there, the description of the question before a cancellation SHALL be the one of a gathering in a project. The same SHALL hold while the invitations of the gathering are not known, because the overview has not loaded or failed to load.
-
-#### Scenario: Question before the overview has loaded
-- **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe" in no project before its invitations are known
-- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail." and keeps that text when the invitations arrive
-
-#### Scenario: Question for asked members after leaving the project
-- **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe", which left its project, whose only invitation is notified and whose overview carries `cancellationMails` 2, because a mail of the project named it to an asked member
-- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail."
+- **THEN** the page reads "Whoever is in the line-up of Weihnachtsoratorium and Passion stands here.", in German "Wer in den Projekten Weihnachtsoratorium und Passion mitwirkt, steht hier.", and shows the links "Weihnachtsoratorium", "Passion", "Set line-up of Weihnachtsoratorium" and "Set line-up of Passion"
 
 ### Requirement: Page of an invitation that is not notified
-For an invitation that is not notified the section "Personal link" on the page of one invitation SHALL show "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link and SHALL show no "Revoke link". "Resend" there SHALL send the invitation mail and make the member notified. The response form SHALL work as for any invitation.
+For an invitation that is not notified the section "Personal link" on the page of one invitation SHALL show "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link and SHALL show no "Revoke link". "Send invitation", in German "Einladung senden", there SHALL ask as "Question before an invitation to one member" says, send the invitation mail and make the member notified. The response form SHALL work as for any invitation.
 
 #### Scenario: State of the link
 - **WHEN** an organizer opens the page of an invitation that is not notified
-- **THEN** the section "Personal link" reads "not notified yet", offers "Resend" and no "Revoke link"
+- **THEN** the section "Personal link" reads "not notified yet", offers "Send invitation" and no "Revoke link"
 
 #### Scenario: Resend from the page
-- **WHEN** the organizer chooses "Resend" there
+- **WHEN** the organizer chooses "Send invitation" there and confirms
 - **THEN** the invitation mail is queued and the section shows the state of an active link
 
 #### Scenario: Answer for the member
@@ -1628,7 +1606,7 @@ A member taken out at a gathering SHALL not stand there.
 - **THEN** the gathering list and the page of the project count two accepted members for it
 
 ### Requirement: Taken out member left out of counts
-Wherever a requirement speaks of the invitations of a gathering, its invited members or the members at it, the taken out member SHALL be left out. That covers the counts of the gathering list and of the page of a project, the counts behind each name in the section "Line-up" of a project, the rows, totals, filters, count and staffing block of the overview, the CSV file, the attendees and counts of the response page, "Notify members", the reminder and the mail and question of a cancellation.
+Wherever a requirement speaks of the invitations of a gathering, its invited members or the members at it, the taken out member SHALL be left out. That covers the counts of the gathering list and of the page of a project, the counts behind each name in the section "Line-up" of a project, the rows, totals, filters, count and staffing block of the overview, the CSV file, the attendees and counts of the response page, "Notify line-up", the reminder and the mail and question of a cancellation.
 
 #### Scenario: Overview and CSV file
 - **WHEN** an organizer opens the overview of a gathering at which Clara is taken out and downloads its CSV file
@@ -1731,16 +1709,16 @@ The section "This gathering" SHALL hold the button "Take off this gathering", in
 - **WHEN** an organizer opens the section "This gathering" for Clara Grün
 - **THEN** it holds the button "Take off this gathering" with the variant `outline` and the accessible name "Take off this gathering: Clara Grün", in German "Clara Grün von diesem Treffen nehmen"
 
-### Requirement: Action "Edit the line-up at this gathering"
-While a gathering in a project is neither cancelled nor ended, its section "At this gathering" SHALL offer "Edit the line-up at this gathering", in German "Mitwirkende an diesem Treffen bearbeiten", with the variant `outline`, next to "Add member" as a link in the look of a button that opens the page "Line-up at this gathering".
+### Requirement: Action "Set the line-up at this gathering"
+While a gathering in a project is neither cancelled nor ended, its section "At this gathering" SHALL offer "Set the line-up at this gathering", in German "Mitwirkende an diesem Treffen festlegen", with the variant `outline`, next to "Set line-up" as a link in the look of a button that opens the page "Line-up at this gathering".
 
 #### Scenario: Open gathering in a project
 - **WHEN** an organizer opens the overview of an upcoming gathering in a project
-- **THEN** the section "At this gathering" offers "Edit the line-up at this gathering", which opens `/gatherings/<id>/line-up`
+- **THEN** the section "At this gathering" offers "Set the line-up at this gathering", which opens `/gatherings/<id>/line-up`
 
 #### Scenario: Closed gathering
 - **WHEN** an organizer opens the overview of a cancelled or ended gathering in a project
-- **THEN** the section offers no "Edit the line-up at this gathering"
+- **THEN** the section offers no "Set the line-up at this gathering"
 
 ### Requirement: List "Taken out" on the overview
 While a gathering in a project is neither cancelled nor ended and a member whom a line-up of its projects holds is taken out there, the section "At this gathering" SHALL show below its links the list "Taken out ({count})", in German "Herausgenommen ({count})", with an `h3` heading. Each row SHALL show the name, muted the section, and the button "Take back", in German "Wieder aufnehmen", with the variant `outline`.
@@ -1779,17 +1757,17 @@ The focus SHALL move to the heading "Taken out" or, once the list is empty, to t
 - **THEN** the list is gone and the focus is on the heading "At this gathering"
 
 ### Requirement: Everyone taken out
-When every member at an open gathering in a project is taken out, the overview SHALL show the section "Nobody at this gathering yet" as for a gathering without members, and that section SHALL also offer "Edit the line-up at this gathering" and the list "Taken out".
+When every member at an open gathering in a project is taken out, the overview SHALL show the section "Nobody at this gathering yet" as for a gathering without members, and that section SHALL also offer "Set the line-up at this gathering" and the list "Taken out".
 
 #### Scenario: All taken out
 - **WHEN** an organizer takes every member of the line-up off an upcoming gathering
-- **THEN** the overview shows "Nobody at this gathering yet" without a summary, with "Edit the line-up at this gathering" and "Taken out" listing every member
+- **THEN** the overview shows "Nobody at this gathering yet" without a summary, with "Set the line-up at this gathering" and "Taken out" listing every member
 
 ### Requirement: Page "Line-up at this gathering"
-The page SHALL live at `/gatherings/<id>/line-up` in the whole frame. Its heading `h1` and its browser tab SHALL read "Line-up at {title}", in German "Mitwirkende an {title}", with the days of the gathering muted below. A gathering in no project, a cancelled one and an ended one SHALL redirect to its overview. A failed load SHALL show the error of the route.
+The page SHALL live at `/gatherings/<id>/line-up` in the whole frame. Its heading `h1` and its browser tab SHALL read "Line-up at {title}", in German "Mitwirkende am Treffen {title}", with the days of the gathering muted below. A gathering in no project, a cancelled one and an ended one SHALL redirect to its overview. A failed load SHALL show the error of the route.
 
 #### Scenario: Open the page
-- **WHEN** an organizer chooses "Edit the line-up at this gathering" on the overview of "Stimmprobe"
+- **WHEN** an organizer chooses "Set the line-up at this gathering" on the overview of "Stimmprobe"
 - **THEN** the page "Line-up at Stimmprobe" opens with the browser tab of the same name and the days of the gathering below the heading
 
 #### Scenario: Gathering in no project
@@ -1856,14 +1834,26 @@ While a tick is set, the status line SHALL be followed by "Clear all ticks", in 
 - **THEN** every row is unticked, the button is gone and the focus is on the status line
 
 ### Requirement: Search on the page "Line-up at this gathering"
-The search SHALL filter the rows by name. A search without a match SHALL show "No member matches the search.", in German "Kein Mitglied passt auf die Suche.", and "Reset search", in German "Suche zurücksetzen", which SHALL empty the search and move the focus to the search field.
+The search SHALL filter the rows by name. When search and view leave no row, the page SHALL name the cause and quote the search term, as "Empty list after filter or search" of `user-interface` asks, and offer "Reset search and filters", in German "Suche und Filter zurücksetzen". The button SHALL empty the search, choose the view "All" and move the focus to the search field.
 
 #### Scenario: Search without a match
-- **WHEN** an organizer enters a name that no row has and then chooses "Reset search"
-- **THEN** the page first shows "No member matches the search." with "Reset search", then every row again with the focus on the search field
+- **WHEN** an organizer enters "xyz", which no row has, and then chooses "Reset search and filters"
+- **THEN** the page first shows "No member matches the search “xyz”.", in German "Kein Mitglied passt auf die Suche „xyz“.", with "Reset search and filters", then every row again with the focus on the search field
+
+#### Scenario: View without a member
+- **WHEN** nobody is taken out at the gathering and an organizer chooses the view "Taken out", in German "Herausgenommen"
+- **THEN** the place of the rows shows "No member matches the filter.", in German "Kein Mitglied passt auf den Filter.", and "Reset search and filters", which chooses the view "All", shows every row and moves the focus to the search field
+
+#### Scenario: Search and view without a match
+- **WHEN** an organizer chooses the view "Taken out" and enters "xyz", which no row of it matches
+- **THEN** the page shows "No member matches the search “xyz” and the filter.", in German "Kein Mitglied passt auf die Suche „xyz“ und den Filter."
+
+#### Scenario: Nobody in the line-up
+- **WHEN** an organizer opens the page of a gathering whose projects have an empty line-up
+- **THEN** the place of the rows shows "Nobody is in the line-up yet.", in German "Noch niemand wirkt mit.", without a button
 
 ### Requirement: Saving the line-up at a gathering
-"Save" and "Cancel" SHALL stand in the bar of the page "Edit line-up" with its region with `role="alert"`. "Save" SHALL take off every member whose tick was cleared and take back every member who was ticked, in one step, and open the overview with "{count} members of the line-up taken out.", in German "{count} Mitwirkende herausgenommen.", as an `Alert` of the kind success with `data-arrival-focus`. "Save" without a change and "Cancel" SHALL open the overview without a notice and change nothing.
+"Save" and "Cancel" SHALL stand in the bar of the page "Set line-up" with its region with `role="alert"`. "Save" SHALL take off every member whose tick was cleared and take back every member who was ticked, in one step, and open the overview with "{count} members of the line-up taken out.", in German "{count} Mitwirkende herausgenommen.", as an `Alert` of the kind success with `data-arrival-focus`. "Save" without a change and "Cancel" SHALL open the overview without a notice and change nothing.
 
 #### Scenario: Sectional rehearsal of 18 out of 25
 - **WHEN** an organizer clears all ticks, ticks the seven sopranos and chooses "Save"
@@ -1967,12 +1957,12 @@ While the send runs, Escape, "Back" and a click outside the dialog "Remind membe
 - **WHEN** an organizer presses "Send reminders", then Escape before the server answers, and the server answers with status 500
 - **THEN** the dialog is still open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it
 
-### Requirement: Closing the dialog "Notify members?" during the send
-While the send runs, Escape, "Back" and a click outside the dialog "Notify members?" SHALL leave it open, and "Back" SHALL be disabled like "Notify". The dialog SHALL close on its own only after a successful send. After a failed send, "Back", Escape and a click outside SHALL close it again.
+### Requirement: Closing the dialog of "Notify line-up" on the overview during the send
+While the send runs, Escape, "Back" and a click outside the dialog "Notify the line-up?" SHALL leave it open, and "Back" SHALL be disabled like "Notify". The dialog SHALL close on its own only after a successful send. After a failed send, "Back", Escape and a click outside SHALL close it again.
 
 #### Scenario: Escape during the send
 - **WHEN** an organizer presses "Notify" and then Escape before the server answers
-- **THEN** the dialog stays open, and once the server answers with status 201 the dialog closes and the summary shows "4 members notified."
+- **THEN** the dialog stays open, and once the server answers with status 201 the dialog closes and the summary shows "4 members of the line-up notified."
 
 #### Scenario: "Back" during the send
 - **WHEN** an organizer presses "Notify" and the server has not answered yet
@@ -1984,7 +1974,7 @@ While the send runs, Escape, "Back" and a click outside the dialog "Notify membe
 
 #### Scenario: Failed send after a close attempt
 - **WHEN** an organizer presses "Notify", then Escape before the server answers, and the server answers with status 500
-- **THEN** the dialog is still open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it and returns the focus to "Notify 4 members"
+- **THEN** the dialog is still open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it and returns the focus to "Notify line-up (4)"
 
 ### Requirement: Focus after a failed save of a response
 After a save of the response form that fails and shows its text in its alert region, the focus SHALL lie on the save button the person pressed, "Save response", in German "Antwort speichern", or "Save decline", in German "Absage speichern", once it is enabled again, unless the person has moved the focus out of the form during the save. The focus SHALL never lie on the body. A refusal with 422 for a field SHALL still move the focus to the first refused field.
@@ -2055,26 +2045,26 @@ The overview SHALL show a section name of 100 characters without a space whole w
 - **THEN** the row of the member shows all 100 letters of the section name inside the screen, and the page scrolls only vertically
 
 ### Requirement: Resend button in a row of the overview
-While the gathering is neither cancelled nor ended, the button "Resend", in German "Neu senden", SHALL stand after both notices and send the invitation again. While the gathering is cancelled and has not ended, the button SHALL stand only after "mail failed", in German "Mail gescheitert", and send the cancellation again. Once the gathering has ended, no row SHALL show the button.
+While the gathering is neither cancelled nor ended, the button "Send invitation", in German "Einladung senden", SHALL stand after both notices and send the invitation again once the organizer has confirmed. While the gathering is cancelled and has not ended, the button "Send cancellation", in German "Absage senden", SHALL stand only after "mail failed", in German "Mail gescheitert", and send the cancellation again once the organizer has confirmed. Once the gathering has ended, no row SHALL show either button.
 
 #### Scenario: Failed cancellation
 - **WHEN** the cancellation mail to Emil Petersen failed and the cancelled gathering has not ended
-- **THEN** his row shows "mail failed", in German "Mail gescheitert", and a button "Resend", in German "Neu senden", with the accessible name "Resend mail to Emil Petersen", in German "Mail neu senden an Emil Petersen", which sends `POST /api/invitations/{id}/cancellation-mail` and no `POST /api/invitations/{id}/resend`
+- **THEN** his row shows "mail failed", in German "Mail gescheitert", and a button "Send cancellation", in German "Absage senden", with the accessible name "Send cancellation to Emil Petersen", in German "Absage senden an Emil Petersen", which sends after the confirmation `POST /api/invitations/{id}/cancellation-mail` and no `POST /api/invitations/{id}/resend`
 
 #### Scenario: Revoked link at a cancelled gathering
 - **WHEN** the link of a member is revoked, no mail to the member failed and the gathering is cancelled
-- **THEN** the row shows "link revoked", in German "Link widerrufen", and no button "Resend"
+- **THEN** the row shows "link revoked", in German "Link widerrufen", and no button to resend
 
 #### Scenario: Cancelled gathering that has ended
 - **WHEN** the cancellation mail to a member failed and the cancelled gathering has ended
-- **THEN** the row shows "mail failed", in German "Mail gescheitert", and no button "Resend"
+- **THEN** the row shows "mail failed", in German "Mail gescheitert", and no button to resend
 
 #### Scenario: Failed invitation mail before the cancellation
 - **WHEN** the invitation mail to a member failed and an organizer cancels the gathering on its page
-- **THEN** the row shows neither "mail failed", in German "Mail gescheitert", nor the button "Resend", in German "Neu senden", also when the overview then fails to load, until a loaded overview says that the cancellation mail failed
+- **THEN** the row shows neither "mail failed", in German "Mail gescheitert", nor a button to resend, also when the overview then fails to load, until a loaded overview says that the cancellation mail failed
 
 #### Scenario: Open gathering
-- **WHEN** the invitation mail to a member failed, the gathering is open and an organizer presses "Resend"
+- **WHEN** the invitation mail to a member failed, the gathering is open and an organizer confirms "Send invitation"
 - **THEN** the page sends `POST /api/invitations/{id}/resend` and no `POST /api/invitations/{id}/cancellation-mail`
 
 ### Requirement: Days of a period checked on saving
@@ -2147,10 +2137,10 @@ When the download of the CSV file fails, the overview SHALL show the text that "
 
 #### Scenario: Download after the session ended
 - **WHEN** an organizer presses "Download CSV" and the server answers with 401
-- **THEN** the region with `role="alert"` below the link shows "You are signed out. Sign in again.", in German "Du bist abgemeldet. Melde dich neu an.", as an `Alert` of the kind error, and the sign-in page opens
+- **THEN** the sign-in page opens and the region with `role="alert"` below the link stays empty
 
 ### Requirement: Answers that count as a failed download of the overview
-Any answer other than the file and a missing answer SHALL count as a failure of the download of the CSV file.
+Any answer other than the file and a missing answer SHALL count as a failure of the download of the CSV file. After an answer with status 401, "Failure after the session ended" of `user-interface` SHALL apply instead.
 
 #### Scenario: No connection
 - **WHEN** an organizer presses "Download CSV" and the request gets no answer
@@ -2227,7 +2217,7 @@ The alert of a failed download and a running download of the CSV file SHALL belo
 - **THEN** the overview of the other gathering shows no alert
 
 ### Requirement: Overview download after leaving the overview
-A download of the CSV file SHALL go on after the organizer has left its overview, and the browser SHALL save its file. After a return while it runs, a press SHALL start no second download. After a failure, the overview of its gathering SHALL show the alert, also after a return, until the next press that downloads the file or until the client loads anew. The alert of a status 401 SHALL go away once the check of the session has answered with 401.
+A download of the CSV file SHALL go on after the organizer has left its overview, and the browser SHALL save its file. After a return while it runs, a press SHALL start no second download. After a failure, the overview of its gathering SHALL show the alert, also after a return, until the next press that downloads the file or until the client loads anew. After an answer with status 401 no alert SHALL show, also not after a new sign-in.
 
 #### Scenario: Late success of the gathering left behind
 - **WHEN** the download of one gathering still runs, the organizer goes straight to the overview of another gathering and the server then answers with the file
@@ -2240,6 +2230,10 @@ A download of the CSV file SHALL go on after the organizer has left its overview
 #### Scenario: Return after a late failure
 - **WHEN** the download of one gathering has failed with status 500 while the organizer was on the overview of another gathering and the organizer returns to the first one
 - **THEN** the overview of the first gathering shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
+
+#### Scenario: Session ended after leaving the overview
+- **WHEN** the download still runs, the organizer opens the list of members, the server answers the download with status 401 and the organizer signs in again in the same tab
+- **THEN** the sign-in page opened, the list of members opens after signing in, and the overview of the gathering shows no alert
 
 ### Requirement: Announcement of a failure after a return
 An alert of a failed download that shows from the moment the overview opens SHALL stand in no region with `role="alert"`. The next press that downloads the file SHALL bring the region back before that download can fail, so that a screen reader announces a new failure.
@@ -2577,26 +2571,19 @@ While the download behind "Add to calendar", in German "In Kalender eintragen", 
 - **THEN** the button is locked before that press, and exactly one request for the calendar file of the first link goes out
 
 ### Requirement: Notice after resending from the overview
-After "Resend", in German "Neu senden", in a row of the overview has succeeded, a notice SHALL stand in that row and take the focus. It SHALL read "New link resent to {name}.", in German "Neuen Link an {name} gesendet.", with the first name of the member. After a resent cancellation, which carries no link, it SHALL read "Cancellation resent to {name}.", in German "Absage erneut an {name} gesendet." It SHALL go when the row leaves the list or offers "Resend" again.
+After "Send invitation", in German "Einladung senden", or "Send cancellation", in German "Absage senden", in a row of the overview has succeeded, the question SHALL close and a notice SHALL stand in that row and take the focus. It SHALL read "New link resent to {name}.", in German "Neuen Link an {name} gesendet.", with the first name of the member. After a resent cancellation, which carries no link, it SHALL read "Cancellation resent to {name}.", in German "Absage erneut an {name} gesendet." It SHALL go when the row leaves the list or offers the button again.
 
 #### Scenario: Invitation resent
-- **WHEN** an organizer presses "Resend" in the row of Emil Petersen at an open gathering and the server accepts
-- **THEN** the row shows "New link resent to Emil.", the notice has the focus and "Resend" is gone
+- **WHEN** an organizer confirms "Send invitation" for the row of Emil Petersen at an open gathering and the server accepts
+- **THEN** the row shows "New link resent to Emil.", the notice has the focus and "Send invitation" is gone
 
 #### Scenario: Cancellation resent
-- **WHEN** an organizer presses "Resend" in the row of Emil Petersen at a cancelled gathering and the server accepts
+- **WHEN** an organizer confirms "Send cancellation" for the row of Emil Petersen at a cancelled gathering and the server accepts
 - **THEN** the row shows "Cancellation resent to Emil." and the notice has the focus
 
 #### Scenario: New mail fails too
 - **WHEN** the notice stands and the overview loads again with the mail of that row failed
-- **THEN** the row shows "mail failed", in German "Mail gescheitert", with "Resend" and no notice of success
-
-### Requirement: Announcement of the notice after resending
-The notice of "Notice after resending from the overview" SHALL stand in a region with `role="status"` that exists before the press. When the person has moved the focus to another control meanwhile, the focus SHALL stay there.
-
-#### Scenario: Focus elsewhere
-- **WHEN** an organizer presses "Resend" in a row, moves the focus to the search and the server accepts
-- **THEN** the focus stays in the search and a screen reader announces the notice
+- **THEN** the row shows "mail failed", in German "Mail gescheitert", with the button to resend and no notice of success
 
 ### Requirement: Kept overview behind a skeleton or a failure
 A skeleton or a failure in place of the overview SHALL not reset its search, its filters, "Sort by", "Group by" or the open or closed state of "More filters". "Return to the overview" SHALL also hold when the overview first shows a skeleton or a failure on that return.
@@ -2608,3 +2595,133 @@ A skeleton or a failure in place of the overview SHALL not reset its search, its
 #### Scenario: Failure on the return
 - **WHEN** the overview fails on that return and the organizer presses "Try again", in German "Erneut versuchen", which succeeds
 - **THEN** the search field reads "Becker" and "Accepted" is on
+
+### Requirement: Closed gathering without invitations
+The responses of a cancelled or ended gathering without invitations SHALL consist of the one muted sentence "Nobody was invited.", in German "Niemand war eingeladen.", without summary, staffing, search, filters, sorting, count, button that resets and link to download. Once that is known, the section "Invitations" or "At this gathering" SHALL be left out, unless it shows a message after an action or the question before a cancellation is still open.
+
+#### Scenario: Cancelled without invitations
+- **WHEN** an organizer opens the overview of a cancelled gathering without invitations while the ensemble has sections
+- **THEN** the page shows "Nobody was invited." once, neither "Nobody matches the filters." nor "Reset search and filters", no search field, no "Sort by", no "Download CSV" and no heading "Invitations", and "Delete gathering" stays
+
+#### Scenario: Ended without invitations in a project
+- **WHEN** an organizer opens the overview of an ended gathering in a project without invitations
+- **THEN** the page shows "Nobody was invited." and no heading "At this gathering"
+
+#### Scenario: Cancelled a moment ago
+- **WHEN** an organizer confirms the question before the cancellation of a gathering without invitations
+- **THEN** the page shows "Nobody was invited.", the section "Nobody invited yet", in German "Noch niemand eingeladen", is gone and the focus is on "Cancelled", in German "Abgesagt", in the head of the overview
+
+#### Scenario: Message after an action
+- **WHEN** an organizer arrives from an action whose message stands in the section "Invitations" and the gathering was cancelled without invitations meanwhile
+- **THEN** the section shows the message
+
+#### Scenario: Closed gathering with invitations
+- **WHEN** an organizer opens the overview of a cancelled gathering with one invitation
+- **THEN** the page shows summary, search, filters, the row, "Download CSV" and the section "Invitations"
+
+### Requirement: Label and select of sorting and grouping
+On the overview, "Sort by", in German "Sortieren nach", and "Group by", in German "Gruppieren nach", SHALL each form a pair of a label and its select. The select SHALL stand right of its label on the same line while both fit on one line.
+
+#### Scenario: Room for one pair with text at 200 %
+- **WHEN** an organizer with the client in English opens the overview at 390 px with the text enlarged to 200 % and "Name" chosen in "Sort by" and "Section" in "Group by"
+- **THEN** the select of "Sort by" stands right of its label, because both fit on one line, and the select of "Group by" stands below its label, because they do not
+
+### Requirement: Arrangement of the pairs of sorting and grouping
+On a page narrower than 34rem the pairs of "Sort by" and "Group by" SHALL stand below each other, "Sort by" first and "Group by" 1rem below it, and selects that stand right of their labels SHALL start at the same left edge where each line has room for the wider of the two labels and the select of the line. On a wider page both pairs SHALL share one line while they fit.
+
+#### Scenario: Phone in portrait format
+- **WHEN** an organizer opens the overview at 320 px and at 390 px with text at 100 %, once with the client in English and once in German
+- **THEN** "Sort by" stands on the first line with its select right of it, "Group by" 1rem below it on the second line with its select right of it, and both selects have the same left edge within 1 px
+
+#### Scenario: Other choice on a phone
+- **WHEN** an organizer at 390 px chooses "Arrival", in German "Anreise", in "Sort by" and "Nothing", in German "Nichts", in "Group by"
+- **THEN** each select stays right of its label and both selects have the same left edge within 1 px
+
+#### Scenario: Wide page
+- **WHEN** an organizer opens the overview at 1280 px with text at 100 %, once with the client in English and once in German
+- **THEN** the label "Sort by", its select, the label "Group by" and its select stand on one line in this order
+
+### Requirement: Select below its label without enough room
+Where a label "Sort by" or "Group by" and its select do not fit on one line, the select SHALL stand directly below its own label, and both SHALL start at the left edge of the pair. With text up to 200 % label and select SHALL be complete. With larger text a label wider than the page SHALL wrap, and a select MAY shorten its value. Neither SHALL reach beyond the edge of the page.
+
+#### Scenario: Text at 200 % on a phone
+- **WHEN** an organizer with the client in German opens the overview at 320 px and at 390 px with the text enlarged to 200 %
+- **THEN** from top to bottom the page shows "Sort by", in German "Sortieren nach", its select, "Group by", in German "Gruppieren nach", and its select, all four have the same left edge within 1 px, none is cut off, none reaches beyond the edge of the page and at 390 px the page scrolls only vertically
+
+#### Scenario: Label wider than the page
+- **WHEN** an organizer with the client in German opens the overview at 320 px with the text enlarged to 250 % and to 300 %
+- **THEN** the labels "Sort by", in German "Sortieren nach", and "Group by", in German "Gruppieren nach", wrap and are complete, and no label and no select reaches beyond the edge of the page
+
+### Requirement: Skeleton of sorting and grouping
+The skeleton of the overview SHALL show the bars for "Sort by" and "Group by" and their selects in two pairs, below each other on a page narrower than 34rem and on one line on a wider page. On a page narrower than 34rem the bars of the selects SHALL stand where the selects with the choices of the first visit replace them, in every text size, if the ensemble had sections when this browser last showed an overview and has some now, or had none and has none.
+
+#### Scenario: Skeleton on a phone and on a wide page
+- **WHEN** the skeleton of the responses shows at 390 px and at 1280 px with text at 100 %
+- **THEN** at 390 px the two pairs stand below each other, each with the bar of the select right of the bar of the label and both bars of the selects at the same left edge, and at 1280 px all four bars stand on one line
+
+#### Scenario: Overview replaces its skeleton on a phone
+- **WHEN** the overview of an ensemble with sections, which this browser has shown before, replaces its skeleton at 390 px with text at 100 % and at 200 %, each once with the client in English and once in German
+- **THEN** both selects start at the left edge of their bars and at the same height below the first label, each within 1 px
+
+### Requirement: Question before an invitation to one member
+"Send invitation" SHALL open the question "Send invitation to {name}?", in German "Einladung an {name} senden?", in a row of the overview and on the page of one invitation. Its description SHALL read "{name} gets a mail with the invitation to {title}.", in German "{name} bekommt eine Mail mit der Einladung zum Treffen {title}.". `{name}` SHALL be the first and the last name. Only the confirming button SHALL send the invitation.
+
+#### Scenario: Question in a row
+- **WHEN** an organizer presses "Send invitation" in the row of Emil Petersen, whose link is revoked, on the overview of the open gathering "Probe"
+- **THEN** no request goes out and the question "Send invitation to Emil Petersen?" shows "Emil Petersen gets a mail with the invitation to Probe." and the buttons "Back" and "Send invitation"
+
+#### Scenario: Confirm on the page of an invitation
+- **WHEN** an organizer confirms the question of "Send invitation" on the page of the invitation of Clara Grün
+- **THEN** `POST /api/invitations/{id}/resend` goes out once, the question closes, the page shows "New link resent to Clara." and "Send invitation" has the focus
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request goes out and the link of the member stays as it is
+
+### Requirement: Old link in the question before an invitation
+While the invitation is notified and its link works, the description of the question before an invitation SHALL go on with "The mail holds a new link. The old link stops working then.", in German "Die Mail enthält einen neuen Link. Der alte Link funktioniert dann nicht mehr.". Without a working link it SHALL say nothing about a link.
+
+#### Scenario: Link works
+- **WHEN** an organizer presses "Send invitation" in the row of Emil Petersen, whose mail failed and whose link works, on the overview of "Probe"
+- **THEN** the description reads "Emil Petersen gets a mail with the invitation to Probe. The mail holds a new link. The old link stops working then."
+
+#### Scenario: Link revoked
+- **WHEN** an organizer presses "Send invitation" for a member whose link is revoked
+- **THEN** the description says nothing about a link
+
+#### Scenario: Not notified
+- **WHEN** an organizer presses "Send invitation" on the page of an invitation that is not notified
+- **THEN** the description says nothing about a link
+
+### Requirement: Question before a cancellation to one member
+"Send cancellation" in a row of the overview SHALL open the question "Send cancellation to {name}?", in German "Absage an {name} senden?", with the description "{name} gets a mail with the cancellation of {title}.", in German "{name} bekommt eine Mail mit der Absage des Treffens {title}.". The description SHALL say nothing about a link, because the link stays as it is. Only the confirming button SHALL send the cancellation.
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Send cancellation" in the row of Emil Petersen, whose link works, on the overview of the cancelled gathering "Probe"
+- **THEN** no request goes out and the question "Send cancellation to Emil Petersen?" shows "Emil Petersen gets a mail with the cancellation of Probe." and the buttons "Back" and "Send cancellation"
+
+#### Scenario: Confirm
+- **WHEN** the organizer presses "Send cancellation" in the question
+- **THEN** `POST /api/invitations/{id}/cancellation-mail` goes out once and the question closes
+
+### Requirement: Region of the notice after resending
+The notice of "Notice after resending from the overview" SHALL stand in a region with `role="status"` that exists before the question opens.
+
+#### Scenario: Announcement
+- **WHEN** an organizer confirms "Send invitation" for a row and the server accepts
+- **THEN** the region that stood in the row before the press holds the notice, and a screen reader announces it
+
+### Requirement: Reload of the overview after resending
+After the server has accepted a resend from a row of the overview, the question SHALL close and the notice SHALL take the focus without waiting until the overview has loaded again. When the loaded overview reports the new mail as failed while the notice has the focus, the button that replaces the notice SHALL take the focus. When the loaded overview moves the row to another group while the notice has the focus, the notice SHALL keep it there.
+
+#### Scenario: Overview still loads
+- **WHEN** the server accepts a resend from a row and the overview then takes long to load again
+- **THEN** the question is closed and the notice has the focus while the overview still loads
+
+#### Scenario: Button replaces the notice
+- **WHEN** the notice has the focus and the overview loads again with the mail of that row failed
+- **THEN** the notice is gone and the button to resend has the focus
+
+#### Scenario: Row moves to another group
+- **WHEN** the notice has the focus, the list is grouped by status and the overview loads again with a new status of that member
+- **THEN** the row stands in the group of the new status and its notice has the focus
