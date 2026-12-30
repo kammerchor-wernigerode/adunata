@@ -2,16 +2,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
-import type { Gathering, Overview, OverviewRow, Section } from '@/api/generated/model'
+import type { Gathering, Overview, Section } from '@/api/generated/model'
+import type { MailToAsk } from '@/components/MailQuestion'
 import { NoMatch } from '@/components/NoMatch'
 import { SearchField } from '@/components/SearchField'
 import { SelectField } from '@/components/SelectField'
-import { Alert } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
-import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { dayOf } from '@/lib/dayOrTime'
-import { resultRendered } from '@/lib/resultRendered'
 import { changeOverviewView, noFilter, useOverviewView, type Criteria, type Grouping, type SectionFilter, type Sort } from '@/participation/overviewStore'
 import { DownloadOverview } from './DownloadOverview'
 import { OverviewFilters } from './OverviewFilters'
@@ -19,7 +17,8 @@ import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
 import { onOneLineWithRoom, upToWidthOfOtherLabel } from './labelWidth'
-import { isSameMember, matches, sortRows, withAvailableSections } from './rows'
+import { matches, sortRows, withAvailableSections } from './rows'
+import { useRowMails } from './useRowMails'
 
 function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
   const sectionName = (filter: SectionFilter) =>
@@ -41,7 +40,9 @@ function emptyMessage(translate: Translate, sections: Section[], criteria: Crite
   return translate('overview-empty-filters')
 }
 
-export function OverviewContent({ gathering, overview, lastState }: { gathering: Gathering; overview: Overview; lastState: ReactNode }) {
+type OverviewContentProps = { gathering: Gathering; overview: Overview; lastState: ReactNode; onAsk: (mail: MailToAsk) => void }
+
+export function OverviewContent({ gathering, overview, lastState, onAsk }: OverviewContentProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const id = useId()
@@ -49,38 +50,24 @@ export function OverviewContent({ gathering, overview, lastState }: { gathering:
   const { criteria: chosen, expanded, sort, grouping: chosenGrouping } = useOverviewView(gathering.id)
   const [notice, setNotice] = useState<Message>()
   const [focusNotice, setFocusNotice] = useState(false)
-  const [takenOut, setTakenOut] = useState<{ row: OverviewRow; listed: number[]; left: boolean }>()
   const needChip = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
   const { rows, sections } = overview
   const criteria = withAvailableSections(chosen, rows, sections)
-  const takenOutStands = takenOut !== undefined && rows.some((row) => isSameMember(row, takenOut.row, takenOut.listed))
-  if (takenOut && takenOut.left === takenOutStands) setTakenOut(takenOutStands ? undefined : { ...takenOut, left: true })
-
-  useEffect(() => {
-    if (criteria.sections.length < chosen.sections.length) setCriteria(criteria)
-  })
-
-  const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
-  const takenOutText = takenOut && <Alert variant="error">{translate('error-invitation-gone')}</Alert>
-  if (rows.length === 0) {
-    return (
-      <>
-        {takenOutText && <div role="alert">{takenOutText}</div>}
-        {(gathering.cancelled || gathering.ended) && (
-          <p ref={countLine} tabIndex={-1} className="text-muted-foreground">
-            {translate('gatherings-cancelled-invitees', { count: 0 })}
-          </p>
-        )}
-      </>
-    )
-  }
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
     sort,
     dayOf(gathering.start),
     locale,
   )
+  const mails = useRowMails(gathering, shown, onAsk)
+
+  useEffect(() => {
+    if (criteria.sections.length < chosen.sections.length) setCriteria(criteria)
+  })
+
+  const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
+  if (rows.length === 0) return gathering.cancelled || gathering.ended ? <p className="text-muted-foreground">{translate('gatherings-cancelled-invitees', { count: 0 })}</p> : null
   const names = filterNames(translate, sections, criteria)
 
   function setCriteria(next: Criteria) {
@@ -97,16 +84,6 @@ export function OverviewContent({ gathering, overview, lastState }: { gathering:
   async function notified(message: Message) {
     await reminded(message)
     setFocusNotice(true)
-  }
-
-  async function showTakenOut(gone: OverviewRow | undefined) {
-    setTakenOut(gone && { row: gone, listed: rows.map((row) => row.invitationId), left: false })
-    if (!gone) return
-    void queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
-    await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
-    await resultRendered()
-    const nextPlace = countLine.current ?? document.getElementById('invitations-heading')
-    if (nextPlace && focusRestsOn(nextPlace)) nextPlace.focus()
   }
 
   function showMissingBeds() {
@@ -190,11 +167,8 @@ export function OverviewContent({ gathering, overview, lastState }: { gathering:
           ? translate('overview-count', { total: rows.length })
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}
       </p>
-      <div role="alert" className="empty:hidden">
-        {takenOutText}
-      </div>
       {shown.length > 0 ? (
-        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} onTakenOut={showTakenOut} />
+        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} mails={mails} />
       ) : (
         <NoMatch message={emptyMessage(translate, sections, criteria)} onReset={() => filterAndFocusCount(noFilter)} />
       )}

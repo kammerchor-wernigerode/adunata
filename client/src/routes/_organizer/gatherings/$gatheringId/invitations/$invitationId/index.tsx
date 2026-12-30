@@ -19,6 +19,7 @@ import { NotFound } from '@/app/NotFound'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
 import { LastState } from '@/components/LastState'
+import { MailQuestion, type MailToAsk } from '@/components/MailQuestion'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
@@ -27,10 +28,11 @@ import { TwoGroups } from '@/components/TwoGroups'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { useLast } from '@/hooks/useLast'
-import { useSubmission } from '@/hooks/useSubmission'
+import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { answeredData, availableData, dataUnlessGone, isGone, queriesAbovePage } from '@/lib/source'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
@@ -55,6 +57,7 @@ const invitationStep: Step = {
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
+  remountDeps: ({ params }) => params,
   loader: async (load) => {
     const { queryClient } = load.context
     const { gatheringId, invitationId } = load.params
@@ -77,8 +80,9 @@ function InvitationPage() {
   const [notice, setNotice] = useState<Message>()
   const [asking, setAsking] = useState(false)
   const [retriedAbove, setRetriedAbove] = useState(false)
-  const { action, failure, submit } = useSubmission()
-  const resendId = useId()
+  const [mail, setMail] = useState<MailToAsk>()
+  const { action, pending, failure, submit, reset } = useSubmission()
+  const sendId = useId()
   const revokeId = useId()
   const gatheringData = useLast(dataUnlessGone(gathering))
   const overviewData = dataUnlessGone(overview)
@@ -110,15 +114,25 @@ function InvitationPage() {
     )
   }
 
-  function act(send: typeof resend | typeof revoke, success: string, pressedId: string) {
+  async function act(request: typeof resend | typeof revoke, success: string): Promise<Outcome> {
     setNotice(undefined)
-    return submit(async () => {
-      const result = await send(invitation)
-      if (result.status !== 204) return messageOfAnswerBelow(gatheringAbove, result, invitationTexts)
-      await refresh()
-      setNotice({ id: success, args: { name: firstName } })
-      return true
-    }, pressedId)
+    const result = await request(invitation)
+    if (result.status !== 204) return messageOfAnswerBelow(gatheringAbove, result, invitationTexts)
+    await refresh()
+    setNotice({ id: success, args: { name: firstName } })
+    return true
+  }
+
+  function askToSend(title: string, replacesLink: boolean) {
+    reset()
+    setMail({
+      openerId: sendId,
+      label: translate('invitation-send'),
+      title: translate('invitation-send-title', { name }),
+      description: translate('invitation-send-text', { name, title }),
+      replacesLink,
+      send: () => act(resend, 'invitation-resent'),
+    })
   }
 
   return (
@@ -170,17 +184,15 @@ function InvitationPage() {
                     {row.notified && row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
                   </p>
                   <div className="flex flex-wrap gap-3">
-                    <ActionButton
-                      id={resendId}
+                    <Button
+                      id={sendId}
                       variant="outline"
-                      action={action}
-                      runningText="running-send"
-                      onClick={() =>
-                        act(resend, 'invitation-resent', resendId)
-                      }
+                      disabled={pending}
+                      className="h-auto min-h-11 max-w-full py-2 whitespace-normal"
+                      onClick={() => askToSend(gatheringData.title, row.notified && row.linkActive)}
                     >
-                      {translate('invitation-resend')}
-                    </ActionButton>
+                      {translate('invitation-send')}
+                    </Button>
                     {row.notified && row.linkActive && (
                       <ActionButton
                         id={revokeId}
@@ -188,14 +200,14 @@ function InvitationPage() {
                         action={action}
                         runningText="running-save"
                         onClick={() =>
-                          act(revoke, 'invitation-revoked', revokeId)
+                          submit(() => act(revoke, 'invitation-revoked'), revokeId)
                         }
                       >
                         {translate('invitation-revoke')}
                       </ActionButton>
                     )}
                   </div>
-                  <div role="status" className="mt-3 empty:mt-0">
+                  <div role="status" aria-live="polite" className="mt-3 empty:mt-0">
                     {notice && <Alert variant="success">{translate(notice.id, notice.args)}</Alert>}
                   </div>
                   <div role="alert" className="mt-3 empty:mt-0">
@@ -203,11 +215,12 @@ function InvitationPage() {
                   </div>
                 </Section>
               )}
-              <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} warnedAbove={above.length > 0} onQuestionChange={setAsking} />
+              <TakeOffGathering gathering={gatheringData} invitationId={row.invitationId} name={name} warnedAbove={above.length > 0} onQuestionChange={setAsking} />
             </>
           }
         />
       </NarrowColumn>
+      <MailQuestion mail={mail} onClose={() => setMail(undefined)} />
     </>
   )
 }

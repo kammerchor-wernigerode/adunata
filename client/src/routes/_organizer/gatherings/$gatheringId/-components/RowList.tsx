@@ -3,16 +3,16 @@ import { DayLabels } from '@/components/DayLabels'
 import { ListSection } from '@/components/ListSection'
 import { dayOf } from '@/lib/dayOrTime'
 import { InvitationRow, rowColumns, sectionedRowColumns } from './InvitationRow'
-import type { TakenOutHandler } from './rows'
+import type { RowMails } from './useRowMails'
+
+type RowListProps = { gathering: Gathering; rows: OverviewRow[]; sections: EnsembleSection[]; mails: RowMails }
 
 function comes(row: OverviewRow): boolean {
   return row.status === 'accepted' || row.status === 'tentative'
 }
 
-type RowListProps = { gathering: Gathering; rows: OverviewRow[]; sections: EnsembleSection[]; onTakenOut: TakenOutHandler }
-
 /** One list of rows, with the labels of the days above it when a row holds a presence bar. */
-export function RowList({ gathering, rows, sections, onTakenOut }: RowListProps) {
+export function RowList({ gathering, rows, sections, mails }: RowListProps) {
   const sectioned = sections.length > 0
   return (
     <ListSection>
@@ -30,7 +30,7 @@ export function RowList({ gathering, rows, sections, onTakenOut }: RowListProps)
             key={row.invitationId}
             gathering={gathering}
             row={row}
-            onTakenOut={onTakenOut}
+            mails={mails}
             section={sectioned ? (sections.find((section) => section.id === row.sectionId)?.name ?? '') : undefined}
           />
         ))}

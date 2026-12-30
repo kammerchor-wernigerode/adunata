@@ -22,7 +22,11 @@ export function ChangeMailQuestion({ open, mail, onCancel, onDecide, onClosed }:
   const { action, pending, failure, submit, reset } = useSubmission()
   const id = useId()
   const primary = useRef<HTMLButtonElement>(null)
-  const text = translate('gathering-change-text', { count: mail.count })
+  const text = [
+    translate('gathering-change-text', { count: mail.count }),
+    ...(mail.replaces ? [translate('gathering-change-replaces')] : []),
+    translate('gathering-change-link'),
+  ].join(' ')
 
   function close(next: boolean) {
     if (next || pending) return
@@ -45,7 +49,7 @@ export function ChangeMailQuestion({ open, mail, onCancel, onDecide, onClosed }:
       >
         <DialogHeader>
           <DialogTitle>{translate('gathering-change-title')}</DialogTitle>
-          <DialogDescription>{mail.replaces ? `${text} ${translate('gathering-change-replaces')}` : text}</DialogDescription>
+          <DialogDescription>{text}</DialogDescription>
         </DialogHeader>
         <div role="alert" className="empty:hidden">
           {failure && <FailureAlert failure={failure} />}

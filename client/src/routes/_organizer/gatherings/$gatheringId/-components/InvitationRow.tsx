@@ -8,7 +8,7 @@ import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { dayOf } from '@/lib/dayOrTime'
 import { MailNotice } from './MailNotice'
 import { Period } from './Period'
-import type { TakenOutHandler } from './rows'
+import type { RowMails } from './useRowMails'
 
 /** The columns of a row in a wide list. The list stacks its rows below the width of its columns. */
 export const rowColumns = '@columns/list:grid @columns/list:grid-cols-[minmax(9rem,13rem)_minmax(8rem,11rem)_minmax(8rem,12rem)_minmax(10rem,1fr)] @columns/list:gap-x-3'
@@ -28,11 +28,11 @@ type InvitationRowProps = {
   row: OverviewRow
   /** The name of the member's section, empty without one, or undefined while no section exists. */
   section: string | undefined
-  onTakenOut: TakenOutHandler
+  mails: RowMails
 }
 
 /** One invitation of the overview: name and status on the first line of a stacked row, the section on a line of its own or in a column between name and status, the presence bar of a member who comes, the details and comment, and the notice about a failed mail or a revoked link. A member who is not notified yet carries that below the status, and an inactive member of a gathering in a project carries "Inactive". */
-export function InvitationRow({ gathering, row, section, onTakenOut }: InvitationRowProps) {
+export function InvitationRow({ gathering, row, section, mails }: InvitationRowProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const comes = row.status === 'accepted' || row.status === 'tentative'
@@ -68,7 +68,7 @@ export function InvitationRow({ gathering, row, section, onTakenOut }: Invitatio
         {details && <span>{details}</span>}
         {comes && row.outsideSpan && <span className="font-semibold text-foreground">{translate('overview-outside-span')}</span>}
         {row.comment && <span className="max-w-reading break-words">{translate('overview-comment', { comment: row.comment })}</span>}
-        <MailNotice row={row} gathering={gathering} onTakenOut={onTakenOut} />
+        <MailNotice row={row} gathering={gathering} mails={mails} />
       </span>
     </li>
   )

@@ -406,8 +406,8 @@ project-invite-check-gatherings = { $count ->
        *[other] The mail names these { $count } gatherings.
     }
 project-invite-check-asked = { $count ->
-        [one] One of them is asked already and receives a new link.
-       *[other] { $count } of them are asked already and receive a new link.
+        [one] One of them is asked already and receives a new link. Their old link stops working then.
+       *[other] { $count } of them are asked already and receive a new link. Their old link stops working then.
     }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
@@ -415,14 +415,21 @@ invitation-link-expired = link expired
 invitation-mail-waiting = mail waits
 invitation-mail-sent = mail sent
 invitation-mail-failed = mail failed
-invitation-resend = Resend
+invitation-send = Send invitation
+invitation-send-name = Send invitation to { $name }
+invitation-send-title = Send invitation to { $name }?
+invitation-send-text = { $name } gets a mail with the invitation to { $title }.
+cancellation-send = Send cancellation
+cancellation-send-name = Send cancellation to { $name }
+cancellation-send-title = Send cancellation to { $name }?
+cancellation-send-text = { $name } gets a mail with the cancellation of { $title }.
+mail-replaces-link = The mail holds a new link. The old link stops working then.
 invitation-revoke = Revoke link
 invitation-resent = New link resent to { $name }.
 invitation-cancellation-resent = Cancellation resent to { $name }.
 invitation-revoked = Link of { $name } revoked.
 gathering-cancel = Cancel gathering
 gathering-cancel-title = Cancel { $title }?
-gathering-cancel-consequence = Every invited member is informed by mail.
 line-up-cancel-consequence = Everyone who has a mail about it is informed by mail.
 gathering-delete = Delete gathering
 gathering-delete-title = Delete { $title }?
@@ -469,8 +476,8 @@ overview-remind = { $count ->
     }
 overview-remind-title = Remind members?
 overview-remind-text = { $count ->
-        [one] One member receives a new link. Their old link stops working.
-       *[other] { $count } members receive a new link. Their old link stops working.
+        [one] One member receives a reminder by mail with a new link. Their old link stops working.
+       *[other] { $count } members receive a reminder by mail with a new link. Their old link stops working.
     }
 overview-remind-send = Send reminders
 overview-remind-back = Back
@@ -586,7 +593,6 @@ overview-count-search = search “{ $term }”
 overview-empty-search = Nobody matches the search “{ $term }”.
 overview-empty-filters = Nobody matches the filters.
 overview-empty-both = Nobody matches the search “{ $term }” and the filters.
-overview-resend-name = Resend mail to { $name }
 overview-nobody-title = Nobody invited yet
 overview-nobody-text = Invite members. Each receives a mail with a personal link.
 staffing-title = Staffing
@@ -782,6 +788,7 @@ gathering-change-text = { $count ->
        *[other] The mail goes to { $count } members in 5 minutes.
     }
 gathering-change-replaces = It replaces the waiting mail about an earlier change. Without a new mail, the waiting one goes out with the new state.
+gathering-change-link = Whoever gets a new link with the mail can no longer use the old one then.
 gathering-change-mail-left = The waiting mail went out meanwhile. Choose again.
 gathering-change-send = Save and send mail
 gathering-change-without = Save without a new mail
@@ -949,13 +956,14 @@ line-up-set = Set line-up
 line-up-remind = Remind line-up ({ $count })
 line-up-remind-title = Remind the line-up?
 line-up-remind-text = { $count ->
-        [one] One member of the line-up receives a new link to the project. Their old link stops working then.
-       *[other] { $count } members of the line-up receive a new link to the project. Their old link stops working then.
+        [one] One member of the line-up receives a reminder by mail with a new link to the project. Their old link stops working then.
+       *[other] { $count } members of the line-up receive a reminder by mail with a new link to the project. Their old link stops working then.
     }
 line-up-notify-text = { $count ->
-        [one] One member of the line-up receives one invitation to the whole project { $name }.
-       *[other] { $count } members of the line-up each receive one invitation to the whole project { $name }.
+        [one] One member of the line-up receives one invitation to the whole project { $name } by mail.
+       *[other] { $count } members of the line-up each receive one invitation to the whole project { $name } by mail.
     }
+line-up-notify-link = Whoever has a link already can no longer use it then.
 line-up-group = { $name } ({ $count })
 line-up-no-section = No section ({ $count })
 line-up-group-trigger = { $name }, { $count } in the line-up
@@ -1007,16 +1015,22 @@ line-up-member-remove-title = Remove { $name } from the line-up?
 line-up-member-removed = { $name } was removed from the line-up.
 line-up-member-link = The link to the project stops working then.
 project-link-title = Link to the project
-project-link-resend-hint = Resend sends the reminder of the project.
-project-link-notify-hint = Resend sends the invitation to the project.
+project-link-notify = Send invitation
+project-link-notify-title = Send invitation to { $name }?
+project-link-notify-text = { $name } gets a mail with the invitation to the project { $project }.
 project-link-notified = Invitation sent to { $name }.
 project-link-notified-nobody = No invitation went out, because { $name } is inactive, no longer in the line-up, notified already or has no gathering left.
+project-link-remind = Send reminder
+project-link-remind-title = Send reminder to { $name }?
+project-link-remind-text = { $name } gets a mail with the reminder of the project { $project }.
 project-link-reminded = Reminder sent to { $name }.
 project-link-reminded-nobody = No reminder went out, because { $name } is inactive, no longer in the line-up or has no open gathering left to answer.
 asked-title = Asked ({ $count })
 asked-heading = Asked
 asked-no-reminder = Asked members receive no reminder.
 asked-invite-again = Invite again
+asked-invite-again-title = Invite { $name } again?
+asked-invite-again-text = { $name } gets a mail with the invitation to the project { $project }.
 asked-declines = { $count ->
         [one] declines { $count } gathering
        *[other] declines { $count } gatherings
@@ -1089,8 +1103,8 @@ taken-out-saved-back = { $count ->
 notify-members = Notify line-up ({ $count })
 notify-title = Notify the line-up?
 notify-text = { $count ->
-        [one] One member of the line-up receives the invitation to { $title }.
-       *[other] { $count } members of the line-up receive the invitation to { $title }.
+        [one] One member of the line-up receives the invitation to { $title } by mail.
+       *[other] { $count } members of the line-up receive the invitation to { $title } by mail.
     }
 notify-show-names = Show names
 notify-send = Notify

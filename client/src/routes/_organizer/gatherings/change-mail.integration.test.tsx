@@ -113,7 +113,7 @@ describe('dialog about the change mail', () => {
     signedIn()
     asking(three)
     const dialog = await saveWithNewPlace()
-    expect(within(dialog).getByText('The mail goes to 3 members in 5 minutes.')).toBeTruthy()
+    expect(within(dialog).getByText('The mail goes to 3 members in 5 minutes. Whoever gets a new link with the mail can no longer use the old one then.')).toBeTruthy()
     expect(within(dialog).getAllByRole('button')).toEqual(['Cancel', 'Save without sending', 'Save and send mail'].map(button))
     await waitFor(() => expect(document.activeElement).toBe(button('Save and send mail')))
     expect(await violations(dialog)).toEqual([])
@@ -123,7 +123,7 @@ describe('dialog about the change mail', () => {
     signedIn()
     asking({ count: 1, replaces: false })
     const dialog = await saveWithNewPlace()
-    expect(within(dialog).getByText('The mail goes to one member in 5 minutes.')).toBeTruthy()
+    expect(within(dialog).getByText('The mail goes to one member in 5 minutes. Whoever gets a new link with the mail can no longer use the old one then.')).toBeTruthy()
   })
 
   it('says what happens to a mail that waits', async () => {
@@ -132,7 +132,7 @@ describe('dialog about the change mail', () => {
     const dialog = await saveWithNewPlace()
     expect(
       within(dialog).getByText(
-        'The mail goes to 3 members in 5 minutes. It replaces the waiting mail about an earlier change. Without a new mail, the waiting one goes out with the new state.',
+        'The mail goes to 3 members in 5 minutes. It replaces the waiting mail about an earlier change. Without a new mail, the waiting one goes out with the new state. Whoever gets a new link with the mail can no longer use the old one then.',
       ),
     ).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Save without a new mail' })).toBeTruthy()
@@ -213,7 +213,7 @@ describe('dialog about the change mail', () => {
     await userEvent.click(button('Save without a new mail'))
     await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('The waiting mail went out meanwhile. Choose again.'))
     expect(button('Save without sending')).toBeTruthy()
-    expect(within(dialog).getByText('The mail goes to 3 members in 5 minutes.')).toBeTruthy()
+    expect(within(dialog).getByText('The mail goes to 3 members in 5 minutes. Whoever gets a new link with the mail can no longer use the old one then.')).toBeTruthy()
   })
 
   it('loads the gatherings again when the organizer goes back during the save', async () => {

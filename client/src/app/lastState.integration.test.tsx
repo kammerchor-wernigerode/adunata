@@ -190,7 +190,7 @@ describe('retry from the warning about the last state', () => {
 
 describe('warning about the last state after an action that changes the shown rows', () => {
   it.each([
-    { action: 'a resend', act: async () => userEvent.click(screen.getByRole('button', { name: 'Resend mail to Clara Schumann' })) },
+    { action: 'a resend', act: () => confirmQuestion('Send invitation to Clara Schumann', 'Send invitation') },
     { action: 'the cancellation', act: () => confirmQuestion('Cancel gathering') },
   ])('stays after $action until the responses have loaded', async ({ act: press }) => {
     const { queryClient } = openPage('/gatherings/5')

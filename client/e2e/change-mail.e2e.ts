@@ -19,7 +19,7 @@ test('moves a gathering after the question about the mail to its members', async
   await pickDay(page, 'First day', moved)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const question = page.getByRole('dialog', { name: 'Send a mail about the change?' })
-  await expect(question).toContainText('The mail goes to one member in 5 minutes.')
+  await expect(question).toContainText('The mail goes to one member in 5 minutes. Whoever gets a new link with the mail can no longer use the old one then.')
   await question.getByRole('button', { name: 'Save and send mail' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Moved rehearsal' })).toBeVisible()
