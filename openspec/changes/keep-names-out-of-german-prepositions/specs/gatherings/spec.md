@@ -64,4 +64,4 @@ Pages and mails SHALL give the same text for the same list of at least one place
 #### Scenario: Cancellation mail
 - **WHEN** an organizer cancels "Probenwochenende" at "Köln" and "Düsseldorf" from 12 to 14 March 2027 and a member's language is English
 - **THEN** both parts read "Probenwochenende in Köln and Düsseldorf, March 12–14, 2027, does not take place. There is nothing more for you to do."
-- **AND** a member whose language is German gets the place line "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027", and a sentence without the places, in German "Probenwochenende, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+- **AND** a member whose language is German gets the place line "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027", and the sentence "Probenwochenende in Köln and Düsseldorf, March 12–14, 2027, does not take place. There is nothing more for you to do." without the places, in German "Probenwochenende, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."

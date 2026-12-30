@@ -41,7 +41,7 @@ In a German text a place SHALL stand alone or behind a colon, because no fixed w
 
 #### Scenario: Cancellation mail
 - **WHEN** an organizer cancels "Probenwochenende" at "Harz" from 12 to 14 March 2027 and a member's language is German
-- **THEN** the head of the mail shows the place and the sentence below the greeting does not name it, in German "Probenwochenende, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+- **THEN** the head of the mail shows the place, and the sentence below the greeting, which names it only in English, reads "Probenwochenende in Harz, March 12–14, 2027, does not take place. There is nothing more for you to do.", in German "Probenwochenende, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
 
 ### Requirement: Names in German subjects
 In the German subject of a mail the name of a gathering or a project SHALL stand alone or behind a colon without a fixed word, so that the subject stays short.
