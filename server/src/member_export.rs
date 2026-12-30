@@ -762,7 +762,7 @@ mod integration {
             ),
         ];
 
-        const LEFT_OUT: [&str; 25] = [
+        const LEFT_OUT: [&str; 26] = [
             "participation.invitations.member_id",
             "participation.invitations.secret_hash",
             "participation.responses.invitation_id",
@@ -773,6 +773,7 @@ mod integration {
             "participation.asked_declines.member_id",
             "participation.project_mail_gatherings.project_id",
             "participation.project_mail_gatherings.member_id",
+            "participation.project_mail_gatherings.in_newest_mail",
             "participation.project_link_old_links.project_id",
             "participation.project_link_old_links.member_id",
             "participation.project_link_old_links.secret_hash",

@@ -93,13 +93,16 @@ async fn links_of(connection: &mut PgConnection, projects: &[i64]) -> Result<Lin
             });
         }
     }
-    let named: Vec<(i64, i64, i64)> = sqlx::query_as("SELECT project_id, member_id, gathering_id FROM participation.project_mail_gatherings WHERE project_id = ANY($1)")
+    let named: Vec<(i64, i64, i64, bool)> = sqlx::query_as("SELECT project_id, member_id, gathering_id, in_newest_mail FROM participation.project_mail_gatherings WHERE project_id = ANY($1)")
         .bind(projects)
         .fetch_all(&mut *connection)
         .await?;
-    for (project, member, gathering) in named {
+    for (project, member, gathering, in_newest_mail) in named {
         if let Some(link) = link_of(&mut links, project, member) {
             link.named.insert(GatheringId(gathering));
+            if in_newest_mail {
+                link.named_in_newest_mail.insert(GatheringId(gathering));
+            }
         }
     }
     let old_links: Vec<OldLinkRow> = sqlx::query_as("SELECT project_id, member_id, gathering_id, secret_hash, link_hash FROM participation.project_link_old_links WHERE project_id = ANY($1) ORDER BY project_id, member_id, gathering_id")
@@ -268,6 +271,29 @@ async fn store_named(
     Ok(())
 }
 
+async fn store_newest_mails(
+    connection: &mut PgConnection,
+    project: ProjectId,
+    changes: &[LinkChange],
+) -> Result<(), Failure> {
+    let recipients: Vec<i64> = changes.iter().map(|change| change.member.0).collect();
+    let (members, gatherings): (Vec<i64>, Vec<i64>) = changes
+        .iter()
+        .flat_map(|change| {
+            let named = change.link.named_in_newest_mail.iter();
+            named.map(|gathering| (change.member.0, gathering.0))
+        })
+        .unzip();
+    sqlx::query("UPDATE participation.project_mail_gatherings SET in_newest_mail = NOT in_newest_mail WHERE project_id = $1 AND member_id = ANY($2) AND in_newest_mail <> ((member_id, gathering_id) IN (SELECT * FROM unnest($3::bigint[], $4::bigint[])))")
+        .bind(project.0)
+        .bind(recipients)
+        .bind(members)
+        .bind(gatherings)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
 async fn store_old_links(
     connection: &mut PgConnection,
     project: ProjectId,
@@ -333,6 +359,7 @@ impl LineUpRepository<PgConnection> for Tables {
         store_links(connection, project, &changes).await?;
         store_declines(connection, project, &changes).await?;
         store_named(connection, project, &changes).await?;
+        store_newest_mails(connection, project, &changes).await?;
         store_old_links(connection, project, &changes).await
     }
 

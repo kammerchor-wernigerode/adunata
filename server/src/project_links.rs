@@ -1511,7 +1511,7 @@ mod integration {
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
-    use super::testing::{Queued, create, instance, maybe, no, revoke, yes};
+    use super::testing::{Instance, Queued, create, instance, maybe, no, revoke, yes};
     use crate::api;
     use crate::database::testing::until_requests_wait;
     use crate::invitations::testing::gathering;
@@ -2809,6 +2809,91 @@ mod integration {
         assert_eq!(after.len(), 2);
         assert_eq!(mail_to(&after, ben), mail_to(&before, ben));
         assert_ne!(mail_to(&after, clara), mail_to(&before, clara));
+    }
+
+    async fn with_begun_probe_and_open_konzert(instance: &Instance) -> (i64, i64) {
+        let project = instance.project("Passion").await;
+        let probe = instance.titled_in(project, "Probe", 3, 4).await;
+        instance.titled_in(project, "Konzert", 9, 10).await;
+        instance
+            .execute(
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 1 WHERE id = $1",
+                probe,
+            )
+            .await;
+        let clara = instance.member("Clara").await;
+        (project, clara)
+    }
+
+    async fn assert_only_mail_repeats_probe(instance: &Instance) {
+        let outbox = instance.outbox().await;
+        assert_eq!(outbox.len(), 1);
+        let mail = &outbox[0];
+        assert_eq!(mail.subject, "Einladung: Passion, 2 Treffen");
+        assert!(
+            mail.text_body.contains("du wirkst im Projekt Passion mit."),
+            "{}",
+            mail.text_body
+        );
+        let probe = mail.text_body.find("\nProbe\n").unwrap();
+        let konzert = mail.text_body.find("\nKonzert\n").unwrap();
+        assert!(probe < konzert, "{}", mail.text_body);
+        let calendar = mail.calendar.as_deref().unwrap();
+        assert_eq!(calendar.matches("BEGIN:VEVENT").count(), 2);
+        assert_eq!(instance.page(&mail.secret()).await.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn reminders_repeat_the_begun_gathering_of_a_waiting_notification() {
+        let instance = instance().await;
+        let (project, clara) = with_begun_probe_and_open_konzert(&instance).await;
+        instance.add(project, &[clara]).await;
+        instance.notify(project, &json!({})).await;
+        for _ in 0..2 {
+            let reminded = instance.remind(project, &json!({})).await;
+            assert_eq!(reminded.json, json!({ "count": 1 }), "{}", reminded.text);
+            assert_only_mail_repeats_probe(&instance).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn reminder_repeats_the_waiting_invitation_of_an_asked_member_who_joined_by_hand() {
+        let instance = instance().await;
+        let (project, clara) = with_begun_probe_and_open_konzert(&instance).await;
+        instance.invite(project, &[clara]).await;
+        instance.add(project, &[clara]).await;
+        instance.remind(project, &json!({})).await;
+        assert_only_mail_repeats_probe(&instance).await;
+    }
+
+    #[tokio::test]
+    async fn reminders_after_a_sent_notification_name_only_the_open_gathering() {
+        let instance = instance().await;
+        let (project, clara) = with_begun_probe_and_open_konzert(&instance).await;
+        instance.add(project, &[clara]).await;
+        instance.notify(project, &json!({})).await;
+        sqlx::query(crate::address_changes::integration::DELIVERED)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE delivery.messages SET created_at = now() - interval '1 hour'")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        for _ in 0..2 {
+            instance.remind(project, &json!({})).await;
+            let waiting: Vec<(String, String)> = sqlx::query_as(
+                "SELECT subject, text_body FROM delivery.messages WHERE sent_at IS NULL",
+            )
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+            assert_eq!(waiting.len(), 1);
+            let (subject, text) = &waiting[0];
+            assert_eq!(subject, "Erinnerung: Passion, ein Treffen offen");
+            assert!(text.contains("\nKonzert\n"), "{text}");
+            assert!(!text.contains("Probe"), "{text}");
+        }
     }
 
     #[tokio::test]
