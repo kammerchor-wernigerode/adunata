@@ -37,7 +37,7 @@ function ProjectLinkPage() {
 
   return (
     <>
-      <LastState queries={[page]} />
+      <LastState key={secret} queries={[page]} />
       <Section>
         <PageTitle title={name} subtitle={subtitle} />
         <div role="status">

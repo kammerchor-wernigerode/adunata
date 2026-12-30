@@ -81,16 +81,20 @@ function forget(run: Run) {
 
 function forgetWithPage(run: Run, router: AnyRouter) {
   const { location, resolvedLocation } = router.state
-  const page = (resolvedLocation ?? location).pathname
-  if (location.pathname !== page) {
+  const page = addressOf(resolvedLocation ?? location)
+  if (addressOf(location) !== page) {
     leavePage(run)
     return
   }
   const unsubscribe = router.subscribe('onBeforeLoad', ({ toLocation }) => {
-    if (toLocation.pathname === page) return
+    if (addressOf(toLocation) === page) return
     leavePage(run)
     unsubscribe()
   })
+}
+
+function addressOf({ pathname, hash }: { pathname: string; hash: string }) {
+  return `${pathname}#${hash}`
 }
 
 function leavePage(run: Run) {

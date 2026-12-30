@@ -2,15 +2,16 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { InvitationPage, ProjectPage } from '@/api/generated/model'
 import { resultRendered } from '@/lib/resultRendered'
 import { failure } from '@/testing/answers'
 import { confirmQuestion, renderApp } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { lastStateText, lastStateWarnings, retryIn, warningAbovePage, warningBelow } from '@/testing/lastState'
-import { concert, inProject, row, serveRecords, totals } from '@/testing/records'
+import { lastStateText, lastStateWarning, lastStateWarnings, retryIn, warningAbovePage, warningBelow } from '@/testing/lastState'
+import { concert, inProject, oratorio, row, serveRecords, totals } from '@/testing/records'
 import { setupApiServer } from '@/testing/server'
-import { showSignsAtOnce } from '@/testing/signs'
+import { isLocked, showSignsAtOnce } from '@/testing/signs'
 
 const server = setupApiServer()
 
@@ -186,6 +187,84 @@ describe('retry from the warning about the last state', () => {
       await waitFor(() => expect(document.activeElement).toBe(retryIn(warning)))
     },
   )
+})
+
+describe('retry from the warning about the last state of a page that gives way to the same page of another record or link', () => {
+  const [link, otherLink] = ['f'.repeat(64), 'e'.repeat(64)]
+  const byInvitation: InvitationPage = {
+    firstName: 'Clara',
+    gathering: { title: 'Concert', places: [], description: null, start: { date: '2099-03-12' }, end: { date: '2099-03-14' }, projectNames: [] },
+    state: 'begun',
+    response: null,
+    attendees: null,
+    calendar: false,
+    instanceTimeZone: 'Europe/Berlin',
+  }
+  const byProject: ProjectPage = { name: 'Weihnachtsoratorium', description: null, firstName: 'Clara', inLineUp: true, gatherings: [], instanceTimeZone: 'Europe/Berlin' }
+
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  const pages = [
+    { page: 'project', first: '/projects/7', second: '/projects/8', request: '*/api/sections', body: [] },
+    { page: 'personal link', first: `/invitation#${link}`, second: `/invitation#${otherLink}`, request: '*/api/invitation', body: byInvitation },
+    { page: 'link to a project', first: `/project#${link}`, second: `/project#${otherLink}`, request: '*/api/project', body: byProject },
+  ]
+
+  async function leaveDuringRetry({ first, second, request }: (typeof pages)[number]) {
+    serveRecords(server)
+    server.use(
+      http.get('*/api/invitation', () => HttpResponse.json(byInvitation)),
+      http.get('*/api/project', () => HttpResponse.json(byProject)),
+      http.get('*/api/projects/8', () => HttpResponse.json({ ...oratorio, id: 8 })),
+      ...['line-up', 'asked'].map((list) => http.get(`*/api/projects/8/${list}`, () => HttpResponse.json([]))),
+      http.get('*/api/projects/8/gatherings', () => HttpResponse.json({ upcoming: [], pastAndCancelled: [] })),
+    )
+    window.history.replaceState(null, '', first)
+    const { router, queryClient } = renderApp(first)
+    const open = (href: string) =>
+      act(async () => {
+        await router.navigate({ href })
+        window.history.replaceState(null, '', href)
+        window.dispatchEvent(new HashChangeEvent('hashchange'))
+      })
+    await screen.findByRole('heading', { level: 1 })
+    await open(second)
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    await open(first)
+    failing(request)
+    await act(() => queryClient.invalidateQueries({ refetchType: 'all' }))
+    const left = heldRequest(request)
+    server.use(left.handler)
+    await userEvent.click(retryIn(await lastStateWarning()))
+    await left.asked()
+    failing(request)
+    await open(second)
+    await waitFor(() => expect(queryClient.isFetching()).toBeLessThan(2))
+    return { left, retry: retryIn(await lastStateWarning()) }
+  }
+
+  it.each(pages)('leaves "Try again" of the next $page free to run', async (page) => {
+    const { left, retry } = await leaveDuringRetry(page)
+    expect(isLocked(retry)).toBe(false)
+    const shown = heldRequest(page.request)
+    server.use(shown.handler)
+    await userEvent.click(retry)
+    await shown.asked()
+    left.answer(HttpResponse.json(page.body))
+    await act(resultRendered)
+    expect(isLocked(retry)).toBe(true)
+    shown.answer(HttpResponse.json(page.body))
+    await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
+  })
+
+  it.each(pages)('does not move the focus on the next $page once it ends', async (page) => {
+    const { left } = await leaveDuringRetry(page)
+    const focused = document.activeElement
+    left.answer(HttpResponse.json(page.body))
+    await act(resultRendered)
+    await act(resultRendered)
+    expect(document.activeElement).toBe(focused)
+  })
 })
 
 describe('warning about the last state after an action that changes the shown rows', () => {
