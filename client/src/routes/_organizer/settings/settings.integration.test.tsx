@@ -15,7 +15,7 @@ import { notAcceptedInForm } from '@/testing/answers'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
-import { warningBelow } from '@/testing/lastState'
+import { lastStateWarnings, warningAbovePage, warningBelow } from '@/testing/lastState'
 import { isLocked } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -352,6 +352,32 @@ describe('form of a table', () => {
     await userEvent.click(retry)
     expect(await field('Name of the ensemble')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
+  it('shows no field with an old value when the settings fail to load again on opening, and the new value after a retry', async () => {
+    instance({ stored: { 'ensemble.name': 'Old name' } })
+    renderApp('/settings')
+    const edit = await screen.findByRole('link', { name: 'Edit Ensemble' })
+    server.use(http.get('*/api/settings', failed))
+    await userEvent.click(edit)
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Edit Ensemble' })
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(lastStateWarnings()).toHaveLength(0)
+    instance({ stored: { 'ensemble.name': 'New name' } })
+    await userEvent.click(retry)
+    expect((await field('Name of the ensemble')).value).toBe('New name')
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
+  it('keeps the entered value when the settings fail to load again while the form is open', async () => {
+    instance({ stored: { 'ensemble.name': 'Old name' } })
+    const { queryClient } = renderApp('/settings/ensemble')
+    await enter('Name of the ensemble', 'Entered name')
+    server.use(http.get('*/api/settings', failed))
+    await act(() => queryClient.invalidateQueries({ queryKey: getReadSettingsQueryKey() }))
+    await warningAbovePage()
+    expect((await field('Name of the ensemble')).value).toBe('Entered name')
   })
 
   it('discards the entered values on "Cancel"', async () => {
