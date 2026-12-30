@@ -2698,6 +2698,30 @@ describe('notice after a resend from the overview', () => {
     expect(region?.classList).not.toContain('empty:hidden')
   })
 
+  it('stands in the row and takes the focus when the member answered meanwhile and the row changed its group', async () => {
+    const sent = recordInvitationRequests(204)
+    const { queryClient } = organizerPage(weekend, overviewOf([failedRow]))
+    const question = await openQuestion('Send invitation to Sophie Graf')
+    const declined: OverviewRow = { ...failedRow, status: 'declined' }
+    server.use(getOverviewMockHandler(overviewOf([declined])))
+    await act(() => queryClient.invalidateQueries())
+    expect(await screen.findByRole('heading', { name: /Declined/, hidden: true })).toBeTruthy()
+    server.use(getOverviewMockHandler(overviewOf([{ ...declined, mail: 'waiting' }])))
+    await userEvent.click(within(question).getByRole('button', { name: 'Send invitation' }))
+    const notice = (await within(await rowOf('Sophie Graf')).findByText('New link resent to Sophie.')).closest('[data-slot="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(notice))
+    expect(sent).toEqual(['/api/invitations/5/resend'])
+  })
+
+  it('goes when a filter hides the row and stays away when the row returns', async () => {
+    const { row } = await resendFrom(weekend, 'waiting')
+    await within(row).findByText('New link resent to Sophie.')
+    await userEvent.type(screen.getByRole('searchbox'), 'xyz')
+    expect(screen.queryByRole('link', { name: 'Sophie Graf' })).toBeNull()
+    await userEvent.clear(screen.getByRole('searchbox'))
+    expect(within(await rowOf('Sophie Graf')).queryByText('New link resent to Sophie.')).toBeNull()
+  })
+
   it('stays away when the new mail has failed too', async () => {
     const { row } = await resendFrom(weekend, 'failed')
     await waitFor(() => expect(document.activeElement).toBe(within(row).getByRole('button', { name: 'Send invitation to Sophie Graf' })))
