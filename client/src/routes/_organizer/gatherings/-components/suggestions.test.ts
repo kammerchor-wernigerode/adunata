@@ -23,6 +23,23 @@ describe('suggestions for a typed text', () => {
     expect(titlesFor('p', ['Probe C', 'Probe B', 'Probe A', 'Probe C'])).toEqual(['Probe C', 'Probe A', 'Probe B'])
   })
 
+  it.each([
+    ['probe', 'Probentag', 'Probe'],
+    ['probe', 'Neue Probe heute', 'Lange Probe'],
+    ['aula', 'Halle (Aula)', 'Alte Aula'],
+    ['prbe', 'Vorprobe', 'Probe'],
+  ])('lets the frequency decide for %j between %j and the equally close %j', (typed, frequent, rare) => {
+    expect(titlesFor(typed, [rare, frequent, frequent])).toEqual([frequent, rare])
+  })
+
+  it.each([
+    ['a doubled letter', 'saal', 'Salzburg'],
+    ['swapped letters', 'lö', 'Köln'],
+    ['a hyphen for a space', '-', 'Neue Aula'],
+  ])('leaves out a value that does not hold the typed characters in their order: %s', (_, typed, place) => {
+    expect(placesFor(typed, [place])).toEqual([])
+  })
+
   it('counts upcoming and past gatherings together', () => {
     const { titles } = usedValues({ upcoming: [listed('Probe B')], past: [listed('Probe A'), listed('Probe B')] })
     expect(suggestionsFor('probe', titles, [])).toEqual(['Probe B', 'Probe A'])
@@ -42,6 +59,10 @@ describe('suggestions for a typed text', () => {
 
   it('joins spellings that differ only in case under the most frequent one and counts them together', () => {
     expect(placesFor('k', ['KÖLN', 'Köln', 'Köln', 'Kassel', 'Kassel'])).toEqual(['Köln', 'Kassel'])
+  })
+
+  it('prefers the spelling with the upper case when two are equally frequent', () => {
+    expect(placesFor('k', ['köln', 'Köln'])).toEqual(['Köln'])
   })
 
   it('shows at most five', () => {

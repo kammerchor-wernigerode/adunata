@@ -1,4 +1,3 @@
-import { defaultFilter } from 'cmdk'
 import type { GatheringList } from '@/api/generated/model'
 
 export type UsedValue = { value: string; count: number }
@@ -7,7 +6,7 @@ const mostSuggestions = 5
 
 const key = (value: string) => value.toLocaleLowerCase()
 
-const byAlphabet = (a: string, b: string) => a.localeCompare(b)
+const byAlphabet = new Intl.Collator(undefined, { caseFirst: 'upper' }).compare
 
 const byCount = (a: UsedValue, b: UsedValue) => b.count - a.count || byAlphabet(a.value, b.value)
 
@@ -32,15 +31,36 @@ export function usedValues({ upcoming, past }: Pick<GatheringList, 'upcoming' | 
   }
 }
 
+function startsWord(value: string, wanted: string): boolean {
+  return [...value.matchAll(/(?<![\p{L}\p{M}\p{N}])./gu)].some(({ index }) => value.startsWith(wanted, index))
+}
+
+function holdsInOrder(value: string, wanted: string): boolean {
+  let from = 0
+  for (const character of wanted) {
+    const at = value.indexOf(character, from)
+    if (at < 0) return false
+    from = at + character.length
+  }
+  return true
+}
+
+function distance(value: string, wanted: string): number {
+  if (value.startsWith(wanted)) return 0
+  if (startsWord(value, wanted)) return 1
+  if (value.includes(wanted)) return 2
+  return holdsInOrder(value, wanted) ? 3 : Infinity
+}
+
 export function suggestionsFor(typed: string, used: UsedValue[], chosen: string[]): string[] {
   const wanted = key(typed.trim())
   if (!wanted) return []
   const left = new Set(chosen.map(key))
   return used
     .filter(({ value }) => !left.has(key(value)))
-    .map(({ value }) => ({ value, score: defaultFilter(key(value), wanted) }))
-    .filter(({ score }) => score > 0)
-    .toSorted((a, b) => b.score - a.score)
+    .map(({ value }) => ({ value, distance: distance(key(value), wanted) }))
+    .filter((found) => found.distance < Infinity)
+    .toSorted((a, b) => a.distance - b.distance)
     .slice(0, mostSuggestions)
     .map(({ value }) => value)
 }
