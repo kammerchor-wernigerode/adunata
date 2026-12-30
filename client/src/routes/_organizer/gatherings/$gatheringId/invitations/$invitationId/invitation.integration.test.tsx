@@ -351,6 +351,17 @@ describe('invitation page for organizers', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation' })))
   })
 
+  it('keeps the region of the notice in reach of a screen reader while the question hides the page', async () => {
+    server.use(http.post('*/api/invitations/40/resend', () => new HttpResponse(null, { status: 204 })))
+    invitationPage()
+    await openQuestion('Send invitation')
+    const link = screen.getByRole('region', { name: 'Personal link', hidden: true })
+    expect(within(link).getByRole('heading', { hidden: true }).closest('[aria-hidden="true"]')).toBeTruthy()
+    const region = within(link).getByRole('status')
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await waitFor(() => expect(region.textContent).toBe('New link resent to Sophie.'))
+  })
+
   it('names a failed send in the question alone', async () => {
     server.use(http.post('*/api/invitations/40/resend', () => new HttpResponse(null, { status: 500 })))
     invitationPage()

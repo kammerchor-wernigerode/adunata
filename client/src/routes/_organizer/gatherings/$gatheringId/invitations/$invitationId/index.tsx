@@ -185,7 +185,7 @@ function InvitationPage() {
                       </ActionButton>
                     )}
                   </div>
-                  <div role="status" className="mt-3 empty:mt-0">
+                  <div role="status" aria-live="polite" className="mt-3 empty:mt-0">
                     {notice && <Alert variant="success">{translate(notice.id, notice.args)}</Alert>}
                   </div>
                   <div role="alert" className="mt-3 empty:mt-0">
