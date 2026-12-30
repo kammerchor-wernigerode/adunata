@@ -22,7 +22,7 @@ type Props = {
 
 type Focus = { remove: number } | 'input' | 'box'
 
-/** The places of a gathering as entries in one field. Comma, Enter, paste, leaving the field and saving turn typed text into entries. It suggests places of stored gatherings. */
+/** The places of a gathering as entries in one field. Comma, Enter, paste, leaving the field and saving turn typed text into entries. */
 export function PlacesField({ id, value, used, onChange, error, ref }: Props) {
   const translate = useTranslate()
   const [typed, setTyped] = useState('')
