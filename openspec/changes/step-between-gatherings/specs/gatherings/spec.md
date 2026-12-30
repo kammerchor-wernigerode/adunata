@@ -73,7 +73,7 @@ The text of a disabled link to the previous or the next gathering SHALL wrap ins
 - **THEN** "Previous gathering" and "Next gathering" show in full and the page does not scroll sideways
 
 ### Requirement: Links to other gatherings without the list of gatherings
-The page of a gathering SHALL request the list of gatherings together with its other data. While that list is missing after 1 second, when it has failed, and when it does not hold the opened gathering, both links SHALL be disabled. At text of 100 % the row SHALL keep its height when the list arrives. When a list that the client already holds fails to load again, the links SHALL keep its targets. The row SHALL show neither a skeleton nor a failure nor the warning about the last state.
+The page of a gathering SHALL request the list of gatherings together with its other data. While that list is missing after 1 second, when it has failed, and when it lacks an opened gathering that exists, both links SHALL be disabled. At text of 100 % the row SHALL keep its height when the list arrives. When a list that the client already holds fails to load again, the links SHALL keep its targets. The row SHALL show neither a skeleton nor a failure nor the warning about the last state.
 
 #### Scenario: List is missing
 - **WHEN** the gathering and its areas have loaded and the list of gatherings has no answer after 1 second
@@ -92,11 +92,19 @@ The page of a gathering SHALL request the list of gatherings together with its o
 - **THEN** both links are disabled until the list has loaded again
 
 ### Requirement: Actions while the list of gatherings loads again
-Cancelling a gathering, deleting it and taking a member back SHALL not wait for the list of gatherings to load again. After a deletion the list SHALL open without the deleted gathering, also before it has loaded again.
+Cancelling a gathering, deleting it and taking a member back SHALL not wait for the list of gatherings to load again. After a deletion the list SHALL open without the deleted gathering, also before it has loaded again, and each project in it SHALL show the span of its remaining gatherings. Until the list opens, the links to the previous and the next gathering SHALL keep their targets.
 
 #### Scenario: List loads again after a cancellation or a deletion
 - **WHEN** the page of a gathering has the list of gatherings, an organizer cancels or deletes the gathering and the list then gets no answer
 - **THEN** the question closes after the cancellation, and after the deletion the list of gatherings opens with the gatherings loaded before, without the deleted one
+
+#### Scenario: Span of a project after a deletion
+- **WHEN** an organizer deletes the last gathering of a project that has an earlier one and the list of gatherings then gets no answer
+- **THEN** the project shows the span of the earlier gathering in the list
+
+#### Scenario: Links between a deletion and the list
+- **WHEN** the links lead to both neighbours, an organizer deletes the gathering and its page still shows while the list of gatherings opens
+- **THEN** both links keep their targets
 
 #### Scenario: List loads again after a member was taken back
 - **WHEN** an organizer chooses "Take back" for a member and the list of gatherings then gets no answer

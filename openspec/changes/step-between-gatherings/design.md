@@ -67,6 +67,10 @@ The forms and the actions that create, change, cancel or delete a gathering alre
 
 The list of gatherings waits for its data when it opens, so a load that runs at that moment would hold it back. After a deletion the client therefore takes the gathering out of the loaded list, opens the page with it and loads the list again afterwards. A loader that never waits for a loaded list was rejected, because the list would then open with outdated entries after every other change.
 
+The list also holds the span of each project and whether it is past. The client works both out again from the remaining gatherings for the projects of the deleted one, and it sorts the past projects by their last day, because the list groups them by year. The order of the current projects stays until the list has loaded again, because it depends on days of creation that the API does not return.
+
+The page of the deleted gathering still shows until the list has opened. Its links read the list from before the deletion, so they do not turn into disabled links for that moment.
+
 "No failure after deleting a gathering" assumed that the list always loads before it opens. It now tells a list that the client holds from one that never had an answer.
 
 A cancellation that finds the gathering deleted opens no list. The question stays open and says so, as `handle-each-error-class` decides for every action.
