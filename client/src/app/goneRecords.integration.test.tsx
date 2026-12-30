@@ -259,6 +259,16 @@ describe('record that data below it finds gone', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
+  it('names the project and not its member when the project was deleted a moment after it loaded', async () => {
+    const deleted = serveRecords(server)
+    const { router } = renderApp('/projects/7')
+    await screen.findByRole('link', { name: /Clara Schumann/ })
+    deleted.add('project')
+    await act(() => router.navigate({ to: '/projects/$projectId/members/$memberId', params: { projectId: '7', memberId: '2' } }))
+    expect(await screen.findByText('Perhaps the project was deleted.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7/members/2')
+  })
+
   it('shows that page after "Resend" at a deleted gathering', async () => {
     const deleted = serveRecords(server)
     server.use(

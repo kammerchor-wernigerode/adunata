@@ -30,7 +30,9 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/members/$m
     await loadProject(load)
     const { projectId, memberId } = load.params
     const entry = await load.context.queryClient.fetchQuery(getGetLineUpEntryQueryOptions(Number(projectId), Number(memberId)))
-    if (statusOf(entry) === 404) reportMissing('projectMember', load)
+    if (statusOf(entry) !== 404) return
+    await loadProject(load, { staleTime: 0 })
+    reportMissing('projectMember', load)
   },
   component: MemberInProjectPage,
 })
