@@ -34,9 +34,9 @@ export function outOfDate(queries: AreaQuery[]): AreaQuery[] {
   })
 }
 
-export function queriesAbovePage(page: AreaQuery[], areas: AreaQuery[][]): AreaQuery[] {
+export function queriesAbovePage(page: AreaQuery[], areas: AreaQuery[][], retriedAbove: boolean): AreaQuery[] {
   const oldAreas = areas.filter(isAreaOutOfDate)
-  return outOfDate(page).length > 0 || oldAreas.length > 1 ? [...page, ...oldAreas.flat()] : []
+  return outOfDate(page).length > 0 || oldAreas.length > (retriedAbove ? 0 : 1) ? [...page, ...oldAreas.flat()] : []
 }
 
 export function isAreaOutOfDate(queries: AreaQuery[]): boolean {

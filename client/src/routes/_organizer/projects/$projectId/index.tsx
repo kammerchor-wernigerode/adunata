@@ -46,6 +46,7 @@ function ProjectPage() {
   const sections = useListSections()
   const asked = useListAsked(Number(projectId))
   const queryClient = useQueryClient()
+  const [retriedAbove, setRetriedAbove] = useState(false)
   const [sent, setSent] = useState<Message>()
   const noticeRef = useRef<HTMLDivElement>(null)
 
@@ -57,7 +58,7 @@ function ProjectPage() {
   const project = loadedData(query)
   if (!project) return null
   const askedShows = (availableData(asked)?.length ?? 0) > 0
-  const above = queriesAbovePage(askedShows ? [query] : [query, asked], [[gatherings], [lineUp, sections], ...(askedShows ? [[asked]] : [])])
+  const above = queriesAbovePage(askedShows ? [query] : [query, asked], [[gatherings], [lineUp, sections], ...(askedShows ? [[asked]] : [])], retriedAbove)
   const warnedAbove = above.length > 0
 
   function summary({ firstDay, lastDay, gatheringCount }: Project) {
@@ -92,7 +93,7 @@ function ProjectPage() {
 
   return (
     <>
-      <LastState queries={above} areas={['project-gatherings-heading', 'line-up-heading', 'asked-heading']} />
+      <LastState queries={above} areas={['project-gatherings-heading', 'line-up-heading', 'asked-heading']} onRetryChange={setRetriedAbove} />
       <PageTitle
         title={project.name}
         subtitle={summary(project)}

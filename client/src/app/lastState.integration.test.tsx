@@ -3,11 +3,12 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { resultRendered } from '@/lib/resultRendered'
 import { failure } from '@/testing/answers'
 import { renderApp } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { lastStateText, lastStateWarnings, retryIn, warningAbovePage, warningBelow } from '@/testing/lastState'
-import { concert, row, serveRecords, totals } from '@/testing/records'
+import { concert, inProject, row, serveRecords, totals } from '@/testing/records'
 import { setupApiServer } from '@/testing/server'
 import { showSignsAtOnce } from '@/testing/signs'
 
@@ -132,6 +133,39 @@ describe('retry from the warning about the last state', () => {
     await userEvent.click(retryIn(warning))
     await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
     await waitFor(() => expect(document.activeElement?.id).toBe('overview-answered'))
+  })
+
+  it.each([
+    { path: '/gatherings/5', first: '/api/gatherings/5/invitations', last: '/api/gatherings/5/overview', area: '0 of 1 have answered' },
+    { path: '/projects/7', first: '/api/projects/7/gatherings', last: '/api/projects/7/line-up', area: 'Line-up (1)' },
+    { path: '/settings', first: '/api/sections', last: '/api/settings', area: 'Details and rules' },
+    { path: '/projects/7/members/2', first: '/api/projects/7', last: '/api/projects/7/gatherings', area: 'Link to the project' },
+    { path: '/gatherings/6/invitations/40', first: '/api/gatherings/6', last: '/api/gatherings/6/line-up', area: 'This gathering' },
+  ])('keeps the warning above $path and its focus until the last answer, which moves both into the area that fails again', async ({ path, first, last, area }) => {
+    serveRecords(server)
+    server.use(http.get('*/api/projects/7/line-up/2', () => HttpResponse.json({ ...inProject, asked: true, declines: [], gatherings: [] })))
+    const { queryClient } = renderApp(path)
+    const heading = await areaHeading(area)
+    const [firstQuery, lastQuery] = [first, last].map((address) => queryClient.getQueryCache().find<{ data: object }>({ queryKey: [address] })!)
+    await waitFor(() => expect([firstQuery!.state.status, lastQuery!.state.status]).toEqual(['success', 'success']))
+    const loaded = firstQuery!.state.data!.data
+    failing(`*${first}`, `*${last}`)
+    await act(() => queryClient.invalidateQueries())
+    const warning = await warningAbovePage()
+    const [firstRequest, lastRequest] = [heldRequest(`*${first}`), heldRequest(`*${last}`)]
+    server.use(firstRequest.handler, lastRequest.handler)
+    const retry = retryIn(warning)
+    await userEvent.click(retry)
+    await Promise.all([firstRequest.asked(), lastRequest.asked()])
+    firstRequest.answer(HttpResponse.json(loaded))
+    await waitFor(() => expect(firstQuery!.state.status).toBe('success'))
+    await act(resultRendered)
+    expect(lastStateWarnings()).toEqual([warning])
+    expect(document.activeElement).toBe(retry)
+    lastRequest.answer(failure())
+    await waitFor(() => expect(document.contains(warning)).toBe(false))
+    const below = await warningBelow(heading)
+    await waitFor(() => expect(document.activeElement).toBe(retryIn(below)))
   })
 
   it.each(['/members', '/settings/sections', '/settings/sections/3'])(

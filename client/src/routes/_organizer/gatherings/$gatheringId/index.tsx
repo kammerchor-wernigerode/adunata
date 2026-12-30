@@ -70,6 +70,7 @@ function loadGatheringPage(load: GatheringLoad) {
 /** The organizer's view of one gathering. It opens on the page colour with the place, the title with the action to edit it, the day strip, the projects of the gathering, the deadline and the description. */
 function GatheringPage() {
   const translate = useTranslate()
+  const [retriedAbove, setRetriedAbove] = useState(false)
   const { locale } = useLocale()
   const { gatheringId } = Route.useParams()
   const [deletedId, setDeletedId] = useState<number>()
@@ -85,13 +86,13 @@ function GatheringPage() {
   if (!data) return null
   const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
   const responsesShow = showsResponses(availableData(overview))
-  const above = queriesAbovePage(responsesShow ? [gathering] : [gathering, overview], responsesShow ? [[overview], needed] : [needed])
+  const above = queriesAbovePage(responsesShow ? [gathering] : [gathering, overview], responsesShow ? [[overview], needed] : [needed], retriedAbove)
   const warnedAbove = above.length > 0
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
 
   return (
     <>
-      <LastState queries={above} areas={['overview-answered', 'invitations-heading']} />
+      <LastState queries={above} areas={['overview-answered', 'invitations-heading']} onRetryChange={setRetriedAbove} />
       <div className="flex min-w-0 flex-col gap-3">
         <p className="font-heading font-medium text-muted-foreground italic">
           {places.length > 0 && `${joinPlaces(places, locale)}, `}

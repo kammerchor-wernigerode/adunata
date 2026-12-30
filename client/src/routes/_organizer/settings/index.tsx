@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
 import { Area } from '@/components/Area'
 import { LastState } from '@/components/LastState'
@@ -30,6 +30,7 @@ function SettingsPage() {
   const translate = useTranslate()
   const { query, failed, loaded } = useSettings()
   const sectionsQuery = useListSections()
+  const [retriedAbove, setRetriedAbove] = useState(false)
   const sectionsFailed = failedToLoad(sectionsQuery)
   const sections = sectionsFailed ? undefined : loadedData(sectionsQuery)
   const titleId = `${id}-title`
@@ -46,12 +47,12 @@ function SettingsPage() {
     )
   }
 
-  const above = queriesAbovePage([], [[sectionsQuery], [query]])
+  const above = queriesAbovePage([], [[sectionsQuery], [query]], retriedAbove)
   const warnedAbove = above.length > 0
 
   return (
     <>
-      <LastState queries={above} areas={[listsId, rulesId]} />
+      <LastState queries={above} areas={[listsId, rulesId]} onRetryChange={setRetriedAbove} />
       <PageTitle id={titleId} title={translate('settings-title')} />
       <section aria-labelledby={listsId} className="mt-2 flex flex-col gap-3">
         <h2 id={listsId} tabIndex={-1} className="wrap-anywhere hyphens-auto">

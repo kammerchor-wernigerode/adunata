@@ -46,6 +46,7 @@ function MemberInProjectPage() {
   const entryQuery = useGetLineUpEntry(Number(projectId), Number(memberId))
   const gatheringsQuery = useListProjectGatherings(Number(projectId))
   const [notice, setNotice] = useState<Message>()
+  const [retriedAbove, setRetriedAbove] = useState(false)
   const noticeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -57,7 +58,7 @@ function MemberInProjectPage() {
   const project = loadedData(projectQuery)
   const entry = loadedData(entryQuery)
   if (!project || !entry) return null
-  const above = queriesAbovePage([projectQuery, entryQuery], entry.asked && entry.active ? [[gatheringsQuery]] : [])
+  const above = queriesAbovePage([projectQuery, entryQuery], entry.asked && entry.active ? [[gatheringsQuery]] : [], retriedAbove)
   const name = `${entry.firstName} ${entry.lastName}`
   const subtitle = entry.asked ? (entry.active ? 'invite-asked' : 'asked-state-inactive') : entry.active ? 'line-up-in' : 'line-up-member-inactive'
 
@@ -69,7 +70,7 @@ function MemberInProjectPage() {
 
   return (
     <>
-      <LastState queries={above} areas={['project-link-heading']} />
+      <LastState queries={above} areas={['project-link-heading']} onRetryChange={setRetriedAbove} />
       <PageTitle title={translate('line-up-member-title', { name, project: project.name })} subtitle={translate(subtitle)} />
       {notice && (
         <Alert ref={noticeRef} variant="success" tabIndex={-1}>

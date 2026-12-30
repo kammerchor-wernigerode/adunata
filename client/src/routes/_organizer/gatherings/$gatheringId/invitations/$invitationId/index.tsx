@@ -76,6 +76,7 @@ function InvitationPage() {
   const overview = useOverview(Number(gatheringId))
   const [notice, setNotice] = useState<Message>()
   const [asking, setAsking] = useState(false)
+  const [retriedAbove, setRetriedAbove] = useState(false)
   const { action, failure, submit } = useSubmission()
   const resendId = useId()
   const revokeId = useId()
@@ -96,7 +97,7 @@ function InvitationPage() {
   const name = `${row.firstName} ${row.lastName}`
   const overviewKey = getOverviewQueryKey(Number(gatheringId))
   const offersTakeOff = inProject && availableData(lineUpAt)?.some((member) => member.invitationId === invitation && !member.takenOut) === true
-  const above = queriesAbovePage(inProject && !offersTakeOff ? [gathering, overview, lineUpAt] : [gathering, overview], offersTakeOff ? [[lineUpAt]] : [])
+  const above = queriesAbovePage(inProject && !offersTakeOff ? [gathering, overview, lineUpAt] : [gathering, overview], offersTakeOff ? [[lineUpAt]] : [], retriedAbove)
   const gatheringAbove = { read: () => getGathering(Number(gatheringId)), gone: 'error-gathering-gone' }
   const refresh = () => queryClient.invalidateQueries({ queryKey: overviewKey })
 
@@ -123,7 +124,7 @@ function InvitationPage() {
   return (
     <>
       <RecordGone record={gatheringGone ? 'gathering' : 'invitation'} gone={gatheringGone || (overviewData !== undefined && !currentRow && !asking)} />
-      <LastState queries={above} areas={['this-gathering-heading']} />
+      <LastState queries={above} areas={['this-gathering-heading']} onRetryChange={setRetriedAbove} />
       <PageTitle title={translate('invitation-page-title', { name })} subtitle={span} />
       <NarrowColumn>
         <p className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
