@@ -21,7 +21,7 @@ None.
 ### Modified Capabilities
 
 - `member-roster`: gains the requirement that the address of the member list drops the chip "No section" once it is gone.
-- `user-interface`: the dialog "Menu" also stays open when a page only changes its own address in place, and the requirement that every navigation closes it names this exception.
+- `user-interface`: the dialog "Menu" also stays open when a page only changes its own address in place, and the requirement that every navigation closes it names this exception. A page that was still loading as the dialog opened closes it even if only its search parameters differ.
 
 ## Impact
 

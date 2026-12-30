@@ -46,6 +46,8 @@ No decision record is needed. The rule belongs to one page, and "State of a sour
 
 `OrganizerMenu` closes on every navigation that changes the address, and closing moves the focus. The cleaning can happen behind the open dialog, for example after a reload when the window gets the focus. The dialog therefore ignores a navigation that keeps both the path and the entry of the history. It compares the index of the entry, as `client/src/router.ts` does. Nobody can start such a navigation from the dialog without the choice of a link, and `closeAfterChoice` closes the dialog for that.
 
+A chip or "Reset" that the organizer chose just before opening the dialog keeps the path and the entry too, and its navigation may still wait for the check of the session. The dialog therefore notes whether the router is loading as it opens and closes when that navigation arrives with another address. A cleaning that starts later cannot be taken for it, because it waits for an idle router. A cleaning that already runs as the dialog opens closes it, as every page does that was still loading then. This is accepted, because the cleaning only takes time when the session has to be checked.
+
 Alternatives: Ignoring every navigation that keeps the path breaks the scenario "Same page without its filter" of `user-interface`, where the dialog closes once the page without the filter has loaded. Holding the cleaning back while the dialog is open makes the list depend on the frame, and the chip could turn itself on in the meantime.
 
 No decision record is needed. The rule belongs to one component of the frame, and "User interface" in `docs/arc42/08-cross-cutting-concepts.md` holds the subject of dialogs and leaves the behaviour of a single one to the capability `user-interface`.
