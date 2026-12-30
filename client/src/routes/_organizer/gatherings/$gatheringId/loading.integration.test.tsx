@@ -3,8 +3,8 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http, type RequestHandler } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
-import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListGatheringsQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -20,6 +20,7 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, Invitation, Member, Overview, OverviewRow } from '@/api/generated/model'
+import { resultRendered } from '@/lib/resultRendered'
 import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
@@ -124,6 +125,10 @@ const failedCard = () => screen.getByRole('heading', { level: 2, name: 'Response
 const invitations = () => screen.getByRole('region', { name: /Invitations|Nobody invited yet|At this gathering/ })
 const alerts = () => screen.getAllByRole('alert').map((region) => region.textContent).filter(Boolean)
 const deletion = () => screen.getByRole('heading', { level: 2, name: 'Delete gathering' }).closest('section')!
+const neighbourLinks = () => within(screen.getByRole('navigation', { name: 'Previous and next gathering', hidden: true })).getAllByRole('link', { hidden: true })
+const neighbourTargets = () => neighbourLinks().map((link) => link.getAttribute('href'))
+const lockedNeighbours = () => neighbourLinks().map((link) => [link.textContent, link.getAttribute('aria-disabled'), link.getAttribute('href')])
+const bothLocked = [['Previous gathering', 'true', null], ['Next gathering', 'true', null]]
 const remembered = () => JSON.parse(localStorage.getItem(shapeKey)!) as { state?: unknown }
 
 async function skeletonOfResponses() {
@@ -346,6 +351,101 @@ describe('page of a gathering that loads', () => {
     await clock.pass(100)
     expect(skeletons()[0]).toBe(skeleton)
     expect(loadingRegion().textContent).toBe('Part of the page is still loading.')
+  })
+})
+
+describe('links to the neighbours while the list of gatherings is missing', () => {
+  const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
+  const threeGatherings = {
+    upcoming: [4, 5, 6].map((id) => ({ gathering: { ...weekend, id, title: `Gathering ${id}` }, counts })),
+    past: [],
+    projects: [],
+  }
+
+  it('are disabled after one second without a skeleton and get their targets once the list arrives', async () => {
+    const list = held('gatherings')
+    serve(list.handler)
+    const clock = stopClock()
+    renderApp('/gatherings/5')
+    await list.asked()
+    await clock.pass(999)
+    expect(queryTitle()).toBeNull()
+    await clock.pass(afterTheWait)
+    await waitFor(() => expect(queryTitle()).toBeTruthy())
+    expect(lockedNeighbours()).toEqual(bothLocked)
+    expect(skeletons()).toHaveLength(0)
+    list.answer(HttpResponse.json(threeGatherings))
+    await waitFor(() => expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6']))
+  })
+
+  it('hold back neither the end of a cancellation nor the list without the gathering after a deletion while the list loads again', async () => {
+    serve(
+      getListGatheringsMockHandler(threeGatherings),
+      http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 204 })),
+      http.delete('*/api/gatherings/5', () => new HttpResponse(null, { status: 204 })),
+    )
+    renderApp('/gatherings/5')
+    await openQuestion('Cancel gathering')
+    const list = held('gatherings')
+    server.use(list.handler, getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel gathering' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(list.count()).toBe(1)
+    const question = await openQuestion('Delete gathering')
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete gathering' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(screen.getByText('Rehearsal weekend was deleted.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Gathering 4/ })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Gathering 5/ })).toBeNull()
+    list.answer(HttpResponse.json({ ...threeGatherings, upcoming: threeGatherings.upcoming.slice(2) }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Gathering 4/ })).toBeNull())
+  })
+
+  it('keep their targets after a deletion until the list of gatherings opens', async () => {
+    serve(getListGatheringsMockHandler(threeGatherings), http.delete('*/api/gatherings/5', () => new HttpResponse(null, { status: 204 })))
+    const { queryClient, router } = renderApp('/gatherings/5')
+    await waitFor(() => expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6']))
+    const navigate = vi.spyOn(router, 'navigate').mockReturnValue(new Promise(() => {}))
+    const question = await openQuestion('Delete gathering')
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete gathering' }))
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    await act(resultRendered)
+    expect(JSON.stringify(queryClient.getQueryData(getListGatheringsQueryKey()))).not.toContain('Gathering 5')
+    expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6'])
+  })
+
+  it('do not hold back the notice about a member taken back while the list loads again', async () => {
+    const ben = { invitationId: 42, memberId: 2, firstName: 'Ben', lastName: 'Adler', sectionId: null, active: true, status: 'pending' as const, notified: false, takenOut: true }
+    serve(getGetGatheringMockHandler(inProject), getListLineUpAtMockHandler([ben]))
+    renderApp('/gatherings/5')
+    const takeBack = await screen.findByRole('button', { name: 'Take back Ben Adler' })
+    const list = held('gatherings')
+    server.use(list.handler, getListLineUpAtMockHandler([{ ...ben, takenOut: false }]), http.post('*/api/gatherings/5/line-up', () => HttpResponse.json({ takenOff: 0, takenBack: 1 })))
+    await userEvent.click(takeBack)
+    expect(await screen.findByText('Ben Adler stands at this gathering again, not notified yet.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'At this gathering' })))
+    expect(list.count()).toBe(1)
+  })
+
+  it('keep their targets without a failure or a warning when the list fails to load again', async () => {
+    serve(getListGatheringsMockHandler(threeGatherings))
+    const { queryClient } = renderApp('/gatherings/5')
+    await waitFor(() => expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6']))
+    server.use(http.get('*/api/gatherings', failure))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() }))
+    expect(queryClient.getQueryState(getListGatheringsQueryKey())?.status).toBe('error')
+    expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6'])
+    expect(alerts()).toEqual([])
+  })
+
+  it('are disabled without a failure when the list fails, and the rest of the page stays', async () => {
+    serve(http.get('*/api/gatherings', failure))
+    renderApp('/gatherings/5')
+    expect(await screen.findByRole('heading', { level: 2, name: answered })).toBeTruthy()
+    expect(lockedNeighbours()).toEqual(bothLocked)
+    expect(alerts()).toEqual([])
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Edit gathering' })).toBeTruthy()
   })
 })
 

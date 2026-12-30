@@ -4,6 +4,7 @@ import { useState } from 'react'
 import {
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
+  getListGatheringsQueryOptions,
   getListInvitationsQueryOptions,
   getListLineUpAtQueryOptions,
   getListMembersQueryOptions,
@@ -32,8 +33,10 @@ import { loadPage } from '@/lib/loadPage'
 import { availableData, isGone, loadedData, queriesAbovePage } from '@/lib/source'
 import { type GatheringLoad, loadGathering } from '../-components/loadGathering'
 import { DeleteGathering } from './-components/DeleteGathering'
+import { dropFromList } from './-components/dropFromList'
 import { GatheringSkeleton } from './-components/GatheringSkeleton'
 import { InvitationActions } from './-components/InvitationActions'
+import { NeighbourLinks } from './-components/NeighbourLinks'
 import { Overview } from './-components/Overview'
 import { PartOfProjects } from './-components/PartOfProjects'
 import { showsResponses } from './-components/showsResponses'
@@ -56,19 +59,20 @@ function loadGatheringPage(load: GatheringLoad) {
   const members = queryClient.query(getListMembersQueryOptions())
   const lineUp = queryClient.query(getListLineUpAtQueryOptions(id))
   const sections = queryClient.query(getListSectionsQueryOptions())
+  const gatherings = queryClient.query(getListGatheringsQueryOptions())
   const settings = queryClient.query(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
 
   function waitsFor(gathering: Gathering | undefined): Promise<unknown>[] {
     if (!gathering) return []
     const open = !gathering.cancelled && !gathering.ended
     const ofInvitations = gathering.projectIds.length > 0 ? [invitations, lineUp, sections] : [invitations, members]
-    return [overview, ...(open ? ofInvitations : []), ...(hasTimes(gathering) ? [settings] : [])]
+    return [overview, gatherings, ...(open ? ofInvitations : []), ...(hasTimes(gathering) ? [settings] : [])]
   }
 
-  return loadPage({ critical, secondary: [overview, invitations, members, lineUp, sections, settings], waitsFor })
+  return loadPage({ critical, secondary: [overview, invitations, members, lineUp, sections, gatherings, settings], waitsFor })
 }
 
-/** The organizer's view of one gathering. It opens on the page colour with the place, the title with the action to edit it, the day strip, the projects of the gathering, the deadline and the description. */
+/** The organizer's view of one gathering. It opens on the page colour with the links to the previous and the next gathering, the place, the title with the action to edit it, the day strip, the projects of the gathering, the deadline and the description. */
 function GatheringPage() {
   const translate = useTranslate()
   const [retriedAbove, setRetriedAbove] = useState(false)
@@ -95,6 +99,7 @@ function GatheringPage() {
     <>
       <LastState queries={above} areas={['overview-answered', 'invitations-heading']} onRetryChange={setRetriedAbove} />
       <div className="flex min-w-0 flex-col gap-3">
+        <NeighbourLinks gatheringId={data.id} deleted={deleted} />
         <p className="font-heading font-medium text-muted-foreground italic">
           {places.length > 0 && `${joinPlaces(places, locale)}, `}
           {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
@@ -142,9 +147,10 @@ function GatheringPage() {
           setDeletedId(data.id)
           await queryClient.cancelQueries({ predicate: ofGathering })
           await shownLongEnough()
-          await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
           await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
+          await dropFromList(queryClient, data.id)
           await navigate({ to: '/gatherings', state: { deleted: title }, replace: true })
+          void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
           queryClient.removeQueries({ predicate: ofGathering })
         }}
       />
