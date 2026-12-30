@@ -98,7 +98,7 @@ The client SHALL request the data of the page behind a link of the client when t
 - **THEN** the page appears in one step with its responses, and no request went out twice
 
 ### Requirement: Open page before the press
-A request that went out for a link before its press SHALL leave the open page as it is until the next press on any link or on "Try again". Until then its failure SHALL show nothing, an answer with status 401 SHALL not lead to the sign-in page, and the open page SHALL keep its content, its input and its alerts. A value that was saved while such a request ran SHALL stay, also when the request answers after the save.
+A request that went out for a link before its press SHALL leave the open page as it is until the next navigation, also one that the client starts on its own, or the next press on "Try again". Until then its failure SHALL show nothing, an answer with status 401 SHALL not lead to the sign-in page, and the open page SHALL keep its content, its input and its alerts. A value that was saved while such a request ran SHALL stay, also when the request answers after the save.
 
 #### Scenario: Request before the press failed
 - **WHEN** the request that went out before the press failed and the organizer then presses the link
@@ -122,7 +122,7 @@ A request that went out for a link before its press SHALL leave the open page as
 - **THEN** the alert with "Try again" stays while the request runs
 
 ### Requirement: Request of a link after a press
-After a press on any link or on "Try again", a request that went out for a link before SHALL count as any other request, also when nobody pressed its link. An answer with status 401 SHALL lead to the sign-in page, and a failure can show on the open page. That an input in an open form is lost in rare cases is a known limit.
+After a navigation, also one that the client starts on its own, or a press on "Try again", a request that went out for a link before SHALL count as any other request, also when nobody pressed its link. An answer with status 401 SHALL lead to the sign-in page, and a failure can show on the open page. That an input in an open form is lost in rare cases is a known limit.
 
 #### Scenario: Press on the same page with another search
 - **WHEN** a link to the page that shows has another search, its request for the session still runs, the organizer presses the link and the request answers with status 401
