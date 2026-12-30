@@ -607,6 +607,7 @@ overview-empty-filters = Nobody matches the filters.
 overview-empty-both = Nobody matches the search “{ $term }” and the filters.
 overview-nobody-title = Nobody invited yet
 overview-nobody-text = Invite members. Each receives a mail with a personal link.
+overview-closed-nobody = Nobody is at this gathering.
 staffing-title = Staffing
 staffing-explanation = One box for each invited member, in groups of five.
 staffing-key-accepted = Accepted
@@ -1094,6 +1095,7 @@ taken-out-taken-back = { $name } stands at this gathering again, not notified ye
 taken-out-page-title = Line-up at { $title }
 taken-out-legend = Line-up at this gathering
 taken-out-view = Taken out
+taken-out-nobody = Nobody from the line-up is at this gathering.
 taken-out-status = { $standing } of { $total } stand at this gathering
 taken-out-status-removing = { $count ->
         [one] one is taken out

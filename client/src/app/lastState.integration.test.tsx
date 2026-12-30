@@ -96,11 +96,11 @@ describe('place of the warning about the last state', () => {
       http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, totals })),
     )
     const { queryClient } = renderApp('/gatherings/5')
-    await screen.findByText('Nobody was invited.')
+    await screen.findByText('Nobody is at this gathering.')
     failing('*/api/gatherings/5/overview')
     await act(() => queryClient.invalidateQueries())
     await warningAbovePage()
-    expect(screen.getByText('Nobody was invited.')).toBeTruthy()
+    expect(screen.getByText('Nobody is at this gathering.')).toBeTruthy()
   })
 })
 
