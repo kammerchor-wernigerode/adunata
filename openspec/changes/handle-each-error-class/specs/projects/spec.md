@@ -87,15 +87,15 @@ A deleted or unknown project SHALL show the page for a missing record, as `user-
 - **WHEN** an organizer opens the form from the page of the project with the id 7, the first list of projects does not hold it and the organizer presses "Cancel"
 - **THEN** the list of gatherings opens
 
-### Requirement: Page "Edit line-up"
+### Requirement: Page "Set line-up"
 The page SHALL live at `/projects/<id>/line-up` in the whole frame. It SHALL add members to the line-up and take members out of it. Its browser tab and its heading `h1` SHALL read "Line-up of {name}", in German "Mitwirkende von {name}". A deleted or unknown project SHALL show the page for a missing record, as `user-interface` describes it, and a failed load SHALL show the error of the route.
 
 #### Scenario: Open the page
-- **WHEN** an organizer chooses "Edit line-up" on the page of the project Weihnachtsoratorium
+- **WHEN** an organizer chooses "Set line-up" on the page of the project Weihnachtsoratorium
 - **THEN** the page "Line-up of Weihnachtsoratorium" opens with the browser tab of the same name, the search field, the choice "Show" with "All" chosen, every member of the line-up ticked and no other row ticked
 
 #### Scenario: Width on a wide screen
-- **WHEN** an organizer opens the page "Edit line-up" on a screen 1920 px wide
+- **WHEN** an organizer opens the page "Set line-up" on a screen 1920 px wide
 - **THEN** the content uses the whole frame of the organizer area
 
 #### Scenario: Unknown project
