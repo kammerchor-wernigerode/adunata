@@ -1525,7 +1525,7 @@ The installation guide SHALL show for nginx how to limit requests for sign-in li
 - **AND** it says that the limit does not hold back a sender who keeps changing the IPv6 address
 
 ### Requirement: Log entry of a deletion of expired data
-After each run of the deletion of expired data that deleted or cleared at least one row, Adunata SHALL write one log entry with the message `expired data deleted` at the level `info`. The entry SHALL hold the numbers `sessions`, `sign_in_links`, `comments`, `invitations_and_responses`, `pending_changes`, `line_ups_and_links` and `mails`, also those that are zero.
+After each run of the deletion of expired data that deleted or cleared at least one row, Adunata SHALL write one log entry with the message `expired data deleted` at the level `info`. The entry SHALL hold the numbers `sessions`, `sign_in_links`, `comments`, `invitations_and_responses`, `pending_changes`, `line_ups_and_links` and `mails`, also those that are zero. "Failed part of a deletion of expired data" says which of them it leaves out after a failure.
 
 #### Scenario: Sessions and comments expired
 - **WHEN** two sessions have ended, a gathering with one commented response ended 31 days ago, the default periods apply and the deletion runs

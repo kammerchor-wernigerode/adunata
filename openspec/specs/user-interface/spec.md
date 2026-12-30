@@ -2649,7 +2649,7 @@ A press that opens a page SHALL start one clock, also for a page it leads on to,
 - **THEN** the page of the gathering appears 1 second after the press with a skeleton in place of the responses
 
 ### Requirement: Page after 1 second
-From 1 second after the press the page SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area.
+From 1 second after the press a page with a skeleton of its own SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area.
 
 #### Scenario: Area is missing
 - **WHEN** an organizer opens a gathering, the gathering has its answer and the responses have none after 1 second
