@@ -583,6 +583,24 @@ describe('times of a gathering on the page of a project', () => {
   })
 })
 
+describe('days and places that are not fixed yet on the page of a project', () => {
+  const marks = { places: ['Harz'], placesProbable: true, daysProbable: true }
+
+  it('stand in the card, and the span of the project carries no mark', async () => {
+    openLink(() => HttpResponse.json({ ...asked, gatherings: [gathering(1, marks)] }))
+    const shown = within(await card('Probe 1'))
+    expect(shown.getByText('March 2027, probably Harz')).toBeTruthy()
+    expect(plain(shown.getByRole('img', { name: /March 12/ }).parentElement!.nextElementSibling?.textContent)).toBe('Probably March 12 to 14')
+    expect(plain(screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent)).toBe('Fri, March 12 – Sun, March 14, 2027, 1 gathering')
+  })
+
+  it('stand in the line of a past gathering', async () => {
+    openLink(() => HttpResponse.json(lineUp([gathering(1, { ...marks, state: 'ended' })])))
+    await userEvent.click(await screen.findByRole('button', { name: 'Past (1)' }))
+    expect(plain(screen.getByText(/^Probably/).textContent)).toBe('Probably Fri, March 12 – Sun, March 14, 2027')
+  })
+})
+
 describe('sign of a running save', () => {
   showSignsAtOnce()
 

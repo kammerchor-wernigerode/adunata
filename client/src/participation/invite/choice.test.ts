@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Gathering, Member } from '@/api/generated/model'
-import { applyPreselection, gatheringOptions, namesPerSection } from './choice'
+import { plain } from '@/testing/plain'
+import { applyPreselection, gatheringOptions, namesPerSection, shortSpan } from './choice'
 
 const gathering: Gathering = { id: 1, title: 'A', places: [], placesProbable: false, daysProbable: false, description: null, start: { date: '2027-03-01' }, end: { date: '2027-03-01' }, cancelled: false, deadlinePassed: false, begun: false, ended: false, projectIds: [], projects: [] }
 const counts = { accepted: 0, tentative: 0, declined: 0, pending: 2, notified: 2 }
@@ -53,5 +54,14 @@ describe('choice of members', () => {
       { section: 'No section', names: ['Ada Lovelace'] },
     ])
     expect(namesPerSection([{ ...member, sectionId: null }], [], 'No section')).toEqual([{ names: ['Ada Lovelace'] }])
+  })
+})
+
+const translate = (id: string, args?: Record<string, unknown>) => `${id}(${String(args?.value)})`
+
+describe('days of a gathering within a sentence', () => {
+  it('have the mark for the small letter only when they are not fixed yet', () => {
+    expect(plain(shortSpan({ ...gathering, daysProbable: true }, undefined, 'en', translate))).toBe('probable-within(March 1, 2027)')
+    expect(plain(shortSpan(gathering, undefined, 'en', translate))).toBe('March 1, 2027')
   })
 })

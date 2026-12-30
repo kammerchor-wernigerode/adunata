@@ -71,7 +71,7 @@ function GatheringLineUpPage() {
   const id = Number(gatheringId)
   const gatheringQuery = useGetGathering(id)
   const gathering = useLast(dataUnlessGone(gatheringQuery))
-  const span = useGatheringSpan(gathering)
+  const span = useGatheringSpan(gathering, 'at-start')
   const lineUpQuery = useListLineUpAt(id)
   const lineUp = useLast(dataUnlessGone(lineUpQuery))
   const sectionsQuery = useListSections()

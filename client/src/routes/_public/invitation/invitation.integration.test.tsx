@@ -1302,6 +1302,47 @@ async function openPeriod(shown: InvitationPage) {
   await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
 }
 
+function markedPage(start: string, end: string): InvitationPage {
+  return { ...page, gathering: { ...page.gathering, places: ['Harz'], placesProbable: true, daysProbable: true, start: { date: start }, end: { date: end }, lastDayToAnswer: '2027-03-06' } }
+}
+
+async function lineBelowStrip(shown: InvitationPage, language: 'en' | 'de') {
+  const { switchTo } = openLink(() => HttpResponse.json(shown))
+  await screen.findByRole('img', { name: /2027/ })
+  switchTo(language)
+  const strip = screen.getByRole('img', { name: /2027/ })
+  return plain(strip.parentElement!.nextElementSibling?.textContent)
+}
+
+describe('days and places that are not fixed yet on the response page', () => {
+  it.each([
+    ['en', 'March 2027, probably Harz', 'Probably March 12 to 14'],
+    ['de', 'März 2027, voraussichtlich Harz', 'Voraussichtlich 12. bis 14. März'],
+  ] as const)('stand after the month and below the strip in %s', async (language, places, days) => {
+    expect(await lineBelowStrip(markedPage('2027-03-12', '2027-03-14'), language)).toBe(days)
+    expect(screen.getByText(places)).toBeTruthy()
+  })
+
+  it.each([
+    ['en', 'Probably June 19'],
+    ['de', 'Voraussichtlich 19. Juni'],
+  ] as const)('name a single day in %s', async (language, days) => {
+    expect(await lineBelowStrip(markedPage('2027-06-19', '2027-06-19'), language)).toBe(days)
+  })
+
+  it('leave the last day to answer and the name of the strip without the mark', async () => {
+    await lineBelowStrip(markedPage('2027-03-12', '2027-03-14'), 'en')
+    expect(screen.getAllByText(/robably/)).toHaveLength(2)
+    expect(screen.getByRole('img', { name: /2027/ }).ariaLabel).not.toMatch(/probably/i)
+  })
+
+  it('stand in the second line of "the whole time"', async () => {
+    openLink(() => HttpResponse.json(markedPage('2027-03-12', '2027-03-14')))
+    await accept()
+    expect(plain(screen.getByRole('radio', { name: /^The whole time/ }).textContent)).toBe('The whole timeProbably Friday to Sunday')
+  })
+})
+
 describe('times of a gathering on the response page', () => {
   const weekend = [at('2027-03-12T18:00:00+01:00'), at('2027-03-14T15:00:00+01:00')] as const
 

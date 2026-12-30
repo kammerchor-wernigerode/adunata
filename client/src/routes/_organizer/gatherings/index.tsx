@@ -29,7 +29,7 @@ function GatheringListPage() {
   const translate = useTranslate()
   const deleted = useArrivalNotice('deleted')
   const savedGathering = useArrivalNotice('savedGathering')
-  const savedSpan = useGatheringSpan(savedGathering)
+  const savedSpan = useGatheringSpan(savedGathering, 'within')
   const gatherings = useListGatherings()
   const failed = failedToLoad(gatherings)
   const list = failed ? undefined : loadedData(gatherings)

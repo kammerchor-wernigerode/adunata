@@ -1,6 +1,7 @@
 import { formatSpan, formatTimes, type TimesForm } from '@/l10n/dates'
+import { withProbable, type Position } from '@/l10n/probable'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dayOf, hasTimes, type StartAndEnd } from '@/lib/dayOrTime'
+import { dayOf, hasTimes, type MarkedDays, type StartAndEnd } from '@/lib/dayOrTime'
 import { useInstanceTimeZone } from './useInstanceTimeZone'
 
 export function useGatheringTimes(gathering: StartAndEnd | undefined, form: TimesForm, instanceTimeZone?: string): string | undefined {
@@ -10,9 +11,11 @@ export function useGatheringTimes(gathering: StartAndEnd | undefined, form: Time
   return timed && !pending ? formatTimes(timed, form, instanceTimeZone ?? timeZone, translate) : undefined
 }
 
-export function useGatheringSpan(gathering: StartAndEnd | undefined, instanceTimeZone?: string): string {
+export function useGatheringSpan(gathering: MarkedDays | undefined, position: Position, instanceTimeZone?: string): string {
+  const translate = useTranslate()
   const { locale } = useLocale()
   const times = useGatheringTimes(gathering, 'short', instanceTimeZone)
-  if (times !== undefined) return times
-  return gathering && !hasTimes(gathering) ? formatSpan(dayOf(gathering.start), dayOf(gathering.end), locale) : ''
+  if (!gathering) return ''
+  const span = hasTimes(gathering) ? (times ?? '') : formatSpan(dayOf(gathering.start), dayOf(gathering.end), locale)
+  return withProbable(span, gathering.daysProbable, position, translate)
 }

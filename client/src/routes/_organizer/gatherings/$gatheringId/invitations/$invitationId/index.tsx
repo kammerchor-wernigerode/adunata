@@ -86,7 +86,7 @@ function InvitationPage() {
   const revokeId = useId()
   const gatheringData = useLast(dataUnlessGone(gathering))
   const overviewData = dataUnlessGone(overview)
-  const span = useGatheringSpan(gatheringData)
+  const span = useGatheringSpan(gatheringData, 'at-start')
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone()
   const currentRow = overviewData?.rows.find((candidate) => String(candidate.invitationId) === invitationId)
   const row = useLast(currentRow)
@@ -157,6 +157,7 @@ function InvitationPage() {
                 question={translate('response-question-for', { name })}
                 firstDay={firstDay}
                 lastDay={lastDay}
+                daysProbable={gatheringData.daysProbable}
                 times={hasTimes(gatheringData) ? { start: gatheringData.start, end: gatheringData.end, instanceTimeZone: timeZone, timeZonePending } : undefined}
                 initial={row.status === 'pending' ? null : { ...row, status: row.status }}
                 saveNotice={translate('response-saved-for', { name })}

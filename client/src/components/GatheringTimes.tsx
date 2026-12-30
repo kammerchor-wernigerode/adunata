@@ -1,8 +1,16 @@
 import { useGatheringTimes } from '@/hooks/useGatheringTimes'
-import { hasTimes, type StartAndEnd } from '@/lib/dayOrTime'
+import { withProbable } from '@/l10n/probable'
+import { useLocale, useTranslate } from '@/l10n/translate'
+import { blockSpan } from '@/lib/blockText'
+import { dayOf, hasTimes, type MarkedDays } from '@/lib/dayOrTime'
 import { cn } from '@/lib/utils'
 
-export function GatheringTimes({ gathering, instanceTimeZone, className }: { gathering: StartAndEnd; instanceTimeZone?: string; className?: string }) {
+export function GatheringTimes({ gathering, instanceTimeZone, className }: { gathering: MarkedDays; instanceTimeZone?: string; className?: string }) {
+  const translate = useTranslate()
+  const { locale } = useLocale()
   const times = useGatheringTimes(gathering, 'compact', instanceTimeZone)
-  return hasTimes(gathering) ? <p className={cn('min-h-lh wrap-anywhere', className)}>{times}</p> : null
+  const { start, end, daysProbable } = gathering
+  if (!hasTimes(gathering) && !daysProbable) return null
+  const text = hasTimes(gathering) ? times : blockSpan(dayOf(start), dayOf(end), locale, translate('date-block-to'))
+  return <p className={cn('min-h-lh wrap-anywhere', className)}>{withProbable(text, daysProbable, 'at-start', translate)}</p>
 }

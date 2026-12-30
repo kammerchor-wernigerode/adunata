@@ -135,7 +135,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const timed = startTime !== '' || endTime !== ''
   const instance = useInstanceTimeZone(timed || storedZones !== undefined)
   const [chosenOtherZones, setChosenOtherZones] = useState<boolean>()
-  const savedSpan = useGatheringSpan(saved)
+  const savedSpan = useGatheringSpan(saved, 'within')
   const [invitedAtTick, setInvitedAtTick] = useState<number>()
   if (invitedAtTick !== undefined && invitedAtTick !== invited) setInvitedAtTick(undefined)
   const { amount: deadlineAmount, unit: deadlineUnit, refusedDay } = deadlineBefore(chosenFirstDay)
@@ -391,7 +391,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(`/api/gatherings/${result.data.id}/`) })
       const { title, start, end } = result.data
-      const savedGathering = { title, start, end }
+      const savedGathering = { title, start, end, daysProbable: result.data.daysProbable }
       const returnsTo = !gathering && !addAnother && origin !== undefined && result.data.projectIds.includes(origin) ? origin : undefined
       const invitations = returnsTo === undefined ? undefined : await invitationsAfterSave(result.data.id)
       if (wasLeft()) return showStoredOnReturn(result.data)

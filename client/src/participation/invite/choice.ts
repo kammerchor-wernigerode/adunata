@@ -2,11 +2,16 @@ import { subMonths } from 'date-fns'
 import type { Gathering, GatheringList, Member, Section } from '@/api/generated/model'
 import { invitationCount } from '@/participation/invitationCount'
 import { formatTimes } from '@/l10n/dates'
+import { withProbable } from '@/l10n/probable'
 import type { Translate } from '@/l10n/translate'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 
 export function shortSpan(gathering: Gathering, instanceTimeZone: string | undefined, locale: string, translate: Translate): string {
-  if (hasTimes(gathering)) return formatTimes(gathering, 'short', instanceTimeZone, translate)
+  const span = hasTimes(gathering) ? formatTimes(gathering, 'short', instanceTimeZone, translate) : formatDays(gathering, locale)
+  return withProbable(span, gathering.daysProbable, 'within', translate)
+}
+
+function formatDays(gathering: Gathering, locale: string): string {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(
     new Date(`${dayOf(gathering.start)}T00:00`),
     new Date(`${dayOf(gathering.end)}T00:00`),

@@ -11,8 +11,10 @@ import {
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpAtMockHandler,
   getListMembersMockHandler,
   getListProjectsMockHandler,
+  getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { DayOrTime, Gathering, GatheringInput } from '@/api/generated/model'
@@ -34,10 +36,10 @@ const weekend: Gathering = {
   id: 1,
   title: 'Rehearsal weekend',
   places: ['Drübeck Abbey'],
-  description: null,
-  start: { dateTime: '2027-03-12T18:00:00+01:00', timeZone: berlin },
   placesProbable: false,
   daysProbable: false,
+  description: null,
+  start: { dateTime: '2027-03-12T18:00:00+01:00', timeZone: berlin },
   end: { dateTime: '2027-03-14T15:00:00+01:00', timeZone: berlin },
   cancelled: false,
   deadlinePassed: false,
@@ -46,6 +48,8 @@ const weekend: Gathering = {
   projectIds: [],
   projects: [],
 }
+
+const emptyOverview = { rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }
 
 const start = () => screen.getByLabelText<HTMLInputElement>('Start (optional)')
 const end = () => screen.getByLabelText<HTMLInputElement>('End (optional)')
@@ -524,7 +528,7 @@ describe('times on the pages of a gathering', () => {
     signedIn()
     server.use(
       getGetGatheringMockHandler({ ...gathering, projects: [{ id: 7, name: 'Passion' }] }),
-      getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
+      getOverviewMockHandler(emptyOverview),
       getListInvitationsMockHandler([]),
       getListMembersMockHandler([]),
     )
@@ -533,6 +537,67 @@ describe('times on the pages of a gathering', () => {
     await waitFor(() => expect(plain(strip.nextElementSibling?.textContent)).toBe(times))
     expect(strip.nextElementSibling?.classList.contains('text-muted-foreground')).toBe(muted)
     expect(strip.nextElementSibling?.nextElementSibling?.textContent).toBe('Part of Passion')
+  })
+})
+
+describe('days and places that are not fixed yet on the pages of organizers', () => {
+  const days = { start: { date: '2027-03-12' }, end: { date: '2027-03-14' } }
+  const marked: Gathering = { ...weekend, places: ['Hannover', 'Celle'], placesProbable: true, daysProbable: true }
+
+  it.each([
+    ['en', marked, 'Probably Hannover and Celle', 'Probably Fri 18:00 to Sun 15:00'],
+    ['de', marked, 'Voraussichtlich Hannover und Celle', 'Voraussichtlich Fr., 18:00 bis So., 15:00'],
+    ['en', { ...marked, ...days }, 'Probably Hannover and Celle', 'Probably March 12 to 14'],
+    ['de', { ...marked, ...days }, 'Voraussichtlich Hannover und Celle', 'Voraussichtlich 12. bis 14. März'],
+  ] as const)('stand with the mark in a row of the list in %s', async (locale, gathering, places, line) => {
+    signedIn()
+    server.use(getListGatheringsMockHandler({ upcoming: [{ gathering, counts: pendingInvitations(0) }], past: [], projects: [] }))
+    renderApp('/gatherings', locale)
+    const row = (await screen.findByRole('link', { name: 'Rehearsal weekend' })).closest('li')!
+    await waitFor(() => expect(plain(within(row).getByText(places).nextElementSibling?.textContent)).toBe(line))
+  })
+
+  it('show the places after the month and the days below the strip on the overview', async () => {
+    signedIn()
+    server.use(
+      getGetGatheringMockHandler({ ...marked, ...days }),
+      getOverviewMockHandler(emptyOverview),
+      getListInvitationsMockHandler([]),
+      getListMembersMockHandler([]),
+    )
+    renderApp('/gatherings/1')
+    expect(await screen.findByText('March 2027, probably Hannover and Celle')).toBeTruthy()
+    const strip = screen.getByRole('img', { name: /^Friday, March 12/ })
+    expect(plain(strip.nextElementSibling?.textContent)).toBe('Probably March 12 to 14')
+  })
+
+  it.each([
+    ['en', 'Probably Fri, March 12 – Sun, March 14, 2027'],
+    ['de', 'Voraussichtlich Fr., 12. – So., 14. März 2027'],
+  ] as const)('start the line below the heading of the line-up in %s', async (locale, line) => {
+    signedIn()
+    server.use(getGetGatheringMockHandler({ ...marked, ...days, projectIds: [7], projects: [{ id: 7, name: 'Passion' }] }), getListInvitationsMockHandler([]), getListMembersMockHandler([]), getListLineUpAtMockHandler([]), getListSectionsMockHandler([]))
+    renderApp('/gatherings/1/line-up', locale)
+    const heading = await screen.findByRole('heading', { level: 1 })
+    await waitFor(() => expect(plain(heading.parentElement?.textContent)).toContain(line))
+  })
+
+  it.each([
+    ['en', 'Rehearsal weekend, probably Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00 saved.'],
+    ['de', 'Rehearsal weekend, voraussichtlich Fr., 12. März, 18:00 – So., 14. März 2027, 15:00 gespeichert.'],
+  ] as const)('keep a small letter within the notice after a save in %s', async (locale, text) => {
+    emulateCoarsePointer()
+    signedIn()
+    server.use(
+      getGetGatheringMockHandler(marked),
+      http.put('*/api/gatherings/1', () => HttpResponse.json(marked)),
+      getListGatheringsMockHandler({ upcoming: [{ gathering: marked, counts: pendingInvitations(0) }], past: [], projects: [] }),
+    )
+    renderApp('/gatherings', locale)
+    const row = (await screen.findByRole('link', { name: 'Rehearsal weekend' })).closest('li')!
+    await userEvent.click(within(row).getByRole('link', { name: /Rehearsal weekend.+|.+Rehearsal weekend/ }))
+    await userEvent.click(await screen.findByRole('button', { name: locale === 'de' ? 'Speichern' : 'Save' }))
+    await waitFor(() => expect(plain(document.querySelector('[data-slot="alert"]')?.textContent)).toBe(text))
   })
 })
 
@@ -552,7 +617,7 @@ describe('refused times of a gathering', () => {
     const { switchTo } = await openNew()
     enter(start(), '18:00')
     enter(end(), '20:00')
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Start or end in another time zone' }))
+    await userEvent.click(await screen.findByRole('checkbox'))
     await choose('start', 'Athen', /Athens/)
     const status = await screen.findByText('Time zone of the end set to Athens')
     switchTo('de')

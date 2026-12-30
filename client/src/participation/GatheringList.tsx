@@ -4,6 +4,7 @@ import type { Gathering, ListedGathering } from '@/api/generated/model'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { joinPlaces } from '@/l10n/places'
+import { withProbable } from '@/l10n/probable'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { DateBlock } from '@/components/DateBlock'
 import { GatheringTimes } from '@/components/GatheringTimes'
@@ -48,7 +49,9 @@ export function GatheringList({ gatherings, projectId }: { gatherings: Row[]; pr
                   </Badge>
                 )}
               </span>
-              {gathering.places.length > 0 && <p className="font-heading wrap-anywhere text-muted-foreground italic">{joinPlaces(gathering.places, locale)}</p>}
+              {gathering.places.length > 0 && (
+                <p className="font-heading wrap-anywhere text-muted-foreground italic">{withProbable(joinPlaces(gathering.places, locale), gathering.placesProbable, 'at-start', translate)}</p>
+              )}
               <GatheringTimes gathering={gathering} className="max-w-reading text-sm text-muted-foreground" />
               {listed.otherProjects && listed.otherProjects.length > 0 && (
                 <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { count: listed.otherProjects.length, names: joinPlaces(listed.otherProjects, locale) })}</p>

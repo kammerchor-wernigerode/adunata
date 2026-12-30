@@ -414,6 +414,13 @@ describe('page of an asked member in a project', () => {
     expect(deutsch('asked-stop-consequence')).toBe('Der Link zum Projekt gilt danach nicht mehr.')
   })
 
+  it('names declined days that are not fixed yet with the mark', async () => {
+    serveAsked({ ...mia, declines: [{ ...mia.declines[0]!, daysProbable: true }] })
+    renderApp('/projects/7/members/4')
+    const row = within(await screen.findByRole('region', { name: 'Gatherings' })).getByRole('listitem')
+    expect(row.textContent).toMatch(/^ProbeProbably Fri, March 12/)
+  })
+
   it('says that an asked member has no decline yet', async () => {
     serveAsked({ ...mia, declines: [] })
     renderApp('/projects/7/members/4')
