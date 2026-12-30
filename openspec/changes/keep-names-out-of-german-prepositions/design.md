@@ -47,7 +47,7 @@ The issue decides the fixed words "Treffen", "Projekt" and "Register", that a pl
 |`line-up-member-stays`|`{ $name } bleibt am Treffen { $title }, denn { $name } wirkt auch im Projekt { $others } mit.`, `… auch in den Projekten { $others } mit.`|
 |`taken-out-page-title`|`Mitwirkende am Treffen { $title }`|
 |`notify-text`|`… die Einladung zum Treffen { $title }.`|
-|`projects-preview-join`|`… Mitwirkenden im Projekt { $names } …`, `… Mitwirkende im Projekt { $names } …`, with several projects `in den Projekten { $names }`|
+|`projects-preview-join`|`… Mitwirkenden im Projekt { $names } …`, `… Mitwirkende im Projekt { $names } …`, with several projects `… Mitwirkende in den Projekten { $names } …`|
 |`projects-preview-join-both`, `projects-preview-join-several`|`… in den Projekten { $names } …` in every form|
 |`join-check-opening`|`{ $title } kommt ins Projekt { $name }. …`|
 |`join-check-entering`|`… im Projekt { $name } mit, …`|
@@ -65,7 +65,7 @@ The issue decides the fixed words "Treffen", "Projekt" and "Register", that a pl
 
 ### The number of projects goes to the catalog
 
-The caller passes the number of joined names next to them, and the German text selects on it. It is called `count`, except in `projects-preview-join`, where `count` already counts members and the number is called `projects`. The English texts ignore it. Two texts per message were rejected, because each caller would then choose the grammar of one language.
+The caller passes the number of joined names next to them, and the German text selects on it. It is called `count`, except in `projects-preview-join`, where `count` already counts members and the number is called `projects`. The form for one member of that text has only the singular, because one member of several named projects is in all of them, and then the other two texts apply. The English texts ignore it. Two texts per message were rejected, because each caller would then choose the grammar of one language.
 
 `project-mail-reminder-preheader` already gets `count`. It has the forms `[one]`, `[2]` and a default, because with three gatherings and more only the first title follows the fixed word. So the letter stays as it is.
 
