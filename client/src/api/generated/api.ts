@@ -67,6 +67,7 @@ import type {
   ValidationErrors
 } from './model';
 
+import { organizerTextRequest } from '../organizerRequest';
 import { organizerRequest } from '../organizerRequest';
 import { withCheckedAnswer } from '../checkedAnswer';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -135,9 +136,9 @@ export const getCatalogUrl = (locale: string,) => {
   return `/api/catalogs/${locale}`
 }
 
-export const catalog = async (locale: string, options?: Parameters<typeof organizerRequest>[1]): Promise<catalogResponse> => {
+export const catalog = async (locale: string, options?: Parameters<typeof organizerTextRequest>[1]): Promise<catalogResponse> => {
 
-  return organizerRequest<catalogResponse>(getCatalogUrl(locale),
+  return organizerTextRequest<catalogResponse>(getCatalogUrl(locale),
   {
     ...options,
     method: 'GET'
@@ -158,7 +159,7 @@ export const getCatalogQueryKey = (locale: string,) => {
     }
 
 
-export const getCatalogQueryOptions = <TData = Awaited<ReturnType<typeof catalog>>, TError = void>(locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+export const getCatalogQueryOptions = <TData = Awaited<ReturnType<typeof catalog>>, TError = void>(locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -187,7 +188,7 @@ export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError =
           TError,
           Awaited<ReturnType<typeof catalog>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof organizerRequest>}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> }
 export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError = void>(
@@ -197,15 +198,15 @@ export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError =
           TError,
           Awaited<ReturnType<typeof catalog>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof organizerRequest>}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> }
 export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError = void>(
- locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+ locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> }
 export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError = void>(
- locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+ locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> } {
 
@@ -1742,9 +1743,9 @@ export const getOverviewCsvUrl = (id: number,
 }
 
 export const overviewCsv = async (id: number,
-    params?: OverviewCsvParams, options?: Parameters<typeof organizerRequest>[1]): Promise<overviewCsvResponse> => {
+    params?: OverviewCsvParams, options?: Parameters<typeof organizerTextRequest>[1]): Promise<overviewCsvResponse> => {
 
-  return organizerRequest<overviewCsvResponse>(getOverviewCsvUrl(id,params),
+  return organizerTextRequest<overviewCsvResponse>(getOverviewCsvUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -1767,7 +1768,7 @@ export const getOverviewCsvQueryKey = (id: number,
 
 
 export const getOverviewCsvQueryOptions = <TData = Awaited<ReturnType<typeof overviewCsv>>, TError = void>(id: number,
-    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1797,7 +1798,7 @@ export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, 
           TError,
           Awaited<ReturnType<typeof overviewCsv>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof organizerRequest>}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> }
 export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, TError = void>(
@@ -1808,17 +1809,17 @@ export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, 
           TError,
           Awaited<ReturnType<typeof overviewCsv>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof organizerRequest>}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> }
 export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, TError = void>(
  id: number,
-    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> }
 export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, TError = void>(
  id: number,
-    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> } {
 
@@ -2197,9 +2198,9 @@ export const getCalendarFileUrl = () => {
 /**
  * @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`.
  */
-export const calendarFile = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<calendarFileResponse> => {
+export const calendarFile = async ( options?: Parameters<typeof organizerTextRequest>[1]): Promise<calendarFileResponse> => {
 
-  return organizerRequest<calendarFileResponse>(getCalendarFileUrl(),
+  return organizerTextRequest<calendarFileResponse>(getCalendarFileUrl(),
   {
     ...options,
     method: 'GET'
@@ -2220,7 +2221,7 @@ export const getCalendarFileQueryKey = () => {
     }
 
 
-export const getCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof calendarFile>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+export const getCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof calendarFile>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2250,7 +2251,7 @@ export function useCalendarFile<TData = Awaited<ReturnType<typeof calendarFile>>
           TError,
           Awaited<ReturnType<typeof calendarFile>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof organizerRequest>}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
@@ -2261,17 +2262,17 @@ export function useCalendarFile<TData = Awaited<ReturnType<typeof calendarFile>>
           TError,
           Awaited<ReturnType<typeof calendarFile>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof organizerRequest>}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
 export function useCalendarFile<TData = Awaited<ReturnType<typeof calendarFile>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
 export function useCalendarFile<TData = Awaited<ReturnType<typeof calendarFile>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> } {
 
@@ -3854,9 +3855,9 @@ export const getProjectCalendarFileUrl = (id: number,) => {
 /**
  * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
  */
-export const projectCalendarFile = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<projectCalendarFileResponse> => {
+export const projectCalendarFile = async (id: number, options?: Parameters<typeof organizerTextRequest>[1]): Promise<projectCalendarFileResponse> => {
 
-  return organizerRequest<projectCalendarFileResponse>(getProjectCalendarFileUrl(id),
+  return organizerTextRequest<projectCalendarFileResponse>(getProjectCalendarFileUrl(id),
   {
     ...options,
     method: 'GET'
@@ -3877,7 +3878,7 @@ export const getProjectCalendarFileQueryKey = (id: number,) => {
     }
 
 
-export const getProjectCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+export const getProjectCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -3907,7 +3908,7 @@ export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof project
           TError,
           Awaited<ReturnType<typeof projectCalendarFile>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof organizerRequest>}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
@@ -3918,17 +3919,17 @@ export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof project
           TError,
           Awaited<ReturnType<typeof projectCalendarFile>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof organizerRequest>}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
 export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
 export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> } {
 
