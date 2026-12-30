@@ -52,7 +52,7 @@ A press on the empty or mixed checkbox in the head SHALL tick every row it count
 - **THEN** the alert "Choose at least one member." is gone after the first press and the sentence about the applied preselection after the second
 
 ### Requirement: Ticks that the checkbox in the head does not count
-At a press on the checkbox in the head, the ticks of members whose row the search or the view hides SHALL stay as they are. A press that clears SHALL also drop the tick of every member who has lost the check box since the tick, so that the tick does not come back with the check box.
+At a press on the checkbox in the head, the tick of every member who has a check box and whose row the search or the view hides SHALL stay as it is. A press that clears SHALL also drop the tick of every member who has lost the check box since the tick, whether or not the row shows, so that the tick does not come back with the check box.
 
 #### Scenario: Hidden tick stays
 - **WHEN** an organizer ticks Ada, enters a search that shows only Hannah, presses the checkbox in the head twice and empties the search
