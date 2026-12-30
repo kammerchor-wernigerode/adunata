@@ -339,12 +339,12 @@ async fn change_settings(
     let response = match accepted(given, change.changes) {
         Ok(changes) => match store_all(&state.current, &state.pool, &changes, &confirmed).await {
             Ok(Ok(stored)) => {
-                let answer = Json(shown(given, &stored)).into_response();
                 state
                     .current
-                    .refresh_after_change(&state.pool, stored)
+                    .refresh_after_change(&state.pool, stored.clone())
                     .await;
-                answer
+                let used = stored.with_last_values_for_invalid_ones(&state.current.known().stored);
+                Json(shown(given, &used)).into_response()
             }
             Ok(Err(unconfirmed)) => invalid(unconfirmed),
             Err(error) => failed(Failure::new(error)),
@@ -373,16 +373,15 @@ async fn store_all(
         .execute(&mut *transaction)
         .await?;
     let last = current.known().stored;
-    let before = read(&mut *transaction)
-        .await?
-        .with_last_values_for_invalid_ones(&last);
+    let before = read(&mut *transaction).await?;
     store(&mut transaction, changes).await?;
-    let after = read(&mut *transaction)
-        .await?
-        .with_last_values_for_invalid_ones(&last);
+    let after = read(&mut *transaction).await?;
     let unconfirmed: Vec<FieldError> = current
         .given
-        .shortened_periods(&before, &after)
+        .shortened_periods(
+            &before.with_last_values_for_invalid_ones(&last),
+            &after.clone().with_last_values_for_invalid_ones(&last),
+        )
         .into_iter()
         .filter(|key| !confirmed.contains(*key))
         .map(|key| field_error(key, ErrorCode::Unconfirmed))
@@ -451,6 +450,7 @@ mod integration {
     use axum::body::{Body, to_bytes};
     use axum::http::{StatusCode, header};
     use serde_json::{Value, json};
+    use sqlx::{Postgres, Transaction};
     use tower::ServiceExt;
 
     use super::testing::{current, named, set};
@@ -466,6 +466,7 @@ mod integration {
         _database: FreshDatabase,
         pool: PgPool,
         cookie: String,
+        current: CurrentSettings,
         router: Router,
     }
 
@@ -475,14 +476,16 @@ mod integration {
         let (_, cookie) = signed_in_organizer(&pool).await;
         let options = pool.connect_options().as_ref().clone();
         let given = configuration(environment, options).given;
+        let current = CurrentSettings::read_first(&pool, given).await.unwrap();
         let state = AppState {
-            current: CurrentSettings::read_first(&pool, given).await.unwrap(),
+            current: current.clone(),
             ..api::testing::state(pool.clone())
         };
         Instance {
             _database: database,
             pool,
             cookie,
+            current,
             router: api::router(state),
         }
     }
@@ -522,6 +525,15 @@ mod integration {
                 .await
                 .unwrap()
         }
+    }
+
+    async fn locked_ensemble_name(pool: &PgPool) -> Transaction<'static, Postgres> {
+        let mut transaction = pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM configuration.settings WHERE name = 'ensemble.name' FOR UPDATE")
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+        transaction
     }
 
     fn entry<'a>(body: &'a Value, key: &str) -> &'a Value {
@@ -831,11 +843,7 @@ mod integration {
         set(&pool, "ensemble.name", Some("Old")).await;
         set(&pool, key, Some("soon")).await;
         let current = current(GivenSettings::default(), &[(key, "365")]);
-        let mut other = pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM configuration.settings WHERE name = 'ensemble.name' FOR UPDATE")
-            .execute(&mut *other)
-            .await
-            .unwrap();
+        let other = locked_ensemble_name(&pool).await;
         let changes = Changes::from([("ensemble.name".to_owned(), Some("New".to_owned()))]);
         let confirmed = BTreeSet::new();
         let (saved, ()) = tokio::join!(store_all(&current, &pool, &changes, &confirmed), async {
@@ -845,6 +853,51 @@ mod integration {
             other.commit().await.unwrap();
         });
         assert!(saved.unwrap().is_ok());
+    }
+
+    #[tokio::test]
+    async fn answer_of_a_save_shows_the_value_that_a_parallel_read_brought() {
+        let instance = instance(&[]).await;
+        let key = "legal.privacy-url";
+        let second = "https://example.org/second";
+        set(&instance.pool, "ensemble.name", Some("Old")).await;
+        set(&instance.pool, key, Some("https://example.org/first")).await;
+        instance.legal_links().await;
+        set(&instance.pool, key, Some("nowhere")).await;
+        let other = locked_ensemble_name(&instance.pool).await;
+        let change = [("ensemble.name", json!("New"))];
+        let ((status, answer), ()) = tokio::join!(instance.change(&change), async {
+            until_requests_wait(&instance.pool, 1).await;
+            let newer = StoredSettings::new(vec![(key.to_owned(), second.to_owned())]);
+            instance.current.keep(instance.current.start_read(), newer);
+            other.commit().await.unwrap();
+        });
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(entry(&answer, key)["value"], second);
+        assert_eq!(entry(&answer, "ensemble.name")["value"], "New");
+        let (_, shown) = instance.send("GET", "/api/settings", &Value::Null).await;
+        assert_eq!(entry(&shown, key)["value"], second);
+    }
+
+    #[tokio::test]
+    async fn failed_read_after_a_save_keeps_the_value_that_a_parallel_read_brought() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let key = "contact.mail";
+        set(&pool, key, Some("nowhere")).await;
+        let current = current(GivenSettings::default(), &[(key, "first@example.org")]);
+        let changes = Changes::from([("ensemble.name".to_owned(), Some("Saved".to_owned()))]);
+        let saved = store_all(&current, &pool, &changes, &BTreeSet::new())
+            .await
+            .unwrap()
+            .unwrap();
+        let newer = StoredSettings::new(vec![(key.to_owned(), "second@example.org".to_owned())]);
+        current.keep(current.start_read(), newer);
+        pool.close().await;
+        current.refresh_after_change(&pool, saved).await;
+        let last = current.last();
+        assert_eq!(last.contact_mail.unwrap().to_string(), "second@example.org");
+        assert_eq!(last.ensemble_name.as_deref(), Some("Saved"));
     }
 
     #[tokio::test]
