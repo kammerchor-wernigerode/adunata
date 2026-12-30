@@ -23,6 +23,7 @@ import { applyPreselection, type GatheringOption } from './choice'
 import { MemberRow } from './MemberRow'
 import { Preselection, preselectionId } from './Preselection'
 import { choiceClearings } from './storedChoices'
+import { TextWithRoom } from './TextWithRoom'
 
 export type Choice = NonNullable<HistoryState['invite']>
 
@@ -55,6 +56,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const [moves, setMoves] = useState(0)
   const loading = useSubmission({ sharedKey: `${useId()}/${moves}` })
   const [applied, setApplied] = useState<Message[]>([])
+  const [appliedRoom, setAppliedRoom] = useState<Message[]>([])
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
   const [shownSelected, setShownSelected] = useState(choice.ticked)
@@ -64,6 +66,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     setMoves(moves + 1)
     setShownSelected(choice.ticked)
     clearNotices()
+    setAppliedRoom([])
   }
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
@@ -82,10 +85,13 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const tickedRows = tickableRows.filter((id) => ticked.includes(id))
   const allRowsTicked = tickableRows.length > 0 && tickedRows.length === tickableRows.length
   const emptyList = (active.length === 0 && 'invite-no-active') || (inView.length === 0 && 'invite-none-selected')
-  const selection = term
-    ? translate('invite-status-search', { selected: ticked.length, found: active.filter((member) => matchesName(member, term)).length, term })
-    : translate('invite-status', { selected: ticked.length, total: active.length })
-  const line = [...applied.map(({ id, args }) => translate(id, args)), selection].join(' ')
+  const statusLine = (sentences: Message[], selected: number) => {
+    const selection = term
+      ? translate('invite-status-search', { selected, found: active.filter((member) => matchesName(member, term)).length, term })
+      : translate('invite-status', { selected, total: active.length })
+    return [...sentences.map(({ id, args }) => translate(id, args)), selection].join(' ')
+  }
+  const line = statusLine(applied, ticked.length)
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
@@ -110,6 +116,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
 
   function change(next: Partial<Choice>) {
     clearNotices()
+    setAppliedRoom([])
     onChange((current) => ({ ...current, ...next }))
   }
 
@@ -132,7 +139,9 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     setShownSelected((shown) => [...shown, ...result.ticked])
     setPreselectionFailed(false)
     const unticked = [...new Set(memberIds.map(String))].filter((id) => latestUnpreselected.current.has(id) && !result.ticked.includes(id)).length
-    setApplied([{ id: 'invite-applied', args: { count: result.count, already: result.already } }, skipped?.(unticked)].filter((sentence) => sentence !== undefined))
+    const sentences = [{ id: 'invite-applied', args: { count: result.count, already: result.already } }, skipped?.(unticked)].filter((sentence) => sentence !== undefined)
+    setApplied(sentences)
+    setAppliedRoom(sentences)
   }
 
   async function applyLoaded<Answer extends { status: number }>(request: () => Promise<Answer>, memberIdsOf: (answer: Answer) => number[] | undefined) {
@@ -218,7 +227,9 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
             <RadioGroupChip value="selected">{translate('invite-filter-selected')}</RadioGroupChip>
           </RadioGroup>
         </div>
-        <p className="text-sm text-muted-foreground">{line}</p>
+        <p className="text-sm text-muted-foreground wrap-anywhere">
+          <TextWithRoom room={statusLine(appliedRoom, active.length)}>{line}</TextWithRoom>
+        </p>
         <p role="status" className="sr-only">
           {announced}
         </p>
@@ -247,7 +258,13 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
                 member={member}
                 section={sectionNames.get(member.sectionId ?? 0)}
                 label={labels.get(String(member.id))}
-                note={reinvitable.has(String(member.id)) ? translate(ticked.includes(String(member.id)) ? 'invite-invited-again' : 'invite-asked') : undefined}
+                note={
+                  reinvitable.has(String(member.id)) && (
+                    <TextWithRoom room={translate('invite-invited-again')}>
+                      {translate(ticked.includes(String(member.id)) ? 'invite-invited-again' : 'invite-asked')}
+                    </TextWithRoom>
+                  )
+                }
                 ticked={ticked.includes(String(member.id))}
                 onTick={(on) => tick([String(member.id)], on)}
               />

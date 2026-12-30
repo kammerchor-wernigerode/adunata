@@ -145,6 +145,42 @@ for (const width of [1280, 390]) {
   })
 }
 
+for (const locale of ['en-US', 'de-DE']) {
+  test.describe(`choice of members in ${locale}`, () => {
+    test.use({ locale })
+
+    test('tick after a preselection and tick of an asked member move neither the head nor a row', async ({ page }) => {
+      const named = members.map((member, index) => ({ ...member, lastName: 'n'.repeat(index + 1) }))
+      const asked = named.slice(1).map(({ id, firstName, lastName, active }) => ({ memberId: id, firstName, lastName, active, declineCount: 0, mail: 'sent' }))
+      await serve(page)
+      await page.route('**/api/members', (route) => route.fulfill({ json: named }))
+      await page.route('**/api/projects/7/asked', (route) => route.fulfill({ json: asked }))
+      await page.route('**/api/projects/7/line-up', (route) => route.fulfill({ json: [] }))
+      await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
+      await page.setViewportSize({ width: 390, height: 844 })
+      await open(page, '/projects/7/invite')
+      const boxes = page.getByRole('checkbox')
+      await expect(boxes).toHaveCount(members.length + 1)
+      const tops = () => boxes.evaluateAll((all) => all.map((box) => box.getBoundingClientRect().top + window.scrollY))
+      const line = page.locator('fieldset p').first()
+      const again = page.getByText(/^(invited again|wird erneut eingeladen)$/)
+
+      await page.locator('#invite-preselection').click()
+      await page.getByRole('option').last().click()
+      await expect(line).toContainText(/40 (asked members stay unticked|angefragte Mitglieder bleiben ohne Häkchen)/)
+      const before = await tops()
+
+      await boxes.nth(1).click()
+      await expect(line).toHaveText(/^0 /)
+      expect(await tops(), 'tick after a preselection').toEqual(before)
+
+      await boxes.first().click()
+      await expect(again).toHaveCount(asked.length)
+      expect(await tops(), 'press on the head').toEqual(before)
+    })
+  })
+}
+
 test('frame takes its width from the room around it', async ({ page }) => {
   await serve(page)
   await page.setViewportSize({ width: 1280, height: 844 })

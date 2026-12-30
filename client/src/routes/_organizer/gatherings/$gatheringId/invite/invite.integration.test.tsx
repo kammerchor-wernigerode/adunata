@@ -142,7 +142,7 @@ const box = (name: RegExp) => screen.getByRole('checkbox', { name })
 const headBox = () => screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Select all shown' })
 const rowBoxes = () => screen.queryAllByRole('checkbox').filter((checkbox) => checkbox.closest('li'))
 const stateOf = (checkbox: HTMLElement) => checkbox.getAttribute('aria-checked')
-const statusLine = () => screen.getByText(/members selected|selected, /, { selector: 'p:not([role])' })
+const statusLine = () => screen.getByText(/members selected|selected, /, { selector: 'p:not([role]) span' })
 
 async function applyPreselection(option: RegExp) {
   await userEvent.click(await screen.findByRole('button', { name: /Apply a preselection/ }))
