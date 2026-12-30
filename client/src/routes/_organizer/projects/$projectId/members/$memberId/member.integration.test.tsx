@@ -57,6 +57,7 @@ const clara: LineUpEntry = {
   asked: false,
   link: null,
   declines: [],
+  notifiable: false,
   remindable: false,
   gatherings: [
     gathering(5, 'Stimmprobe', { takenOut: true }),
@@ -318,6 +319,7 @@ const mia: LineUpEntry = {
   active: true,
   asked: true,
   link: { state: 'active', mail: 'sent' },
+  notifiable: false,
   remindable: false,
   declines: [
     { gatheringId: 6, title: 'Probe', start: { date: '2027-03-12' }, end: { date: '2027-03-14' }, comment: 'Bin im Urlaub' },
@@ -840,7 +842,9 @@ function serveRemindable(initial: LineUpEntry, count = 1) {
 
 const remindable: LineUpEntry = { ...clara, link: { state: 'active', mail: 'sent' }, remindable: true }
 
-describe('action "Send reminder" of a member of the line-up', () => {
+const notNotified: LineUpEntry = { ...clara, link: null, notifiable: true }
+
+describe('actions "Send invitation" and "Send reminder" of a member of the line-up', () => {
   it('offers "Send reminder" before "Revoke link"', async () => {
     serveRemindable(remindable)
     const { container } = renderApp('/projects/7/members/2')
@@ -909,6 +913,99 @@ describe('action "Send reminder" of a member of the line-up', () => {
     await expectFailureInQuestion('Send reminder')
     await closeQuestion()
     expect(within(linkSection()).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+  })
+
+  it.each([
+    ['a working link', { ...notNotified, link: remindable.link }, ' The mail holds a new link. The old link stops working then.'],
+    ['no link', notNotified, ''],
+  ])('asks before it sends the invitation to a member with %s who is not notified', async (_, entry, link) => {
+    const requests: unknown[] = []
+    serve(entry)
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+      http.post('*/api/projects/7/notifications', async ({ request }) => {
+        requests.push(await request.json())
+        return HttpResponse.json({ count: 1 }, { status: 201 })
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    await openQuestion('Send invitation')
+    const description = `Clara Grün gets a mail with the invitation to the project Weihnachtsoratorium.${link}`
+    expect(screen.getByRole('alertdialog', { name: 'Send invitation to Clara Grün?', description })).toBeTruthy()
+    await closeQuestion()
+    expect(requests).toEqual([])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation' })))
+    expect(deutsch('project-link-notify')).toBe('Einladung senden')
+    expect(deutsch('project-link-notify-title', { name: 'Clara Grün' })).toBe('Einladung an Clara Grün senden?')
+    expect(deutsch('project-link-notify-text', { name: 'Clara Grün', project: 'Messias' })).toBe('Clara Grün bekommt eine Mail mit der Einladung zum Projekt Messias.')
+  })
+
+  it('sends the invitation to a member who is not notified and offers the reminder afterwards', async () => {
+    let entry = notNotified
+    const requests: unknown[] = []
+    serve(entry)
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+      http.post('*/api/projects/7/notifications', async ({ request }) => {
+        requests.push(await request.json())
+        entry = remindable
+        return HttpResponse.json({ count: 1 }, { status: 201 })
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('not notified yet')
+    expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Send invitation'])
+    await confirmQuestion('Send invitation')
+    const notice = (await screen.findByText('Invitation sent to Clara Grün.')).closest('[data-slot="alert"]')!
+    await waitFor(() => expect(document.activeElement).toBe(notice))
+    expect(notice.getAttribute('data-variant')).toBe('success')
+    expect(requests).toEqual([{ memberIds: [2] }])
+    expect(linkSection().textContent).toContain('link works, mail sent')
+    expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Send reminder', 'Revoke link'])
+    expect(deutsch('project-link-notified', { name: 'Clara Grün' })).toBe('Einladung an Clara Grün gesendet.')
+  })
+
+  it('says that no invitation went out to a member notified meanwhile and reads the member again', async () => {
+    let entry = notNotified
+    serve(entry)
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+      http.post('*/api/projects/7/notifications', () => {
+        entry = remindable
+        return HttpResponse.json({ count: 0 }, { status: 201 })
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    const question = await confirmQuestion('Send invitation')
+    const error = await within(question).findByText('No invitation went out, because Clara Grün is inactive, no longer in the line-up, notified already or has no gathering left.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    await closeQuestion()
+    expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Send reminder', 'Revoke link'])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
+    expect(screen.queryByText('Invitation sent to Clara Grün.')).toBeNull()
+    expect(deutsch('project-link-notified-nobody', { name: 'Clara Grün' })).toBe(
+      'Es ging keine Einladung hinaus, weil Clara Grün inaktiv ist, nicht mehr mitwirkt, schon benachrichtigt ist oder kein Treffen mehr hat.',
+    )
+  })
+
+  it('reads the member again and keeps the failure when the answer to a sent invitation is lost', async () => {
+    silenceProvokedErrors('fetch failed')
+    let entry = notNotified
+    serve(entry)
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+      http.post('*/api/projects/7/notifications', () => {
+        entry = remindable
+        return HttpResponse.error()
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    const question = await confirmQuestion('Send invitation')
+    expect((await within(question).findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
+    await closeQuestion()
+    expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Send reminder', 'Revoke link'])
+    expect(screen.queryByText('Invitation sent to Clara Grün.')).toBeNull()
   })
 
   it('offers "Send reminder" and no "Revoke link" to a member added by hand with an open gathering', async () => {

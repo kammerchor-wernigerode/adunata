@@ -1941,17 +1941,17 @@ describe('notify members', () => {
   it('names the active members who are not notified yet in a primary button', async () => {
     const { container } = projectPage()
     await screen.findByRole('region', { name: 'Responses' })
-    const button = within(summary()).getByRole('button', { name: 'Notify 4 members' })
+    const button = within(summary()).getByRole('button', { name: 'Notify line-up (4)' })
     expect(button.getAttribute('data-variant')).toBe('default')
     expect(screen.getAllByRole('button').filter((candidate) => candidate.getAttribute('data-variant') === 'default')).toEqual([button])
     expect(await violations(container)).toEqual([])
-    expect(deutsch('notify-members', { count: 4 })).toBe('4 Mitglieder benachrichtigen')
-    expect(deutsch('notify-members', { count: 1 })).toBe('Ein Mitglied benachrichtigen')
+    expect(deutsch('notify-members', { count: 4 })).toBe('Mitwirkende benachrichtigen (4)')
+    expect(deutsch('notify-members', { count: 1 })).toBe('Mitwirkende benachrichtigen (1)')
   })
 
   it('names one member', async () => {
     projectPage(inProject, overviewOf(notifyRows(1)))
-    expect(await screen.findByRole('button', { name: 'Notify one member' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Notify line-up (1)' })).toBeTruthy()
   })
 
   it('offers no button while everyone active is notified', async () => {
@@ -1972,8 +1972,8 @@ describe('notify members', () => {
   it('asks with the names and starts on "Back", so that Enter sends nothing', async () => {
     const calls = notifyCalls()
     projectPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Notify members?' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Notify the line-up?' })
     expect(within(dialog).getByText('4 members of the line-up receive the invitation to Rehearsal weekend by mail.')).toBeTruthy()
     expect(within(dialog).getByText('Clara Schmidt, Jonas Weber, Paul Roth, and Lea Vogel')).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Notify' })).toBeTruthy()
@@ -1981,7 +1981,7 @@ describe('notify members', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toEqual([])
-    expect(deutsch('notify-title')).toBe('Mitglieder benachrichtigen?')
+    expect(deutsch('notify-title')).toBe('Mitwirkende benachrichtigen?')
     expect(deutsch('notify-text', { count: 4, title: 'Probe' })).toBe('4 Mitwirkende bekommen die Einladung zu Probe per Mail.')
     expect(deutsch('notify-send')).toBe('Benachrichtigen')
   })
@@ -1989,7 +1989,7 @@ describe('notify members', () => {
   it('closes with Escape and returns the focus to its button', async () => {
     const calls = notifyCalls()
     projectPage()
-    const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (4)' })
     await userEvent.click(trigger)
     await screen.findByRole('dialog')
     await userEvent.keyboard('{Escape}')
@@ -2000,7 +2000,7 @@ describe('notify members', () => {
 
   it('puts more than twelve names behind "Show names"', async () => {
     projectPage(inProject, overviewOf(notifyRows(13)))
-    await userEvent.click(await screen.findByRole('button', { name: 'Notify 13 members' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (13)' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByText(/Vera Iser/)).toBeNull()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Show names' }))
@@ -2012,29 +2012,29 @@ describe('notify members', () => {
     const calls = notifyCalls()
     projectPage()
     server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(calls.length > 0 ? afterNotifying() : notifyRows(4)))))
-    await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toHaveLength(1)
-    const notice = await within(summary()).findByText('4 members notified.')
+    const notice = await within(summary()).findByText('4 members of the line-up notified.')
     await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
     expect(screen.queryByRole('button', { name: /Notify/ })).toBeNull()
     expect(within(await rowOf('Clara Schmidt')).queryByText('not notified yet')).toBeNull()
-    expect(deutsch('notify-sent', { count: 4 })).toBe('4 Mitglieder benachrichtigt.')
-    expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitglied benachrichtigt.')
+    expect(deutsch('notify-sent', { count: 4 })).toBe('4 Mitwirkende benachrichtigt.')
+    expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitwirkender benachrichtigt.')
   })
 
   it('shows the notice as soon as its button is gone, while the list of invitations still loads', async () => {
     const calls = notifyCalls()
     projectPage()
     server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(calls.length > 0 ? afterNotifying() : notifyRows(4)))))
-    await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
     const invitations = heldRequest('*/api/gatherings/5/invitations')
     server.use(invitations.handler)
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Notify/ })).toBeNull())
-    expect(within(summary()).queryByText('4 members notified.')).toBeTruthy()
+    expect(within(summary()).queryByText('4 members of the line-up notified.')).toBeTruthy()
     await invitations.asked()
     invitations.answer(HttpResponse.json([]))
   })
@@ -2048,7 +2048,7 @@ describe('notify members', () => {
         calls.length > 0 ? new Promise<Response>((resolve) => reloads.push(resolve)) : HttpResponse.json(overviewOf(notifyRows(4))),
       ),
     )
-    const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (4)' })
     await userEvent.click(trigger)
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -2060,7 +2060,7 @@ describe('notify members', () => {
     await userEvent.keyboard(' ')
     expect(screen.queryByRole('dialog')).toBeNull()
     reloads[0]!(HttpResponse.json(overviewOf(notifyRows(1))))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Notify one member' }).hasAttribute('aria-disabled')).toBe(false))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Notify line-up (1)' }).hasAttribute('aria-disabled')).toBe(false))
   })
 
   it.each([
@@ -2070,7 +2070,7 @@ describe('notify members', () => {
   ])('keeps the dialog open and names %s', async (_, answer, text) => {
     server.use(http.post('*/api/gatherings/5/notifications', answer))
     projectPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
     const alert = await within(dialog).findByRole('alert')
@@ -2078,7 +2078,7 @@ describe('notify members', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (4)' })
     await waitFor(() => expect(document.activeElement).toBe(trigger))
     expect(trigger.hasAttribute('aria-disabled')).toBe(false)
   })
@@ -2086,8 +2086,8 @@ describe('notify members', () => {
   it('returns the focus to "Notify" in the open dialog after a failed send and sends once on a double press', async () => {
     const answer = heldSend('notifications')
     projectPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Notify members?' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Notify the line-up?' })
     const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Notify' })
     act(() => {
       send.click()
@@ -2106,9 +2106,9 @@ describe('notify members', () => {
   async function sendHeldNotification() {
     const answer = heldSend('notifications')
     projectPage()
-    const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (4)' })
     await userEvent.click(trigger)
-    const dialog = await screen.findByRole('dialog', { name: 'Notify members?' })
+    const dialog = await screen.findByRole('dialog', { name: 'Notify the line-up?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
     await waitFor(() => expect(answer).toHaveLength(1))
     return { answer, dialog, trigger }
@@ -2120,7 +2120,7 @@ describe('notify members', () => {
     expect(screen.getByRole('dialog')).toBe(dialog)
     answer[0]!(HttpResponse.json({ count: 4 }, { status: 201 }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(await within(summary()).findByText('4 members notified.')).toBeTruthy()
+    expect(await within(summary()).findByText('4 members of the line-up notified.')).toBeTruthy()
   })
 
   it('locks "Back" and "Notify" during the send and stays open on "Back"', async () => {
@@ -2166,7 +2166,7 @@ describe('notify members', () => {
     const answered = await rowOf('Ida Kant')
     expect(within(answered).getByText('Accepted')).toBeTruthy()
     expect(within(answered).getByText('not notified yet')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Notify 2 members' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Notify line-up (2)' })).toBeTruthy()
     expect(deutsch('notify-not-notified')).toBe('noch nicht benachrichtigt')
   })
 
@@ -2589,7 +2589,7 @@ describe('sign of a running request', () => {
   it('moves from the button in the dialog to the button that opened it until the overview has loaded', async () => {
     const answers = heldSend('notifications')
     organizerPage(ofProject, twoWaiting)
-    const trigger = await screen.findByRole('button', { name: 'Notify 2 members' })
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
     await userEvent.click(trigger)
     const dialog = await screen.findByRole('dialog')
     const notify = within(dialog).getByRole('button', { name: 'Notify' })
@@ -2607,7 +2607,7 @@ describe('sign of a running request', () => {
 
     await reload.asked()
     reload.answer(HttpResponse.json(overviewOf([base])))
-    expect(await within(summary()).findByText('2 members notified.')).toBeTruthy()
+    expect(await within(summary()).findByText('2 members of the line-up notified.')).toBeTruthy()
     expect(spinningControls()).toEqual([])
   })
 

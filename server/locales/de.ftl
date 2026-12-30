@@ -1031,6 +1031,10 @@ line-up-remind-text = { $count ->
         [one] Ein Mitwirkender bekommt per Mail eine Erinnerung mit einem neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.
        *[other] { $count } Mitwirkende bekommen per Mail eine Erinnerung mit einem neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.
     }
+line-up-notify-text = { $count ->
+        [one] Einer der Mitwirkenden bekommt eine Einladung zum ganzen Projekt { $name }.
+       *[other] { $count } Mitwirkende bekommen je eine Einladung zum ganzen Projekt { $name }.
+    }
 line-up-group = { $name } ({ $count })
 line-up-no-section = Ohne Register ({ $count })
 line-up-group-trigger = { $name }, { $count } Mitwirkende
@@ -1082,6 +1086,11 @@ line-up-member-remove-title = { $name } aus den Mitwirkenden nehmen?
 line-up-member-removed = { $name } ist aus den Mitwirkenden genommen.
 line-up-member-link = Der Link zum Projekt gilt danach nicht mehr.
 project-link-title = Link zum Projekt
+project-link-notify = Einladung senden
+project-link-notify-title = Einladung an { $name } senden?
+project-link-notify-text = { $name } bekommt eine Mail mit der Einladung zum Projekt { $project }.
+project-link-notified = Einladung an { $name } gesendet.
+project-link-notified-nobody = Es ging keine Einladung hinaus, weil { $name } inaktiv ist, nicht mehr mitwirkt, schon benachrichtigt ist oder kein Treffen mehr hat.
 project-link-remind = Erinnerung senden
 project-link-remind-title = Erinnerung an { $name } senden?
 project-link-remind-text = { $name } bekommt eine Mail mit der Erinnerung zum Projekt { $project }.
@@ -1159,11 +1168,8 @@ taken-out-saved-back = { $count ->
         [one] Einer steht wieder an diesem Treffen, noch nicht benachrichtigt.
        *[other] { $count } stehen wieder an diesem Treffen, noch nicht benachrichtigt.
     }
-notify-members = { $count ->
-        [one] Ein Mitglied benachrichtigen
-       *[other] { $count } Mitglieder benachrichtigen
-    }
-notify-title = Mitglieder benachrichtigen?
+notify-members = Mitwirkende benachrichtigen ({ $count })
+notify-title = Mitwirkende benachrichtigen?
 notify-text = { $count ->
         [one] Einer der Mitwirkenden bekommt die Einladung zu { $title } per Mail.
        *[other] { $count } Mitwirkende bekommen die Einladung zu { $title } per Mail.
@@ -1171,8 +1177,9 @@ notify-text = { $count ->
 notify-show-names = Namen zeigen
 notify-send = Benachrichtigen
 notify-sent = { $count ->
-        [one] Ein Mitglied benachrichtigt.
-       *[other] { $count } Mitglieder benachrichtigt.
+        [0] Niemand mehr zu benachrichtigen.
+        [one] Ein Mitwirkender benachrichtigt.
+       *[other] { $count } Mitwirkende benachrichtigt.
     }
 notify-not-notified = noch nicht benachrichtigt
 notify-cancelled-nobody = Niemand hat eine Absage bekommen.

@@ -692,6 +692,7 @@ pub mod integration {
         let project = instance.project("Passion").await;
         let rehearsal = instance.gathering_in(project, 5, 6).await;
         instance.add(project, &[clara]).await;
+        instance.set_notified(project, &[clara]).await;
         let link = instance.reminded(project, clara).await;
         let answered = instance.answer(&link, rehearsal, &yes()).await;
         assert_eq!(answered.status, StatusCode::OK, "{}", answered.text);
@@ -717,6 +718,7 @@ pub mod integration {
         instance.gathering_in(project, 5, 6).await;
         let of_mia = instance.mailed_project(project, mia).await;
         instance.add(project, &[clara]).await;
+        instance.set_notified(project, &[clara]).await;
         let of_clara = instance.reminded(project, clara).await;
 
         instance.change_address(mia, true).await;
@@ -735,6 +737,31 @@ pub mod integration {
         assert_ne!(reminder.subject, again.subject);
         assert!(!instance.opens_project(&of_clara).await);
         assert!(instance.opens_project(&reminder.secret("project")).await);
+    }
+
+    #[tokio::test]
+    async fn a_member_of_the_line_up_who_is_not_notified_gets_one_notification() {
+        let instance = instance().await;
+        let clara = instance.member("Clara").await;
+        let project = instance.project("Passion").await;
+        let rehearsal = instance.titled_in(project, "Probe", 5, 6).await;
+        let old = instance.mailed_project(project, clara).await;
+        instance
+            .execute(
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
+                rehearsal,
+            )
+            .await;
+        instance.titled_in(project, "Konzert", 9, 10).await;
+        instance.add(project, &[clara]).await;
+
+        instance.change_address(clara, true).await;
+        let mail = instance.only_waiting_mail().await;
+        assert_eq!(mail.recipient, NEW_ADDRESS);
+        assert_eq!(mail.subject, "Einladung: Passion, ein Treffen");
+        assert!(mail.text_body.contains("\nKonzert\n"), "{}", mail.text_body);
+        assert!(!instance.opens_project(&old).await);
+        assert!(instance.opens_project(&mail.secret("project")).await);
     }
 
     #[tokio::test]

@@ -955,6 +955,10 @@ line-up-remind-text = { $count ->
         [one] One member of the line-up receives a reminder by mail with a new link to the project. Their old link stops working then.
        *[other] { $count } members of the line-up receive a reminder by mail with a new link to the project. Their old link stops working then.
     }
+line-up-notify-text = { $count ->
+        [one] One member of the line-up receives one invitation to the whole project { $name }.
+       *[other] { $count } members of the line-up each receive one invitation to the whole project { $name }.
+    }
 line-up-group = { $name } ({ $count })
 line-up-no-section = No section ({ $count })
 line-up-group-trigger = { $name }, { $count } in the line-up
@@ -1006,6 +1010,11 @@ line-up-member-remove-title = Remove { $name } from the line-up?
 line-up-member-removed = { $name } was removed from the line-up.
 line-up-member-link = The link to the project stops working then.
 project-link-title = Link to the project
+project-link-notify = Send invitation
+project-link-notify-title = Send invitation to { $name }?
+project-link-notify-text = { $name } gets a mail with the invitation to the project { $project }.
+project-link-notified = Invitation sent to { $name }.
+project-link-notified-nobody = No invitation went out, because { $name } is inactive, no longer in the line-up, notified already or has no gathering left.
 project-link-remind = Send reminder
 project-link-remind-title = Send reminder to { $name }?
 project-link-remind-text = { $name } gets a mail with the reminder of the project { $project }.
@@ -1086,11 +1095,8 @@ taken-out-saved-back = { $count ->
         [one] One is back at this gathering, not notified yet.
        *[other] { $count } are back at this gathering, not notified yet.
     }
-notify-members = { $count ->
-        [one] Notify one member
-       *[other] Notify { $count } members
-    }
-notify-title = Notify members?
+notify-members = Notify line-up ({ $count })
+notify-title = Notify the line-up?
 notify-text = { $count ->
         [one] One member of the line-up receives the invitation to { $title } by mail.
        *[other] { $count } members of the line-up receive the invitation to { $title } by mail.
@@ -1098,8 +1104,9 @@ notify-text = { $count ->
 notify-show-names = Show names
 notify-send = Notify
 notify-sent = { $count ->
-        [one] One member notified.
-       *[other] { $count } members notified.
+        [0] Nobody left to notify.
+        [one] One member of the line-up notified.
+       *[other] { $count } members of the line-up notified.
     }
 notify-not-notified = not notified yet
 notify-cancelled-nobody = Nobody was told of the cancellation.

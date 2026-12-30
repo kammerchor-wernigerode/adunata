@@ -18,6 +18,8 @@ export interface LineUpEntry {
   link?: ProjectLinkState | null;
   gatherings: MemberGathering[];
   declines: AskedDecline[];
+  /** Whether the member receives the notification of the project, as in the line-up. */
+  notifiable: boolean;
   /** Whether the member receives the reminder of the project, as in the line-up. */
   remindable: boolean;
 }

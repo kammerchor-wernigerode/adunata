@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { inviteToProject, remindLineUp, revokeLink, useListProjectGatherings } from '@/api/generated/api'
+import { inviteToProject, notifyLineUp, remindLineUp, revokeLink, useListProjectGatherings } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { Area } from '@/components/Area'
 import { ActionButton } from '@/components/ActionButton'
@@ -10,13 +10,22 @@ import { Button } from '@/components/ui/button'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { messageOfAnswer } from '@/lib/refusal'
+import { messageOfAnswer, noAnswer } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
 import { availableData } from '@/lib/source'
+import { orFallback } from '@/lib/succeeded'
 import { takesResponses } from '../../../../-components/takesResponses'
 import { memberGone, namesGone, projectGone } from './goneTexts'
 
 const wrappingLabel = 'h-auto min-h-11 max-w-full py-2 whitespace-normal'
+
+const notification = { text: 'project-link-notify', send: notifyLineUp, sent: 'project-link-notified', nobody: 'project-link-notified-nobody' } as const
+const reminder = { text: 'project-link-remind', send: remindLineUp, sent: 'project-link-reminded', nobody: 'project-link-reminded-nobody' } as const
+
+function lineUpMailOf(entry: LineUpEntry) {
+  if (entry.notifiable) return notification
+  return entry.remindable ? reminder : undefined
+}
 
 type ProjectLinkSectionProps = {
   projectId: number
@@ -27,7 +36,7 @@ type ProjectLinkSectionProps = {
   onDone: (notice?: Message) => Promise<unknown>
 }
 
-/** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Send reminder" for a member of the line-up who would receive the reminder of the project and "Revoke link" while the link works. The two that send a mail ask first. */
+/** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Send invitation" or "Send reminder" for a member of the line-up who would receive the invitation to the project or its reminder and "Revoke link" while the link works. Those that send a mail ask first. */
 export function ProjectLinkSection({ projectId, projectName, noticeId, entry, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
   const [mail, setMail] = useState<MailToAsk>()
@@ -38,17 +47,19 @@ export function ProjectLinkSection({ projectId, projectName, noticeId, entry, on
   const open = gatherings !== undefined && takesResponses(gatherings)
   const invitable = entry.asked && entry.active
   const gatheringsFailed = invitable && !gatherings && failedToLoad(gatheringsQuery)
+  const sectionId = useId()
   const inviteAgainId = useId()
-  const remindId = useId()
   const revokeId = useId()
   const name = `${entry.firstName} ${entry.lastName}`
   const { link } = entry
+  const lineUpMail = lineUpMailOf(entry)
+  const lineUpMailId = `${sectionId}-${lineUpMail?.text}`
   const state = link
     ? [translate(`invitation-link-${link.state}`), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
     : translate('notify-not-notified')
 
   async function readAgainAfter(run: () => Promise<Outcome>, success: string): Promise<Outcome> {
-    const outcome = await run()
+    const outcome = await orFallback(run, noAnswer)
     if (!namesGone(outcome)) await onDone(outcome === true ? { id: success, args: { name } } : undefined)
     await resultRendered()
     return outcome
@@ -60,10 +71,10 @@ export function ProjectLinkSection({ projectId, projectName, noticeId, entry, on
     return result.data.count > 0 || { id: 'asked-invite-nobody', args: { name } }
   }
 
-  async function remind(): Promise<Outcome> {
-    const result = await remindLineUp(projectId, { memberIds: [entry.memberId] })
+  async function mailLineUp({ send, nobody }: typeof notification | typeof reminder): Promise<Outcome> {
+    const result = await send(projectId, { memberIds: [entry.memberId] })
     if (result.status !== 201) return messageOfAnswer(result, { gone: projectGone })
-    return result.data.count > 0 || { id: 'project-link-reminded-nobody', args: { name } }
+    return result.data.count > 0 || { id: nobody, args: { name } }
   }
 
   async function revoke(): Promise<Outcome> {
@@ -107,15 +118,15 @@ export function ProjectLinkSection({ projectId, projectName, noticeId, entry, on
             {translate('asked-invite-again')}
           </Button>
         )}
-        {entry.remindable && (
+        {lineUpMail && (
           <Button
-            id={remindId}
+            id={lineUpMailId}
             variant="outline"
             disabled={pending}
             className={wrappingLabel}
-            onClick={() => ask(remindId, 'project-link-remind', () => readAgainAfter(remind, 'project-link-reminded'))}
+            onClick={() => ask(lineUpMailId, lineUpMail.text, () => readAgainAfter(() => mailLineUp(lineUpMail), lineUpMail.sent))}
           >
-            {translate('project-link-remind')}
+            {translate(lineUpMail.text)}
           </Button>
         )}
         {link?.state === 'active' && (

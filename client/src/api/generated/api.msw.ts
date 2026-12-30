@@ -54,6 +54,7 @@ import type {
   LegalLinks,
   LineUpChange,
   LineUpEntry,
+  LineUpMailRequest,
   LineUpMember,
   LineUpSaved,
   ListedProject,
@@ -68,7 +69,6 @@ import type {
   ProjectGatherings,
   ProjectLinkState,
   ProjectPage,
-  ReminderRequest,
   ResponseCounts,
   ResponseValues,
   Section,
@@ -197,7 +197,7 @@ export const getListProjectGatheringsResponseMock = (overrideResponse: Partial<E
 
 export const getInviteToProjectResponseMock = (overrideResponse: Partial<Extract<Invited, object>> = {}): Invited => ({count: faker.number.int({min: 0}), ...overrideResponse})
 
-export const getListLineUpResponseMock = (overrideResponse?: LineUpMember[]): LineUpMember[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({memberId: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), active: faker.datatype.boolean(), counts: {accepted: faker.number.int(), tentative: faker.number.int(), declined: faker.number.int(), pending: faker.number.int(), notified: faker.number.int()}, lapsingAcceptances: faker.number.int(), remindable: faker.datatype.boolean(), linkActive: faker.datatype.boolean()})))
+export const getListLineUpResponseMock = (overrideResponse?: LineUpMember[]): LineUpMember[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({memberId: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), active: faker.datatype.boolean(), counts: {accepted: faker.number.int(), tentative: faker.number.int(), declined: faker.number.int(), pending: faker.number.int(), notified: faker.number.int()}, lapsingAcceptances: faker.number.int(), notifiable: faker.datatype.boolean(), remindable: faker.datatype.boolean(), linkActive: faker.datatype.boolean()})))
 
 export const getChangeLineUpResponseMock = (overrideResponse: Partial<Extract<LineUpSaved, object>> = {}): LineUpSaved => ({count: faker.number.int({min: 0}), removed: faker.number.int({min: 0}), ...overrideResponse})
 
@@ -207,7 +207,9 @@ export const getGetLineUpEntryResponseWholeDayMock = (overrideResponse: Partial<
 
 export const getGetLineUpEntryResponseZonedTimeMock = (overrideResponse: Partial<ZonedTime> = {}): ZonedTime => ({...{dateTime: faker.date.past().toISOString().slice(0, 19) + 'Z', timeZone: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse});
 
-export const getGetLineUpEntryResponseMock = (overrideResponse: Partial<Extract<LineUpEntry, object>> = {}): LineUpEntry => ({memberId: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), asked: faker.datatype.boolean(), link: faker.helpers.arrayElement([{...getGetLineUpEntryResponseProjectLinkStateMock()},null,]), gatherings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), start: faker.helpers.arrayElement([{...getGetLineUpEntryResponseWholeDayMock()},{...getGetLineUpEntryResponseZonedTimeMock()},]), end: faker.helpers.arrayElement([{...getGetLineUpEntryResponseWholeDayMock()},{...getGetLineUpEntryResponseZonedTimeMock()},]), cancelled: faker.datatype.boolean(), ended: faker.datatype.boolean(), invitationId: faker.number.int(), status: faker.helpers.arrayElement(Object.values(InvitationStatus)), notified: faker.datatype.boolean(), takenOut: faker.datatype.boolean(), keptBy: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))})), declines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({gatheringId: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), start: faker.helpers.arrayElement([{...getGetLineUpEntryResponseWholeDayMock()},{...getGetLineUpEntryResponseZonedTimeMock()},]), end: faker.helpers.arrayElement([{...getGetLineUpEntryResponseWholeDayMock()},{...getGetLineUpEntryResponseZonedTimeMock()},]), comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), remindable: faker.datatype.boolean(), ...overrideResponse})
+export const getGetLineUpEntryResponseMock = (overrideResponse: Partial<Extract<LineUpEntry, object>> = {}): LineUpEntry => ({memberId: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), asked: faker.datatype.boolean(), link: faker.helpers.arrayElement([{...getGetLineUpEntryResponseProjectLinkStateMock()},null,]), gatherings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), start: faker.helpers.arrayElement([{...getGetLineUpEntryResponseWholeDayMock()},{...getGetLineUpEntryResponseZonedTimeMock()},]), end: faker.helpers.arrayElement([{...getGetLineUpEntryResponseWholeDayMock()},{...getGetLineUpEntryResponseZonedTimeMock()},]), cancelled: faker.datatype.boolean(), ended: faker.datatype.boolean(), invitationId: faker.number.int(), status: faker.helpers.arrayElement(Object.values(InvitationStatus)), notified: faker.datatype.boolean(), takenOut: faker.datatype.boolean(), keptBy: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))})), declines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({gatheringId: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), start: faker.helpers.arrayElement([{...getGetLineUpEntryResponseWholeDayMock()},{...getGetLineUpEntryResponseZonedTimeMock()},]), end: faker.helpers.arrayElement([{...getGetLineUpEntryResponseWholeDayMock()},{...getGetLineUpEntryResponseZonedTimeMock()},]), comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), notifiable: faker.datatype.boolean(), remindable: faker.datatype.boolean(), ...overrideResponse})
+
+export const getNotifyLineUpResponseMock = (overrideResponse: Partial<Extract<Invited, object>> = {}): Invited => ({count: faker.number.int({min: 0}), ...overrideResponse})
 
 export const getRemindLineUpResponseMock = (overrideResponse: Partial<Extract<Invited, object>> = {}): Invited => ({count: faker.number.int({min: 0}), ...overrideResponse})
 
@@ -810,8 +812,20 @@ export const getRevokeLinkMockHandler = (overrideResponse?: void | ((info: Param
   }, options)
 }
 
-export const getRemindLineUpMockHandler = (overrideResponse?: Invited | ((info: Parameters<HttpResponseResolver<{ id: string }, ReminderRequest>>[0]) => Promise<Invited> | Invited), options?: RequestHandlerOptions) => {
-  return http.post<{ id: string }, ReminderRequest>('*/api/projects/:id/reminders', async (info: Parameters<HttpResponseResolver<{ id: string }, ReminderRequest>>[0]) => {
+export const getNotifyLineUpMockHandler = (overrideResponse?: Invited | ((info: Parameters<HttpResponseResolver<{ id: string }, LineUpMailRequest>>[0]) => Promise<Invited> | Invited), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, LineUpMailRequest>('*/api/projects/:id/notifications', async (info: Parameters<HttpResponseResolver<{ id: string }, LineUpMailRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getNotifyLineUpResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getRemindLineUpMockHandler = (overrideResponse?: Invited | ((info: Parameters<HttpResponseResolver<{ id: string }, LineUpMailRequest>>[0]) => Promise<Invited> | Invited), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, LineUpMailRequest>('*/api/projects/:id/reminders', async (info: Parameters<HttpResponseResolver<{ id: string }, LineUpMailRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -998,6 +1012,7 @@ export const getAdunataMock = () => [
   getChangeLineUpMockHandler(),
   getGetLineUpEntryMockHandler(),
   getRevokeLinkMockHandler(),
+  getNotifyLineUpMockHandler(),
   getRemindLineUpMockHandler(),
   getListSectionsMockHandler(),
   getAddSectionMockHandler(),

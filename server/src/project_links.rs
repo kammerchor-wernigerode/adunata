@@ -539,7 +539,11 @@ mod tests {
                     ensemble_name: ensemble_name.map(str::to_owned),
                     ..api::testing::settings()
                 };
-                for (kind, before) in [(MailKind::Again, join), (MailKind::Reminder, "")] {
+                for (kind, before) in [
+                    (MailKind::Again, join),
+                    (MailKind::Notification, ""),
+                    (MailKind::Reminder, ""),
+                ] {
                     let mail = project_mail(&mehmet(language), &oratorio(), &settings, kind);
                     let html = format!("{before}{by_button}");
                     let text = format!("{before}{by_link}");
@@ -561,6 +565,161 @@ mod tests {
             (date!(2027 - 12 - 18), date!(2027 - 12 - 18)),
         ));
         gatherings
+    }
+
+    fn notification_of(
+        language: &str,
+        gatherings: &[PlannedGathering],
+        ensemble_name: Option<&str>,
+    ) -> NewMessage {
+        project_mail(
+            &mehmet(language),
+            gatherings,
+            &Settings {
+                ensemble_name: ensemble_name.map(str::to_owned),
+                ..api::testing::settings()
+            },
+            MailKind::Notification,
+        )
+    }
+
+    #[test]
+    fn notification_subjects_and_preheaders() {
+        for (language, count, subject, preheader) in [
+            (
+                "en",
+                1,
+                "Invitation: Weihnachtsoratorium 2027, one gathering",
+                "Tell us whether you come to Probenwochenende Frühjahr.",
+            ),
+            (
+                "en",
+                2,
+                "Invitation: Weihnachtsoratorium 2027, 2 gatherings",
+                "Tell us whether you come to Probenwochenende Frühjahr and Generalprobe.",
+            ),
+            (
+                "de",
+                1,
+                "Einladung: Weihnachtsoratorium 2027, ein Treffen",
+                "Sag uns zu Probenwochenende Frühjahr, ob du kommst.",
+            ),
+            (
+                "de",
+                2,
+                "Einladung: Weihnachtsoratorium 2027, 2 Treffen",
+                "Sag uns zu Probenwochenende Frühjahr und Generalprobe, ob du kommst.",
+            ),
+        ] {
+            let mail = notification_of(language, &oratorio()[..count], None);
+            assert_eq!(mail.subject, subject);
+            assert_eq!(mail.preheader, preheader);
+            assert!(!mail.text.contains(preheader), "{}", mail.text);
+        }
+    }
+
+    #[test]
+    fn notification_english_plain_text_with_two_gatherings() {
+        let mail = notification_of("en", &oratorio(), None);
+        let lines = [
+            "Weihnachtsoratorium 2027",
+            "March 12 – December 17, 2027, 2 gatherings",
+            "",
+            "Hello Mehmet,",
+            "",
+            "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.",
+            "",
+            "Answer through the link. A reply to this mail does not reach Adunata.",
+            "",
+            "https://adunata.example.org/project#secret",
+            "",
+            "This link is personal. Please do not forward this mail, because it works without a password.",
+            "",
+            "---",
+            "",
+            "Kloster Drübeck, March 2027",
+            "Probenwochenende Frühjahr",
+            "Friday, March 12 to Sunday, March 14, 2027",
+            "Answers until the end of February 25, 2027",
+            "",
+            "St. Sylvestri, December 2027",
+            "Generalprobe",
+            "Friday, December 17, 2027",
+            "Answers until the end of December 1, 2027",
+            "",
+            "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.",
+            "",
+        ];
+        assert_eq!(mail.text, lines.join("\n"));
+        assert_eq!(mail.calendar, Some(calendar_with(&oratorio())));
+    }
+
+    #[test]
+    fn notification_order_of_the_html_part() {
+        let mail = notification_of("en", &oratorio(), Some("Kammerchor"));
+        let parts = [
+            "<h1",
+            "Weihnachtsoratorium 2027</h1>",
+            "March 12 – December 17, 2027, 2 gatherings",
+            "Hello Mehmet,",
+            "you are in the line-up of Weihnachtsoratorium 2027.",
+            "Answer with the button. A reply to this mail does not arrive.",
+            "href=\"https://adunata.example.org/project#secret\"",
+            "Answer now",
+            "This link is personal.",
+            "<hr",
+            "Probenwochenende Frühjahr",
+            "Generalprobe",
+            "The attached file adds the gatherings to your calendar.",
+        ];
+        let mut from = 0;
+        for part in parts {
+            let found = mail.html[from..]
+                .find(part)
+                .unwrap_or_else(|| panic!("{part} after {from} in {}", mail.html));
+            from += found + part.len();
+        }
+        assert_eq!(mail.html.matches("<h1").count(), 1);
+    }
+
+    #[test]
+    fn notification_neither_asks_for_participation_nor_reads_like_a_reminder() {
+        let english = [
+            "Will you take part?",
+            "whether you take part",
+            "you join the line-up",
+            "once more",
+            "Reminder",
+            "no answer",
+        ];
+        let german = [
+            "Wirkst du mit?",
+            "ob du bei",
+            "wirkst du mit.",
+            "noch einmal",
+            "Erinnerung",
+            "keine Antwort",
+        ];
+        for (language, sentences, request) in [
+            ("en", english, "you are in the line-up of"),
+            (
+                "de",
+                german,
+                "du wirkst bei Weihnachtsoratorium 2027 mit. Sag uns zu den Treffen unten, ob du kommst.",
+            ),
+        ] {
+            let mail = notification_of(language, &oratorio(), None);
+            for part in [&mail.text, &mail.html] {
+                assert!(part.contains(request), "{part}");
+                for sentence in sentences {
+                    assert!(!part.contains(sentence), "{sentence} in {part}");
+                }
+                assert!(!part.contains("Bitte Noten"), "{part}");
+            }
+            for sentence in sentences {
+                assert!(!mail.preheader.contains(sentence), "{}", mail.preheader);
+            }
+        }
     }
 
     #[test]
@@ -1109,6 +1268,20 @@ pub mod testing {
                 .await
         }
 
+        pub async fn notify(&self, project: i64, body: &Value) -> Answer {
+            let path = format!("/api/projects/{project}/notifications");
+            self.as_organizer("POST", &path, body).await
+        }
+
+        pub async fn set_notified(&self, project: i64, members: &[i64]) {
+            sqlx::query("UPDATE participation.invitations SET notified = true WHERE member_id = ANY($2) AND gathering_id IN (SELECT gathering_id FROM planning.gathering_projects WHERE project_id = $1)")
+                .bind(project)
+                .bind(members)
+                .execute(&self.pool)
+                .await
+                .unwrap();
+        }
+
         pub async fn take_out(&self, gathering: i64, member: i64) {
             sqlx::query("UPDATE participation.invitations SET taken_out = 'gathering' WHERE gathering_id = $1 AND member_id = $2")
                 .bind(gathering)
@@ -1119,6 +1292,10 @@ pub mod testing {
         }
 
         pub async fn remindable(&self, project: i64) -> Vec<(i64, bool)> {
+            self.flags(project, "remindable").await
+        }
+
+        pub async fn flags(&self, project: i64, flag: &str) -> Vec<(i64, bool)> {
             let line_up = self
                 .as_organizer(
                     "GET",
@@ -1135,7 +1312,7 @@ pub mod testing {
                 .map(|member| {
                     (
                         member["memberId"].as_i64().unwrap(),
-                        member["remindable"].as_bool().unwrap(),
+                        member[flag].as_bool().unwrap(),
                     )
                 })
                 .collect()
@@ -2470,6 +2647,7 @@ mod integration {
         let clara = instance.member("Clara").await;
         let ben = instance.member("Ben").await;
         instance.add(project, &[clara, ben]).await;
+        instance.set_notified(project, &[clara, ben]).await;
         instance.remind(project, &json!({})).await;
         let mail_to = |outbox: &[Queued], member: i64| -> Vec<String> {
             outbox
@@ -3630,8 +3808,14 @@ mod integration {
         let clara = instance.member("Clara").await;
         let dora = instance.member("Dora").await;
         let emil = instance.member("Emil").await;
+        let finn = instance.member("Finn").await;
         let mia = instance.member("Mia").await;
-        instance.add(project, &[anna, ben, clara, dora, emil]).await;
+        instance
+            .add(project, &[anna, ben, clara, dora, emil, finn])
+            .await;
+        instance
+            .set_notified(project, &[ben, clara, dora, emil])
+            .await;
         let anna_secret = create(&instance.pool, project, anna).await;
         assert_eq!(
             instance.answer(&anna_secret, probe, &yes()).await.status,
@@ -3649,7 +3833,7 @@ mod integration {
         instance.invite(project, &[mia]).await;
         assert_eq!(
             instance.standing(probe, ben).await,
-            Some((false, false, None))
+            Some((true, false, None))
         );
         let mut expected = vec![
             (anna, false),
@@ -3657,6 +3841,7 @@ mod integration {
             (clara, true),
             (dora, false),
             (emil, false),
+            (finn, false),
         ];
         expected.sort_unstable();
         let mut flags = instance.remindable(project).await;
@@ -3727,6 +3912,7 @@ mod integration {
         let ben = instance.member("Ben").await;
         let clara = instance.member("Clara").await;
         instance.add(project, &[ben, clara]).await;
+        instance.set_notified(project, &[ben, clara]).await;
         let reminded = instance
             .remind(project, &json!({ "memberIds": [ben] }))
             .await;
@@ -3749,6 +3935,7 @@ mod integration {
         let mia = instance.member("Mia").await;
         let paul = instance.member("Paul").await;
         instance.add(project, &[anna, ben, dora, emil]).await;
+        instance.set_notified(project, &[ben, dora, emil]).await;
         let anna_secret = create(&instance.pool, project, anna).await;
         assert_eq!(
             instance.answer(&anna_secret, probe, &yes()).await.status,
@@ -3786,6 +3973,7 @@ mod integration {
         let probe = instance.gathering_in(project, 5, 6).await;
         let ben = instance.member("Ben").await;
         instance.add(project, &[ben]).await;
+        instance.set_notified(project, &[ben]).await;
         assert_eq!(
             instance.remind(project, &json!({})).await.json,
             json!({ "count": 1 })
@@ -3887,6 +4075,7 @@ mod integration {
         instance.gathering_in(project, 5, 6).await;
         let ben = instance.member("Ben").await;
         instance.add(project, &[ben]).await;
+        instance.set_notified(project, &[ben]).await;
         crate::settings::testing::set(&instance.pool, "ensemble.name", Some("Kammerchor")).await;
         let state = api::testing::state(instance.pool.clone());
         let response = api::router(state)
@@ -3928,6 +4117,7 @@ mod integration {
         let ben = instance.member("Ben").await;
         let clara = instance.member("Clara").await;
         instance.add(project, &[ben, clara]).await;
+        instance.set_notified(project, &[ben, clara]).await;
         let revoked = create(&instance.pool, project, clara).await;
         revoke(&instance.pool, project, clara).await;
         assert!(!instance.has_link_row(project, ben).await);
@@ -4001,15 +4191,19 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn entry_carries_whether_the_member_is_remindable() {
+    async fn entry_carries_whether_the_member_is_notifiable_or_remindable() {
         let instance = instance().await;
         let project = instance.project("Passion").await;
         instance.gathering_in(project, 5, 6).await;
         let ben = instance.member("Ben").await;
         let mia = instance.member("Mia").await;
-        instance.add(project, &[ben]).await;
+        let finn = instance.member("Finn").await;
+        instance.add(project, &[ben, finn]).await;
+        instance.set_notified(project, &[ben]).await;
         instance.invite(project, &[mia]).await;
-        for (member, remindable) in [(ben, true), (mia, false)] {
+        for (member, notifiable, remindable) in
+            [(ben, false, true), (finn, true, false), (mia, false, false)]
+        {
             let entry = instance
                 .as_organizer(
                     "GET",
@@ -4018,8 +4212,195 @@ mod integration {
                 )
                 .await;
             assert_eq!(entry.status, StatusCode::OK, "{}", entry.text);
+            assert_eq!(entry.json["notifiable"], json!(notifiable));
             assert_eq!(entry.json["remindable"], json!(remindable));
         }
+    }
+
+    #[tokio::test]
+    async fn notification_goes_once_to_active_members_whom_no_gathering_notified() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let konzert = instance.gathering_in(project, 7, 8).await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        let dora = instance.member("Dora").await;
+        let emil = instance.member("Emil").await;
+        let finn = instance.member("Finn").await;
+        let mia = instance.member("Mia").await;
+        instance.add(project, &[ben, clara, dora, emil, finn]).await;
+        instance.set_notified(project, &[clara]).await;
+        instance
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                dora,
+            )
+            .await;
+        instance.take_out(probe, emil).await;
+        instance.take_out(konzert, emil).await;
+        instance.invite(project, &[mia]).await;
+        let mut flags = instance.flags(project, "notifiable").await;
+        flags.sort_unstable();
+        assert_eq!(
+            flags,
+            [
+                (ben, true),
+                (clara, false),
+                (dora, false),
+                (emil, false),
+                (finn, true)
+            ]
+        );
+        let before = instance.outbox().await.len();
+        let notified = instance.notify(project, &json!({})).await;
+        assert_eq!(notified.status, StatusCode::CREATED, "{}", notified.text);
+        assert_eq!(notified.json, json!({ "count": 2 }));
+        let outbox = instance.outbox().await;
+        let mut to: Vec<i64> = outbox[before..].iter().map(|mail| mail.member_id).collect();
+        to.sort_unstable();
+        assert_eq!(to, [ben, finn]);
+        for mail in &outbox[before..] {
+            assert_eq!(mail.subject, "Einladung: Passion, 2 Treffen");
+        }
+        let again = instance.notify(project, &json!({})).await;
+        assert_eq!(again.status, StatusCode::CREATED, "{}", again.text);
+        assert_eq!(again.json, json!({ "count": 0 }));
+        assert_eq!(instance.outbox().await.len(), outbox.len());
+        let mut reminded = instance.remindable(project).await;
+        reminded.retain(|(_, remindable)| *remindable);
+        reminded.sort_unstable();
+        assert_eq!(reminded, [(ben, true), (clara, true), (finn, true)]);
+    }
+
+    #[tokio::test]
+    async fn notification_to_chosen_members_reaches_only_the_recipients_among_them() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let anna = instance.member("Anna").await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[anna, ben, clara]).await;
+        instance.set_notified(project, &[anna]).await;
+        let notified = instance
+            .notify(project, &json!({ "memberIds": [ben, anna] }))
+            .await;
+        assert_eq!(notified.status, StatusCode::CREATED, "{}", notified.text);
+        assert_eq!(notified.json, json!({ "count": 1 }));
+        let outbox = instance.outbox().await;
+        assert_eq!(outbox.len(), 1);
+        assert_eq!(outbox[0].member_id, ben);
+    }
+
+    #[tokio::test]
+    async fn notification_names_and_notifies_the_gatherings_ahead_where_the_member_stands() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let begun = instance.titled_in(project, "Stimmprobe", 3, 4).await;
+        let probe = instance.titled_in(project, "Probe", 5, 6).await;
+        let cancelled = instance.titled_in(project, "Ausflug", 7, 8).await;
+        let konzert = instance.titled_in(project, "Konzert", 9, 10).await;
+        let ended = instance.titled_in(project, "Auftakt", 11, 12).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        for (statement, gathering) in [
+            (
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 1 WHERE id = $1",
+                begun,
+            ),
+            (
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
+                cancelled,
+            ),
+            (
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 9, last_day = CURRENT_DATE - 8 WHERE id = $1",
+                ended,
+            ),
+        ] {
+            instance.execute(statement, gathering).await;
+        }
+        instance.take_out(konzert, ben).await;
+        let notified = instance.notify(project, &json!({})).await;
+        assert_eq!(notified.json, json!({ "count": 1 }), "{}", notified.text);
+        let outbox = instance.outbox().await;
+        let text = &outbox[0].text_body;
+        let named_first = text.find("\nStimmprobe\n").unwrap();
+        assert!(named_first < text.find("\nProbe\n").unwrap(), "{text}");
+        for absent in ["Ausflug", "Konzert", "Auftakt"] {
+            assert!(!text.contains(absent), "{absent} in {text}");
+        }
+        let calendar = outbox[0].calendar.as_deref().unwrap();
+        assert_eq!(calendar.matches("BEGIN:VEVENT").count(), 2);
+        for gathering in [begun, probe] {
+            assert_eq!(
+                instance.standing(gathering, ben).await,
+                Some((true, true, None))
+            );
+        }
+        for gathering in [cancelled, konzert, ended] {
+            assert_eq!(
+                instance.standing(gathering, ben).await,
+                Some((false, false, None))
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn notification_replaces_an_earlier_link_asks_nobody_and_leaves_a_later_gathering() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[ben, clara]).await;
+        let earlier = create(&instance.pool, project, clara).await;
+        assert_eq!(instance.page(&earlier).await.status, StatusCode::OK);
+        assert!(!instance.has_link_row(project, ben).await);
+        let notified = instance.notify(project, &json!({})).await;
+        assert_eq!(notified.json, json!({ "count": 2 }), "{}", notified.text);
+        assert_eq!(instance.page(&earlier).await.status, StatusCode::NOT_FOUND);
+        for mail in instance.outbox().await {
+            assert_eq!(instance.page(&mail.secret()).await.status, StatusCode::OK);
+        }
+        assert_eq!(instance.line_up(project).await, vec![ben, clara]);
+        for member in [ben, clara] {
+            assert!(!instance.asked(project, member).await);
+        }
+        let later = gathering(&instance.pool, "Generalprobe", 9, 10).await;
+        let joined = instance.join_from_step(later, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(
+            instance.standing(later, ben).await,
+            Some((false, false, None))
+        );
+        let again = instance.notify(project, &json!({})).await;
+        assert_eq!(again.json, json!({ "count": 0 }));
+    }
+
+    #[tokio::test]
+    async fn notification_without_a_session_or_project() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let link = create(&instance.pool, project, ben).await;
+        let anonymous = instance
+            .request(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/projects/{project}/notifications"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await;
+        assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
+        let unknown = instance.notify(project + 1, &json!({})).await;
+        assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.mails().await, 0);
+        assert_eq!(instance.page(&link).await.status, StatusCode::OK);
     }
 
     #[tokio::test]
