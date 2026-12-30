@@ -204,7 +204,7 @@ describe('jump in the history between two invitations', () => {
     await screen.findByText(/invitation to Project 7/)
     recordSent('sent flow')
     act(() => router.history.go(2))
-    await screen.findByText('0 of 2 active members selected', { selector: 'p[tabindex="-1"]' })
+    await screen.findByText('0 of 2 active members selected', { selector: 'p:not([role])' })
     expect(router.history.location.pathname).toBe('/projects/8/invite')
   })
 })

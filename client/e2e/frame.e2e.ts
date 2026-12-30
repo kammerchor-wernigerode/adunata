@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { tokenColour } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
-import { boxOf, gathering, lineUp, near, open, project, reportSafeArea, roomOfScrollBar, serve, totals } from './organizer-area.ts'
+import { boxOf, gathering, lineUp, members, near, open, project, reportSafeArea, roomOfScrollBar, serve, totals } from './organizer-area.ts'
 
 test.use({ locale: 'en-US', launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--disable-features=OverlayScrollbar'] } })
 
@@ -124,6 +124,26 @@ test('line below the heading of the choice of members wraps at the reading width
     expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), `${path} wraps`).toBe(true)
   }
 })
+
+for (const width of [1280, 390]) {
+  test(`first tick moves neither the head nor a row of the choice of members at ${width} px`, async ({ page }) => {
+    await serve(page)
+    await page.route('**/api/projects/7/line-up', (route) => route.fulfill({ json: [] }))
+    await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
+    await page.setViewportSize({ width, height: 844 })
+    for (const path of ['/gatherings/5/invite', '/projects/7/invite']) {
+      await open(page, path)
+      const boxes = page.getByRole('checkbox')
+      await expect(boxes, path).toHaveCount(members.length + 1)
+      const tops = () => boxes.evaluateAll((all) => all.map((box) => box.getBoundingClientRect().top + window.scrollY))
+      const before = await tops()
+      await boxes.nth(1).click()
+      await expect(page.getByRole('checkbox', { name: 'Select all shown' })).toBeChecked({ indeterminate: true })
+      expect(await tops(), path).toEqual(before)
+      await expect(page.getByRole('button', { name: 'Clear all ticks' })).toHaveCount(0)
+    }
+  })
+}
 
 test('frame takes its width from the room around it', async ({ page }) => {
   await serve(page)

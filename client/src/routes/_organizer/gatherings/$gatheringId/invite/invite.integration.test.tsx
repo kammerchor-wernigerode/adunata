@@ -139,7 +139,10 @@ function recordInvite(status = 201) {
 }
 
 const box = (name: RegExp) => screen.getByRole('checkbox', { name })
-const statusLine = () => screen.getByText(/selected/, { selector: 'p[tabindex="-1"]' })
+const headBox = () => screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Select all shown' })
+const rowBoxes = () => screen.queryAllByRole('checkbox').filter((checkbox) => checkbox.closest('li'))
+const stateOf = (checkbox: HTMLElement) => checkbox.getAttribute('aria-checked')
+const statusLine = () => screen.getByText(/members selected|selected, /, { selector: 'p:not([role])' })
 
 async function applyPreselection(option: RegExp) {
   await userEvent.click(await screen.findByRole('button', { name: /Apply a preselection/ }))
@@ -227,11 +230,11 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
     expect(screen.getByText(/^to Rehearsal weekend, /)).toBeTruthy()
     expect(screen.getByRole('radiogroup', { name: 'Show' })).toBeTruthy()
-    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
+    expect(rowBoxes().map((element) => element.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
     expect(screen.queryByText(/Clara/)).toBeNull()
     expect(screen.getAllByRole('listitem').slice(-3).map((row) => row.textContent)).toEqual(['Miriam ÇelikAlto', 'Hannah GrünewaldAlto', 'Ada Lovelace'])
     expect(screen.getByRole('searchbox', { name: 'Search members by name' }).getAttribute('placeholder')).toBe('Search name')
-    expect(screen.queryByRole('button', { name: 'Clear all ticks' })).toBeNull()
+    expect(stateOf(headBox())).toBe('false')
     await waitFor(() => expect(document.title).toMatch(/^Invite members · /))
     expect(sent).toEqual([])
     expect(await violations(container)).toEqual([])
@@ -242,13 +245,13 @@ describe('choice of members to invite', () => {
     const row = (await screen.findByText('Hannah Grünewald')).closest('li')!
     expect(row.textContent).toContain('invited')
     expect(within(row).queryByRole('checkbox')).toBeNull()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(rowBoxes()).toHaveLength(2)
   })
 
   it('lists the preselections in order and filters them by the search', async () => {
     const { container } = openChoice()
     const trigger = await screen.findByRole('button', { name: /Apply a preselection/ })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
     await userEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     const group = screen.getByRole('group', { name: 'Invitees of a gathering' })
@@ -275,7 +278,7 @@ describe('choice of members to invite', () => {
     await applyPreselection(/Summer concert/)
     await waitFor(() => expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('true'))
     expect(box(/Miriam Çelik/).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(rowBoxes()).toHaveLength(2)
     expect(statusLine().textContent).toBe('1 applied. 2 of 3 active members selected')
     const trigger = screen.getByRole('button', { name: /Apply a preselection/ })
     await waitFor(() => expect(document.activeElement).toBe(trigger))
@@ -287,7 +290,7 @@ describe('choice of members to invite', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
-    await waitFor(() => expect(screen.getAllByRole('checkbox').every((element) => element.getAttribute('aria-checked') === 'true')).toBe(true))
+    await waitFor(() => expect(rowBoxes().every((element) => element.getAttribute('aria-checked') === 'true')).toBe(true))
     expect(statusLine().textContent).toBe('3 applied, 1 of them were ticked already. 3 of 3 active members selected')
   })
 
@@ -295,7 +298,7 @@ describe('choice of members to invite', () => {
     openChoice({ invited: [miriam, hannah] })
     await applyPreselection(/All active members/)
     await waitFor(() => expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true'))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    expect(rowBoxes()).toHaveLength(1)
   })
 
   it.each([
@@ -315,7 +318,7 @@ describe('choice of members to invite', () => {
   it('offers the line-ups of projects with active members first and finds one by the search', async () => {
     const projects = [project(1, 'Passion 2028', 31), project(2, 'Herbst', 0), project(3, 'Winter', 0), project(4, 'Sommer', 12, true)]
     const { container } = openChoice({ projects })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
     await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
     const lineUps = screen.getByRole('group', { name: 'Line-up of a project' })
     expect(within(screen.getByRole('listbox')).getAllByRole('option')[0]!.closest('[role="group"]')).toBe(lineUps)
@@ -328,7 +331,7 @@ describe('choice of members to invite', () => {
 
   it('offers no line-up of a project while no project has an active member in it', async () => {
     openChoice({ projects: [project(2, 'Herbst', 0)] })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
     await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
     expect(screen.queryByRole('group', { name: 'Line-up of a project' })).toBeNull()
     expect(screen.getByRole('group', { name: 'Invitees of a gathering' })).toBeTruthy()
@@ -340,7 +343,7 @@ describe('choice of members to invite', () => {
     await applyPreselection(/Passion 2028/)
     await waitFor(() => expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('true'))
     expect(box(/Miriam Çelik/).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(rowBoxes()).toHaveLength(2)
     expect(screen.queryByText(/Clara/)).toBeNull()
     expect(statusLine().textContent).toBe('1 applied. 2 of 3 active members selected')
   })
@@ -385,7 +388,7 @@ describe('choice of members to invite', () => {
     handlers({ projects: [project(1, 'Passion 2028', 2)] })
     server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 }), { once: true }))
     const { container } = renderApp('/gatherings/5/invite')
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
     const missing = await screen.findByRole('group', { name: 'Line-up of a project' })
     expect(await violations(container)).toEqual([])
     await userEvent.click(within(missing).getByRole('button', { name: 'Try again' }))
@@ -401,34 +404,141 @@ describe('choice of members to invite', () => {
     const search = await screen.findByRole('searchbox', { name: 'Search members by name' })
     await userEvent.type(search, 'han')
     expect(await screen.findByText('0 selected, 1 match “han”')).toBeTruthy()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    expect(rowBoxes()).toHaveLength(1)
     await userEvent.type(search, 'x')
     expect(screen.getByText('No member matches the search “hanx”.')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search members by name' }))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+    expect(rowBoxes()).toHaveLength(3)
   })
 
   it('shows the ticked members in the view Selected and keeps a row that loses its tick', async () => {
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    expect(rowBoxes()).toHaveLength(1)
     await userEvent.click(box(/Ada Lovelace/))
     expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('false')
     expect(screen.queryByText('Nobody is selected yet.')).toBeNull()
     await userEvent.click(screen.getByRole('radio', { name: 'All' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(rowBoxes()).toHaveLength(0)
   })
 
-  it('clears all ticks and moves the focus to the status line', async () => {
+  it('shows the checkbox in the head empty, mixed and ticked as the members are ticked one by one', async () => {
+    openChoice()
+    const states = [stateOf(await screen.findByRole('checkbox', { name: 'Select all shown' }))]
+    for (const name of [/Miriam Çelik/, /Hannah Grünewald/, /Ada Lovelace/]) {
+      await userEvent.click(box(name))
+      states.push(stateOf(headBox()))
+    }
+    expect(states).toEqual(['false', 'mixed', 'mixed', 'true'])
+    expect(formatMessage([german], 'invite-all-shown')).toBe('Alle angezeigten auswählen')
+  })
+
+  it('ticks every member from the mixed state, clears them on the next press and keeps the focus', async () => {
+    const { container } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    expect(stateOf(headBox())).toBe('mixed')
+    expect(await violations(container)).toEqual([])
+    await userEvent.click(headBox())
+    expect(rowBoxes().map(stateOf)).toEqual(['true', 'true', 'true'])
+    expect(statusLine().textContent).toBe('3 of 3 active members selected')
+    expect(document.activeElement).toBe(headBox())
+    await userEvent.click(headBox())
+    expect(rowBoxes().map(stateOf)).toEqual(['false', 'false', 'false'])
+    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+    expect(document.activeElement).toBe(headBox())
+  })
+
+  it('takes the state of the checkbox in the head from the members that the search shows', async () => {
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Clear all ticks' }))
-    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('false')
-    expect(document.activeElement).toBe(statusLine())
-    expect(screen.queryByRole('button', { name: 'Clear all ticks' })).toBeNull()
+    const search = screen.getByRole('searchbox', { name: 'Search members by name' })
+    await userEvent.type(search, 'ada')
+    expect(stateOf(headBox())).toBe('true')
+    await userEvent.clear(search)
+    await userEvent.type(search, 'hannah')
+    expect(stateOf(headBox())).toBe('false')
+  })
+
+  it('leaves the tick of a member that the search hides when the checkbox in the head ticks and clears', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    const search = screen.getByRole('searchbox', { name: 'Search members by name' })
+    await userEvent.type(search, 'hannah')
+    await userEvent.click(headBox())
+    expect(stateOf(box(/Hannah Grünewald/))).toBe('true')
+    expect(statusLine().textContent).toBe('2 selected, 1 match “hannah”')
+    await userEvent.click(headBox())
+    await userEvent.clear(search)
+    expect(stateOf(box(/Ada Lovelace/))).toBe('true')
+    expect(stateOf(box(/Hannah Grünewald/))).toBe('false')
+    expect(stateOf(box(/Miriam Çelik/))).toBe('false')
+  })
+
+  it('keeps the rows of the view "Selected" when the checkbox in the head clears them and ticks them again', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    await userEvent.click(headBox())
+    expect(rowBoxes().map(stateOf)).toEqual(['false', 'false'])
+    expect(stateOf(headBox())).toBe('false')
+    await userEvent.click(headBox())
+    expect(rowBoxes().map(stateOf)).toEqual(['true', 'true'])
+  })
+
+  it('leaves a member without a check box out of the state of the checkbox in the head', async () => {
+    openChoice({ invited: [hannah] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Miriam Çelik/))
+    expect(stateOf(headBox())).toBe('true')
+  })
+
+  it('disables the empty checkbox in the head while every shown member is invited', async () => {
+    openChoice({ invited: [miriam, hannah, ada] })
+    await screen.findByText('Ada Lovelace')
+    expect(headBox().disabled).toBe(true)
+    expect(stateOf(headBox())).toBe('false')
+  })
+
+  it.each([
+    ['no member is active', [clara], async () => {}, 'No active members yet.'],
+    ['nobody is selected', members, () => userEvent.click(screen.getByRole('radio', { name: 'Selected' })), 'Nobody is selected yet.'],
+    ['the search matches nobody', members, () => userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'xyz'), 'No member matches the search “xyz”.'],
+  ])('shows no checkbox in the head while %s', async (_, list, empty, text) => {
+    openChoice({ list })
+    await screen.findByRole('searchbox', { name: 'Search members by name' })
+    await empty()
+    expect(screen.getByText(text)).toBeTruthy()
+    expect(screen.queryAllByRole('checkbox')).toEqual([])
+  })
+
+  it('takes back the alert and the sentence about a preselection when the checkbox in the head is pressed', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    expect(screen.getByText('Choose at least one member.')).toBeTruthy()
+    await userEvent.click(headBox())
+    expect(screen.queryByText('Choose at least one member.')).toBeNull()
+    await userEvent.click(headBox())
+    expect(screen.queryByText('Choose at least one member.')).toBeNull()
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(statusLine().textContent).toBe('2 applied. 2 of 3 active members selected'))
+    await userEvent.click(headBox())
+    expect(statusLine().textContent).toBe('3 of 3 active members selected')
+  })
+
+  it('writes one press on the checkbox in the head to the history once while the session storage refuses writes', async () => {
+    refuseBrowserStorage()
+    handlers({})
+    renderInBrowser('/gatherings/5/invite')
+    const head = await screen.findByRole('checkbox', { name: 'Select all shown' })
+    const write = vi.spyOn(History.prototype, 'replaceState')
+    onTestFinished(() => write.mockRestore())
+    fireEvent.click(head)
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(window.history.state).toMatchObject({ invite: { ticked: ['1', '2', '3'] } })
   })
 
   it('speaks the status line in its region once the ticks pause', async () => {
@@ -481,7 +591,7 @@ describe('choice of members to invite', () => {
       lastName: `Hohenzollern-Sigmaringen ${String(index).padStart(2, '0')}`,
     }))
     const { container } = openChoice({ list: many })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(60))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(60))
     await applyPreselection(/All active members \(60\)/)
     await waitFor(() => expect(statusLine().textContent).toBe('60 applied. 60 of 60 active members selected'))
     await continueToCheck()
@@ -493,7 +603,7 @@ describe('choice of members to invite', () => {
   it('invites everyone through the preselection of all active members', async () => {
     const sent = recordInvite()
     openChoice()
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
     await applyPreselection(/All active members/)
     await continueToCheck()
     await userEvent.click(screen.getByRole('button', { name: 'Send 3 invitations' }))
@@ -693,7 +803,7 @@ describe('choice of members to invite', () => {
 
   it('replaces the address of the check once for two ticks and keeps both', async () => {
     const { router } = openChoice({}, '/gatherings/5/invite?step=check')
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
     const push = vi.spyOn(router.history, 'push')
     const replace = vi.spyOn(router.history, 'replace')
     act(() => {
@@ -719,7 +829,7 @@ describe('choice of members to invite', () => {
     expect(statusLine().textContent).toBe('2 selected, 1 match “han”')
     await userEvent.clear(search)
     await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(rowBoxes()).toHaveLength(2)
     await userEvent.click(screen.getByRole('radio', { name: 'All' }))
     await applyPreselection(/All active members/)
     expect(statusLine().textContent).toBe('3 applied, 2 of them were ticked already. 3 of 3 active members selected')
@@ -738,7 +848,7 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(statusLine().textContent).toBe('2 selected, 1 match “han”'))
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value).toBe('han')
     expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
+    expect(rowBoxes().map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
   })
 
   it('starts a new invitation empty and keeps the tick of the first one', async () => {
@@ -762,7 +872,7 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
     router.history.go(-2)
     await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
-    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
+    expect(rowBoxes().map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
     expect(screen.queryByText('Nobody is selected yet.')).toBeNull()
   })
 
@@ -854,7 +964,7 @@ describe('choice of members to invite', () => {
 
   it('keeps the notice and the focus when a preselection turns the address of the check into that of the choice', async () => {
     const { router } = openChoice({}, '/gatherings/5/invite?step=check')
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
     const trigger = screen.getByRole('button', { name: /Apply a preselection/ })
     await applyPreselection(/All active members \(3\)/)
     await waitFor(() => expect(router.state.location.search).toEqual({}))
@@ -874,7 +984,7 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(statusLine().textContent).toBe('2 selected, 1 match “han”'))
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value).toBe('han')
     expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
+    expect(rowBoxes().map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
   })
 
   it('updates the current entry of the history and adds none while the session storage refuses writes', async () => {
@@ -975,7 +1085,7 @@ describe('choice of members to invite', () => {
     expect(screen.getByText('No member matches the search “xyz” and the filter.')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+    expect(rowBoxes()).toHaveLength(3)
     expect(screen.getByRole('checkbox', { name: /Ada Lovelace/ }).getAttribute('aria-checked')).toBe('true')
     expect(document.activeElement).toBe(search)
   })
@@ -989,7 +1099,7 @@ describe('choice of members to invite', () => {
       sectionId: index < 5 ? 2 : index < 10 ? 1 : null,
     }))
     openChoice({ list: twelve })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(12))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(12))
     await applyPreselection(/All active members \(12\)/)
     await continueToCheck()
     expect(screen.getByText('12 members receive an invitation to Rehearsal weekend.')).toBeTruthy()
