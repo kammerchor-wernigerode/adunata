@@ -96,6 +96,24 @@ describe('page with input whose record disappears', () => {
     expect(comment.value).toBe('On tour')
   })
 
+  it.each([...pagesWithInput, { path: '/gatherings/5/invitations/40', input: field('Comment (optional)'), ...ofGathering }, { path: '/gatherings/5/invitations/40', input: field('Comment (optional)'), ...ofInvitation }])(
+    'keeps the input of $path when its address is opened again after the $record is gone',
+    async ({ path, input, record, text }) => {
+      const deleted = serveRecords(server)
+      const { router, queryClient } = renderApp(path)
+      if (path.includes('/invitations/')) await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+      const control = await input()
+      await change(control)
+      const entered = inputOf(control)
+      deleted.add(record)
+      await queryClient.invalidateQueries({ refetchType: 'none' })
+      await act(() => router.navigate({ to: path }))
+      await waitFor(() => expect(textsAbout(text)).toHaveLength(1))
+      expect(document.contains(control)).toBe(true)
+      expect(inputOf(control)).toBe(entered)
+    },
+  )
+
   it.each([
     ['/members/2', '*/api/members/2', ofMember],
     ['/settings/sections/3', '*/api/sections/3', ofSection],
@@ -186,6 +204,7 @@ describe('record that data below it finds gone', () => {
     ['/projects/7/line-up', '*/api/projects/7/gatherings', 'project'],
     ['/gatherings/6/line-up', '*/api/gatherings/6/line-up', 'gathering'],
     ['/gatherings/6', '*/api/gatherings/6/overview', 'gathering'],
+    ['/gatherings/5/invitations/40', '*/api/gatherings/5/overview', 'gathering'],
     ['/projects/7', '*/api/projects/7/asked', 'project'],
     ['/projects/7/members/2', '*/api/projects/7/gatherings', 'project'],
   ])('shows the page for a missing record at %s when only %s knows it', async (path, address, record) => {

@@ -60,8 +60,8 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invita
     const { gatheringId, invitationId } = load.params
     void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
     const [, overview] = await Promise.all([loadGathering(load), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
-    const rows = answeredData(overview)?.rows
-    if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) reportMissing('invitation', load)
+    if (overview.status === 404) reportMissing('gathering', load)
+    else if (answeredData(overview)?.rows.every((row) => String(row.invitationId) !== invitationId)) reportMissing('invitation', load)
   },
   component: InvitationPage,
 })
