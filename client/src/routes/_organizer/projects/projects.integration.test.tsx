@@ -1922,6 +1922,25 @@ describe('action "Notify line-up" of a project', () => {
     expect(screen.queryByRole('button', { name: /^Notify line-up/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
   })
+
+  it('shows the notice once the button is gone while the gatherings of the project still load', async () => {
+    signedIn([spanned(1)])
+    const calls = notificationCalls(notifiableMembers(2), accepted(2))
+    const heldReads: ((response: Response) => void)[] = []
+    const gatherings = { upcoming: [], pastAndCancelled: [] }
+    server.use(
+      http.get('*/api/projects/7/gatherings', () => (calls.length === 0 ? HttpResponse.json(gatherings) : new Promise<Response>((resolve) => heldReads.push(resolve)))),
+    )
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Notify line-up/, hidden: true })).toBeNull())
+    const notice = screen.queryByText('2 members of the line-up notified.')?.closest('[data-slot="alert"]')
+    expect(notice).toBeTruthy()
+    expect(document.activeElement).toBe(notice)
+    expect(heldReads).toHaveLength(1)
+    heldReads.forEach((answer) => answer(HttpResponse.json(gatherings)))
+  })
 })
 
 /** `count` asked members, numbered by last name, as the server lists them. */

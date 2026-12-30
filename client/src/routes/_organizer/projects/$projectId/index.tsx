@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { useGetProject } from '@/api/generated/api'
+import { getListLineUpQueryKey, useGetProject } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { destinationSteps, projectStep } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
@@ -63,7 +63,8 @@ function ProjectPage() {
 
   async function showSent(message: Message) {
     setSent(undefined)
-    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
+    void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
+    await queryClient.refetchQueries({ queryKey: getListLineUpQueryKey(Number(projectId)) }, { cancelRefetch: false })
     setSent(message)
   }
 
