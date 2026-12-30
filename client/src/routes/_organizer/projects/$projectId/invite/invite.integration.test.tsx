@@ -139,7 +139,10 @@ async function sendFromProject(router: ReturnType<typeof openChoice>['router']) 
 }
 
 const box = (name: RegExp) => screen.getByRole('checkbox', { name })
-const statusLine = () => screen.getByText(/selected/, { selector: 'p[tabindex="-1"]' })
+const headBox = () => screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Select all shown' })
+const rowBoxes = () => screen.queryAllByRole('checkbox').filter((checkbox) => checkbox.closest('li'))
+const stateOf = (checkbox: HTMLElement) => checkbox.getAttribute('aria-checked')
+const statusLine = () => screen.getByText(/members selected|selected, /, { selector: 'p:not([role]) span' })
 const row = async (name: string) => (await screen.findByText(name)).closest('li')!
 
 async function applyPreselection(option: RegExp) {
@@ -186,7 +189,7 @@ describe('selection of members for a project', () => {
     expect(within(benRow).getByRole('checkbox').getAttribute('aria-checked')).toBe('false')
     expect(box(/Mia Lorenz/)).toBeTruthy()
     expect(screen.queryByText(/Tom Ritter/)).toBeNull()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(4)
+    expect(rowBoxes()).toHaveLength(4)
     expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/projects/7')
     expect(await violations(container)).toEqual([])
     expect(deutsch('invite-in-line-up')).toBe('wirkt mit')
@@ -275,7 +278,7 @@ describe('selection of members for a project', () => {
 
   it('never ticks an asked member or a member of the line-up and names the asked ones it skipped', async () => {
     openChoice({ asked: [ben, lea] })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(4))
     await applyPreselection(/All active members \(5\)/)
     await waitFor(() => expect(statusLine().textContent).toBe('2 applied. 2 asked members stay unticked. 2 of 5 active members selected'))
     expect(box(/Miriam Çelik/).getAttribute('aria-checked')).toBe('true')
@@ -303,7 +306,7 @@ describe('selection of members for a project', () => {
 
   it('offers the line-ups of other projects only', async () => {
     openChoice({ projects: [project(7, 'Weihnachtsoratorium', 1), project(8, 'Passion', 3)] })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(4))
     await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
     const lineUps = screen.getByRole('group', { name: 'Line-up of a project' })
     expect(within(lineUps).getAllByRole('option').map((option) => option.textContent)).toEqual(['Passion (3)'])
@@ -458,6 +461,19 @@ describe('selection of members for a project', () => {
     expect(deutsch('project-invite-check-asked', { count: 1 })).toBe('Eines davon ist schon angefragt und bekommt einen neuen Link. Sein alter Link funktioniert dann nicht mehr.')
   })
 
+  it('ticks asked members through the checkbox in the head and leaves out the line-up', async () => {
+    openChoice()
+    const search = await screen.findByRole('searchbox', { name: 'Search members by name' })
+    await userEvent.click(headBox())
+    expect(rowBoxes().map(stateOf)).toEqual(['true', 'true', 'true', 'true'])
+    expect(stateOf(headBox())).toBe('true')
+    expect((await row('Ben Adler')).textContent).toContain('invited again')
+    expect(within(await row('Clara Schumann')).queryByRole('checkbox')).toBeNull()
+    expect(statusLine().textContent).toBe('4 of 5 active members selected')
+    await userEvent.type(search, 'clara')
+    expect(headBox().disabled).toBe(true)
+  })
+
   it('names one asked member among the chosen in its own form', async () => {
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
@@ -479,7 +495,7 @@ describe('selection of members for a project', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Invite again' }))
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
     expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Ben Adlerinvited again', 'Lea Vogelinvited again'])
+    expect(rowBoxes().map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Ben Adlerinvited again', 'Lea Vogelinvited again'])
     expect(statusLine().textContent).toBe('2 of 5 active members selected')
   })
 
@@ -510,7 +526,7 @@ describe('selection of members for a project', () => {
     cleanup()
     renderApp(router.history)
     await waitFor(() => expect(statusLine().textContent).toBe('1 of 5 active members selected'))
-    expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Lea Vogelinvited again'])
+    expect(rowBoxes().map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Lea Vogelinvited again'])
   })
 
   it('keeps a tick removed after "Invite again" on a reload while the session storage refuses writes', async () => {
@@ -538,8 +554,8 @@ describe('selection of members for a project', () => {
     expect(router.state.location.pathname).toBe('/projects/7')
     router.history.back()
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
-    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    await waitFor(() => expect(rowBoxes()).toHaveLength(4))
+    expect(rowBoxes().filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
     expect(sent).toEqual([{ memberIds: [2, 4] }])
   })
 
@@ -592,8 +608,8 @@ describe('selection of members for a project', () => {
     expect(router.state.location.pathname).toBe('/projects/7')
     router.history.back()
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
-    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    await waitFor(() => expect(rowBoxes()).toHaveLength(4))
+    expect(rowBoxes().filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
     router.history.back()
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(router.state.location.state.invited).toBeUndefined()
@@ -643,8 +659,8 @@ describe('selection of members for a project', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
     await screen.findByText('2 members invited.', undefined, { timeout: 3000 })
     await screen.findByRole('heading', { level: 1, name: 'Invite members' }, { timeout: 3000 })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
-    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    await waitFor(() => expect(rowBoxes()).toHaveLength(4))
+    expect(rowBoxes().filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
   })
 
   it('shows the steps without ticks when going back to them after a send that ended on another page', async () => {
@@ -659,11 +675,11 @@ describe('selection of members for a project', () => {
     router.history.back()
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
     await waitFor(() => expect(router.state.location.search).toEqual({}))
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
-    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    await waitFor(() => expect(rowBoxes()).toHaveLength(4))
+    expect(rowBoxes().filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
     router.history.back()
     await waitFor(() => expect(router.history.location.state.invite?.ticked).toEqual([]))
-    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    expect(rowBoxes().filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
   })
 
   it('shows the steps without ticks when going back to them after a reload that follows a send that ended on another page', async () => {
@@ -681,8 +697,8 @@ describe('selection of members for a project', () => {
     reloaded.history.back()
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
     await waitFor(() => expect(reloaded.state.location.search).toEqual({}))
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
-    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    await waitFor(() => expect(rowBoxes()).toHaveLength(4))
+    expect(rowBoxes().filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
   })
 
   it('marks the members just invited as asked when a reload without session storage brings their ticks back', async () => {
@@ -722,8 +738,8 @@ describe('selection of members for a project', () => {
     await screen.findByText('One member invited.', undefined, { timeout: 3000 })
     router.history.back()
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
-    await waitFor(() => expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([]))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(4))
+    await waitFor(() => expect(rowBoxes().filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([]))
   })
 
   it('keeps an invitation begun after the send when the send ends', async () => {
