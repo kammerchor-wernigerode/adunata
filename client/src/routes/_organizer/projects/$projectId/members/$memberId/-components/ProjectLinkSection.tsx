@@ -1,10 +1,12 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { inviteToProject, remindLineUp, revokeLink, useListProjectGatherings } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { Area } from '@/components/Area'
 import { ActionButton } from '@/components/ActionButton'
+import { MailQuestion, type MailToAsk } from '@/components/MailQuestion'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
@@ -14,17 +16,22 @@ import { availableData } from '@/lib/source'
 import { takesResponses } from '../../../../-components/takesResponses'
 import { memberGone, namesGone, projectGone } from './goneTexts'
 
+const wrappingLabel = 'h-auto min-h-11 max-w-full py-2 whitespace-normal'
+
 type ProjectLinkSectionProps = {
   projectId: number
+  projectName: string
+  noticeId: string
   entry: LineUpEntry
   /** Reads the member again after an action, with the notice of its success or nothing after a failure. */
   onDone: (notice?: Message) => Promise<unknown>
 }
 
-/** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Resend" for a member of the line-up who would receive the reminder of the project and "Revoke link" while the link works. */
-export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSectionProps) {
+/** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Send reminder" for a member of the line-up who would receive the reminder of the project and "Revoke link" while the link works. The two that send a mail ask first. */
+export function ProjectLinkSection({ projectId, projectName, noticeId, entry, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
-  const { action, failure, submit } = useSubmission({ fallbackId: 'project-link-heading' })
+  const [mail, setMail] = useState<MailToAsk>()
+  const { action, pending, failure, submit, reset } = useSubmission({ fallbackId: 'project-link-heading' })
   const failedToLoad = useFailedToLoad()
   const gatheringsQuery = useListProjectGatherings(projectId)
   const gatherings = availableData(gatheringsQuery)
@@ -32,7 +39,7 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
   const invitable = entry.asked && entry.active
   const gatheringsFailed = invitable && !gatherings && failedToLoad(gatheringsQuery)
   const inviteAgainId = useId()
-  const resendId = useId()
+  const remindId = useId()
   const revokeId = useId()
   const name = `${entry.firstName} ${entry.lastName}`
   const { link } = entry
@@ -40,36 +47,41 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
     ? [translate(`invitation-link-${link.state}`), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
     : translate('notify-not-notified')
 
-  function act(run: () => Promise<Outcome>, notice: Message, pressedId: string) {
-    return submit(async () => {
-      const outcome = await run()
-      if (!namesGone(outcome)) await onDone(outcome === true ? notice : undefined)
-      await resultRendered()
-      return outcome
-    }, pressedId)
+  async function readAgainAfter(run: () => Promise<Outcome>, success: string): Promise<Outcome> {
+    const outcome = await run()
+    if (!namesGone(outcome)) await onDone(outcome === true ? { id: success, args: { name } } : undefined)
+    await resultRendered()
+    return outcome
   }
 
-  function inviteAgain() {
-    return act(async () => {
-      const result = await inviteToProject(projectId, { memberIds: [entry.memberId] })
-      if (result.status !== 201) return messageOfAnswer(result, { gone: projectGone })
-      return result.data.count > 0 || { id: 'asked-invite-nobody', args: { name } }
-    }, { id: 'asked-invited-again', args: { name } }, inviteAgainId)
+  async function inviteAgain(): Promise<Outcome> {
+    const result = await inviteToProject(projectId, { memberIds: [entry.memberId] })
+    if (result.status !== 201) return messageOfAnswer(result, { gone: projectGone })
+    return result.data.count > 0 || { id: 'asked-invite-nobody', args: { name } }
   }
 
-  function resend() {
-    return act(async () => {
-      const result = await remindLineUp(projectId, { memberIds: [entry.memberId] })
-      if (result.status !== 201) return messageOfAnswer(result, { gone: projectGone })
-      return result.data.count > 0 || { id: 'project-link-reminded-nobody', args: { name } }
-    }, { id: 'project-link-reminded', args: { name } }, resendId)
+  async function remind(): Promise<Outcome> {
+    const result = await remindLineUp(projectId, { memberIds: [entry.memberId] })
+    if (result.status !== 201) return messageOfAnswer(result, { gone: projectGone })
+    return result.data.count > 0 || { id: 'project-link-reminded-nobody', args: { name } }
   }
 
-  function revoke() {
-    return act(async () => {
-      const result = await revokeLink(projectId, entry.memberId)
-      return result.status === 204 || messageOfAnswer(result, { gone: memberGone(name) })
-    }, { id: 'invitation-revoked', args: { name } }, revokeId)
+  async function revoke(): Promise<Outcome> {
+    const result = await revokeLink(projectId, entry.memberId)
+    return result.status === 204 || messageOfAnswer(result, { gone: memberGone(name) })
+  }
+
+  function ask(openerId: string, text: string, send: MailToAsk['send']) {
+    reset()
+    setMail({
+      openerId,
+      noticeId,
+      label: translate(text),
+      title: translate(`${text}-title`, { name }),
+      description: translate(`${text}-text`, { name, project: projectName }),
+      replacesLink: link?.state === 'active',
+      send,
+    })
   }
 
   return (
@@ -78,7 +90,6 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
         {translate('project-link-title')}
       </h2>
       <p className="mb-3 max-w-reading text-sm text-muted-foreground">{state}</p>
-      {entry.remindable && <p className="mb-3 max-w-reading">{translate('project-link-resend-hint')}</p>}
       <div>
         <Area name={translate('project-link-title')} source={gatheringsFailed ? 'failed' : 'loaded'} skeleton={null} retry={gatheringsQuery.refetch} headingId="project-link-heading">
           {null}
@@ -86,17 +97,29 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
       </div>
       <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
         {invitable && open && (
-          <ActionButton id={inviteAgainId} action={action} runningText="running-send" variant="outline" onClick={() => void inviteAgain()}>
+          <Button
+            id={inviteAgainId}
+            variant="outline"
+            disabled={pending}
+            className={wrappingLabel}
+            onClick={() => ask(inviteAgainId, 'asked-invite-again', () => readAgainAfter(inviteAgain, 'asked-invited-again'))}
+          >
             {translate('asked-invite-again')}
-          </ActionButton>
+          </Button>
         )}
         {entry.remindable && (
-          <ActionButton id={resendId} action={action} runningText="running-send" variant="outline" onClick={() => void resend()}>
-            {translate('invitation-resend')}
-          </ActionButton>
+          <Button
+            id={remindId}
+            variant="outline"
+            disabled={pending}
+            className={wrappingLabel}
+            onClick={() => ask(remindId, 'project-link-remind', () => readAgainAfter(remind, 'project-link-reminded'))}
+          >
+            {translate('project-link-remind')}
+          </Button>
         )}
         {link?.state === 'active' && (
-          <ActionButton id={revokeId} action={action} runningText="running-save" variant="outline" onClick={() => void revoke()}>
+          <ActionButton id={revokeId} action={action} runningText="running-save" variant="outline" onClick={() => void submit(() => readAgainAfter(revoke, 'invitation-revoked'), revokeId)}>
             {translate('invitation-revoke')}
           </ActionButton>
         )}
@@ -104,6 +127,7 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
       <div role="alert" className="mt-3 empty:mt-0">
         {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
+      <MailQuestion mail={mail} onClose={() => setMail(undefined)} />
     </Section>
   )
 }

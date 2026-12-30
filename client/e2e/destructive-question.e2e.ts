@@ -137,6 +137,25 @@ test('question shows a name of 100 characters whole on a narrow screen and with 
   }
 })
 
+test('question before a mail carries the primary colour and shows a name of 100 characters whole', async ({ page }) => {
+  const day = isoDay(42)
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Mail question', places: ['Wernigerode'], start: { date: day }, end: { date: day }, projectIds: [] } }),
+  )
+  const member = await newMember(page, 'Mailed', longWord)
+  await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
+  const invitations = await created<{ id: number }[]>(page.request.get(`/api/gatherings/${gathering.id}/invitations`))
+  await page.goto(`/gatherings/${gathering.id}/invitations/${invitations[0]!.id}`)
+  const question = await openQuestion(page, 'Send invitation')
+  await expect(question).toContainText('The mail holds a new link. The old link stops working then.')
+  await question.getByRole('button', { name: 'Back' }).hover()
+  await expectFill(question.getByRole('button', { name: 'Send invitation' }), await tokenColour(page, '--primary'), 'confirming button before a mail')
+  for (const [width, textSize] of sizes) {
+    await view(page, width, textSize)
+    await expectWholeQuestion(page, question, `"Send invitation" at ${width} px with text at ${textSize}`)
+  }
+})
+
 test('question wraps the long German label of a removal with enlarged text', async ({ page }) => {
   const member = await newMember(page, 'Deutsch', 'Lang')
   const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Lange Beschriftung' } }))

@@ -34,7 +34,7 @@ import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
-import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
@@ -83,6 +83,8 @@ const base: OverviewRow = {
   active: true,
   mail: 'sent',
 }
+const invitationTo = (name: string): [string, string] => [`Send invitation to ${name}`, 'Send invitation']
+const cancellationTo = (name: string): [string, string] => [`Send cancellation to ${name}`, 'Send cancellation']
 const silent = { beds: null, bedCount: null, car: null, freeSeats: null }
 const rows: OverviewRow[] = [
   base,
@@ -210,7 +212,7 @@ describe('head of the overview', () => {
     const { container } = organizerPage({ ...weekend, begun: true, ended: true })
     expect(await screen.findByText('This gathering is over.')).toBeTruthy()
     await rowOf('Sophie Graf')
-    for (const name of [/Edit gathering/, /Invite/, /Remind/, /Resend/, /Cancel gathering/]) expect(screen.queryByRole('button', { name })).toBeNull()
+    for (const name of [/Edit gathering/, /Invite/, /Remind/, /^Send/, /Cancel gathering/]) expect(screen.queryByRole('button', { name })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Edit gathering' })).toBeNull()
     expect(await violations(container)).toEqual([])
     expect(deutsch('gathering-ended')).toBe('Das Treffen ist vorbei.')
@@ -611,41 +613,65 @@ describe('rows of the overview', () => {
     const warning = within(sophie).getByText('mail failed')
     expect(warning.querySelector('[data-slot="sign"]')!.getAttribute('class')).toContain('text-warning')
     expect(warning.closest('[data-slot="alert"]')).toBeNull()
-    const button = within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })
-    expect(labelOf(button)).toBe('Resend')
+    const button = within(sophie).getByRole('button', { name: 'Send invitation to Sophie Graf' })
+    expect(labelOf(button)).toBe('Send invitation')
     expect(await violations(container)).toEqual([])
     server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.mail === 'failed' ? { ...row, mail: 'waiting' } : row)))))
-    await userEvent.click(button)
+    await confirmQuestion(...invitationTo('Sophie Graf'))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(resent).toBe(true)
-    await waitFor(() => expect(within(sophie).queryByRole('button', { name: /Resend/ })).toBeNull())
-    expect(deutsch('overview-resend-name', { name: 'Emil Petersen' })).toBe('Mail neu senden an Emil Petersen')
-    expect([deutsch('invitation-mail-failed'), deutsch('invitation-link-revoked'), deutsch('invitation-resend')]).toEqual([
+    expect(within(sophie).queryByRole('button')).toBeNull()
+    expect(deutsch('invitation-send-name', { name: 'Emil Petersen' })).toBe('Einladung senden an Emil Petersen')
+    expect(deutsch('cancellation-send-name', { name: 'Emil Petersen' })).toBe('Absage senden an Emil Petersen')
+    expect([deutsch('invitation-mail-failed'), deutsch('invitation-link-revoked'), deutsch('invitation-send'), deutsch('cancellation-send')]).toEqual([
       'Mail gescheitert',
       'Link widerrufen',
-      'Neu senden',
+      'Einladung senden',
+      'Absage senden',
     ])
   })
 
-  it('keeps the resend action and shows an error alert when the server refuses it', async () => {
+  it('asks before it sends the invitation and names the end of a working link', async () => {
+    const sent = recordInvitationRequests(204)
+    organizerPage()
+    const question = await openQuestion('Send invitation to Sophie Graf')
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Send invitation to Sophie Graf?',
+        description: 'Sophie Graf gets a mail with the invitation to Rehearsal weekend. The mail holds a new link. The old link stops working then.',
+      }),
+    ).toBe(question)
+    expect(await violations(question)).toEqual([])
+    await closeQuestion()
+    expect(sent).toEqual([])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation to Sophie Graf' })))
+    expect(deutsch('invitation-send-title', { name: 'Sophie Graf' })).toBe('Einladung an Sophie Graf senden?')
+    expect(deutsch('invitation-send-text', { name: 'Sophie Graf', title: 'Probe' })).toBe('Sophie Graf bekommt eine Mail mit der Einladung zu Probe.')
+    expect(deutsch('mail-replaces-link')).toBe('Die Mail enthält einen neuen Link. Der alte Link funktioniert dann nicht mehr.')
+  })
+
+  it('keeps the question and its failure when the member answers meanwhile and the row changes its group', async () => {
+    recordInvitationRequests(500)
+    const { queryClient } = organizerPage()
+    await rowOf('Sophie Graf')
+    await expectFailureInQuestion(...invitationTo('Sophie Graf'))
+    server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.invitationId === 5 ? { ...row, status: 'declined' } : row)))))
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /Pending/, hidden: true })).toBeNull())
+    expect(within(screen.getByRole('alertdialog')).getByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    await closeQuestion()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation to Sophie Graf' })))
+  })
+
+  it('names a refusal of the server in the question and not in the row', async () => {
     server.use(http.post('*/api/invitations/5/resend', () => refusal('gathering', 'ended')))
     organizerPage()
     const sophie = await rowOf('Sophie Graf')
-    await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
-    const alert = await within(sophie).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('This gathering has ended and can no longer change.'))
-    expect(alert.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
-    expect(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
-  })
-
-  it('returns the focus to "Resend" after a failed resend', async () => {
-    server.use(http.post('*/api/invitations/5/resend', () => new HttpResponse(null, { status: 500 })))
-    organizerPage()
-    const sophie = await rowOf('Sophie Graf')
-    const resend = within(sophie).getByRole<HTMLButtonElement>('button', { name: 'Resend mail to Sophie Graf' })
-    await pressWithFocusOnBody(resend)
-    expect(await within(sophie).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(isLocked(resend)).toBe(false))
-    await waitFor(() => expect(document.activeElement).toBe(resend))
+    const question = await confirmQuestion(...invitationTo('Sophie Graf'))
+    expect((await within(question).findByText('This gathering has ended and can no longer change.')).closest('[role="alert"]')).toBeTruthy()
+    expect(within(sophie).queryByText('This gathering has ended and can no longer change.')).toBeNull()
+    await closeQuestion()
+    expect(within(sophie).getByRole('button', { name: 'Send invitation to Sophie Graf' })).toBeTruthy()
   })
 
   it('shows a revoked link with the resend action', async () => {
@@ -653,7 +679,8 @@ describe('rows of the overview', () => {
     organizerPage(weekend, overviewOf([...rows, revoked]))
     const paul = await rowOf('Paul Roth')
     expect(within(paul).getByText('link revoked')).toBeTruthy()
-    expect(labelOf(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }))).toBe('Resend')
+    await openQuestion('Send invitation to Paul Roth')
+    expect(screen.getByRole('alertdialog', { description: 'Paul Roth gets a mail with the invitation to Rehearsal weekend.' })).toBeTruthy()
   })
 
   it('shows neither the revoked link nor the action after an accepted resend whose overview does not load', async () => {
@@ -662,8 +689,9 @@ describe('rows of the overview', () => {
     const { queryClient } = organizerPage(weekend, overviewOf([revoked]))
     const paul = await rowOf('Paul Roth')
     server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
-    await userEvent.click(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }))
+    await confirmQuestion(...invitationTo('Paul Roth'))
     await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(within(paul).queryByText('link revoked')).toBeNull()
     expect(within(paul).queryByRole('button')).toBeNull()
   })
@@ -703,13 +731,14 @@ describe('rows of the overview', () => {
       const { queryClient } = organizerPage(cancelled, overviewOf([failed]))
       const sophie = await rowOf('Sophie Graf')
       server.use(getOverviewMockHandler(overviewOf([{ ...failed, mail: 'waiting' }])))
-      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
-      await waitFor(() => expect(within(sophie).queryByText('mail failed')).toBeNull())
+      await confirmQuestion(...cancellationTo('Sophie Graf'))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      expect(within(sophie).queryByText('mail failed')).toBeNull()
       expect(within(sophie).queryByRole('button')).toBeNull()
       expect(sent).toEqual(['/api/invitations/5/cancellation-mail'])
       server.use(getOverviewMockHandler(overviewOf([failed])))
       await act(() => queryClient.invalidateQueries())
-      expect(await within(sophie).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+      expect(await within(sophie).findByRole('button', { name: 'Send cancellation to Sophie Graf' })).toBeTruthy()
     })
 
     it('offers the action again only once the overview has loaded after an accepted resend', async () => {
@@ -717,8 +746,9 @@ describe('rows of the overview', () => {
       const { queryClient } = organizerPage(cancelled)
       const sophie = await rowOf('Sophie Graf')
       server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
-      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+      await confirmQuestion(...cancellationTo('Sophie Graf'))
       await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
       expect(within(sophie).queryByText('mail failed')).toBeNull()
       expect(within(sophie).queryByRole('button')).toBeNull()
       await userEvent.type(screen.getByRole('searchbox'), 'Anna')
@@ -728,7 +758,7 @@ describe('rows of the overview', () => {
       expect(within(shownAgain).queryByRole('button')).toBeNull()
       server.use(getOverviewMockHandler(overview))
       await act(() => queryClient.invalidateQueries())
-      expect(await within(shownAgain).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+      expect(await within(shownAgain).findByRole('button', { name: 'Send cancellation to Sophie Graf' })).toBeTruthy()
     })
 
     it.each([
@@ -737,7 +767,7 @@ describe('rows of the overview', () => {
     ])('offers no resend for an invitation mail that failed before when %s and the overview does not load', async (_, answer) => {
       const { queryClient } = organizerPage()
       const sophie = await rowOf('Sophie Graf')
-      expect(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+      expect(within(sophie).getByRole('button', { name: 'Send invitation to Sophie Graf' })).toBeTruthy()
       server.use(
         http.post('*/api/gatherings/5/cancellation', answer),
         getGetGatheringMockHandler(cancelled),
@@ -773,26 +803,40 @@ describe('rows of the overview', () => {
       expect(within(await rowOf('Sophie Graf')).queryByRole('button')).toBeNull()
     })
 
-    it('drops the error alert once the row offers no action', async () => {
+    it('asks before it sends the cancellation and says nothing about the link', async () => {
+      const sent = recordInvitationRequests(204)
+      organizerPage(cancelled)
+      await openQuestion('Send cancellation to Sophie Graf')
+      expect(
+        screen.getByRole('alertdialog', { name: 'Send cancellation to Sophie Graf?', description: 'Sophie Graf gets a mail with the cancellation of Rehearsal weekend.' }),
+      ).toBeTruthy()
+      await closeQuestion()
+      expect(sent).toEqual([])
+      expect(deutsch('cancellation-send-title', { name: 'Sophie Graf' })).toBe('Absage an Sophie Graf senden?')
+      expect(deutsch('cancellation-send-text', { name: 'Sophie Graf', title: 'Probe' })).toBe('Sophie Graf bekommt eine Mail mit der Absage von Probe.')
+    })
+
+    it('keeps the failure in the question once the row offers no action and then focuses the main heading', async () => {
       recordInvitationRequests(500)
       const failed: OverviewRow = { ...base, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', linkActive: false, mail: 'failed' }
       const { queryClient } = organizerPage(cancelled, overviewOf([failed]))
       const sophie = await rowOf('Sophie Graf')
-      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
-      expect(await within(sophie).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+      await expectFailureInQuestion(...cancellationTo('Sophie Graf'))
       server.use(getOverviewMockHandler(overviewOf([{ ...failed, mail: 'waiting' }])))
       await act(() => queryClient.invalidateQueries())
       expect(await within(sophie).findByText('link revoked')).toBeTruthy()
-      expect(within(sophie).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+      expect(within(screen.getByRole('alertdialog')).getByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+      await closeQuestion()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
     })
 
-    it('keeps the action and shows an error alert when the server refuses it', async () => {
+    it('names a refusal of the server in the question and keeps the action', async () => {
       server.use(http.post('*/api/invitations/5/cancellation-mail', () => refusal('gathering', 'notCancelled')))
       organizerPage(cancelled)
-      const sophie = await rowOf('Sophie Graf')
-      await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
-      expect(await within(sophie).findByText('This gathering is not cancelled, so no cancellation goes out.')).toBeTruthy()
-      expect(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+      const question = await confirmQuestion(...cancellationTo('Sophie Graf'))
+      expect(await within(question).findByText('This gathering is not cancelled, so no cancellation goes out.')).toBeTruthy()
+      await closeQuestion()
+      expect(screen.getByRole('button', { name: 'Send cancellation to Sophie Graf' })).toBeTruthy()
     })
 
     it('shows a revoked link without the action', async () => {
@@ -2104,7 +2148,7 @@ describe('notify members', () => {
     const line = within(row).getByText('not notified yet')
     expect(line.className).toContain('text-muted-foreground')
     expect(within(row).queryByText('link revoked')).toBeNull()
-    expect(within(row).queryByRole('button', { name: /Resend/ })).toBeNull()
+    expect(within(row).queryByRole('button', { name: /^Send/ })).toBeNull()
     expect(row.querySelector('[data-slot="sign"]')).toBeNull()
     const answered = await rowOf('Ida Kant')
     expect(within(answered).getByText('Accepted')).toBeTruthy()
@@ -2613,41 +2657,37 @@ describe('notice after a resend from the overview', () => {
     const { queryClient } = organizerPage(gathering, overviewOf([failedRow]))
     const row = await rowOf('Sophie Graf')
     server.use(getOverviewMockHandler(overviewOf([{ ...failedRow, mail }])))
-    await userEvent.click(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+    await confirmQuestion(...(gathering.cancelled ? cancellationTo : invitationTo)('Sophie Graf'))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     return { row, queryClient }
   }
 
   it.each([
     ['a new link', weekend, 'New link resent to Sophie.'],
     ['the cancellation', { ...weekend, cancelled: true }, 'Cancellation resent to Sophie.'],
-  ])('names %s and takes the focus of "Resend", which is gone', async (_, gathering, text) => {
+  ])('names %s and takes the focus of the button, which is gone', async (_, gathering, text) => {
     const { row } = await resendFrom(gathering, 'waiting')
     const notice = (await within(row).findByText(text)).closest('[data-slot="alert"]')
     expect(notice?.getAttribute('data-variant')).toBe('success')
     await waitFor(() => expect(document.activeElement).toBe(notice))
-    expect(within(row).queryByRole('button', { name: /Resend/ })).toBeNull()
+    expect(within(row).queryByRole('button')).toBeNull()
   })
 
-  it('stands in a status region that was there before the send and leaves a moved focus where it is', async () => {
+  it('stands in a status region that was there before the question', async () => {
+    recordInvitationRequests(204)
     organizerPage(weekend, overviewOf([failedRow]))
     const row = await rowOf('Sophie Graf')
     const regions = within(row).getAllByRole('status')
-    const send = heldRequest('*/api/invitations/:id/:action', 'post')
-    server.use(send.handler, getOverviewMockHandler(overviewOf([{ ...failedRow, mail: 'waiting' }])))
-    await userEvent.click(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
-    await send.asked()
-    await userEvent.click(screen.getByRole('searchbox'))
-    send.answer(new HttpResponse(null, { status: 204 }))
-    const notice = await within(row).findByText('New link resent to Sophie.')
-    const region = notice.closest('[role="status"]')
+    server.use(getOverviewMockHandler(overviewOf([{ ...failedRow, mail: 'waiting' }])))
+    await confirmQuestion(...invitationTo('Sophie Graf'))
+    const region = (await within(row).findByText('New link resent to Sophie.')).closest('[role="status"]')
     expect(regions).toContain(region)
     expect(region?.classList).not.toContain('empty:hidden')
-    expect(document.activeElement).toBe(screen.getByRole('searchbox'))
   })
 
   it('stays away when the new mail has failed too', async () => {
     const { row } = await resendFrom(weekend, 'failed')
-    await waitFor(() => expect(isLocked(within(row).getByRole('button', { name: 'Resend mail to Sophie Graf' }))).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(within(row).getByRole('button', { name: 'Send invitation to Sophie Graf' })))
     expect(within(row).getByText('mail failed')).toBeTruthy()
     expect(within(row).queryByText(/New link resent/)).toBeNull()
   })
@@ -2657,7 +2697,7 @@ describe('notice after a resend from the overview', () => {
     await within(row).findByText('New link resent to Sophie.')
     server.use(getOverviewMockHandler(overviewOf([failedRow])))
     await act(() => queryClient.invalidateQueries())
-    expect(await within(row).findByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
+    expect(await within(row).findByRole('button', { name: 'Send invitation to Sophie Graf' })).toBeTruthy()
     expect(within(row).getByText('mail failed')).toBeTruthy()
     expect(within(row).queryByText(/New link resent/)).toBeNull()
   })

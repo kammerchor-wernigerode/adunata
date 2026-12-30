@@ -509,13 +509,29 @@ describe('page of an asked member in a project', () => {
   it('invites the member again and names it in a focused notice', async () => {
     const requests = serveAsked()
     renderApp('/projects/7/members/4')
-    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Invite again' }))
+    await confirmQuestion('Invite again')
     const notice = await screen.findByText('Mia Zander invited again.')
     expect(requests).toEqual(['invite {"memberIds":[4]}'])
     await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
     expect(notice.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
     await waitFor(() => expect(linkSection().textContent).toContain('link works, mail waits'))
     expect(deutsch('asked-invited-again', { name: 'Mia Zander' })).toBe('Mia Zander erneut eingeladen.')
+  })
+
+  it.each([
+    ['a working link', 'active', ' The mail holds a new link. The old link stops working then.'],
+    ['a revoked link', 'revoked', ''],
+  ] as const)('asks before it invites a member with %s again', async (_, state, link) => {
+    const requests = serveAsked({ ...mia, link: { state, mail: 'sent' } })
+    renderApp('/projects/7/members/4')
+    await openQuestion('Invite again')
+    const description = `Mia Zander gets a mail with the invitation to the project Weihnachtsoratorium.${link}`
+    expect(screen.getByRole('alertdialog', { name: 'Invite Mia Zander again?', description })).toBeTruthy()
+    await closeQuestion()
+    expect(requests).toEqual([])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Invite again' })))
+    expect(deutsch('asked-invite-again-title', { name: 'Mia Zander' })).toBe('Mia Zander erneut einladen?')
+    expect(deutsch('asked-invite-again-text', { name: 'Mia Zander', project: 'Messias' })).toBe('Mia Zander bekommt eine Mail mit der Einladung zum Projekt Messias.')
   })
 
   it('names a failure when the server invites nobody and reads the member again', async () => {
@@ -529,10 +545,13 @@ describe('page of an asked member in a project', () => {
       }),
     )
     renderApp('/projects/7/members/4')
-    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Invite again' }))
-    const error = await screen.findByText('No invitation went out, because Mia Zander is inactive, in the line-up already or taken off every gathering.')
+    const question = await confirmQuestion('Invite again')
+    const error = await within(question).findByText('No invitation went out, because Mia Zander is inactive, in the line-up already or taken off every gathering.')
     expect(error.closest('[role="alert"]')).toBeTruthy()
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up'))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium', hidden: true }).nextElementSibling!.textContent).toBe('in the line-up'))
+    expect(error.isConnected).toBe(true)
+    await closeQuestion()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
     expect(screen.queryByText('Mia Zander invited again.')).toBeNull()
   })
 
@@ -611,17 +630,23 @@ describe('page of an asked member in a project', () => {
     await waitFor(() => expect(document.activeElement).toBe(add))
   })
 
-  it.each([
-    ['Invite again', 'invitations'],
-    ['Revoke link', 'members/4/revocation'],
-  ])('returns the focus to "%s" after a failed request', async (name, endpoint) => {
+  it('names a failed invitation in the question alone', async () => {
     serveAsked()
-    server.use(http.post(`*/api/projects/7/${endpoint}`, () => new HttpResponse(null, { status: 500 })))
+    server.use(http.post('*/api/projects/7/invitations', () => new HttpResponse(null, { status: 500 })))
     renderApp('/projects/7/members/4')
-    const button = await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole<HTMLButtonElement>('button', { name })
+    await expectFailureInQuestion('Invite again')
+    await closeQuestion()
+    expect(within(linkSection()).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+  })
+
+  it('returns the focus to "Revoke link" after a failed request', async () => {
+    serveAsked()
+    server.use(http.post('*/api/projects/7/members/4/revocation', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/members/4')
+    const button = await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole<HTMLButtonElement>('button', { name: 'Revoke link' })
     await pressWithFocusOnBody(button)
     expect(await within(linkSection()).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(document.activeElement).toBe(within(linkSection()).getByRole('button', { name })))
+    await waitFor(() => expect(document.activeElement).toBe(within(linkSection()).getByRole('button', { name: 'Revoke link' })))
   })
 
   it('names a failure when the server adds nobody, because the member became inactive meanwhile', async () => {
@@ -815,32 +840,45 @@ function serveRemindable(initial: LineUpEntry, count = 1) {
 
 const remindable: LineUpEntry = { ...clara, link: { state: 'active', mail: 'sent' }, remindable: true }
 
-describe('action "Resend" of a member of the line-up', () => {
-  it('offers "Resend" before "Revoke link" with its sentence before the buttons', async () => {
+describe('action "Send reminder" of a member of the line-up', () => {
+  it('offers "Send reminder" before "Revoke link"', async () => {
     serveRemindable(remindable)
     const { container } = renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
-    const sentence = within(linkSection()).getByText('Resend sends the reminder of the project.')
     const buttons = within(linkSection()).getAllByRole('button')
-    expect(buttons.map(labelOf)).toEqual(['Resend', 'Revoke link'])
+    expect(buttons.map(labelOf)).toEqual(['Send reminder', 'Revoke link'])
     expect(buttons[0]!.getAttribute('data-variant')).toBe('outline')
-    expect(sentence.compareDocumentPosition(buttons[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await violations(container)).toEqual([])
-    expect(deutsch('invitation-resend')).toBe('Neu senden')
-    expect(deutsch('project-link-resend-hint')).toBe('Neu senden schickt die Erinnerung zum Projekt.')
+    expect(deutsch('project-link-remind')).toBe('Erinnerung senden')
     expect(deutsch('project-link-reminded', { name: 'Clara Grün' })).toBe('Erinnerung an Clara Grün gesendet.')
+  })
+
+  it.each([
+    ['a working link', remindable, ' The mail holds a new link. The old link stops working then.'],
+    ['no link', { ...clara, remindable: true }, ''],
+  ])('asks before it reminds a member with %s', async (_, entry, link) => {
+    const requests = serveRemindable(entry)
+    renderApp('/projects/7/members/2')
+    await openQuestion('Send reminder')
+    const description = `Clara Grün gets a mail with the reminder of the project Weihnachtsoratorium.${link}`
+    expect(screen.getByRole('alertdialog', { name: 'Send reminder to Clara Grün?', description })).toBeTruthy()
+    await closeQuestion()
+    expect(requests).toEqual([])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send reminder' })))
+    expect(deutsch('project-link-remind-title', { name: 'Clara Grün' })).toBe('Erinnerung an Clara Grün senden?')
+    expect(deutsch('project-link-remind-text', { name: 'Clara Grün', project: 'Messias' })).toBe('Clara Grün bekommt eine Mail mit der Erinnerung zum Projekt Messias.')
   })
 
   it('sends the reminder to the member alone and names it in a focused notice', async () => {
     const requests = serveRemindable(remindable)
     renderApp('/projects/7/members/2')
-    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Resend' }))
+    await confirmQuestion('Send reminder')
     const notice = await screen.findByText('Reminder sent to Clara Grün.')
     expect(requests).toEqual([{ memberIds: [2] }])
     await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
     expect(notice.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
     await waitFor(() => expect(linkSection().textContent).toContain('link works, mail waits'))
-    expect(within(linkSection()).getByRole('button', { name: 'Resend' })).toBeTruthy()
+    expect(within(linkSection()).getByRole('button', { name: 'Send reminder' })).toBeTruthy()
   })
 
   it('names a failure when the server reminds nobody and reads the member again', async () => {
@@ -853,50 +891,49 @@ describe('action "Resend" of a member of the line-up', () => {
       }),
     )
     renderApp('/projects/7/members/2')
-    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Resend' }))
-    const error = await screen.findByText('No reminder went out, because Clara Grün is inactive, no longer in the line-up or has no open gathering left to answer.')
+    const question = await confirmQuestion('Send reminder')
+    const error = await within(question).findByText('No reminder went out, because Clara Grün is inactive, no longer in the line-up or has no open gathering left to answer.')
     expect(error.closest('[role="alert"]')).toBeTruthy()
     expect(requests).toHaveLength(1)
-    await waitFor(() => expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull())
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Link to the project', hidden: true })).queryByRole('button', { name: 'Send reminder', hidden: true })).toBeNull())
+    expect(error.isConnected).toBe(true)
+    await closeQuestion()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
     expect(screen.queryByText('Reminder sent to Clara Grün.')).toBeNull()
-    await waitFor(() => expect(document.activeElement).toBe(within(linkSection()).getByRole('heading', { level: 2 })))
   })
 
-  it('returns the focus to "Resend" after a failed reminder', async () => {
+  it('names a failed reminder in the question', async () => {
     serveRemindable(remindable)
     server.use(http.post('*/api/projects/7/reminders', () => new HttpResponse(null, { status: 500 })))
     renderApp('/projects/7/members/2')
-    const resend = await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole<HTMLButtonElement>('button', { name: 'Resend' })
-    await pressWithFocusOnBody(resend)
-    expect(await within(linkSection()).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(document.activeElement).toBe(within(linkSection()).getByRole('button', { name: 'Resend' })))
+    await expectFailureInQuestion('Send reminder')
+    await closeQuestion()
+    expect(within(linkSection()).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 
-  it('offers "Resend" and no "Revoke link" to a member added by hand with an open gathering', async () => {
+  it('offers "Send reminder" and no "Revoke link" to a member added by hand with an open gathering', async () => {
     serveRemindable({ ...clara, remindable: true })
     renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
     expect(linkSection().textContent).toContain('not notified yet')
-    expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Resend'])
+    expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Send reminder'])
   })
 
   it.each([
     ['an inactive member', { ...remindable, active: false, remindable: false }],
     ['a member without an open gathering', { ...remindable, remindable: false }],
-  ])('offers neither "Resend" nor its sentence to %s', async (_, entry) => {
+  ])('offers no "Send reminder" to %s', async (_, entry) => {
     serveRemindable(entry)
     renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
-    expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull()
-    expect(linkSection().textContent).not.toContain('Resend sends the reminder of the project.')
+    expect(within(linkSection()).queryByRole('button', { name: 'Send reminder' })).toBeNull()
   })
 
-  it('offers neither "Resend" nor its sentence to an asked member', async () => {
+  it('offers no "Send reminder" to an asked member', async () => {
     serveAsked()
     renderApp('/projects/7/members/4')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
     await within(linkSection()).findByRole('button', { name: 'Invite again' })
-    expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull()
-    expect(linkSection().textContent).not.toContain('Resend sends the reminder of the project.')
+    expect(within(linkSection()).queryByRole('button', { name: 'Send reminder' })).toBeNull()
   })
 })

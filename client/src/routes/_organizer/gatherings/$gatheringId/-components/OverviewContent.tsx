@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import type { Gathering, Overview, Section } from '@/api/generated/model'
+import type { MailToAsk } from '@/components/MailQuestion'
 import { NoMatch } from '@/components/NoMatch'
 import { SearchField } from '@/components/SearchField'
 import { SelectField } from '@/components/SelectField'
@@ -37,7 +38,7 @@ function emptyMessage(translate: Translate, sections: Section[], criteria: Crite
   return translate('overview-empty-filters')
 }
 
-export function OverviewContent({ gathering, overview }: { gathering: Gathering; overview: Overview }) {
+export function OverviewContent({ gathering, overview, onAsk }: { gathering: Gathering; overview: Overview; onAsk: (mail: MailToAsk) => void }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const id = useId()
@@ -157,7 +158,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}
       </p>
       {shown.length > 0 ? (
-        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} />
+        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} onAsk={onAsk} />
       ) : (
         <NoMatch message={emptyMessage(translate, sections, criteria)} onReset={() => filterAndFocusCount(noFilter)} />
       )}

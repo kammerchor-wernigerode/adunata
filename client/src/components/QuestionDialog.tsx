@@ -22,6 +22,7 @@ type QuestionDialogProps = {
   title: string
   description?: string
   confirmLabel: string
+  confirmVariant?: ComponentProps<typeof ActionButton>['variant']
   runningText: string
   onConfirm: () => Promise<Outcome>
   onCloseAutoFocus?: ComponentProps<typeof AlertDialogContent>['onCloseAutoFocus']
@@ -29,7 +30,7 @@ type QuestionDialogProps = {
 
 const wrappingLabel = 'h-auto min-h-11 max-w-full py-2 whitespace-normal'
 
-export function QuestionDialog({ open, onOpenChange, trigger, title, description, confirmLabel, runningText, onConfirm, onCloseAutoFocus }: QuestionDialogProps) {
+export function QuestionDialog({ open, onOpenChange, trigger, title, description, confirmLabel, confirmVariant = 'destructive', runningText, onConfirm, onCloseAutoFocus }: QuestionDialogProps) {
   const translate = useTranslate()
   const { action, pending, failure, submit, reset } = useSubmission()
   const backId = useId()
@@ -64,7 +65,7 @@ export function QuestionDialog({ open, onOpenChange, trigger, title, description
           <AlertDialogCancel id={backId} disabled={pending} className={wrappingLabel}>
             {translate('overview-remind-back')}
           </AlertDialogCancel>
-          <ActionButton id={confirmId} action={action} runningText={runningText} type="button" variant="destructive" onClick={() => void confirm()}>
+          <ActionButton id={confirmId} action={action} runningText={runningText} type="button" variant={confirmVariant} onClick={() => void confirm()}>
             {confirmLabel}
           </ActionButton>
         </AlertDialogFooter>

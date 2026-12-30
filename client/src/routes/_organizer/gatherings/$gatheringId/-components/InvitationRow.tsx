@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { StatusBadge } from '@/participation/StatusBadge'
+import type { MailToAsk } from '@/components/MailQuestion'
 import { Badge } from '@/components/ui/badge'
 import { dayCount, formatPeriod } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
@@ -27,10 +28,11 @@ type InvitationRowProps = {
   row: OverviewRow
   /** The name of the member's section, empty without one, or undefined while no section exists. */
   section: string | undefined
+  onAsk: (mail: MailToAsk) => void
 }
 
 /** One invitation of the overview: name and status on the first line of a stacked row, the section on a line of its own or in a column between name and status, the presence bar of a member who comes, the details and comment, and the notice about a failed mail or a revoked link. A member who is not notified yet carries that below the status, and an inactive member of a gathering in a project carries "Inactive". */
-export function InvitationRow({ gathering, row, section }: InvitationRowProps) {
+export function InvitationRow({ gathering, row, section, onAsk }: InvitationRowProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const comes = row.status === 'accepted' || row.status === 'tentative'
@@ -66,7 +68,7 @@ export function InvitationRow({ gathering, row, section }: InvitationRowProps) {
         {details && <span>{details}</span>}
         {comes && row.outsideSpan && <span className="font-semibold text-foreground">{translate('overview-outside-span')}</span>}
         {row.comment && <span className="max-w-reading break-words">{translate('overview-comment', { comment: row.comment })}</span>}
-        <MailNotice row={row} gathering={gathering} />
+        <MailNotice row={row} gathering={gathering} onAsk={onAsk} />
       </span>
     </li>
   )

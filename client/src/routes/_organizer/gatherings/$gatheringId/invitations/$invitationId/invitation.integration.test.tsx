@@ -321,39 +321,66 @@ describe('invitation page for organizers', () => {
     )
     invitationPage()
     expect(await screen.findByText(/mail failed/)).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Resend' }))
+    await confirmQuestion('Send invitation')
     const resent = await screen.findByText('New link resent to Sophie.')
     expect(resent.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('success')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation' })))
     await userEvent.click(screen.getByRole('button', { name: 'Revoke link' }))
     await waitFor(() => expect(calls).toEqual(['resend', 'revoke']))
     expect(await screen.findByText('Link of Sophie revoked.')).toBeTruthy()
   })
 
   it.each([
-    ['Resend', 'resend'],
-    ['Revoke link', 'revocation'],
-  ])('returns the focus to "%s" after a failed request', async (name, endpoint) => {
-    server.use(http.post(`*/api/invitations/40/${endpoint}`, () => new HttpResponse(null, { status: 500 })))
+    ['a working link', {}, ' The mail holds a new link. The old link stops working then.'],
+    ['a revoked link', { linkActive: false }, ''],
+    ['no mail so far', { linkActive: false, notified: false, mail: null }, ''],
+  ])('asks before it sends the invitation to a member with %s', async (_, changes, link) => {
+    let requests = 0
+    server.use(
+      http.post('*/api/invitations/40/resend', () => {
+        requests += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    invitationPage({ row: { ...sophie, ...changes } })
+    await openQuestion('Send invitation')
+    const description = `Sophie Graf gets a mail with the invitation to Rehearsal weekend.${link}`
+    expect(screen.getByRole('alertdialog', { name: 'Send invitation to Sophie Graf?', description })).toBeTruthy()
+    await closeQuestion()
+    expect(requests).toBe(0)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation' })))
+  })
+
+  it('names a failed send in the question alone', async () => {
+    server.use(http.post('*/api/invitations/40/resend', () => new HttpResponse(null, { status: 500 })))
     invitationPage()
-    const button = await screen.findByRole<HTMLButtonElement>('button', { name })
+    await expectFailureInQuestion('Send invitation')
+    await closeQuestion()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+  })
+
+  it('returns the focus to "Revoke link" after a failed request', async () => {
+    server.use(http.post('*/api/invitations/40/revocation', () => new HttpResponse(null, { status: 500 })))
+    invitationPage()
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Revoke link' })
     await pressWithFocusOnBody(button)
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(isLocked(button)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
 
-  it('leaves the focus on a control the organizer moved to while "Resend" ran', async () => {
+  it('leaves the focus on a control the organizer moved to while "Revoke link" ran', async () => {
     const answers: ((response: Response) => void)[] = []
-    server.use(http.post('*/api/invitations/40/resend', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    server.use(http.post('*/api/invitations/40/revocation', () => new Promise<Response>((resolve) => answers.push(resolve))))
     invitationPage({ row: { ...sophie, status: 'declined' } })
-    const resend = await screen.findByRole<HTMLButtonElement>('button', { name: 'Resend' })
-    await pressWithFocusOnBody(resend)
+    const revoke = await screen.findByRole<HTMLButtonElement>('button', { name: 'Revoke link' })
+    await pressWithFocusOnBody(revoke)
     await waitFor(() => expect(answers).toHaveLength(1))
     const save = screen.getByRole('button', { name: 'Save response' })
     act(() => save.focus())
     answers[0]!(new HttpResponse(null, { status: 500 }))
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    await waitFor(() => expect(isLocked(resend)).toBe(false))
+    await waitFor(() => expect(isLocked(revoke)).toBe(false))
     expect(document.activeElement).toBe(save)
   })
 })
@@ -380,13 +407,13 @@ describe('invitation that is not notified', () => {
     const heading = await screen.findByRole('heading', { level: 2, name: 'Personal link' })
     const section = heading.closest('section')!
     await waitFor(() => expect(within(section).getByText('not notified yet')).toBeTruthy())
-    expect(within(section).getByRole('button', { name: 'Resend' })).toBeTruthy()
+    expect(within(section).getByRole('button', { name: 'Send invitation' })).toBeTruthy()
     expect(within(section).queryByRole('button', { name: 'Revoke link' })).toBeNull()
     expect(within(section).queryByText(/link revoked/)).toBeNull()
     expect(await violations(container)).toEqual([])
   })
 
-  it('makes the member notified with "Resend"', async () => {
+  it('makes the member notified with "Send invitation"', async () => {
     let resent = false
     server.use(
       http.post('*/api/invitations/40/resend', () => {
@@ -398,9 +425,9 @@ describe('invitation that is not notified', () => {
     serveRow(() => (resent ? { ...waiting, linkActive: true, notified: true, mail: 'waiting' } : waiting))
     const section = (await screen.findByRole('heading', { level: 2, name: 'Personal link' })).closest('section')!
     await waitFor(() => expect(within(section).getByText('not notified yet')).toBeTruthy())
-    await userEvent.click(within(section).getByRole('button', { name: 'Resend' }))
+    await confirmQuestion('Send invitation')
     expect(await within(section).findByText('link works, mail waits')).toBeTruthy()
-    expect(within(section).getByRole('button', { name: 'Revoke link' })).toBeTruthy()
+    expect(await within(section).findByRole('button', { name: 'Revoke link' })).toBeTruthy()
   })
 
   it('keeps the member not notified after an answer on behalf of the member', async () => {
@@ -599,11 +626,11 @@ describe('refusals on the page of an invitation', () => {
   it.each([
     ['a cancelled gathering', () => refusal('gathering', 'cancelled'), 'This gathering was cancelled in the meantime.'],
     ['a member taken out', gone, 'This member no longer stands at this gathering.'],
-  ])('names %s after "Resend"', async (_, answer, text) => {
+  ])('names %s in the question after "Send invitation"', async (_, answer, text) => {
     server.use(http.post('*/api/invitations/40/resend', answer))
     invitationPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Resend' }))
-    expect((await screen.findByText(text)).closest('[role="alert"]')).toBeTruthy()
+    const question = await confirmQuestion('Send invitation')
+    expect((await within(question).findByText(text)).closest('[role="alert"]')).toBeTruthy()
   })
 
   it('names a member taken out after a save on their behalf', async () => {
@@ -641,17 +668,14 @@ describe('ended session on the page of an invitation', () => {
 describe('sign of a running request', () => {
   showSignsAtOnce()
 
-  it.each([
-    ['Resend', 'Revoke link', 'resend'],
-    ['Revoke link', 'Resend', 'revocation'],
-  ])('shows on "%s" alone while "%s" is disabled', async (pressed, other, endpoint) => {
-    const request = heldRequest(`*/api/invitations/40/${endpoint}`, 'post')
+  it('shows on "Revoke link" alone while "Send invitation" is disabled', async () => {
+    const request = heldRequest('*/api/invitations/40/revocation', 'post')
     server.use(request.handler)
     invitationPage()
-    const button = await screen.findByRole('button', { name: pressed })
+    const button = await screen.findByRole('button', { name: 'Revoke link' })
     await userEvent.click(button)
     await waitFor(() => expect(spinningControls()).toEqual([button]))
-    expect(screen.getByRole('button', { name: other }).matches(':disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Send invitation' }).matches(':disabled')).toBe(true)
     expect(document.activeElement).toBe(button)
     await request.asked()
     request.answer(new HttpResponse(null, { status: 204 }))
