@@ -314,50 +314,66 @@
             '';
           };
           testServicesWith = postgresql: {
-            # The tests bind PostgreSQL and Mailpit to the loopback address, which the macOS sandbox forbids otherwise.
-            __darwinAllowLocalNetworking = true;
-            nativeCheckInputs = [
-              postgresql
-              tools.mailpit
-            ];
-            preCheck = ''
-              export PGDATA="$TMPDIR/pgdata" PGHOST="$TMPDIR/pgsocket" PGUSER=adunata PGDATABASE=postgres
-              mkdir -p "$PGHOST"
-              initdb --username="$PGUSER" --auth=trust --no-instructions >/dev/null
-              pg_ctl start --wait --silent --options="-k $PGHOST -c listen_addresses="
-              export ADNT_DATABASE_URL="postgres:///postgres?host=$PGHOST&user=$PGUSER"
-              stopTestServices() {
-                kill "''${mailpitPid:-}" 2>/dev/null || true
-                pg_ctl stop --wait --silent
-              }
-              failureHooks+=(stopTestServices)
-              portAnswers() {
-                (echo > "/dev/tcp/127.0.0.1/$1") 2>/dev/null
-              }
-              startMailpit() {
-                export ADNT_SMTP_PORT=$((20000 + RANDOM)) MAILPIT_UI_PORT=$((20000 + RANDOM))
-                [ "$ADNT_SMTP_PORT" -ne "$MAILPIT_UI_PORT" ] || return 1
-                ! portAnswers "$ADNT_SMTP_PORT" && ! portAnswers "$MAILPIT_UI_PORT" || return 1
-                mailpit --smtp "127.0.0.1:$ADNT_SMTP_PORT" --listen "127.0.0.1:$MAILPIT_UI_PORT" --quiet &
-                mailpitPid=$!
-                for _ in $(seq 100); do
-                  portAnswers "$ADNT_SMTP_PORT" && portAnswers "$MAILPIT_UI_PORT" && kill -0 "$mailpitPid" 2>/dev/null && return 0
-                  kill -0 "$mailpitPid" 2>/dev/null || return 1
-                  sleep 0.1
+            postgresql = {
+              package = postgresql;
+              start = ''
+                export PGDATA="$TMPDIR/pgdata" PGHOST="$TMPDIR/pgsocket" PGUSER=adunata PGDATABASE=postgres
+                mkdir -p "$PGHOST"
+                initdb --username="$PGUSER" --auth=trust --no-instructions >/dev/null
+                pg_ctl start --wait --silent --options="-k $PGHOST -c listen_addresses="
+                export ADNT_DATABASE_URL="postgres:///postgres?host=$PGHOST&user=$PGUSER"
+              '';
+              stop = "if pg_ctl status >/dev/null 2>&1; then pg_ctl stop --wait --silent; fi";
+            };
+            mailpit = {
+              package = tools.mailpit;
+              start = ''
+                portAnswers() {
+                  (echo > "/dev/tcp/127.0.0.1/$1") 2>/dev/null
+                }
+                startMailpit() {
+                  export ADNT_SMTP_PORT=$((20000 + RANDOM)) MAILPIT_UI_PORT=$((20000 + RANDOM))
+                  [ "$ADNT_SMTP_PORT" -ne "$MAILPIT_UI_PORT" ] || return 1
+                  ! portAnswers "$ADNT_SMTP_PORT" && ! portAnswers "$MAILPIT_UI_PORT" || return 1
+                  mailpit --smtp "127.0.0.1:$ADNT_SMTP_PORT" --listen "127.0.0.1:$MAILPIT_UI_PORT" --quiet &
+                  mailpitPid=$!
+                  for _ in $(seq 100); do
+                    portAnswers "$ADNT_SMTP_PORT" && portAnswers "$MAILPIT_UI_PORT" && kill -0 "$mailpitPid" 2>/dev/null && return 0
+                    kill -0 "$mailpitPid" 2>/dev/null || return 1
+                    sleep 0.1
+                  done
+                  kill "$mailpitPid"
+                  return 1
+                }
+                for mailpitAttempt in $(seq 5); do
+                  startMailpit && break
+                  if [ "$mailpitAttempt" -eq 5 ]; then
+                    echo "Mailpit did not start on free ports after 5 attempts" >&2
+                    exit 1
+                  fi
                 done
-                kill "$mailpitPid"
-                return 1
-              }
-              for mailpitAttempt in $(seq 5); do
-                startMailpit && break
-                if [ "$mailpitAttempt" -eq 5 ]; then
-                  echo "Mailpit did not start on free ports after 5 attempts" >&2
-                  exit 1
-                fi
-              done
-            '';
-            postCheck = "stopTestServices";
+              '';
+              stop = ''kill "''${mailpitPid:-}" 2>/dev/null || true'';
+            };
           };
+          withServices =
+            postgresql: names:
+            let
+              services = pkgs.lib.attrVals names (testServicesWith postgresql);
+            in
+            {
+              # The tests bind PostgreSQL and Mailpit to the loopback address, which the macOS sandbox forbids otherwise.
+              __darwinAllowLocalNetworking = true;
+              nativeCheckInputs = map (service: service.package) services;
+              preCheck = ''
+                stopTestServices() {
+                  ${pkgs.lib.concatMapStringsSep "\n" (service: service.stop) (pkgs.lib.reverseList services)}
+                }
+                failureHooks+=(stopTestServices)
+                ${pkgs.lib.concatMapStringsSep "\n" (service: service.start) services}
+              '';
+              postCheck = "stopTestServices";
+            };
           # Dependencies compile without the client, so a change to the client keeps them cached.
           forDependencies = args: removeAttrs args [ "preBuild" ];
           cargoArtifacts = craneLib.buildDepsOnly (forDependencies serverArgs);
@@ -397,10 +413,21 @@
               }
             );
 
+          contextTests = import ./nix/context.nix {
+            inherit (pkgs) lib;
+            inherit craneLib serverSource;
+            server = ./server;
+            withServices = withServices tools.postgresql_17;
+          };
+          planning = contextTests ./server/planning;
+
           integrationTestArgsWith =
             postgresql:
             serverArgs
-            // testServicesWith postgresql
+            // withServices postgresql [
+              "postgresql"
+              "mailpit"
+            ]
             // {
               ADUNATA_OPENAPI_DOCUMENT = ./client/openapi.json;
               ADUNATA_CONFIGURATION_REFERENCE = ./docs/operating/configuration.md;
@@ -658,6 +685,7 @@
             imagePackages
             imageSbom
             sbom
+            planning
             testsOnSchema
             nextSchema
             ;
@@ -1070,6 +1098,7 @@
         // testChecks
         // integrationChecks
         // {
+          inherit (built) planning;
           inherit
             quick
             lint
