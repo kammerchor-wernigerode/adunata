@@ -436,6 +436,7 @@ project-invite-check-asked = { $count ->
 invitation-link-active = link works
 invitation-link-revoked = link revoked
 invitation-link-expired = link expired
+project-link-none = no link yet
 invitation-mail-waiting = mail waits
 invitation-mail-sent = mail sent
 invitation-mail-failed = mail failed
