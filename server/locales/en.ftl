@@ -940,7 +940,7 @@ line-up-inactive = { $count ->
         [one] one of them inactive
        *[other] { $count } of them inactive
     }
-line-up-edit = Edit line-up
+line-up-set = Set line-up
 line-up-remind = Remind line-up ({ $count })
 line-up-remind-title = Remind the line-up?
 line-up-remind-text = { $count ->
@@ -981,8 +981,7 @@ line-up-saved-joined = { $count ->
        *[other] Line-up saved. { $count } joined and are not notified yet.
     }
 line-up-at-gathering = At this gathering
-line-up-add-member = Add member
-line-up-add-member-to = Add member to { $name }
+line-up-set-of = Set line-up of { $name }
 line-up-nobody-title = Nobody at this gathering yet
 line-up-nobody-text = Whoever is in the line-up of { $names } stands here.
 line-up-to-project = To the project
@@ -1050,7 +1049,7 @@ taken-out-take-off = Take off this gathering
 taken-out-take-off-title = Take { $name } off this gathering?
 taken-out-take-off-name = Take off this gathering: { $name }
 taken-out-taken-off = { $name } was taken off this gathering.
-taken-out-edit = Edit the line-up at this gathering
+taken-out-set = Set the line-up at this gathering
 taken-out-list = Taken out ({ $count })
 taken-out-take-back = Take back
 taken-out-take-back-name = Take back { $name }

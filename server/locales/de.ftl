@@ -1016,7 +1016,7 @@ line-up-inactive = { $count ->
         [one] davon eines inaktiv
        *[other] davon { $count } inaktiv
     }
-line-up-edit = Mitwirkende bearbeiten
+line-up-set = Mitwirkende festlegen
 line-up-remind = Mitwirkende erinnern ({ $count })
 line-up-remind-title = Mitwirkende erinnern?
 line-up-remind-text = { $count ->
@@ -1057,8 +1057,7 @@ line-up-saved-joined = { $count ->
        *[other] Mitwirkende gespeichert. { $count } kommen dazu und sind noch nicht benachrichtigt.
     }
 line-up-at-gathering = An diesem Treffen
-line-up-add-member = Mitglied hinzufügen
-line-up-add-member-to = Mitglied zu { $name } hinzufügen
+line-up-set-of = Mitwirkende im Projekt { $name } festlegen
 line-up-nobody-title = Noch niemand an diesem Treffen
 line-up-nobody-text = Wer in { $names } mitwirkt, steht hier.
 line-up-to-project = Zum Projekt
@@ -1123,7 +1122,7 @@ taken-out-take-off = Von diesem Treffen nehmen
 taken-out-take-off-title = { $name } von diesem Treffen nehmen?
 taken-out-take-off-name = { $name } von diesem Treffen nehmen
 taken-out-taken-off = { $name } ist von diesem Treffen genommen.
-taken-out-edit = Mitwirkende an diesem Treffen bearbeiten
+taken-out-set = Mitwirkende an diesem Treffen festlegen
 taken-out-list = Herausgenommen ({ $count })
 taken-out-take-back = Wieder aufnehmen
 taken-out-take-back-name = { $name } wieder aufnehmen

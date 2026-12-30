@@ -859,19 +859,19 @@ describe('line-up of a project', () => {
     document.documentElement.style.fontSize = ''
   })
 
-  it('shows an empty line-up with the way to edit it', async () => {
+  it('shows an empty line-up with the way to set it', async () => {
     signedIn()
     const { container } = renderApp('/projects/7')
     const heading = await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
     const section = heading.closest('section')!
     expect(within(section).getByText('Nobody is in the line-up yet.')).toBeTruthy()
-    const edit = within(section).getByRole('link', { name: 'Edit line-up' })
+    const edit = within(section).getByRole('link', { name: 'Set line-up' })
     expect(edit.getAttribute('data-variant')).toBe('outline')
     expect(heading.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: 'Gatherings' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
     expect(await violations(container)).toEqual([])
     expect(edit.getAttribute('href')).toBe('/projects/7/line-up')
     expect(deutsch('line-up-title', { count: 25 })).toBe('Mitwirkende (25)')
-    expect(deutsch('line-up-edit')).toBe('Mitwirkende bearbeiten')
+    expect(deutsch('line-up-set')).toBe('Mitwirkende festlegen')
     expect(deutsch('line-up-empty')).toBe('Noch niemand wirkt mit.')
   })
 
@@ -1492,7 +1492,7 @@ describe('action "Invite members" of a project', () => {
     const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (25)' })).closest('section')!
     expect(within(section).getByText('2 of them inactive')).toBeTruthy()
     const invite = await within(section).findByRole('link', { name: 'Invite members' })
-    expect(within(section).getAllByRole('link').slice(0, 2).map((link) => link.textContent)).toEqual(['Invite members', 'Edit line-up'])
+    expect(within(section).getAllByRole('link').slice(0, 2).map((link) => link.textContent)).toEqual(['Invite members', 'Set line-up'])
     expect(invite.getAttribute('data-variant')).toBe('default')
     expect(invite.getAttribute('href')).toBe('/projects/7/invite')
     expect(within(section).queryByText('Create an upcoming gathering first.')).toBeNull()
@@ -1563,7 +1563,7 @@ async function openReminder(name: string) {
 }
 
 describe('action "Remind line-up" of a project', () => {
-  it('stands between "Invite members" and "Edit line-up" with its count', async () => {
+  it('stands between "Invite members" and "Set line-up" with its count', async () => {
     signedIn([spanned(1)])
     withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
     withLineUp([...recipients(11), ...lineUp(2).map((member) => Object.assign(member, { memberId: member.memberId + 50 }))])
@@ -1571,7 +1571,7 @@ describe('action "Remind line-up" of a project', () => {
     const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (13)' })).closest('section')!
     const remind = await within(section).findByRole('button', { name: 'Remind line-up (11)' })
     expect(remind.getAttribute('data-variant')).toBe('outline')
-    expect([...section.querySelectorAll('a, button')].slice(0, 3).map(labelOf)).toEqual(['Invite members', 'Remind line-up (11)', 'Edit line-up'])
+    expect([...section.querySelectorAll('a, button')].slice(0, 3).map(labelOf)).toEqual(['Invite members', 'Remind line-up (11)', 'Set line-up'])
     expect(await violations(container)).toEqual([])
     expect(deutsch('line-up-remind', { count: 11 })).toBe('Mitwirkende erinnern (11)')
   })
@@ -1582,7 +1582,7 @@ describe('action "Remind line-up" of a project', () => {
     withLineUp(lineUp(3))
     renderApp('/projects/7')
     const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (3)' })).closest('section')!
-    await within(section).findByRole('link', { name: 'Edit line-up' })
+    await within(section).findByRole('link', { name: 'Set line-up' })
     expect(within(section).queryByRole('button', { name: /Remind line-up/ })).toBeNull()
   })
 
