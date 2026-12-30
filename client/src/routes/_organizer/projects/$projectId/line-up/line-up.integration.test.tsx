@@ -4,7 +4,7 @@ import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getListGatheringsQueryKey, getListLineUpQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -25,6 +25,7 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
+import * as actionStore from '@/hooks/actionStore'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -408,10 +409,12 @@ describe('page "Set line-up"', () => {
     await screen.findByRole('heading', { level: 1, name: 'Members' })
     const reloaded = () => queryClient.getQueryState(getListLineUpQueryKey(7))?.isInvalidated
     expect(reloaded()).toBe(false)
+    const saveReturned = vi.spyOn(actionStore, 'ownSignShownLongEnough')
+    onTestFinished(() => saveReturned.mockRestore())
     answers[0]!(HttpResponse.json({ count: 1, removed: 0 }, { status: 201 }))
-    await waitFor(() => expect(reloaded()).toBe(true))
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    await waitFor(() => expect(saveReturned).toHaveBeenCalled())
     expect(router.latestLocation.pathname).toBe('/members')
+    expect(reloaded()).toBe(true)
   })
 
   it('cancels to the page of the project without a change', async () => {

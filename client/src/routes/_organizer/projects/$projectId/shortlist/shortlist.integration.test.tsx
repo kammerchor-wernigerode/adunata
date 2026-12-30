@@ -4,7 +4,7 @@ import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getListAskedQueryKey, getListShortlistQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -19,6 +19,7 @@ import {
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { AskedMember, LineUpMember, ListedProject, Member, ShortlistChange } from '@/api/generated/model'
+import * as actionStore from '@/hooks/actionStore'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone } from '@/testing/answers'
@@ -314,10 +315,12 @@ describe('page "Shortlist members"', () => {
     await screen.findByRole('heading', { level: 1, name: 'Members' })
     const reloaded = () => queryClient.getQueryState(getListShortlistQueryKey(7))?.isInvalidated
     expect(reloaded()).toBe(false)
+    const saveReturned = vi.spyOn(actionStore, 'ownSignShownLongEnough')
+    onTestFinished(() => saveReturned.mockRestore())
     answers[0]!(new HttpResponse(null, { status: 204 }))
-    await waitFor(() => expect(reloaded()).toBe(true))
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    await waitFor(() => expect(saveReturned).toHaveBeenCalled())
     expect(router.latestLocation.pathname).toBe('/members')
+    expect(reloaded()).toBe(true)
   })
 
   it('stores nothing after "Cancel"', async () => {
