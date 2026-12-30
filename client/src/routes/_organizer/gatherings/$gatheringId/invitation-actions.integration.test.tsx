@@ -52,6 +52,25 @@ const weekend: Gathering = {
 }
 const adaInvited: Invitation = { id: 40, memberId: 1, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, notified: true, mail: 'failed' }
 
+const claraRow: OverviewRow = {
+  invitationId: 41,
+  firstName: 'Clara',
+  lastName: 'Schumann',
+  status: 'pending',
+  arrival: null,
+  departure: null,
+  beds: null,
+  bedCount: null,
+  comment: null,
+  changedBy: null,
+  changedAt: null,
+  outsideSpan: false,
+  linkActive: false,
+  notified: false,
+  active: true,
+  mail: null,
+}
+
 function organizerPage(invitations: Invitation[] = [adaInvited], history?: RouterHistory, gathering = weekend) {
   server.use(
     getLegalLinksMockHandler({}),
@@ -83,10 +102,35 @@ describe('invitation actions', () => {
   })
 
   it('offers no link on a cancelled gathering', async () => {
+    const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
     organizerPage([adaInvited], undefined, { ...weekend, cancelled: true })
+    server.use(getOverviewMockHandler({ rows: [claraRow], totals, sections: [], cancellationMails: 0 }))
     expect(await screen.findByText('Cancelled')).toBeTruthy()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Invite/ })).toBeNull()
+  })
+
+  it('keeps the message after an action on a gathering that was cancelled without invitations', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
+    history.push('/gatherings/5', { invited: 1 })
+    organizerPage([], history, { ...weekend, cancelled: true })
+    expect(await screen.findByText('Nobody was invited.')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
+    expect(screen.getByText('One member invited.')).toBeTruthy()
+  })
+
+  it('moves the focus to "Cancelled" and leaves the section out after the cancellation of a gathering without invitations', async () => {
+    server.use(http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 204 })))
+    organizerPage([])
+    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    await openQuestion('Cancel gathering')
+    server.use(getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await confirmQuestion('Cancel gathering')
+    const statement = await screen.findByText('Cancelled')
+    await waitFor(() => expect(document.activeElement).toBe(statement))
+    expect(await screen.findByText('Nobody was invited.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2, name: /invited|Invitations/ })).toBeNull()
   })
 
   it('shows the invited members as a success alert that takes the focus on arrival', async () => {
@@ -255,24 +299,6 @@ function withTakenOut(members: GatheringLineUpMember[]) {
 describe('gathering in a project', () => {
   const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
   const inTwo: Partial<Gathering> = { projectIds: [7, 8], projects: [{ id: 8, name: 'Passion' }, { id: 7, name: 'Weihnachtsoratorium' }] }
-  const claraRow: OverviewRow = {
-    invitationId: 41,
-    firstName: 'Clara',
-    lastName: 'Schumann',
-    status: 'pending',
-    arrival: null,
-    departure: null,
-    beds: null,
-    bedCount: null,
-    comment: null,
-    changedBy: null,
-    changedAt: null,
-    outsideSpan: false,
-    linkActive: false,
-    notified: false,
-    active: true,
-    mail: null,
-  }
   const claraInvited: Invitation = { id: 41, memberId: 2, firstName: 'Clara', lastName: 'Schumann', linkActive: false, notified: false, mail: null }
   const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
 

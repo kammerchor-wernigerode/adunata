@@ -3,9 +3,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import type { Gathering, Overview, Section } from '@/api/generated/model'
+import { NoMatch } from '@/components/NoMatch'
 import { SearchField } from '@/components/SearchField'
 import { SelectField } from '@/components/SelectField'
-import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { dayOf } from '@/lib/dayOrTime'
@@ -55,7 +55,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
   })
 
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
-  if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return null
+  if (rows.length === 0) return gathering.cancelled || gathering.ended ? <p className="text-muted-foreground">{translate('gatherings-cancelled-invitees', { count: 0 })}</p> : null
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
     sort,
@@ -87,9 +87,13 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
     needChip.current?.focus()
   }
 
-  function filterFromStaffing(next: Criteria) {
+  function filterAndFocusCount(next: Criteria) {
     flushSync(() => setCriteria(next))
     countLine.current?.focus()
+  }
+
+  function filterFromStaffing(next: Criteria) {
+    filterAndFocusCount(next)
     countLine.current?.scrollIntoView({ block: 'start' })
   }
 
@@ -155,12 +159,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
       {shown.length > 0 ? (
         <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} />
       ) : (
-        <div className="flex flex-col items-start gap-3">
-          <p className="max-w-reading wrap-anywhere">{emptyMessage(translate, sections, criteria)}</p>
-          <Button variant="outline" onClick={() => setCriteria(noFilter)}>
-            {translate('overview-reset')}
-          </Button>
-        </div>
+        <NoMatch message={emptyMessage(translate, sections, criteria)} onReset={() => filterAndFocusCount(noFilter)} />
       )}
       <DownloadOverview key={gathering.id} gatheringId={gathering.id} />
     </div>
