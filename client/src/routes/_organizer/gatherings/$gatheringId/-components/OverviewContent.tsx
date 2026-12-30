@@ -17,6 +17,9 @@ import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
 import { matches, sortRows, withAvailableSections } from './rows'
 
+const asWideAsOtherLabel =
+  '@max-reading/page:flex-col @max-reading/page:items-start @max-reading/page:gap-0 @max-reading/page:after:invisible @max-reading/page:after:h-0 @max-reading/page:after:content-[attr(data-other-label)]'
+
 function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
   const sectionName = (filter: SectionFilter) =>
     filter === 'none' ? translate('overview-filter-no-section') : (sections.find((section) => String(section.id) === filter)?.name ?? '')
@@ -119,37 +122,41 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
         onExpandedChange={(open) => changeOverviewView(gathering.id, { expanded: open })}
         needChip={needChip}
       />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Label htmlFor={`${id}-sort`}>
-          {translate('overview-sort')}
-        </Label>
-        <SelectField
-          id={`${id}-sort`}
-          onPage
-          label={translate('overview-sort')}
-          value={sort}
-          onChange={(value) => changeOverviewView(gathering.id, { sort: value as Sort })}
-          options={[
-            { value: 'name', label: translate('overview-sort-name') },
-            { value: 'arrival', label: translate('overview-sort-arrival') },
-          ]}
-        />
-        <Label htmlFor={`${id}-group`}>
-          {translate('overview-group-by')}
-        </Label>
-        <SelectField
-          id={`${id}-group`}
-          onPage
-          label={translate('overview-group-by')}
-          value={grouping}
-          onChange={(value) => changeOverviewView(gathering.id, { grouping: value as Grouping })}
-          onPickShown={() => changeOverviewView(gathering.id, { grouping })}
-          options={[
-            { value: 'status', label: translate('overview-group-status') },
-            ...(sections.length > 0 ? [{ value: 'section', label: translate('overview-group-section') }] : []),
-            { value: 'none', label: translate('overview-group-none') },
-          ]}
-        />
+      <div className="flex flex-col gap-x-4 gap-y-2 @reading/page:flex-row @reading/page:flex-wrap">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Label htmlFor={`${id}-sort`} data-other-label={translate('overview-group-by')} className={asWideAsOtherLabel}>
+            {translate('overview-sort')}
+          </Label>
+          <SelectField
+            id={`${id}-sort`}
+            onPage
+            label={translate('overview-sort')}
+            value={sort}
+            onChange={(value) => changeOverviewView(gathering.id, { sort: value as Sort })}
+            options={[
+              { value: 'name', label: translate('overview-sort-name') },
+              { value: 'arrival', label: translate('overview-sort-arrival') },
+            ]}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Label htmlFor={`${id}-group`} data-other-label={translate('overview-sort')} className={asWideAsOtherLabel}>
+            {translate('overview-group-by')}
+          </Label>
+          <SelectField
+            id={`${id}-group`}
+            onPage
+            label={translate('overview-group-by')}
+            value={grouping}
+            onChange={(value) => changeOverviewView(gathering.id, { grouping: value as Grouping })}
+            onPickShown={() => changeOverviewView(gathering.id, { grouping })}
+            options={[
+              { value: 'status', label: translate('overview-group-status') },
+              ...(sections.length > 0 ? [{ value: 'section', label: translate('overview-group-section') }] : []),
+              { value: 'none', label: translate('overview-group-none') },
+            ]}
+          />
+        </div>
       </div>
       <p ref={countLine} tabIndex={-1} role="status" className="max-w-reading text-sm wrap-anywhere text-muted-foreground">
         {names.length === 0

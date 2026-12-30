@@ -35,7 +35,8 @@ const sizes = [
   [390, '200%'],
   [wide, '100%'],
 ] as const
-const whole = { fits: true, textInside: true, onScreen: true }
+const whollyShown = { textInside: true, onScreen: true }
+const whole = { fits: true, ...whollyShown }
 
 async function openOverview(page: Page): Promise<void> {
   await page.route('**/api/session', (route) => route.fulfill({ json: organizer }))
@@ -78,6 +79,29 @@ function buttonOf(page: Page): Locator {
 
 function chipOf(page: Page): Locator {
   return page.getByRole('toolbar', { name: 'Sections' }).getByRole('button', { name: `${longName} 1`, exact: true })
+}
+
+type Box = { x: number; y: number; width: number; height: number }
+
+async function boxOf(element: Locator): Promise<Box> {
+  return (await element.boundingBox())!
+}
+
+function expectRightOf(left: Box, right: Box, message: string): void {
+  expect(right.x, `${message}, right of it`).toBeGreaterThanOrEqual(left.x + left.width)
+  expect(Math.abs(right.y + right.height / 2 - left.y - left.height / 2), `${message}, on its line`).toBeLessThanOrEqual(2)
+}
+
+function expectAlignedPairs(boxes: Box[], at: string): void {
+  const [sort, sortSelect, group, groupSelect] = boxes as [Box, Box, Box, Box]
+  expectRightOf(sort, sortSelect, `first select beside its label at ${at}`)
+  expectRightOf(group, groupSelect, `second select beside its label at ${at}`)
+  expect(group.y, `second pair below the first at ${at}`).toBeGreaterThanOrEqual(sortSelect.y + sortSelect.height)
+  expect(Math.abs(groupSelect.x - sortSelect.x), `left edges of the selects at ${at}`).toBeLessThanOrEqual(1)
+}
+
+function expectOneLine(boxes: Box[], at: string): void {
+  for (const [index, box] of boxes.slice(1).entries()) expectRightOf(boxes[index]!, box, `part ${index + 1} after part ${index} at ${at}`)
 }
 
 async function layoutOf(element: Locator) {
@@ -188,6 +212,98 @@ test('long name of a section wraps in button, chip, count and heading while its 
     for (const [name, place, size] of [['button', places.button, 1], ['chip', places.chip, 0.875]] as const) {
       expect(await checkMarkWidth(place), `width of the check mark in rem in the ${name} at ${at}`).toBeCloseTo(size, 2)
     }
+  }
+})
+
+const languages = [
+  { locale: 'en-US', sort: 'Sort by', group: 'Group by', arrival: 'Arrival', nothing: 'Nothing' },
+  { locale: 'de-DE', sort: 'Sortieren nach', group: 'Gruppieren nach', arrival: 'Anreise', nothing: 'Nichts' },
+]
+
+async function controlBoxes(page: Page, { sort, group }: (typeof languages)[number]): Promise<Box[]> {
+  const parts = [sort, group].flatMap((name) => [page.locator('label').filter({ hasText: name }), page.getByRole('combobox', { name, exact: true })])
+  return Promise.all(parts.map(boxOf))
+}
+
+for (const language of languages) {
+  test.describe(`sorting and grouping in ${language.locale}`, () => {
+    test.use({ locale: language.locale })
+
+    test('stands in two aligned pairs on a phone and on one line on a wide page', async ({ page }) => {
+      await openOverview(page)
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 })
+        await untilSettled(page)
+        expectAlignedPairs(await controlBoxes(page, language), `${width} px`)
+      }
+      await page.setViewportSize({ width: wide, height: 844 })
+      await untilSettled(page)
+      expectOneLine(await controlBoxes(page, language), `${wide} px`)
+    })
+
+    for (const touch of [false, true]) {
+      test.describe(touch ? 'with native selects' : 'with the selects of the client', () => {
+        test.use({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch })
+
+        test('stays in aligned pairs after another choice', async ({ page }) => {
+          await openOverview(page)
+          await untilSettled(page)
+          expectAlignedPairs(await controlBoxes(page, language), 'before the choice')
+          for (const [name, option] of [[language.sort, language.arrival], [language.group, language.nothing]] as const) {
+            const select = page.getByRole('combobox', { name, exact: true })
+            if (touch) {
+              await select.selectOption({ label: option })
+            } else {
+              await select.click()
+              await page.getByRole('option', { name: option, exact: true }).click()
+              await expect(select).toHaveText(option)
+            }
+          }
+          expectAlignedPairs(await controlBoxes(page, language), 'after the choice')
+        })
+      })
+    }
+  })
+}
+
+test.describe('sorting and grouping in German with text at 200 %', () => {
+  test.use({ locale: 'de-DE' })
+
+  test('puts each select below its own label on a phone', async ({ page }) => {
+    const german = languages[1]!
+    await openOverview(page)
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      await untilSettled(page)
+      const boxes = await controlBoxes(page, german)
+      for (const [index, box] of boxes.entries()) {
+        expect(Math.abs(box.x - boxes[0]!.x), `left edge of part ${index} at ${width} px`).toBeLessThanOrEqual(1)
+        if (index > 0) expect(box.y, `part ${index} below the part before it at ${width} px`).toBeGreaterThanOrEqual(boxes[index - 1]!.y + boxes[index - 1]!.height)
+      }
+      for (const name of [german.sort, german.group]) {
+        expect(await layoutOf(page.locator('label').filter({ hasText: name })), `label "${name}" at ${width} px`).toMatchObject(whollyShown)
+        const select = page.getByRole('combobox', { name, exact: true })
+        expect(await layoutOf(select), `select "${name}" at ${width} px`).toMatchObject(whollyShown)
+        expect(await select.locator('[data-slot=select-value]').evaluate((value) => value.scrollWidth <= value.clientWidth), `value of "${name}" at ${width} px`).toBe(true)
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically at 390 px').toBe(true)
+  })
+})
+
+test('skeleton of sorting and grouping stands in two aligned pairs on a phone and on one line on a wide page', async ({ page }) => {
+  await openOverview(page)
+  await page.route('**/api/gatherings/5/overview', () => new Promise<void>(() => {}))
+  await page.reload()
+  const bars = page.locator('[data-part=sort-and-group] [data-slot=skeleton]')
+  await expect(bars).toHaveCount(4)
+  for (const [width, expectArrangement] of [[390, expectAlignedPairs], [wide, expectOneLine]] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await untilSettled(page)
+    expectArrangement(await Promise.all((await bars.all()).map(boxOf)), `${width} px`)
   }
 })
 

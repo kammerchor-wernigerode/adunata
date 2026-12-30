@@ -66,11 +66,13 @@ export function OverviewSkeleton({ remindable }: { remindable: boolean }) {
         ))}
         <Skeleton className="h-11 w-40 rounded-lg @columns/page:hidden" />
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <SkeletonLine bar="w-14" />
-        <Skeleton className="h-11 w-32 rounded-lg" />
-        <SkeletonLine bar="w-20" />
-        <Skeleton className="h-11 w-32 rounded-lg" />
+      <div data-part="sort-and-group" className="flex flex-col gap-x-4 gap-y-2 @reading/page:flex-row @reading/page:flex-wrap">
+        {['w-14', 'w-20'].map((bar) => (
+          <div key={bar} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <SkeletonLine className="@max-reading/page:w-20" bar={bar} />
+            <Skeleton className="h-11 w-32 rounded-lg" />
+          </div>
+        ))}
       </div>
       <SkeletonLine className="text-sm" bar="w-28" />
       <Section padded={false} className="@container/list divide-y divide-border">
