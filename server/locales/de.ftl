@@ -241,6 +241,18 @@ project-mail-subject = { $count ->
         [one] Einladung: { $name }, ein Treffen
        *[other] Einladung: { $name }, { $count } Treffen
     }
+project-mail-begun-preheader = { $count ->
+        [one] Das Treffen hat begonnen. Antworten geht nicht mehr.
+       *[other] Die Treffen haben begonnen. Antworten geht nicht mehr.
+    }
+project-mail-begun-request = { $count ->
+        [one] du wirkst im Projekt { $name } mit. Das Treffen unten hat begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Projekt planen.
+       *[other] du wirkst im Projekt { $name } mit. Die Treffen unten haben begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Projekt planen.
+    }
+project-mail-begun-calendar = { $count ->
+        [one] Die angehängte Datei trägt das Treffen in deinen Kalender ein.
+       *[other] Die angehängte Datei trägt die Treffen in deinen Kalender ein.
+    }
 project-mail-preheader = Wirkst du mit? Sag uns zu jedem Treffen, ob du kommst.
 project-mail-request = wir fragen dich, ob du im Projekt { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
 project-mail-join = Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun.

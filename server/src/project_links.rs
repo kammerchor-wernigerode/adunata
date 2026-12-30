@@ -653,6 +653,114 @@ mod tests {
         }
     }
 
+    fn begun(mut planned: PlannedGathering) -> PlannedGathering {
+        planned.gathering.phase = Phase::Begun;
+        planned
+    }
+
+    #[test]
+    fn notification_of_begun_gatherings_asks_for_no_answer() {
+        let cases = [
+            (
+                "en",
+                1,
+                "The gathering has begun. Responses are closed.",
+                "you are in the line-up of Weihnachtsoratorium 2027. The gathering below has begun, so you can no longer respond through your personal link. Speak with the people who plan the project.",
+                "The attached file adds the gathering to your calendar.",
+            ),
+            (
+                "en",
+                2,
+                "The gatherings have begun. Responses are closed.",
+                "you are in the line-up of Weihnachtsoratorium 2027. The gatherings below have begun, so you can no longer respond through your personal link. Speak with the people who plan the project.",
+                "The attached file adds the gatherings to your calendar.",
+            ),
+            (
+                "de",
+                1,
+                "Das Treffen hat begonnen. Antworten geht nicht mehr.",
+                "du wirkst im Projekt Weihnachtsoratorium 2027 mit. Das Treffen unten hat begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Projekt planen.",
+                "Die angehängte Datei trägt das Treffen in deinen Kalender ein.",
+            ),
+            (
+                "de",
+                2,
+                "Die Treffen haben begonnen. Antworten geht nicht mehr.",
+                "du wirkst im Projekt Weihnachtsoratorium 2027 mit. Die Treffen unten haben begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Projekt planen.",
+                "Die angehängte Datei trägt die Treffen in deinen Kalender ein.",
+            ),
+        ];
+        for (language, count, preheader, request, calendar) in cases {
+            let gatherings: Vec<_> = oratorio().into_iter().take(count).map(begun).collect();
+            let mail = notification_of(language, &gatherings, None);
+            assert_eq!(mail.preheader, preheader);
+            let link = "https://adunata.example.org/project#secret";
+            let request_and_link = format!("\n\n{request}\n\n{link}\n\n");
+            assert!(mail.text.contains(&request_and_link), "{}", mail.text);
+            assert!(mail.html.contains(request), "{}", mail.html);
+            assert!(
+                mail.text.ends_with(&format!("\n{calendar}\n")),
+                "{}",
+                mail.text
+            );
+            assert!(
+                mail.html.contains(&format!(">{calendar}<")),
+                "{}",
+                mail.html
+            );
+            let (button, asking) = if language == "en" {
+                (
+                    "View gathering",
+                    [
+                        "Tell us",
+                        "Answer now",
+                        "Answer with the button",
+                        "Answer through the link",
+                    ],
+                )
+            } else {
+                (
+                    "Treffen ansehen",
+                    [
+                        "Sag uns",
+                        "Jetzt antworten",
+                        "Antworte über",
+                        "Damit hast du",
+                    ],
+                )
+            };
+            assert!(mail.html.contains(button), "{}", mail.html);
+            for part in [&mail.text, &mail.html] {
+                for sentence in asking {
+                    assert!(!part.contains(sentence), "{sentence} in {part}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn notification_asks_for_an_answer_while_one_gathering_has_not_begun() {
+        let [weekend, rehearsal] = <[_; 2]>::try_from(oratorio()).unwrap();
+        let mut deadline_passed = rehearsal.clone();
+        deadline_passed.gathering.phase = Phase::DeadlinePassed;
+        deadline_passed.deadline_passed = true;
+        for other in [rehearsal, deadline_passed] {
+            let mail = notification_of("en", &[begun(weekend.clone()), other], None);
+            assert!(
+                mail.text.contains("\nyou are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.\n\nAnswer through the link."),
+                "{}",
+                mail.text
+            );
+            assert!(mail.html.contains("Answer now"), "{}", mail.html);
+            assert!(
+                mail.text
+                    .contains("March 14, 2027\nThe gathering has begun.\n"),
+                "{}",
+                mail.text
+            );
+        }
+    }
+
     #[test]
     fn notification_english_plain_text_with_two_gatherings() {
         let mail = notification_of("en", &oratorio(), None);
