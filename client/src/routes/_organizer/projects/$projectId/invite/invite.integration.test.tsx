@@ -5,7 +5,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
-import { getGetProjectQueryKey, getListProjectGatheringsQueryKey } from '@/api/generated/api'
+import { getGetProjectQueryKey, getListGatheringsQueryKey, getListProjectGatheringsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -226,8 +226,10 @@ describe('selection of members for a project', () => {
   it('leaves an organizer who pressed another link on the way there when "Try again" finds no gathering that takes responses', async () => {
     handlers()
     server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })))
-    const { router } = renderApp('/projects/7/invite')
+    const { router, queryClient } = renderApp('/projects/7/invite')
     const retry = await screen.findByRole('button', { name: 'Try again' })
+    await waitFor(() => expect(queryClient.getQueryState(getListGatheringsQueryKey())).toMatchObject({ status: 'success', fetchStatus: 'idle' }))
+    await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey(), refetchType: 'none' })
     const gatheringsOfProject = heldRequest('*/api/projects/7/gatherings')
     const gatheringList = heldRequest('*/api/gatherings')
     server.use(gatheringsOfProject.handler, gatheringList.handler)
