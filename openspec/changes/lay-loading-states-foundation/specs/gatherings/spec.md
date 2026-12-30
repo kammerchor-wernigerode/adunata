@@ -88,7 +88,7 @@ From the success of the deletion of a gathering until the gathering list opens, 
 - **THEN** the page shows no failure until the gathering list opens
 
 ### Requirement: Projects that fail to load in the form of a gathering
-When the list of projects fails to load, the form of a gathering SHALL stay with its input and SHALL show the field "Projects", in German "Projekte", with "Adunata did not answer. Try again in a moment." and "Try again" in place of its checkboxes and its preview. "Try again" SHALL load only the list. Once it has loaded, the checkboxes SHALL show and the name of the field SHALL have the focus. While a save runs, "Try again" SHALL be disabled.
+When the list of projects fails to load and the form does not show it yet, the form of a gathering SHALL stay with its input and SHALL show the field "Projects", in German "Projekte", with "Adunata did not answer. Try again in a moment." and "Try again" in place of its checkboxes and its preview. "Try again" SHALL load only the list. Once it has loaded, the checkboxes SHALL show and the name of the field SHALL have the focus. While a save runs, "Try again" SHALL be disabled.
 
 #### Scenario: List of projects fails once
 - **WHEN** an organizer opens the form of a new gathering from the page of the project Sommer, the list of projects fails, the organizer enters the title "Probe" and presses "Try again", and the list loads
@@ -98,8 +98,15 @@ When the list of projects fails to load, the form of a gathering SHALL stay with
 - **WHEN** the list of projects fails on the form of a new gathering at 1280 px
 - **THEN** the field "Projects" with the notice stands right of "Title" in the same card, and "Try again" comes before "Title" in the order of the focus
 
+### Requirement: Projects that show and fail to load again
+A list of projects that the form of a gathering already shows SHALL keep its checkboxes and ticks without a notice when it fails to load again, except as "Error at a field whose projects fail to load" says.
+
+#### Scenario: List of projects that shows fails to load again
+- **WHEN** the form shows the projects with Sommer ticked, the list loads again and gets no answer
+- **THEN** the checkboxes stay with Sommer ticked and no "Try again" shows in the field
+
 ### Requirement: Error at a field whose projects fail to load
-An error at the field "Projects", in German "Projekte", such as that of a deleted project, SHALL stay in the same field below the notice of a list that failed to load, and SHALL keep the focus.
+An error at the field "Projects", in German "Projekte", such as that of a deleted project, SHALL stay in the same field below the notice of a list that failed to load, and SHALL keep the focus. While the field holds such an error, the notice SHALL also replace a list that the form already showed, because that list may still offer the deleted project.
 
 #### Scenario: List of projects fails after a refused save
 - **WHEN** an organizer saves a gathering with the project Sommer, the server refuses it because Sommer was deleted meanwhile, and the list of projects then fails to load again

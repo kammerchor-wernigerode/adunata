@@ -155,6 +155,31 @@ A request that loads data SHALL fail at its first failure and SHALL not repeat o
 - **WHEN** the request for the legal links gets no answer once and the server then answers
 - **THEN** the footer shows the legal links without a press
 
+### Requirement: One request after a failure
+A page that opens after a request for its data failed since the press SHALL not send that request again on its own, also when it shows older data.
+
+#### Scenario: Older data fail to load again
+- **WHEN** the client holds older data of a page, an organizer presses its link and the request for these data fails
+- **THEN** the page shows the older data after one request
+
+### Requirement: Refused section while the sections fail to load
+When the server refuses the section of a member and the form shows the notice of sections that failed to load, the error of the section SHALL stand below that notice and SHALL have the focus.
+
+#### Scenario: Section refused without a list
+- **WHEN** an organizer saves a member with a section that was deleted meanwhile, the server refuses it and the form shows no sections because they failed to load
+- **THEN** the field "Section" shows "Try again" and "This section no longer exists. Choose another one.", in German "Dieses Register gibt es nicht mehr. Wähle ein anderes.", and this error has the focus
+
+### Requirement: Saved response whose overview does not load again
+When a response is saved and the data of the invitation then fail to load again, the page SHALL show the answer of the server to the save. An answer to an earlier save SHALL not replace that of a later one. The next page that uses these data SHALL load them again.
+
+#### Scenario: Two saves without a reload
+- **WHEN** two saves of a response succeed one after the other and no reload succeeds
+- **THEN** the page shows the later response
+
+#### Scenario: Gathering after the save
+- **WHEN** an organizer saves a response, the overview does not load again and the organizer opens the gathering
+- **THEN** the overview loads again
+
 ### Requirement: Content stays after a failed reload
 When data that already show load again and that load ends without an answer or with a status other than 200, 401 and 404, a page or an area that uses them SHALL keep its content. A list that already shows an alert in its place after such a failure SHALL keep doing so. That alert SHALL stay while "Try again" runs.
 
