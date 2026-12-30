@@ -362,6 +362,25 @@ describe('invitation page for organizers', () => {
     await waitFor(() => expect(region.textContent).toBe('New link resent to Sophie.'))
   })
 
+  it('closes the question when the history leads straight to another invitation', async () => {
+    const { router } = invitationPage()
+    server.use(
+      getOverviewMockHandler({
+        rows: [sophie, { ...sophie, invitationId: 41, firstName: 'Emil', lastName: 'Petersen' }],
+        sections: [],
+        cancellationMails: 0,
+        totals: { accepted: 0, tentative: 0, declined: 0, pending: 2, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
+      }),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Invitation of Sophie Graf' })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invitations/$invitationId', params: { gatheringId: '5', invitationId: '41' } }))
+    await openQuestion('Send invitation')
+    act(() => router.history.go(-2))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invitation of Sophie Graf' })).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
   it('names a failed send in the question alone', async () => {
     server.use(http.post('*/api/invitations/40/resend', () => new HttpResponse(null, { status: 500 })))
     invitationPage()

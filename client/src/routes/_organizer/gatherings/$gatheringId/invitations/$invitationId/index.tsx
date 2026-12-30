@@ -49,6 +49,7 @@ const invitationStep: Step = {
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
+  remountDeps: ({ params }) => params,
   loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
     void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
     const [, overview] = await Promise.all([loadGathering(queryClient, gatheringId), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
@@ -193,7 +194,7 @@ function InvitationPage() {
                   </div>
                 </Section>
               )}
-              <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} />
+              <TakeOffGathering gathering={gatheringData} invitationId={row.invitationId} name={name} />
             </>
           }
         />
