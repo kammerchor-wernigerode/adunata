@@ -20,7 +20,7 @@ None.
 ### Modified Capabilities
 
 - `gatherings`: gains the two links, their order, their look, their names and their state while the list of gatherings is missing. The requirement about the areas of the page names them as an exception from the complete head.
-- `user-interface`: secondary data that only give a link its target need no area and no skeleton.
+- `user-interface`: secondary data that only give a link its target need no area and no skeleton. The overview of a gathering starts with the two links where other pages have their main heading.
 
 ## Impact
 

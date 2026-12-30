@@ -15,3 +15,4 @@
 
 - [ ] 3.1 Add an end-to-end test with titles of 100 characters without spaces at 1280 px, 390 px, 320 px and 390 px with text at 200 %. Verify that both links share one line, their titles are cut, both arrows are visible, the links are at least 2.75rem high and the page does not scroll sideways
 - [ ] 3.2 Add an end-to-end test that the main heading keeps its top edge when the list arrives late. Verify that it stays within 1 px at 1280 px and at 390 px, and that axe reports no violation on the page with one disabled link in both colour schemes
+- [ ] 3.3 Update the test of the steady frame in `client/e2e/frame.e2e.ts`. Verify at 1280 px and at 390 px that the row of the links stands where the list of members has its main heading, with the place and the title below it

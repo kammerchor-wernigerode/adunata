@@ -39,6 +39,8 @@ An endpoint for the neighbours was rejected. The list is already there for organ
 
 The row is the first element of the head, inside its column, with two equal columns. The next link sits at the right end of its column. The height of the head differs between gatherings, so a row below it would move with each step. A place beside "Edit gathering" was rejected, because the links are no page action, that button is missing on finished gatherings and a phone has no room there. Above the heading, "Edit gathering" also stays the first control after it.
 
+The row takes the place that "Steady frame between pages" of `user-interface` gives the place line today. That requirement changes with it, so the row stands where other pages have their main heading.
+
 The title is cut in an element of its own beside the arrow, and both the column and that element may shrink. The breadcrumbs show the pattern for a link with `ArrowLeftIcon` and a height of 2.75rem.
 
 ### Disabled link through the router
