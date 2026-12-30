@@ -22,7 +22,7 @@ The page of a gathering SHALL offer a link to the page of the previous gathering
 - **THEN** the link to the next gathering leads to the one without a project
 
 ### Requirement: Order of the previous and the next gathering
-The links SHALL follow the start of the gatherings, earliest first, with "Order of gatherings on one day" for gatherings of the same first day. Gatherings with the same start SHALL follow each other in the order they were created.
+The links SHALL follow the start of the gatherings, earliest first. Gatherings of the same first day SHALL follow the requirement "Order of gatherings on one day". Gatherings with the same start SHALL follow each other in the order they were created.
 
 #### Scenario: Same start
 - **WHEN** three gatherings without times have the same first day and an organizer follows the link to the next gathering from the first to the last and then goes back with the link to the previous one
@@ -65,8 +65,15 @@ At the first gathering the link to the previous one and at the last gathering th
 - **WHEN** an organizer opens the only gathering
 - **THEN** both links are disabled
 
+### Requirement: Text of a disabled link to another gathering
+The text of a disabled link to the previous or the next gathering SHALL wrap instead of being cut. The row MAY grow for it when the text is enlarged.
+
+#### Scenario: Text of a disabled link on a narrow screen
+- **WHEN** an organizer opens the only gathering at 390 px with text at 200 %
+- **THEN** "Previous gathering" and "Next gathering" show in full and the page does not scroll sideways
+
 ### Requirement: Links to other gatherings without the list of gatherings
-The page of a gathering SHALL request the list of gatherings together with its other data. While that list is missing after 1 second, when it has failed, and when it does not hold the opened gathering, both links SHALL be disabled. The row SHALL keep its height when the list arrives, and its links SHALL show neither a skeleton nor a failure.
+The page of a gathering SHALL request the list of gatherings together with its other data. While that list is missing after 1 second, when it has failed, and when it does not hold the opened gathering, both links SHALL be disabled. At text of 100 % the row SHALL keep its height when the list arrives. Its links SHALL show neither a skeleton nor a failure. Cancelling and deleting a gathering SHALL not wait for the list to load again.
 
 #### Scenario: List is missing
 - **WHEN** the gathering and its areas have loaded and the list of gatherings has no answer after 1 second
@@ -75,6 +82,10 @@ The page of a gathering SHALL request the list of gatherings together with its o
 #### Scenario: List fails
 - **WHEN** the server answers the request for the list of gatherings with status 500
 - **THEN** both links are disabled, the rest of the page stays usable and no failure shows
+
+#### Scenario: List loads again after a cancellation or a deletion
+- **WHEN** an organizer cancels or deletes the gathering and the list of gatherings then gets no answer
+- **THEN** the question closes after the cancellation, and the list of gatherings opens after the deletion
 
 #### Scenario: Gathering that the list does not hold
 - **WHEN** the client holds a list from before the opened gathering was created

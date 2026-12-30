@@ -41,6 +41,8 @@ The row is the first element of the head, inside its column, with two equal colu
 
 The row takes the place that "Steady frame between pages" of `user-interface` gives the place line today. That requirement changes with it, so the row stands where other pages have their main heading.
 
+The text of a disabled link wraps instead, because no full title stands behind it and a cut label says nothing. Two lines of 0.875rem fit into the height of the row. With text at 200 % on a phone the text needs more lines, so the row grows there and shrinks again when a late list brings the titles. A readable text counts more than the steady height in that case.
+
 The title is cut in an element of its own beside the arrow, and both the column and that element may shrink. The breadcrumbs show the pattern for a link with `ArrowLeftIcon` and a height of 2.75rem.
 
 ### Disabled link through the router
@@ -57,7 +59,7 @@ A skeleton was rejected. It would need the announcement and the shortest time of
 
 ### Existing refresh is enough
 
-The forms and the actions that create, change, cancel or delete a gathering already invalidate the list. The page adds no refresh of its own. After a step the focus goes to the main heading, as after every change of the page.
+The forms and the actions that create, change, cancel or delete a gathering already invalidate the list. The page adds no refresh of its own. Cancelling and deleting start this load without waiting for it, because the page now observes the list and a slow answer would otherwise keep a finished action running. After a step the focus goes to the main heading, as after every change of the page.
 
 ### Architecture documentation
 
@@ -67,7 +69,8 @@ The forms and the actions that create, change, cancel or delete a gathering alre
 
 ## Risks / Trade-offs
 
-- [The page now observes the list, so an action that awaits its invalidation also waits for the list to load again] → The request is the one the list page makes anyway. The tests of cancelling and deleting must still pass, also with a list that has no answer.
+- [One overview now follows another directly in the history, so Back could show the notice about invited members on the wrong page] → `InvitationActions` reads it with `useArrivalNotice`, as it reads its other notices, which clears it from the history entry.
+- [After a failed or slow reload the links keep the targets of the last list] → Accepted, because section 8 counts such data as loaded.
 - [A failed list looks like a gathering without neighbours] → Accepted, because the links are a shortcut and the list stays one press away.
 - [Sighted people cannot read a cut title in full] → Accepted, because the author asked for the ellipsis and the target shows the whole title.
 - [Existing tests render the page without an answer for the list, or count its links] → They get an answer for the list where they need one.

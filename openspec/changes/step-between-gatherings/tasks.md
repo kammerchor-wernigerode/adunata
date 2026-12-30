@@ -11,8 +11,11 @@
 - [x] 2.3 Request the list of gatherings in the loader as secondary data and give `GatheringSkeleton` a row of the same height. Verify with integration tests in `loading.integration.test.tsx` that the page appears after 1 second with disabled links when only the list is missing, that they get their targets once it arrives, and that a failed list shows no failure
 - [x] 2.4 Update section 8 of `docs/arc42/` with the exception for data that only give a link its target. Verify that `python3 dev/markdown_links.py` prints nothing
 
+- [x] 2.5 Start the reload of the list after a cancellation and a deletion without waiting for it, and read the notice about invited members with `useArrivalNotice`. Verify with integration tests that both actions end with a list that has no answer and that Back shows no notice on the page of the neighbour
+
 ## 3. Browser
 
 - [x] 3.1 Add an end-to-end test with titles of 100 characters without spaces at 1280 px, 390 px, 320 px and 390 px with text at 200 %. Verify that both links share one line, their titles are cut, both arrows are visible, the links are at least 2.75rem high and the page does not scroll sideways
 - [x] 3.2 Add an end-to-end test that the main heading keeps its top edge when the list arrives late. Verify that it stays within 1 px at 1280 px and at 390 px, and that axe reports no violation on the page with one disabled link in both colour schemes
 - [x] 3.3 Update the test of the steady frame in `client/e2e/frame.e2e.ts`. Verify at 1280 px and at 390 px that the row of the links stands where the list of members has its main heading, with the place and the title below it
+- [x] 3.4 Add end-to-end tests of the disabled links at 390 px with text at 200 % in both languages and of a short previous title. Verify that no fixed text is cut, that the row is 2.75rem high with text at 100 % with and without titles and that the link ends with its title
