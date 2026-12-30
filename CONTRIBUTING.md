@@ -268,15 +268,15 @@ The release archive and the image also carry an SBOM in CycloneDX, `sbom.cdx.jso
 
 ## Checks before a push
 
-Run the checks up to `integration` locally before each push. CI runs them in the job `build` and runs the end-to-end tests, the image and the NixOS VM test once a pull request is ready for review. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. [Continuous integration](docs/maintenance/ci.md) describes the jobs.
+CI decides what may reach `main`. It runs the checks up to `integration` in the job `build` and runs the end-to-end tests, the image and the NixOS VM test once a pull request is ready for review. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. [Continuous integration](docs/maintenance/ci.md) describes the jobs.
 
-One script runs them, in the root of the checkout:
+Build and test your change before a push, because a failed run of CI costs a round of feedback. You decide how much to run. The commands under [Tests and lints](#tests-and-lints) and the single [targets of the flake](#targets-of-the-flake) answer fast. A run of every check up to `integration` also finds a fault in a place you did not think of. It takes longer, above all when several run at once. One script starts it, in the root of the checkout:
 
 ```sh
 factory/checks.sh
 ```
 
-With Nix it builds `.#checks.<system>.integration` for the local system. Without Nix it runs the checks of that target that need no Nix, one by one in the order of the lifecycle, and needs the services running. It skips the checks that need Nix, which the next paragraph names, so CI may still fail on one of them. The [software factory](AGENTS.md#software-factory) runs the same script on each of its branches.
+With Nix it builds `.#checks.<system>.integration` for the local system. Without Nix it runs the checks of that target that need no Nix, one by one in the order of the lifecycle, and needs the services running. It skips the checks that need Nix, which the next paragraph names, so CI may still fail on one of them.
 
 The rows `lint` and `build` of the table below hold the checks that the script skips without Nix, such as the formatting of Nix files, zizmor over the workflows, the comparison of the versions, the linkage of the release binary, the closure of the image and the schema of the SBOMs. The row `integration` holds three more, `oldestPostgresqlTests`, `nextReleaseSchema` and `previousReleaseTests`. [Continuous integration](docs/maintenance/ci.md) says which checks CI runs for which change. The end-to-end tests stay optional before a push.
 
