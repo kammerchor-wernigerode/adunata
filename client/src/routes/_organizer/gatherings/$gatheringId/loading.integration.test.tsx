@@ -708,6 +708,13 @@ describe('remembered shape of the skeleton', () => {
     await waitFor(() => expect(remembered()).toEqual({ sections: 0, projects: true, lineUp: 0 }))
   })
 
+  it('keeps the size of the last line-up on a visit to a gathering without a project', async () => {
+    localStorage.setItem(shapeKey, JSON.stringify({ sections: 4, projects: true, lineUp: 3 }))
+    await pressedGathering()
+    await screen.findByRole('heading', { level: 2, name: answered })
+    await waitFor(() => expect(remembered()).toEqual({ sections: 0, projects: true, lineUp: 3 }))
+  })
+
   it('draws the staffing with a row for each section of the last visit', async () => {
     localStorage.setItem(shapeKey, JSON.stringify({ sections: 4, projects: false, lineUp: 0 }))
     await skeletonOfResponses()

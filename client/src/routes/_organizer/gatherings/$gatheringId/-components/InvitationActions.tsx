@@ -80,8 +80,8 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
   }, [inProject])
 
   useEffect(() => {
-    if (lineUpSize !== undefined) rememberShape({ lineUp: lineUpSize })
-  }, [lineUpSize])
+    if (inProject && lineUpSize !== undefined) rememberShape({ lineUp: lineUpSize })
+  }, [inProject, lineUpSize])
 
   return (
     <Section aria-labelledby="invitations-heading">
