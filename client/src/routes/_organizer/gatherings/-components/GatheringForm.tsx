@@ -44,10 +44,9 @@ import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { availableData, failedToLoad, loadedData, statusOf } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
 import { invitationCount } from '@/participation/invitationCount'
-import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
+import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer, signedOut } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished, orFallback } from '@/lib/succeeded'
-import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { ChangeMailQuestion } from './ChangeMailQuestion'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
@@ -222,6 +221,7 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
   }
 
   function refuseWith(reason: Message) {
+    if (reason === signedOut) return
     setRefusal(reason)
     focusAfterSave.focusPressed()
   }
@@ -321,8 +321,9 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
         await refreshCounts()
         return checkAgain(values, joinSaveId)
       }
-      if (result?.status === 401 || result?.status === 422) {
-        showStep(result.status === 422 ? undefined : from)
+      if (result?.status === 401) return
+      if (result?.status === 422) {
+        showStep(undefined)
         return settle(result, values, false, true)
       }
       return failInStep(from, result && messageOfAnswer(result, gatheringTexts))
@@ -366,7 +367,6 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
 
   /** Acts on a refused check of the join as on a refused "Save". */
   async function refuse(result: checkJoinResponse, values: GatheringInput) {
-    if (result.status === 401) return signIn()
     if (result.status !== 422) return refuseWith(messageOfAnswer(result, gatheringTexts))
     return refuseInput(values, result.data.errors)
   }
@@ -387,7 +387,6 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
       if (returnsTo !== undefined) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnsTo) }, state: { savedGathering: { ...savedGathering, invitationCount: invitations } } })
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) }, state: fromStep ? { savedGathering } : undefined })
     }
-    if (result.status === 401) return signIn()
     if (result.status !== 422) return refuseWith(messageOfAnswer(result, gatheringTexts))
     return refuseInput(values, result.data.errors)
   }
@@ -395,11 +394,6 @@ export function GatheringForm({ gathering, invited = 0, project, onStepChange }:
   async function invitationsAfterSave(gatheringId: number) {
     const answer = await orFallback(() => queryClient.fetchQuery(getGetGatheringCountsQueryOptions(gatheringId)), undefined)
     return answer?.status === 200 ? invitationCount(answer.data) : undefined
-  }
-
-  async function signIn() {
-    clearStoredChoices()
-    if (!wasLeft()) await navigate({ to: '/sign-in' })
   }
 
   function cancel() {

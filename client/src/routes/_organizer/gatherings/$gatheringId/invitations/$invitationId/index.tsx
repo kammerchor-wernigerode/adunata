@@ -37,7 +37,6 @@ import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { reportMissing } from '@/lib/missingRecords'
 import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
-import { sessionHasEnded } from '@/lib/session'
 import { loadGathering } from '../../../-components/loadGathering'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
@@ -151,7 +150,6 @@ function InvitationPage() {
                     return { status: 'saved', values: result.data }
                   }
                   if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
-                  if (result.status === 401) void sessionHasEnded(queryClient)
                   return { status: 'failed', failure: messageOfAnswer(result, { ...formTexts, ...invitationTexts }) }
                 }}
               />

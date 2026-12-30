@@ -1,11 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 import type { inviteResponse, inviteToProjectResponse } from '@/api/generated/api'
 import { shownLongEnough, useActions } from '@/hooks/actionStore'
 import { useSubmission } from '@/hooks/useSubmission'
 import type { Message } from '@/l10n/translate'
 import { messageOfAnswer, noAnswer, signedOut } from '@/lib/refusal'
-import { sessionHasEnded } from '@/lib/session'
 import { finished, orFallback } from '@/lib/succeeded'
 
 type Send = { answered: boolean; selections: string[][]; followedEntries: Record<string, boolean> }
@@ -45,10 +43,8 @@ function failureOf(response: inviteResponse | inviteToProjectResponse | undefine
 }
 
 export function useInvitationSend(invitation: string) {
-  const queryClient = useQueryClient()
   const { action, pending, failure, submit, reset } = useSubmission({ sharedKey: invitation })
   const send = useSends((sends) => sends[invitation])
-  const failedSignedOut = () => useActions.getState()[invitation]?.failure === signedOut
 
   function forgetFailedSend() {
     reset()
@@ -60,6 +56,10 @@ export function useInvitationSend(invitation: string) {
       const running: Send = { answered: false, selections: [ticked], followedEntries: {} }
       keepSend(invitation, running)
       const response = await orFallback<inviteResponse | inviteToProjectResponse | undefined>(request, undefined)
+      if (response?.status === 401) {
+        forgetSend(invitation)
+        return signedOut
+      }
       if (response?.status !== 201) return failureOf(response, gone)
       await shownLongEnough()
       keepSend(invitation, { ...running, answered: true })
@@ -68,7 +68,6 @@ export function useInvitationSend(invitation: string) {
       forgetSend(invitation)
       return true
     }, sendId)
-    if (failedSignedOut() && (await sessionHasEnded(queryClient)) && failedSignedOut()) forgetFailedSend()
   }
 
   function followTicks(entry: string, previous: string[], next: string[]) {

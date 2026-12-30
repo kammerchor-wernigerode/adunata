@@ -1,14 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import { useId } from 'react'
-import { getCurrentSessionQueryKey, signOut } from '@/api/generated/api'
+import { signOut } from '@/api/generated/api'
+import { leaveSession } from '@/app/expiredSession'
 import { useSubmission } from '@/hooks/useSubmission'
 import { messageOfAnswer } from '@/lib/refusal'
-import { clearStoredChoices } from '@/participation/invite/storedChoices'
 
 export function useSignOut() {
   const triggerId = useId()
-  const navigate = useNavigate()
+  const router = useRouter()
   const queryClient = useQueryClient()
   const { pending, failure, submit } = useSubmission()
 
@@ -16,11 +16,8 @@ export function useSignOut() {
     return submit(async () => {
       const result: { status: number; data?: unknown } = await signOut()
       if (result.status !== 204) return messageOfAnswer(result)
-      clearStoredChoices()
       onLeaving()
-      await navigate({ to: '/sign-in' })
-      await queryClient.resetQueries({ queryKey: getCurrentSessionQueryKey() })
-      queryClient.removeQueries({ type: 'inactive' })
+      await leaveSession(queryClient, router)
       return true
     }, triggerId)
   }

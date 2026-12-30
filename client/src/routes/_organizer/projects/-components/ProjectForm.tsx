@@ -20,7 +20,6 @@ import { useTranslate } from '@/l10n/translate'
 import { trimmed } from '@/lib/invisibleCharacter'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
-import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { DeleteProject } from './DeleteProject'
 
 type Values = { name: string; description: string }
@@ -81,11 +80,6 @@ export function ProjectForm({ project, onDeleteQuestionChange }: { project?: Pro
       const first = fields.find((field) => result.data.errors.some((error) => error.field === field))
       if (!first) return messageOfAnswer(result, saveTexts)
       focusAfterSave.focus(`${id}-${first}`)
-      return true
-    }
-    if (result.status === 401) {
-      clearStoredChoices()
-      await navigate({ to: '/sign-in' })
       return true
     }
     return messageOfAnswer(result, saveTexts)

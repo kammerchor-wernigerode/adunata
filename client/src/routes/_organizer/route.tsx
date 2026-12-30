@@ -7,9 +7,14 @@ import { onShownPage } from '@/lib/onShownPage'
 import { pageClockRuns, untilPageAppears } from '@/lib/pageClock'
 import { answeredData } from '@/lib/source'
 
-/** Shows organizer pages only with a valid session and sends everyone else to the sign-in page. */
+/** Shows organizer pages only with a valid session and sends everyone else to the sign-in page, which remembers the page they opened. */
 export const Route = createFileRoute('/_organizer')({
-  beforeLoad: async ({ context, location, matches, preload }) => {
+  beforeLoad: async ({ abortController, context, location, matches, preload }) => {
+    const signInWithoutSession = (session: currentSessionResponse) => {
+      if (answeredData(session)) return
+      if (!preload && !abortController.signal.aborted) context.rememberPage(location)
+      throw redirect({ to: '/sign-in' })
+    }
     if (preload) {
       const queryClient = aheadOfPress(context.queryClient)
       signInWithoutSession(await queryClient.query(sessionQueryOptions()))
@@ -31,10 +36,6 @@ export const Route = createFileRoute('/_organizer')({
   },
   component: OrganizerArea,
 })
-
-function signInWithoutSession(session: currentSessionResponse) {
-  if (!answeredData(session)) throw redirect({ to: '/sign-in' })
-}
 
 function longestWait(sameEntry: boolean, stays: boolean): Promise<void>[] {
   if (sameEntry) return [Promise.resolve()]

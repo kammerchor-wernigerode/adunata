@@ -19,10 +19,9 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { availableData } from '@/lib/source'
-import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
+import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer, signedOut } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
-import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { memberListSearch } from '@/roster/memberListStore'
 import { DeleteMember } from './DeleteMember'
 import { ExportMember } from './ExportMember'
@@ -97,6 +96,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   }
 
   async function refuse(reason: Message) {
+    if (reason === signedOut) return
     await shownLongEnough()
     setAsking(false)
     setRefusal(reason)
@@ -116,10 +116,6 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     await shownLongEnough()
     if (result.status === 204) return done()
     if (result.status === 422 && namesField(result.data.errors)) return report(result.data.errors)
-    if (result.status === 401) {
-      clearStoredChoices()
-      return navigate({ to: '/sign-in' })
-    }
     return refuse(messageOfAnswer(result, memberTexts))
   }
 
@@ -129,10 +125,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     await shownLongEnough()
     if (result.status === 409) ask({ count: result.data.count, values })
     else if (result.status === 422 && namesField(result.data.errors)) report(result.data.errors)
-    else if (result.status === 401) {
-      clearStoredChoices()
-      await navigate({ to: '/sign-in' })
-    } else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
+    else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
     else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) await refuse(noAnswer)
     return true
   }
