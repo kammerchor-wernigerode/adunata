@@ -460,15 +460,6 @@ describe('form of a project', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
   })
 
-  it('sends the form of a project deleted elsewhere to the gathering list', async () => {
-    signedIn()
-    const { router, queryClient } = renderApp('/projects/7/edit')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeTruthy()
-    server.use(http.get('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
-    await act(() => queryClient.refetchQueries())
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
   it('locks every field and button while saving', async () => {
     signedIn()
     const pending: (() => void)[] = []
@@ -504,22 +495,6 @@ describe('form of a project', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(deutsch('project-edit-title', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium bearbeiten')
-  })
-
-  it('sends the form of an unknown project to the gathering list', async () => {
-    signedIn()
-    const { router } = renderApp('/projects/5/edit')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
-  it('sends a save of a project deleted meanwhile to the gathering list', async () => {
-    signedIn()
-    const { router, queryClient } = renderApp('/projects/7/edit')
-    await screen.findByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })
-    server.use(http.put('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
-    await save()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-    expect(queryClient.getQueryData(['/api/projects/7'])).toBeUndefined()
   })
 
   it('counts a too long description after trimming white space as the server does', async () => {
@@ -629,7 +604,7 @@ describe('deletion of a project', () => {
     expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
 
-  it('opens the gathering list when "Back" reaches the page of the deleted project', async () => {
+  it('shows the page for a missing record when "Back" reaches the page of the deleted project', async () => {
     signedIn()
     const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/projects/7', '/projects/7/edit'], initialIndex: 2 }))
     await confirmQuestion('Delete project')
@@ -643,9 +618,9 @@ describe('deletion of a project', () => {
     )
     act(() => router.history.back())
     await waitFor(() => expect(requested).toEqual(['7']))
-    await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
-    expect(router.state.location.pathname).toBe('/gatherings')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'This page does not exist' })).toBeTruthy()
+    expect(screen.getByText('Perhaps the project was deleted.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7')
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
     expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
@@ -699,12 +674,6 @@ describe('page of a project', () => {
     const { router } = renderApp('/projects/7')
     await userEvent.click(await screen.findByRole('link', { name: 'Edit project' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7/edit'))
-  })
-
-  it('sends the page of an unknown project to the gathering list', async () => {
-    signedIn()
-    const { router } = renderApp('/projects/5')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
   it('shows no saved alert again after Back', async () => {
@@ -1421,14 +1390,14 @@ describe('two failed parts of a project', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
-  it('leaves the focus alone when the retry fails after the organizer left the page and came back', async () => {
+  it('leaves the focus alone when the organizer left the page during the retry and came back', async () => {
     const { router, answerSections } = await retryLineUpUntilSectionsAnswer()
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
     await screen.findByRole('heading', { level: 1, name: 'Passion' })
     act(() => router.history.back())
     await focusBodyOf('Weihnachtsoratorium')
     await answerSections(HttpResponse.error())
-    await waitFor(() => expect(isLocked(retryInLineUp())).toBe(false))
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
     await act(resultRendered)
     expect(document.activeElement).toBe(document.body)
   })

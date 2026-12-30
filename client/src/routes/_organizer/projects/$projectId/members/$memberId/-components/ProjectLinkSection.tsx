@@ -3,19 +3,19 @@ import { inviteToProject, notifyLineUp, remindLineUp, revokeLink, useListProject
 import type { LineUpEntry } from '@/api/generated/model'
 import { Area } from '@/components/Area'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { MailQuestion, type MailToAsk } from '@/components/MailQuestion'
 import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { messageOfAnswer, noAnswer } from '@/lib/refusal'
+import { messageOfAnswer, messageOfAnswerBelow, noAnswer } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
-import { availableData } from '@/lib/source'
+import { availableData, isAreaOutOfDate } from '@/lib/source'
 import { orFallback } from '@/lib/succeeded'
 import { takesResponses } from '../../../../-components/takesResponses'
-import { memberGone, namesGone, projectGone } from './goneTexts'
+import { memberGone, namesGone, projectAbove, projectGone } from './goneTexts'
 
 const wrappingLabel = 'h-auto min-h-11 max-w-full py-2 whitespace-normal'
 
@@ -32,12 +32,13 @@ type ProjectLinkSectionProps = {
   projectName: string
   noticeId: string
   entry: LineUpEntry
+  warnedAbove: boolean
   /** Reads the member again after an action, with the notice of its success or nothing after a failure. */
   onDone: (notice?: Message) => Promise<unknown>
 }
 
 /** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Send invitation" or "Send reminder" for a member of the line-up who would receive the invitation to the project or its reminder and "Revoke link" while the link works. Those that send a mail ask first. */
-export function ProjectLinkSection({ projectId, projectName, noticeId, entry, onDone }: ProjectLinkSectionProps) {
+export function ProjectLinkSection({ projectId, projectName, noticeId, entry, warnedAbove, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
   const [mail, setMail] = useState<MailToAsk>()
   const { action, pending, failure, submit, reset } = useSubmission({ fallbackId: 'project-link-heading' })
@@ -79,7 +80,7 @@ export function ProjectLinkSection({ projectId, projectName, noticeId, entry, on
 
   async function revoke(): Promise<Outcome> {
     const result = await revokeLink(projectId, entry.memberId)
-    return result.status === 204 || messageOfAnswer(result, { gone: memberGone(name) })
+    return result.status === 204 || messageOfAnswerBelow(projectAbove(projectId), result, { gone: memberGone(name) })
   }
 
   function ask(openerId: string, text: string, send: MailToAsk['send']) {
@@ -102,7 +103,7 @@ export function ProjectLinkSection({ projectId, projectName, noticeId, entry, on
       </h2>
       <p className="mb-3 max-w-reading text-sm text-muted-foreground">{state}</p>
       <div>
-        <Area name={translate('project-link-title')} source={gatheringsFailed ? 'failed' : 'loaded'} skeleton={null} retry={gatheringsQuery.refetch} headingId="project-link-heading">
+        <Area name={translate('project-link-title')} source={gatheringsFailed ? 'failed' : 'loaded'} skeleton={null} retry={gatheringsQuery.refetch} headingId="project-link-heading" outOfDate={invitable && !warnedAbove && isAreaOutOfDate([gatheringsQuery])}>
           {null}
         </Area>
       </div>
@@ -136,7 +137,7 @@ export function ProjectLinkSection({ projectId, projectName, noticeId, entry, on
         )}
       </div>
       <div role="alert" className="mt-3 empty:mt-0">
-        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+        {failure && <FailureAlert failure={failure} />}
       </div>
       <MailQuestion mail={mail} onClose={() => setMail(undefined)} />
     </Section>

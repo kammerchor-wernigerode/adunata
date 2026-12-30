@@ -13,6 +13,7 @@ import {
   getLegalLinksMockHandler,
   getListAskedMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpAtMockHandler,
   getListLineUpMockHandler,
   getListMembersMockHandler,
   getListSectionsMockHandler,
@@ -68,6 +69,7 @@ function serve({ upcoming = [probe], past = [], projects = [sommer, winter] }: {
     getGetGatheringCountsMockHandler(counts),
     getListAskedMockHandler([]),
     getListInvitationsMockHandler([]),
+    getListLineUpAtMockHandler([]),
     getListLineUpMockHandler([]),
     getListMembersMockHandler([]),
     getListSectionsMockHandler([]),
@@ -202,13 +204,33 @@ describe('way back of a form opened from a row', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
   })
 
-  it('cancels to the gathering list once the project is deleted', async () => {
+  it('cancels to the page for a missing record once the project is deleted', async () => {
     const { deleteProject } = serve()
     const { router, queryClient } = await openFromRow('/projects/7')
     deleteProject(7)
     await act(() => queryClient.invalidateQueries({ refetchType: 'none' }))
     await press('Cancel')
+    expect(await screen.findByText('Perhaps the project was deleted.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7')
+  })
+
+  it.each(['Cancel', 'Save'])('leads "%s" to the gathering list once the server refused the project as deleted', async (button) => {
+    const { deleteProject, store } = serve()
+    server.use(
+      http.put('*/api/gatherings/:id', async ({ request }) => {
+        const body = (await request.json()) as GatheringInput
+        if (body.projectIds?.includes(7)) return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 })
+        return HttpResponse.json(store(1, body))
+      }),
+    )
+    const { router } = await openFromRow('/projects/7')
+    deleteProject(7)
+    await rename()
+    await press('Save')
+    await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')
+    await press(button)
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    if (button === 'Save') await expectFocusedNotice()
   })
 
   it('names the saved gathering in the gathering list until the organizer leaves the list', async () => {
@@ -281,6 +303,13 @@ describe('way back of a form opened from a row', () => {
 })
 
 describe('address of the form', () => {
+  it('leads "Cancel" to the gathering list when it names an unknown project', async () => {
+    serve()
+    const { router } = renderApp('/gatherings/1/edit?project=99')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
   it.each(['', '?from=elsewhere', '?project=0', '?project=abc'])('with "%s" leads "Cancel" and "Save" to the page of the gathering', async (search) => {
     serve()
     for (const button of ['Cancel', 'Save']) {

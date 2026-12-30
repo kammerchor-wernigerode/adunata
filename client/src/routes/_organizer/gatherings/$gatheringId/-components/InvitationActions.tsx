@@ -8,10 +8,6 @@ import {
   getListInvitationsQueryKey,
   getListProjectsQueryKey,
   getOverviewQueryKey,
-  useListInvitations,
-  useListLineUpAt,
-  useListMembers,
-  useListSections,
   useOverview,
 } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
@@ -27,12 +23,13 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { type AreaQuery, availableData, loadMissing, stateOfAll } from '@/lib/source'
+import { availableData, isAreaOutOfDate, loadAgain, stateOfAll } from '@/lib/source'
 import { lineUpNotice } from '@/participation/lineUpNotice'
 import { AddMember } from './AddMember'
 import { CancelGathering } from './CancelGathering'
 import { EditLineUpAt } from './EditLineUpAt'
 import { TakenOutList } from './TakenOutList'
+import { useInvitationQueries } from './useInvitationQueries'
 
 const cancelledStatementId = 'gathering-cancelled'
 
@@ -40,17 +37,13 @@ const cancelledStatementId = 'gathering-cancelled'
 const linkRow = 'mb-4 flex flex-col items-start gap-3 @columns/page:flex-row @columns/page:flex-wrap'
 
 /** Leads to the choice of members to invite and cancels a gathering. In a project it is named "At this gathering" and leads to the line-ups of its projects and to the line-up at this gathering instead, and lists the members taken out there. An open gathering without invitations shows only this section, which then explains how members come to it. A closed one leaves it out unless it holds a notice. */
-export function InvitationActions({ gathering, deleted }: { gathering: Gathering; deleted: boolean }) {
+export function InvitationActions({ gathering, deleted, warnedAbove }: { gathering: Gathering; deleted: boolean; warnedAbove: boolean }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
   const inProject = gathering.projectIds.length > 0
   const open = !gathering.cancelled && !gathering.ended
-  const invitations = useListInvitations(gathering.id, { query: { enabled: open && !deleted } })
-  const members = useListMembers({ query: { enabled: open && !inProject } })
-  const lineUpAt = useListLineUpAt(gathering.id, { query: { enabled: open && inProject && !deleted } })
-  const sections = useListSections({ query: { enabled: open && inProject } })
-  const needed: AreaQuery[] = inProject ? [invitations, lineUpAt, sections] : [invitations, members]
+  const { invitations, members, lineUpAt, sections, needed } = useInvitationQueries(gathering.id, gathering, deleted)
   const neededState = stateOfAll(needed)
   const invitedCount = useRouterState({ select: (state) => state.location.state.invited })
   const lineUpSaved = useArrivalNotice('lineUpSaved')
@@ -125,8 +118,9 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
           name={translate(heading)}
           source={deleted && neededState === 'failed' ? 'loading' : neededState}
           skeleton={<Skeleton className="mb-4 h-11 w-48 rounded-lg" />}
-          retry={() => loadMissing(needed)}
+          retry={() => loadAgain(needed)}
           headingId="invitations-heading"
+          outOfDate={!warnedAbove && isAreaOutOfDate(needed)}
         >
           {nobody && !inProject && <p className="mb-4 max-w-reading text-muted-foreground">{translate('overview-nobody-text')}</p>}
           {nobody && projects && (

@@ -1,6 +1,7 @@
 import type { ErrorOption, FieldError } from 'react-hook-form'
 import type { ErrorCode, FieldError as ServerFieldError } from '@/api/generated/model'
 import type { Message } from '@/l10n/translate'
+import { orFallback } from '@/lib/succeeded'
 
 export type Refusal = { field: string; code: string; conflict?: string | null }
 
@@ -9,6 +10,8 @@ type Text = string | Message
 export type Texts = { gone?: Text; notAccepted?: Text } & Partial<Record<string, Text>>
 
 type Answer = { status: number; data?: unknown }
+
+export type RecordAbove = { read: () => Promise<Answer>; gone: Text }
 
 export const codeTexts: Record<ErrorCode, string> = {
   required: 'error-field-required',
@@ -71,6 +74,11 @@ export function messageOfAnswer({ status, data }: Answer, texts: Texts = {}): Me
   if (status === 403) return { id: 'error-wrong-address' }
   if (status === 500 && typeof data === 'string' && identifier.test(data)) return { id: 'error-failed', args: { id: data } }
   return status >= 500 ? noAnswer : notAccepted(texts)
+}
+
+export async function messageOfAnswerBelow(above: RecordAbove, answer: Answer, texts: Texts): Promise<Message> {
+  const read = answer.status === 404 ? await orFallback(above.read, undefined) : undefined
+  return messageOfAnswer(answer, read?.status === 404 ? { ...texts, gone: above.gone } : texts)
 }
 
 export function errorOfRefusal({ code, conflict }: Refusal): ErrorOption {

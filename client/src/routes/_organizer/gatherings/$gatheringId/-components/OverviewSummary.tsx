@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import type { Gathering, Overview } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { TallyBar } from '@/participation/TallyBar'
@@ -22,6 +22,7 @@ type OverviewSummaryProps = {
   gathering: Gathering
   overview: Overview
   notice?: Message
+  lastState: ReactNode
   /** Whether the notice takes the focus when it appears, because the action that led to it is gone. */
   focusNotice: boolean
   onReminded: (notice: Message) => Promise<void>
@@ -30,7 +31,7 @@ type OverviewSummaryProps = {
 }
 
 /** The summary of the overview: how many answered, the tally bar, the count per status, the actions to remind and to notify, failed mails and one sentence each about beds and cars and one about rides when members look for one. */
-export function OverviewSummary({ gathering, overview, notice, focusNotice, onReminded, onNotified, onMissingBeds }: OverviewSummaryProps) {
+export function OverviewSummary({ gathering, overview, lastState, notice, focusNotice, onReminded, onNotified, onMissingBeds }: OverviewSummaryProps) {
   const translate = useTranslate()
   const noticeAlert = useRef<HTMLDivElement>(null)
   const { rows, totals } = overview
@@ -51,6 +52,7 @@ export function OverviewSummary({ gathering, overview, notice, focusNotice, onRe
     <Section aria-label={translate('overview-title')} className="grid gap-4 @columns/page:grid-cols-[minmax(0,1fr)_min(var(--overview-side-share),var(--container-overview-side))] @columns/page:gap-8">
       <div className="flex flex-col gap-3">
         <h2 id="overview-answered" tabIndex={-1}>{translate('overview-answered', { answered, total: rows.length })}</h2>
+        {lastState}
         <TallyBar accepted={totals.accepted} tentative={totals.tentative} declined={totals.declined} total={rows.length} />
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           {statuses.map((status) => (

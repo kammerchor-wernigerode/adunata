@@ -1,3 +1,5 @@
+import { unexpectedStatus } from '@/api/requestError'
+
 export function statusOf(data: unknown): number | undefined {
   if (typeof data !== 'object' || data === null || !('status' in data) || typeof data.status !== 'number') return undefined
   return data.status
@@ -25,14 +27,39 @@ export function stateOfAll(queries: AreaQuery[]): Source<unknown>['state'] {
   return states.has('loading') ? 'loading' : 'loaded'
 }
 
-export function loadMissing(queries: AreaQuery[]): Promise<Reload[]> {
-  return Promise.all(queries.filter((query) => sourceOf(query).state !== 'loaded').map((query) => query.refetch({ cancelRefetch: false })))
+export function outOfDate(queries: AreaQuery[]): AreaQuery[] {
+  return queries.filter((query) => {
+    const source = sourceOf(query)
+    return source.state === 'loaded' && source.outOfDate
+  })
+}
+
+export function queriesAbovePage(page: AreaQuery[], areas: AreaQuery[][], retriedAbove: boolean): AreaQuery[] {
+  const oldAreas = areas.filter(isAreaOutOfDate)
+  return outOfDate(page).length > 0 || oldAreas.length > (retriedAbove ? 0 : 1) ? [...page, ...oldAreas.flat()] : []
+}
+
+export function isAreaOutOfDate(queries: AreaQuery[]): boolean {
+  return stateOfAll(queries) === 'loaded' && outOfDate(queries).length > 0
+}
+
+export function loadAgain(queries: AreaQuery[]): Promise<Reload[]> {
+  const old = outOfDate(queries)
+  return Promise.all(queries.filter((query) => sourceOf(query).state !== 'loaded' || old.includes(query)).map((query) => query.refetch({ cancelRefetch: false })))
 }
 
 export function loadedData<R extends Answer>(query: { data: R | undefined; error: unknown }): Loaded<R> | undefined {
   const source = sourceOf(query)
   if (source.state === 'failed') throw source.error
   return source.state === 'loaded' ? source.data : undefined
+}
+
+export function isGone(query: { data: unknown }): boolean {
+  return statusOf(query.data) === 404
+}
+
+export function dataUnlessGone<R extends Answer>(query: { data: R | undefined; error: unknown }): Loaded<R> | undefined {
+  return isGone(query) ? undefined : loadedData(query)
 }
 
 export function availableData<R extends Answer>(query: { data: R | undefined; error: unknown }): Loaded<R> | undefined {
@@ -44,10 +71,6 @@ export function answeredData<R extends Answer>(answer: R): Loaded<R> | undefined
   if (answer.status === 401) return undefined
   if (answer.status !== 200) throw unexpectedStatus(answer.status)
   return answer.data
-}
-
-function unexpectedStatus(status: number): Error {
-  return new Error(`The API answered with status ${status}`)
 }
 
 export function hasFailed(state: { status: string; data: unknown }): boolean {

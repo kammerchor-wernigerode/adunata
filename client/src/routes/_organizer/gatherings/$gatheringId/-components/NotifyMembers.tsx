@@ -2,7 +2,7 @@ import { useId, useRef } from 'react'
 import { notify } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
-import { Alert } from '@/components/ui/alert'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -71,6 +71,9 @@ export function NotifyMembers({
           event.preventDefault()
           back.current?.focus()
         }}
+        onCloseAutoFocus={(event) => {
+          if (document.activeElement !== document.body) event.preventDefault()
+        }}
       >
         <DialogHeader>
           <DialogTitle>{translate('notify-title')}</DialogTitle>
@@ -91,7 +94,7 @@ export function NotifyMembers({
           <p className="wrap-anywhere">{names}</p>
         )}
         <div role="alert" className="empty:hidden">
-          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+          {failure && <FailureAlert failure={failure} />}
         </div>
         <DialogFooter>
           <DialogClose asChild>

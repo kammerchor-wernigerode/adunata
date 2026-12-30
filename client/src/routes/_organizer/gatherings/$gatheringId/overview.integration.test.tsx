@@ -235,7 +235,7 @@ function germanPage(gathering: Gathering) {
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/gatherings/5'] }))
   return render(
     <QueryClientProvider client={queryClient}>
-      <LocalizationContext.Provider value={{ locale: 'de', chosenLocale: 'de', translate: deutsch, setLocale: () => {} }}>
+      <LocalizationContext.Provider value={{ locale: 'de', chosenLocale: 'de', localeFailed: false, translate: deutsch, setLocale: () => {} }}>
         <RouterProvider router={router} />
       </LocalizationContext.Provider>
     </QueryClientProvider>,
@@ -1355,7 +1355,7 @@ describe('remind pending members', () => {
     ['deadlinePassed', () => refusal('gathering', 'deadlinePassed'), 'The deadline for responses has passed in the meantime.'],
     ['begun', () => refusal('gathering', 'begun'), 'This gathering has begun in the meantime.'],
     ['a code it does not know', () => refusal('gathering', 'eclipsed'), 'Adunata did not accept this. Reload the page and try again.'],
-    ['a deleted gathering', gone, 'This gathering no longer exists.'],
+    ['a deleted gathering', gone, 'This gathering no longer exists. To the gatherings'],
     ['a wrong address', () => new HttpResponse(null, { status: 403 }), 'Adunata accepts nothing from the address of this page. Tell the operator.'],
   ])('keeps the dialog open and names the reason when the server refuses with %s', async (_, answer, text) => {
     server.use(http.post('*/api/gatherings/5/reminders', answer))
@@ -2025,6 +2025,32 @@ describe('notify members', () => {
     expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitwirkender benachrichtigt.')
   })
 
+  it('leaves the focus where it went before the closing dialog returns it', async () => {
+    projectPage()
+    const search = await screen.findByRole('searchbox', { name: 'Search name' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
+    const returnFocus = vi.fn<() => void>(() => search.focus())
+    screen.getByRole('dialog').addEventListener('focusScope.autoFocusOnUnmount', returnFocus)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(returnFocus).toHaveBeenCalledOnce())
+    expect(document.activeElement).toBe(search)
+  })
+
+  it('moves the focus to the heading and not to the notice when "Try again" works after a failed reload', async () => {
+    const calls = notifyCalls()
+    projectPage()
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (4)' })
+    server.use(http.get('*/api/gatherings/5/overview', () => (calls.length > 0 ? failure() : HttpResponse.json(overviewOf(notifyRows(4))))))
+    await userEvent.click(trigger)
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
+    const notice = await within(summary()).findByText('4 members of the line-up notified.')
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(afterNotifying()))))
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('overview-answered')))
+  })
+
   it('shows the notice as soon as its button is gone, while the list of invitations still loads', async () => {
     const calls = notifyCalls()
     projectPage()
@@ -2065,7 +2091,7 @@ describe('notify members', () => {
 
   it.each([
     ['a cancelled gathering', () => refusal('gathering', 'cancelled'), 'This gathering was cancelled in the meantime.'],
-    ['a deleted gathering', gone, 'This gathering no longer exists.'],
+    ['a deleted gathering', gone, 'This gathering no longer exists. To the gatherings'],
     ['a fault of the server', failure, failedText],
   ])('keeps the dialog open and names %s', async (_, answer, text) => {
     server.use(http.post('*/api/gatherings/5/notifications', answer))
