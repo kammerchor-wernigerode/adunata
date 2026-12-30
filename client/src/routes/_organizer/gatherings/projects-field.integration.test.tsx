@@ -118,7 +118,7 @@ function observeProjects(queryClient: QueryClient) {
 
 async function projectsSettled(queryClient: QueryClient) {
   await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ fetchStatus: 'idle' }))
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  await act(resultRendered)
 }
 
 const outsideField = { ignore: 'fieldset p, .sr-only' }
@@ -675,7 +675,8 @@ describe('field of the projects', () => {
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
     for (const answer of gatherings) answer()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    await act(resultRendered)
     expect(router.state.location.pathname).toBe('/gatherings/new')
     expect(requests).not.toContain('POST /api/gatherings')
     expect(screen.queryByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeNull()

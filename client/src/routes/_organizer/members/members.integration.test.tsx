@@ -1480,7 +1480,7 @@ function counted(members: Member[], sections: Section[]) {
   return requests
 }
 
-/** Waits until the router is idle and no query fetches, and again after a pause, so a reload that starts a few tasks later has reached the mock too. */
+/** Waits until the router is idle and no query fetches, and again after the page has rendered the results, so a reload that starts with them has reached the mock too. */
 async function settled({ router, queryClient }: Pick<ReturnType<typeof renderApp>, 'router' | 'queryClient'>) {
   const idle = () =>
     waitFor(() => {
@@ -1488,7 +1488,7 @@ async function settled({ router, queryClient }: Pick<ReturnType<typeof renderApp
       expect(queryClient.isFetching()).toBe(0)
     })
   await idle()
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  await act(resultRendered)
   await idle()
 }
 
