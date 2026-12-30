@@ -60,7 +60,7 @@ On opening this dialog the focus SHALL lie on "Back", so that Enter sends nothin
 - **THEN** the dialog closes, the focus is on "Notify line-up (4)" and no mail is queued
 
 ### Requirement: Outcome of "Notify line-up" on the overview
-After the server accepts, the dialog SHALL close, the overview SHALL reload and the success alert "4 members of the line-up notified.", in German "4 Mitwirkende benachrichtigt.", or "One member of the line-up notified.", in German "Ein Mitwirkender benachrichtigt.", SHALL stand in the summary and take the focus. When the server refuses or fails, the dialog SHALL stay open and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"` inside it, and nothing SHALL be sent.
+After the server accepts, the dialog SHALL close, the overview SHALL reload and the success alert "4 members of the line-up notified.", in German "4 Mitwirkende benachrichtigt.", or "One member of the line-up notified.", in German "Ein Mitwirkender benachrichtigt.", SHALL stand in the summary and take the focus. When the server reports a count of 0, the alert SHALL read "Nobody left to notify.", in German "Niemand mehr zu benachrichtigen." When the server refuses or fails, the dialog SHALL stay open and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"` inside it, and nothing SHALL be sent.
 
 #### Scenario: Server accepts
 - **WHEN** an organizer confirms with "Notify" and the server reports a count of 4

@@ -15,6 +15,10 @@ A member SHALL count as notified in a project while the invitation of the member
 - **WHEN** Ben is notified only at a gathering that lies in Passion and not in Weihnachtsoratorium, and he is in the line-up of both
 - **THEN** Ben does not count as notified in Weihnachtsoratorium
 
+#### Scenario: Gathering shared with another project
+- **WHEN** Ben is in the line-ups of Passion and Weihnachtsoratorium, "Probe" lies in both, and the notification of Passion notified him at "Probe"
+- **THEN** Ben counts as notified in Weihnachtsoratorium too, and a gathering that lies only in Weihnachtsoratorium still reads "not notified yet" for him
+
 ### Requirement: Recipients of the notification of a project
 The notification of a project SHALL go to each active member of its line-up who is not notified in the project and who stands, not taken out, at one or more gatherings of the project that are neither cancelled nor ended. A begun gathering, a gathering with a passed deadline and a gathering with a response that an organizer saved SHALL count. An inactive member and an asked member SHALL never receive it.
 
@@ -184,6 +188,13 @@ After a successful send the dialog SHALL close and the page of the project SHALL
 - **WHEN** an organizer sends the notification to 11 recipients who all stand at a gathering that takes responses
 - **THEN** the dialog closes, "11 members of the line-up notified." stands below the head of the page and holds the focus, "Notify line-up" is missing and the section offers "Remind line-up (11)"
 
+### Requirement: Notice when nobody is left to notify
+When the server reports a count of 0 after "Notify line-up" on the page of a project, the notice SHALL read "Nobody left to notify.", in German "Niemand mehr zu benachrichtigen.", at the place and in the form of "Notice after notifying the line-up of a project", and SHALL take the focus.
+
+#### Scenario: Line-up notified meanwhile
+- **WHEN** another organizer notified the line-up after the page opened, and the organizer confirms with "Notify"
+- **THEN** the dialog closes, no further mail is queued and "Nobody left to notify." holds the focus
+
 ### Requirement: "Resend" for a member who is not notified
 While a member of the line-up is a recipient of the notification of the project, the section "Link to the project" of the page of the member SHALL offer "Resend", in German "Neu senden", at the place that ""Resend" for one member of the line-up" gives, with the sentence "Resend sends the invitation to the project.", in German "Neu senden schickt die Einladung zum Projekt.", in place of the one about the reminder.
 
@@ -335,11 +346,15 @@ For a recipient of the reminder "Resend" SHALL send the reminder of the project 
 - **THEN** the outbox holds one reminder of the project to Clara, her old link opens the page of an invalid link and the page shows "Reminder sent to Clara Grün." with the focus
 
 ### Requirement: Reading the member again after "Resend"
-After a "Resend" that reaches nobody and after every failed "Resend" the section "Link to the project" SHALL read the member again, apart from a status 404, whose text SHALL stay on the page.
+After a "Resend" that reaches nobody and after every failed "Resend" the section "Link to the project" SHALL read the member again, also when no answer arrives, apart from a status 404, whose text SHALL stay on the page.
 
 #### Scenario: Resend fails
 - **WHEN** the server answers "Resend" on the page of Clara Grün with status 500
 - **THEN** the section shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and reads Clara again
+
+#### Scenario: Answer is lost
+- **WHEN** the server sends the mail after "Resend" on the page of Clara Grün and its answer never arrives
+- **THEN** the section shows "Adunata did not answer. Try again in a moment." and the state of the new link and mail
 
 ### Requirement: Recipients in the reads of the line-up
 Each member of `GET /api/projects/{id}/line-up` and the member of `GET /api/projects/{id}/line-up/{memberId}` SHALL carry `remindable`, which SHALL be true exactly when the member is a recipient of the reminder of the project at the moment of the read.
