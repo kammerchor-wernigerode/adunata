@@ -128,6 +128,11 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     })
   }
 
+  function clearShown() {
+    clearNotices()
+    onChange((current) => ({ ...current, ticked: current.ticked.filter((id) => tickable.has(id) && !tickableRows.includes(id)) }))
+  }
+
   function view(next: Choice['view']) {
     setShownSelected(ticked)
     change({ view: next })
@@ -245,7 +250,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
               id="invite-all-shown"
               checked={allRowsTicked || (tickedRows.length > 0 && 'indeterminate')}
               disabled={tickableRows.length === 0}
-              onCheckedChange={(checked) => tick(tickableRows, checked === true)}
+              onCheckedChange={(checked) => (checked === true ? tick(tickableRows, true) : clearShown())}
             />
             <label htmlFor="invite-all-shown" className="flex min-h-11 min-w-0 flex-1 items-center py-2 text-sm text-muted-foreground">
               {translate('invite-all-shown')}

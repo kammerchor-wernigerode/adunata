@@ -477,6 +477,26 @@ describe('choice of members to invite', () => {
     expect(stateOf(box(/Miriam Çelik/))).toBe('false')
   })
 
+  it('drops the tick of a member invited meanwhile when the checkbox in the head clears, so that it does not come back', async () => {
+    const { queryClient } = openChoice()
+    const load = async (invited: Member[]) => {
+      handlers({ invited })
+      await act(() => queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(5) }))
+    }
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    await load([hannah])
+    await waitFor(() => expect(rowBoxes()).toHaveLength(2))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'miriam')
+    await userEvent.click(headBox())
+    await userEvent.click(headBox())
+    await load([])
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Search members by name' }))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
+    expect(stateOf(box(/Hannah Grünewald/))).toBe('false')
+    expect(stateOf(box(/Ada Lovelace/))).toBe('true')
+  })
+
   it('keeps the rows of the view "Selected" when the checkbox in the head clears them and ticks them again', async () => {
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
