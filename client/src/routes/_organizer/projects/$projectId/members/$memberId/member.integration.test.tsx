@@ -211,20 +211,6 @@ describe('page of one member in a project', () => {
     expect(screen.getByText(/Clara Grün bleibt am Treffen Generalprobe, denn Clara Grün wirkt auch in den Projekten Johannes und Passion mit\.$/)).toBeTruthy()
   })
 
-  it('sends a member outside the line-up to the page of the project', async () => {
-    serve()
-    server.use(http.get('*/api/projects/7/line-up/3', () => new HttpResponse(null, { status: 404 })))
-    const { router } = renderApp('/projects/7/members/3')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
-  })
-
-  it('sends an unknown project to the gathering list', async () => {
-    serve()
-    server.use(http.get('*/api/projects/8', () => new HttpResponse(null, { status: 404 })), http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects: [] })))
-    const { router } = renderApp('/projects/8/members/2')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
   it('shows the error of the route when the member fails to load', async () => {
     silenceProvokedErrors('The API answered with status 500')
     serve()
@@ -272,13 +258,16 @@ describe('page of one member in a project', () => {
     expect(router.state.location.pathname).toBe('/projects/7/members/2')
   })
 
-  it('opens the page of the project without a request when the member leaves the line-up behind the question', async () => {
+  it('shows the page for a missing record without a request when the member leaves the line-up behind the question', async () => {
     const changes = serve()
     const { queryClient, router } = renderApp('/projects/7/members/2')
     await openQuestion('Remove from the line-up')
     server.use(http.get('*/api/projects/7/line-up/2', () => new HttpResponse(null, { status: 404 })))
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up/2'] }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    const heading = await screen.findByRole('heading', { level: 1, name: 'This page does not exist' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(screen.getByText('Perhaps the member no longer takes part.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7/members/2')
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(changes).toEqual([])
   })
@@ -596,6 +585,21 @@ describe('page of an asked member in a project', () => {
     server.use(http.post('*/api/projects/7/members/4/revocation', gone), http.get('*/api/projects/7/line-up/4', gone))
     await userEvent.click(revoke)
     expect((await within(linkSection()).findByText('Mia Zander no longer belongs to this project.')).closest('[role="alert"]')).toBeTruthy()
+  })
+
+  it.each([
+    ['"Revoke link"', () => http.post('*/api/projects/7/members/4/revocation', gone), async () => userEvent.click(screen.getByRole('button', { name: 'Revoke link' }))],
+    ['"Stop asking"', () => http.delete('*/api/projects/7/asked/4', gone), async () => confirmQuestion('Stop asking')],
+    ['the check of "Add to the line-up"', () => http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 1 }, { status: 201 })), async () => userEvent.click(screen.getByRole('button', { name: 'Add to the line-up' }))],
+  ])('names the deleted project and not the member after %s', async (_, handler, press) => {
+    serveAsked()
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('button', { name: 'Revoke link' })
+    server.use(handler(), http.get('*/api/projects/7/line-up/4', gone), http.get('*/api/projects/7', gone))
+    await press()
+    const text = await screen.findByText('This project no longer exists.', { exact: false })
+    expect(within(text).getByRole('link', { name: 'To the gatherings', hidden: true }).getAttribute('href')).toBe('/gatherings')
+    expect(screen.queryByText('Mia Zander no longer belongs to this project.', { exact: false })).toBeNull()
   })
 
   it('states an addition in the language chosen afterwards', async () => {

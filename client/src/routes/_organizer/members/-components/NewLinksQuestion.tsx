@@ -1,6 +1,6 @@
 import { useId, useRef, type ComponentProps } from 'react'
 import { ActionButton } from '@/components/ActionButton'
-import { Alert } from '@/components/ui/alert'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
@@ -44,7 +44,7 @@ export function NewLinksQuestion({ open, count, mail, onCancel, onDecide, onClos
           <DialogDescription>{translate('member-links-text', { count })}</DialogDescription>
         </DialogHeader>
         <div role="alert" className="empty:hidden">
-          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+          {failure && <FailureAlert failure={failure} />}
         </div>
         <DialogFooter className="sm:flex-col-reverse">
           <DialogClose asChild>

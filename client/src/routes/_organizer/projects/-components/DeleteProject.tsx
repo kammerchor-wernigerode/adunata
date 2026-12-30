@@ -7,7 +7,14 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 
-export function DeleteProject({ project, locked, onDeleted }: { project: Project; locked: boolean; onDeleted: () => Promise<void> }) {
+type DeleteProjectProps = {
+  project: Project
+  locked: boolean
+  onDeleted: () => Promise<void>
+  onQuestionChange?: (open: boolean) => void
+}
+
+export function DeleteProject({ project, locked, onDeleted, onQuestionChange }: DeleteProjectProps) {
   const id = useId()
   const translate = useTranslate()
   const consequence = [
@@ -38,6 +45,7 @@ export function DeleteProject({ project, locked, onDeleted }: { project: Project
         disabled={locked}
         runningText="running-delete"
         onConfirm={remove}
+        onOpenChange={onQuestionChange}
       />
     </Section>
   )

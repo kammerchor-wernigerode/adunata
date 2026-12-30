@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useId } from 'react'
 import { getListGatheringsQueryOptions, useListGatherings } from '@/api/generated/api'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -41,6 +42,7 @@ function GatheringListPage() {
 
   return (
     <>
+      <LastState queries={[gatherings]} />
       <PageTitle
         id={titleId}
         title={translate('gatherings-title')}

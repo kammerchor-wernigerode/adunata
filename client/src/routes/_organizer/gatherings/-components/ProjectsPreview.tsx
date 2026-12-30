@@ -9,11 +9,11 @@ type Props = {
   ticked: number[]
   projects: Project[]
   gathering?: Gathering
-  invited: number | undefined
+  invited: number
   /** The last day of the form as an ISO date, or empty while none is chosen. */
   lastDay: string
   today: string
-  /** Whether the last change of a tick met known counts of the gathering. Only then the hidden region speaks the first sentence. */
+  /** Whether the counts of the gathering are still those of the last change of a tick. Only then the hidden region speaks the first sentence. */
   announce: boolean
 }
 
@@ -25,7 +25,7 @@ export function ProjectsPreview({ ticked, projects, gathering, invited, lastDay,
   const canJoin = invited === 0 && !gathering?.cancelled && !(lastDay && lastDay < today)
   const joining = canJoin ? projects.filter((project) => ticked.includes(project.id)) : []
   const lineUps = useQueries({ queries: joining.map((project) => getListLineUpQueryOptions(project.id)) })
-  const leaving = !gathering?.ended && invited !== undefined && invited > 0 && stored.some((projectId) => !ticked.includes(projectId)) && ticked.every((projectId) => stored.includes(projectId))
+  const leaving = !gathering?.ended && invited > 0 && stored.some((projectId) => !ticked.includes(projectId)) && ticked.every((projectId) => stored.includes(projectId))
 
   function joiningSentences(): string[] {
     const loaded = joining.map((project, index) => {

@@ -11,10 +11,10 @@ import type { StartAndEnd } from '@/lib/dayOrTime'
 import { startPageClock } from '@/lib/pageClock'
 import { type ShownPage, shownPageOf } from '@/lib/shownPage'
 import { resetOverviewViewOutside } from '@/participation/overviewStore'
-import { resetMemberList } from '@/roster/memberListStore'
+import { memberListSearch, resetMemberList } from '@/roster/memberListStore'
 import { routeTree } from './routeTree.gen'
 
-export type RouterContext = { queryClient: QueryClient; shownPage: () => ShownPage | undefined; rememberPage: (location: ParsedLocation) => void }
+export type RouterContext = { queryClient: QueryClient; shownPage: () => ShownPage | undefined; rememberPage: (location: ParsedLocation) => void; memberListSearch: typeof memberListSearch }
 
 function gatheringOf(page: { routeId: string; params: object; search: object } | undefined): number | undefined {
   if (page && 'gatheringId' in page.params) return Number(page.params.gatheringId)
@@ -26,7 +26,7 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
   const router = createRouter({
     routeTree,
     history,
-    context: { queryClient, shownPage: (): ShownPage | undefined => shownPageOf(router), rememberPage: (location: ParsedLocation): void => rememberPage(router, location) },
+    context: { queryClient, shownPage: (): ShownPage | undefined => shownPageOf(router), rememberPage: (location: ParsedLocation): void => rememberPage(router, location), memberListSearch },
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: NotFound,
     notFoundMode: 'root',

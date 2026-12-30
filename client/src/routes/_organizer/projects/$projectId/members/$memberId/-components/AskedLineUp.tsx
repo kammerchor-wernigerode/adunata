@@ -10,8 +10,8 @@ import type { Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { finished, orFallback } from '@/lib/succeeded'
-import { messageOfAnswer, noAnswer } from '@/lib/refusal'
-import { memberGone, namesGone, projectGone } from './goneTexts'
+import { messageOfAnswer, messageOfAnswerBelow, noAnswer } from '@/lib/refusal'
+import { memberGone, namesGone, projectAbove, projectGone } from './goneTexts'
 
 type AskedLineUpProps = {
   projectId: number
@@ -49,15 +49,15 @@ export function AskedLineUp({ projectId, entry, submission, onDone, onQuestionCh
   /** Whether the member stands in the line-up now, because saving the line-up skips a member who became inactive meanwhile. */
   async function joinedNow(): Promise<Outcome> {
     const result = await getLineUpEntry(projectId, entry.memberId)
-    if (result.status !== 200) return messageOfAnswer(result, { gone })
+    if (result.status !== 200) return messageOfAnswerBelow(projectAbove(projectId), result, { gone })
     return result.data.asked ? { id: 'asked-add-inactive' } : true
   }
 
   async function stop() {
     const result = await stopAsking(projectId, entry.memberId)
     if (result.status !== 204) {
-      const left = await orFallback(async () => (await getLineUpEntry(projectId, entry.memberId)).status === 404, false)
-      if (left) return gone
+      const read = await orFallback(() => getLineUpEntry(projectId, entry.memberId), undefined)
+      if (read?.status === 404) return messageOfAnswerBelow(projectAbove(projectId), read, { gone })
       await onDone()
       await resultRendered()
       return joinedByNow() || messageOfAnswer(result, { gone })

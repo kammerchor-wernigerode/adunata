@@ -33,4 +33,10 @@ describe('reload after a save', () => {
     await reloadAfterSave<string>(queryClient, key, () => 'saved')
     expect(queryClient.getQueryData(key)).toBe('from the server')
   })
+
+  it('keeps the error of the reload, so that the page can tell that the rest is old', async () => {
+    const queryClient = shownResponse(() => Promise.reject(new Error('no answer')))
+    await reloadAfterSave<string>(queryClient, key, () => 'saved')
+    expect(queryClient.getQueryState(key)).toMatchObject({ data: 'saved', status: 'error', isInvalidated: true })
+  })
 })

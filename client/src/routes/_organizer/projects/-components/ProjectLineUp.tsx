@@ -2,13 +2,13 @@ import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
 import { notifyLineUp, remindLineUp, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import type { LineUpMember, Project, Section } from '@/api/generated/model'
-import { LoadFailed } from '@/components/LoadFailed'
+import { Area } from '@/components/Area'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { isAreaOutOfDate, loadAgain, loadedData } from '@/lib/source'
 import { LineUpNames } from './LineUpNames'
 import { foldGroup, useLineUpGroups } from './lineUpStorage'
 import { MailLineUp } from './MailLineUp'
@@ -32,7 +32,7 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
 }
 
 /** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to notify the members of the line-up who are not notified at any gathering of the project, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
-export function ProjectLineUp({ project, onSent }: { project: Project; onSent: (notice: Message) => Promise<void> }) {
+export function ProjectLineUp({ project, warnedAbove, onSent }: { project: Project; warnedAbove: boolean; onSent: (notice: Message) => Promise<void> }) {
   const projectId = project.id
   const failedToLoad = useFailedToLoad()
   const translate = useTranslate()
@@ -150,13 +150,17 @@ export function ProjectLineUp({ project, onSent }: { project: Project; onSent: (
           </p>
         )}
       </div>
-      {failed && (
-        <LoadFailed
-          retry={() => Promise.all([lineUp.refetch(), sections.refetch(), failedToLoad(asked) && asked.refetch()])}
-          focusAfterwards="line-up-heading"
-          alsoReloads={['asked-heading']}
-        />
-      )}
+      <Area
+        name={translate('line-up-legend')}
+        source={failed ? 'failed' : 'loaded'}
+        skeleton={null}
+        retry={() => (failed ? Promise.all([lineUp.refetch(), sections.refetch(), failedToLoad(asked) && asked.refetch()]) : loadAgain([lineUp, sections]))}
+        headingId="line-up-heading"
+        alsoReloads={failed ? ['asked-heading'] : []}
+        outOfDate={!warnedAbove && isAreaOutOfDate([lineUp, sections])}
+      >
+        {(lastState) => lastState}
+      </Area>
       {members && members.length === 0 && <p className="max-w-reading text-muted-foreground">{translate('line-up-empty')}</p>}
       {members && members.length > 0 && sectionList?.length === 0 && <LineUpNames projectId={projectId} members={members} className="columns-[var(--container-name-column-narrow)_2] gap-x-6 @columns/page:columns-name-column" />}
       {members && members.length > 0 && sectionList && sectionList.length > 0 && (

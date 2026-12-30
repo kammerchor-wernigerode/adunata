@@ -1,6 +1,6 @@
 import { useEffect, useId, type ComponentProps, type ReactElement } from 'react'
 import { ActionButton } from '@/components/ActionButton'
-import { Alert } from '@/components/ui/alert'
+import { FailureAlert } from '@/components/FailureAlert'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -59,7 +59,7 @@ export function QuestionDialog({ open, onOpenChange, trigger, title, description
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         <div role="alert" className="empty:hidden">
-          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+          {failure && <FailureAlert failure={failure} />}
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel id={backId} disabled={pending} className={wrappingLabel}>

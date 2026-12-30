@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import type { Gathering, Overview, Section } from '@/api/generated/model'
@@ -40,7 +40,9 @@ function emptyMessage(translate: Translate, sections: Section[], criteria: Crite
   return translate('overview-empty-filters')
 }
 
-export function OverviewContent({ gathering, overview, onAsk }: { gathering: Gathering; overview: Overview; onAsk: (mail: MailToAsk) => void }) {
+type OverviewContentProps = { gathering: Gathering; overview: Overview; lastState: ReactNode; onAsk: (mail: MailToAsk) => void }
+
+export function OverviewContent({ gathering, overview, lastState, onAsk }: OverviewContentProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const id = useId()
@@ -106,6 +108,7 @@ export function OverviewContent({ gathering, overview, onAsk }: { gathering: Gat
       <OverviewSummary
         gathering={gathering}
         overview={overview}
+        lastState={lastState}
         notice={notice}
         focusNotice={focusNotice}
         onReminded={reminded}

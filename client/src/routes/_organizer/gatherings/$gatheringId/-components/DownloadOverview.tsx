@@ -3,7 +3,7 @@ import { type MouseEvent, useState } from 'react'
 import { getOverviewCsvUrl } from '@/api/generated/api'
 import { ActionLabel } from '@/components/ActionLabel'
 import { ActionStatus } from '@/components/ActionStatus'
-import { Alert } from '@/components/ui/alert'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Button } from '@/components/ui/button'
 import { useActionSign } from '@/hooks/useActionSign'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -41,7 +41,7 @@ export function DownloadOverview({ gatheringId }: { gatheringId: number }) {
         </p>
       </div>
       <div role={openedWithFailure ? undefined : 'alert'} className="mt-3 max-w-reading empty:hidden">
-        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+        {failure && <FailureAlert failure={failure} />}
       </div>
     </div>
   )
