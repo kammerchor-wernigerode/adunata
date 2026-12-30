@@ -3,9 +3,11 @@ import { SkeletonLine } from '@/components/SkeletonLine'
 import { SkeletonWords } from '@/components/SkeletonWords'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSkeletonShape } from '@/hooks/skeletonShape'
+import { useCoarsePointer } from '@/hooks/useCoarsePointer'
 import { useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
 import { rowColumns } from './InvitationRow'
+import { onOneLineWithRoom, upToWidthOfOtherLabel } from './labelWidth'
 import { statuses } from './rows'
 import { StaffingSkeleton } from './StaffingSkeleton'
 
@@ -18,6 +20,7 @@ const rowsBeyondWindow = 14
 
 export function OverviewSkeleton({ remindable }: { remindable: boolean }) {
   const translate = useTranslate()
+  const coarsePointer = useCoarsePointer()
   const sections = useSkeletonShape((shape) => shape.sections)
   const filters = [
     { group: 'status', chips: statusChips },
@@ -25,6 +28,10 @@ export function OverviewSkeleton({ remindable }: { remindable: boolean }) {
     { group: 'beds', chips: bedChips },
     { group: 'cars', chips: carChips },
   ]
+  const selects = [
+    { label: 'overview-sort', otherLabel: 'overview-group-by', options: ['overview-sort-name', 'overview-sort-arrival'] },
+    { label: 'overview-group-by', otherLabel: 'overview-sort', options: [...(sections > 0 ? (['overview-group-section'] as const) : []), 'overview-group-status', 'overview-group-none'] },
+  ] as const
   return (
     <>
       <Section className="grid gap-4 @columns/page:grid-cols-[minmax(0,1fr)_min(var(--overview-side-share),var(--container-overview-side))] @columns/page:gap-8">
@@ -66,11 +73,21 @@ export function OverviewSkeleton({ remindable }: { remindable: boolean }) {
         ))}
         <Skeleton className="h-11 w-40 rounded-lg @columns/page:hidden" />
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <SkeletonLine bar="w-14" />
-        <Skeleton className="h-11 w-32 rounded-lg" />
-        <SkeletonLine bar="w-20" />
-        <Skeleton className="h-11 w-32 rounded-lg" />
+      <div data-part="sort-and-group" className="flex flex-col gap-4 @reading/page:flex-row @reading/page:flex-wrap">
+        {selects.map(({ label, otherLabel, options }) => (
+          <div key={label} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div data-other-label={translate(otherLabel)} className={cn('leading-snug font-semibold', upToWidthOfOtherLabel)}>
+              <SkeletonWords className={onOneLineWithRoom}>{translate(label)}</SkeletonWords>
+            </div>
+            <Skeleton className="grid h-11 rounded-lg border border-transparent pr-9 pl-3">
+              {(coarsePointer ? options : options.slice(0, 1)).map((option) => (
+                <span key={option} className="invisible col-start-1 row-start-1 truncate">
+                  {translate(option)}
+                </span>
+              ))}
+            </Skeleton>
+          </div>
+        ))}
       </div>
       <SkeletonLine className="text-sm" bar="w-28" />
       <Section padded={false} className="@container/list divide-y divide-border">
