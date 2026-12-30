@@ -3,7 +3,7 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http, type RequestHandler } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListGatheringsQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -20,6 +20,7 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, Invitation, Member, Overview, OverviewRow } from '@/api/generated/model'
+import { resultRendered } from '@/lib/resultRendered'
 import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
@@ -124,7 +125,7 @@ const failedCard = () => screen.getByRole('heading', { level: 2, name: 'Response
 const invitations = () => screen.getByRole('region', { name: /Invitations|Nobody invited yet|At this gathering/ })
 const alerts = () => screen.getAllByRole('alert').map((region) => region.textContent).filter(Boolean)
 const deletion = () => screen.getByRole('heading', { level: 2, name: 'Delete gathering' }).closest('section')!
-const neighbourLinks = () => within(screen.getByRole('navigation', { name: 'Previous and next gathering' })).getAllByRole('link')
+const neighbourLinks = () => within(screen.getByRole('navigation', { name: 'Previous and next gathering', hidden: true })).getAllByRole('link', { hidden: true })
 const neighbourTargets = () => neighbourLinks().map((link) => link.getAttribute('href'))
 const lockedNeighbours = () => neighbourLinks().map((link) => [link.textContent, link.getAttribute('aria-disabled'), link.getAttribute('href')])
 const bothLocked = [['Previous gathering', 'true', null], ['Next gathering', 'true', null]]
@@ -398,6 +399,19 @@ describe('links to the neighbours while the list of gatherings is missing', () =
     expect(screen.queryByRole('link', { name: /Gathering 5/ })).toBeNull()
     list.answer(HttpResponse.json({ ...threeGatherings, upcoming: threeGatherings.upcoming.slice(2) }))
     await waitFor(() => expect(screen.queryByRole('link', { name: /Gathering 4/ })).toBeNull())
+  })
+
+  it('keep their targets after a deletion until the list of gatherings opens', async () => {
+    serve(getListGatheringsMockHandler(threeGatherings), http.delete('*/api/gatherings/5', () => new HttpResponse(null, { status: 204 })))
+    const { queryClient, router } = renderApp('/gatherings/5')
+    await waitFor(() => expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6']))
+    const navigate = vi.spyOn(router, 'navigate').mockReturnValue(new Promise(() => {}))
+    const question = await openQuestion('Delete gathering')
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete gathering' }))
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    await act(resultRendered)
+    expect(JSON.stringify(queryClient.getQueryData(getListGatheringsQueryKey()))).not.toContain('Gathering 5')
+    expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6'])
   })
 
   it('do not hold back the notice about a member taken back while the list loads again', async () => {

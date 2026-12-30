@@ -99,7 +99,7 @@ function GatheringPage() {
     <>
       <LastState queries={above} areas={['overview-answered', 'invitations-heading']} onRetryChange={setRetriedAbove} />
       <div className="flex min-w-0 flex-col gap-3">
-        <NeighbourLinks gatheringId={data.id} />
+        <NeighbourLinks gatheringId={data.id} deleted={deleted} />
         <p className="font-heading font-medium text-muted-foreground italic">
           {places.length > 0 && `${joinPlaces(places, locale)}, `}
           {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
