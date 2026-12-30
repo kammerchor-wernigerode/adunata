@@ -27,7 +27,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/source'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { gone, refusal } from '@/testing/answers'
+import { failedText, failure as serverFailure, gone, refusal } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -145,6 +145,7 @@ function lineUp(count: number, sectionOf: (index: number) => number | null = () 
     active: !inactive.includes(index),
     counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
     lapsingAcceptances: 0,
+    notifiable: false,
     remindable: false,
     linkActive: false,
   }))
@@ -1072,8 +1073,8 @@ describe('line-up of a project', () => {
 
   it('opens the page of a member from a name', async () => {
     signedIn()
-    withLineUp([{ memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false, linkActive: false }])
-    server.use(getGetLineUpEntryMockHandler({ memberId: 2, firstName: 'Clara', lastName: 'Grün', active: true, asked: false, link: null, gatherings: [], declines: [], remindable: false }))
+    withLineUp([{ memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, notifiable: false, remindable: false, linkActive: false }])
+    server.use(getGetLineUpEntryMockHandler({ memberId: 2, firstName: 'Clara', lastName: 'Grün', active: true, asked: false, link: null, gatherings: [], declines: [], notifiable: false, remindable: false }))
     const { router } = renderApp('/projects/7')
     const name = await screen.findByRole('link', { name: 'Clara Grün' })
     expect(name.getAttribute('href')).toBe('/projects/7/members/2')
@@ -1786,6 +1787,170 @@ describe('action "Remind line-up" of a project', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
     expect(await screen.findByText('3 reminders sent.')).toBeTruthy()
     expect(calls).toHaveLength(1)
+  })
+})
+
+function notifiableMembers(count: number): LineUpMember[] {
+  return lineUp(count).map((member) => Object.assign(member, { notifiable: true }))
+}
+
+function notificationCalls(members: LineUpMember[], answer: () => Response | Promise<Response>) {
+  const calls: unknown[] = []
+  server.use(
+    http.get('*/api/projects/7/line-up', () => HttpResponse.json(calls.length === 0 ? members : members.map((member) => ({ ...member, notifiable: false, remindable: true })))),
+    http.post('*/api/projects/7/notifications', async ({ request }) => {
+      const body = await request.json()
+      const response = await answer()
+      if (response.ok) calls.push(body)
+      return response
+    }),
+  )
+  return calls
+}
+
+const accepted = (count: number) => () => HttpResponse.json({ count }, { status: 201 })
+
+async function openNotification(count: number) {
+  await userEvent.click(await screen.findByRole('button', { name: `Notify line-up (${count})` }))
+  return screen.findByRole('dialog', { name: 'Notify the line-up?' })
+}
+
+describe('action "Notify line-up" of a project', () => {
+  it('stands between "Invite members" and "Remind line-up" and leaves the primary variant to "Invite members"', async () => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    withLineUp([...notifiableMembers(3), ...recipients(2).map((member) => Object.assign(member, { memberId: member.memberId + 50 }))])
+    const { container } = renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (5)' })).closest('section')!
+    const notify = await within(section).findByRole('button', { name: 'Notify line-up (3)' })
+    const actions = [...section.querySelectorAll('a, button')].slice(0, 4)
+    expect(actions.map(labelOf)).toEqual(['Invite members', 'Notify line-up (3)', 'Remind line-up (2)', 'Set line-up'])
+    expect(actions.filter((action) => action.getAttribute('data-variant') !== 'outline').map(labelOf)).toEqual(['Invite members'])
+    expect(notify.getAttribute('data-variant')).toBe('outline')
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('notify-members', { count: 11 })).toBe('Mitwirkende benachrichtigen (11)')
+  })
+
+  it('is missing without a recipient', async () => {
+    signedIn([spanned(1)])
+    withLineUp(recipients(3))
+    renderApp('/projects/7')
+    await screen.findByRole('button', { name: 'Remind line-up (3)' })
+    expect(screen.queryByRole('button', { name: /^Notify line-up/ })).toBeNull()
+  })
+
+  it('stays enabled while the only gathering has begun and names one recipient', async () => {
+    signedIn([spanned(1)])
+    const begun = entry(20)
+    withGatherings({ upcoming: [{ ...begun, gathering: { ...begun.gathering, begun: true } }], pastAndCancelled: [] })
+    withLineUp(notifiableMembers(1))
+    renderApp('/projects/7')
+    const invite = await screen.findByRole('button', { name: 'Invite members' })
+    expect(invite.getAttribute('aria-disabled')).toBe('true')
+    const dialog = await openNotification(1)
+    expect(within(dialog).getByText('One member of the line-up receives one invitation to the whole project Weihnachtsoratorium.')).toBeTruthy()
+    expect(within(dialog).getByText('First0 Last00')).toBeTruthy()
+  })
+
+  it('names the project and its recipients in the dialog', async () => {
+    signedIn([spanned(1)])
+    const [ben, clara] = notifiableMembers(2)
+    withLineUp([{ ...ben!, firstName: 'Ben', lastName: 'Adler' }, { ...clara!, firstName: 'Clara', lastName: 'Grün' }])
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    expect(within(dialog).getByText('2 members of the line-up each receive one invitation to the whole project Weihnachtsoratorium.')).toBeTruthy()
+    expect(within(dialog).getByText('Ben Adler and Clara Grün')).toBeTruthy()
+    expect(within(dialog).getAllByRole('button').map(labelOf)).toEqual(['Back', 'Notify'])
+    expect(deutsch('line-up-notify-text', { count: 1, name: 'Weihnachtsoratorium' })).toBe('Einer der Mitwirkenden bekommt eine Einladung zum ganzen Projekt Weihnachtsoratorium.')
+    expect(deutsch('line-up-notify-text', { count: 2, name: 'Weihnachtsoratorium' })).toBe('2 Mitwirkende bekommen je eine Einladung zum ganzen Projekt Weihnachtsoratorium.')
+  })
+
+  it('sends nothing on Enter, Escape and a click outside and returns the focus to its button', async () => {
+    signedIn([spanned(1)])
+    const calls = notificationCalls(notifiableMembers(2), accepted(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    for (const close of [() => userEvent.keyboard('{Enter}'), () => userEvent.keyboard('{Escape}'), clickOutsideDialog]) {
+      const dialog = await openNotification(2)
+      await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Back' })))
+      await close()
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(document.activeElement).toBe(trigger))
+    }
+    expect(calls).toEqual([])
+  })
+
+  it('stays open and locked on Escape during the send', async () => {
+    signedIn([spanned(1)])
+    const answers: ((response: Response) => void)[] = []
+    notificationCalls(notifiableMembers(2), () => new Promise<Response>((resolve) => answers.push(resolve)))
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' }).disabled).toBe(true)
+    expect(isLocked(within(dialog).getByRole('button', { name: 'Notify' }))).toBe(true)
+    answers[0]!(accepted(2)())
+    expect(await screen.findByText('2 members of the line-up notified.')).toBeTruthy()
+  })
+
+  it('keeps the dialog open after a failed send with the error and the focus on "Notify"', async () => {
+    signedIn([spanned(1)])
+    notificationCalls(notifiableMembers(2), serverFailure)
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    const notify = within(dialog).getByRole('button', { name: 'Notify' })
+    await pressWithFocusOnBody(notify)
+    const alert = await within(dialog).findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe(failedText))
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    await waitFor(() => expect(isLocked(notify)).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(notify))
+  })
+
+  it('puts the focus on the notice and offers the reminder in its place', async () => {
+    signedIn([spanned(1)])
+    const calls = notificationCalls(notifiableMembers(11), accepted(11))
+    renderApp('/projects/7')
+    const dialog = await openNotification(11)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    const notice = (await screen.findByText('11 members of the line-up notified.')).closest('[data-slot="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(notice))
+    expect(calls).toEqual([{}])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Notify line-up/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
+  })
+
+  it('says that nobody was left when another organizer notified the line-up first', async () => {
+    signedIn([spanned(1)])
+    notificationCalls(notifiableMembers(2), accepted(0))
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    expect(await screen.findByText('Nobody left to notify.')).toBeTruthy()
+    expect(deutsch('notify-sent', { count: 0 })).toBe('Niemand mehr zu benachrichtigen.')
+  })
+
+  it('shows the notice once the button is gone while the gatherings of the project still load', async () => {
+    signedIn([spanned(1)])
+    const calls = notificationCalls(notifiableMembers(2), accepted(2))
+    const heldReads: ((response: Response) => void)[] = []
+    const gatherings = { upcoming: [], pastAndCancelled: [] }
+    server.use(
+      http.get('*/api/projects/7/gatherings', () => (calls.length === 0 ? HttpResponse.json(gatherings) : new Promise<Response>((resolve) => heldReads.push(resolve)))),
+    )
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Notify line-up/, hidden: true })).toBeNull())
+    const notice = screen.queryByText('2 members of the line-up notified.')?.closest('[data-slot="alert"]')
+    expect(notice).toBeTruthy()
+    expect(document.activeElement).toBe(notice)
+    expect(heldReads).toHaveLength(1)
+    heldReads.forEach((answer) => answer(HttpResponse.json(gatherings)))
   })
 })
 

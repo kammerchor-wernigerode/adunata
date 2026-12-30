@@ -17,6 +17,7 @@ const entry = {
   link: { state: 'active', mail: 'sent' },
   gatherings: [{ id: 5, title: gathering.title, ...days, cancelled: false, ended: false, invitationId: 9, status: 'pending', notified: true, takenOut: false, keptBy: [] }],
   declines: [],
+  notifiable: false,
   remindable: true,
 }
 const askedEntry = { ...entry, memberId: 101, asked: true, gatherings: [], declines: [{ gatheringId: 5, title: gathering.title, ...days }], remindable: false }
@@ -29,6 +30,7 @@ const lineUp = Array.from({ length: 41 }, (_, index) => ({
   active: true,
   counts: { accepted: 0, tentative: 0, declined: 0, pending: 1, notified: 1 },
   lapsingAcceptances: 0,
+  notifiable: false,
   remindable: true,
   linkActive: true,
 }))

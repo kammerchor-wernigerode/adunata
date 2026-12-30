@@ -68,7 +68,7 @@ function project(id: number, name: string, activeLineUpCount: number): ListedPro
 }
 
 function inLineUp(person: Member): LineUpMember {
-  return { memberId: person.id, firstName: person.firstName, lastName: person.lastName, sectionId: null, active: person.active, counts, lapsingAcceptances: 0, remindable: false, linkActive: false }
+  return { memberId: person.id, firstName: person.firstName, lastName: person.lastName, sectionId: null, active: person.active, counts, lapsingAcceptances: 0, notifiable: false, remindable: false, linkActive: false }
 }
 
 type Setup = { name?: string; upcoming?: ProjectGathering[]; lineUp?: Member[]; asked?: Member[]; projects?: ListedProject[]; invitees?: Member[] }
@@ -763,7 +763,7 @@ describe('selection of members for a project', () => {
       http.get(`*/api/projects/7/line-up/${person.id}`, () => {
         reads += 1
         if (!invited) return new HttpResponse(null, { status: 404 })
-        return HttpResponse.json({ memberId: person.id, firstName: person.firstName, lastName: person.lastName, active: true, asked: true, link: { state: 'active', mail: 'waiting' }, gatherings: [], declines: [], remindable: false })
+        return HttpResponse.json({ memberId: person.id, firstName: person.firstName, lastName: person.lastName, active: true, asked: true, link: { state: 'active', mail: 'waiting' }, gatherings: [], declines: [], notifiable: false, remindable: false })
       }),
     )
     await router.navigate({ to: '/projects/$projectId/members/$memberId', params: { projectId: '7', memberId: String(person.id) } })

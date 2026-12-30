@@ -40,6 +40,7 @@ import type {
   LegalLinks,
   LineUpChange,
   LineUpEntry,
+  LineUpMailRequest,
   LineUpMember,
   LineUpSaved,
   LinksThatStop,
@@ -56,7 +57,6 @@ import type {
   ProjectChange,
   ProjectGatherings,
   ProjectPage,
-  ReminderRequest,
   ResponseCounts,
   ResponseValues,
   Section,
@@ -5421,6 +5421,99 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getRevokeLinkMutationOptions(options), queryClient);
     }
 
+export type notifyLineUpResponse201 = {
+  data: Invited
+  status: 201
+}
+
+export type notifyLineUpResponse401 = {
+  data: void
+  status: 401
+}
+
+export type notifyLineUpResponse404 = {
+  data: void
+  status: 404
+}
+
+export type notifyLineUpResponseSuccess = (notifyLineUpResponse201) & {
+  headers: Headers;
+};
+export type notifyLineUpResponseError = (notifyLineUpResponse401 | notifyLineUpResponse404) & {
+  headers: Headers;
+};
+
+export type notifyLineUpResponse = (notifyLineUpResponseSuccess | notifyLineUpResponseError)
+
+export const getNotifyLineUpUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/notifications`
+}
+
+export const notifyLineUp = async (id: number,
+    lineUpMailRequest: LineUpMailRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<notifyLineUpResponse> => {
+
+  return organizerRequest<notifyLineUpResponse>(getNotifyLineUpUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(lineUpMailRequest)
+  }
+);}
+
+
+
+
+
+export const getNotifyLineUpMutationKey = () => ['notifyLineUp'] as const;
+
+export const getNotifyLineUpMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notifyLineUp>>, TError,NotifyLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof notifyLineUp>>, TError,NotifyLineUpMutationVariables, TContext> => {
+
+const mutationKey = getNotifyLineUpMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notifyLineUp>>, NotifyLineUpMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  notifyLineUp(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotifyLineUpMutationResult = NonNullable<Awaited<ReturnType<typeof notifyLineUp>>>
+    export type NotifyLineUpMutationBody = LineUpMailRequest
+    export type NotifyLineUpMutationError = void
+    export type NotifyLineUpMutationVariables = {id: number;data: LineUpMailRequest}
+
+    export const useNotifyLineUp = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notifyLineUp>>, TError,NotifyLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notifyLineUp>>,
+        TError,
+        NotifyLineUpMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNotifyLineUpMutationOptions(options), queryClient);
+    }
+
 export type remindLineUpResponse201 = {
   data: Invited
   status: 201
@@ -5454,14 +5547,14 @@ export const getRemindLineUpUrl = (id: number,) => {
 }
 
 export const remindLineUp = async (id: number,
-    reminderRequest: ReminderRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<remindLineUpResponse> => {
+    lineUpMailRequest: LineUpMailRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<remindLineUpResponse> => {
 
   return organizerRequest<remindLineUpResponse>(getRemindLineUpUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reminderRequest)
+    body: JSON.stringify(lineUpMailRequest)
   }
 );}
 
@@ -5499,9 +5592,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RemindLineUpMutationResult = NonNullable<Awaited<ReturnType<typeof remindLineUp>>>
-    export type RemindLineUpMutationBody = ReminderRequest
+    export type RemindLineUpMutationBody = LineUpMailRequest
     export type RemindLineUpMutationError = void
-    export type RemindLineUpMutationVariables = {id: number;data: ReminderRequest}
+    export type RemindLineUpMutationVariables = {id: number;data: LineUpMailRequest}
 
     export const useRemindLineUp = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}

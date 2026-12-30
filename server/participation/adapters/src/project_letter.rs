@@ -10,7 +10,7 @@ fn prefix_of(kind: ProjectMailKind) -> &'static str {
     match kind {
         ProjectMailKind::First => "project-mail",
         ProjectMailKind::Again => "project-mail-again",
-        ProjectMailKind::Reminder => "project-mail-reminder",
+        ProjectMailKind::Notification | ProjectMailKind::Reminder => "project-mail-reminder",
     }
 }
 
@@ -35,11 +35,17 @@ impl<T: Texts> Letters<T> {
         let prefix = prefix_of(kind);
         let span = match kind {
             ProjectMailKind::Reminder => text("project-mail-reminder-line"),
-            ProjectMailKind::First | ProjectMailKind::Again => format!(
-                "{}, {}",
-                self.span(language, gatherings),
-                text("gatherings-count")
-            ),
+            ProjectMailKind::First | ProjectMailKind::Again | ProjectMailKind::Notification => {
+                format!(
+                    "{}, {}",
+                    self.span(language, gatherings),
+                    text("gatherings-count")
+                )
+            }
+        };
+        let subject = match kind {
+            ProjectMailKind::Notification => text("project-mail-subject"),
+            _ => text(&format!("{prefix}-subject")),
         };
         let before_link = |reply: &str| {
             let reply = self.reply_variant(reply);
@@ -48,7 +54,7 @@ impl<T: Texts> Letters<T> {
                 ProjectMailKind::Again => {
                     format!("{} {}", text("project-mail-join"), text(&reply))
                 }
-                ProjectMailKind::Reminder => text(&reply),
+                ProjectMailKind::Notification | ProjectMailKind::Reminder => text(&reply),
             }
         };
         let greeting = text("invitation-mail-greeting");
@@ -57,7 +63,7 @@ impl<T: Texts> Letters<T> {
         let attached = text("project-mail-calendar");
         let (entries_text, entries_html) = self.entries(language, gatherings);
         Content {
-            subject: text(&format!("{prefix}-subject")),
+            subject,
             preheader: text(&format!("{prefix}-preheader")),
             text: format!(
                 "{name}\n{span}\n\n{greeting}\n\n{request}\n\n{}\n\n{link}\n\n{personal}\n\n---\n\n{entries_text}{attached}\n",

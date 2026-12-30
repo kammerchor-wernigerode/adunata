@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react'
-import { remindLineUp } from '@/api/generated/api'
+import type { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
@@ -23,15 +23,16 @@ import { messageOfAnswer } from '@/lib/refusal'
 
 const shownNames = 12
 
-export function RemindLineUp({
-  projectId,
-  recipients,
-  onReminded,
-}: {
-  projectId: number
+type MailTexts = { label: Message; title: Message; question: Message; send: Message; sent: (count: number) => Message }
+
+type MailLineUpProps = {
   recipients: LineUpMember[]
-  onReminded: (notice: Message) => Promise<void>
-}) {
+  texts: MailTexts
+  send: () => ReturnType<typeof remindLineUp>
+  onSent: (notice: Message) => Promise<void>
+}
+
+export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
@@ -43,14 +44,14 @@ export function RemindLineUp({
     locale,
   )
 
-  function send() {
+  function confirm() {
     return submit(async () => {
-      const result = await remindLineUp(projectId, {})
+      const result = await send()
       if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-project-gone' })
       await shownLongEnough()
       sent.current = true
       setOpen(false)
-      await onReminded({ id: 'reminders-sent', args: { count: result.data.count } })
+      await onSent(texts.sent(result.data.count))
       return true
     }, sendId)
   }
@@ -65,7 +66,7 @@ export function RemindLineUp({
     >
       <DialogTrigger asChild>
         <ActionButton id={triggerId} action={triggerAction} runningText="running-send" variant="outline">
-          {translate('line-up-remind', { count: recipients.length })}
+          {translate(texts.label.id, texts.label.args)}
         </ActionButton>
       </DialogTrigger>
       <DialogContent
@@ -80,8 +81,8 @@ export function RemindLineUp({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{translate('line-up-remind-title')}</DialogTitle>
-          <DialogDescription>{translate('line-up-remind-text', { count: recipients.length })}</DialogDescription>
+          <DialogTitle>{translate(texts.title.id, texts.title.args)}</DialogTitle>
+          <DialogDescription className="wrap-anywhere">{translate(texts.question.id, texts.question.args)}</DialogDescription>
         </DialogHeader>
         {recipients.length > shownNames ? (
           <Collapsible>
@@ -106,8 +107,8 @@ export function RemindLineUp({
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void send()}>
-            {translate('overview-remind-send')}
+          <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void confirm()}>
+            {translate(texts.send.id, texts.send.args)}
           </ActionButton>
         </DialogFooter>
       </DialogContent>

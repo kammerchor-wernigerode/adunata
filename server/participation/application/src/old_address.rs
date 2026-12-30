@@ -7,8 +7,8 @@ use use_case::Failure;
 
 use crate::invitations::resend;
 use crate::placing::{hold_gatherings_around, members_as_held, without};
-use crate::projects::{ask, remind};
-use crate::{Clock, Instance, MailSubject, PlannedGathering, Store, Suppliers};
+use crate::projects::{ask, send_to_line_up, write_to_line_up};
+use crate::{Clock, Instance, MailSubject, PlannedGathering, ProjectMailKind, Store, Suppliers};
 
 #[derive(Debug)]
 struct ProjectOpenedMeanwhile;
@@ -90,26 +90,38 @@ async fn send_new_links<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     if !found.iter().any(|known| known.active) {
         return Ok(());
     }
+    let kinds = [ProjectMailKind::Notification, ProjectMailKind::Reminder];
+    let mut asking = Vec::new();
+    let mut to_line_ups = Vec::new();
+    for links in &sent.projects {
+        let project = links.line_up.project();
+        if links.line_up.asks(member) {
+            asking.push(project);
+            continue;
+        }
+        let chosen = [member];
+        let written = write_to_line_up(
+            store,
+            suppliers,
+            instance,
+            connection,
+            project,
+            &kinds,
+            Some(&chosen),
+        )
+        .await?;
+        to_line_ups.extend(written.ok());
+    }
     for id in sent.invitations.iter().filter_map(Invitation::id) {
         let _skipped_without_open_gathering =
             resend(store, suppliers, instance, connection, id).await?;
     }
-    for links in &sent.projects {
-        let project = links.line_up.project();
-        let _skipped_without_open_gathering = if links.line_up.asks(member) {
-            ask(store, suppliers, instance, connection, project, &[member]).await?
-        } else {
-            let chosen = [member];
-            remind(
-                store,
-                suppliers,
-                instance,
-                connection,
-                project,
-                Some(&chosen),
-            )
-            .await?
-        };
+    for project in asking {
+        let _skipped_without_open_gathering =
+            ask(store, suppliers, instance, connection, project, &[member]).await?;
+    }
+    for mail in to_line_ups {
+        send_to_line_up(store, suppliers, instance, connection, mail).await?;
     }
     Ok(())
 }
@@ -260,7 +272,7 @@ mod tests {
             .with_project(7, &[])
             .with_project(8, &[4])
             .with_asked(7, 4, &[2])
-            .with_placed(3, 4)
+            .with_notified(3, 4)
             .with_link(8, 4)
             .with_mail(project(7), 4, MailState::Sent)
             .with_mail(project(8), 4, MailState::Failed);
@@ -278,26 +290,25 @@ mod tests {
                 "store line-up 7 with 4",
                 "store line-up 8 with 4",
                 "address members 4",
+                "hold project 8",
+                "hold gatherings of 8",
+                "address members 4",
                 "hold gathering 1",
                 "lock invitations of 4 at 1",
                 "store invitations 4@1",
                 "withdraw mails about invitation 104 for 4",
-                "queue invitation 104 with secret-1 for 4",
+                "queue invitation 104 with secret-2 for 4",
                 "address members 4",
                 "hold project 7",
                 "hold gatherings of 7",
                 "store line-up 7 with 4",
                 "lock invitations of 4 at 2",
                 "withdraw mails about project 7 for 4",
-                "queue second mail of project 7 naming 2 with secret-2 for 4",
-                "address members 4",
-                "hold project 8",
-                "hold gatherings of 8",
+                "queue second mail of project 7 naming 2 with secret-3 for 4",
                 "store line-up 8 with 4",
                 "lock invitations of 4 at 3",
-                "store invitations 4@3",
                 "withdraw mails about project 8 for 4",
-                "queue reminder of project 8 naming 3 with secret-3 for 4"
+                "queue reminder of project 8 naming 3 with secret-1 for 4"
             ])
         );
         assert!(works(&ports, 1, 5));
@@ -404,6 +415,41 @@ mod tests {
         stop(&ports, true);
         assert!(!project_works(&ports, 7));
         assert!(!sends_mail(&ports));
+    }
+
+    #[test]
+    fn a_member_of_the_line_up_who_is_not_notified_gets_the_notification_alone() {
+        let ports = Ports::with_members(&[4])
+            .with_gathering(gathering(1, &[7]))
+            .with_project(7, &[4])
+            .with_placed(1, 4)
+            .with_link(7, 4)
+            .with_mail(project(7), 4, MailState::Sent);
+        stop(&ports, true);
+        let journal = format!("{:?}", ports.journal());
+        assert_eq!(journal.matches("queue ").count(), 1);
+        assert!(
+            ports
+                .journal()
+                .holds("queue notification of project 7 naming 1 with secret-1 for 4")
+        );
+    }
+
+    #[test]
+    fn a_gathering_of_two_projects_leaves_each_project_its_own_notification() {
+        let ports = Ports::with_members(&[4])
+            .with_gathering(in_phase(Phase::DeadlinePassed, gathering(1, &[7, 8])))
+            .with_project(7, &[4])
+            .with_project(8, &[4])
+            .with_placed(1, 4)
+            .with_link(7, 4)
+            .with_link(8, 4)
+            .with_mail(project(7), 4, MailState::Sent)
+            .with_mail(project(8), 4, MailState::Sent);
+        stop(&ports, true);
+        let journal = format!("{:?}", ports.journal());
+        assert_eq!(journal.matches("queue notification of ").count(), 2);
+        assert!(project_works(&ports, 7) && project_works(&ports, 8));
     }
 
     #[test]

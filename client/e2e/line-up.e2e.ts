@@ -178,16 +178,16 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('[data-slot="alert"]', { hasText: 'Line-up saved. One joined and is not notified yet.' })).toBeFocused()
 
-  await expect(page.getByRole('button', { name: 'Notify 60 members' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Notify line-up (60)' })).toBeVisible()
   await checkPage(page, 'overview of a gathering in a project')
-  await page.getByRole('button', { name: 'Notify 60 members' }).click()
+  await page.getByRole('button', { name: 'Notify line-up (60)' }).click()
   await expect(page.getByRole('button', { name: 'Back' })).toBeFocused()
   await page.getByRole('button', { name: 'Show names' }).click()
   expect(
     await page.getByRole('dialog').evaluate((dialog) => dialog.getBoundingClientRect().top >= 0 && dialog.getBoundingClientRect().bottom <= window.innerHeight),
     'dialog with every name inside the window',
   ).toBe(true)
-  await checkPage(page, 'dialog "Notify members"')
+  await checkPage(page, 'dialog "Notify the line-up?"')
   expect(await edgesInForcedColours(page, '[role="dialog"] button[data-variant="outline"]'), 'buttons of the dialog in forced colours').toBe(true)
   await page.keyboard.press('Escape')
 

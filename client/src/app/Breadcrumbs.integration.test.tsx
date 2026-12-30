@@ -43,6 +43,7 @@ const claraInPassion: LineUpEntry = {
   link: null,
   gatherings: [],
   declines: [],
+  notifiable: false,
   remindable: false,
 }
 const claraAtWeekend: OverviewRow = {
