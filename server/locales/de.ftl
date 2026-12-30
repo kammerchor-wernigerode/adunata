@@ -293,6 +293,7 @@ account-own-entry = Mein Mitgliedseintrag
 
 sign-in-title = Anmelden
 sign-in-intro = Du bekommst einen Link per Mail. Ein Passwort brauchst du nicht.
+sign-in-change-lost = Deine letzte Änderung ist nicht gespeichert.
 sign-in-mail = Mailadresse
 sign-in-send = Anmeldelink senden
 sign-in-sent-title = Sieh in dein Postfach

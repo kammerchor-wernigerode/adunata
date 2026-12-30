@@ -22,7 +22,6 @@ import { loadedData } from '@/lib/source'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { cn } from '@/lib/utils'
-import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { DeleteSection } from './DeleteSection'
 import { MembersField, type Ticks } from './MembersField'
 
@@ -92,11 +91,6 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
         focusAfterSave.focus(`${id}-name`)
         return true
       }
-    }
-    if (result.status === 401) {
-      clearStoredChoices()
-      await navigate({ to: '/sign-in' })
-      return true
     }
     return messageOfAnswer(result, texts)
   }

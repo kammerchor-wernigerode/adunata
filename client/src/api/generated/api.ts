@@ -67,7 +67,12 @@ import type {
   ValidationErrors
 } from './model';
 
+import { organizerTextRequest } from '../organizerRequest';
+import { organizerRequest } from '../organizerRequest';
 import { withCheckedAnswer } from '../checkedAnswer';
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
@@ -131,23 +136,16 @@ export const getCatalogUrl = (locale: string,) => {
   return `/api/catalogs/${locale}`
 }
 
-export const catalog = async (locale: string, options?: RequestInit): Promise<catalogResponse> => {
+export const catalog = async (locale: string, options?: Parameters<typeof organizerTextRequest>[1]): Promise<catalogResponse> => {
 
-  const res = await fetch(getCatalogUrl(locale),
+  return organizerTextRequest<catalogResponse>(getCatalogUrl(locale),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: catalogResponse['data'] = body ? (contentType.includes('json') ? JSON.parse(body) : body) : body !== null && contentType && !contentType.includes('json') ? body : {}
-  return { data, status: res.status, headers: res.headers } as catalogResponse
-}
+);}
 
 
 
@@ -161,16 +159,16 @@ export const getCatalogQueryKey = (locale: string,) => {
     }
 
 
-export const getCatalogQueryOptions = <TData = Awaited<ReturnType<typeof catalog>>, TError = void>(locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, fetch?: RequestInit}
+export const getCatalogQueryOptions = <TData = Awaited<ReturnType<typeof catalog>>, TError = void>(locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getCatalogQueryKey(locale);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof catalog>>> = ({ signal }) => catalog(locale, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof catalog>>> = ({ signal }) => catalog(locale, { signal, ...requestOptions });
 
 
 
@@ -190,7 +188,7 @@ export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError =
           TError,
           Awaited<ReturnType<typeof catalog>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> }
 export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError = void>(
@@ -200,15 +198,15 @@ export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError =
           TError,
           Awaited<ReturnType<typeof catalog>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> }
 export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError = void>(
- locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, fetch?: RequestInit}
+ locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> }
 export function useCatalog<TData = Awaited<ReturnType<typeof catalog>>, TError = void>(
- locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, fetch?: RequestInit}
+ locale: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof catalog>>, TError> } {
 
@@ -252,23 +250,16 @@ export const getListGatheringsUrl = () => {
   return `/api/gatherings`
 }
 
-export const listGatherings = async ( options?: RequestInit): Promise<listGatheringsResponse> => {
+export const listGatherings = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<listGatheringsResponse> => {
 
-  const res = await fetch(getListGatheringsUrl(),
+  return organizerRequest<listGatheringsResponse>(getListGatheringsUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listGatheringsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listGatheringsResponse
-}
+);}
 
 
 
@@ -282,16 +273,16 @@ export const getListGatheringsQueryKey = () => {
     }
 
 
-export const getListGatheringsQueryOptions = <TData = Awaited<ReturnType<typeof listGatherings>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGatherings>>, TError, TData>>, fetch?: RequestInit}
+export const getListGatheringsQueryOptions = <TData = Awaited<ReturnType<typeof listGatherings>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGatherings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListGatheringsQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGatherings>>> = ({ signal }) => listGatherings({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGatherings>>> = ({ signal }) => listGatherings({ signal, ...requestOptions });
 
 
 
@@ -311,7 +302,7 @@ export function useListGatherings<TData = Awaited<ReturnType<typeof listGatherin
           TError,
           Awaited<ReturnType<typeof listGatherings>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGatherings>>, TError> }
 export function useListGatherings<TData = Awaited<ReturnType<typeof listGatherings>>, TError = void>(
@@ -321,15 +312,15 @@ export function useListGatherings<TData = Awaited<ReturnType<typeof listGatherin
           TError,
           Awaited<ReturnType<typeof listGatherings>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGatherings>>, TError> }
 export function useListGatherings<TData = Awaited<ReturnType<typeof listGatherings>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGatherings>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGatherings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGatherings>>, TError> }
 export function useListGatherings<TData = Awaited<ReturnType<typeof listGatherings>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGatherings>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGatherings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGatherings>>, TError> } {
 
@@ -378,23 +369,16 @@ export const getCreateGatheringUrl = () => {
   return `/api/gatherings`
 }
 
-export const createGathering = async (gatheringInput: GatheringInput, options?: RequestInit): Promise<createGatheringResponse> => {
+export const createGathering = async (gatheringInput: GatheringInput, options?: Parameters<typeof organizerRequest>[1]): Promise<createGatheringResponse> => {
 
-  const res = await fetch(getCreateGatheringUrl(),
+  return organizerRequest<createGatheringResponse>(getCreateGatheringUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(gatheringInput)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: createGatheringResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as createGatheringResponse
-}
+);}
 
 
 
@@ -403,15 +387,15 @@ export const createGathering = async (gatheringInput: GatheringInput, options?: 
 export const getCreateGatheringMutationKey = () => ['createGathering'] as const;
 
 export const getCreateGatheringMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGathering>>, TError,CreateGatheringMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGathering>>, TError,CreateGatheringMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createGathering>>, TError,CreateGatheringMutationVariables, TContext> => {
 
 const mutationKey = getCreateGatheringMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -419,7 +403,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGathering>>, CreateGatheringMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  createGathering(data,fetchOptions)
+          return  createGathering(data,requestOptions)
         }
 
 
@@ -435,7 +419,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type CreateGatheringMutationVariables = {data: GatheringInput}
 
     export const useCreateGathering = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGathering>>, TError,CreateGatheringMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGathering>>, TError,CreateGatheringMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createGathering>>,
         TError,
@@ -477,23 +461,16 @@ export const getGetGatheringUrl = (id: number,) => {
   return `/api/gatherings/${id}`
 }
 
-export const getGathering = async (id: number, options?: RequestInit): Promise<getGatheringResponse> => {
+export const getGathering = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<getGatheringResponse> => {
 
-  const res = await fetch(getGetGatheringUrl(id),
+  return organizerRequest<getGatheringResponse>(getGetGatheringUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getGatheringResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getGatheringResponse
-}
+);}
 
 
 
@@ -507,16 +484,16 @@ export const getGetGatheringQueryKey = (id: number,) => {
     }
 
 
-export const getGetGatheringQueryOptions = <TData = Awaited<ReturnType<typeof getGathering>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGathering>>, TError, TData>>, fetch?: RequestInit}
+export const getGetGatheringQueryOptions = <TData = Awaited<ReturnType<typeof getGathering>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGathering>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetGatheringQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGathering>>> = ({ signal }) => getGathering(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGathering>>> = ({ signal }) => getGathering(id, { signal, ...requestOptions });
 
 
 
@@ -536,7 +513,7 @@ export function useGetGathering<TData = Awaited<ReturnType<typeof getGathering>>
           TError,
           Awaited<ReturnType<typeof getGathering>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGathering>>, TError> }
 export function useGetGathering<TData = Awaited<ReturnType<typeof getGathering>>, TError = void>(
@@ -546,15 +523,15 @@ export function useGetGathering<TData = Awaited<ReturnType<typeof getGathering>>
           TError,
           Awaited<ReturnType<typeof getGathering>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGathering>>, TError> }
 export function useGetGathering<TData = Awaited<ReturnType<typeof getGathering>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGathering>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGathering>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGathering>>, TError> }
 export function useGetGathering<TData = Awaited<ReturnType<typeof getGathering>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGathering>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGathering>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGathering>>, TError> } {
 
@@ -614,23 +591,16 @@ export const getChangeGatheringUrl = (id: number,) => {
 }
 
 export const changeGathering = async (id: number,
-    gatheringInput: GatheringInput, options?: RequestInit): Promise<changeGatheringResponse> => {
+    gatheringInput: GatheringInput, options?: Parameters<typeof organizerRequest>[1]): Promise<changeGatheringResponse> => {
 
-  const res = await fetch(getChangeGatheringUrl(id),
+  return organizerRequest<changeGatheringResponse>(getChangeGatheringUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(gatheringInput)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: changeGatheringResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as changeGatheringResponse
-}
+);}
 
 
 
@@ -639,15 +609,15 @@ export const changeGathering = async (id: number,
 export const getChangeGatheringMutationKey = () => ['changeGathering'] as const;
 
 export const getChangeGatheringMutationOptions = <TError = void | MembersToTell | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeGathering>>, TError,ChangeGatheringMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeGathering>>, TError,ChangeGatheringMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeGathering>>, TError,ChangeGatheringMutationVariables, TContext> => {
 
 const mutationKey = getChangeGatheringMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -655,7 +625,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeGathering>>, ChangeGatheringMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  changeGathering(id,data,fetchOptions)
+          return  changeGathering(id,data,requestOptions)
         }
 
 
@@ -671,7 +641,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ChangeGatheringMutationVariables = {id: number;data: GatheringInput}
 
     export const useChangeGathering = <TError = void | MembersToTell | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeGathering>>, TError,ChangeGatheringMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeGathering>>, TError,ChangeGatheringMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeGathering>>,
         TError,
@@ -713,23 +683,16 @@ export const getDeleteGatheringUrl = (id: number,) => {
   return `/api/gatherings/${id}`
 }
 
-export const deleteGathering = async (id: number, options?: RequestInit): Promise<deleteGatheringResponse> => {
+export const deleteGathering = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<deleteGatheringResponse> => {
 
-  const res = await fetch(getDeleteGatheringUrl(id),
+  return organizerRequest<deleteGatheringResponse>(getDeleteGatheringUrl(id),
   {
     ...options,
     method: 'DELETE'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: deleteGatheringResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as deleteGatheringResponse
-}
+);}
 
 
 
@@ -738,15 +701,15 @@ export const deleteGathering = async (id: number, options?: RequestInit): Promis
 export const getDeleteGatheringMutationKey = () => ['deleteGathering'] as const;
 
 export const getDeleteGatheringMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGathering>>, TError,DeleteGatheringMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGathering>>, TError,DeleteGatheringMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteGathering>>, TError,DeleteGatheringMutationVariables, TContext> => {
 
 const mutationKey = getDeleteGatheringMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -754,7 +717,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteGathering>>, DeleteGatheringMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteGathering(id,fetchOptions)
+          return  deleteGathering(id,requestOptions)
         }
 
 
@@ -770,7 +733,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type DeleteGatheringMutationVariables = {id: number}
 
     export const useDeleteGathering = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGathering>>, TError,DeleteGatheringMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGathering>>, TError,DeleteGatheringMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteGathering>>,
         TError,
@@ -817,23 +780,16 @@ export const getCancelUrl = (id: number,) => {
   return `/api/gatherings/${id}/cancellation`
 }
 
-export const cancel = async (id: number, options?: RequestInit): Promise<cancelResponse> => {
+export const cancel = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<cancelResponse> => {
 
-  const res = await fetch(getCancelUrl(id),
+  return organizerRequest<cancelResponse>(getCancelUrl(id),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: cancelResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as cancelResponse
-}
+);}
 
 
 
@@ -842,15 +798,15 @@ export const cancel = async (id: number, options?: RequestInit): Promise<cancelR
 export const getCancelMutationKey = () => ['cancel'] as const;
 
 export const getCancelMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancel>>, TError,CancelMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancel>>, TError,CancelMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof cancel>>, TError,CancelMutationVariables, TContext> => {
 
 const mutationKey = getCancelMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -858,7 +814,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancel>>, CancelMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  cancel(id,fetchOptions)
+          return  cancel(id,requestOptions)
         }
 
 
@@ -874,7 +830,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type CancelMutationVariables = {id: number}
 
     export const useCancel = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancel>>, TError,CancelMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancel>>, TError,CancelMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancel>>,
         TError,
@@ -916,23 +872,16 @@ export const getGetGatheringCountsUrl = (id: number,) => {
   return `/api/gatherings/${id}/counts`
 }
 
-export const getGatheringCounts = async (id: number, options?: RequestInit): Promise<getGatheringCountsResponse> => {
+export const getGatheringCounts = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<getGatheringCountsResponse> => {
 
-  const res = await fetch(getGetGatheringCountsUrl(id),
+  return organizerRequest<getGatheringCountsResponse>(getGetGatheringCountsUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getGatheringCountsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getGatheringCountsResponse
-}
+);}
 
 
 
@@ -946,16 +895,16 @@ export const getGetGatheringCountsQueryKey = (id: number,) => {
     }
 
 
-export const getGetGatheringCountsQueryOptions = <TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, fetch?: RequestInit}
+export const getGetGatheringCountsQueryOptions = <TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetGatheringCountsQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGatheringCounts>>> = ({ signal }) => getGatheringCounts(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGatheringCounts>>> = ({ signal }) => getGatheringCounts(id, { signal, ...requestOptions });
 
 
 
@@ -975,7 +924,7 @@ export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGathe
           TError,
           Awaited<ReturnType<typeof getGatheringCounts>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGatheringCounts>>, TError> }
 export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(
@@ -985,15 +934,15 @@ export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGathe
           TError,
           Awaited<ReturnType<typeof getGatheringCounts>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGatheringCounts>>, TError> }
 export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGatheringCounts>>, TError> }
 export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGatheringCounts>>, TError> } {
 
@@ -1037,23 +986,16 @@ export const getListInvitationsUrl = (id: number,) => {
   return `/api/gatherings/${id}/invitations`
 }
 
-export const listInvitations = async (id: number, options?: RequestInit): Promise<listInvitationsResponse> => {
+export const listInvitations = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<listInvitationsResponse> => {
 
-  const res = await fetch(getListInvitationsUrl(id),
+  return organizerRequest<listInvitationsResponse>(getListInvitationsUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listInvitationsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listInvitationsResponse
-}
+);}
 
 
 
@@ -1067,16 +1009,16 @@ export const getListInvitationsQueryKey = (id: number,) => {
     }
 
 
-export const getListInvitationsQueryOptions = <TData = Awaited<ReturnType<typeof listInvitations>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData>>, fetch?: RequestInit}
+export const getListInvitationsQueryOptions = <TData = Awaited<ReturnType<typeof listInvitations>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListInvitationsQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvitations>>> = ({ signal }) => listInvitations(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvitations>>> = ({ signal }) => listInvitations(id, { signal, ...requestOptions });
 
 
 
@@ -1096,7 +1038,7 @@ export function useListInvitations<TData = Awaited<ReturnType<typeof listInvitat
           TError,
           Awaited<ReturnType<typeof listInvitations>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInvitations>>, TError> }
 export function useListInvitations<TData = Awaited<ReturnType<typeof listInvitations>>, TError = void>(
@@ -1106,15 +1048,15 @@ export function useListInvitations<TData = Awaited<ReturnType<typeof listInvitat
           TError,
           Awaited<ReturnType<typeof listInvitations>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInvitations>>, TError> }
 export function useListInvitations<TData = Awaited<ReturnType<typeof listInvitations>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInvitations>>, TError> }
 export function useListInvitations<TData = Awaited<ReturnType<typeof listInvitations>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInvitations>>, TError> } {
 
@@ -1169,23 +1111,16 @@ export const getInviteUrl = (id: number,) => {
 }
 
 export const invite = async (id: number,
-    invitationRequest: InvitationRequest, options?: RequestInit): Promise<inviteResponse> => {
+    invitationRequest: InvitationRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<inviteResponse> => {
 
-  const res = await fetch(getInviteUrl(id),
+  return organizerRequest<inviteResponse>(getInviteUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(invitationRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: inviteResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as inviteResponse
-}
+);}
 
 
 
@@ -1194,15 +1129,15 @@ export const invite = async (id: number,
 export const getInviteMutationKey = () => ['invite'] as const;
 
 export const getInviteMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof invite>>, TError,InviteMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof invite>>, TError,InviteMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof invite>>, TError,InviteMutationVariables, TContext> => {
 
 const mutationKey = getInviteMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -1210,7 +1145,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof invite>>, InviteMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  invite(id,data,fetchOptions)
+          return  invite(id,data,requestOptions)
         }
 
 
@@ -1226,7 +1161,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type InviteMutationVariables = {id: number;data: InvitationRequest}
 
     export const useInvite = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof invite>>, TError,InviteMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof invite>>, TError,InviteMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof invite>>,
         TError,
@@ -1274,23 +1209,16 @@ export const getCheckJoinUrl = (id: number,) => {
 }
 
 export const checkJoin = async (id: number,
-    joinCheckInput: JoinCheckInput, options?: RequestInit): Promise<checkJoinResponse> => {
+    joinCheckInput: JoinCheckInput, options?: Parameters<typeof organizerRequest>[1]): Promise<checkJoinResponse> => {
 
-  const res = await fetch(getCheckJoinUrl(id),
+  return organizerRequest<checkJoinResponse>(getCheckJoinUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(joinCheckInput)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: checkJoinResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as checkJoinResponse
-}
+);}
 
 
 
@@ -1299,15 +1227,15 @@ export const checkJoin = async (id: number,
 export const getCheckJoinMutationKey = () => ['checkJoin'] as const;
 
 export const getCheckJoinMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkJoin>>, TError,CheckJoinMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkJoin>>, TError,CheckJoinMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkJoin>>, TError,CheckJoinMutationVariables, TContext> => {
 
 const mutationKey = getCheckJoinMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -1315,7 +1243,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkJoin>>, CheckJoinMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  checkJoin(id,data,fetchOptions)
+          return  checkJoin(id,data,requestOptions)
         }
 
 
@@ -1331,7 +1259,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type CheckJoinMutationVariables = {id: number;data: JoinCheckInput}
 
     export const useCheckJoin = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkJoin>>, TError,CheckJoinMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkJoin>>, TError,CheckJoinMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkJoin>>,
         TError,
@@ -1373,23 +1301,16 @@ export const getListLineUpAtUrl = (id: number,) => {
   return `/api/gatherings/${id}/line-up`
 }
 
-export const listLineUpAt = async (id: number, options?: RequestInit): Promise<listLineUpAtResponse> => {
+export const listLineUpAt = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<listLineUpAtResponse> => {
 
-  const res = await fetch(getListLineUpAtUrl(id),
+  return organizerRequest<listLineUpAtResponse>(getListLineUpAtUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listLineUpAtResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listLineUpAtResponse
-}
+);}
 
 
 
@@ -1403,16 +1324,16 @@ export const getListLineUpAtQueryKey = (id: number,) => {
     }
 
 
-export const getListLineUpAtQueryOptions = <TData = Awaited<ReturnType<typeof listLineUpAt>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUpAt>>, TError, TData>>, fetch?: RequestInit}
+export const getListLineUpAtQueryOptions = <TData = Awaited<ReturnType<typeof listLineUpAt>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUpAt>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListLineUpAtQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLineUpAt>>> = ({ signal }) => listLineUpAt(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLineUpAt>>> = ({ signal }) => listLineUpAt(id, { signal, ...requestOptions });
 
 
 
@@ -1432,7 +1353,7 @@ export function useListLineUpAt<TData = Awaited<ReturnType<typeof listLineUpAt>>
           TError,
           Awaited<ReturnType<typeof listLineUpAt>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUpAt>>, TError> }
 export function useListLineUpAt<TData = Awaited<ReturnType<typeof listLineUpAt>>, TError = void>(
@@ -1442,15 +1363,15 @@ export function useListLineUpAt<TData = Awaited<ReturnType<typeof listLineUpAt>>
           TError,
           Awaited<ReturnType<typeof listLineUpAt>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUpAt>>, TError> }
 export function useListLineUpAt<TData = Awaited<ReturnType<typeof listLineUpAt>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUpAt>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUpAt>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUpAt>>, TError> }
 export function useListLineUpAt<TData = Awaited<ReturnType<typeof listLineUpAt>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUpAt>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUpAt>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUpAt>>, TError> } {
 
@@ -1505,23 +1426,16 @@ export const getChangeLineUpAtUrl = (id: number,) => {
 }
 
 export const changeLineUpAt = async (id: number,
-    gatheringLineUpChange: GatheringLineUpChange, options?: RequestInit): Promise<changeLineUpAtResponse> => {
+    gatheringLineUpChange: GatheringLineUpChange, options?: Parameters<typeof organizerRequest>[1]): Promise<changeLineUpAtResponse> => {
 
-  const res = await fetch(getChangeLineUpAtUrl(id),
+  return organizerRequest<changeLineUpAtResponse>(getChangeLineUpAtUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(gatheringLineUpChange)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: changeLineUpAtResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as changeLineUpAtResponse
-}
+);}
 
 
 
@@ -1530,15 +1444,15 @@ export const changeLineUpAt = async (id: number,
 export const getChangeLineUpAtMutationKey = () => ['changeLineUpAt'] as const;
 
 export const getChangeLineUpAtMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLineUpAt>>, TError,ChangeLineUpAtMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLineUpAt>>, TError,ChangeLineUpAtMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeLineUpAt>>, TError,ChangeLineUpAtMutationVariables, TContext> => {
 
 const mutationKey = getChangeLineUpAtMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -1546,7 +1460,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeLineUpAt>>, ChangeLineUpAtMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  changeLineUpAt(id,data,fetchOptions)
+          return  changeLineUpAt(id,data,requestOptions)
         }
 
 
@@ -1562,7 +1476,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ChangeLineUpAtMutationVariables = {id: number;data: GatheringLineUpChange}
 
     export const useChangeLineUpAt = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLineUpAt>>, TError,ChangeLineUpAtMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLineUpAt>>, TError,ChangeLineUpAtMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeLineUpAt>>,
         TError,
@@ -1609,23 +1523,16 @@ export const getNotifyUrl = (id: number,) => {
   return `/api/gatherings/${id}/notifications`
 }
 
-export const notify = async (id: number, options?: RequestInit): Promise<notifyResponse> => {
+export const notify = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<notifyResponse> => {
 
-  const res = await fetch(getNotifyUrl(id),
+  return organizerRequest<notifyResponse>(getNotifyUrl(id),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: notifyResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as notifyResponse
-}
+);}
 
 
 
@@ -1634,15 +1541,15 @@ export const notify = async (id: number, options?: RequestInit): Promise<notifyR
 export const getNotifyMutationKey = () => ['notify'] as const;
 
 export const getNotifyMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notify>>, TError,NotifyMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notify>>, TError,NotifyMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof notify>>, TError,NotifyMutationVariables, TContext> => {
 
 const mutationKey = getNotifyMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -1650,7 +1557,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof notify>>, NotifyMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  notify(id,fetchOptions)
+          return  notify(id,requestOptions)
         }
 
 
@@ -1666,7 +1573,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type NotifyMutationVariables = {id: number}
 
     export const useNotify = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notify>>, TError,NotifyMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notify>>, TError,NotifyMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof notify>>,
         TError,
@@ -1708,23 +1615,16 @@ export const getOverviewUrl = (id: number,) => {
   return `/api/gatherings/${id}/overview`
 }
 
-export const overview = async (id: number, options?: RequestInit): Promise<overviewResponse> => {
+export const overview = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<overviewResponse> => {
 
-  const res = await fetch(getOverviewUrl(id),
+  return organizerRequest<overviewResponse>(getOverviewUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: overviewResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as overviewResponse
-}
+);}
 
 
 
@@ -1738,16 +1638,16 @@ export const getOverviewQueryKey = (id: number,) => {
     }
 
 
-export const getOverviewQueryOptions = <TData = Awaited<ReturnType<typeof overview>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, fetch?: RequestInit}
+export const getOverviewQueryOptions = <TData = Awaited<ReturnType<typeof overview>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getOverviewQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof overview>>> = ({ signal }) => overview(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof overview>>> = ({ signal }) => overview(id, { signal, ...requestOptions });
 
 
 
@@ -1767,7 +1667,7 @@ export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError
           TError,
           Awaited<ReturnType<typeof overview>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overview>>, TError> }
 export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError = void>(
@@ -1777,15 +1677,15 @@ export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError
           TError,
           Awaited<ReturnType<typeof overview>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overview>>, TError> }
 export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overview>>, TError> }
 export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overview>>, TError> } {
 
@@ -1843,23 +1743,16 @@ export const getOverviewCsvUrl = (id: number,
 }
 
 export const overviewCsv = async (id: number,
-    params?: OverviewCsvParams, options?: RequestInit): Promise<overviewCsvResponse> => {
+    params?: OverviewCsvParams, options?: Parameters<typeof organizerTextRequest>[1]): Promise<overviewCsvResponse> => {
 
-  const res = await fetch(getOverviewCsvUrl(id,params),
+  return organizerTextRequest<overviewCsvResponse>(getOverviewCsvUrl(id,params),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: overviewCsvResponse['data'] = body ? (contentType.includes('json') ? JSON.parse(body) : body) : body !== null && contentType && !contentType.includes('json') ? body : {}
-  return { data, status: res.status, headers: res.headers } as overviewCsvResponse
-}
+);}
 
 
 
@@ -1875,16 +1768,16 @@ export const getOverviewCsvQueryKey = (id: number,
 
 
 export const getOverviewCsvQueryOptions = <TData = Awaited<ReturnType<typeof overviewCsv>>, TError = void>(id: number,
-    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, fetch?: RequestInit}
+    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getOverviewCsvQueryKey(id,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof overviewCsv>>> = ({ signal }) => overviewCsv(id,params, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof overviewCsv>>> = ({ signal }) => overviewCsv(id,params, { signal, ...requestOptions });
 
 
 
@@ -1905,7 +1798,7 @@ export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, 
           TError,
           Awaited<ReturnType<typeof overviewCsv>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> }
 export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, TError = void>(
@@ -1916,17 +1809,17 @@ export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, 
           TError,
           Awaited<ReturnType<typeof overviewCsv>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> }
 export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, TError = void>(
  id: number,
-    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, fetch?: RequestInit}
+    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> }
 export function useOverviewCsv<TData = Awaited<ReturnType<typeof overviewCsv>>, TError = void>(
  id: number,
-    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, fetch?: RequestInit}
+    params?: OverviewCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overviewCsv>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof overviewCsv>>, TError> } {
 
@@ -1980,23 +1873,16 @@ export const getRemindUrl = (id: number,) => {
   return `/api/gatherings/${id}/reminders`
 }
 
-export const remind = async (id: number, options?: RequestInit): Promise<remindResponse> => {
+export const remind = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<remindResponse> => {
 
-  const res = await fetch(getRemindUrl(id),
+  return organizerRequest<remindResponse>(getRemindUrl(id),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: remindResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as remindResponse
-}
+);}
 
 
 
@@ -2005,15 +1891,15 @@ export const remind = async (id: number, options?: RequestInit): Promise<remindR
 export const getRemindMutationKey = () => ['remind'] as const;
 
 export const getRemindMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remind>>, TError,RemindMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remind>>, TError,RemindMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof remind>>, TError,RemindMutationVariables, TContext> => {
 
 const mutationKey = getRemindMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -2021,7 +1907,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof remind>>, RemindMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  remind(id,fetchOptions)
+          return  remind(id,requestOptions)
         }
 
 
@@ -2037,7 +1923,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type RemindMutationVariables = {id: number}
 
     export const useRemind = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remind>>, TError,RemindMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remind>>, TError,RemindMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof remind>>,
         TError,
@@ -2074,23 +1960,16 @@ export const getHealthUrl = () => {
   return `/api/health`
 }
 
-export const health = async ( options?: RequestInit): Promise<healthResponse> => {
+export const health = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<healthResponse> => {
 
-  const res = await fetch(getHealthUrl(),
+  return organizerRequest<healthResponse>(getHealthUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: healthResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as healthResponse
-}
+);}
 
 
 
@@ -2104,16 +1983,16 @@ export const getHealthQueryKey = () => {
     }
 
 
-export const getHealthQueryOptions = <TData = Awaited<ReturnType<typeof health>>, TError = Health>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, fetch?: RequestInit}
+export const getHealthQueryOptions = <TData = Awaited<ReturnType<typeof health>>, TError = Health>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getHealthQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof health>>> = ({ signal }) => health({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof health>>> = ({ signal }) => health({ signal, ...requestOptions });
 
 
 
@@ -2133,7 +2012,7 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = H
           TError,
           Awaited<ReturnType<typeof health>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError> }
 export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = Health>(
@@ -2143,15 +2022,15 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = H
           TError,
           Awaited<ReturnType<typeof health>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError> }
 export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = Health>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError> }
 export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = Health>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError> } {
 
@@ -2198,23 +2077,16 @@ export const getInvitationPageUrl = () => {
 /**
  * @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`.
  */
-export const invitationPage = async ( options?: RequestInit): Promise<invitationPageResponse> => {
+export const invitationPage = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<invitationPageResponse> => {
 
-  const res = await fetch(getInvitationPageUrl(),
+  return organizerRequest<invitationPageResponse>(getInvitationPageUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: invitationPageResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as invitationPageResponse
-}
+);}
 
 
 
@@ -2228,16 +2100,16 @@ export const getInvitationPageQueryKey = () => {
     }
 
 
-export const getInvitationPageQueryOptions = <TData = Awaited<ReturnType<typeof invitationPage>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invitationPage>>, TError, TData>>, fetch?: RequestInit}
+export const getInvitationPageQueryOptions = <TData = Awaited<ReturnType<typeof invitationPage>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invitationPage>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getInvitationPageQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof invitationPage>>> = ({ signal }) => invitationPage({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof invitationPage>>> = ({ signal }) => invitationPage({ signal, ...requestOptions });
 
 
 
@@ -2258,7 +2130,7 @@ export function useInvitationPage<TData = Awaited<ReturnType<typeof invitationPa
           TError,
           Awaited<ReturnType<typeof invitationPage>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof invitationPage>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
@@ -2269,17 +2141,17 @@ export function useInvitationPage<TData = Awaited<ReturnType<typeof invitationPa
           TError,
           Awaited<ReturnType<typeof invitationPage>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof invitationPage>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
 export function useInvitationPage<TData = Awaited<ReturnType<typeof invitationPage>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invitationPage>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invitationPage>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof invitationPage>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
 export function useInvitationPage<TData = Awaited<ReturnType<typeof invitationPage>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invitationPage>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invitationPage>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof invitationPage>>, TError> } {
 
@@ -2326,23 +2198,16 @@ export const getCalendarFileUrl = () => {
 /**
  * @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`.
  */
-export const calendarFile = async ( options?: RequestInit): Promise<calendarFileResponse> => {
+export const calendarFile = async ( options?: Parameters<typeof organizerTextRequest>[1]): Promise<calendarFileResponse> => {
 
-  const res = await fetch(getCalendarFileUrl(),
+  return organizerTextRequest<calendarFileResponse>(getCalendarFileUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: calendarFileResponse['data'] = body ? (contentType.includes('json') ? JSON.parse(body) : body) : body !== null && contentType && !contentType.includes('json') ? body : {}
-  return { data, status: res.status, headers: res.headers } as calendarFileResponse
-}
+);}
 
 
 
@@ -2356,16 +2221,16 @@ export const getCalendarFileQueryKey = () => {
     }
 
 
-export const getCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof calendarFile>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, fetch?: RequestInit}
+export const getCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof calendarFile>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getCalendarFileQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof calendarFile>>> = ({ signal }) => calendarFile({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof calendarFile>>> = ({ signal }) => calendarFile({ signal, ...requestOptions });
 
 
 
@@ -2386,7 +2251,7 @@ export function useCalendarFile<TData = Awaited<ReturnType<typeof calendarFile>>
           TError,
           Awaited<ReturnType<typeof calendarFile>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
@@ -2397,17 +2262,17 @@ export function useCalendarFile<TData = Awaited<ReturnType<typeof calendarFile>>
           TError,
           Awaited<ReturnType<typeof calendarFile>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
 export function useCalendarFile<TData = Awaited<ReturnType<typeof calendarFile>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> }
 /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
 export function useCalendarFile<TData = Awaited<ReturnType<typeof calendarFile>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof calendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof calendarFile>>, TError> } {
 
@@ -2459,23 +2324,16 @@ export const getAnswerUrl = () => {
 /**
  * @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`.
  */
-export const answer = async (responseValues: ResponseValues, options?: RequestInit): Promise<answerResponse> => {
+export const answer = async (responseValues: ResponseValues, options?: Parameters<typeof organizerRequest>[1]): Promise<answerResponse> => {
 
-  const res = await fetch(getAnswerUrl(),
+  return organizerRequest<answerResponse>(getAnswerUrl(),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(responseValues)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: answerResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as answerResponse
-}
+);}
 
 
 
@@ -2484,15 +2342,15 @@ export const answer = async (responseValues: ResponseValues, options?: RequestIn
 export const getAnswerMutationKey = () => ['answer'] as const;
 
 export const getAnswerMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answer>>, TError,AnswerMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answer>>, TError,AnswerMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof answer>>, TError,AnswerMutationVariables, TContext> => {
 
 const mutationKey = getAnswerMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -2500,7 +2358,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof answer>>, AnswerMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  answer(data,fetchOptions)
+          return  answer(data,requestOptions)
         }
 
 
@@ -2517,7 +2375,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
 
     /** @summary Expects the secret of the personal link as `Authorization: Bearer <secret>`. */
 export const useAnswer = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answer>>, TError,AnswerMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answer>>, TError,AnswerMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof answer>>,
         TError,
@@ -2564,23 +2422,16 @@ export const getResendCancellationUrl = (id: number,) => {
   return `/api/invitations/${id}/cancellation-mail`
 }
 
-export const resendCancellation = async (id: number, options?: RequestInit): Promise<resendCancellationResponse> => {
+export const resendCancellation = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<resendCancellationResponse> => {
 
-  const res = await fetch(getResendCancellationUrl(id),
+  return organizerRequest<resendCancellationResponse>(getResendCancellationUrl(id),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: resendCancellationResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as resendCancellationResponse
-}
+);}
 
 
 
@@ -2589,15 +2440,15 @@ export const resendCancellation = async (id: number, options?: RequestInit): Pro
 export const getResendCancellationMutationKey = () => ['resendCancellation'] as const;
 
 export const getResendCancellationMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendCancellation>>, TError,ResendCancellationMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendCancellation>>, TError,ResendCancellationMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resendCancellation>>, TError,ResendCancellationMutationVariables, TContext> => {
 
 const mutationKey = getResendCancellationMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -2605,7 +2456,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendCancellation>>, ResendCancellationMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  resendCancellation(id,fetchOptions)
+          return  resendCancellation(id,requestOptions)
         }
 
 
@@ -2621,7 +2472,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ResendCancellationMutationVariables = {id: number}
 
     export const useResendCancellation = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendCancellation>>, TError,ResendCancellationMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendCancellation>>, TError,ResendCancellationMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof resendCancellation>>,
         TError,
@@ -2668,23 +2519,16 @@ export const getResendUrl = (id: number,) => {
   return `/api/invitations/${id}/resend`
 }
 
-export const resend = async (id: number, options?: RequestInit): Promise<resendResponse> => {
+export const resend = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<resendResponse> => {
 
-  const res = await fetch(getResendUrl(id),
+  return organizerRequest<resendResponse>(getResendUrl(id),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: resendResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as resendResponse
-}
+);}
 
 
 
@@ -2693,15 +2537,15 @@ export const resend = async (id: number, options?: RequestInit): Promise<resendR
 export const getResendMutationKey = () => ['resend'] as const;
 
 export const getResendMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resend>>, TError,ResendMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resend>>, TError,ResendMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resend>>, TError,ResendMutationVariables, TContext> => {
 
 const mutationKey = getResendMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -2709,7 +2553,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof resend>>, ResendMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  resend(id,fetchOptions)
+          return  resend(id,requestOptions)
         }
 
 
@@ -2725,7 +2569,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ResendMutationVariables = {id: number}
 
     export const useResend = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resend>>, TError,ResendMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resend>>, TError,ResendMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof resend>>,
         TError,
@@ -2773,23 +2617,16 @@ export const getAnswerForMemberUrl = (id: number,) => {
 }
 
 export const answerForMember = async (id: number,
-    responseValues: ResponseValues, options?: RequestInit): Promise<answerForMemberResponse> => {
+    responseValues: ResponseValues, options?: Parameters<typeof organizerRequest>[1]): Promise<answerForMemberResponse> => {
 
-  const res = await fetch(getAnswerForMemberUrl(id),
+  return organizerRequest<answerForMemberResponse>(getAnswerForMemberUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(responseValues)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: answerForMemberResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as answerForMemberResponse
-}
+);}
 
 
 
@@ -2798,15 +2635,15 @@ export const answerForMember = async (id: number,
 export const getAnswerForMemberMutationKey = () => ['answerForMember'] as const;
 
 export const getAnswerForMemberMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerForMember>>, TError,AnswerForMemberMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerForMember>>, TError,AnswerForMemberMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof answerForMember>>, TError,AnswerForMemberMutationVariables, TContext> => {
 
 const mutationKey = getAnswerForMemberMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -2814,7 +2651,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerForMember>>, AnswerForMemberMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  answerForMember(id,data,fetchOptions)
+          return  answerForMember(id,data,requestOptions)
         }
 
 
@@ -2830,7 +2667,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type AnswerForMemberMutationVariables = {id: number;data: ResponseValues}
 
     export const useAnswerForMember = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerForMember>>, TError,AnswerForMemberMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerForMember>>, TError,AnswerForMemberMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof answerForMember>>,
         TError,
@@ -2872,23 +2709,16 @@ export const getRevokeUrl = (id: number,) => {
   return `/api/invitations/${id}/revocation`
 }
 
-export const revoke = async (id: number, options?: RequestInit): Promise<revokeResponse> => {
+export const revoke = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<revokeResponse> => {
 
-  const res = await fetch(getRevokeUrl(id),
+  return organizerRequest<revokeResponse>(getRevokeUrl(id),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: revokeResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as revokeResponse
-}
+);}
 
 
 
@@ -2897,15 +2727,15 @@ export const revoke = async (id: number, options?: RequestInit): Promise<revokeR
 export const getRevokeMutationKey = () => ['revoke'] as const;
 
 export const getRevokeMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revoke>>, TError,RevokeMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revoke>>, TError,RevokeMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof revoke>>, TError,RevokeMutationVariables, TContext> => {
 
 const mutationKey = getRevokeMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -2913,7 +2743,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof revoke>>, RevokeMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  revoke(id,fetchOptions)
+          return  revoke(id,requestOptions)
         }
 
 
@@ -2929,7 +2759,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type RevokeMutationVariables = {id: number}
 
     export const useRevoke = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revoke>>, TError,RevokeMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revoke>>, TError,RevokeMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof revoke>>,
         TError,
@@ -2959,23 +2789,16 @@ export const getLegalLinksUrl = () => {
   return `/api/legal-links`
 }
 
-export const legalLinks = async ( options?: RequestInit): Promise<legalLinksResponse> => {
+export const legalLinks = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<legalLinksResponse> => {
 
-  const res = await fetch(getLegalLinksUrl(),
+  return organizerRequest<legalLinksResponse>(getLegalLinksUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: legalLinksResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as legalLinksResponse
-}
+);}
 
 
 
@@ -2989,16 +2812,16 @@ export const getLegalLinksQueryKey = () => {
     }
 
 
-export const getLegalLinksQueryOptions = <TData = Awaited<ReturnType<typeof legalLinks>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof legalLinks>>, TError, TData>>, fetch?: RequestInit}
+export const getLegalLinksQueryOptions = <TData = Awaited<ReturnType<typeof legalLinks>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof legalLinks>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getLegalLinksQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof legalLinks>>> = ({ signal }) => legalLinks({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof legalLinks>>> = ({ signal }) => legalLinks({ signal, ...requestOptions });
 
 
 
@@ -3018,7 +2841,7 @@ export function useLegalLinks<TData = Awaited<ReturnType<typeof legalLinks>>, TE
           TError,
           Awaited<ReturnType<typeof legalLinks>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof legalLinks>>, TError> }
 export function useLegalLinks<TData = Awaited<ReturnType<typeof legalLinks>>, TError = unknown>(
@@ -3028,15 +2851,15 @@ export function useLegalLinks<TData = Awaited<ReturnType<typeof legalLinks>>, TE
           TError,
           Awaited<ReturnType<typeof legalLinks>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof legalLinks>>, TError> }
 export function useLegalLinks<TData = Awaited<ReturnType<typeof legalLinks>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof legalLinks>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof legalLinks>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof legalLinks>>, TError> }
 export function useLegalLinks<TData = Awaited<ReturnType<typeof legalLinks>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof legalLinks>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof legalLinks>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof legalLinks>>, TError> } {
 
@@ -3080,23 +2903,16 @@ export const getListMembersUrl = () => {
   return `/api/members`
 }
 
-export const listMembers = async ( options?: RequestInit): Promise<listMembersResponse> => {
+export const listMembers = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<listMembersResponse> => {
 
-  const res = await fetch(getListMembersUrl(),
+  return organizerRequest<listMembersResponse>(getListMembersUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listMembersResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listMembersResponse
-}
+);}
 
 
 
@@ -3110,16 +2926,16 @@ export const getListMembersQueryKey = () => {
     }
 
 
-export const getListMembersQueryOptions = <TData = Awaited<ReturnType<typeof listMembers>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, fetch?: RequestInit}
+export const getListMembersQueryOptions = <TData = Awaited<ReturnType<typeof listMembers>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListMembersQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMembers>>> = ({ signal }) => listMembers({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMembers>>> = ({ signal }) => listMembers({ signal, ...requestOptions });
 
 
 
@@ -3139,7 +2955,7 @@ export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, 
           TError,
           Awaited<ReturnType<typeof listMembers>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
 export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = void>(
@@ -3149,15 +2965,15 @@ export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, 
           TError,
           Awaited<ReturnType<typeof listMembers>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
 export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
 export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> } {
 
@@ -3206,23 +3022,16 @@ export const getAddMemberUrl = () => {
   return `/api/members`
 }
 
-export const addMember = async (newMember: NewMember, options?: RequestInit): Promise<addMemberResponse> => {
+export const addMember = async (newMember: NewMember, options?: Parameters<typeof organizerRequest>[1]): Promise<addMemberResponse> => {
 
-  const res = await fetch(getAddMemberUrl(),
+  return organizerRequest<addMemberResponse>(getAddMemberUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(newMember)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: addMemberResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as addMemberResponse
-}
+);}
 
 
 
@@ -3231,15 +3040,15 @@ export const addMember = async (newMember: NewMember, options?: RequestInit): Pr
 export const getAddMemberMutationKey = () => ['addMember'] as const;
 
 export const getAddMemberMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMember>>, TError,AddMemberMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMember>>, TError,AddMemberMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addMember>>, TError,AddMemberMutationVariables, TContext> => {
 
 const mutationKey = getAddMemberMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -3247,7 +3056,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof addMember>>, AddMemberMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  addMember(data,fetchOptions)
+          return  addMember(data,requestOptions)
         }
 
 
@@ -3263,7 +3072,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type AddMemberMutationVariables = {data: NewMember}
 
     export const useAddMember = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMember>>, TError,AddMemberMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMember>>, TError,AddMemberMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof addMember>>,
         TError,
@@ -3316,23 +3125,16 @@ export const getChangeMemberUrl = (id: number,) => {
 }
 
 export const changeMember = async (id: number,
-    memberChange: MemberChange, options?: RequestInit): Promise<changeMemberResponse> => {
+    memberChange: MemberChange, options?: Parameters<typeof organizerRequest>[1]): Promise<changeMemberResponse> => {
 
-  const res = await fetch(getChangeMemberUrl(id),
+  return organizerRequest<changeMemberResponse>(getChangeMemberUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(memberChange)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: changeMemberResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as changeMemberResponse
-}
+);}
 
 
 
@@ -3341,15 +3143,15 @@ export const changeMember = async (id: number,
 export const getChangeMemberMutationKey = () => ['changeMember'] as const;
 
 export const getChangeMemberMutationOptions = <TError = void | LinksThatStop | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext> => {
 
 const mutationKey = getChangeMemberMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -3357,7 +3159,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeMember>>, ChangeMemberMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  changeMember(id,data,fetchOptions)
+          return  changeMember(id,data,requestOptions)
         }
 
 
@@ -3373,7 +3175,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ChangeMemberMutationVariables = {id: number;data: MemberChange}
 
     export const useChangeMember = <TError = void | LinksThatStop | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeMember>>,
         TError,
@@ -3420,23 +3222,16 @@ export const getDeleteMemberUrl = (id: number,) => {
   return `/api/members/${id}`
 }
 
-export const deleteMember = async (id: number, options?: RequestInit): Promise<deleteMemberResponse> => {
+export const deleteMember = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<deleteMemberResponse> => {
 
-  const res = await fetch(getDeleteMemberUrl(id),
+  return organizerRequest<deleteMemberResponse>(getDeleteMemberUrl(id),
   {
     ...options,
     method: 'DELETE'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: deleteMemberResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as deleteMemberResponse
-}
+);}
 
 
 
@@ -3445,15 +3240,15 @@ export const deleteMember = async (id: number, options?: RequestInit): Promise<d
 export const getDeleteMemberMutationKey = () => ['deleteMember'] as const;
 
 export const getDeleteMemberMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMember>>, TError,DeleteMemberMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMember>>, TError,DeleteMemberMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteMember>>, TError,DeleteMemberMutationVariables, TContext> => {
 
 const mutationKey = getDeleteMemberMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -3461,7 +3256,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMember>>, DeleteMemberMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteMember(id,fetchOptions)
+          return  deleteMember(id,requestOptions)
         }
 
 
@@ -3477,7 +3272,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type DeleteMemberMutationVariables = {id: number}
 
     export const useDeleteMember = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMember>>, TError,DeleteMemberMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMember>>, TError,DeleteMemberMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteMember>>,
         TError,
@@ -3519,23 +3314,16 @@ export const getExportMemberUrl = (id: number,) => {
   return `/api/members/${id}/export`
 }
 
-export const exportMember = async (id: number, options?: RequestInit): Promise<exportMemberResponse> => {
+export const exportMember = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<exportMemberResponse> => {
 
-  const res = await fetch(getExportMemberUrl(id),
+  return organizerRequest<exportMemberResponse>(getExportMemberUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: exportMemberResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as exportMemberResponse
-}
+);}
 
 
 
@@ -3549,16 +3337,16 @@ export const getExportMemberQueryKey = (id: number,) => {
     }
 
 
-export const getExportMemberQueryOptions = <TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, fetch?: RequestInit}
+export const getExportMemberQueryOptions = <TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getExportMemberQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMember>>> = ({ signal }) => exportMember(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMember>>> = ({ signal }) => exportMember(id, { signal, ...requestOptions });
 
 
 
@@ -3578,7 +3366,7 @@ export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>
           TError,
           Awaited<ReturnType<typeof exportMember>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
 export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(
@@ -3588,15 +3376,15 @@ export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>
           TError,
           Awaited<ReturnType<typeof exportMember>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
 export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> }
 export function useExportMember<TData = Awaited<ReturnType<typeof exportMember>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMember>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportMember>>, TError> } {
 
@@ -3640,23 +3428,16 @@ export const getListOrganizersUrl = () => {
   return `/api/organizers`
 }
 
-export const listOrganizers = async ( options?: RequestInit): Promise<listOrganizersResponse> => {
+export const listOrganizers = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<listOrganizersResponse> => {
 
-  const res = await fetch(getListOrganizersUrl(),
+  return organizerRequest<listOrganizersResponse>(getListOrganizersUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listOrganizersResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listOrganizersResponse
-}
+);}
 
 
 
@@ -3670,16 +3451,16 @@ export const getListOrganizersQueryKey = () => {
     }
 
 
-export const getListOrganizersQueryOptions = <TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, fetch?: RequestInit}
+export const getListOrganizersQueryOptions = <TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListOrganizersQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOrganizers>>> = ({ signal }) => listOrganizers({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOrganizers>>> = ({ signal }) => listOrganizers({ signal, ...requestOptions });
 
 
 
@@ -3699,7 +3480,7 @@ export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganize
           TError,
           Awaited<ReturnType<typeof listOrganizers>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOrganizers>>, TError> }
 export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>(
@@ -3709,15 +3490,15 @@ export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganize
           TError,
           Awaited<ReturnType<typeof listOrganizers>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOrganizers>>, TError> }
 export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOrganizers>>, TError> }
 export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOrganizers>>, TError> } {
 
@@ -3771,23 +3552,16 @@ export const getGrantRoleUrl = (memberId: number,) => {
   return `/api/organizers/${memberId}`
 }
 
-export const grantRole = async (memberId: number, options?: RequestInit): Promise<grantRoleResponse> => {
+export const grantRole = async (memberId: number, options?: Parameters<typeof organizerRequest>[1]): Promise<grantRoleResponse> => {
 
-  const res = await fetch(getGrantRoleUrl(memberId),
+  return organizerRequest<grantRoleResponse>(getGrantRoleUrl(memberId),
   {
     ...options,
     method: 'PUT'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: grantRoleResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as grantRoleResponse
-}
+);}
 
 
 
@@ -3796,15 +3570,15 @@ export const grantRole = async (memberId: number, options?: RequestInit): Promis
 export const getGrantRoleMutationKey = () => ['grantRole'] as const;
 
 export const getGrantRoleMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantRole>>, TError,GrantRoleMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantRole>>, TError,GrantRoleMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof grantRole>>, TError,GrantRoleMutationVariables, TContext> => {
 
 const mutationKey = getGrantRoleMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -3812,7 +3586,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantRole>>, GrantRoleMutationVariables> = (props) => {
           const {memberId} = props ?? {};
 
-          return  grantRole(memberId,fetchOptions)
+          return  grantRole(memberId,requestOptions)
         }
 
 
@@ -3828,7 +3602,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type GrantRoleMutationVariables = {memberId: number}
 
     export const useGrantRole = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantRole>>, TError,GrantRoleMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantRole>>, TError,GrantRoleMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof grantRole>>,
         TError,
@@ -3870,23 +3644,16 @@ export const getRevokeRoleUrl = (memberId: number,) => {
   return `/api/organizers/${memberId}`
 }
 
-export const revokeRole = async (memberId: number, options?: RequestInit): Promise<revokeRoleResponse> => {
+export const revokeRole = async (memberId: number, options?: Parameters<typeof organizerRequest>[1]): Promise<revokeRoleResponse> => {
 
-  const res = await fetch(getRevokeRoleUrl(memberId),
+  return organizerRequest<revokeRoleResponse>(getRevokeRoleUrl(memberId),
   {
     ...options,
     method: 'DELETE'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: revokeRoleResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as revokeRoleResponse
-}
+);}
 
 
 
@@ -3895,15 +3662,15 @@ export const revokeRole = async (memberId: number, options?: RequestInit): Promi
 export const getRevokeRoleMutationKey = () => ['revokeRole'] as const;
 
 export const getRevokeRoleMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeRole>>, TError,RevokeRoleMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeRole>>, TError,RevokeRoleMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof revokeRole>>, TError,RevokeRoleMutationVariables, TContext> => {
 
 const mutationKey = getRevokeRoleMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -3911,7 +3678,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeRole>>, RevokeRoleMutationVariables> = (props) => {
           const {memberId} = props ?? {};
 
-          return  revokeRole(memberId,fetchOptions)
+          return  revokeRole(memberId,requestOptions)
         }
 
 
@@ -3927,7 +3694,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type RevokeRoleMutationVariables = {memberId: number}
 
     export const useRevokeRole = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeRole>>, TError,RevokeRoleMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeRole>>, TError,RevokeRoleMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof revokeRole>>,
         TError,
@@ -3967,23 +3734,16 @@ export const getProjectPageUrl = () => {
 /**
  * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
  */
-export const projectPage = async ( options?: RequestInit): Promise<projectPageResponse> => {
+export const projectPage = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<projectPageResponse> => {
 
-  const res = await fetch(getProjectPageUrl(),
+  return organizerRequest<projectPageResponse>(getProjectPageUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: projectPageResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as projectPageResponse
-}
+);}
 
 
 
@@ -3997,16 +3757,16 @@ export const getProjectPageQueryKey = () => {
     }
 
 
-export const getProjectPageQueryOptions = <TData = Awaited<ReturnType<typeof projectPage>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, fetch?: RequestInit}
+export const getProjectPageQueryOptions = <TData = Awaited<ReturnType<typeof projectPage>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getProjectPageQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof projectPage>>> = ({ signal }) => projectPage({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof projectPage>>> = ({ signal }) => projectPage({ signal, ...requestOptions });
 
 
 
@@ -4027,7 +3787,7 @@ export function useProjectPage<TData = Awaited<ReturnType<typeof projectPage>>, 
           TError,
           Awaited<ReturnType<typeof projectPage>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectPage>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
@@ -4038,17 +3798,17 @@ export function useProjectPage<TData = Awaited<ReturnType<typeof projectPage>>, 
           TError,
           Awaited<ReturnType<typeof projectPage>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectPage>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
 export function useProjectPage<TData = Awaited<ReturnType<typeof projectPage>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectPage>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
 export function useProjectPage<TData = Awaited<ReturnType<typeof projectPage>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectPage>>, TError> } {
 
@@ -4095,23 +3855,16 @@ export const getProjectCalendarFileUrl = (id: number,) => {
 /**
  * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
  */
-export const projectCalendarFile = async (id: number, options?: RequestInit): Promise<projectCalendarFileResponse> => {
+export const projectCalendarFile = async (id: number, options?: Parameters<typeof organizerTextRequest>[1]): Promise<projectCalendarFileResponse> => {
 
-  const res = await fetch(getProjectCalendarFileUrl(id),
+  return organizerTextRequest<projectCalendarFileResponse>(getProjectCalendarFileUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: projectCalendarFileResponse['data'] = body ? (contentType.includes('json') ? JSON.parse(body) : body) : body !== null && contentType && !contentType.includes('json') ? body : {}
-  return { data, status: res.status, headers: res.headers } as projectCalendarFileResponse
-}
+);}
 
 
 
@@ -4125,16 +3878,16 @@ export const getProjectCalendarFileQueryKey = (id: number,) => {
     }
 
 
-export const getProjectCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, fetch?: RequestInit}
+export const getProjectCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getProjectCalendarFileQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof projectCalendarFile>>> = ({ signal }) => projectCalendarFile(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof projectCalendarFile>>> = ({ signal }) => projectCalendarFile(id, { signal, ...requestOptions });
 
 
 
@@ -4155,7 +3908,7 @@ export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof project
           TError,
           Awaited<ReturnType<typeof projectCalendarFile>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
@@ -4166,17 +3919,17 @@ export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof project
           TError,
           Awaited<ReturnType<typeof projectCalendarFile>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
 export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> }
 /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
 export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof organizerTextRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof projectCalendarFile>>, TError> } {
 
@@ -4229,23 +3982,16 @@ export const getAnswerInProjectUrl = (id: number,) => {
  * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. The first Yes or Maybe of an asked member puts the member in the line-up. A decline of an asked member stays stored without an invitation.
  */
 export const answerInProject = async (id: number,
-    responseValues: ResponseValues, options?: RequestInit): Promise<answerInProjectResponse> => {
+    responseValues: ResponseValues, options?: Parameters<typeof organizerRequest>[1]): Promise<answerInProjectResponse> => {
 
-  const res = await fetch(getAnswerInProjectUrl(id),
+  return organizerRequest<answerInProjectResponse>(getAnswerInProjectUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(responseValues)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: answerInProjectResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as answerInProjectResponse
-}
+);}
 
 
 
@@ -4254,15 +4000,15 @@ export const answerInProject = async (id: number,
 export const getAnswerInProjectMutationKey = () => ['answerInProject'] as const;
 
 export const getAnswerInProjectMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerInProject>>, TError,AnswerInProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerInProject>>, TError,AnswerInProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof answerInProject>>, TError,AnswerInProjectMutationVariables, TContext> => {
 
 const mutationKey = getAnswerInProjectMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -4270,7 +4016,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerInProject>>, AnswerInProjectMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  answerInProject(id,data,fetchOptions)
+          return  answerInProject(id,data,requestOptions)
         }
 
 
@@ -4287,7 +4033,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
 
     /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. The first Yes or Maybe of an asked member puts the member in the line-up. A decline of an asked member stays stored without an invitation. */
 export const useAnswerInProject = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerInProject>>, TError,AnswerInProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerInProject>>, TError,AnswerInProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof answerInProject>>,
         TError,
@@ -4324,23 +4070,16 @@ export const getListProjectsUrl = () => {
   return `/api/projects`
 }
 
-export const listProjects = async ( options?: RequestInit): Promise<listProjectsResponse> => {
+export const listProjects = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<listProjectsResponse> => {
 
-  const res = await fetch(getListProjectsUrl(),
+  return organizerRequest<listProjectsResponse>(getListProjectsUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listProjectsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listProjectsResponse
-}
+);}
 
 
 
@@ -4354,16 +4093,16 @@ export const getListProjectsQueryKey = () => {
     }
 
 
-export const getListProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listProjects>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, fetch?: RequestInit}
+export const getListProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listProjects>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListProjectsQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjects>>> = ({ signal }) => listProjects({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjects>>> = ({ signal }) => listProjects({ signal, ...requestOptions });
 
 
 
@@ -4383,7 +4122,7 @@ export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>
           TError,
           Awaited<ReturnType<typeof listProjects>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjects>>, TError> }
 export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = void>(
@@ -4393,15 +4132,15 @@ export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>
           TError,
           Awaited<ReturnType<typeof listProjects>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjects>>, TError> }
 export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjects>>, TError> }
 export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjects>>, TError> } {
 
@@ -4450,23 +4189,16 @@ export const getCreateProjectUrl = () => {
   return `/api/projects`
 }
 
-export const createProject = async (projectChange: ProjectChange, options?: RequestInit): Promise<createProjectResponse> => {
+export const createProject = async (projectChange: ProjectChange, options?: Parameters<typeof organizerRequest>[1]): Promise<createProjectResponse> => {
 
-  const res = await fetch(getCreateProjectUrl(),
+  return organizerRequest<createProjectResponse>(getCreateProjectUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(projectChange)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: createProjectResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as createProjectResponse
-}
+);}
 
 
 
@@ -4475,15 +4207,15 @@ export const createProject = async (projectChange: ProjectChange, options?: Requ
 export const getCreateProjectMutationKey = () => ['createProject'] as const;
 
 export const getCreateProjectMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext> => {
 
 const mutationKey = getCreateProjectMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -4491,7 +4223,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProject>>, CreateProjectMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  createProject(data,fetchOptions)
+          return  createProject(data,requestOptions)
         }
 
 
@@ -4507,7 +4239,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type CreateProjectMutationVariables = {data: ProjectChange}
 
     export const useCreateProject = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createProject>>,
         TError,
@@ -4549,23 +4281,16 @@ export const getGetProjectUrl = (id: number,) => {
   return `/api/projects/${id}`
 }
 
-export const getProject = async (id: number, options?: RequestInit): Promise<getProjectResponse> => {
+export const getProject = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<getProjectResponse> => {
 
-  const res = await fetch(getGetProjectUrl(id),
+  return organizerRequest<getProjectResponse>(getGetProjectUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getProjectResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getProjectResponse
-}
+);}
 
 
 
@@ -4579,16 +4304,16 @@ export const getGetProjectQueryKey = (id: number,) => {
     }
 
 
-export const getGetProjectQueryOptions = <TData = Awaited<ReturnType<typeof getProject>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, fetch?: RequestInit}
+export const getGetProjectQueryOptions = <TData = Awaited<ReturnType<typeof getProject>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetProjectQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProject>>> = ({ signal }) => getProject(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProject>>> = ({ signal }) => getProject(id, { signal, ...requestOptions });
 
 
 
@@ -4608,7 +4333,7 @@ export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TE
           TError,
           Awaited<ReturnType<typeof getProject>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> }
 export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = void>(
@@ -4618,15 +4343,15 @@ export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TE
           TError,
           Awaited<ReturnType<typeof getProject>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> }
 export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> }
 export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> } {
 
@@ -4681,23 +4406,16 @@ export const getChangeProjectUrl = (id: number,) => {
 }
 
 export const changeProject = async (id: number,
-    projectChange: ProjectChange, options?: RequestInit): Promise<changeProjectResponse> => {
+    projectChange: ProjectChange, options?: Parameters<typeof organizerRequest>[1]): Promise<changeProjectResponse> => {
 
-  const res = await fetch(getChangeProjectUrl(id),
+  return organizerRequest<changeProjectResponse>(getChangeProjectUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(projectChange)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: changeProjectResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as changeProjectResponse
-}
+);}
 
 
 
@@ -4706,15 +4424,15 @@ export const changeProject = async (id: number,
 export const getChangeProjectMutationKey = () => ['changeProject'] as const;
 
 export const getChangeProjectMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeProject>>, TError,ChangeProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeProject>>, TError,ChangeProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeProject>>, TError,ChangeProjectMutationVariables, TContext> => {
 
 const mutationKey = getChangeProjectMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -4722,7 +4440,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeProject>>, ChangeProjectMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  changeProject(id,data,fetchOptions)
+          return  changeProject(id,data,requestOptions)
         }
 
 
@@ -4738,7 +4456,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ChangeProjectMutationVariables = {id: number;data: ProjectChange}
 
     export const useChangeProject = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeProject>>, TError,ChangeProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeProject>>, TError,ChangeProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeProject>>,
         TError,
@@ -4780,23 +4498,16 @@ export const getDeleteProjectUrl = (id: number,) => {
   return `/api/projects/${id}`
 }
 
-export const deleteProject = async (id: number, options?: RequestInit): Promise<deleteProjectResponse> => {
+export const deleteProject = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<deleteProjectResponse> => {
 
-  const res = await fetch(getDeleteProjectUrl(id),
+  return organizerRequest<deleteProjectResponse>(getDeleteProjectUrl(id),
   {
     ...options,
     method: 'DELETE'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: deleteProjectResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as deleteProjectResponse
-}
+);}
 
 
 
@@ -4805,15 +4516,15 @@ export const deleteProject = async (id: number, options?: RequestInit): Promise<
 export const getDeleteProjectMutationKey = () => ['deleteProject'] as const;
 
 export const getDeleteProjectMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProject>>, TError,DeleteProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProject>>, TError,DeleteProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteProject>>, TError,DeleteProjectMutationVariables, TContext> => {
 
 const mutationKey = getDeleteProjectMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -4821,7 +4532,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteProject>>, DeleteProjectMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteProject(id,fetchOptions)
+          return  deleteProject(id,requestOptions)
         }
 
 
@@ -4837,7 +4548,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type DeleteProjectMutationVariables = {id: number}
 
     export const useDeleteProject = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProject>>, TError,DeleteProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProject>>, TError,DeleteProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteProject>>,
         TError,
@@ -4879,23 +4590,16 @@ export const getListAskedUrl = (id: number,) => {
   return `/api/projects/${id}/asked`
 }
 
-export const listAsked = async (id: number, options?: RequestInit): Promise<listAskedResponse> => {
+export const listAsked = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<listAskedResponse> => {
 
-  const res = await fetch(getListAskedUrl(id),
+  return organizerRequest<listAskedResponse>(getListAskedUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listAskedResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listAskedResponse
-}
+);}
 
 
 
@@ -4909,16 +4613,16 @@ export const getListAskedQueryKey = (id: number,) => {
     }
 
 
-export const getListAskedQueryOptions = <TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, fetch?: RequestInit}
+export const getListAskedQueryOptions = <TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListAskedQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAsked>>> = ({ signal }) => listAsked(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAsked>>> = ({ signal }) => listAsked(id, { signal, ...requestOptions });
 
 
 
@@ -4938,7 +4642,7 @@ export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TErr
           TError,
           Awaited<ReturnType<typeof listAsked>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAsked>>, TError> }
 export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(
@@ -4948,15 +4652,15 @@ export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TErr
           TError,
           Awaited<ReturnType<typeof listAsked>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAsked>>, TError> }
 export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAsked>>, TError> }
 export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAsked>>, TError> } {
 
@@ -5007,23 +4711,16 @@ export const getStopAskingUrl = (id: number,
 }
 
 export const stopAsking = async (id: number,
-    memberId: number, options?: RequestInit): Promise<stopAskingResponse> => {
+    memberId: number, options?: Parameters<typeof organizerRequest>[1]): Promise<stopAskingResponse> => {
 
-  const res = await fetch(getStopAskingUrl(id,memberId),
+  return organizerRequest<stopAskingResponse>(getStopAskingUrl(id,memberId),
   {
     ...options,
     method: 'DELETE'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: stopAskingResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as stopAskingResponse
-}
+);}
 
 
 
@@ -5032,15 +4729,15 @@ export const stopAsking = async (id: number,
 export const getStopAskingMutationKey = () => ['stopAsking'] as const;
 
 export const getStopAskingMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAsking>>, TError,StopAskingMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAsking>>, TError,StopAskingMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof stopAsking>>, TError,StopAskingMutationVariables, TContext> => {
 
 const mutationKey = getStopAskingMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -5048,7 +4745,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopAsking>>, StopAskingMutationVariables> = (props) => {
           const {id,memberId} = props ?? {};
 
-          return  stopAsking(id,memberId,fetchOptions)
+          return  stopAsking(id,memberId,requestOptions)
         }
 
 
@@ -5064,7 +4761,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type StopAskingMutationVariables = {id: number;memberId: number}
 
     export const useStopAsking = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAsking>>, TError,StopAskingMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAsking>>, TError,StopAskingMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof stopAsking>>,
         TError,
@@ -5106,23 +4803,16 @@ export const getListProjectGatheringsUrl = (id: number,) => {
   return `/api/projects/${id}/gatherings`
 }
 
-export const listProjectGatherings = async (id: number, options?: RequestInit): Promise<listProjectGatheringsResponse> => {
+export const listProjectGatherings = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<listProjectGatheringsResponse> => {
 
-  const res = await fetch(getListProjectGatheringsUrl(id),
+  return organizerRequest<listProjectGatheringsResponse>(getListProjectGatheringsUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listProjectGatheringsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listProjectGatheringsResponse
-}
+);}
 
 
 
@@ -5136,16 +4826,16 @@ export const getListProjectGatheringsQueryKey = (id: number,) => {
     }
 
 
-export const getListProjectGatheringsQueryOptions = <TData = Awaited<ReturnType<typeof listProjectGatherings>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectGatherings>>, TError, TData>>, fetch?: RequestInit}
+export const getListProjectGatheringsQueryOptions = <TData = Awaited<ReturnType<typeof listProjectGatherings>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectGatherings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListProjectGatheringsQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjectGatherings>>> = ({ signal }) => listProjectGatherings(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjectGatherings>>> = ({ signal }) => listProjectGatherings(id, { signal, ...requestOptions });
 
 
 
@@ -5165,7 +4855,7 @@ export function useListProjectGatherings<TData = Awaited<ReturnType<typeof listP
           TError,
           Awaited<ReturnType<typeof listProjectGatherings>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjectGatherings>>, TError> }
 export function useListProjectGatherings<TData = Awaited<ReturnType<typeof listProjectGatherings>>, TError = void>(
@@ -5175,15 +4865,15 @@ export function useListProjectGatherings<TData = Awaited<ReturnType<typeof listP
           TError,
           Awaited<ReturnType<typeof listProjectGatherings>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjectGatherings>>, TError> }
 export function useListProjectGatherings<TData = Awaited<ReturnType<typeof listProjectGatherings>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectGatherings>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectGatherings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjectGatherings>>, TError> }
 export function useListProjectGatherings<TData = Awaited<ReturnType<typeof listProjectGatherings>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectGatherings>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectGatherings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listProjectGatherings>>, TError> } {
 
@@ -5238,23 +4928,16 @@ export const getInviteToProjectUrl = (id: number,) => {
 }
 
 export const inviteToProject = async (id: number,
-    invitationRequest: InvitationRequest, options?: RequestInit): Promise<inviteToProjectResponse> => {
+    invitationRequest: InvitationRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<inviteToProjectResponse> => {
 
-  const res = await fetch(getInviteToProjectUrl(id),
+  return organizerRequest<inviteToProjectResponse>(getInviteToProjectUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(invitationRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: inviteToProjectResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as inviteToProjectResponse
-}
+);}
 
 
 
@@ -5263,15 +4946,15 @@ export const inviteToProject = async (id: number,
 export const getInviteToProjectMutationKey = () => ['inviteToProject'] as const;
 
 export const getInviteToProjectMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteToProject>>, TError,InviteToProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteToProject>>, TError,InviteToProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof inviteToProject>>, TError,InviteToProjectMutationVariables, TContext> => {
 
 const mutationKey = getInviteToProjectMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -5279,7 +4962,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteToProject>>, InviteToProjectMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  inviteToProject(id,data,fetchOptions)
+          return  inviteToProject(id,data,requestOptions)
         }
 
 
@@ -5295,7 +4978,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type InviteToProjectMutationVariables = {id: number;data: InvitationRequest}
 
     export const useInviteToProject = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteToProject>>, TError,InviteToProjectMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteToProject>>, TError,InviteToProjectMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof inviteToProject>>,
         TError,
@@ -5337,23 +5020,16 @@ export const getListLineUpUrl = (id: number,) => {
   return `/api/projects/${id}/line-up`
 }
 
-export const listLineUp = async (id: number, options?: RequestInit): Promise<listLineUpResponse> => {
+export const listLineUp = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<listLineUpResponse> => {
 
-  const res = await fetch(getListLineUpUrl(id),
+  return organizerRequest<listLineUpResponse>(getListLineUpUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listLineUpResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listLineUpResponse
-}
+);}
 
 
 
@@ -5367,16 +5043,16 @@ export const getListLineUpQueryKey = (id: number,) => {
     }
 
 
-export const getListLineUpQueryOptions = <TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, fetch?: RequestInit}
+export const getListLineUpQueryOptions = <TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListLineUpQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLineUp>>> = ({ signal }) => listLineUp(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLineUp>>> = ({ signal }) => listLineUp(id, { signal, ...requestOptions });
 
 
 
@@ -5396,7 +5072,7 @@ export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TE
           TError,
           Awaited<ReturnType<typeof listLineUp>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUp>>, TError> }
 export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(
@@ -5406,15 +5082,15 @@ export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TE
           TError,
           Awaited<ReturnType<typeof listLineUp>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUp>>, TError> }
 export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUp>>, TError> }
 export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, fetch?: RequestInit}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLineUp>>, TError> } {
 
@@ -5464,23 +5140,16 @@ export const getChangeLineUpUrl = (id: number,) => {
 }
 
 export const changeLineUp = async (id: number,
-    lineUpChange: LineUpChange, options?: RequestInit): Promise<changeLineUpResponse> => {
+    lineUpChange: LineUpChange, options?: Parameters<typeof organizerRequest>[1]): Promise<changeLineUpResponse> => {
 
-  const res = await fetch(getChangeLineUpUrl(id),
+  return organizerRequest<changeLineUpResponse>(getChangeLineUpUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(lineUpChange)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: changeLineUpResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as changeLineUpResponse
-}
+);}
 
 
 
@@ -5489,15 +5158,15 @@ export const changeLineUp = async (id: number,
 export const getChangeLineUpMutationKey = () => ['changeLineUp'] as const;
 
 export const getChangeLineUpMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLineUp>>, TError,ChangeLineUpMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLineUp>>, TError,ChangeLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeLineUp>>, TError,ChangeLineUpMutationVariables, TContext> => {
 
 const mutationKey = getChangeLineUpMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -5505,7 +5174,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeLineUp>>, ChangeLineUpMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  changeLineUp(id,data,fetchOptions)
+          return  changeLineUp(id,data,requestOptions)
         }
 
 
@@ -5521,7 +5190,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ChangeLineUpMutationVariables = {id: number;data: LineUpChange}
 
     export const useChangeLineUp = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLineUp>>, TError,ChangeLineUpMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLineUp>>, TError,ChangeLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeLineUp>>,
         TError,
@@ -5565,23 +5234,16 @@ export const getGetLineUpEntryUrl = (id: number,
 }
 
 export const getLineUpEntry = async (id: number,
-    memberId: number, options?: RequestInit): Promise<getLineUpEntryResponse> => {
+    memberId: number, options?: Parameters<typeof organizerRequest>[1]): Promise<getLineUpEntryResponse> => {
 
-  const res = await fetch(getGetLineUpEntryUrl(id,memberId),
+  return organizerRequest<getLineUpEntryResponse>(getGetLineUpEntryUrl(id,memberId),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getLineUpEntryResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getLineUpEntryResponse
-}
+);}
 
 
 
@@ -5597,16 +5259,16 @@ export const getGetLineUpEntryQueryKey = (id: number,
 
 
 export const getGetLineUpEntryQueryOptions = <TData = Awaited<ReturnType<typeof getLineUpEntry>>, TError = void>(id: number,
-    memberId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLineUpEntry>>, TError, TData>>, fetch?: RequestInit}
+    memberId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLineUpEntry>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetLineUpEntryQueryKey(id,memberId);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLineUpEntry>>> = ({ signal }) => getLineUpEntry(id,memberId, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLineUpEntry>>> = ({ signal }) => getLineUpEntry(id,memberId, { signal, ...requestOptions });
 
 
 
@@ -5627,7 +5289,7 @@ export function useGetLineUpEntry<TData = Awaited<ReturnType<typeof getLineUpEnt
           TError,
           Awaited<ReturnType<typeof getLineUpEntry>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLineUpEntry>>, TError> }
 export function useGetLineUpEntry<TData = Awaited<ReturnType<typeof getLineUpEntry>>, TError = void>(
@@ -5638,17 +5300,17 @@ export function useGetLineUpEntry<TData = Awaited<ReturnType<typeof getLineUpEnt
           TError,
           Awaited<ReturnType<typeof getLineUpEntry>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLineUpEntry>>, TError> }
 export function useGetLineUpEntry<TData = Awaited<ReturnType<typeof getLineUpEntry>>, TError = void>(
  id: number,
-    memberId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLineUpEntry>>, TError, TData>>, fetch?: RequestInit}
+    memberId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLineUpEntry>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLineUpEntry>>, TError> }
 export function useGetLineUpEntry<TData = Awaited<ReturnType<typeof getLineUpEntry>>, TError = void>(
  id: number,
-    memberId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLineUpEntry>>, TError, TData>>, fetch?: RequestInit}
+    memberId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLineUpEntry>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLineUpEntry>>, TError> } {
 
@@ -5699,23 +5361,16 @@ export const getRevokeLinkUrl = (id: number,
 }
 
 export const revokeLink = async (id: number,
-    memberId: number, options?: RequestInit): Promise<revokeLinkResponse> => {
+    memberId: number, options?: Parameters<typeof organizerRequest>[1]): Promise<revokeLinkResponse> => {
 
-  const res = await fetch(getRevokeLinkUrl(id,memberId),
+  return organizerRequest<revokeLinkResponse>(getRevokeLinkUrl(id,memberId),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: revokeLinkResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as revokeLinkResponse
-}
+);}
 
 
 
@@ -5724,15 +5379,15 @@ export const revokeLink = async (id: number,
 export const getRevokeLinkMutationKey = () => ['revokeLink'] as const;
 
 export const getRevokeLinkMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeLink>>, TError,RevokeLinkMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeLink>>, TError,RevokeLinkMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof revokeLink>>, TError,RevokeLinkMutationVariables, TContext> => {
 
 const mutationKey = getRevokeLinkMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -5740,7 +5395,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeLink>>, RevokeLinkMutationVariables> = (props) => {
           const {id,memberId} = props ?? {};
 
-          return  revokeLink(id,memberId,fetchOptions)
+          return  revokeLink(id,memberId,requestOptions)
         }
 
 
@@ -5756,7 +5411,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type RevokeLinkMutationVariables = {id: number;memberId: number}
 
     export const useRevokeLink = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeLink>>, TError,RevokeLinkMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeLink>>, TError,RevokeLinkMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof revokeLink>>,
         TError,
@@ -5799,23 +5454,16 @@ export const getNotifyLineUpUrl = (id: number,) => {
 }
 
 export const notifyLineUp = async (id: number,
-    lineUpMailRequest: LineUpMailRequest, options?: RequestInit): Promise<notifyLineUpResponse> => {
+    lineUpMailRequest: LineUpMailRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<notifyLineUpResponse> => {
 
-  const res = await fetch(getNotifyLineUpUrl(id),
+  return organizerRequest<notifyLineUpResponse>(getNotifyLineUpUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(lineUpMailRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: notifyLineUpResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as notifyLineUpResponse
-}
+);}
 
 
 
@@ -5824,15 +5472,15 @@ export const notifyLineUp = async (id: number,
 export const getNotifyLineUpMutationKey = () => ['notifyLineUp'] as const;
 
 export const getNotifyLineUpMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notifyLineUp>>, TError,NotifyLineUpMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notifyLineUp>>, TError,NotifyLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof notifyLineUp>>, TError,NotifyLineUpMutationVariables, TContext> => {
 
 const mutationKey = getNotifyLineUpMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -5840,7 +5488,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof notifyLineUp>>, NotifyLineUpMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  notifyLineUp(id,data,fetchOptions)
+          return  notifyLineUp(id,data,requestOptions)
         }
 
 
@@ -5856,7 +5504,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type NotifyLineUpMutationVariables = {id: number;data: LineUpMailRequest}
 
     export const useNotifyLineUp = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notifyLineUp>>, TError,NotifyLineUpMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notifyLineUp>>, TError,NotifyLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof notifyLineUp>>,
         TError,
@@ -5899,23 +5547,16 @@ export const getRemindLineUpUrl = (id: number,) => {
 }
 
 export const remindLineUp = async (id: number,
-    lineUpMailRequest: LineUpMailRequest, options?: RequestInit): Promise<remindLineUpResponse> => {
+    lineUpMailRequest: LineUpMailRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<remindLineUpResponse> => {
 
-  const res = await fetch(getRemindLineUpUrl(id),
+  return organizerRequest<remindLineUpResponse>(getRemindLineUpUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(lineUpMailRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: remindLineUpResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as remindLineUpResponse
-}
+);}
 
 
 
@@ -5924,15 +5565,15 @@ export const remindLineUp = async (id: number,
 export const getRemindLineUpMutationKey = () => ['remindLineUp'] as const;
 
 export const getRemindLineUpMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext> => {
 
 const mutationKey = getRemindLineUpMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -5940,7 +5581,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof remindLineUp>>, RemindLineUpMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  remindLineUp(id,data,fetchOptions)
+          return  remindLineUp(id,data,requestOptions)
         }
 
 
@@ -5956,7 +5597,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type RemindLineUpMutationVariables = {id: number;data: LineUpMailRequest}
 
     export const useRemindLineUp = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof remindLineUp>>,
         TError,
@@ -5993,23 +5634,16 @@ export const getListSectionsUrl = () => {
   return `/api/sections`
 }
 
-export const listSections = async ( options?: RequestInit): Promise<listSectionsResponse> => {
+export const listSections = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<listSectionsResponse> => {
 
-  const res = await fetch(getListSectionsUrl(),
+  return organizerRequest<listSectionsResponse>(getListSectionsUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listSectionsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listSectionsResponse
-}
+);}
 
 
 
@@ -6023,16 +5657,16 @@ export const getListSectionsQueryKey = () => {
     }
 
 
-export const getListSectionsQueryOptions = <TData = Awaited<ReturnType<typeof listSections>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, fetch?: RequestInit}
+export const getListSectionsQueryOptions = <TData = Awaited<ReturnType<typeof listSections>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListSectionsQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSections>>> = ({ signal }) => listSections({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSections>>> = ({ signal }) => listSections({ signal, ...requestOptions });
 
 
 
@@ -6052,7 +5686,7 @@ export function useListSections<TData = Awaited<ReturnType<typeof listSections>>
           TError,
           Awaited<ReturnType<typeof listSections>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSections>>, TError> }
 export function useListSections<TData = Awaited<ReturnType<typeof listSections>>, TError = void>(
@@ -6062,15 +5696,15 @@ export function useListSections<TData = Awaited<ReturnType<typeof listSections>>
           TError,
           Awaited<ReturnType<typeof listSections>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSections>>, TError> }
 export function useListSections<TData = Awaited<ReturnType<typeof listSections>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSections>>, TError> }
 export function useListSections<TData = Awaited<ReturnType<typeof listSections>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSections>>, TError> } {
 
@@ -6119,23 +5753,16 @@ export const getAddSectionUrl = () => {
   return `/api/sections`
 }
 
-export const addSection = async (sectionChange: SectionChange, options?: RequestInit): Promise<addSectionResponse> => {
+export const addSection = async (sectionChange: SectionChange, options?: Parameters<typeof organizerRequest>[1]): Promise<addSectionResponse> => {
 
-  const res = await fetch(getAddSectionUrl(),
+  return organizerRequest<addSectionResponse>(getAddSectionUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(sectionChange)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: addSectionResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as addSectionResponse
-}
+);}
 
 
 
@@ -6144,15 +5771,15 @@ export const addSection = async (sectionChange: SectionChange, options?: Request
 export const getAddSectionMutationKey = () => ['addSection'] as const;
 
 export const getAddSectionMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSection>>, TError,AddSectionMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSection>>, TError,AddSectionMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addSection>>, TError,AddSectionMutationVariables, TContext> => {
 
 const mutationKey = getAddSectionMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -6160,7 +5787,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSection>>, AddSectionMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  addSection(data,fetchOptions)
+          return  addSection(data,requestOptions)
         }
 
 
@@ -6176,7 +5803,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type AddSectionMutationVariables = {data: SectionChange}
 
     export const useAddSection = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSection>>, TError,AddSectionMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSection>>, TError,AddSectionMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof addSection>>,
         TError,
@@ -6224,23 +5851,16 @@ export const getChangeSectionUrl = (id: number,) => {
 }
 
 export const changeSection = async (id: number,
-    sectionChange: SectionChange, options?: RequestInit): Promise<changeSectionResponse> => {
+    sectionChange: SectionChange, options?: Parameters<typeof organizerRequest>[1]): Promise<changeSectionResponse> => {
 
-  const res = await fetch(getChangeSectionUrl(id),
+  return organizerRequest<changeSectionResponse>(getChangeSectionUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(sectionChange)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: changeSectionResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as changeSectionResponse
-}
+);}
 
 
 
@@ -6249,15 +5869,15 @@ export const changeSection = async (id: number,
 export const getChangeSectionMutationKey = () => ['changeSection'] as const;
 
 export const getChangeSectionMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSection>>, TError,ChangeSectionMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSection>>, TError,ChangeSectionMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeSection>>, TError,ChangeSectionMutationVariables, TContext> => {
 
 const mutationKey = getChangeSectionMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -6265,7 +5885,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeSection>>, ChangeSectionMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  changeSection(id,data,fetchOptions)
+          return  changeSection(id,data,requestOptions)
         }
 
 
@@ -6281,7 +5901,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ChangeSectionMutationVariables = {id: number;data: SectionChange}
 
     export const useChangeSection = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSection>>, TError,ChangeSectionMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSection>>, TError,ChangeSectionMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeSection>>,
         TError,
@@ -6323,23 +5943,16 @@ export const getDeleteSectionUrl = (id: number,) => {
   return `/api/sections/${id}`
 }
 
-export const deleteSection = async (id: number, options?: RequestInit): Promise<deleteSectionResponse> => {
+export const deleteSection = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<deleteSectionResponse> => {
 
-  const res = await fetch(getDeleteSectionUrl(id),
+  return organizerRequest<deleteSectionResponse>(getDeleteSectionUrl(id),
   {
     ...options,
     method: 'DELETE'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: deleteSectionResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as deleteSectionResponse
-}
+);}
 
 
 
@@ -6348,15 +5961,15 @@ export const deleteSection = async (id: number, options?: RequestInit): Promise<
 export const getDeleteSectionMutationKey = () => ['deleteSection'] as const;
 
 export const getDeleteSectionMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSection>>, TError,DeleteSectionMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSection>>, TError,DeleteSectionMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteSection>>, TError,DeleteSectionMutationVariables, TContext> => {
 
 const mutationKey = getDeleteSectionMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -6364,7 +5977,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSection>>, DeleteSectionMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteSection(id,fetchOptions)
+          return  deleteSection(id,requestOptions)
         }
 
 
@@ -6380,7 +5993,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type DeleteSectionMutationVariables = {id: number}
 
     export const useDeleteSection = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSection>>, TError,DeleteSectionMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSection>>, TError,DeleteSectionMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteSection>>,
         TError,
@@ -6423,23 +6036,16 @@ export const getMoveSectionUrl = (id: number,) => {
 }
 
 export const moveSection = async (id: number,
-    move: Move, options?: RequestInit): Promise<moveSectionResponse> => {
+    move: Move, options?: Parameters<typeof organizerRequest>[1]): Promise<moveSectionResponse> => {
 
-  const res = await fetch(getMoveSectionUrl(id),
+  return organizerRequest<moveSectionResponse>(getMoveSectionUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(move)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: moveSectionResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as moveSectionResponse
-}
+);}
 
 
 
@@ -6448,15 +6054,15 @@ export const moveSection = async (id: number,
 export const getMoveSectionMutationKey = () => ['moveSection'] as const;
 
 export const getMoveSectionMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveSection>>, TError,MoveSectionMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveSection>>, TError,MoveSectionMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof moveSection>>, TError,MoveSectionMutationVariables, TContext> => {
 
 const mutationKey = getMoveSectionMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -6464,7 +6070,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveSection>>, MoveSectionMutationVariables> = (props) => {
           const {id,data} = props ?? {};
 
-          return  moveSection(id,data,fetchOptions)
+          return  moveSection(id,data,requestOptions)
         }
 
 
@@ -6480,7 +6086,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type MoveSectionMutationVariables = {id: number;data: Move}
 
     export const useMoveSection = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveSection>>, TError,MoveSectionMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveSection>>, TError,MoveSectionMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof moveSection>>,
         TError,
@@ -6517,23 +6123,16 @@ export const getCurrentSessionUrl = () => {
   return `/api/session`
 }
 
-export const currentSession = async ( options?: RequestInit): Promise<currentSessionResponse> => {
+export const currentSession = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<currentSessionResponse> => {
 
-  const res = await fetch(getCurrentSessionUrl(),
+  return organizerRequest<currentSessionResponse>(getCurrentSessionUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: currentSessionResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as currentSessionResponse
-}
+);}
 
 
 
@@ -6547,16 +6146,16 @@ export const getCurrentSessionQueryKey = () => {
     }
 
 
-export const getCurrentSessionQueryOptions = <TData = Awaited<ReturnType<typeof currentSession>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof currentSession>>, TError, TData>>, fetch?: RequestInit}
+export const getCurrentSessionQueryOptions = <TData = Awaited<ReturnType<typeof currentSession>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof currentSession>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getCurrentSessionQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof currentSession>>> = ({ signal }) => currentSession({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof currentSession>>> = ({ signal }) => currentSession({ signal, ...requestOptions });
 
 
 
@@ -6576,7 +6175,7 @@ export function useCurrentSession<TData = Awaited<ReturnType<typeof currentSessi
           TError,
           Awaited<ReturnType<typeof currentSession>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof currentSession>>, TError> }
 export function useCurrentSession<TData = Awaited<ReturnType<typeof currentSession>>, TError = void>(
@@ -6586,15 +6185,15 @@ export function useCurrentSession<TData = Awaited<ReturnType<typeof currentSessi
           TError,
           Awaited<ReturnType<typeof currentSession>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof currentSession>>, TError> }
 export function useCurrentSession<TData = Awaited<ReturnType<typeof currentSession>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof currentSession>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof currentSession>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof currentSession>>, TError> }
 export function useCurrentSession<TData = Awaited<ReturnType<typeof currentSession>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof currentSession>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof currentSession>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof currentSession>>, TError> } {
 
@@ -6631,23 +6230,16 @@ export const getSignOutUrl = () => {
   return `/api/session`
 }
 
-export const signOut = async ( options?: RequestInit): Promise<signOutResponse> => {
+export const signOut = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<signOutResponse> => {
 
-  const res = await fetch(getSignOutUrl(),
+  return organizerRequest<signOutResponse>(getSignOutUrl(),
   {
     ...options,
     method: 'DELETE'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: signOutResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as signOutResponse
-}
+);}
 
 
 
@@ -6656,15 +6248,15 @@ export const signOut = async ( options?: RequestInit): Promise<signOutResponse> 
 export const getSignOutMutationKey = () => ['signOut'] as const;
 
 export const getSignOutMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext> => {
 
 const mutationKey = getSignOutMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -6672,7 +6264,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof signOut>>, void> = () => {
 
 
-          return  signOut(fetchOptions)
+          return  signOut(requestOptions)
         }
 
 
@@ -6688,7 +6280,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
 
 
     export const useSignOut = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof signOut>>,
         TError,
@@ -6728,23 +6320,16 @@ export const getSignInUrl = () => {
 /**
  * @summary Expects the secret of a sign-in link as `Authorization: Bearer <secret>`.
  */
-export const signIn = async ( options?: RequestInit): Promise<signInResponse> => {
+export const signIn = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<signInResponse> => {
 
-  const res = await fetch(getSignInUrl(),
+  return organizerRequest<signInResponse>(getSignInUrl(),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: signInResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as signInResponse
-}
+);}
 
 
 
@@ -6753,15 +6338,15 @@ export const signIn = async ( options?: RequestInit): Promise<signInResponse> =>
 export const getSignInMutationKey = () => ['signIn'] as const;
 
 export const getSignInMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError,void, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError,void, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError,void, TContext> => {
 
 const mutationKey = getSignInMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -6769,7 +6354,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof signIn>>, void> = () => {
 
 
-          return  signIn(fetchOptions)
+          return  signIn(requestOptions)
         }
 
 
@@ -6786,7 +6371,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
 
     /** @summary Expects the secret of a sign-in link as `Authorization: Bearer <secret>`. */
 export const useSignIn = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError,void, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError,void, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof signIn>>,
         TError,
@@ -6823,23 +6408,16 @@ export const getReadSettingsUrl = () => {
   return `/api/settings`
 }
 
-export const readSettings = async ( options?: RequestInit): Promise<readSettingsResponse> => {
+export const readSettings = async ( options?: Parameters<typeof organizerRequest>[1]): Promise<readSettingsResponse> => {
 
-  const res = await fetch(getReadSettingsUrl(),
+  return organizerRequest<readSettingsResponse>(getReadSettingsUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: readSettingsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as readSettingsResponse
-}
+);}
 
 
 
@@ -6853,16 +6431,16 @@ export const getReadSettingsQueryKey = () => {
     }
 
 
-export const getReadSettingsQueryOptions = <TData = Awaited<ReturnType<typeof readSettings>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, fetch?: RequestInit}
+export const getReadSettingsQueryOptions = <TData = Awaited<ReturnType<typeof readSettings>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getReadSettingsQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof readSettings>>> = ({ signal }) => readSettings({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof readSettings>>> = ({ signal }) => readSettings({ signal, ...requestOptions });
 
 
 
@@ -6882,7 +6460,7 @@ export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>
           TError,
           Awaited<ReturnType<typeof readSettings>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
 export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>, TError = void>(
@@ -6892,15 +6470,15 @@ export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>
           TError,
           Awaited<ReturnType<typeof readSettings>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
 export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> }
 export function useReadSettings<TData = Awaited<ReturnType<typeof readSettings>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readSettings>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readSettings>>, TError> } {
 
@@ -6949,23 +6527,16 @@ export const getChangeSettingsUrl = () => {
   return `/api/settings`
 }
 
-export const changeSettings = async (settingChanges: SettingChanges, options?: RequestInit): Promise<changeSettingsResponse> => {
+export const changeSettings = async (settingChanges: SettingChanges, options?: Parameters<typeof organizerRequest>[1]): Promise<changeSettingsResponse> => {
 
-  const res = await fetch(getChangeSettingsUrl(),
+  return organizerRequest<changeSettingsResponse>(getChangeSettingsUrl(),
   {
     ...options,
     method: 'PATCH',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(settingChanges)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: changeSettingsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as changeSettingsResponse
-}
+);}
 
 
 
@@ -6974,15 +6545,15 @@ export const changeSettings = async (settingChanges: SettingChanges, options?: R
 export const getChangeSettingsMutationKey = () => ['changeSettings'] as const;
 
 export const getChangeSettingsMutationOptions = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSettings>>, TError,ChangeSettingsMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSettings>>, TError,ChangeSettingsMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeSettings>>, TError,ChangeSettingsMutationVariables, TContext> => {
 
 const mutationKey = getChangeSettingsMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -6990,7 +6561,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeSettings>>, ChangeSettingsMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  changeSettings(data,fetchOptions)
+          return  changeSettings(data,requestOptions)
         }
 
 
@@ -7006,7 +6577,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type ChangeSettingsMutationVariables = {data: SettingChanges}
 
     export const useChangeSettings = <TError = void | ValidationErrors,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSettings>>, TError,ChangeSettingsMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSettings>>, TError,ChangeSettingsMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeSettings>>,
         TError,
@@ -7036,23 +6607,16 @@ export const getRequestSignInUrl = () => {
   return `/api/sign-in-requests`
 }
 
-export const requestSignIn = async (signInRequest: SignInRequest, options?: RequestInit): Promise<requestSignInResponse> => {
+export const requestSignIn = async (signInRequest: SignInRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<requestSignInResponse> => {
 
-  const res = await fetch(getRequestSignInUrl(),
+  return organizerRequest<requestSignInResponse>(getRequestSignInUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(signInRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: requestSignInResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as requestSignInResponse
-}
+);}
 
 
 
@@ -7061,15 +6625,15 @@ export const requestSignIn = async (signInRequest: SignInRequest, options?: Requ
 export const getRequestSignInMutationKey = () => ['requestSignIn'] as const;
 
 export const getRequestSignInMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSignIn>>, TError,RequestSignInMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSignIn>>, TError,RequestSignInMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
 ): UseMutationOptions<Awaited<ReturnType<typeof requestSignIn>>, TError,RequestSignInMutationVariables, TContext> => {
 
 const mutationKey = getRequestSignInMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -7077,7 +6641,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestSignIn>>, RequestSignInMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  requestSignIn(data,fetchOptions)
+          return  requestSignIn(data,requestOptions)
         }
 
 
@@ -7093,7 +6657,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type RequestSignInMutationVariables = {data: SignInRequest}
 
     export const useRequestSignIn = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSignIn>>, TError,RequestSignInMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSignIn>>, TError,RequestSignInMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof requestSignIn>>,
         TError,

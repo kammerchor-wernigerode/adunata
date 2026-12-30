@@ -1,19 +1,16 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId } from 'react'
-import { getCurrentSessionQueryKey } from '@/api/generated/api'
 import { forgetAction, forgetFailure, ownSignShownLongEnough, startAction, useActions } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import type { Message } from '@/l10n/translate'
-import { noAnswer } from '@/lib/refusal'
+import { noAnswer, signedOut } from '@/lib/refusal'
 import { orFallback } from '@/lib/succeeded'
 
 export type Outcome = true | Message
 
-type SubmissionOptions = { fallbackId?: string; sharedKey?: string; checksSession?: boolean }
+type SubmissionOptions = { fallbackId?: string; sharedKey?: string }
 
-/** Runs one request at a time for a control and keeps the message of the last failure, so the control can lock itself and name the reason. Unless `checksSession` is false, a failure checks the session again, so an ended session leads to the sign-in page. */
-export function useSubmission({ fallbackId, sharedKey, checksSession = true }: SubmissionOptions = {}) {
-  const queryClient = useQueryClient()
+/** Runs one request at a time for a control and keeps the message of the last failure, so the control can lock itself and name the reason. An ended session is no failure to name, because the sign-in page opens. */
+export function useSubmission({ fallbackId, sharedKey }: SubmissionOptions = {}) {
   const ownKey = useId()
   const key = sharedKey ?? ownKey
   const action = useActions((actions) => actions[key])
@@ -27,13 +24,12 @@ export function useSubmission({ fallbackId, sharedKey, checksSession = true }: S
     if (!end) return false
     const outcome = await orFallback<Outcome>(run, noAnswer)
     await ownSignShownLongEnough(key)
-    if (outcome === true) {
+    if (outcome === true || outcome === signedOut) {
       end()
-      return true
+      return outcome === true
     }
     if (pressedId !== undefined && returnsFocus(outcome)) focus.returnTo(pressedId)
     end(outcome)
-    if (checksSession) void queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey() })
     return false
   }
 
