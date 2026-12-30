@@ -2,6 +2,7 @@ import { type AnyRouter, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
+import { countPress } from '@/lib/aheadOfPress'
 import { noAnswer } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
 import { succeeded } from '@/lib/succeeded'
@@ -27,6 +28,7 @@ export function useRetry(id: string, reloadedIds?: string[]) {
   }, [id])
 
   function retry(reload: (mayMoveFocus: () => boolean) => Promise<boolean>) {
+    countPress()
     const loading = [...running].filter((other) => !other.pageLeft).map((other) => other.id)
     const run: Run = { id, pageLeft: false, knownIds: new Set([...mounted, ...loading]), reloadedIds }
     const mayMoveFocus = () => !run.pageLeft && !laterRetryRuns(id)

@@ -5,30 +5,27 @@ import { PageFrame } from '@/app/PageFrame'
 import { aheadOfPress } from '@/lib/aheadOfPress'
 import { onShownPage } from '@/lib/onShownPage'
 import { pageClockRuns, untilPageAppears } from '@/lib/pageClock'
-import { countingUses } from '@/lib/pressUses'
 import { answeredData } from '@/lib/source'
 
 /** Shows organizer pages only with a valid session and sends everyone else to the sign-in page. */
 export const Route = createFileRoute('/_organizer')({
   beforeLoad: async ({ context, location, matches, preload }) => {
-    const path = trimPathRight(location.pathname)
     if (preload) {
-      const queryClient = aheadOfPress(context.queryClient, path)
+      const queryClient = aheadOfPress(context.queryClient)
       signInWithoutSession(await queryClient.query(sessionQueryOptions()))
       return { queryClient }
     }
     const page = context.shownPage()
-    const stays = page?.pathname === path
+    const stays = page?.pathname === trimPathRight(location.pathname)
     const sameEntry = stays && deepEqual(page.search, matches.at(-1)?.search)
-    const pressed = countingUses(context.queryClient)
-    const queryClient = stays ? onShownPage(pressed) : pressed
+    const queryClient = stays ? onShownPage(context.queryClient) : context.queryClient
     const options = sessionQueryOptions()
     const known = context.queryClient.getQueryData(options.queryKey)?.status === 200
     if (!known) {
       signInWithoutSession(await queryClient.query(options))
       return { queryClient }
     }
-    const checkingClient = pageClockRuns() ? queryClient : onShownPage(pressed)
+    const checkingClient = pageClockRuns() ? queryClient : onShownPage(context.queryClient)
     await Promise.race([checkingClient.query(options).then(signInWithoutSession), ...longestWait(sameEntry, stays)])
     return { queryClient }
   },

@@ -1,13 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { createRouter, type RouterHistory, trimPathRight } from '@tanstack/react-router'
+import { createRouter, type RouterHistory } from '@tanstack/react-router'
 import { NotFound } from '@/app/NotFound'
 import { RouteError } from '@/app/RouteError'
 import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
 import { announceLoadingOf, forgetLoadingOfLeftPage } from '@/hooks/loadingAnnouncement'
+import { countPress } from '@/lib/aheadOfPress'
 import type { StartAndEnd } from '@/lib/dayOrTime'
 import { startPageClock } from '@/lib/pageClock'
-import { countUse } from '@/lib/pressUses'
 import { type ShownPage, shownPageOf } from '@/lib/shownPage'
 import { resetOverviewViewOutside } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
@@ -40,7 +40,7 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
   let openedPath: string | undefined
   let loadingEntry: number | undefined
   router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-    countUse(trimPathRight(toLocation.pathname))
+    countPress()
     const { __TSR_index: entry } = toLocation.state
     const redirected = entry === loadingEntry
     loadingEntry = entry

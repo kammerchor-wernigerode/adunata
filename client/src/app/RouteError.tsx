@@ -14,7 +14,6 @@ import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { startPageClock } from '@/lib/pageClock'
-import { countingUses, countUse } from '@/lib/pressUses'
 import { hasFailed } from '@/lib/source'
 import { finished } from '@/lib/succeeded'
 
@@ -42,12 +41,12 @@ export function RouteError({ error }: { error?: unknown }) {
   async function reload() {
     startPageClock()
     const { pathname } = router.state.location
-    const sessionChecked = await finished(() => countingUses(queryClient).query(sessionQueryOptions()))
+    const sessionChecked = await finished(() => queryClient.query(sessionQueryOptions()))
     if (!sessionChecked && surrounding !== 'narrow') return false
     const ofFrame = queryClient.getQueryCache().findAll({ predicate: isMissingInFrame })
-    void finished(() => Promise.all(ofFrame.map(loadAgain)))
+    void finished(() => Promise.all(ofFrame.map((query) => query.fetch())))
     const missing = queryClient.getQueryCache().findAll({ predicate: isMissing })
-    if (!(await finished(() => Promise.all(missing.map(loadAgain))))) return false
+    if (!(await finished(() => Promise.all(missing.map((query) => query.fetch()))))) return false
     if (router.state.location.pathname !== pathname) return false
     await loadBehindNotice(router)
     return !router.state.matches.some((match) => match.status === 'error')
@@ -77,11 +76,6 @@ export function RouteError({ error }: { error?: unknown }) {
     section
   )
   return surrounding ? content : <PageFrame kind={frame}>{content}</PageFrame>
-}
-
-function loadAgain(query: Query) {
-  countUse(query.queryHash)
-  return query.fetch()
 }
 
 function isMissingInFrame(query: Query) {

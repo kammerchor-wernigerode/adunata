@@ -149,23 +149,6 @@ describe('request of a link before the press', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
   })
 
-  it('leaves the open page after a press with another search when the request of another link ends the session', async () => {
-    serve()
-    const { router } = renderApp('/members')
-    await screen.findByRole('link', { name: /Ada Lovelace/ })
-    const gatherings = heldRequest('*/api/gatherings')
-    server.use(gatherings.handler)
-    const preload = act(() => router.preloadRoute({ to: '/gatherings' }))
-    await gatherings.asked()
-    await act(() => router.navigate({ to: '/members', search: { sections: 'none' } }))
-    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
-    gatherings.answer(new HttpResponse(null, { status: 401 }))
-    await preload
-    await act(resultRendered)
-    expect(router.state.location.pathname).toBe('/members')
-    expect(screen.getByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
-  })
-
   it('leads to the sign-in page when a second press with another search joins it while the page still loads', async () => {
     serve()
     const { router, queryClient } = renderApp('/settings')
@@ -185,22 +168,7 @@ describe('request of a link before the press', () => {
     expect(session.count()).toBe(1)
   })
 
-  it('leads to the sign-in page when a press on the address that shows joins it and the session has ended', async () => {
-    serve()
-    const { router, queryClient } = renderApp('/members')
-    await screen.findByRole('link', { name: /Ada Lovelace/ })
-    const session = heldRequest('*/api/session')
-    server.use(session.handler)
-    await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
-    act(() => void router.preloadRoute({ to: '/members' }))
-    await session.asked()
-    act(() => void router.navigate({ to: '/members' }))
-    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
-    session.answer(new HttpResponse(null, { status: 401 }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
-  })
-
-  it('leaves the open page while a press on another link loads when the request of a link without a press ends the session', async () => {
+  it('leads to the sign-in page after a press on another link when the session has ended', async () => {
     serve()
     const { router } = renderApp('/members')
     await screen.findByRole('link', { name: /Ada Lovelace/ })
@@ -213,9 +181,21 @@ describe('request of a link before the press', () => {
     await settings.asked()
     gatherings.answer(new HttpResponse(null, { status: 401 }))
     await preload
-    await act(resultRendered)
-    expect(router.state.location.pathname).toBe('/settings')
-    expect(screen.getByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('leads to the sign-in page after "Try again" when the session has ended', async () => {
+    serve(http.get('*/api/sections', failure))
+    const { router } = renderApp('/settings')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const gatherings = heldRequest('*/api/gatherings')
+    server.use(gatherings.handler)
+    const preload = act(() => router.preloadRoute({ to: '/gatherings' }))
+    await gatherings.asked()
+    await userEvent.click(retry)
+    gatherings.answer(new HttpResponse(null, { status: 401 }))
+    await preload
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
   })
 
   it('leaves the alert of the open page while it asks for the same data again', async () => {
