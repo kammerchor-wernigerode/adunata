@@ -97,6 +97,7 @@ function expectAlignedPairs(boxes: Box[], at: string): void {
   expectRightOf(sort, sortSelect, `first select beside its label at ${at}`)
   expectRightOf(group, groupSelect, `second select beside its label at ${at}`)
   expect(group.y, `second pair below the first at ${at}`).toBeGreaterThanOrEqual(sortSelect.y + sortSelect.height)
+  expect(Math.abs(groupSelect.y - sortSelect.y - sortSelect.height - 16), `1rem between the pairs at ${at}`).toBeLessThanOrEqual(1)
   expect(Math.abs(groupSelect.x - sortSelect.x), `left edges of the selects at ${at}`).toBeLessThanOrEqual(1)
 }
 

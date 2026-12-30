@@ -67,7 +67,7 @@ export function OverviewSkeleton({ remindable }: { remindable: boolean }) {
         ))}
         <Skeleton className="h-11 w-40 rounded-lg @columns/page:hidden" />
       </div>
-      <div data-part="sort-and-group" className="flex flex-col gap-x-4 gap-y-2 @reading/page:flex-row @reading/page:flex-wrap">
+      <div data-part="sort-and-group" className="flex flex-col gap-4 @reading/page:flex-row @reading/page:flex-wrap">
         {([['overview-sort', 'overview-group-by'], ['overview-group-by', 'overview-sort']] as const).map(([label, otherLabel]) => (
           <div key={label} className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div data-other-label={translate(otherLabel)} className={cn('leading-snug font-semibold', upToWidthOfOtherLabel)}>

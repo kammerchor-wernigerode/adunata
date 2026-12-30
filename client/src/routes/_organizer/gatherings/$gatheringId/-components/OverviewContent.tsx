@@ -120,7 +120,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
         onExpandedChange={(open) => changeOverviewView(gathering.id, { expanded: open })}
         needChip={needChip}
       />
-      <div className="flex flex-col gap-x-4 gap-y-2 @reading/page:flex-row @reading/page:flex-wrap">
+      <div className="flex flex-col gap-4 @reading/page:flex-row @reading/page:flex-wrap">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Label htmlFor={`${id}-sort`} data-other-label={translate('overview-group-by')} className={upToWidthOfOtherLabel}>
             {translate('overview-sort')}
