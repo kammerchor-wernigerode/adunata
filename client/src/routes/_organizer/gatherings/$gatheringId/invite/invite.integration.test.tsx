@@ -385,7 +385,7 @@ describe('choice of members to invite', () => {
     server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 }), { once: true }))
     const { container } = renderApp('/gatherings/5/invite')
     await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
-    const missing = screen.getByRole('group', { name: 'Line-up of a project' })
+    const missing = await screen.findByRole('group', { name: 'Line-up of a project' })
     expect(await violations(container)).toEqual([])
     await userEvent.click(within(missing).getByRole('button', { name: 'Try again' }))
     const shortcut = screen.getByRole('button', { name: /Apply a preselection/ })

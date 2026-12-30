@@ -1,4 +1,5 @@
-import { type ComponentProps, type ReactNode, useEffect, useState } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
+import { AlertRegion } from '@/components/AlertRegion'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { SkeletonFrame } from '@/components/SkeletonFrame'
@@ -21,20 +22,12 @@ type AreaProps = {
 export function Area({ name, source, skeleton, retry, headingId, headingComesWithData = false, followsPageSkeleton, children }: AreaProps) {
   const translate = useTranslate()
   const state = useAreaState(source, followsPageSkeleton)
-  const [regionStands, setRegionStands] = useState(false)
   useAnnouncedArea(state)
-
-  useEffect(() => {
-    const later = setTimeout(() => setRegionStands(true))
-    return () => clearTimeout(later)
-  }, [])
 
   const failure = <LoadFailed retry={retry} focusAfterwards={headingId} announcedElsewhere />
   return (
     <>
-      <div role="alert" className="sr-only">
-        {regionStands && state === 'failed' && `${name}: ${translate('error-unexpected')}`}
-      </div>
+      <AlertRegion className="sr-only">{state === 'failed' && `${name}: ${translate('error-unexpected')}`}</AlertRegion>
       {state === 'skeleton' && <SkeletonFrame>{skeleton}</SkeletonFrame>}
       {state === 'failed' && headingComesWithData && (
         <Section>
