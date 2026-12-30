@@ -30,11 +30,11 @@ Scenario names refer to the specs of this change. Tests hold a request with `hel
 - [x] 4.3 Move the button of `FieldFailed` out of its region with `role="alert"`. Verify with a test that the region holds only the text.
 - [x] 4.4 Show the warning on both public pages, above the first section and below the button of an open form, and keep the error of the reload in `reloadAfterSave`. Verify with tests for every scenario of "Last state on the response page" and of "Link that stops while the response page shows", for "Reload fails after a save" and "Warning below an open card" of `projects`, and with the existing tests for "Two saves without a reload".
 - [x] 4.5 Check the warning with axe end to end at 1280 px and at 390 px in light and dark, on the page of a gathering and on the response page. Verify that the end-to-end test passes and that the pages scroll only vertically.
-- [ ] 4.6 Describe data that are out of date and the error classes in section 8 of arc42. Verify with `python3 dev/markdown_links.py`.
+- [x] 4.6 Describe data that are out of date and the error classes in section 8 of arc42. Verify with `python3 dev/markdown_links.py`.
 
 ## 5. Faults and texts of the client
 
-- [ ] 5.1 Mark the errors of requests with a class of their own and show the page about a fault for every other error. Verify with tests for "Exception while a page renders", "Request without an answer" with an answer that cannot be read too, and "Press on the button".
+- [x] 5.1 Mark the errors of requests with a class of their own and show the page about a fault for every other error. Verify with tests for "Exception while a page renders", "Request without an answer" with an answer that cannot be read too, and "Press on the button".
 - [ ] 5.2 Keep the last catalog in `LocalizationProvider`, set the choice back after a failure and show the text beside the select and above the button of the account menu. Verify with tests for every scenario of "Switch to a language whose texts do not load" and with the existing tests for a switch whose texts still load.
 - [ ] 5.3 Add both buttons to `CatalogUnavailable`. Verify with tests for both scenarios of "Texts that do not load at the start".
 

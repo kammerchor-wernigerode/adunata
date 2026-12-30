@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { RequestError } from '@/api/requestError'
 import { loadedData, sourceOf } from './source'
 
 type Answer = { status: 200; data: string[] } | { status: 401 | 404; data: undefined }
@@ -16,7 +17,7 @@ describe('source of a query', () => {
     ['data', { data: members, error: null }, { state: 'loaded', data: ['Anna'], outOfDate: false }],
     ['data and a failed reload', { data: members, error: failure }, { state: 'loaded', data: ['Anna'], outOfDate: true }],
     ['a failure without data', { data: undefined, error: failure }, { state: 'failed', error: failure }],
-    ['a missing record', { data: missing, error: null }, { state: 'failed', error: new Error('The API answered with status 404') }],
+    ['a missing record', { data: missing, error: null }, { state: 'failed', error: new RequestError('The API answered with status 404') }],
   ])('reads %s', (_, query, source) => {
     expect(sourceOf(query)).toEqual(source)
   })

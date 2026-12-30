@@ -1,3 +1,5 @@
+import { unexpectedStatus } from '@/api/requestError'
+
 export function statusOf(data: unknown): number | undefined {
   if (typeof data !== 'object' || data === null || !('status' in data) || typeof data.status !== 'number') return undefined
   return data.status
@@ -69,10 +71,6 @@ export function answeredData<R extends Answer>(answer: R): Loaded<R> | undefined
   if (answer.status === 401) return undefined
   if (answer.status !== 200) throw unexpectedStatus(answer.status)
   return answer.data
-}
-
-function unexpectedStatus(status: number): Error {
-  return new Error(`The API answered with status ${status}`)
 }
 
 export function hasFailed(state: { status: string; data: unknown }): boolean {

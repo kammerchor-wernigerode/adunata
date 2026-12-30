@@ -403,8 +403,8 @@ A page knows the data of each request as a source with one of three states.
 |State|Meaning|
 |-|-|
 |Loading|No answer yet, or the answer that the session is missing, because the sign-in page follows|
-|Loaded|The data, also when their last reload failed, which marks them as out of date|
-|Failed|No data and a failed request, or a record that does not exist|
+|Loaded|The data, also when their last reload failed, which marks them as out of date. They stay on the page with a warning.|
+|Failed|No data and a failed request, or a record that does not exist. The page tells both apart.|
 
 One function wraps every generated query and lets it fail when the API answers with an unexpected status. A failed answer therefore never replaces good data in the cache, and the content of a page survives a failed reload. Three answers stay successes, because each of them says something about the data, namely the data themselves, a missing session and a missing record. Letting the call itself fail was rejected, because a refused write also uses it and the form needs that answer. A check in each page was rejected, because one forgotten place would put a failed answer back into the cache.
 
@@ -418,6 +418,20 @@ The data of a page are critical or secondary.
 The loader of a page starts all its requests together and waits for them, so that a fast page appears in one step. One clock counts from the press that opens the page, also when the loader leads to another page. Once it runs out, the page appears with what is there, and a [skeleton](12-glossary.md) stands for each missing part. While critical data are missing, the skeleton of the whole page stands instead. A page without a skeleton waits for the data that its loader waits for. The check of a session that the client already knows holds the page back for no longer than this clock. When it fails later, the page stays. A page also stays when its address is opened again and a request then fails. The capability [`user-interface`](../../openspec/specs/user-interface/spec.md) holds the times and the texts.
 
 A link loads the data of its page before the press. Nobody has asked for that page yet, so a failure of such a request leaves the data and the failure notices that the open page shows as they were, and the press loads them again. The same holds for the answer that the session has ended. The next navigation, also one that the client starts on its own, and the next press on "Try again" end this protection for every request that still runs. A value that was saved meanwhile stays. A page that opens after the press waits for that load, so a form never starts with outdated values.
+
+A failure belongs to one class, and each class has one answer on every page.
+
+|Class|On a load|On a write|
+|-|-|-|
+|Failed request, which is no answer, an unreadable answer or an unexpected status|Without data the page or its area shows a failure with a retry. With data they stay, and a warning with a retry says that they are the last state.|The text stands at the control, and the input stays.|
+|Missing record|The page for a missing record takes the place of the page. A page that holds input keeps it and says above it that the record is gone.|The text names the record and links to a page that still exists.|
+|Refused request|The same as a failed request|The text names the reason, at the field where one is wrong.|
+|Missing session|The sign-in page follows.|The text says that the session ended, and the input stays.|
+|Fault in the client|The page about a fault takes the place of the page and offers to load the document again.|The same, when showing the result fails|
+
+A failed request and a fault differ in what helps. A failed request can work a moment later, so its page loads the data again. A fault in the code returns with the same data, and a script that did not load stays missing until the document loads again. Blaming the server for a fault would also send the operator to the wrong place. Every request therefore fails with an error of its own class, and the error page treats every other error as a fault. Looking for the error among the failed requests was rejected, because each new attempt replaces the error of the one before.
+
+A few loads fail without a message, because nobody can act on their failure. The capability [`user-interface`](../../openspec/specs/user-interface/spec.md) lists them.
 
 No request for data repeats on its own, and none waits for a connection. A person therefore sees a failure at once and decides about the next attempt. Two requests are exceptions and repeat a few times. The one for the interface texts also waits for a connection, because no page can show without them. The one for the legal links repeats, because no page shows that it failed.
 

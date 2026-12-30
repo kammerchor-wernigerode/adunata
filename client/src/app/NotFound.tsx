@@ -3,12 +3,8 @@ import { useEffect } from 'react'
 import { useOrganizer } from '@/access/useOrganizer'
 import { focusArrival } from '@/app/focusArrival'
 import { type FrameKind, useFrame } from '@/app/frame'
-import { PageFrame } from '@/app/PageFrame'
-import { ReportedFailure } from '@/app/ReportedFailure'
-import { NarrowColumn } from '@/components/NarrowColumn'
-import { PageTitle } from '@/components/PageTitle'
+import { PageNotice } from '@/app/PageNotice'
 import { RecordLink } from '@/components/RecordLink'
-import { Section } from '@/components/Section'
 import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { useTranslate } from '@/l10n/translate'
 import { isRecordKind, missingRecords } from '@/lib/missingRecords'
@@ -31,31 +27,18 @@ export function NotFound({ data }: { data?: unknown }) {
   }, [frame])
 
   if (!frame) return null
-  const title = <PageTitle title={translate('not-found-title')} />
-  const inOrganizerFrame = frame === 'organizer'
-  const section = (
-    <Section>
-      {!inOrganizerFrame && title}
+  return (
+    <PageNotice title={translate('not-found-title')} ownFrame={frame}>
       <p className="mt-2 first:mt-0">{translate(record ? missingRecords[record].sentence : 'not-found-text')}</p>
       <p className="mt-4">
         {record ? (
           <RecordLink record={record} />
         ) : (
-          <Link to={inOrganizerFrame ? '/gatherings' : '/sign-in'} activeOptions={{ exact: true }}>
-            {translate(inOrganizerFrame ? 'nav-to-gatherings' : 'not-found-to-sign-in')}
+          <Link to={frame === 'organizer' ? '/gatherings' : '/sign-in'} activeOptions={{ exact: true }}>
+            {translate(frame === 'organizer' ? 'nav-to-gatherings' : 'not-found-to-sign-in')}
           </Link>
         )}
       </p>
-    </Section>
+    </PageNotice>
   )
-  const content = inOrganizerFrame ? (
-    <>
-      <ReportedFailure />
-      {title}
-      <NarrowColumn>{section}</NarrowColumn>
-    </>
-  ) : (
-    section
-  )
-  return surrounding ? content : <PageFrame kind={frame}>{content}</PageFrame>
 }
