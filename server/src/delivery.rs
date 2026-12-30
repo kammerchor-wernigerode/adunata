@@ -124,14 +124,14 @@ pub fn roster_events() -> RosterEvents<Tables> {
 #[cfg(test)]
 pub mod testing {
     use super::*;
-    use crate::configuration::test_setting;
     use std::sync::atomic::{AtomicU32, Ordering};
+    use support_testing::setting;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     static NEXT: AtomicU32 = AtomicU32::new(0);
 
     pub fn setting_port(name: &str) -> u16 {
-        test_setting(name)
+        setting(name)
             .and_then(|value| value.parse().ok())
             .unwrap_or_else(|| panic!("{name} must name the port of the test Mailpit"))
     }
