@@ -20,6 +20,7 @@ import {
 import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { resultRendered } from '@/lib/resultRendered'
 import { gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
@@ -236,12 +237,17 @@ describe('invitation actions', () => {
 
     it('follows the number of its own request when the page has not loaded its overview', async () => {
       const answers: ((response: Response) => void)[] = []
-      organizerPage()
+      const { queryClient } = organizerPage()
       server.use(http.get('*/api/gatherings/5/overview', () => new Promise<Response>((resolve) => answers.push(resolve))))
+      await waitFor(() => expect(answers).toHaveLength(1))
       await openQuestion('Cancel gathering')
       await waitFor(() => expect(answers).toHaveLength(2))
+      const [answerPage, answerQuestion] = answers
+      answerPage!(HttpResponse.json(overviewWith(11)))
+      await waitFor(() => expect(queryClient.getQueryData(getOverviewQueryKey(5))).toMatchObject({ data: { cancellationMails: 11 } }))
+      await act(resultRendered)
       expect(asking(unknown)).toBeTruthy()
-      for (const answer of answers) answer(HttpResponse.json(overviewWith(12)))
+      answerQuestion!(HttpResponse.json(overviewWith(12)))
       await waitFor(() => expect(asking('12 members get the cancellation mail.')).toBeTruthy())
     })
 
