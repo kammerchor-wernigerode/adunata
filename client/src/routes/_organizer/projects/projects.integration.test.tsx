@@ -1670,7 +1670,7 @@ describe('action "Remind line-up" of a project', () => {
     const send = within(dialog).getByRole('button', { name: 'Send reminders' })
     await userEvent.click(send)
     expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    expect(within(dialog).getByText('First0 Last00, First1 Last01, and First2 Last02')).toBeTruthy()
+    expect(await within(dialog).findByText('First0 Last00, First1 Last01, and First2 Last02')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(send))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     const trigger = await screen.findByRole('button', { name: 'Remind line-up (3)' })
@@ -1950,7 +1950,7 @@ describe('action "Notify line-up" of a project', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
     expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
     const back = within(dialog).getByRole('button', { name: 'Back' })
-    expect(within(dialog).getAllByRole('button')).toEqual([back])
+    await waitFor(() => expect(within(dialog).getAllByRole('button')).toEqual([back]))
     expect(dialog.textContent).toBe('Notify the line-up?Adunata did not answer. Try again in a moment.Back')
     await waitFor(() => expect(document.activeElement).toBe(back))
     expect(screen.queryByRole('button', { name: /^Notify line-up/, hidden: true })).toBeNull()
@@ -1958,6 +1958,49 @@ describe('action "Notify line-up" of a project', () => {
     await waitFor(() => expect(focusedHeading()).toBe('H1 Weihnachtsoratorium'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
+  })
+
+  it('shows the failure and lets the dialog close while the read of the line-up gets no answer', async () => {
+    signedIn([spanned(1)])
+    let failed = false
+    server.use(
+      http.get('*/api/projects/7/line-up', () => (failed ? new Promise<Response>(() => {}) : HttpResponse.json(notifiableMembers(2)))),
+      http.post('*/api/projects/7/notifications', () => {
+        failed = true
+        return serverFailure()
+      }),
+    )
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    expect(await within(dialog).findByText(failedText)).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('keeps the question when a read finds nobody left before and during the send', async () => {
+    signedIn([spanned(1)])
+    let members = notifiableMembers(2)
+    const answers: ((response: Response) => void)[] = []
+    server.use(
+      http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
+      http.post('*/api/projects/7/notifications', () => new Promise<Response>((resolve) => answers.push(resolve))),
+    )
+    const { queryClient } = renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    const question = dialog.textContent
+    members = recipients(2)
+    await act(() => queryClient.invalidateQueries())
+    await screen.findByRole('button', { name: 'Remind line-up (2)', hidden: true })
+    expect(dialog.textContent).toBe(question)
+    const notify = within(dialog).getByRole('button', { name: 'Notify' })
+    await userEvent.click(notify)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    expect(isLocked(notify)).toBe(true)
+    expect(within(dialog).getByText('First0 Last00 and First1 Last01')).toBeTruthy()
+    answers[0]!(accepted(0)())
+    expect(await screen.findByText('Nobody left to notify.')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('puts the focus on the notice and offers the reminder in its place', async () => {

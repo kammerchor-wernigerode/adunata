@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
@@ -20,7 +20,6 @@ import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { joinPlaces } from '@/l10n/places'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { messageOfAnswer, noAnswer } from '@/lib/refusal'
-import { resultRendered } from '@/lib/resultRendered'
 import { orFallback } from '@/lib/succeeded'
 
 const shownNames = 12
@@ -43,23 +42,30 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
   const { open, setOpen, onOpenChange, triggerId, triggerAction, action, pending, failure, submit } = useDialogSubmission()
   const sendId = useId()
   const nobodyLeft = recipients.length === 0
+  const nobodyLeftAfterFailure = nobodyLeft && failure !== undefined
+  const [asked, setAsked] = useState({ recipients, texts })
+  const shown = nobodyLeft ? asked : { recipients, texts }
   const names = joinPlaces(
-    recipients.map((member) => `${member.firstName} ${member.lastName}`),
+    shown.recipients.map((member) => `${member.firstName} ${member.lastName}`),
     locale,
   )
 
   useEffect(() => {
-    if (open && nobodyLeft && !pending) back.current?.focus()
-  }, [open, nobodyLeft, pending])
+    if (open && nobodyLeftAfterFailure) back.current?.focus()
+  }, [open, nobodyLeftAfterFailure])
 
   if (nobodyLeft && !open) return null
 
+  function keepQuestion() {
+    if (!nobodyLeft) setAsked({ recipients, texts })
+  }
+
   function confirm() {
+    keepQuestion()
     return submit(async () => {
       const result = await orFallback(send, undefined)
       if (result?.status !== 201) {
-        if (result?.status !== 404) await onFailed()
-        await resultRendered()
+        if (result?.status !== 404) void onFailed()
         return result ? messageOfAnswer(result, { gone: 'error-project-gone' }) : noAnswer
       }
       await shownLongEnough()
@@ -74,7 +80,10 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) sent.current = false
+        if (next) {
+          sent.current = false
+          keepQuestion()
+        }
         onOpenChange(next)
       }}
     >
@@ -87,7 +96,7 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
       )}
       <DialogContent
         showCloseButton={false}
-        {...(nobodyLeft && { 'aria-describedby': undefined })}
+        {...(nobodyLeftAfterFailure && { 'aria-describedby': undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           back.current?.focus()
@@ -100,9 +109,9 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
       >
         <DialogHeader>
           <DialogTitle>{translate(texts.title.id, texts.title.args)}</DialogTitle>
-          {!nobodyLeft && <DialogDescription className="wrap-anywhere">{[texts.question, texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>}
+          {!nobodyLeftAfterFailure && <DialogDescription className="wrap-anywhere">{[shown.texts.question, shown.texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>}
         </DialogHeader>
-        {recipients.length > shownNames ? (
+        {nobodyLeftAfterFailure ? null : shown.recipients.length > shownNames ? (
           <Collapsible>
             <CollapsibleTrigger asChild>
               <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal aria-expanded:bg-card">
@@ -114,7 +123,7 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
             </CollapsibleContent>
           </Collapsible>
         ) : (
-          !nobodyLeft && <p className="wrap-anywhere">{names}</p>
+          <p className="wrap-anywhere">{names}</p>
         )}
         <div role="alert" className="empty:hidden">
           {failure && <FailureAlert failure={failure} />}
@@ -125,7 +134,7 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          {!nobodyLeft && (
+          {!nobodyLeftAfterFailure && (
             <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void confirm()}>
               {translate(texts.send.id, texts.send.args)}
             </ActionButton>
