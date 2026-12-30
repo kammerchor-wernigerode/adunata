@@ -3,7 +3,7 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getGetGatheringQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -109,6 +109,9 @@ describe('links to the previous and the next gathering', () => {
   })
 
   it('follow the new order after the first gathering moves behind the others', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 2, 1, 12))
+    onTestFinished(() => void vi.useRealTimers())
     const gatherings = [inMarch(rehearsal, '2027-03-12'), inMarch(cancelledConcert, '2027-03-14'), inMarch(summerParty, '2027-03-16')]
     openPageOf(1, gatherings)
     server.use(
