@@ -278,7 +278,7 @@ factory/checks.sh
 
 With Nix it builds `.#checks.<system>.integration` for the local system. Without Nix it runs the checks of that target that need no Nix, one by one in the order of the lifecycle, and needs the services running. It skips the checks that need Nix, which the next paragraph names, so CI may still fail on one of them.
 
-The rows `lint` and `build` of the table below hold the checks that the script skips without Nix, such as the formatting of Nix files, zizmor over the workflows, the comparison of the versions, the linkage of the release binary, the closure of the image and the schema of the SBOMs. The row `integration` holds three more, `oldestPostgresqlTests`, `nextReleaseSchema` and `previousReleaseTests`. [Continuous integration](docs/maintenance/ci.md) says which checks CI runs for which change. The end-to-end tests stay optional before a push.
+The rows `lint` and `build` of the table below hold the checks that the script skips without Nix, such as the formatting of Nix files, zizmor over the workflows, the comparison of the versions, the linkage of the release binary, the closure of the image and the schema of the SBOMs. The row `integration` holds three more, `oldestPostgresqlTests`, `nextReleaseSchema` and `previousReleaseTests`. [Continuous integration](docs/maintenance/ci.md) says which checks CI runs for which change.
 
 ### Targets of the flake
 
