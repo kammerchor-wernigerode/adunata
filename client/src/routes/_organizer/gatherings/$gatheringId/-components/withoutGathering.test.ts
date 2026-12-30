@@ -48,4 +48,25 @@ describe('list without a deleted gathering', () => {
     const { projects: remaining } = withoutGathering({ upcoming: [listed(1, '2027-03-01', '2027-03-01', [1])], past, projects }, 1)
     expect(remaining).toEqual([projects[1], project(1, '2026-05-01', '2026-05-02', 1, true), projects[2]])
   })
+
+  it('puts a past project that lost its only gathering before the current ones with a gathering', () => {
+    const upcoming = [listed(1, '2027-03-01', '2027-03-02', [1])]
+    const past = [listed(2, '2026-03-01', '2026-03-02', [2], true)]
+    const [current, emptied] = [project(1, '2027-03-01', '2027-03-02', 1), project(2, '2026-03-01', '2026-03-02', 1, true)]
+    expect(withoutGathering({ upcoming, past, projects: [current, emptied] }, 2).projects).toEqual([project(2, null, null, 0), current])
+  })
+
+  it('puts each current project that lost its only gathering before those with a gathering, next to one that had none', () => {
+    const upcoming = [listed(1, '2027-03-01', '2027-03-02', [2]), listed(2, '2027-04-01', '2027-04-02', [3, 4])]
+    const [empty, current] = [project(1, null, null, 0), project(2, '2027-03-01', '2027-03-02', 1)]
+    const projects = [empty, current, project(3, '2027-04-01', '2027-04-02', 1), project(4, '2027-04-01', '2027-04-02', 1)]
+    expect(withoutGathering({ upcoming, past: [], projects }, 2).projects).toEqual([empty, project(3, null, null, 0), project(4, null, null, 0), current])
+  })
+
+  it('leaves a current project that keeps an upcoming gathering in its place', () => {
+    const upcoming = [listed(1, '2027-03-01', '2027-03-02', [1]), listed(2, '2027-04-01', '2027-04-02', [2]), listed(3, '2027-05-01', '2027-05-02', [2]), listed(4, '2027-06-01', '2027-06-02', [3])]
+    const [first, last] = [project(1, '2027-03-01', '2027-03-02', 1), project(3, '2027-06-01', '2027-06-02', 1)]
+    const projects = [first, project(2, '2027-04-01', '2027-05-02', 2), last]
+    expect(withoutGathering({ upcoming, past: [], projects }, 3).projects).toEqual([first, project(2, '2027-04-01', '2027-04-02', 1), last])
+  })
 })
