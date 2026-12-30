@@ -24,19 +24,20 @@ When a reload of the response page answers that the link is not valid, the page 
 - **WHEN** a member has entered a comment, the page loads again and the server knows the link neither for a gathering nor for a project
 - **THEN** the page shows "This link is not valid", in German "Dieser Link ist nicht gültig"
 
-### Requirement: Resend for a member who no longer stands at the gathering
-When the server answers a resend from a row of the overview with status 404, the overview SHALL load again and "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen.", SHALL stand above its list without a link, as an `Alert` of the kind error in a region with `role="alert"`. When the row is gone, the focus SHALL lie on the line with the count and not on the body of the page.
+### Requirement: Mail from a row to a member who no longer stands at the gathering
+When the server answers "Send invitation" or "Send cancellation" from a row of the overview with status 404, the overview SHALL load again behind the open question. The question SHALL read "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen.", without a link. When the row is gone as the question closes, the focus SHALL go to the main heading. When the gathering is gone too, the page for a missing record SHALL open.
 
 #### Scenario: Member taken out meanwhile
-- **WHEN** an organizer presses "Resend" in the row of Clara, whom another organizer took out meanwhile, the server answers with status 404 and the overview loads without Clara
-- **THEN** the text stands above the list without a link, the row of Clara is gone and the line with the count has the focus
+- **WHEN** an organizer confirms "Send invitation" for the row of Clara, whom another organizer took out meanwhile, and the server answers with status 404
+- **THEN** the question stays open with the text and without a link, and the row of Clara is gone behind it
 
-### Requirement: End of the text about a member who no longer stands at the gathering
-The text SHALL leave once a later load shows the member in the list again.
+#### Scenario: Back after the row is gone
+- **WHEN** the organizer then presses "Back"
+- **THEN** the question closes, the page shows no text about Clara and the main heading has the focus
 
-#### Scenario: Member invited again
-- **WHEN** the text about Clara stands above the list, another organizer invites Clara again and the overview loads
-- **THEN** Clara stands in the list and the text is gone
+#### Scenario: Gathering deleted meanwhile
+- **WHEN** an organizer confirms "Send invitation" in a row and the gathering was deleted meanwhile
+- **THEN** the page for a missing record opens and reads "Perhaps the gathering was deleted."
 
 ## MODIFIED Requirements
 
@@ -58,26 +59,3 @@ For an invitation that is taken out, the routes that save a response on the memb
 #### Scenario: Page of the invitation
 - **WHEN** an organizer opens the page of an invitation that is taken out
 - **THEN** the page reads "Perhaps the member no longer stands at this gathering.", in German "Vielleicht steht das Mitglied nicht mehr an diesem Treffen.", with the link "To the gathering", in German "Zum Treffen"
-
-### Requirement: Outcome of resending from the overview
-After the server accepts a resend from a row of the overview, the notice "mail failed", in German "Mail gescheitert", and the button SHALL disappear until the overview has loaded again, also when the row leaves the list through a filter and returns. From then on the loaded row SHALL decide whether it shows the button. If the server refuses or fails, the button SHALL stay and an error alert SHALL name the failure, except after a status 404, which "Resend for a member who no longer stands at the gathering" describes. The alert SHALL disappear once the row no longer offers the button.
-
-#### Scenario: Resend accepted
-- **WHEN** an organizer resends an invitation or a cancellation and the server accepts
-- **THEN** the button "Resend", in German "Neu senden", disappears from that row and the page loads the overview again
-
-#### Scenario: Overview does not load after a resend
-- **WHEN** the server accepts a resend and the overview then fails to load because of the network
-- **THEN** the row shows no button "Resend", in German "Neu senden", until the overview has loaded again, also after a search that hid the row, and shows it then if the mail failed
-
-#### Scenario: Action gone after a failure
-- **WHEN** a resend of a cancellation to a member with a revoked link failed and the overview then loads with the mail waiting
-- **THEN** the row shows "link revoked", in German "Link widerrufen", without the button and without an error alert
-
-#### Scenario: Resend refused
-- **WHEN** an organizer resends an invitation or a cancellation and the server refuses
-- **THEN** the button stays and the row shows an error alert
-
-#### Scenario: Closed gathering
-- **WHEN** the gathering has ended and a member's mail failed
-- **THEN** the row shows the sign of a warning with the notice and no button "Resend", in German "Neu senden"

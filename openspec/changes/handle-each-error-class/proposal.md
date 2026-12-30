@@ -25,7 +25,7 @@ None.
 - `user-interface`: The page for a missing record, the link after status 404, the warning about the last state, the page for a fault in the client and the list of failures without a message are new. The requirements on missing records on write, on failed loads and on failed reloads change.
 - `projects`: The redirects for a deleted project and for a member outside of it go, among them the way back to a deleted project. A save no longer waits for the list of projects.
 - `gatherings`: The projects and the counts are critical for the form. The question to cancel stays open when the gathering is gone.
-- `responses`: The page of a taken out invitation no longer redirects. The response page repeats the warning below its button. A resend for a member who left loads the overview again.
+- `responses`: The page of a taken out invitation no longer redirects. The response page repeats the warning below its button. A mail from a row to a member who left loads the overview again.
 - `member-roster`: The member list stays after a failed reload. The way back to it covers the link on the page for a missing record.
 - `ensemble-sections`: The members in the form of a section stay after a failed reload, and a save stores their ticks.
 - `instance-settings`: The sections stay after a failed reload, so the alert for the whole page no longer replaces the one of the settings.

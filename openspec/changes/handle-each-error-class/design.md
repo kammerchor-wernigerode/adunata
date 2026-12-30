@@ -37,17 +37,19 @@ Loaders throw the `notFound` of the router with the id of their own route, so th
 
 ### Link for every record in the table
 
-The issue names the links for a gathering, a project and a member. A section, an invitation and a member of a project get theirs from the same table. One rule is easier to keep than a list of exceptions, and the form of a section would otherwise be a dead end. The exceptions are actions on a list itself, which are moving a section and "Resend" in the overview, and the public pages, which have no list to go to.
+The issue names the links for a gathering, a project and a member. A section, an invitation and a member of a project get theirs from the same table. One rule is easier to keep than a list of exceptions, and the form of a section would otherwise be a dead end. The exceptions are moving a section in its list, the public pages, which have no list to go to, and a link to the page that is already open. The last one concerns the question before a mail from a row of the overview, whose link "To the gathering" would lead to the overview itself.
 
-One component shows a `Message` with its link and replaces `translate(failure.id, failure.args)` in every alert of a form, a page and a dialog. `SectionRow` and `MailNotice` keep the plain text.
+One component shows a `Message` with its link and replaces `translate(failure.id, failure.args)` in every alert of a form, a page and a dialog. `SectionRow` keeps the plain text, and `RecordLink` renders nothing when its target is the open page.
 
 ### Which record is gone
 
 A status 404 for an invitation or for a member of a project does not say whether the gathering or the project above it still exists. The page asks the server for the record above before it names one, because the cache can hold that record for 10 seconds after its deletion. After an action the page reads it outside the cache, so the page and its text stay. When that read fails, the text names the record of the action.
 
-### Text after a resend in the overview
+### Text after a mail from a row of the overview
 
-The issue drops the link there because the list loads again. The alert of today stands inside the row, and the row goes with that load. The text therefore stands above the list, as it does on the page of the sections. Leaving the overview as it is was rejected, because the row would keep offering an action that cannot work.
+The issue drops the link there because the list loads again. The question before the mail stands outside of the row, so it stays open with the text while the row goes with that load. A text above the list was rejected, because the question already names the reason. Leaving the overview as it is was rejected, because the row would keep offering an action that cannot work.
+
+The changes `give-line-up-actions-one-label` and `ask-before-sending-mail` must be archived before this one, because this change builds on requirements that they rename or change.
 
 ### Pages with input keep the last record
 

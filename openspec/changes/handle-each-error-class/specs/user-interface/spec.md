@@ -86,7 +86,7 @@ Once a page with input knows that its record no longer exists, whether from a sa
 - **THEN** the page reads "Perhaps the gathering was deleted."
 
 ### Requirement: Link in the text about something that no longer exists
-The text about something that no longer exists SHALL end with the link that "Page for a missing record" names for that record, in a page, a form and a dialog alike. An action on a list itself SHALL show the text without a link, because that list loads again. A page behind a personal link or a link to a project SHALL show no such link.
+The text about something that no longer exists SHALL end with the link that "Page for a missing record" names for that record, in a page, a form and a dialog alike. It SHALL have no link while the page that the link opens is already open. An action on a list itself SHALL show the text without a link, because that list loads again. A page behind a personal link or a link to a project SHALL show no such link.
 
 #### Scenario: Question about a gathering that no longer exists
 - **WHEN** an organizer confirms the question "Cancel {title}?" and the server answers with status 404
@@ -225,11 +225,11 @@ When the server answers an action with status 404 because its subject no longer 
 - **THEN** the section shows "Mia Zander no longer belongs to this project.", in German "Mia Zander gehört nicht mehr zu diesem Projekt."
 
 #### Scenario: Resend to a member taken out
-- **WHEN** an organizer presses "Resend" on the page of an invitation whose member was taken out at the gathering meanwhile
-- **THEN** the section shows "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen."
+- **WHEN** an organizer confirms "Send invitation", in German "Einladung senden", on the page of an invitation whose member was taken out at the gathering meanwhile
+- **THEN** the question stays open and shows "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen."
 
 #### Scenario: Action below a deleted record
-- **WHEN** an organizer presses "Resend", "Revoke link" or "Save response" on the page of an invitation whose gathering was deleted, and once more "Revoke link" on the page of a member in a deleted project
+- **WHEN** an organizer confirms "Send invitation" or presses "Revoke link" or "Save response" on the page of an invitation whose gathering was deleted, and once more "Revoke link" on the page of a member in a deleted project
 - **THEN** the control shows "This gathering no longer exists.", and for the member "This project no longer exists.", each with the link "To the gatherings"
 
 #### Scenario: Deletion of something deleted
