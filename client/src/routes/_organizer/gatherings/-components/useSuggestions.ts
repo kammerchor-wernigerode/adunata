@@ -36,15 +36,19 @@ export function useSuggestions({ id, typed, used, chosen = [], onChoose }: Optio
   }
 
   function takeKey(event: KeyboardEvent): boolean {
-    if (!open || event.nativeEvent.isComposing) return false
+    if (event.nativeEvent.isComposing) return false
+    if (event.key === 'Enter' && event.repeat) {
+      event.preventDefault()
+      return true
+    }
+    if (event.key === 'Escape' || (event.key === 'Enter' && marked === undefined)) {
+      show(false)
+      return false
+    }
+    if (!open) return false
     const modified = event.shiftKey || event.ctrlKey || event.altKey || event.metaKey
-    if (event.key === 'Enter') {
-      if (marked === undefined) {
-        show(false)
-        return false
-      }
-      choose(marked)
-    } else if (event.key === 'ArrowDown' && !modified) setLastMarked(shown[(markedAt + 1) % shown.length])
+    if (event.key === 'Enter' && marked !== undefined) choose(marked)
+    else if (event.key === 'ArrowDown' && !modified) setLastMarked(shown[(markedAt + 1) % shown.length])
     else if (event.key === 'ArrowUp' && !modified) setLastMarked(shown.at(markedAt < 0 ? -1 : markedAt - 1))
     else return false
     event.preventDefault()

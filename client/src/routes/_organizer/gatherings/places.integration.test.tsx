@@ -292,6 +292,22 @@ describe('suggestions of the field of the places', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
 
+  it('leave a held Enter that chose one without a save', async () => {
+    const sent = storing()
+    server.use(getGetGatheringMockHandler(twoPlaces))
+    usedPlaces('Halle')
+    await newGathering()
+    await chooseToday('First day')
+    await chooseToday('Last day')
+    await userEvent.type(input(), 'Hal')
+    await screen.findByRole('option', { name: 'Halle' })
+    await userEvent.keyboard('{ArrowDown}{Enter>3/}')
+    expect(entries()).toEqual(['Halle'])
+    await userEvent.type(input(), 'Bonn')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent.map(({ places }) => places)).toEqual([['Halle', 'Bonn']]))
+  })
+
   it('leave the typed text as the entry on Tab with a mark', async () => {
     usedPlaces('Wernigerode')
     await newGathering()

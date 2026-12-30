@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -13,11 +13,14 @@ import {
   getListProjectsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput, GatheringList } from '@/api/generated/model'
+import { resultRendered } from '@/lib/resultRendered'
 import { recordAlerts, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
+import { TitleInput } from './-components/TitleInput'
+import type { UsedValue } from './-components/suggestions'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
 
@@ -53,6 +56,7 @@ function storing() {
   return titles
 }
 
+const titleWith = (used: UsedValue[]) => <TitleInput id="title" value="reh" used={used} onChange={() => {}} onBlur={() => {}} />
 const title = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Title' })
 const options = () => screen.queryAllByRole('option').map((option) => option.textContent)
 const marked = () => screen.queryByRole('option', { selected: true })?.textContent
@@ -138,6 +142,42 @@ describe('suggestions for the title', () => {
     await userEvent.hover(screen.getByRole('option', { name: 'Rehearsal' }))
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(saved).toEqual(['Reh']))
+  })
+
+  it('leave a held Enter that chose one without a save', async () => {
+    const saved = storing()
+    await openNew()
+    await chooseDays()
+    await typeTitle('reh')
+    await userEvent.keyboard('{ArrowDown}{Enter>3/}')
+    expect(title().value).toBe('Rehearsal')
+    await saveAndAddAnother()
+    await waitFor(() => expect(saved).toEqual(['Rehearsal']))
+  })
+
+  it('stay closed when they arrive during a save', async () => {
+    const list = heldRequest('*/api/gatherings')
+    const save = heldRequest('*/api/gatherings', 'post')
+    server.use(list.handler, save.handler)
+    const { queryClient } = await openNew()
+    await chooseDays()
+    await userEvent.type(title(), 'reh{Enter}')
+    await save.asked()
+    list.answer(HttpResponse.json(listOf('Rehearsal')))
+    await waitFor(() => expect(queryClient.getQueryState(getListGatheringsQueryKey())?.status).toBe('success'))
+    await act(resultRendered)
+    expect(options()).toEqual([])
+    save.answer(new HttpResponse(null, { status: 500 }))
+  })
+
+  it.each(['{Enter}', '{Escape}'])('stay closed when they arrive after %s', async (key) => {
+    const { rerender } = render(titleWith([]))
+    await userEvent.type(screen.getByRole('combobox'), 'e')
+    await userEvent.keyboard(key)
+    rerender(titleWith([{ value: 'Rehearsal', count: 1 }]))
+    expect(options()).toEqual([])
+    await userEvent.keyboard('e')
+    expect(options()).toEqual(['Rehearsal'])
   })
 
   it('close when a save is refused and leave the focus on the refused field', async () => {
