@@ -6,6 +6,7 @@ mod integration {
     use roster_adapters::{Database, MemberInput, Tables, member_details};
     use roster_application::{
         MemberDetails, MemberId, MemberOutcome, MemberView, OrganizerProof, change_member_in,
+        delete_member_in,
     };
     use serde_json::{Value, json};
     use sqlx::PgPool;
@@ -1222,6 +1223,140 @@ mod integration {
         let (status, body) = granting.await.unwrap();
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
         assert_eq!(instance.organizers().await, json!([instance.root]));
+    }
+
+    async fn role_holders(instance: &Instance) -> Vec<i64> {
+        sqlx::query_scalar("SELECT member_id FROM access.organizers ORDER BY member_id")
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn revocation_in_progress(
+        instance: &Instance,
+        organizer: i64,
+    ) -> sqlx::Transaction<'static, sqlx::Postgres> {
+        let mut revoking = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT member_id FROM access.organizers ORDER BY member_id FOR UPDATE")
+            .execute(&mut *revoking)
+            .await
+            .unwrap();
+        for statement in [
+            "DELETE FROM access.organizers WHERE member_id = $1",
+            "DELETE FROM access.sessions WHERE member_id = $1",
+        ] {
+            sqlx::query(statement)
+                .bind(organizer)
+                .execute(&mut *revoking)
+                .await
+                .unwrap();
+        }
+        revoking
+    }
+
+    fn start_grant(instance: &Instance, member: i64) -> JoinHandle<(StatusCode, Value)> {
+        instance.start("PUT", format!("/api/organizers/{member}"), Value::Null)
+    }
+
+    #[tokio::test]
+    async fn a_grant_to_another_member_during_the_revocation_of_the_acting_organizer() {
+        for (revoked, expected) in [
+            (true, StatusCode::UNAUTHORIZED),
+            (false, StatusCode::NO_CONTENT),
+        ] {
+            let instance = instance().await;
+            let clara = instance.organizer("clara").await["id"].as_i64().unwrap();
+            let ada = instance.add(&ada()).await["id"].as_i64().unwrap();
+            let revoking = revocation_in_progress(&instance, instance.root).await;
+            let granting = start_grant(&instance, ada);
+            until_requests_wait(&instance.pool, 1).await;
+            let holders = if revoked {
+                revoking.commit().await.unwrap();
+                vec![clara]
+            } else {
+                revoking.rollback().await.unwrap();
+                vec![instance.root, clara, ada]
+            };
+            let (status, body) = granting.await.unwrap();
+            assert_eq!(status, expected, "revoked: {revoked}, {body}");
+            assert_eq!(role_holders(&instance).await, holders, "revoked: {revoked}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_grant_during_the_revocation_of_another_organizer_succeeds() {
+        let instance = instance().await;
+        let clara = instance.organizer("clara").await["id"].as_i64().unwrap();
+        let ada = instance.add(&ada()).await["id"].as_i64().unwrap();
+        let revoking = revocation_in_progress(&instance, clara).await;
+        let granting = start_grant(&instance, ada);
+        until_requests_wait(&instance.pool, 1).await;
+        revoking.commit().await.unwrap();
+        let (status, body) = granting.await.unwrap();
+        assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+        assert_eq!(role_holders(&instance).await, [instance.root, ada]);
+    }
+
+    #[tokio::test]
+    async fn an_organizer_who_is_deactivated_or_deleted_meanwhile_grants_no_role() {
+        for loss in ["deactivation", "deletion"] {
+            for to_themselves in [true, false] {
+                let case = format!("{loss}, to themselves: {to_themselves}");
+                let instance = instance().await;
+                let clara = instance.organizer("clara").await["id"].as_i64().unwrap();
+                let ada = instance.add(&ada()).await["id"].as_i64().unwrap();
+                let root = instance.root().await;
+                let mut losing = instance.pool.begin().await.unwrap();
+                if loss == "deactivation" {
+                    deactivate_through_roster(&mut losing, &root)
+                        .await
+                        .unwrap()
+                        .unwrap();
+                } else {
+                    delete_member_in(
+                        &Tables,
+                        &Receivers::new(api::testing::settings()),
+                        &mut *losing,
+                        &proof(),
+                        MemberId(instance.root),
+                    )
+                    .await
+                    .unwrap()
+                    .unwrap();
+                }
+                let member = if to_themselves { instance.root } else { ada };
+                let granting = start_grant(&instance, member);
+                until_requests_wait(&instance.pool, 1).await;
+                losing.commit().await.unwrap();
+                let (status, body) = granting.await.unwrap();
+                assert_eq!(status, StatusCode::UNAUTHORIZED, "{case}: {body}");
+                assert_eq!(role_holders(&instance).await, [clara], "{case}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_repeated_grant_and_a_deactivation_of_its_member_end_without_a_deadlock() {
+        let instance = instance().await;
+        let clara = instance.organizer("clara").await;
+        let id = clara["id"].as_i64().unwrap();
+        let mut holding = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM access.organizers WHERE member_id = $1 FOR UPDATE")
+            .bind(instance.root)
+            .execute(&mut *holding)
+            .await
+            .unwrap();
+        let granting = start_grant(&instance, id);
+        until_requests_wait(&instance.pool, 1).await;
+        let deactivating = instance.start_change(&deactivated(&clara));
+        until_requests_wait(&instance.pool, 2).await;
+        holding.rollback().await.unwrap();
+        let (status, body) = granting.await.unwrap();
+        assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+        let (status, body) = deactivating.await.unwrap();
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["active"], false);
+        assert_eq!(role_holders(&instance).await, [instance.root]);
     }
 
     #[tokio::test]
