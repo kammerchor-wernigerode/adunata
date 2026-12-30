@@ -82,6 +82,12 @@ pub struct LineUpEntry {
     pub remindable: bool,
 }
 
+pub struct LineUpMail {
+    planned: PlannedProject,
+    line_up: LineUp,
+    letters: Vec<Letter>,
+}
+
 struct Letter {
     kind: ProjectMailKind,
     member: Member,
@@ -308,7 +314,7 @@ where
     finish(transactions, transaction, reminded).await
 }
 
-pub async fn mail_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+async fn mail_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
     instance: &I,
@@ -317,6 +323,38 @@ pub async fn mail_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     kinds: &[ProjectMailKind],
     chosen: Option<&[MemberId]>,
 ) -> Outcome<usize> {
+    let written = write_to_line_up(
+        store, suppliers, instance, connection, project, kinds, chosen,
+    )
+    .await?;
+    match written {
+        Ok(mail) => send_to_line_up(store, suppliers, instance, connection, mail)
+            .await
+            .map(Ok),
+        Err(refusal) => Ok(Err(refusal)),
+    }
+}
+
+pub async fn send_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    connection: &mut C,
+    mail: LineUpMail,
+) -> Result<usize, Failure> {
+    let about = (&mail.planned, &mail.line_up);
+    send(store, suppliers, instance, connection, about, mail.letters).await
+}
+
+pub async fn write_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    connection: &mut C,
+    project: ProjectId,
+    kinds: &[ProjectMailKind],
+    chosen: Option<&[MemberId]>,
+) -> Outcome<LineUpMail> {
     let addressed: Vec<MemberId> = if let Some(chosen) = chosen {
         chosen.to_vec()
     } else {
@@ -357,16 +395,11 @@ pub async fn mail_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             secret: secret.text,
         });
     }
-    send(
-        store,
-        suppliers,
-        instance,
-        connection,
-        (&planned, &line_up),
+    Ok(Ok(LineUpMail {
+        planned,
+        line_up,
         letters,
-    )
-    .await
-    .map(Ok)
+    }))
 }
 
 struct Recipient {
