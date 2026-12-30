@@ -1,22 +1,28 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import {
   answerForMember,
+  getGathering,
   getOverviewQueryKey,
   getOverviewQueryOptions,
   getReadSettingsQueryOptions,
   resend,
   revoke,
   useGetGathering,
+  useListLineUpAt,
   useOverview,
 } from '@/api/generated/api'
 import type { OverviewRow, ResponseValues } from '@/api/generated/model'
 import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/steps'
+import { NotFound } from '@/app/NotFound'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
+import { LastState } from '@/components/LastState'
 import { MailQuestion, type MailToAsk } from '@/components/MailQuestion'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
 import { Section } from '@/components/Section'
 import { TwoGroups } from '@/components/TwoGroups'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
@@ -25,13 +31,15 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
+import { useLast } from '@/hooks/useLast'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
-import { answeredData, loadedData } from '@/lib/source'
+import { answeredData, availableData, dataUnlessGone, isGone, queriesAbovePage } from '@/lib/source'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
+import { reportMissing } from '@/lib/missingRecords'
 import { reloadAfterSave } from '@/lib/reloadAfterSave'
-import { formTexts, messageOfAnswer } from '@/lib/refusal'
+import { formTexts, messageOfAnswerBelow } from '@/lib/refusal'
 import { loadGathering } from '../../../-components/loadGathering'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
@@ -50,11 +58,13 @@ const invitationStep: Step = {
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
   remountDeps: ({ params }) => params,
-  loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
+  loader: async (load) => {
+    const { queryClient } = load.context
+    const { gatheringId, invitationId } = load.params
     void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
-    const [, overview] = await Promise.all([loadGathering(queryClient, gatheringId), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
-    const rows = answeredData(overview)?.rows
-    if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
+    const [, overview] = await Promise.all([loadGathering(load), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
+    if (overview.status === 404) reportMissing('gathering', load)
+    else if (answeredData(overview)?.rows.every((row) => String(row.invitationId) !== invitationId)) reportMissing('invitation', load)
   },
   component: InvitationPage,
 })
@@ -68,22 +78,31 @@ function InvitationPage() {
   const gathering = useGetGathering(Number(gatheringId))
   const overview = useOverview(Number(gatheringId))
   const [notice, setNotice] = useState<Message>()
+  const [asking, setAsking] = useState(false)
+  const [retriedAbove, setRetriedAbove] = useState(false)
   const [mail, setMail] = useState<MailToAsk>()
   const { action, pending, failure, submit, reset } = useSubmission()
   const sendId = useId()
   const revokeId = useId()
-  const gatheringData = loadedData(gathering)
-  const overviewData = loadedData(overview)
+  const gatheringData = useLast(dataUnlessGone(gathering))
+  const overviewData = dataUnlessGone(overview)
   const span = useGatheringSpan(gatheringData)
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone()
-  if (!gatheringData || !overviewData) return null
-  const row = overviewData.rows.find((candidate) => String(candidate.invitationId) === invitationId)
-  if (!row) return <Navigate to="/gatherings/$gatheringId" params={{ gatheringId }} />
+  const currentRow = overviewData?.rows.find((candidate) => String(candidate.invitationId) === invitationId)
+  const row = useLast(currentRow)
+  const inProject = gatheringData !== undefined && gatheringData.projectIds.length > 0 && !gatheringData.cancelled && !gatheringData.ended
+  const lineUpAt = useListLineUpAt(Number(gatheringId), { query: { enabled: inProject } })
+  const gatheringGone = [gathering, overview, lineUpAt].some(isGone)
+  if (!gatheringData) return null
+  if (!row) return overviewData ? <NotFound data="invitation" /> : null
   const { invitationId: invitation, firstName } = row
   const { start, end, cancelled, ended } = gatheringData
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
   const name = `${row.firstName} ${row.lastName}`
   const overviewKey = getOverviewQueryKey(Number(gatheringId))
+  const offersTakeOff = inProject && availableData(lineUpAt)?.some((member) => member.invitationId === invitation && !member.takenOut) === true
+  const above = queriesAbovePage(inProject && !offersTakeOff ? [gathering, overview, lineUpAt] : [gathering, overview], offersTakeOff ? [[lineUpAt]] : [], retriedAbove)
+  const gatheringAbove = { read: () => getGathering(Number(gatheringId)), gone: 'error-gathering-gone' }
   const refresh = () => queryClient.invalidateQueries({ queryKey: overviewKey })
 
   function showStored(stored: ResponseValues) {
@@ -98,7 +117,7 @@ function InvitationPage() {
   async function act(request: typeof resend | typeof revoke, success: string): Promise<Outcome> {
     setNotice(undefined)
     const result = await request(invitation)
-    if (result.status !== 204) return messageOfAnswer(result, invitationTexts)
+    if (result.status !== 204) return messageOfAnswerBelow(gatheringAbove, result, invitationTexts)
     await refresh()
     setNotice({ id: success, args: { name: firstName } })
     return true
@@ -118,6 +137,8 @@ function InvitationPage() {
 
   return (
     <>
+      <RecordGone record={gatheringGone ? 'gathering' : 'invitation'} gone={gatheringGone || (overviewData !== undefined && !currentRow && !asking)} />
+      <LastState queries={above} areas={['this-gathering-heading']} onRetryChange={setRetriedAbove} />
       <PageTitle title={translate('invitation-page-title', { name })} subtitle={span} />
       <NarrowColumn>
         <p className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
@@ -146,7 +167,7 @@ function InvitationPage() {
                     return { status: 'saved', values: result.data }
                   }
                   if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
-                  return { status: 'failed', failure: messageOfAnswer(result, { ...formTexts, ...invitationTexts }) }
+                  return { status: 'failed', failure: await messageOfAnswerBelow(gatheringAbove, result, { ...formTexts, ...invitationTexts }) }
                 }}
               />
             </Section>
@@ -190,11 +211,11 @@ function InvitationPage() {
                     {notice && <Alert variant="success">{translate(notice.id, notice.args)}</Alert>}
                   </div>
                   <div role="alert" className="mt-3 empty:mt-0">
-                    {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+                    {failure && <FailureAlert failure={failure} />}
                   </div>
                 </Section>
               )}
-              <TakeOffGathering gathering={gatheringData} invitationId={row.invitationId} name={name} />
+              <TakeOffGathering gathering={gatheringData} invitationId={row.invitationId} name={name} warnedAbove={above.length > 0} onQuestionChange={setAsking} />
             </>
           }
         />

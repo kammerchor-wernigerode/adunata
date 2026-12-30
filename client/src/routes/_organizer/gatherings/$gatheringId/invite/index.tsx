@@ -17,17 +17,22 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { FieldFailed } from '@/components/FieldFailed'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
+import { useLast } from '@/hooks/useLast'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { type AreaQuery, dataUnlessGone, isGone, loadAgain, loadedData } from '@/lib/source'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
+import { changeCached } from '@/lib/changeCached'
 import { hasTimes } from '@/lib/dayOrTime'
 import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invite/choice'
 import { preselectionId } from '@/participation/invite/Preselection'
@@ -40,10 +45,10 @@ type InviteSearch = { step?: 'check' }
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
-  loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
-    const gathering = await loadGathering(queryClient, gatheringId)
+  loader: async (load) => {
+    const gathering = await loadGathering(load)
     if (gathering && (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0)) {
-      throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
+      throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
     }
   },
   remountDeps: ({ params }) => params,
@@ -75,11 +80,16 @@ function InvitePage() {
 
   const lists = [members, sections, invitations, gatherings]
   const loadFailed = lists.some(failedToLoad)
-  const data = loadedData(gathering)
+  const gone = isGone(gathering)
+  const data = useLast(dataUnlessGone(gathering))
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone(data !== undefined && hasTimes(data))
   const memberList = loadFailed ? undefined : loadedData(members)
   const sectionList = loadFailed ? undefined : loadedData(sections)
-  const currentInvitationList = loadFailed ? undefined : loadedData(invitations)
+  const [invitationsTaken, setInvitationsTaken] = useState(false)
+  const mayBelongToDeletedGathering = gone || gathering.isFetching || (gathering.isError && invitationsTaken)
+  const lastInvitationList = useLast(loadFailed || mayBelongToDeletedGathering ? undefined : loadedData(invitations))
+  if (!invitationsTaken && lastInvitationList) setInvitationsTaken(true)
+  const currentInvitationList = loadFailed ? undefined : lastInvitationList
   const [shownInvitationList, setShownInvitationList] = useState(currentInvitationList)
   if (!leaving && shownInvitationList !== currentInvitationList) setShownInvitationList(currentInvitationList)
   const invitationList = leaving ? shownInvitationList : currentInvitationList
@@ -87,6 +97,7 @@ function InvitePage() {
   const projectsFailed = failedToLoad(projects)
   const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = memberList && sectionList && invitationList && gatheringList
+  const choiceHasShown = useLast(ready && !gone ? true : undefined)
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
   const active = activeMembers(memberList ?? [])
@@ -104,6 +115,7 @@ function InvitePage() {
     target?.focus()
   }, [shown, ready, leaving])
 
+  if (gone && !choiceHasShown) return <NotFound data="gathering" />
   if (!data) return null
 
   function leaveCheck(next: Choice) {
@@ -142,7 +154,7 @@ function InvitePage() {
 
   function addInvitedToList() {
     const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: 0, memberId, firstName, lastName, linkActive: true, notified: true }))
-    queryClient.setQueryData<listInvitationsResponse>(getListInvitationsQueryKey(id), (cached) => (cached?.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
+    changeCached<listInvitationsResponse>(queryClient, getListInvitationsQueryKey(id), (cached) => (cached.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
   }
 
   function refreshLists() {
@@ -152,14 +164,22 @@ function InvitePage() {
     void queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' })
   }
 
-  function retry() {
-    return Promise.all(lists.filter(failedToLoad).map((list) => list.refetch()))
+  async function retry() {
+    const reloaded = await gathering.refetch()
+    return isGone(reloaded) ? [reloaded] : [reloaded, ...(await loadAgain(lists))]
+  }
+
+  async function reloadOld(old: AreaQuery[]) {
+    const reloaded = await gathering.refetch()
+    return [reloaded, ...(await loadAgain(old.filter((query) => query !== gathering)))]
   }
 
   const title = shown === 'check' ? translate('invite-check-title') : translate('invite-title')
 
   return (
     <>
+      <RecordGone record="gathering" gone={gone} />
+      <LastState queries={loadFailed ? [gathering] : [gathering, ...lists, projects]} reload={reloadOld} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && (

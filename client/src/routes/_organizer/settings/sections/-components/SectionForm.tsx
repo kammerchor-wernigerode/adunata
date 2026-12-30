@@ -7,9 +7,9 @@ import { AddSectionBody } from '@/api/generated/api.zod'
 import type { Section as EnsembleSection, SectionChange } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -18,7 +18,7 @@ import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { loadAgain, loadedData } from '@/lib/source'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { cn } from '@/lib/utils'
@@ -120,7 +120,7 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
               {sections && showsMembers && <MembersField sectionId={section?.id} members={listed} sections={sections} ticks={ticks} onTicksChange={setTicks} />}
             </fieldset>
           </div>
-          <ActionBar detached alert={failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}>
+          <ActionBar detached alert={failure && <FailureAlert failure={failure} />}>
             <ActionButton id={`${id}-save`} action={action} runningText="running-save" type="submit">
               {translate('member-save')}
             </ActionButton>
@@ -132,7 +132,7 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
         {failed && (
           <fieldset disabled={pending} className="contents">
             <LoadFailed
-              retry={() => Promise.all([failedToLoad(membersQuery) && membersQuery.refetch(), failedToLoad(sectionsQuery) && sectionsQuery.refetch()])}
+              retry={() => loadAgain([membersQuery, sectionsQuery])}
               focusAfterwards={titleId}
             />
           </fieldset>

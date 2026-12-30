@@ -13,6 +13,7 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
@@ -22,12 +23,15 @@ import { emptyChoice, useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 import { GatheringSpan } from '@/components/GatheringSpan'
 import { FieldFailed } from '@/components/FieldFailed'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
+import { useLast } from '@/hooks/useLast'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { dataUnlessGone, isGone, loadAgain, loadedData } from '@/lib/source'
 import { finished, orFallback } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
@@ -38,11 +42,11 @@ type InviteSearch = { step?: 'check' }
 export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')({
   staticData: { steps: [destinationSteps.gatherings, projectStep, { to: '/projects/$projectId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
-  loader: async ({ context: { queryClient }, params: { projectId } }) => {
-    await loadProject(queryClient, projectId)
-    const gatherings = await orFallback(() => queryClient.query(getListProjectGatheringsQueryOptions(Number(projectId))), undefined)
+  loader: async (load) => {
+    await loadProject(load)
+    const gatherings = await orFallback(() => load.context.queryClient.query(getListProjectGatheringsQueryOptions(Number(load.params.projectId))), undefined)
     if (gatherings?.status === 200 && !takesResponses(gatherings.data)) {
-      throw redirect({ to: '/projects/$projectId', params: { projectId } })
+      throw redirect({ to: '/projects/$projectId', params: load.params })
     }
   },
   remountDeps: ({ params }) => params,
@@ -87,21 +91,27 @@ function InvitePage() {
   const shownStep = useRef<string | undefined>(undefined)
 
   const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
-  const loadFailed = lists.some(failedToLoad)
-  const data = loadedData(project)
-  const gatheringsOfProject = failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
   const [foundOpenGathering, setFoundOpenGathering] = useState(false)
+  const listedGatherings = isGone(projectGatherings) || failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
+  const mayMissOpenGathering = !foundOpenGathering && projectGatherings.isError && listedGatherings !== undefined && !takesResponses(listedGatherings)
+  const loadFailed = mayMissOpenGathering || lists.some((list) => !isGone(list) && failedToLoad(list))
+  const data = useLast(dataUnlessGone(project))
+  const gatheringsOfProject = useLast(mayMissOpenGathering ? undefined : listedGatherings)
   if (!foundOpenGathering && gatheringsOfProject && takesResponses(gatheringsOfProject)) setFoundOpenGathering(true)
   const opensProject = !foundOpenGathering && gatheringsOfProject !== undefined && !takesResponses(gatheringsOfProject)
   const upcoming = loadFailed || opensProject ? undefined : gatheringsOfProject?.upcoming
-  const lineUpList = loadFailed ? undefined : loadedData(lineUp)
-  const askedList = loadFailed ? undefined : loadedData(asked)
+  const lastLineUp = useLast(loadFailed ? undefined : dataUnlessGone(lineUp))
+  const lineUpList = loadFailed ? undefined : lastLineUp
+  const lastAsked = useLast(loadFailed ? undefined : dataUnlessGone(asked))
+  const askedList = loadFailed ? undefined : lastAsked
   const memberList = loadFailed ? undefined : loadedData(members)
   const sectionList = loadFailed ? undefined : loadedData(sections)
   const gatheringList = loadFailed ? undefined : loadedData(gatherings)
   const projectsFailed = failedToLoad(projects)
   const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
+  const gone = [project, projectGatherings, lineUp, asked].some(isGone)
+  const choiceHasShown = useLast(ready && !gone ? true : undefined)
 
   const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))
   const askedIds = new Set(askedList?.map((member) => String(member.memberId)))
@@ -134,6 +144,7 @@ function InvitePage() {
     if (sent) replaceWithEmptyChoice()
   }, [sent, replaceWithEmptyChoice])
 
+  if (gone && !choiceHasShown) return <NotFound data="project" />
   if (!data) return null
 
   function leaveCheck(next: Choice) {
@@ -217,13 +228,15 @@ function InvitePage() {
   }
 
   function retry() {
-    return Promise.all(lists.filter(failedToLoad).map((list) => list.refetch()))
+    return loadAgain(lists)
   }
 
   const title = shown === 'check' ? translate('invite-check-title') : translate('invite-title')
 
   return (
     <>
+      <RecordGone record="project" gone={gone} />
+      <LastState queries={loadFailed ? [project] : [project, ...lists, projects]} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && upcoming && (

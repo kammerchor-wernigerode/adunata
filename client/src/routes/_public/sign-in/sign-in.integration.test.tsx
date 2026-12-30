@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -176,7 +176,7 @@ describe('sign-in page', () => {
     const { container } = renderApp('/sign-in')
     const mail = await screen.findByLabelText('Mail address')
     await userEvent.type(mail, 'ada@example.org{Enter}')
-    const alert = await screen.findByRole('alert')
+    const alert = within(screen.getByRole('main')).getByRole('alert')
     await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
     expect(alert.querySelector('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
     expect(screen.getByRole('button', { name: 'Send sign-in link' }).compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -261,7 +261,7 @@ describe('sign-in page', () => {
     window.history.replaceState(null, '', '/sign-in#abc123')
     renderApp('/sign-in')
     await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
-    const alert = screen.getByRole('alert')
+    const alert = within(screen.getByRole('main')).getByRole('alert')
     await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
     expect(alert.querySelector('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
   })
@@ -401,7 +401,7 @@ describe('sign-in page', () => {
     window.location.hash = 'new'
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toBe('')
+    expect(within(screen.getByRole('main')).getByRole('alert').textContent).toBe('')
   })
 })
 

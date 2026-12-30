@@ -3,6 +3,7 @@ import { ChevronUpIcon } from 'lucide-react'
 import { type MouseEvent, useEffect, useId, useRef, useState } from 'react'
 import type { SignedInOrganizer } from '@/api/generated/model'
 import { accountMenuPlacement } from '@/app/accountMenuPlacement'
+import { useAccountFailure } from '@/app/useAccountFailure'
 import type { SignOut } from '@/app/useSignOut'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +26,7 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
   const translate = useTranslate()
   const languageLabelId = useId()
   const { chosenLocale, setLocale } = useLocale()
+  const failure = useAccountFailure(signOut)
   const matchRoute = useMatchRoute()
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -63,7 +65,7 @@ export function AccountMenu({ organizer, signOut }: AccountMenuProps) {
 
   return (
     <div ref={setContainer}>
-      <p role="alert" className="mb-2 empty:mb-0">{signOut.failure ? translate(signOut.failure.id, signOut.failure.args) : ''}</p>
+      <p role="alert" className="mb-2 empty:mb-0">{failure}</p>
       <DropdownMenu modal={false} open={open} onOpenChange={changeOpen}>
         <DropdownMenuTrigger asChild>
           <Button

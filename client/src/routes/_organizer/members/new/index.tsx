@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { useListSections } from '@/api/generated/api'
 import { destinationSteps } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
@@ -12,8 +14,10 @@ export const Route = createFileRoute('/_organizer/members/new/')({
 
 function NewMemberPage() {
   const translate = useTranslate()
+  const sections = useListSections()
   return (
     <>
+      <LastState queries={[sections]} />
       <PageTitle title={translate('member-new-title')} />
       <NarrowColumn>
         <MemberForm />

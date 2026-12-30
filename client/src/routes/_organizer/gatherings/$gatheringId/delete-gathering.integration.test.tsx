@@ -23,6 +23,7 @@ import {
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, renderApp } from '@/testing/app'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 
@@ -172,6 +173,19 @@ describe('section to delete a gathering', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(queryClient.getQueryData(['/api/gatherings/5'])).toBeUndefined()
     expect(queryClient.getQueryData(['/api/gatherings/5/overview'])).toBeUndefined()
+  })
+})
+
+describe('page of a gathering that somebody else deletes', () => {
+  it('becomes the page for a missing record once it loads again', async () => {
+    const { router, queryClient } = organizerPage()
+    await screen.findByRole('heading', { level: 1, name: 'Probenwochenende' })
+    server.use(http.get('*/api/gatherings/5', gone), http.get('*/api/gatherings/5/*', gone))
+    await act(() => queryClient.invalidateQueries({ queryKey: ['/api/gatherings/5'] }))
+    const heading = await screen.findByRole('heading', { level: 1, name: 'This page does not exist' })
+    expect(screen.getByText('Perhaps the gathering was deleted.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(router.state.location.pathname).toBe('/gatherings/5')
   })
 })
 

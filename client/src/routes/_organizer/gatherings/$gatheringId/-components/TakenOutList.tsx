@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { changeLineUpAt, getListGatheringsQueryKey } from '@/api/generated/api'
 import type { GatheringLineUpMember, Section } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Alert } from '@/components/ui/alert'
 import { useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
@@ -81,7 +82,7 @@ export function TakenOutList({ gatheringId, lineUp, sections }: { gatheringId: n
         {notice && <Alert variant="success">{translate(notice.id, notice.args)}</Alert>}
       </div>
       <div role="alert" className="mb-4 empty:hidden">
-        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+        {failure && <FailureAlert failure={failure} />}
       </div>
     </>
   )

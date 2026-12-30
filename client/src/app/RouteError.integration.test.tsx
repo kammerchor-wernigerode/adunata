@@ -34,7 +34,7 @@ describe('page that does not load', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
     const section = heading.closest('section')!
     expect(section).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.')
+    expect(within(section).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.')
     expect(section.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(true)
     expect(await violations(container)).toEqual([])
     answering = true
@@ -112,5 +112,51 @@ describe('"Try again" on a page that did not load', () => {
     expect(document.activeElement).toBe(retry)
     session.answer(new HttpResponse(null, { status: 401 }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+  })
+})
+
+function messageOf(action: () => unknown): string {
+  try {
+    action()
+  } catch (error) {
+    if (error instanceof Error) return error.message
+  }
+  throw new Error('The action did not fail')
+}
+
+describe('request or fault', () => {
+  it('calls an exception of the page a fault, in the frame that stood, and never blames the server', async () => {
+    wideContainers()
+    const unreadableList: { upcoming: string[] | null; past: []; projects: [] } = { upcoming: null, past: [], projects: [] }
+    server.use(
+      getLegalLinksMockHandler({}),
+      getCurrentSessionMockHandler(ada),
+      http.get('*/api/members', () => HttpResponse.json([ada])),
+      http.get('*/api/sections', () => HttpResponse.json([])),
+      http.get('*/api/organizers', () => HttpResponse.json([])),
+      http.get('*/api/gatherings', () => HttpResponse.json(unreadableList)),
+    )
+    const { router } = renderApp('/members')
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
+    silenceProvokedErrors(messageOf(() => unreadableList.upcoming!.length))
+    act(() => void router.navigate({ to: '/gatherings' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'This page cannot be shown' })).toBeTruthy()
+    expect(screen.getByText('Adunata ran into an error. If it happens again, tell the operator.').getAttribute('role')).toBe('alert')
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.queryByText(/Adunata did not answer/)).toBeNull()
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBe(navigation)
+  })
+
+  it.each([
+    ['no answer', () => HttpResponse.error(), 'fetch failed'],
+    ['an answer the client cannot read', () => HttpResponse.text('<html>'), messageOf(() => JSON.parse('<html>'))],
+  ])('calls %s a page that is not loading', async (_name, answer, message) => {
+    silenceProvokedErrors(message)
+    server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), http.get('*/api/gatherings/1', answer))
+    renderApp('/gatherings/1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 })

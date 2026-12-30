@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
@@ -22,6 +23,7 @@ import type { Gathering, Invitation, Member, Overview, OverviewRow } from '@/api
 import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked } from '@/testing/signs'
 import { stopClock } from '@/testing/stoppedClock'
@@ -397,17 +399,6 @@ describe('links to the neighbours while the list of gatherings is missing', () =
     await waitFor(() => expect(screen.queryByRole('link', { name: /Gathering 4/ })).toBeNull())
   })
 
-  it('do not hold back the list after a cancellation of a deleted gathering while the list loads again', async () => {
-    serve(getListGatheringsMockHandler(threeGatherings), http.post('*/api/gatherings/5/cancellation', gone))
-    renderApp('/gatherings/5')
-    const question = await openQuestion('Cancel gathering')
-    server.use(held('gatherings').handler)
-    await userEvent.click(within(question).getByRole('button', { name: 'Cancel gathering' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Gathering 4/ })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /Gathering 5/ })).toBeNull()
-  })
-
   it('do not hold back the notice about a member taken back while the list loads again', async () => {
     const ben = { invitationId: 42, memberId: 2, firstName: 'Ben', lastName: 'Adler', sectionId: null, active: true, status: 'pending' as const, notified: false, takenOut: true }
     serve(getGetGatheringMockHandler(inProject), getListLineUpAtMockHandler([ben]))
@@ -767,6 +758,7 @@ describe('focus while the page of a gathering loads', () => {
   })
 
   it('stays where the person put it when an area arrives', async () => {
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)))
     const overview = ofResponses()
     const { clock } = await pressedGathering(overview.handler)
     await clock.pass(2000)

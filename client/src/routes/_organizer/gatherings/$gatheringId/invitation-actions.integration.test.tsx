@@ -11,7 +11,6 @@ import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
-  getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListLineUpAtMockHandler,
   getListMembersMockHandler,
@@ -282,16 +281,6 @@ describe('invitation actions', () => {
     await waitFor(() => expect(document.activeElement).toBe(target))
     expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
     expect(requests).toContain('GET /api/gatherings/5/overview')
-  })
-
-  it('opens the gathering list when the gathering to cancel is deleted meanwhile', async () => {
-    const { router } = organizerPage()
-    server.use(
-      http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 404 })),
-      getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
-    )
-    await confirmQuestion('Cancel gathering')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
   it('closes the question when the organizer moves to another gathering', async () => {

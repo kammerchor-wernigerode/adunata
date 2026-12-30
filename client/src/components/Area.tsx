@@ -14,20 +14,27 @@ type AreaProps = {
   skeleton: ReactNode
   retry: ComponentProps<typeof LoadFailed>['retry']
   headingId: string
+  alsoReloads?: string[]
+  outOfDate?: boolean
   headingComesWithData?: boolean
   followsPageSkeleton?: boolean
-  children: ReactNode
+  children: ReactNode | ((lastState: ReactNode) => ReactNode)
 }
 
-export function Area({ name, source, skeleton, retry, headingId, headingComesWithData = false, followsPageSkeleton, children }: AreaProps) {
+export function Area({ name, source, skeleton, retry, headingId, alsoReloads, outOfDate = false, headingComesWithData = false, followsPageSkeleton, children }: AreaProps) {
   const translate = useTranslate()
   const state = useAreaState(source, followsPageSkeleton)
   useAnnouncedArea(state)
 
-  const failure = <LoadFailed retry={retry} focusAfterwards={headingId} announcedElsewhere />
+  const old = state === 'loaded' && outOfDate
+  const failure = <LoadFailed retry={retry} focusAfterwards={headingId} alsoReloads={alsoReloads} announcedElsewhere />
+  const lastState = old && <LoadFailed kind="warning" retry={retry} focusAfterwards={headingId} alsoReloads={alsoReloads} announcedElsewhere />
   return (
     <>
-      <AlertRegion className="sr-only">{state === 'failed' && `${name}: ${translate('error-unexpected')}`}</AlertRegion>
+      <AlertRegion className="sr-only">
+        {state === 'failed' && `${name}: ${translate('error-unexpected')}`}
+        {old && `${name}: ${translate('error-last-state')}`}
+      </AlertRegion>
       {state === 'skeleton' && <SkeletonFrame>{skeleton}</SkeletonFrame>}
       {state === 'failed' && headingComesWithData && (
         <Section>
@@ -36,7 +43,13 @@ export function Area({ name, source, skeleton, retry, headingId, headingComesWit
         </Section>
       )}
       {state === 'failed' && !headingComesWithData && <div className="not-last:mb-4">{failure}</div>}
-      {state === 'loaded' && children}
+      {state === 'loaded' && typeof children === 'function' && children(lastState)}
+      {state === 'loaded' && typeof children !== 'function' && (
+        <>
+          {lastState && <div className="not-last:mb-4">{lastState}</div>}
+          {children}
+        </>
+      )}
     </>
   )
 }

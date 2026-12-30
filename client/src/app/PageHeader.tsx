@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useOrganizer } from '@/access/useOrganizer'
 import { EnsembleName } from '@/app/EnsembleName'
+import { LanguageFailure } from '@/l10n/LanguageFailure'
 import { LanguageSwitcher } from '@/l10n/LanguageSwitcher'
 import { useTranslate } from '@/l10n/translate'
 
@@ -15,6 +16,7 @@ export function PageHeader() {
           {organizer && <Link to="/gatherings">{translate('nav-to-gatherings')}</Link>}
           <LanguageSwitcher />
         </div>
+        <LanguageFailure />
       </div>
     </header>
   )

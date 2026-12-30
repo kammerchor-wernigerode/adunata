@@ -1,5 +1,6 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { finished } from '@/lib/succeeded'
 import {
   createBundle,
   fallbackLocale,
@@ -18,22 +19,24 @@ async function fetchCatalog(locale: Locale) {
   return { locale, text: await response.text() }
 }
 
-function useCatalog(locale: Locale) {
-  return useQuery({
+function catalogOptions(locale: Locale) {
+  return queryOptions({
     queryKey: ['catalog', locale],
     queryFn: () => fetchCatalog(locale),
     staleTime: Infinity,
     retry: 3,
     networkMode: 'online',
-    placeholderData: keepPreviousData,
   })
 }
 
 export function LocalizationProvider({ children }: { children: ReactNode }) {
-  const [chosenLocale, setChosenLocale] = useState<Locale>(() => readStoredLocale() ?? negotiateLocale(navigator.languages))
-  const catalog = useCatalog(chosenLocale)
-  const fallback = useCatalog(fallbackLocale)
-  const locale = catalog.data?.locale ?? chosenLocale
+  const queryClient = useQueryClient()
+  const [locale, setShownLocale] = useState<Locale>(() => readStoredLocale() ?? negotiateLocale(navigator.languages))
+  const [chosenLocale, setChosenLocale] = useState(locale)
+  const [localeFailed, setLocaleFailed] = useState(false)
+  const lastChoice = useRef(locale)
+  const catalog = useQuery(catalogOptions(locale))
+  const fallback = useQuery(catalogOptions(fallbackLocale))
   useEffect(() => {
     document.documentElement.lang = locale
   }, [locale])
@@ -45,16 +48,29 @@ export function LocalizationProvider({ children }: { children: ReactNode }) {
     [catalog.data, fallback.data],
   )
 
+  async function setLocale(next: Locale) {
+    lastChoice.current = next
+    setChosenLocale(next)
+    setLocaleFailed(false)
+    const loaded = await finished(() => queryClient.query(catalogOptions(next)))
+    if (lastChoice.current !== next) return
+    if (loaded) {
+      storeLocale(next)
+      setShownLocale(next)
+    } else {
+      setChosenLocale(locale)
+      setLocaleFailed(true)
+    }
+  }
+
   if (catalog.isError || fallback.isError) return <CatalogUnavailable />
   if (!bundles) return null
   const value: Localization = {
     locale,
     chosenLocale,
+    localeFailed,
     translate: (id, args) => formatMessage(bundles, id, args),
-    setLocale: (next) => {
-      storeLocale(next)
-      setChosenLocale(next)
-    },
+    setLocale: (next) => void setLocale(next),
   }
   return <LocalizationContext.Provider value={value}>{children}</LocalizationContext.Provider>
 }

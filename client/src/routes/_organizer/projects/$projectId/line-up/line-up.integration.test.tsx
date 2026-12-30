@@ -392,14 +392,6 @@ describe('page "Set line-up"', () => {
     expect(queryClient.getQueryState(getListGatheringsQueryKey())?.isInvalidated).toBe(true)
   })
 
-  it('sends a save to a project deleted meanwhile to the gathering list', async () => {
-    const { router } = lineUpPage('/projects/7/line-up')
-    server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 404 })))
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
   it('cancels to the page of the project without a change', async () => {
     const { saved, router } = lineUpPage('/projects/7/line-up')
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
@@ -434,25 +426,6 @@ describe('page "Set line-up"', () => {
     expect(saved).toEqual([{ memberIds: [3], removedMemberIds: [] }])
     const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
-  })
-
-  it('sends an unknown project to the gathering list', async () => {
-    serve()
-    server.use(http.get('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
-    const { router } = renderApp('/projects/8/line-up')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
-  it('goes to the gathering list when the project is deleted while the page is open', async () => {
-    const { router, queryClient } = lineUpPage('/projects/7/line-up')
-    await screen.findByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })
-    server.use(
-      http.get('*/api/projects/7', () => new HttpResponse(null, { status: 404 })),
-      http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 404 })),
-    )
-    await act(() => queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/7') }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-    expect(screen.queryByText('The page is not loading right now')).toBeNull()
   })
 
   it('shows the error of the route when the line-up fails to load', async () => {

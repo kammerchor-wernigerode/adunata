@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 import type { JoinCheck, JoinedProject } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import type { ActionState } from '@/hooks/actionStore'
 import { type Message, useTranslate } from '@/l10n/translate'
@@ -95,7 +95,7 @@ export function JoinCheckStep({ title, check, order, error, action, saveId, onSa
           {projects.length > 1 && namesParagraph}
           <p className="mt-2">{translate('join-check-closing', { count: check.leaving.length })}</p>
           <div role="alert" className="empty:hidden">
-            {error && <Alert variant="error">{translate(error.id, error.args)}</Alert>}
+            {error && <FailureAlert failure={error} />}
           </div>
           <div className="flex flex-wrap gap-3">
             <ActionButton id={saveId} action={action} runningText="running-save" onClick={onSave}>

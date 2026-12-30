@@ -1,4 +1,5 @@
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { RequestError } from '@/api/requestError'
 import { clientSharingCache } from '@/lib/clientSharingCache'
 import { failedToLoad, statusOf } from '@/lib/source'
 
@@ -64,7 +65,7 @@ function withoutSignIn<Options extends Asked>(options: Options, beforePress: () 
   return Object.assign({}, options, {
     queryFn: async (context: unknown) => {
       const answer: unknown = await queryFn(context)
-      if (statusOf(answer) === 401 && beforePress()) throw new Error('The session ended before the press')
+      if (statusOf(answer) === 401 && beforePress()) throw new RequestError('The session ended before the press')
       return answer
     },
   })
