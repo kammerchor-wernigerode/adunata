@@ -119,11 +119,15 @@ When the read after a failed send finds no recipient, the dialog SHALL stay open
 - **THEN** the dialog "Notify the line-up?" shows "Adunata did not answer. Try again in a moment." and offers only "Back", and once the organizer pressed "Back" the section offers "Remind line-up (11)" and no "Notify line-up" and the main heading has the focus
 
 ### Requirement: Nobody left to mail while the question to the line-up is open
-When a read of the line-up finds no recipient while the dialog of "Notify line-up" or "Remind line-up" is open and shows no failure, the dialog SHALL keep its question, its names and its buttons, also during a send. The button that opened it SHALL be missing behind the dialog. When the organizer closes the dialog without a send, the focus SHALL be on the main heading of the page.
+When a read of the line-up finds no recipient while the dialog of "Notify line-up" or "Remind line-up" is open and shows no failure, the dialog SHALL keep its buttons and the question and the names of the last read that found a recipient, also during a send. The button that opened it SHALL be missing behind the dialog. When the organizer closes the dialog without a send, the focus SHALL be on the main heading of the page.
 
 #### Scenario: Another organizer notified the line-up
 - **WHEN** the dialog "Notify the line-up?" names 2 members, another organizer notifies both, the page reads the line-up again and the organizer presses "Notify"
 - **THEN** the dialog names both members until the server answers, then closes, and "Nobody left to notify." holds the focus
+
+#### Scenario: Recipients shrink before nobody is left
+- **WHEN** the dialog "Notify the line-up?" names 3 members, a read of the line-up finds 2 of them and a later read finds none
+- **THEN** the dialog names the 2 members and its question counts 2
 
 ## MODIFIED Requirements
 
