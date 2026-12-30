@@ -1,10 +1,10 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { useTranslate } from '@/l10n/translate'
-import { memberListSearch } from '@/lib/memberListStore'
 import { missingRecords, type RecordKind } from '@/lib/missingRecords'
 
 export function RecordLink({ record }: { record: RecordKind }) {
   const translate = useTranslate()
+  const { memberListSearch } = useRouter().options.context
   const { link, to } = missingRecords[record]
   return (
     <Link to={to} params={true} search={to === '/members' ? memberListSearch() : {}} activeOptions={{ exact: true }}>

@@ -27,7 +27,7 @@ import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate, type Translate } from '@/l10n/translate'
 import { loadAgain, loadedData } from '@/lib/source'
-import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/lib/memberListStore'
+import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
 

@@ -4,7 +4,7 @@ import { currentDestination, destinations } from '@/app/destinations'
 import { useOpenedRoute } from '@/app/useOpenedRoute'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { useTranslate } from '@/l10n/translate'
-import { resetMemberList } from '@/lib/memberListStore'
+import { resetMemberList } from '@/roster/memberListStore'
 
 function startMemberListAgain({ metaKey, altKey, ctrlKey, shiftKey }: MouseEvent) {
   if (!metaKey && !altKey && !ctrlKey && !shiftKey) resetMemberList()
