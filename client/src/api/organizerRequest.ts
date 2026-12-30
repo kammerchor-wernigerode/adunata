@@ -3,13 +3,21 @@ type Report = (refused: { write: boolean }) => void
 const withoutBody = new Set([204, 205, 304])
 
 let report: Report = () => {}
+let session = 0
 
 export function onSignedOutAnswer(listener: Report) {
   report = listener
 }
 
-export function reportSignedOut({ status }: Response, method = 'GET') {
-  if (status === 401) report({ write: method !== 'GET' })
+export function startNewSession() {
+  session += 1
+}
+
+export function signedOutReport(method = 'GET') {
+  const sentIn = session
+  return ({ status }: Response) => {
+    if (status === 401 && sentIn === session) report({ write: method !== 'GET' })
+  }
 }
 
 export function organizerRequest<Answer>(address: string, options?: RequestInit): Promise<Answer> {
@@ -22,10 +30,11 @@ export function organizerTextRequest<Answer>(address: string, options?: RequestI
 
 async function answerTo<Answer>(address: string, options: RequestInit = {}, dataOf: (response: Response) => Promise<unknown>): Promise<Answer> {
   const { method = 'GET', signal } = options
+  const reportSignedOut = signedOutReport(method)
   const response = await fetch(address, options)
   const isQuery = method === 'GET' && signal
   const isSignIn = method === 'POST' && address === '/api/sessions'
-  if (!isQuery && !isSignIn) reportSignedOut(response, method)
+  if (!isQuery && !isSignIn) reportSignedOut(response)
   return { data: await dataOf(response), status: response.status, headers: response.headers } as Answer
 }
 

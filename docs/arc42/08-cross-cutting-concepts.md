@@ -392,7 +392,7 @@ The sign of an action stays for a minimum time once it has appeared. So the quer
 |Rule|Reason|
 |-|-|
 |Names, mail addresses and search terms go neither into the address nor into the local storage.|They are personal data. An address ends up in the history of the browser and in links, and the local storage outlives the session.|
-|State in memory or in the session storage that holds personal data ends with the session of the organizer. One mechanism in [`app`](05-building-block-view.md#white-box-client) learns of an ended session and serves the sign-out too. It does the clearing, so no page adds a detection of its own.|The next person who signs in in the same tab does not see it.|
+|State in memory or in the session storage that holds personal data ends with the session of the organizer. The mechanism for the [end of the session](#end-of-the-session) does the clearing, so no page adds a detection of its own.|The next person who signs in in the same tab does not see it.|
 |A store belongs to the route, the domain module or the shared block that owns the state. The state of an action belongs to the shared block `client/src/hooks/`. No single store holds the state of the whole client.|Code that changes together stays together.|
 |A store reaches the storage of the browser only through the adapter `browserStorage`. It checks stored data before the store uses it. It stores no version, so the check of a store also has to accept or convert the older forms of its data. The stored choices of an invitation are the exception. They belong to one invitation in progress and are quick to repeat, so their store reads no older form and only removes it when the session ends. When the browser refuses to write, the store keeps the value in memory until the page reloads, and the adapter tells the store about the refusal. The person sees no message. Unsaved input is the exception. Its store uses that report to fall back to the history entry, as the rule for unsaved input above says.|A blocked or full storage and invalid data never break a page, and unsaved input still survives a reload.|
 |A store in the local storage follows a change that another tab makes. To forget a value, it writes an empty one, because the other tabs keep their value when the key is removed.|What the local storage holds belongs to the device and not to one tab.|
@@ -421,6 +421,21 @@ The loader of a page starts all its requests together and waits for them, so tha
 A link loads the data of its page before the press. Nobody has asked for that page yet, so a failure of such a request leaves the data and the failure notices that the open page shows as they were, and the press loads them again. The same holds for the answer that the session has ended. The next navigation, also one that the client starts on its own, and the next press on "Try again" end this protection for every request that still runs. A value that was saved meanwhile stays. A page that opens after the press waits for that load, so a form never starts with outdated values.
 
 No request for data repeats on its own, and none waits for a connection. A person therefore sees a failure at once and decides about the next attempt. Two requests are exceptions and repeat a few times. The one for the interface texts also waits for a connection, because no page can show without them. The one for the legal links repeats, because no page shows that it failed.
+
+### End of the session
+
+An answer 401 to a request of an organizer says that the session has ended. One mechanism in [`app`](05-building-block-view.md#white-box-client) reacts to it for every page and serves the sign-out too. It clears the state with personal data and opens the sign-in page. A form or a button only ends its own action.
+
+|Request|Who tells the mechanism|
+|-|-|
+|Query|The query cache. It knows whether the link that sent the request was pressed, and a request before the press opens nothing.|
+|Write or direct read, which is a read outside a query|The request function that every generated call passes through|
+|Download of the CSV file, which is sent by hand|The download, through the reporting part of the request function|
+|Sign-in|Nobody, because its answer 401 stands for an invalid link|
+
+The request function tells a query by its `signal`, so a direct read passes none. Otherwise nobody would learn that the session has ended. Operations that answer with a text file use a variant of the request function that keeps a body without JSON as text.
+
+A write can still run while the person signs out and in again. So the request function notes before it sends a request which session of the client is the current one, and it drops an answer 401 once a new session has started. The number of the session is a counter in memory, because the secret of the session lies in a cookie that no script can read. A check whether somebody is signed in was rejected, because it would also drop the answer that shows the end of the current session.
 
 ## Process model
 

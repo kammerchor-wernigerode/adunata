@@ -1,5 +1,5 @@
 import { useOrganizer } from '@/access/useOrganizer'
-import { reportSignedOut } from '@/api/organizerRequest'
+import { signedOutReport } from '@/api/organizerRequest'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { messageOfAnswer, noAnswer } from '@/lib/refusal'
@@ -22,6 +22,7 @@ export function useOverviewDownload(gatheringId: number) {
 }
 
 async function saveFrom(address: string): Promise<Outcome> {
+  const reportSignedOut = signedOutReport()
   const response = await fetch(address, { signal: AbortSignal.timeout(timeLimitInMilliseconds) })
   reportSignedOut(response)
   const name = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1]

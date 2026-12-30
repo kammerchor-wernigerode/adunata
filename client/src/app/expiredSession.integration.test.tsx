@@ -184,6 +184,28 @@ describe('warning after the session ended', () => {
   })
 })
 
+describe('request from before a new sign-in', () => {
+  it('leaves the new session alone, whose own refused save still opens the sign-in page', async () => {
+    wideContainers()
+    const { router } = renderApp('/members')
+    await heading('Members')
+    const save = heldRequest('*/api/projects', 'post')
+    server.use(save.handler)
+    const saved = createProject({ name: 'Passion', description: null })
+    await save.asked()
+    await signOut()
+    await openLinkAndSignIn()
+    await heading('Gatherings')
+    save.answer(expired())
+    await act(() => saved)
+    expect(router.history.location.pathname).toBe('/gatherings')
+    endSession(http.post('*/api/projects', expired))
+    await saveRefused()
+    await mailField()
+    expect(warning()).toBe(signedOutText + changeLostText)
+  })
+})
+
 describe('several requests after the session ended', () => {
   it('open the sign-in page once', async () => {
     const { router, queryClient } = renderApp('/members')

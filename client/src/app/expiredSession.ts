@@ -3,7 +3,7 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { forgetPage, isOrganizerPage, rememberPage } from '@/access/pageAfterSignIn'
 import { noteLostChange, noteSessionEnd, useSessionEnd } from '@/access/sessionEnd'
 import { getCurrentSessionQueryKey } from '@/api/generated/api'
-import { onSignedOutAnswer } from '@/api/organizerRequest'
+import { onSignedOutAnswer, startNewSession } from '@/api/organizerRequest'
 import { statusOf } from '@/lib/source'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { resetOverviewView } from '@/participation/overviewStore'
@@ -27,7 +27,7 @@ export function onExpiredSession(queryClient: QueryClient, router: AnyRouter) {
   function followSession(status: number | undefined) {
     const ended = signedIn && status === 401
     signedIn = status === 200
-    if (signedIn) noteSessionEnd(undefined)
+    if (signedIn) followNewSession()
     else if (ended) end({ write: false })
     else if (status === 401) clearPersonalState()
   }
@@ -39,6 +39,11 @@ export function onExpiredSession(queryClient: QueryClient, router: AnyRouter) {
     if (event.query.queryHash === sessionHash) followSession(status)
     else if (status === 401) end({ write: false })
   })
+}
+
+function followNewSession() {
+  if (useSessionEnd.getState().cause !== undefined) startNewSession()
+  noteSessionEnd(undefined)
 }
 
 export function leaveSession(queryClient: QueryClient, router: AnyRouter) {
