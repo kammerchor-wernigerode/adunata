@@ -236,15 +236,15 @@ impl InvitationRequest {
     }
 }
 
-/// Which members of the line-up the reminder of a project reaches. Without ids it reaches every recipient of the reminder.
+/// Which members of the line-up a mail of a project reaches. Without ids it reaches every recipient of the mail.
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct ReminderRequest {
+pub struct LineUpMailRequest {
     #[serde(default)]
     pub member_ids: Option<Vec<i64>>,
 }
 
-impl ReminderRequest {
+impl LineUpMailRequest {
     pub fn chosen(self) -> Option<Vec<application::MemberId>> {
         let member_ids = self.member_ids?;
         Some(member_ids.into_iter().map(application::MemberId).collect())

@@ -137,7 +137,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Decides who is invited to which gathering and keeps their answers.|
-|Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, the stored data of one member, the number of links to gatherings and projects that a new address of a member stops and the number of members that a mail about a changed gathering would tell, a use case that sends the due mails about changed gatherings and the use cases that react to the events of Planning and Roster.|
+|Interface|Use cases to invite, notify, remind, answer and place line-ups and to read the overview, the stored data of one member, the number of links to gatherings and projects that a new address of a member stops and the number of members that a mail about a changed gathering would tell, a use case that sends the due mails about changed gatherings and the use cases that react to the events of Planning and Roster.|
 |Place in the source code|`server/participation/`|
 |Open points|None.|
 

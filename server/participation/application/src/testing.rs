@@ -1455,6 +1455,7 @@ impl Mails<Connection> for Ports {
                 let kind = match kind {
                     ProjectMailKind::First => "first mail",
                     ProjectMailKind::Again => "second mail",
+                    ProjectMailKind::Notification => "notification",
                     ProjectMailKind::Reminder => "reminder",
                 };
                 let named = titles(&gatherings);

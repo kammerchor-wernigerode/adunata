@@ -47,6 +47,7 @@ pub struct LineUpMember {
     pub member: Member,
     pub counts: ResponseCounts,
     pub lapsing_acceptances: i64,
+    pub notifiable: bool,
     pub remindable: bool,
     pub link_active: bool,
 }
@@ -77,7 +78,14 @@ pub struct LineUpEntry {
     pub link: Option<ProjectLinkState>,
     pub gatherings: Vec<MemberGathering>,
     pub declines: Vec<AskedDecline>,
+    pub notifiable: bool,
     pub remindable: bool,
+}
+
+pub struct LineUpMail {
+    planned: PlannedProject,
+    line_up: LineUp,
+    letters: Vec<Letter>,
 }
 
 struct Letter {
@@ -256,6 +264,31 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     .map(Ok)
 }
 
+pub async fn notify_line_up<T, S, P, I>(
+    transactions: &T,
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    _: &OrganizerProof,
+    project: ProjectId,
+    chosen: Option<&[MemberId]>,
+) -> Outcome<usize>
+where
+    T: Transactions,
+    S: Store<T::Connection>,
+    P: Suppliers<T::Connection>,
+    I: Instance,
+{
+    let mut transaction = transactions.begin().await?;
+    let connection = &mut *transaction;
+    let kinds = [ProjectMailKind::Notification];
+    let notified = mail_line_up(
+        store, suppliers, instance, connection, project, &kinds, chosen,
+    )
+    .await?;
+    finish(transactions, transaction, notified).await
+}
+
 pub async fn remind_line_up<T, S, P, I>(
     transactions: &T,
     store: &S,
@@ -273,61 +306,106 @@ where
 {
     let mut transaction = transactions.begin().await?;
     let connection = &mut *transaction;
-    let reminded = remind(store, suppliers, instance, connection, project, chosen).await?;
+    let kinds = [ProjectMailKind::Reminder];
+    let reminded = mail_line_up(
+        store, suppliers, instance, connection, project, &kinds, chosen,
+    )
+    .await?;
     finish(transactions, transaction, reminded).await
 }
 
-pub async fn remind<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+async fn mail_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
     instance: &I,
     connection: &mut C,
     project: ProjectId,
+    kinds: &[ProjectMailKind],
     chosen: Option<&[MemberId]>,
 ) -> Outcome<usize> {
-    let named: Vec<MemberId> = if let Some(chosen) = chosen {
+    let written = write_to_line_up(
+        store, suppliers, instance, connection, project, kinds, chosen,
+    )
+    .await?;
+    match written {
+        Ok(mail) => send_to_line_up(store, suppliers, instance, connection, mail)
+            .await
+            .map(Ok),
+        Err(refusal) => Ok(Err(refusal)),
+    }
+}
+
+pub async fn send_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    connection: &mut C,
+    mail: LineUpMail,
+) -> Result<usize, Failure> {
+    let about = (&mail.planned, &mail.line_up);
+    send(store, suppliers, instance, connection, about, mail.letters).await
+}
+
+pub async fn write_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    connection: &mut C,
+    project: ProjectId,
+    kinds: &[ProjectMailKind],
+    chosen: Option<&[MemberId]>,
+) -> Outcome<LineUpMail> {
+    let addressed: Vec<MemberId> = if let Some(chosen) = chosen {
         chosen.to_vec()
     } else {
         let line_up = line_up_of(store, connection, project).await?;
         line_up.members().iter().copied().collect()
     };
-    let members = suppliers.address_members(connection, &named).await?;
-    let Some((planned, gatherings)) =
-        held_project(suppliers, connection, project, instance.today()).await?
-    else {
+    let members = suppliers.address_members(connection, &addressed).await?;
+    let today = instance.today();
+    let Some((planned, held)) = held_project(suppliers, connection, project, today).await? else {
         return Ok(Err(LineUpRefusal::NotFound));
     };
     let mut line_up = line_up_of(store, connection, project).await?;
-    let gathering_ids: Vec<GatheringId> = gatherings.iter().map(PlannedGathering::id).collect();
-    let standings = store.standings_at(connection, &gathering_ids).await?;
+    let gatherings = suppliers
+        .gatherings_of_project_by_first_day(connection, project, today)
+        .await?;
+    let ids: Vec<GatheringId> = gatherings.iter().map(PlannedGathering::id).collect();
+    let standings = store.standings_at(connection, &ids).await?;
     let mut letters = Vec::new();
-    for (member, named) in recipients(&line_up, &gatherings, &standings, &members) {
-        let Some(member) = members.iter().find(|known| known.id == member) else {
+    let recipients = recipients(&line_up, &gatherings, &standings, &members);
+    for recipient in recipients
+        .into_iter()
+        .filter(|recipient| kinds.contains(&recipient.kind))
+    {
+        let mut known = members.iter();
+        let Some(member) = known.find(|known| known.id == recipient.member) else {
             continue;
         };
         let secret = instance.create()?;
-        line_up.remind(member.id, secret.hash, &named);
+        line_up.remind(member.id, secret.hash, &recipient.named);
         letters.push(Letter {
-            kind: ProjectMailKind::Reminder,
+            kind: recipient.kind,
             member: member.clone(),
-            gatherings: gatherings
+            gatherings: held
                 .iter()
-                .filter(|planned| named.contains(&planned.id()))
+                .filter(|planned| recipient.named.contains(&planned.id()))
                 .cloned()
                 .collect(),
             secret: secret.text,
         });
     }
-    send(
-        store,
-        suppliers,
-        instance,
-        connection,
-        (&planned, &line_up),
+    Ok(Ok(LineUpMail {
+        planned,
+        line_up,
         letters,
-    )
-    .await
-    .map(Ok)
+    }))
+}
+
+struct Recipient {
+    kind: ProjectMailKind,
+    member: MemberId,
+    named: Vec<GatheringId>,
 }
 
 fn recipients(
@@ -335,7 +413,7 @@ fn recipients(
     gatherings: &[PlannedGathering],
     standings: &[Standing],
     members: &[Member],
-) -> Vec<(MemberId, Vec<GatheringId>)> {
+) -> Vec<Recipient> {
     let gatherings: Vec<_> = gatherings
         .iter()
         .map(|planned| planned.gathering.clone())
@@ -345,7 +423,24 @@ fn recipients(
         .filter(|member| member.active)
         .map(|member| member.id)
         .collect();
-    line_up.to_remind(&gatherings, standings, &active)
+    let of_kind = |kind: ProjectMailKind, listed: Vec<(MemberId, Vec<GatheringId>)>| {
+        listed.into_iter().map(move |(member, named)| Recipient {
+            kind,
+            member,
+            named,
+        })
+    };
+    let to_notify = line_up.to_notify(&gatherings, standings, &active);
+    let to_remind = line_up.to_remind(&gatherings, standings, &active);
+    of_kind(ProjectMailKind::Notification, to_notify)
+        .chain(of_kind(ProjectMailKind::Reminder, to_remind))
+        .collect()
+}
+
+fn receives(recipients: &[Recipient], kind: ProjectMailKind, member: MemberId) -> bool {
+    recipients
+        .iter()
+        .any(|recipient| recipient.kind == kind && recipient.member == member)
 }
 
 pub async fn revoke_project_link<T, S, P>(
@@ -585,7 +680,7 @@ where
         .members(connection, &ids, MemberOrder::LastNameFirst)
         .await?;
     transactions.commit(transaction).await?;
-    let reminded = recipients(&view.line_up, &view.gatherings, &view.standings, &members);
+    let mailed = recipients(&view.line_up, &view.gatherings, &view.standings, &members);
     let gatherings: Vec<_> = view
         .gatherings
         .iter()
@@ -608,7 +703,8 @@ where
                 .cloned(),
         ),
         lapsing_acceptances: lapsing_acceptances(project, member.id, &line_ups, &gatherings, &open),
-        remindable: reminded.iter().any(|(id, _)| *id == member.id),
+        notifiable: receives(&mailed, ProjectMailKind::Notification, member.id),
+        remindable: receives(&mailed, ProjectMailKind::Reminder, member.id),
         link_active: view.line_up.link_status(member.id, view.past) == Some(LinkStatus::Active),
         member,
     });
@@ -647,8 +743,7 @@ where
     let line_ups = store.line_ups(connection, &around).await?;
     let mail_to = newest_mails(suppliers, connection, project).await?;
     transactions.commit(transaction).await?;
-    let remindable =
-        !recipients(&view.line_up, &view.gatherings, &view.standings, &members).is_empty();
+    let mailed = recipients(&view.line_up, &view.gatherings, &view.standings, &members);
     let link = view
         .line_up
         .link_status(id, view.past)
@@ -677,7 +772,8 @@ where
         link,
         gatherings,
         declines,
-        remindable,
+        notifiable: receives(&mailed, ProjectMailKind::Notification, id),
+        remindable: receives(&mailed, ProjectMailKind::Reminder, id),
     }))
 }
 
@@ -725,6 +821,18 @@ mod tests {
 
     fn asks(ports: &Ports, chosen: &[MemberId]) -> Outcome<usize> {
         run(ask_members(
+            ports,
+            ports,
+            ports,
+            ports,
+            &proof(),
+            PASSION,
+            chosen,
+        ))
+    }
+
+    fn notifies(ports: &Ports, chosen: Option<&[MemberId]>) -> Outcome<usize> {
+        run(notify_line_up(
             ports,
             ports,
             ports,
@@ -888,11 +996,59 @@ mod tests {
     }
 
     #[test]
+    fn a_notification_gives_one_link_notifies_every_named_gathering_and_goes_out_once() {
+        let ports = Ports::with_members(&[4, 5])
+            .with_gathering(gathering(1, &[7]))
+            .with_gathering(in_phase(Phase::Begun, gathering(2, &[7])))
+            .with_project(7, &[4, 5])
+            .with_placed(1, 4)
+            .with_placed(2, 4)
+            .with_notified(1, 5);
+        assert_eq!(notifies(&ports, None).unwrap(), Ok(1));
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "address members 4,5",
+                "hold project 7",
+                "hold gatherings of 7",
+                "store line-up 7 with 4",
+                "lock invitations of 4 at 1,2",
+                "store invitations 4@1,4@2",
+                "withdraw mails about project 7 for 4",
+                "queue notification of project 7 naming 1,2 with secret-1 for 4",
+                "commit",
+            ])
+        );
+        assert_eq!(ports.line_up(7).asked(), []);
+        assert!(ports.invitation(2, 4).unwrap().is_notified());
+        assert_eq!(notifies(&ports, None).unwrap(), Ok(0));
+    }
+
+    #[test]
+    fn a_member_notified_only_at_an_ended_gathering_is_reminded_and_not_notified() {
+        let ports = Ports::with_members(&[4])
+            .with_gathering(in_phase(Phase::Ended, gathering(1, &[7])))
+            .with_gathering(gathering(2, &[7]))
+            .with_project(7, &[4])
+            .with_notified(1, 4)
+            .with_placed(2, 4);
+        let anna = entry(&ports, 4).unwrap();
+        assert!(!anna.notifiable && anna.remindable);
+        assert_eq!(notifies(&ports, None).unwrap(), Ok(0));
+        assert_eq!(reminds(&ports, None).unwrap(), Ok(1));
+        assert!(
+            ports
+                .journal()
+                .holds("queue reminder of project 7 naming 2 with secret-1 for 4")
+        );
+    }
+
+    #[test]
     fn a_reminder_of_others_than_the_recipients_queues_nothing() {
         let ports = Ports::with_members(&[4, 5])
             .with_gathering(gathering(1, &[7]))
             .with_project(7, &[4])
-            .with_placed(1, 4);
+            .with_notified(1, 4);
         assert_eq!(reminds(&ports, Some(&members(&[5]))).unwrap(), Ok(0));
         assert_eq!(ports.line_up(7).links().len(), 0);
     }
@@ -1033,9 +1189,9 @@ mod tests {
         };
         assert_eq!(anna.member.id, ANNA);
         assert_eq!((anna.counts.accepted, anna.lapsing_acceptances), (2, 1));
-        assert!(anna.link_active && !anna.remindable);
+        assert!(anna.link_active && !anna.notifiable && !anna.remindable);
         assert_eq!((ben.counts.pending, ben.lapsing_acceptances), (1, 0));
-        assert!(!ben.link_active && ben.remindable);
+        assert!(!ben.link_active && ben.notifiable && !ben.remindable);
     }
 
     #[test]
@@ -1079,7 +1235,7 @@ mod tests {
             .with_placed(1, 4)
             .with_taken_out(2, 4, TakenOut::ByHand);
         let anna = entry(&ports, 4).unwrap();
-        assert!(!anna.asked && anna.link.is_none() && anna.remindable);
+        assert!(!anna.asked && anna.link.is_none() && anna.remindable && !anna.notifiable);
         let kept: Vec<_> = anna
             .gatherings
             .iter()
@@ -1087,7 +1243,7 @@ mod tests {
             .collect();
         assert_eq!(kept, [(1, vec!["Project 8".to_owned()]), (2, vec![])]);
         let ben = entry(&ports, 5).unwrap();
-        assert!(ben.asked && !ben.remindable && ben.gatherings.is_empty());
+        assert!(ben.asked && !ben.notifiable && !ben.remindable && ben.gatherings.is_empty());
         assert_eq!(ben.declines[0].gathering.id(), GatheringId(2));
         assert_eq!(ben.link.unwrap().status, LinkStatus::Active);
         assert_eq!(entry(&ports, 6), None);

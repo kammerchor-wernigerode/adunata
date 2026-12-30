@@ -62,8 +62,8 @@ test('dialogs, popovers, selects and the account menu keep the Content Security 
   expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), 'page taller than the window').toBe(true)
   const overflowBefore = await page.evaluate(() => getComputedStyle(document.body).overflow)
 
-  await page.getByRole('button', { name: 'Notify one member' }).click()
-  await expect(page.getByRole('dialog', { name: 'Notify members?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Notify line-up (1)' }).click()
+  await expect(page.getByRole('dialog', { name: 'Notify the line-up?' })).toBeVisible()
   await expect(page.locator('body'), 'overflow of the page behind the open dialog').toHaveCSS('overflow', 'hidden')
   const scrolledBefore = await page.evaluate(() => window.scrollY)
   await page.mouse.move(5, 5)
