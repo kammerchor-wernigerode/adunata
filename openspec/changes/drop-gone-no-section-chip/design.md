@@ -40,11 +40,15 @@ The effect acts only while the router is idle, neither the members nor the secti
 
 The alternative of cleaning at once needs less code, but breaks all three cases.
 
+No decision record is needed. The rule belongs to one page, and "State of a source of data" in `docs/arc42/08-cross-cutting-concepts.md` already holds its subject, namely that data are out of date after a failed reload.
+
 ### The dialog "Menu" ignores a change of the address in place
 
 `OrganizerMenu` closes on every navigation that changes the address, and closing moves the focus. The cleaning can happen behind the open dialog, for example after a reload when the window gets the focus. The dialog therefore ignores a navigation that keeps both the path and the entry of the history. It compares the index of the entry, as `client/src/router.ts` does. Nobody can start such a navigation from the dialog without the choice of a link, and `closeAfterChoice` closes the dialog for that.
 
 Alternatives: Ignoring every navigation that keeps the path breaks the scenario "Same page without its filter" of `user-interface`, where the dialog closes once the page without the filter has loaded. Holding the cleaning back while the dialog is open makes the list depend on the frame, and the chip could turn itself on in the meantime.
+
+No decision record is needed. The rule belongs to one component of the frame, and "User interface" in `docs/arc42/08-cross-cutting-concepts.md` holds the subject of dialogs and leaves the behaviour of a single one to the capability `user-interface`.
 
 ### Architecture documentation
 
