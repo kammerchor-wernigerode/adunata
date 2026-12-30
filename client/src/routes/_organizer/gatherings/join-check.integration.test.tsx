@@ -431,7 +431,7 @@ describe('step "Check the change"', () => {
     const title = 'Adventssingen'
     const name = 'Weihnachtsoratorium'
     expect(deutsch('join-check-title')).toBe('Änderung prüfen')
-    expect(deutsch('join-check-opening', { count: 27, title, name })).toBe('Adventssingen kommt ins Projekt Weihnachtsoratorium. Für seine 27 Eingeladenen gilt dann:')
+    expect(deutsch('join-check-opening', { count: 27, title, name })).toBe('Adventssingen kommt ins Projekt Weihnachtsoratorium. Für die 27 Eingeladenen gilt dann:')
     expect(deutsch('join-check-opening', { count: 1, title, name })).toBe('Adventssingen kommt ins Projekt Weihnachtsoratorium. Für das eine eingeladene Mitglied gilt dann:')
     expect(deutsch('join-check-entering', { count: 18, cut: '', name })).toBe('18 wirken im Projekt Weihnachtsoratorium mit, denn sie haben zugesagt oder vorläufig zugesagt.')
     expect(deutsch('join-check-entering', { count: 1, cut: '', name })).toBe('Ein Mitglied wirkt im Projekt Weihnachtsoratorium mit, denn es hat zugesagt oder vorläufig zugesagt.')
