@@ -59,7 +59,7 @@ When a save has already named the reason in its alert, the page does not repeat 
 
 ### Cached record after status 404
 
-Every place that learns of status 404 for the record of its page marks the cached queries of that record as stale without loading them. These are the save, the dialogs about the mail and about new links, the check of the join and a reload. The loader behind "Cancel" then asks the server and finds the record missing. Removing the queries was rejected, because the open form still reads them.
+Every place that learns of status 404 for the record of its page marks the cached queries of that record as stale without loading them. These are the save, the dialogs about the mail and about new links, the check of the join and a reload. The loader behind "Cancel" then asks the server and finds the record missing. The page for a missing record marks the queries too, so a page that finds its record missing before its content showed needs no code of its own. Removing the queries was rejected, because the open form still reads them.
 
 ### Which data count as out of date
 
@@ -76,13 +76,15 @@ A page collects its queries that decide about the warning, which are its critica
 
 `useFailedToLoad` counts a query only as failed while it holds no data with status 200. The lists then keep their content. `failedToLoad` in `source.ts` keeps its meaning, because the retry and the preload use it to tell whether a load worked.
 
+The place of the warning does not change while its retry runs. `LastState` tells the page when a retry starts and ends, and `queriesAbovePage` keeps the warning above the page in between, also when only one area is still out of date.
+
 ### Announcement beside the button
 
 The region with `role="alert"` holds only the text. `FieldFailed` puts the button with its `role="status"` inside the region today, so it changes in the same way as `Area`. The three sections of the page of a project and the two parts of the settings page use `Area` with an empty skeleton. That gives them the region and the name.
 
 ### Response after a save
 
-`reloadAfterSave` writes the saved response over older data with `setQueryData`, which clears the error of the failed reload. The warning would then be missing although the rest of the page is old. It therefore writes the data into the state of the query and keeps the error.
+`reloadAfterSave` writes the saved response over older data with `setQueryData`, which clears the error of the failed reload. The warning would then be missing although the rest of the page is old. It therefore writes the data into the state of the query and keeps the error. A resend, a cancellation and new invitations change the cached rows in the same way through `changeCached`.
 
 ### Both public pages
 

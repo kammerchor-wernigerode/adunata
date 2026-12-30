@@ -135,7 +135,7 @@ When one area of a page is out of date, the warning SHALL stand below the headin
 - **THEN** one warning stands above the page
 
 ### Requirement: Retry from the warning about the last state
-"Try again" in the warning SHALL load the data that are out of date and that the warning stands for. The warning SHALL stay while the load runs. When it succeeds, the focus SHALL go to the heading of the area, or to the main heading for a warning above the page. When it fails, the warning SHALL stay and "Try again" SHALL have the focus. The limits of the focus after a retry of a part SHALL hold here too.
+"Try again" in the warning SHALL load the data that are out of date and that the warning stands for. The warning SHALL stay at its place until every load of the retry has ended. When it succeeds, the focus SHALL go to the heading of the area, or to the main heading for a warning above the page. When it fails, the warning SHALL stay and "Try again" SHALL have the focus. The limits of the focus after a retry of a part SHALL hold here too.
 
 #### Scenario: Retry works
 - **WHEN** an organizer presses "Try again" in the warning above the page of a gathering and the data load
@@ -144,6 +144,10 @@ When one area of a page is out of date, the warning SHALL stand below the headin
 #### Scenario: Retry fails
 - **WHEN** an organizer presses "Try again" in a warning, the load has no answer after 1 second and then fails
 - **THEN** the warning stood all the time, its button was locked during the load, and "Try again" is enabled and has the focus
+
+#### Scenario: One of two areas loads first
+- **WHEN** the responses and the invitations of a gathering are out of date, an organizer presses "Try again" in the warning above the page, the invitations load and then the responses fail again
+- **THEN** the warning stood above the page with the focus on its button until the responses failed, and then the warning stands below the heading of the responses and its "Try again" has the focus
 
 ### Requirement: Warning about the last state for a screen reader
 The text of the warning SHALL appear in a region with `role="alert"` that stood on the page before it. For a warning in an area the name of the area SHALL precede the text for a screen reader only. The region SHALL hold neither the button nor the status of its load.
@@ -260,7 +264,11 @@ When data that already show load again and that load ends without an answer or w
 - **THEN** the alert stays and its button is locked
 
 ### Requirement: Focus after a retry that fails again
-When the retry fails again, "Try again", in German "Erneut versuchen", SHALL have the focus, as "Focus after a failed request" describes. When that "Try again" has left the page, the one of the first alert that this retry made appear SHALL have it, and never the one of a part that had failed before or that this retry did not load.
+When the retry fails again, "Try again", in German "Erneut versuchen", SHALL have the focus, as "Focus after a failed request" describes. When that "Try again" has left the page, the one of the first alert that this retry made appear SHALL have it, and never the one of a part that had failed before or that this retry did not load. When no such alert appeared and the warning about the last state stands above the page, its "Try again" SHALL have the focus.
+
+#### Scenario: Only the last state fails again
+- **WHEN** the list of members failed to load, the sections are out of date, an organizer presses "Try again" in place of the list, the members load and the sections fail again
+- **THEN** "Try again" in the warning above the page has the focus
 
 #### Scenario: Retry fails again
 - **WHEN** the list of members fails to load, an organizer presses "Try again" and the load fails again

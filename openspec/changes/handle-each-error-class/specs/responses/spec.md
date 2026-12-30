@@ -31,6 +31,13 @@ When the server answers a resend from a row of the overview with status 404, the
 - **WHEN** an organizer presses "Resend" in the row of Clara, whom another organizer took out meanwhile, the server answers with status 404 and the overview loads without Clara
 - **THEN** the text stands above the list without a link, the row of Clara is gone and the line with the count has the focus
 
+### Requirement: End of the text about a member who no longer stands at the gathering
+The text SHALL leave once a later load shows the member in the list again.
+
+#### Scenario: Member invited again
+- **WHEN** the text about Clara stands above the list, another organizer invites Clara again and the overview loads
+- **THEN** Clara stands in the list and the text is gone
+
 ## MODIFIED Requirements
 
 ### Requirement: Taken out invitation for organizers
