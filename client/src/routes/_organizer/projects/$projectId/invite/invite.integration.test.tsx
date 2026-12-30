@@ -191,8 +191,8 @@ describe('selection of members for a project', () => {
     expect(await violations(container)).toEqual([])
     expect(deutsch('invite-in-line-up')).toBe('wirkt mit')
     expect(deutsch('invite-asked')).toBe('angefragt')
-    expect(deutsch('project-invite-subtitle', { name: 'Passion', count: 3 })).toBe('zu Passion mit 3 kommenden Treffen')
-    expect(deutsch('project-invite-subtitle', { name: 'Passion', count: 1 })).toBe('zu Passion mit einem kommenden Treffen')
+    expect(deutsch('project-invite-subtitle', { name: 'Passion', count: 3 })).toBe('zum Projekt Passion mit 3 kommenden Treffen')
+    expect(deutsch('project-invite-subtitle', { name: 'Passion', count: 1 })).toBe('zum Projekt Passion mit einem kommenden Treffen')
   })
 
   it.each(['asked', 'gatherings'])('moves the focus to the main heading once "Try again" loads the choice after a failure of %s', async (list) => {
@@ -326,7 +326,7 @@ describe('selection of members for a project', () => {
     expect(screen.getByText('A sent mail cannot be called back.')).toBeTruthy()
     expect(screen.queryByText('These are all active members who are not invited yet.')).toBeNull()
     expect(await violations(container)).toEqual([])
-    expect(deutsch('project-invite-check-count', { count: 2, name: 'Passion' })).toBe('2 Mitglieder bekommen eine Einladung zu Passion.')
+    expect(deutsch('project-invite-check-count', { count: 2, name: 'Passion' })).toBe('2 Mitglieder bekommen eine Einladung zum Projekt Passion.')
     expect(deutsch('project-invite-check-gatherings', { count: 3 })).toBe('Die Mail nennt diese 3 Treffen.')
   })
 
@@ -335,7 +335,7 @@ describe('selection of members for a project', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
     await continueToCheck()
     expect(screen.getByText('One member receives an invitation to Passion. The mail names this gathering.')).toBeTruthy()
-    expect(deutsch('project-invite-check-count', { count: 1, name: 'Passion' })).toBe('Ein Mitglied bekommt eine Einladung zu Passion.')
+    expect(deutsch('project-invite-check-count', { count: 1, name: 'Passion' })).toBe('Ein Mitglied bekommt eine Einladung zum Projekt Passion.')
     expect(deutsch('project-invite-check-gatherings', { count: 1 })).toBe('Die Mail nennt dieses Treffen.')
   })
 

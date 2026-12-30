@@ -8,7 +8,7 @@ export function PartOfProjects({ projects }: { projects: GatheringProject[] }) {
   const { locale } = useLocale()
   if (projects.length === 0) return null
   const marker = '\u0000'
-  const [before, after] = translate('gathering-part-of', { names: marker }).split(marker)
+  const [before, after] = translate('gathering-part-of', { count: projects.length, names: marker }).split(marker)
   const parts = new Intl.ListFormat(locale, { type: 'conjunction' }).formatToParts(projects.map((project) => project.name))
   const linked = projects.values()
   return (

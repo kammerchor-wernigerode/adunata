@@ -38,11 +38,11 @@ export function GatheringList({ gatherings }: { gatherings: Row[] }) {
               {gathering.places.length > 0 && <p className="font-heading wrap-anywhere text-muted-foreground italic">{joinPlaces(gathering.places, locale)}</p>}
               <GatheringTimes gathering={gathering} className="max-w-reading text-sm text-muted-foreground" />
               {listed.otherProjects && listed.otherProjects.length > 0 && (
-                <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(listed.otherProjects, locale) })}</p>
+                <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { count: listed.otherProjects.length, names: joinPlaces(listed.otherProjects, locale) })}</p>
               )}
               {listed.otherProjects === undefined && gathering.projects.length > 0 && (
                 <p className="max-w-reading text-sm wrap-anywhere text-muted-foreground">
-                  {translate('gathering-part-of', { names: joinPlaces(gathering.projects.map((project) => project.name), locale) })}
+                  {translate('gathering-part-of', { count: gathering.projects.length, names: joinPlaces(gathering.projects.map((project) => project.name), locale) })}
                 </p>
               )}
             </div>

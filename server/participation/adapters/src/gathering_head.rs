@@ -4,6 +4,7 @@ use delivery_application::{MUTED, SEPARATOR, STRIP_EDGE, escape_html, heading, m
 use participation_application::PlannedGathering;
 use time::Date;
 
+use crate::letters::number;
 use crate::{TextValue, Texts};
 
 const LONGEST_STRIP_WITH_EVERY_DAY: i64 = 7;
@@ -67,7 +68,10 @@ impl<T: Texts> GatheringHead<T> {
             .map(|project| project.name.clone())
             .collect();
         let names = self.texts.enumeration(&self.language, &names);
-        let values = [("names", TextValue::from(names.as_str()))];
+        let values = [
+            ("count", number(projects.len())),
+            ("names", TextValue::from(names.as_str())),
+        ];
         Some(
             self.texts
                 .text(&self.language, "gathering-part-of", &values),

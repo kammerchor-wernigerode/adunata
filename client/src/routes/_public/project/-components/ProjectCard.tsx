@@ -195,7 +195,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, out
       </div>
       <GatheringTimes gathering={gathering} instanceTimeZone={instanceTimeZone} className={cn('mt-2', state === 'cancelled' && 'text-muted-foreground')} />
       {gathering.otherProjects.length > 0 && (
-        <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(gathering.otherProjects, locale) })}</p>
+        <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { count: gathering.otherProjects.length, names: joinPlaces(gathering.otherProjects, locale) })}</p>
       )}
       <div className="mt-4">
         {state === 'open' && open()}

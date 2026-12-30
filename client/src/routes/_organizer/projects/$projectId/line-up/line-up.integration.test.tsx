@@ -135,7 +135,7 @@ describe('page "Set line-up"', () => {
     expect(screen.getByRole('button', { name: 'Save' }).getAttribute('data-variant')).toBe('default')
     expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/projects/7')
     expect(await violations(container)).toEqual([])
-    expect(deutsch('line-up-page-title', { name: 'Weihnachtsoratorium' })).toBe('Mitwirkende von Weihnachtsoratorium')
+    expect(deutsch('line-up-page-title', { name: 'Weihnachtsoratorium' })).toBe('Mitwirkende im Projekt Weihnachtsoratorium')
     expect(deutsch('line-up-legend')).toBe('Mitwirkende')
     expect(deutsch('line-up-in')).toBe('wirkt mit')
   })

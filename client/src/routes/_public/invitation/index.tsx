@@ -169,7 +169,7 @@ function ResponsePage() {
         </div>
         <GatheringTimes gathering={gathering} instanceTimeZone={instanceTimeZone} className={cn('mt-2', state === 'cancelled' && 'text-muted-foreground')} />
         {gathering.projectNames.length > 0 && (
-          <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('gathering-part-of', { names: joinPlaces(gathering.projectNames, locale) })}</p>
+          <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('gathering-part-of', { count: gathering.projectNames.length, names: joinPlaces(gathering.projectNames, locale) })}</p>
         )}
         {gathering.description && <p className="mt-4 whitespace-pre-line">{gathering.description}</p>}
       </Section>

@@ -769,11 +769,12 @@ describe('gatherings of a project', () => {
       { id: 7, name: 'Weihnachtsoratorium' },
     ]
     withGatherings({ upcoming: [entry(5, { projects }, ['Passion', 'Requiem']), entry(6)], pastAndCancelled: [] })
-    renderApp('/projects/7')
-    expect(await screen.findByText('also in Passion and Requiem')).toBeTruthy()
+    const { switchTo } = renderApp('/projects/7')
+    const alsoIn = await screen.findByText('also in Passion and Requiem')
     expect(screen.getByRole('link', { name: 'Probe 6' })).toBeTruthy()
     expect(screen.getByRole('main').textContent).not.toMatch(/Part of/)
-    expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
+    switchTo('de')
+    expect(alsoIn.textContent).toBe('auch in den Projekten Passion und Requiem')
   })
 
   it('shows a failed load of the gatherings below the head', async () => {

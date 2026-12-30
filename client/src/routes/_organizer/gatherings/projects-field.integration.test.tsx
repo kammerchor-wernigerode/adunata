@@ -553,15 +553,28 @@ describe('preview below the field of the projects', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it.each([
+    [['Weihnachtsoratorium'], '25 Mitwirkende im Projekt Weihnachtsoratorium stehen nach dem Speichern an diesem Treffen.'],
+    [['Weihnachtsoratorium', 'Passion'], '40 Mitwirkende in den Projekten Weihnachtsoratorium und Passion stehen nach dem Speichern an diesem Treffen.'],
+  ])('counts the members who join from %j in German', async (ticked, text) => {
+    signedIn([oratorio, passion, sommer])
+    withLineUps({ 1: members(100, 25), 2: members(200, 15) })
+    const { switchTo } = renderApp('/gatherings/new')
+    await tick(...ticked)
+    await waitFor(() => expect(previewText()).toMatch(/stand at this gathering after saving/))
+    switchTo('de')
+    expect(previewText()).toBe(text)
+  })
+
   it('says the texts of joining in German', () => {
-    expect(deutsch('projects-preview-join', { count: 25, names: 'Weihnachtsoratorium' })).toBe('25 Mitwirkende von Weihnachtsoratorium stehen nach dem Speichern an diesem Treffen.')
-    expect(deutsch('projects-preview-join', { count: 1, names: 'Weihnachtsoratorium' })).toBe('Einer der Mitwirkenden von Weihnachtsoratorium steht nach dem Speichern an diesem Treffen.')
-    expect(deutsch('projects-preview-join-both', { count: 50, names: 'Weihnachtsoratorium und Passion', shared: 6 })).toBe('50 Mitwirkende von Weihnachtsoratorium und Passion stehen nach dem Speichern an diesem Treffen, 6 davon wirken in beiden mit.')
-    expect(deutsch('projects-preview-join-several', { count: 70, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 8 })).toBe('70 Mitwirkende von Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, 8 davon wirken in mehreren mit.')
-    expect(deutsch('projects-preview-join-both', { count: 26, names: 'Weihnachtsoratorium und Passion', shared: 1 })).toBe('26 Mitwirkende von Weihnachtsoratorium und Passion stehen nach dem Speichern an diesem Treffen, einer davon wirkt in beiden mit.')
-    expect(deutsch('projects-preview-join-both', { count: 1, names: 'Weihnachtsoratorium und Passion', shared: 1 })).toBe('Einer der Mitwirkenden von Weihnachtsoratorium und Passion steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.')
-    expect(deutsch('projects-preview-join-several', { count: 30, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 1 })).toBe('30 Mitwirkende von Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit.')
-    expect(deutsch('projects-preview-join-several', { count: 1, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 1 })).toBe('Einer der Mitwirkenden von Weihnachtsoratorium, Passion und Sommer steht nach dem Speichern an diesem Treffen und wirkt in mehreren mit.')
+    expect(deutsch('projects-preview-join', { count: 25, projects: 1, names: 'Weihnachtsoratorium' })).toBe('25 Mitwirkende im Projekt Weihnachtsoratorium stehen nach dem Speichern an diesem Treffen.')
+    expect(deutsch('projects-preview-join', { count: 1, projects: 1, names: 'Weihnachtsoratorium' })).toBe('Einer der Mitwirkenden im Projekt Weihnachtsoratorium steht nach dem Speichern an diesem Treffen.')
+    expect(deutsch('projects-preview-join-both', { count: 50, names: 'Weihnachtsoratorium und Passion', shared: 6 })).toBe('50 Mitwirkende in den Projekten Weihnachtsoratorium und Passion stehen nach dem Speichern an diesem Treffen, 6 davon wirken in beiden mit.')
+    expect(deutsch('projects-preview-join-several', { count: 70, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 8 })).toBe('70 Mitwirkende in den Projekten Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, 8 davon wirken in mehreren mit.')
+    expect(deutsch('projects-preview-join-both', { count: 26, names: 'Weihnachtsoratorium und Passion', shared: 1 })).toBe('26 Mitwirkende in den Projekten Weihnachtsoratorium und Passion stehen nach dem Speichern an diesem Treffen, einer davon wirkt in beiden mit.')
+    expect(deutsch('projects-preview-join-both', { count: 1, names: 'Weihnachtsoratorium und Passion', shared: 1 })).toBe('Einer der Mitwirkenden in den Projekten Weihnachtsoratorium und Passion steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.')
+    expect(deutsch('projects-preview-join-several', { count: 30, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 1 })).toBe('30 Mitwirkende in den Projekten Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit.')
+    expect(deutsch('projects-preview-join-several', { count: 1, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 1 })).toBe('Einer der Mitwirkenden in den Projekten Weihnachtsoratorium, Passion und Sommer steht nach dem Speichern an diesem Treffen und wirkt in mehreren mit.')
     expect(deutsch('projects-preview-inactive', { count: 1 })).toBe('Ein inaktives Mitglied kommt nicht dazu.')
     expect(deutsch('projects-preview-inactive', { count: 2 })).toBe('2 inaktive Mitglieder kommen nicht dazu.')
     expect(deutsch('projects-preview-leave', { count: 25 })).toBe('Alle 25 bleiben an diesem Treffen.')

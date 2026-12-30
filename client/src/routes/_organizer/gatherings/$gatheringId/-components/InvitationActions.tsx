@@ -124,7 +124,7 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
           {nobody && !inProject && <p className="mb-4 max-w-reading text-muted-foreground">{translate('overview-nobody-text')}</p>}
           {nobody && projects && (
             <>
-              <p className="mb-4 max-w-reading wrap-anywhere text-muted-foreground">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
+              <p className="mb-4 max-w-reading wrap-anywhere text-muted-foreground">{translate('line-up-nobody-text', { count: projects.length, names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
               <div className={linkRow}>
                 {projects.map((project) => (
                   <Button key={project.id} asChild variant={projects.length === 1 ? 'default' : 'outline'} className="h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere">
