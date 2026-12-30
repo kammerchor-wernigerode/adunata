@@ -687,6 +687,7 @@ overview-empty-filters = Niemand passt auf die Filter.
 overview-empty-both = Niemand passt auf die Suche „{ $term }“ und die Filter.
 overview-nobody-title = Noch niemand eingeladen
 overview-nobody-text = Lade Mitglieder ein. Jedes bekommt eine Mail mit seinem persönlichen Link.
+overview-closed-nobody = Niemand ist an diesem Treffen.
 staffing-title = Besetzung
 staffing-explanation = Ein Kästchen für jedes eingeladene Mitglied, in Fünfergruppen.
 staffing-key-accepted = Zugesagt
@@ -1183,6 +1184,7 @@ taken-out-taken-back = { $name } steht wieder an diesem Treffen, noch nicht bena
 taken-out-page-title = Mitwirkende am Treffen { $title }
 taken-out-legend = Mitwirkende an diesem Treffen
 taken-out-view = Herausgenommen
+taken-out-nobody = Von den Mitwirkenden ist niemand an diesem Treffen.
 taken-out-status = { $standing } von { $total } stehen an diesem Treffen
 taken-out-status-removing = { $count ->
         [one] einer wird herausgenommen

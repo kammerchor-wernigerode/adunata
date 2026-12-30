@@ -175,7 +175,7 @@ function GatheringLineUpPage() {
             {announced}
           </p>
         </FieldSet>
-        {members.length === 0 && <p className="text-muted-foreground">{translate('line-up-empty')}</p>}
+        {members.length === 0 && <p className="text-muted-foreground">{translate('taken-out-nobody')}</p>}
         {members.length > 0 && rows.length === 0 && <NoMatch message={noMemberMatches(translate, search, view !== 'all')} onReset={resetSearchAndView} />}
         {rows.length > 0 && (
           <ul className="-mt-2 divide-y divide-border border-t border-border">
