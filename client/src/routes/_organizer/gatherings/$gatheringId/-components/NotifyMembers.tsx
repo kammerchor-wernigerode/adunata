@@ -71,6 +71,9 @@ export function NotifyMembers({
           event.preventDefault()
           back.current?.focus()
         }}
+        onCloseAutoFocus={(event) => {
+          if (document.activeElement !== document.body) event.preventDefault()
+        }}
       >
         <DialogHeader>
           <DialogTitle>{translate('notify-title')}</DialogTitle>

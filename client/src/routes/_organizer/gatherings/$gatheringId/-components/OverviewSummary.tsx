@@ -2,7 +2,6 @@ import { TriangleAlert } from 'lucide-react'
 import { type ReactNode, useEffect, useRef } from 'react'
 import type { Gathering, Overview } from '@/api/generated/model'
 import { Section } from '@/components/Section'
-import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { TallyBar } from '@/participation/TallyBar'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -48,10 +47,6 @@ export function OverviewSummary({ gathering, overview, lastState, notice, focusN
   useEffect(() => {
     if (focusNotice && notice) noticeAlert.current?.focus()
   }, [focusNotice, notice])
-
-  useEffect(() => {
-    if (focusNotice && !notifyOpen && noticeAlert.current && focusRestsOn(noticeAlert.current)) noticeAlert.current.focus()
-  }, [focusNotice, notifyOpen])
 
   return (
     <Section aria-label={translate('overview-title')} className="grid gap-4 @columns/page:grid-cols-[minmax(0,1fr)_min(var(--overview-side-share),var(--container-overview-side))] @columns/page:gap-8">

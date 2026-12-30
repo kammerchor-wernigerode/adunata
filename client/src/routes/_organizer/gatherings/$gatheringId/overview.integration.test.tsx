@@ -2025,21 +2025,30 @@ describe('notify members', () => {
     expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitwirkender benachrichtigt.')
   })
 
-  it('keeps the focus on the notice when the closing dialog returns it to the button right before that is gone', async () => {
+  it('leaves the focus where it went before the closing dialog returns it', async () => {
+    projectPage()
+    const search = await screen.findByRole('searchbox', { name: 'Search name' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
+    const returnFocus = vi.fn<() => void>(() => search.focus())
+    screen.getByRole('dialog').addEventListener('focusScope.autoFocusOnUnmount', returnFocus)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(returnFocus).toHaveBeenCalledOnce())
+    expect(document.activeElement).toBe(search)
+  })
+
+  it('moves the focus to the heading and not to the notice when "Try again" works after a failed reload', async () => {
     const calls = notifyCalls()
     projectPage()
-    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(calls.length > 0 ? afterNotifying() : notifyRows(4)))))
     const trigger = await screen.findByRole('button', { name: 'Notify line-up (4)' })
-    const returnFocus = vi.fn<() => void>(() => trigger.focus())
-    summary().addEventListener('focusin', ({ target }) => {
-      if (target !== trigger && trigger.isConnected) returnFocus()
-    })
+    server.use(http.get('*/api/gatherings/5/overview', () => (calls.length > 0 ? failure() : HttpResponse.json(overviewOf(notifyRows(4))))))
     await userEvent.click(trigger)
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
-    await waitFor(() => expect(trigger.isConnected).toBe(false))
-    const notice = within(summary()).getByText('4 members of the line-up notified.')
+    const notice = await within(summary()).findByText('4 members of the line-up notified.')
     await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
-    expect(returnFocus).toHaveBeenCalledOnce()
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(afterNotifying()))))
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('overview-answered')))
   })
 
   it('shows the notice as soon as its button is gone, while the list of invitations still loads', async () => {
