@@ -37,15 +37,11 @@ The checkbox in the head SHALL count the rows that the search and the view show 
 - **THEN** the checkbox in the head shows disabled and without a tick
 
 ### Requirement: Press on the checkbox in the head
-A press on the empty or mixed checkbox in the head SHALL tick every row it counts. A press on the ticked one SHALL clear the tick of every row it counts. Ticks of members whose row does not show SHALL stay as they are. The focus SHALL stay on the checkbox. For the status line, the notices and the stored choice a press SHALL count as one change by hand, as a single tick does.
+A press on the empty or mixed checkbox in the head SHALL tick every row it counts. A press on the ticked one SHALL clear the tick of every row it counts. The focus SHALL stay on the checkbox. For the status line, the notices and the stored choice a press SHALL count as one change by hand, as a single tick does.
 
 #### Scenario: Tick all and clear all
 - **WHEN** an organizer with one of 3 members ticked presses the checkbox in the head twice
 - **THEN** after the first press all 3 are ticked and the status line reads "3 of 3 active members selected", after the second none is ticked and it reads "0 of 3 active members selected", and the focus is on the checkbox after both
-
-#### Scenario: Hidden tick stays
-- **WHEN** an organizer ticks Ada, enters a search that shows only Hannah, presses the checkbox in the head twice and empties the search
-- **THEN** Hannah was ticked after the first press, and at the end Ada is ticked and Hannah is not
 
 #### Scenario: Clear in the view "Selected"
 - **WHEN** an organizer with two ticked members chooses the view "Selected" and presses the checkbox in the head
@@ -54,3 +50,14 @@ A press on the empty or mixed checkbox in the head SHALL tick every row it count
 #### Scenario: Notices
 - **WHEN** an organizer presses "Continue" without a tick and then the checkbox in the head, and once more applies a preselection and then presses the checkbox
 - **THEN** the alert "Choose at least one member." is gone after the first press and the sentence about the applied preselection after the second
+
+### Requirement: Ticks that the checkbox in the head does not count
+At a press on the checkbox in the head, the ticks of members whose row the search or the view hides SHALL stay as they are. A press that clears SHALL also drop the tick of every member who has lost the check box since the tick, so that the tick does not come back with the check box.
+
+#### Scenario: Hidden tick stays
+- **WHEN** an organizer ticks Ada, enters a search that shows only Hannah, presses the checkbox in the head twice and empties the search
+- **THEN** Hannah was ticked after the first press, and at the end Ada is ticked and Hannah is not
+
+#### Scenario: Tick of a member invited meanwhile
+- **WHEN** an organizer ticks Hannah, another organizer invites her, the list loads again, the organizer clears the list with the checkbox in the head and Hannah can be ticked again while the choice is open
+- **THEN** Hannah is not ticked
