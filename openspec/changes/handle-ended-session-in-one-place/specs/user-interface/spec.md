@@ -1,5 +1,14 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Answer from before a new sign-in
+An answer with status 401 to a request that went out before the organizer signed in again in the same tab SHALL neither open the sign-in page nor clear state nor show a warning. An answer with status 401 to a request of the new session SHALL still open the sign-in page.
+
+#### Scenario: Save that answers after a new sign-in
+- **WHEN** an organizer signs out while a save still runs, signs in again in the same tab without a reload, and the server then answers the save with status 401
+- **THEN** the list of gatherings stays open
+
 ## MODIFIED Requirements
 
 ### Requirement: Text of a failed action
@@ -10,11 +19,11 @@ When the request of an action fails, the control SHALL show the text of the firs
 - **THEN** the bar shows "This gathering was cancelled in the meantime.", every tick stays and ticking a row hides the alert
 
 ### Requirement: Failure after the session ended
-When the server answers a request of an organizer with status 401, the sign-in page SHALL open at once, after a load as after a write and also when the organizer has left the page that sent the request. It SHALL not wait for a check of the session and MAY open before a spinner has shown for its shortest time. The control SHALL show no text about it, also not after a new sign-in. "Open page before the press" limits this for a request that went out before the press.
+When the server answers a request of an organizer with status 401, the sign-in page SHALL open at once, after a load as after a write and also when the organizer has left the page that sent the request. It SHALL not wait for a check of the session and MAY open before a spinner has shown for its shortest time. The control SHALL show no text about it, also not after a new sign-in. "Open page before the press" limits this for a request that went out before the press. "Answer from before a new sign-in" limits it for a request of an earlier session.
 
 #### Scenario: Button after the session ended
 - **WHEN** an organizer presses "Take back", in German "Wieder aufnehmen", after the session ended
-- **THEN** the sign-in page opens without a further request for the session, and the section shows no alert before
+- **THEN** the sign-in page opens without waiting for a check of the session, and the section shows no alert before
 
 #### Scenario: Form after the session ended
 - **WHEN** an organizer saves a project, a member, a section, a gathering, the settings or the response of a member and the server answers with status 401

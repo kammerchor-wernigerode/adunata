@@ -67,7 +67,7 @@ When the session ends while the client is open or somebody opens an address of t
 - **THEN** `/members/12` opens
 
 ### Requirement: Limits of the remembered address
-Adunata SHALL remember and open only an address of its own organizer area, as path and search without the fragment. It SHALL ignore any other stored value and then open the list of gatherings. The remembered address SHALL hold no name and no search term.
+Adunata SHALL remember and open only an address of its own organizer area, as path and search without the fragment. It SHALL ignore any other stored value and then open the list of gatherings. The remembered address SHALL hold no name and no search term. It SHALL keep only the parameters that the page knows, and Adunata SHALL not remember a path with anything but a number in the place of an identifier.
 
 #### Scenario: Stored address of another site
 - **WHEN** the storage of the browser holds `https://evil.example/members`, `//evil.example/members`, `/\evil.example/members`, `javascript:alert(1)`, `/sign-in` or `/no/such/page` as the remembered address and an organizer signs in
@@ -81,8 +81,12 @@ Adunata SHALL remember and open only an address of its own organizer area, as pa
 - **WHEN** an organizer searches the member list for "lovelace" and the session ends
 - **THEN** the remembered address is `/members` and the storage of the browser does not contain "lovelace"
 
+#### Scenario: Name in an address
+- **WHEN** somebody without a session opens `/members?q=lovelace` or `/members/lovelace`
+- **THEN** the remembered address is `/members` for the first, the second is not remembered, and the storage of the browser does not contain "lovelace"
+
 ### Requirement: End of the remembered address
-The remembered address SHALL go once a sign-in has used it and when the organizer signs out, also for the other open tabs.
+The remembered address SHALL go once a sign-in has used it and when the organizer signs out, also for the other open tabs. After a sign-out, another open tab that learns of the end of the session and a step back to a page that needs a sign-in MAY store an address again.
 
 #### Scenario: Next sign-in
 - **WHEN** a sign-in has opened the remembered `/members/12`, the organizer signs out and somebody signs in again

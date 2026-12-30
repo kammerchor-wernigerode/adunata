@@ -56,6 +56,8 @@ At the first report it does all of this synchronously, before the caller sees th
 
 Further reports until the next session change nothing, with two exceptions. A write adds the second sentence. A report on a page of the organizer area opens the sign-in page again, because another navigation can take the place of the one to `/sign-in` while that page loads. The reset of the session query gives such a report even when the other page loads without an answer 401. The same holds after a sign-out, still without a warning. A page outside the organizer area stays. An answer 200 of the session query ends this state and removes the warning.
 
+A write can still run while the person signs out and in again, and its late answer 401 says nothing about the new session. So the request function counts the sessions of the tab. It notes the number before it sends a request and drops an answer 401 when the number has changed since. The mechanism raises the number when an answer 200 of the session query follows a noted end. The secret of the session cannot serve as identity, because no script can read its cookie. A check whether somebody is signed in was rejected, because it would also drop a valid answer 401. A query needs no number, because the sign-in cancels and removes the queries of the old session.
+
 The sign-out uses the same function for clearing, navigation and queries. It notes a sign-out instead of an end, so an answer 401 that arrives later adds neither a warning nor an address. The state with personal data is the stored choices of an invitation, the view of the member list and the view of the overview.
 
 The sign-in page opens also when the organizer has left the page that sent the request. Two scenarios in `invitations` and `projects` said otherwise. Staying would show a page whose next request fails, and the lost change would go unnamed.
@@ -75,7 +77,7 @@ Both live in one or two small Zustand stores in `client/src/access/`, because th
 - The warning stays in memory. It concerns only this tab, and a reload of the sign-in page may lose it. An entry of the history was rejected, because the redirect of the route guard can replace the entry and a late write has to add its sentence.
 - The address goes to the local storage through `browserStorage` with `followOtherTabs`, because the link from the mail opens another tab. The address of the sign-in page was rejected, because a prepared link could then name a target. Clearing has to write an empty value. After a removed key, `persist` keeps the old state in the other tabs.
 
-The remembered address is the path and the search of `router.latestLocation`, which is the page that loads if one does. The fragment stays out, because personal links carry their secret there. Adunata puts no name and no search term into its own addresses, so none reaches the storage. The route guard remembers its target outside of a preload only.
+The remembered address is the path and the search of `router.latestLocation`, which is the page that loads if one does. The fragment stays out, because personal links carry their secret there. Adunata puts no name and no search term into its own addresses, but a person or another site can. So the search keeps only what `validateSearch` of the matched routes returns, and a path whose parameter is no number is not remembered. For that, the check of `sections` in the member list keeps only identifiers and `none`. The route guard remembers its target outside of a preload only.
 
 One function decides whether an address may be used. It resolves the text against the own origin, demands the same origin and demands a match below the route `/_organizer`. It runs before storing and again before opening, because the storage can hold anything. The sign-in opens the address through the router, never through `window.location`.
 
@@ -87,14 +89,15 @@ One function decides whether an address may be used. It resolves the text agains
 
 |Section|Change|
 |-|-|
-|5, important interfaces and white box of the client|Every generated call passes through the request function beside `api/generated`, and the download uses its reporting part. The row `app` names the one reaction to an ended session, the row `access` its state.|
+|5, important interfaces and white box of the client|Every generated call passes through the request function beside `api/generated`. The row `app` names the one reaction to an ended session, the row `access` its state.|
 |8, State of the client|A row for the address to open after the next sign-in, in the local storage, with the reason. The rule about state with personal data names the one mechanism for an ended session and a sign-out.|
+|8, End of the session|A new concept, because the client, the query cache and the request function share it: who reports an answer 401, which answers do not count and what the mechanism does.|
 
-No decision needs a record. Section 5 holds the way of a request and section 8 the place of state, and no existing record changes.
+No decision needs a record. Section 5 holds the way of a request and section 8 the end of the session and the place of state, and no existing record changes.
 
 ## Risks / Trade-offs
 
-- [A direct read that passes a `signal` would go unreported] → The rule stands in section 5 of the architecture documentation, and today no direct read does.
+- [A direct read that passes a `signal` would go unreported] → The rule stands in section 8 of the architecture documentation, and today no direct read does.
 - [Two tabs whose sessions ended share one remembered address] → The last one wins. Both are pages of the organizer area.
 - [An address stays in the local storage when nobody signs in again] → It holds only a path with identifiers. `docs/operating/personal-data.md` names it and its period.
 - [Another tab that was open during a sign-out remembers its page again once it learns of the end] → That follows from the table of the issue. The address holds no name.
