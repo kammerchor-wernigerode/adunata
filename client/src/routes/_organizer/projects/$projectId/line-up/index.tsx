@@ -61,7 +61,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')
   component: LineUpPage,
 })
 
-/** The page "Edit line-up", which adds active members to the line-up of a project, takes members out of it and returns to the page it was opened from. */
+/** The page "Set line-up", which adds active members to the line-up of a project, takes members out of it and returns to the page it was opened from. */
 function LineUpPage() {
   const translate = useTranslate()
   const queryClient = useQueryClient()

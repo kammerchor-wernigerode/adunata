@@ -72,7 +72,7 @@ function upcoming(count: number): ProjectGathering[] {
 
 type Options = { gatherings?: number; claraLapsing?: number; links?: number[] }
 
-/** Serves the page "Edit line-up" of Weihnachtsoratorium, the page of the project and the overview of the gathering it may return to, and records each saved line-up. */
+/** Serves the page "Set line-up" of Weihnachtsoratorium, the page of the project and the overview of the gathering it may return to, and records each saved line-up. */
 function serve({ gatherings = 3, claraLapsing = 0, links = [] }: Options = {}) {
   const saved: unknown[] = []
   server.use(
@@ -115,7 +115,7 @@ function statusLine() {
   return screen.getByText(/in the line-up(,|$)/, { selector: 'p:not([role])' })
 }
 
-describe('page "Edit line-up"', () => {
+describe('page "Set line-up"', () => {
   it('opens with heading, tab, fieldset and the line-up ticked', async () => {
     const { container } = lineUpPage('/projects/7/line-up')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })

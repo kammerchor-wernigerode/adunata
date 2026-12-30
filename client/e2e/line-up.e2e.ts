@@ -154,8 +154,8 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.goto(`/projects/${project.id}/line-up?gathering=${gathering.id}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })).toBeVisible()
   await page.getByRole('checkbox', { name: /Singer59 / }).check()
-  await checkPage(page, 'page "Edit line-up"')
-  expect(await fits(page, 640, ''), 'page "Edit line-up" at 640 px').toBe(true)
+  await checkPage(page, 'page "Set line-up"')
+  expect(await fits(page, 640, ''), 'page "Set line-up" at 640 px').toBe(true)
   expect(await edgesInForcedColours(page, '[data-slot="checkbox"]'), 'check boxes in forced colours').toBe(true)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => {
@@ -194,21 +194,21 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.goto(`/gatherings/${nobody.id}`)
   await expect(page.getByRole('heading', { level: 2, name: 'Nobody at this gathering yet' })).toBeVisible()
   await checkPage(page, 'gathering in a project without members')
-  expect(await edgesInForcedColours(page, 'main a[data-variant="outline"]'), 'links of "Add member" in forced colours').toBe(true)
+  expect(await edgesInForcedColours(page, 'main a[data-variant="outline"]'), 'links of "Set line-up" in forced colours').toBe(true)
 
   await page.request.post(`/api/projects/${other.id}/line-up`, { data: { memberIds: [memberIds[1]] } })
   const shared = await created<{ id: number }>(
     page.request.post('/api/gatherings', { data: { title: 'Beide', places: ['Wernigerode'], start: { date: isoDay(40) }, end: { date: isoDay(40) }, projectIds: [project.id, other.id] } }),
   )
   await page.goto(`/gatherings/${shared.id}`)
-  await expect(page.getByRole('link', { name: `Add member to P${'a'.repeat(99)}` })).toBeVisible()
+  await expect(page.getByRole('link', { name: `Set line-up of P${'a'.repeat(99)}` })).toBeVisible()
   await checkPage(page, 'gathering in two projects')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
   await untilSettled(page)
-  expect(await wholeInside(page, `Add member to P${'a'.repeat(99)}`), 'long project name inside its link').toBe(true)
+  expect(await wholeInside(page, `Set line-up of P${'a'.repeat(99)}`), 'long project name inside its link').toBe(true)
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(`/gatherings/new?project=${other.id}`)
@@ -457,7 +457,7 @@ test('check before a gathering with an invited member joins a project with a lon
   await checkPage(page, 'step "Check the change"')
 })
 
-test('controls of the overview take the page colour and those of "Edit line-up" keep the card colour', async ({ page }) => {
+test('controls of the overview take the page colour and those of "Set line-up" keep the card colour', async ({ page }) => {
   const section = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Fill check' } }))
   const member = await created<{ id: number }>(
     page.request.post('/api/members', { data: { firstName: 'Fill', lastName: 'Check', mail: 'fill-check@example.org', language: 'en', sectionId: section.id } }),
@@ -494,8 +494,8 @@ test('controls of the overview take the page colour and those of "Edit line-up" 
     await page.emulateMedia({ colorScheme })
     const card = await tokenColour(page, '--card')
     expect(card, `card differs from the page in ${colorScheme} mode`).not.toBe(await pageColour(page))
-    await expectFill(page.getByRole('searchbox', { name: 'Search members by name' }), card, `search field of "Edit line-up" in ${colorScheme} mode`)
-    await expectFill(page.locator('main').locator(`[data-slot="radio-group-chip"]:is(${unchosenChips})`), card, `chip of "Edit line-up" not chosen in ${colorScheme} mode`)
+    await expectFill(page.getByRole('searchbox', { name: 'Search members by name' }), card, `search field of "Set line-up" in ${colorScheme} mode`)
+    await expectFill(page.locator('main').locator(`[data-slot="radio-group-chip"]:is(${unchosenChips})`), card, `chip of "Set line-up" not chosen in ${colorScheme} mode`)
   }
   await page.emulateMedia({ colorScheme: 'light' })
 })

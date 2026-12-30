@@ -2294,10 +2294,10 @@ describe('return to the overview', () => {
   })
 
   it.each([
-    ['link', 'Cancel', 'gathering', 'Edit the line-up at this gathering', 'Line-up at Rehearsal weekend'],
-    ['button', 'Save', 'gathering', 'Edit the line-up at this gathering', 'Line-up at Rehearsal weekend'],
-    ['link', 'Cancel', 'project', 'Add member', 'Line-up of Weihnachtsoratorium'],
-    ['button', 'Save', 'project', 'Add member', 'Line-up of Weihnachtsoratorium'],
+    ['link', 'Cancel', 'gathering', 'Set the line-up at this gathering', 'Line-up at Rehearsal weekend'],
+    ['button', 'Save', 'gathering', 'Set the line-up at this gathering', 'Line-up at Rehearsal weekend'],
+    ['link', 'Cancel', 'project', 'Set line-up', 'Line-up of Weihnachtsoratorium'],
+    ['button', 'Save', 'project', 'Set line-up', 'Line-up of Weihnachtsoratorium'],
   ])('keeps "Pending" on the %s "%s" in the line-up of the %s', async (role, way, _page, link, heading) => {
     await openPending(inProject)
     await userEvent.click(await screen.findByRole('link', { name: link }))

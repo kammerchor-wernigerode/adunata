@@ -7,7 +7,7 @@ export function EditLineUpAt({ gatheringId }: { gatheringId: number }) {
   return (
     <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere">
       <Link to="/gatherings/$gatheringId/line-up" params={{ gatheringId: String(gatheringId) }}>
-        {translate('taken-out-edit')}
+        {translate('taken-out-set')}
       </Link>
     </Button>
   )
