@@ -12,3 +12,4 @@ Add the tests to `client/src/routes/_organizer/members/members.integration.test.
 - [ ] 2.2 Test "Load fails after the chip disappeared". Verify that the test passes.
 - [ ] 2.3 Test the return from the form: "Deletion with only this chip on" with the alert and its focus, "Section assigned with only this chip on" and "Chip appears again after the return". Verify that the tests pass.
 - [ ] 2.4 Test "Link while every member has a section" and "Other page loads meanwhile". Verify that the tests pass and that the second one fails when the effect does not wait for the router.
+- [ ] 2.5 Test that Back to an entry with `none` waits for the reload before the cleaning, as design.md describes. Verify that the test passes and that it fails when the effect does not wait for the queries.
