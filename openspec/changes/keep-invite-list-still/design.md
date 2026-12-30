@@ -1,0 +1,37 @@
+# Design
+
+## Context
+
+`ChoiceStep.tsx` renders the button behind `ticked.length > 0` between the status line and the `ul` of rows, which causes the jump. Both invite pages use this component. It already derives `rows`, the rows that search and view leave, `tickable`, the ids with a check box, and `ticked`. In the view "Selected" the rows come from `shownSelected`, which a tick does not change, so a row that loses its tick stays.
+
+The shared `Checkbox` wraps the checkbox of Radix. Radix knows `checked="indeterminate"`, reports it as `aria-checked="mixed"` and turns it into ticked on a press. The wrapper draws a check mark for that state too, without the filled background, so the mixed state has no look of its own yet.
+
+## Goals / Non-Goals
+
+**Goals:**
+- One control that is always in the same place while rows show.
+
+**Non-Goals:**
+- The pages "Line-up at this gathering" and "Edit line-up" keep what they have. They get issues of their own, so no shared component for a list head is built here.
+- What a preselection ticks does not change.
+
+## Decisions
+
+The issue and the answers of its author settle that a checkbox in the head replaces the button, that it acts on the shown rows only, that hidden ticks stay, that it includes asked members, that a press in the mixed state ticks all, and that only the two invite pages change. The rest is decided here. No decision needs a record. All of them concern the look and behaviour of one step, which the capability `invitations` holds.
+
+- **The name is "Select all shown", in German "Alle angezeigten auswählen", as visible text.** "Select all" alone would promise hidden members too while a search is active, and this choice decides who gets a mail. The name stays the same in every state, because the state of the checkbox already says the rest.
+- **The head is a row above the `ul`, not an item in it.** It is no member, and a screen reader counts the items of the list. It has the layout of a member row, with the check box in the same column, a label at least 2.75rem high and the separator lines of the list. Its text is small and in the soft text colour. A real table was rejected, because the rows have no columns.
+- **No row, no head.** The empty texts already stand in place of the rows, and a tick never leads into or out of that state.
+- **No shown row with a check box disables the checkbox.** Leaving the head out would let the list start at another height depending on the search.
+- **The focus stays on the checkbox.** The button had to send the focus to the status line because it vanished. The checkbox stays, so that focus move and the `tabIndex` and `ref` of the status line go. The status region announces the count as after a single tick.
+- **A press is one update of the choice.** Ticking the rows one by one would spend the limited history writes while the session storage refuses writes.
+- **The mixed state is drawn in the shared `Checkbox`.** It gets the fill of the ticked state and a minus sign from `lucide-react`. No other page passes `indeterminate`, so no other page changes.
+
+### Architecture documentation
+
+No section of `docs/arc42/` changes. The building blocks, the runtime and the concepts stay, and none of them describes the button.
+
+## Risks / Trade-offs
+
+- [A press on the page of a project ticks asked members, who then get a second mail] → Their rows say "invited again", and the step "Check" counts them before anything is sent.
+- [Existing tests count or index every checkbox of the page] → The tasks name the files, and those tests address the rows of the list instead.
