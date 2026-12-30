@@ -6,6 +6,7 @@ import { useSkeletonShape } from '@/hooks/skeletonShape'
 import { useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
 import { rowColumns } from './InvitationRow'
+import { upToWidthOfOtherLabel } from './labelWidth'
 import { statuses } from './rows'
 import { StaffingSkeleton } from './StaffingSkeleton'
 
@@ -67,9 +68,11 @@ export function OverviewSkeleton({ remindable }: { remindable: boolean }) {
         <Skeleton className="h-11 w-40 rounded-lg @columns/page:hidden" />
       </div>
       <div data-part="sort-and-group" className="flex flex-col gap-x-4 gap-y-2 @reading/page:flex-row @reading/page:flex-wrap">
-        {['w-14', 'w-20'].map((bar) => (
-          <div key={bar} className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <SkeletonLine className="@max-reading/page:w-20" bar={bar} />
+        {([['overview-sort', 'overview-group-by'], ['overview-group-by', 'overview-sort']] as const).map(([label, otherLabel]) => (
+          <div key={label} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div data-other-label={translate(otherLabel)} className={cn('leading-snug font-semibold', upToWidthOfOtherLabel)}>
+              <SkeletonWords>{translate(label)}</SkeletonWords>
+            </div>
             <Skeleton className="h-11 w-32 rounded-lg" />
           </div>
         ))}

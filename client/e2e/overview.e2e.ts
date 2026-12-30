@@ -225,6 +225,27 @@ async function controlBoxes(page: Page, { sort, group }: (typeof languages)[numb
   return Promise.all(parts.map(boxOf))
 }
 
+async function pairOf(page: Page, name: string) {
+  const label = page.locator('label').filter({ hasText: name })
+  const select = await boxOf(page.getByRole('combobox', { name, exact: true }))
+  const { y, height } = await boxOf(label)
+  const measured = await label.evaluate((target) => {
+    const text = document.createRange()
+    text.selectNodeContents(target)
+    const pair = target.parentElement!
+    return { text: text.getBoundingClientRect().width, gap: parseFloat(getComputedStyle(pair).columnGap), room: pair.getBoundingClientRect().width }
+  })
+  return { name, select, beside: select.y < y + height, ...measured }
+}
+
+async function openSkeleton(page: Page): Promise<Locator> {
+  await page.route('**/api/gatherings/5/overview', () => new Promise<void>(() => {}))
+  await page.reload()
+  const parts = page.locator('[data-part=sort-and-group] > div > *')
+  await expect(parts).toHaveCount(4)
+  return parts
+}
+
 for (const language of languages) {
   test.describe(`sorting and grouping in ${language.locale}`, () => {
     test.use({ locale: language.locale })
@@ -294,12 +315,50 @@ test.describe('sorting and grouping in German with text at 200 %', () => {
   })
 })
 
+for (const language of languages) {
+  test.describe(`room for sorting and grouping in ${language.locale}`, () => {
+    test.use({ locale: language.locale })
+
+    test('decides about each select beside or below its label with text at 200 %', async ({ page }) => {
+      await openOverview(page)
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      const arrangements = new Set<boolean>()
+      for (let width = 320; width <= 560; width += 10) {
+        await page.setViewportSize({ width, height: 844 })
+        await untilSettled(page)
+        const pairs = await Promise.all([language.sort, language.group].map((name) => pairOf(page, name)))
+        const widestText = Math.max(...pairs.map(({ text }) => text))
+        for (const { name, beside, text, gap, select, room } of pairs) {
+          arrangements.add(beside)
+          const needed = text + gap + select.width
+          if (beside) expect(needed, `room for "${name}" beside its select at ${width} px`).toBeLessThanOrEqual(room + 1)
+          else expect(needed, `no room for "${name}" beside its select at ${width} px`).toBeGreaterThanOrEqual(room - 1)
+        }
+        if (pairs.every(({ beside, gap, select, room }) => beside && widestText + gap + select.width <= room)) {
+          expect(Math.abs(pairs[0]!.select.x - pairs[1]!.select.x), `left edges of the selects at ${width} px`).toBeLessThanOrEqual(1)
+        }
+      }
+      expect(arrangements.size, 'arrangements that the widths cover').toBe(2)
+    })
+
+    test('stays in place when the skeleton gives way on a phone', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await openOverview(page)
+      await untilSettled(page)
+      const loaded = await controlBoxes(page, language)
+      const bars = await openSkeleton(page)
+      await untilSettled(page)
+      const skeleton = await Promise.all((await bars.all()).map(boxOf))
+      for (const index of [1, 3]) expect(Math.abs(skeleton[index]!.x - loaded[index]!.x), `left edge of part ${index}`).toBeLessThanOrEqual(1)
+    })
+  })
+}
+
 test('skeleton of sorting and grouping stands in two aligned pairs on a phone and on one line on a wide page', async ({ page }) => {
   await openOverview(page)
-  await page.route('**/api/gatherings/5/overview', () => new Promise<void>(() => {}))
-  await page.reload()
-  const bars = page.locator('[data-part=sort-and-group] [data-slot=skeleton]')
-  await expect(bars).toHaveCount(4)
+  const bars = await openSkeleton(page)
   for (const [width, expectArrangement] of [[390, expectAlignedPairs], [wide, expectOneLine]] as const) {
     await page.setViewportSize({ width, height: 844 })
     await untilSettled(page)

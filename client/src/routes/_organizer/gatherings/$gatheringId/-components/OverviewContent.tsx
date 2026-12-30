@@ -15,10 +15,8 @@ import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
+import { upToWidthOfOtherLabel } from './labelWidth'
 import { matches, sortRows, withAvailableSections } from './rows'
-
-const asWideAsOtherLabel =
-  '@max-reading/page:flex-col @max-reading/page:items-start @max-reading/page:gap-0 @max-reading/page:after:invisible @max-reading/page:after:h-0 @max-reading/page:after:content-[attr(data-other-label)]'
 
 function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
   const sectionName = (filter: SectionFilter) =>
@@ -124,7 +122,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
       />
       <div className="flex flex-col gap-x-4 gap-y-2 @reading/page:flex-row @reading/page:flex-wrap">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Label htmlFor={`${id}-sort`} data-other-label={translate('overview-group-by')} className={asWideAsOtherLabel}>
+          <Label htmlFor={`${id}-sort`} data-other-label={translate('overview-group-by')} className={upToWidthOfOtherLabel}>
             {translate('overview-sort')}
           </Label>
           <SelectField
@@ -140,7 +138,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
           />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Label htmlFor={`${id}-group`} data-other-label={translate('overview-sort')} className={asWideAsOtherLabel}>
+          <Label htmlFor={`${id}-group`} data-other-label={translate('overview-sort')} className={upToWidthOfOtherLabel}>
             {translate('overview-group-by')}
           </Label>
           <SelectField
