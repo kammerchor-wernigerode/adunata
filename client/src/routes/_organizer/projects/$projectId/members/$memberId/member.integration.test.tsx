@@ -1050,7 +1050,7 @@ describe('actions "Send invitation" and "Send reminder" of a member of the line-
   })
 
   it('names the missing link of a member notified only at an ended gathering', async () => {
-    serve({ ...clara, gatherings: [gathering(6, 'Probe', { start: { date: '2020-03-12' }, end: { date: '2020-03-14' } }), gathering(8, 'Konzert', { notified: false })] })
+    serve({ ...clara, gatherings: [gathering(6, 'Probe', { start: { date: '2020-03-12' }, end: { date: '2020-03-14' }, ended: true }), gathering(8, 'Konzert', { notified: false })] })
     renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
     expect(linkSection().textContent).toContain('no link yet')
