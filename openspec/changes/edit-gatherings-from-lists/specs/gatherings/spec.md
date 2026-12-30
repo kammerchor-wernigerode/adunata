@@ -29,7 +29,7 @@ The edit action SHALL stand at the end of the row, on a narrow and on a wide scr
 - **THEN** the action stands to the right of the title inside the row, is at least 44 px wide and high, and the page has no horizontal scrollbar
 
 #### Scenario: Enlarged text
-- **WHEN** a row with the edit action is shown at 390 px with text at 200 %
+- **WHEN** a row with the edit action is shown at 390 px with text at 150 %, at 170 % and at 200 %
 - **THEN** the action stands inside the row below the state of the responses and the page has no horizontal scrollbar
 
 #### Scenario: Cancelled gathering between others
@@ -46,6 +46,40 @@ After a save returned to the gathering list, the list SHALL show the notice "{ti
 #### Scenario: Back to the list
 - **WHEN** the gathering list shows the notice, the organizer opens a gathering and goes back with the Back button of the browser
 - **THEN** the gathering list shows no notice
+
+### Requirement: Destination of Save in the form of a stored gathering
+"Save" in the form that changes a stored gathering SHALL go where "Cancel in the form of a stored gathering" leads, also when the gathering no longer lies in the project whose page opened the form.
+
+#### Scenario: Save returns to the gathering list
+- **WHEN** an organizer opens the form that changes a gathering from a row of the gathering list and saves
+- **THEN** the gathering list opens in the order it was shown in
+
+#### Scenario: Save returns to the page of a project
+- **WHEN** an organizer opens the form that changes a gathering from a row on the page of the project Sommer and saves
+- **THEN** the page of the project Sommer opens
+
+#### Scenario: Tick of the project removed
+- **WHEN** an organizer opens the form that changes a gathering from a row on the page of the project Sommer, removes the tick of Sommer and saves
+- **THEN** the page of the project Sommer opens, names the saved gathering in its notice and no longer lists it
+
+#### Scenario: Save after the question about the mail
+- **WHEN** an organizer opens the form from a row of the gathering list, changes the first day of a gathering with a member to tell, saves and answers the question about the mail
+- **THEN** the gathering list opens with the notice that names the saved gathering
+
+#### Scenario: Save after the project was refused as deleted
+- **WHEN** an organizer opens the form that changes a gathering from a row on the page of the project Sommer, the server answers "Save" that Sommer no longer exists and the organizer saves again
+- **THEN** the gathering list opens with the notice that names the saved gathering
+
+### Requirement: Deleted project whose page opened the form of a stored gathering
+Once the server refused the project whose page opened the form of a stored gathering as deleted, or when the first list of projects does not hold it, the gathering list SHALL take the place of the page of the project for "Cancel" and "Save".
+
+#### Scenario: Project refused as deleted
+- **WHEN** an organizer opens the form from a row on the page of the project Sommer, the server answers "Save" that Sommer no longer exists and the organizer presses "Cancel"
+- **THEN** the gathering list opens
+
+#### Scenario: Project deleted meanwhile
+- **WHEN** an organizer opens the form from a row on the page of a project, another organizer deletes the project and the organizer presses "Cancel" once the data of the project is out of date
+- **THEN** the page for a missing record of `user-interface` shows and reads "Perhaps the project was deleted."
 
 ## MODIFIED Requirements
 
@@ -72,15 +106,11 @@ After a save returned to the gathering list, the list SHALL show the notice "{ti
 - **WHEN** an organizer opens the form from a row of the gathering list, reloads the page and presses "Cancel"
 - **THEN** the gathering list opens
 
-#### Scenario: Project deleted meanwhile
-- **WHEN** an organizer opens the form from a row on the page of a project, the project is deleted and the organizer presses "Cancel"
-- **THEN** the gathering list opens
-
 ### Requirement: Destination of Save in the form of a gathering
-"Save" in the form of a new gathering SHALL open the page of the project when the form was opened from there and the stored gathering lies in that project, as "Page opened after saving from a project" of `projects` describes, otherwise the page of the gathering. When the server refuses the project the form was opened from as deleted, "Save" SHALL open the page of the gathering. "Save" in the form that changes a stored gathering SHALL go where "Cancel in the form of a stored gathering" leads, also when the gathering no longer lies in the project whose page opened the form.
+"Save" in the form of a new gathering SHALL open the page of the project when the form was opened from there and the stored gathering lies in that project, as "Page opened after saving from a project" of `projects` describes, otherwise the page of the gathering. When the server refuses the project the form of a new gathering was opened from as deleted, "Save" SHALL open the page of the gathering.
 
 #### Scenario: Deleted project of origin
-- **WHEN** an organizer opens the form from the page of the project Sommer, the server answers on "Save" that Sommer no longer exists and the organizer saves again
+- **WHEN** an organizer opens the form of a new gathering from the page of the project Sommer, the server answers on "Save" that Sommer no longer exists and the organizer saves again
 - **THEN** Adunata opens the page of the new gathering
 
 #### Scenario: Save from the page of a project
@@ -90,22 +120,6 @@ After a save returned to the gathering list, the list SHALL show the notice "{ti
 #### Scenario: Save without a project of origin
 - **WHEN** an organizer saves the form of a new gathering that was not opened from the page of a project, or a form that changes a gathering and was opened from its page or through its address
 - **THEN** Adunata opens the page of the gathering
-
-#### Scenario: Save returns to the gathering list
-- **WHEN** an organizer opens the form that changes a gathering from a row of the gathering list and saves
-- **THEN** the gathering list opens in the order it was shown in
-
-#### Scenario: Save returns to the page of a project
-- **WHEN** an organizer opens the form that changes a gathering from a row on the page of the project Sommer and saves
-- **THEN** the page of the project Sommer opens
-
-#### Scenario: Tick of the project removed
-- **WHEN** an organizer opens the form that changes a gathering from a row on the page of the project Sommer, removes the tick of Sommer and saves
-- **THEN** the page of the project Sommer opens, names the saved gathering in its notice and no longer lists it
-
-#### Scenario: Save after the question about the mail
-- **WHEN** an organizer opens the form from a row of the gathering list, changes the first day of a gathering with a member to tell, saves and answers the question about the mail
-- **THEN** the gathering list opens with the notice that names the saved gathering
 
 ### Requirement: Counts in the notice after a save
 After a successful save of a new gathering that returns to the page of a project the form SHALL read the counts of the saved gathering and build the notice of the save from them. When that read fails, the save SHALL count as done and the notice SHALL show only its first sentence. After a save, a cancellation and a change of invitations, the client SHALL read the counts of the gathering again where it shows them.
@@ -117,3 +131,34 @@ After a successful save of a new gathering that returns to the page of a project
 #### Scenario: Counts fail after the save
 - **WHEN** the gathering is saved and the read of its counts fails
 - **THEN** the page of the project opens with the notice of `gathering-saved` and without a second sentence
+
+### Requirement: Save and add another gathering
+The form for a new gathering SHALL offer a second button "Save & add another", in German "Speichern & Weiter", after the button "Save". The form that changes a gathering SHALL NOT offer it. In the form for a new gathering "Save" SHALL stay the button that the Enter key triggers and SHALL open the page of the stored gathering, unless that form was opened from the page of a project, as "Page opened after saving from a project" of `projects` says.
+
+#### Scenario: Second button only for a new gathering
+- **WHEN** an organizer opens the form for a new gathering and then the form that changes a gathering
+- **THEN** the first form shows "Save" followed by "Save & add another" and the second form shows "Save" without "Save & add another"
+
+#### Scenario: Save and add another
+- **WHEN** an organizer fills the form for a new gathering with title "Probenwochenende", the place "Wernigerode", a description and the days 12 to 14 March 2027 and chooses "Save & add another"
+- **THEN** Adunata stores the gathering, the form stays open with title, places and description unchanged, first and last day are empty, the focus is on the title and an element with `role="status"` reads the title and "Fri, March 12 – Sun, March 14, 2027" with a link to the page of the stored gathering
+
+#### Scenario: Next save replaces the line
+- **WHEN** an organizer stores a gathering with "Save & add another" and then another one with different days the same way
+- **THEN** the line names only the second gathering
+
+#### Scenario: Refusal replaces the line
+- **WHEN** an organizer stores a gathering with "Save & add another" and the next save with "Save & add another" is refused because the first day lies in the past
+- **THEN** the line disappears, the form keeps every value, marks the first day and moves the focus to it
+
+#### Scenario: Enter saves and opens the page
+- **WHEN** an organizer fills the form for a new gathering and presses Enter in the title
+- **THEN** Adunata stores the gathering and opens its page
+
+#### Scenario: No double save
+- **WHEN** a save runs after an organizer chose "Save & add another"
+- **THEN** both "Save" and "Save & add another" are disabled until the save finishes
+
+#### Scenario: List shows the stored gathering
+- **WHEN** an organizer stores a gathering with "Save & add another" and opens the gathering list
+- **THEN** the list shows the stored gathering among the upcoming gatherings
