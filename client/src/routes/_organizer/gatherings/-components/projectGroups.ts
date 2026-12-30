@@ -26,7 +26,7 @@ export function groupByYear<T>(items: T[], yearOf: (item: T) => string): { year:
   return years
 }
 
-function byFirstDay(a: ListedGathering, b: ListedGathering) {
+export function byFirstDay(a: ListedGathering, b: ListedGathering) {
   return compareStarts(a.gathering, b.gathering) || a.gathering.id - b.gathering.id
 }
 

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
-import { changeLineUpAt } from '@/api/generated/api'
+import { changeLineUpAt, getListGatheringsQueryKey } from '@/api/generated/api'
 import type { GatheringLineUpMember, Section } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
@@ -32,7 +32,8 @@ export function TakenOutList({ gatheringId, lineUp, sections }: { gatheringId: n
     return submit(async () => {
       const result = await changeLineUpAt(gatheringId, { takeBack: [invitationId] })
       if (result.status !== 200) return messageOfAnswer(result, { gone: 'error-gathering-gone' })
-      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
+      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects(\/|$)|gatherings\/)/.test(String(queryKey[0])) })
       await resultRendered()
       if (result.data.takenBack > 0) setNotice({ id: 'taken-out-taken-back', args: { name } })
       setRefocus((count) => count + 1)

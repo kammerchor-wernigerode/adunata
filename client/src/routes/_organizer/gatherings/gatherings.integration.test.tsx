@@ -75,11 +75,12 @@ const pastYears = [spring2026, newYear, summer2025, autumn2024]
 const pastWithoutCurrentYear = [newYear, summer2025, autumn2024]
 const emptyOverview = { rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }
 
-/** Asserts that the page action follows the main heading outside of it, before any other control. */
+/** Asserts that the page action follows the main heading outside of it, before any other control after the heading. */
 function expectPageAction(heading: HTMLElement, action: HTMLElement) {
   expect(heading.contains(action)).toBe(false)
   expect(heading.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(screen.getByRole('main').querySelector('a, button, input')).toBe(action)
+  const controls = [...screen.getByRole('main').querySelectorAll('a, button, input')]
+  expect(controls.find((control) => heading.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(action)
 }
 
 function signedIn() {

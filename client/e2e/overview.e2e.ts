@@ -44,6 +44,7 @@ async function openOverview(page: Page): Promise<void> {
   await page.route('**/api/sections', (route) => route.fulfill({ json: overview.sections }))
   await page.route('**/api/settings', (route) => route.fulfill({ json: { settings: [], mailPasswordSet: true } }))
   await page.route('**/api/gatherings/5/line-up', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [], past: [], projects: [] } }))
   await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: gathering }))
   await page.route('**/api/gatherings/5/invitations', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ json: overview }))
