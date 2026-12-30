@@ -82,7 +82,7 @@ Values that differ only in case SHALL give one suggestion, in the spelling that 
 - **THEN** the list does not suggest it
 
 ### Requirement: Keys of the suggestions
-The list SHALL open without a marked suggestion, and typing SHALL remove the mark. The arrow keys down and up SHALL mark the next and the previous suggestion, go on at the other end of the list and leave the focus and the typed text as they are. Enter SHALL choose the marked suggestion and not save the form, also when the organizer holds the key down. Without a mark every key SHALL work as without the list. The pointer SHALL never mark a suggestion.
+The list SHALL open without a marked suggestion, and typing SHALL remove the mark. The arrow keys down and up SHALL mark the next and the previous suggestion, go on at the other end of the list and leave the focus and the typed text as they are. Enter SHALL choose the marked suggestion and not save the form. Without a mark every key SHALL work as without the list. The pointer SHALL never mark a suggestion.
 
 #### Scenario: Choose with the keyboard
 - **WHEN** the list below the title suggests "Rehearsal weekend" first and the organizer presses the arrow key down and Enter
@@ -99,6 +99,13 @@ The list SHALL open without a marked suggestion, and typing SHALL remove the mar
 #### Scenario: Up from the typed text
 - **WHEN** the list shows three suggestions without a mark and the organizer presses the arrow key up
 - **THEN** the third suggestion is marked
+
+### Requirement: Repeats of a held Enter
+While an organizer holds Enter in "Title" or in the field of the places, only the first press SHALL count. Its repeats SHALL do nothing, with or without a marked suggestion and whether the list is open or not.
+
+#### Scenario: Enter held on a marked suggestion
+- **WHEN** a valid form suggests "Rehearsal" below the title, the organizer marks it and holds Enter
+- **THEN** the title reads "Rehearsal" and nothing is saved
 
 ### Requirement: Choosing a suggestion
 A click, a tap or Enter on a suggestion SHALL choose it, close the list and keep the focus in the field. In "Title" it SHALL replace the typed text. In the field of the places it SHALL become an entry in place of the typed text, at the position where typed text would become one, and SHALL be announced like any added place.
