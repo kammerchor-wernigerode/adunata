@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import type { Gathering, Overview, Section } from '@/api/generated/model'
+import type { MailToAsk } from '@/components/MailQuestion'
 import { NoMatch } from '@/components/NoMatch'
 import { SearchField } from '@/components/SearchField'
 import { SelectField } from '@/components/SelectField'
@@ -17,6 +18,7 @@ import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
 import { onOneLineWithRoom, upToWidthOfOtherLabel } from './labelWidth'
 import { matches, sortRows, withAvailableSections } from './rows'
+import { useRowMails } from './useRowMails'
 
 function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
   const sectionName = (filter: SectionFilter) =>
@@ -38,7 +40,7 @@ function emptyMessage(translate: Translate, sections: Section[], criteria: Crite
   return translate('overview-empty-filters')
 }
 
-export function OverviewContent({ gathering, overview }: { gathering: Gathering; overview: Overview }) {
+export function OverviewContent({ gathering, overview, onAsk }: { gathering: Gathering; overview: Overview; onAsk: (mail: MailToAsk) => void }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const id = useId()
@@ -50,6 +52,13 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
   const countLine = useRef<HTMLParagraphElement>(null)
   const { rows, sections } = overview
   const criteria = withAvailableSections(chosen, rows, sections)
+  const shown = sortRows(
+    rows.filter((row) => matches(row, criteria)),
+    sort,
+    dayOf(gathering.start),
+    locale,
+  )
+  const mails = useRowMails(gathering, shown, onAsk)
 
   useEffect(() => {
     if (criteria.sections.length < chosen.sections.length) setCriteria(criteria)
@@ -57,12 +66,6 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
 
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
   if (rows.length === 0) return gathering.cancelled || gathering.ended ? <p className="text-muted-foreground">{translate('gatherings-cancelled-invitees', { count: 0 })}</p> : null
-  const shown = sortRows(
-    rows.filter((row) => matches(row, criteria)),
-    sort,
-    dayOf(gathering.start),
-    locale,
-  )
   const names = filterNames(translate, sections, criteria)
 
   function setCriteria(next: Criteria) {
@@ -162,7 +165,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}
       </p>
       {shown.length > 0 ? (
-        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} />
+        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} mails={mails} />
       ) : (
         <NoMatch message={emptyMessage(translate, sections, criteria)} onReset={() => filterAndFocusCount(noFilter)} />
       )}

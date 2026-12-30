@@ -432,20 +432,20 @@ describe('selection of members for a project', () => {
     await userEvent.click(box(/Mia Lorenz/))
     expect(statusLine().textContent).toBe('3 of 5 active members selected')
     await continueToCheck()
-    expect(screen.getByText('3 members receive an invitation to Weihnachtsoratorium. The mail names these 3 gatherings. 2 of them are asked already and receive a new link.')).toBeTruthy()
+    expect(screen.getByText('3 members receive an invitation to Weihnachtsoratorium. The mail names these 3 gatherings. 2 of them are asked already and receive a new link. Their old link stops working then.')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Send 3 invitations' }))
     await screen.findByText('3 members invited.')
     expect(sent).toEqual([{ memberIds: [2, 4, 6] }])
     expect(deutsch('invite-invited-again')).toBe('wird erneut eingeladen')
-    expect(deutsch('project-invite-check-asked', { count: 2 })).toBe('2 davon sind schon angefragt und bekommen einen neuen Link.')
-    expect(deutsch('project-invite-check-asked', { count: 1 })).toBe('Eines davon ist schon angefragt und bekommt einen neuen Link.')
+    expect(deutsch('project-invite-check-asked', { count: 2 })).toBe('2 davon sind schon angefragt und bekommen einen neuen Link. Ihr alter Link funktioniert dann nicht mehr.')
+    expect(deutsch('project-invite-check-asked', { count: 1 })).toBe('Eines davon ist schon angefragt und bekommt einen neuen Link. Sein alter Link funktioniert dann nicht mehr.')
   })
 
   it('names one asked member among the chosen in its own form', async () => {
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
     await continueToCheck()
-    expect(screen.getByText('One member receives an invitation to Weihnachtsoratorium. The mail names these 3 gatherings. One of them is asked already and receives a new link.')).toBeTruthy()
+    expect(screen.getByText('One member receives an invitation to Weihnachtsoratorium. The mail names these 3 gatherings. One of them is asked already and receives a new link. Their old link stops working then.')).toBeTruthy()
   })
 
   it('never ticks an asked member through the line-up of another project', async () => {

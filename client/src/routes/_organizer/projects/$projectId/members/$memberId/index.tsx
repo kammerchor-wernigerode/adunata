@@ -14,6 +14,8 @@ import { MemberGatherings } from './-components/MemberGatherings'
 import { MemberLineUp } from './-components/MemberLineUp'
 import { ProjectLinkSection } from './-components/ProjectLinkSection'
 
+const noticeId = 'member-notice'
+
 const memberStep: Step = {
   to: '/projects/$projectId/members/$memberId',
   name: ({ projectId, memberId }) =>
@@ -63,7 +65,7 @@ function MemberInProjectPage() {
     <>
       <PageTitle title={translate('line-up-member-title', { name, project: project.name })} subtitle={translate(subtitle)} />
       {notice && (
-        <Alert ref={noticeRef} variant="success" tabIndex={-1}>
+        <Alert ref={noticeRef} id={noticeId} variant="success" tabIndex={-1}>
           {translate(notice.id, notice.args)}
         </Alert>
       )}
@@ -72,7 +74,7 @@ function MemberInProjectPage() {
         left={entry.asked ? <AskedDeclines declines={entry.declines} /> : <MemberGatherings gatherings={entry.gatherings} />}
         right={
           <>
-            <ProjectLinkSection projectId={project.id} entry={entry} onDone={done} />
+            <ProjectLinkSection projectId={project.id} projectName={project.name} noticeId={noticeId} entry={entry} onDone={done} />
             <MemberLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
           </>
         }

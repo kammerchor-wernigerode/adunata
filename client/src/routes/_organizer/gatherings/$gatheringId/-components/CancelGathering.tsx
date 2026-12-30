@@ -10,15 +10,16 @@ import { showQueuedMail } from './queuedMail'
 
 type CancelGatheringProps = {
   gathering: Gathering
-  mailNotCertain: boolean
+  mails: number | undefined
   onCancelled: () => Promise<void>
   onQuestionChange: (open: boolean) => void
 }
 
-export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQuestionChange }: CancelGatheringProps) {
+export function CancelGathering({ gathering, mails, onCancelled, onQuestionChange }: CancelGatheringProps) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const consequence = mails === undefined ? translate('line-up-cancel-consequence') : mails > 0 ? translate('gathering-delete-mails', { count: mails }) : undefined
 
   async function confirm() {
     const response = await cancel(gathering.id)
@@ -42,7 +43,7 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQues
       <DestructiveQuestion
         label={translate('gathering-cancel')}
         title={translate('gathering-cancel-title', { title: gathering.title })}
-        description={translate(gathering.projectIds.length > 0 || mailNotCertain ? 'line-up-cancel-consequence' : 'gathering-cancel-consequence')}
+        description={consequence}
         runningText="running-cancel"
         onConfirm={confirm}
         onOpenChange={onQuestionChange}

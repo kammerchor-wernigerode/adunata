@@ -115,6 +115,7 @@ export function ProjectLineUp({ project, onSent }: { project: Project; onSent: (
                 label: { id: 'notify-members', args: { count: notifiable.length } },
                 title: { id: 'notify-title' },
                 question: { id: 'line-up-notify-text', args: { count: notifiable.length, name: project.name } },
+                consequence: notifiable.some((member) => member.linkActive) ? { id: 'line-up-notify-link' } : undefined,
                 send: { id: 'notify-send' },
                 sent: (count) => ({ id: 'notify-sent', args: { count } }),
               }}

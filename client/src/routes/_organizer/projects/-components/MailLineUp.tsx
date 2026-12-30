@@ -23,7 +23,7 @@ import { messageOfAnswer } from '@/lib/refusal'
 
 const shownNames = 12
 
-type MailTexts = { label: Message; title: Message; question: Message; send: Message; sent: (count: number) => Message }
+type MailTexts = { label: Message; title: Message; question: Message; consequence?: Message; send: Message; sent: (count: number) => Message }
 
 type MailLineUpProps = {
   recipients: LineUpMember[]
@@ -82,7 +82,7 @@ export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps)
       >
         <DialogHeader>
           <DialogTitle>{translate(texts.title.id, texts.title.args)}</DialogTitle>
-          <DialogDescription className="wrap-anywhere">{translate(texts.question.id, texts.question.args)}</DialogDescription>
+          <DialogDescription className="wrap-anywhere">{[texts.question, texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>
         </DialogHeader>
         {recipients.length > shownNames ? (
           <Collapsible>
