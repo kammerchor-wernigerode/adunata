@@ -412,6 +412,21 @@ describe('response page', () => {
     expect(sent).toEqual({ status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: 'drive', freeSeats: 3, comment: null })
   })
 
+  it('states the saved response when the page fails to load again after the save', async () => {
+    let stored = false
+    openLink(() => (stored ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(page)))
+    server.use(
+      http.put('*/api/invitation/response', () => {
+        stored = true
+        return HttpResponse.json({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null } satisfies ResponseValues)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Response saved' })).toBeTruthy()
+    expect(screen.queryByRole('form')).toBeNull()
+  })
+
   it('shows times of the instance whatever time zone the browser uses', async () => {
     openLink(() =>
       HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-12T18:00', departure: null, beds: 'none', bedCount: null, comment: null } }),

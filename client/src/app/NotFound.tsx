@@ -7,6 +7,7 @@ import { PageFrame } from '@/app/PageFrame'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
+import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { useTranslate } from '@/l10n/translate'
 
 function frameFor(organizer: ReturnType<typeof useOrganizer>): FrameKind | undefined {
@@ -17,6 +18,7 @@ function frameFor(organizer: ReturnType<typeof useOrganizer>): FrameKind | undef
 export function NotFound() {
   const translate = useTranslate()
   const frame = frameFor(useOrganizer())
+  useClearedLoadingAnnouncement()
 
   useEffect(() => {
     if (frame) focusArrival()

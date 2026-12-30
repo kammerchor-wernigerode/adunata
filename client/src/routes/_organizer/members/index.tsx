@@ -23,8 +23,9 @@ import { Button } from '@/components/ui/button'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate, type Translate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/roster/memberListStore'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
@@ -65,15 +66,14 @@ function useMemberListAddress(): ParsedLocation {
 export const Route = createFileRoute('/_organizer/members/')({
   loader: ({ cause, context: { queryClient } }) => {
     const sections = queryClient.prefetchQuery(getListSectionsQueryOptions())
-    if (cause === 'stay')
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getListOrganizersQueryKey() }),
-        sections,
-      ])
+    if (cause === 'stay') {
+      void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+      void queryClient.invalidateQueries({ queryKey: getListOrganizersQueryKey() })
+      return undefined
+    }
     return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListOrganizersQueryOptions()), sections])
   },
-  shouldReload: ({ cause }) => cause === 'stay' && !chipNavigation.load?.skips,
+  shouldReload: ({ cause }) => cause === 'enter' || (cause === 'stay' && !chipNavigation.load?.skips),
   validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
@@ -106,6 +106,7 @@ function changeFilter(filter: StatusFilter) {
 }
 
 function MemberListPage() {
+  const failedToLoad = useFailedToLoad()
   const titleId = useId()
   const translate = useTranslate()
   const { search, filter, page: keptPage, sections: keptSections, sectionsOfPage } = useMemberList()
@@ -131,12 +132,12 @@ function MemberListPage() {
   }, [router])
 
   const failed = failedToLoad(members) || failedToLoad(organizers) || failedToLoad(sections)
-  const organizerIds = failed ? undefined : dataOf(organizers.data)
-  const list = organizerIds && dataOf(members.data)
-  const sectionList = (failed ? undefined : dataOf(sections.data)) ?? []
+  const organizerIds = failed ? undefined : loadedData(organizers)
+  const list = organizerIds && loadedData(members)
+  const sectionList = (failed ? undefined : loadedData(sections)) ?? []
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
-  const loaded = list !== undefined && dataOf(sections.data) !== undefined
+  const loaded = list !== undefined && loadedData(sections) !== undefined
   const sectionsToKeep = loaded ? chosen.join(',') : sectionsInAddress
   const chosenForPage = chosenSections(sectionsOfPage, sectionList, list ?? [])
   const chipsChanged = loaded && chosen.toSorted().join(',') !== chosenForPage.toSorted().join(',')

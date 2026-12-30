@@ -14,10 +14,11 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { cn } from '@/lib/utils'
@@ -29,6 +30,7 @@ const texts = { ...formTexts, 'name.taken': 'error-section-taken', gone: 'error-
 
 /** The form that adds a section or, given one, renames it, and stores the members ticked in its list "Members" with the name. While the list does not show, a save stores only the name, and the ticks return with the list. */
 export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titleId: string; section?: EnsembleSection; onDeleteQuestionChange?: (open: boolean) => void }) {
+  const failedToLoad = useFailedToLoad()
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -46,8 +48,8 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
   const membersQuery = useListMembers()
   const sectionsQuery = useListSections()
   const failed = failedToLoad(membersQuery) || failedToLoad(sectionsQuery)
-  const members = failed ? undefined : dataOf(membersQuery.data)
-  const sections = failed ? undefined : dataOf(sectionsQuery.data)
+  const members = failed ? undefined : loadedData(membersQuery)
+  const sections = failed ? undefined : loadedData(sectionsQuery)
   const listed = members && sections && members.length > 0 ? members : []
   const showsMembers = listed.length > 0
   const changed = listed.filter((member) => member.id in ticks && ticks[member.id] !== (section !== undefined && member.sectionId === section.id))

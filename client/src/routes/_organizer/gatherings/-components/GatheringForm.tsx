@@ -21,8 +21,10 @@ import {
 } from '@/api/generated/api'
 import type { Gathering, GatheringInput, JoinCheck, MembersToTell, Project, ValidationErrors } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { AlertRegion } from '@/components/AlertRegion'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
+import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
 import { TwoGroups } from '@/components/TwoGroups'
@@ -34,13 +36,14 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { instanceTimeZoneIn, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { formatDay } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
+import { availableData, failedToLoad, loadedData, statusOf } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
 import { invitationCount } from '@/participation/invitationCount'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
@@ -91,13 +94,16 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const places = useRef<PlacesFieldHandle>(null)
   const formPath = useRef('')
   const projectsQuery = useListProjects()
-  const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
+  const projectsFailed = useFailedToLoad()(projectsQuery)
+  const projects = availableData(projectsQuery)
   const countsQuery = useGetGatheringCounts(gathering?.id ?? 0, { query: { enabled: gathering !== undefined } })
-  const counts = failedToLoad(countsQuery) ? undefined : dataOf(countsQuery.data)
+  const counts = failedToLoad(countsQuery) ? undefined : loadedData(countsQuery)
   const invited = gathering ? counts && invitationCount(counts) : 0
-  const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
-  if (settledOrigin === undefined && projects !== undefined) {
-    setSettledOrigin(originIn(projects, project))
+  const originNow = originIn(projects, project)
+  const originOpen = projectsFailed && project !== undefined && originNow?.project === undefined
+  const [settledOrigin, setSettledOrigin] = useState(originOpen ? undefined : originNow)
+  if (settledOrigin === undefined && originNow !== undefined && !originOpen) {
+    setSettledOrigin(originNow)
     if (project !== undefined) setRefusal(undefined)
   }
   const origin = settledOrigin?.project
@@ -119,6 +125,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     defaultValues: gathering ? valuesOf(gathering) : emptyValues(origin ? [origin] : []),
   })
   const { errors } = form.formState
+  const projectsMissing = projectsFailed && (projects === undefined || settledOrigin === undefined || errors.projectIds !== undefined)
   const { action, pending, submit: run } = useSubmission()
   const focusAfterSave = useFocusAfterSave(pending)
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
@@ -250,7 +257,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   async function usableData<R extends { status: number; data: unknown }>(query: UseQueryResult<R, unknown>, gone = noAnswer) {
     const answer = query.isFetching ? await query.refetch({ cancelRefetch: false }) : query
     if (wasLeft() || statusOf(answer.data) === 401) return undefined
-    const data = failedToLoad(answer) ? undefined : dataOf(answer.data)
+    const data = failedToLoad(answer) ? undefined : loadedData(answer)
     if (data === undefined) {
       refuseWith(statusOf(answer.data) === 404 ? gone : noAnswer)
       void query.refetch()
@@ -793,14 +800,15 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                     <div role="status" className={saved ? undefined : 'sr-only'}>
                       {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
                     </div>
-                    {((projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
+                    <AlertRegion className="sr-only">{projectsMissing && `${translate('projects-field')}: ${translate('error-unexpected')}`}</AlertRegion>
+                    {(projectsMissing || (projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
                       <Controller
                         control={form.control}
                         name="projectIds"
                         render={({ field: { value, onChange } }) => (
                           <ProjectsField
                             id={`${id}-projectIds`}
-                            projects={projects ?? []}
+                            projects={projectsMissing ? [] : (projects ?? [])}
                             disabled={pending}
                             gathering={gathering}
                             origin={origin}
@@ -810,7 +818,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                               onChange(projectIds)
                             }}
                             error={textOfProjectsError()}
-                            preview={<ProjectsPreview ticked={value} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
+                            failure={projectsMissing && <LoadFailed retry={projectsQuery.refetch} focusAfterwards={`${id}-projectIds-legend`} announcedElsewhere />}
+                            preview={!projectsMissing && <ProjectsPreview ticked={value} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
                           />
                         )}
                       />

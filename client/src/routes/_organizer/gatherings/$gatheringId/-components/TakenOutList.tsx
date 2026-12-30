@@ -1,26 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
-import { changeLineUpAt, useListLineUpAt, useListSections } from '@/api/generated/api'
+import { changeLineUpAt } from '@/api/generated/api'
+import type { GatheringLineUpMember, Section } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { Alert } from '@/components/ui/alert'
 import { useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
 import { messageOfAnswer } from '@/lib/refusal'
+import { resultRendered } from '@/lib/resultRendered'
 
 /** The list "Taken out" of the section "At this gathering": every member of a line-up of the gathering who is taken out there, each with "Take back". After taking back, once the reloaded list shows, the focus moves to the heading of the list, or to the heading of the section once the list is empty. The notice names the member only when the server took the member back. */
-export function TakenOutList({ gatheringId }: { gatheringId: number }) {
+export function TakenOutList({ gatheringId, lineUp, sections }: { gatheringId: number; lineUp: GatheringLineUpMember[]; sections: Section[] }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
-  const lineUp = dataOf(useListLineUpAt(gatheringId).data)
-  const sections = dataOf(useListSections().data)
   const heading = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState<Message>()
   const [refocus, setRefocus] = useState(0)
   const { action, failure, submit } = useSubmission()
   const listId = useId()
-  const takenOut = lineUp?.filter((member) => member.takenOut) ?? []
-  const sectionNames = new Map(sections?.map((section) => [section.id, section.name]))
+  const takenOut = lineUp.filter((member) => member.takenOut)
+  const sectionNames = new Map(sections.map((section) => [section.id, section.name]))
 
   useEffect(() => {
     if (refocus === 0) return
@@ -33,6 +32,7 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
       const result = await changeLineUpAt(gatheringId, { takeBack: [invitationId] })
       if (result.status !== 200) return messageOfAnswer(result, { gone: 'error-gathering-gone' })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
+      await resultRendered()
       if (result.data.takenBack > 0) setNotice({ id: 'taken-out-taken-back', args: { name } })
       setRefocus((count) => count + 1)
       return true

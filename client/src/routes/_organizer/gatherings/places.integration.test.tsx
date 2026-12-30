@@ -17,9 +17,9 @@ import type { Gathering, GatheringInput } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const twoPlaces: Gathering = {
   id: 1,

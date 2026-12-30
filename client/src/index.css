@@ -37,7 +37,7 @@
 }
 
 @custom-variant after-section {
-  &:is(:is([data-slot='section'], [data-slot='sections']) + *, [data-group]:has(> :is([data-slot='section'], [data-slot='sections']):last-child) + [data-group] > :first-child) {
+  &:is(:is([data-slot='section'], [data-slot='sections']) + *, :is([data-slot='section'], [data-slot='sections']) + .sr-only[role='alert'] + *, [data-group]:has(> :is([data-slot='section'], [data-slot='sections']):last-child) + [data-group] > :first-child) {
     @slot;
   }
 }
@@ -65,11 +65,13 @@
     --container-overview-side: 26rem;
     --overview-side-share: 40%;
     --font-weight-title: 650;
+    --animate-skeleton: skeleton-pulse 1.8s ease-in-out infinite;
 }
 
 @theme inline {
     --font-heading: 'Literata Variable', serif;
     --font-sans: 'Source Sans 3 Variable', sans-serif;
+    --color-skeleton: var(--skeleton);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -114,6 +116,7 @@
     --primary: #2f4a5a;
     --primary-foreground: #ffffff;
     --selected: color-mix(in srgb, var(--primary) 12%, var(--card));
+    --skeleton: color-mix(in srgb, var(--muted-foreground) 28%, transparent);
     --secondary: var(--background);
     --secondary-foreground: var(--foreground);
     --muted: var(--background);
@@ -155,6 +158,12 @@
     --success-soft: oklch(0.28 0.05 150);
     --border: #36434b;
     --input: #7f8d96;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
   }
 }
 

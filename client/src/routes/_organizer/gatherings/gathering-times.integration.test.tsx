@@ -23,10 +23,10 @@ import { renderApp, violations } from '@/testing/app'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { plain } from '@/testing/plain'
-import { setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { instanceIn } from '@/testing/settings'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 const berlin = 'Europe/Berlin'
 const helsinki = 'Europe/Helsinki'
 

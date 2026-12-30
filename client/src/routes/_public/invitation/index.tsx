@@ -14,13 +14,14 @@ import { useProjectPage } from '@/participation/useProjectPage'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { ownAnswer } from '@/participation/ownAnswer'
 import { authorization } from '@/participation/personalLink'
 import { sameResponse } from '@/participation/sameResponse'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { cn } from '@/lib/utils'
 import { messageOfAnswer } from '@/lib/refusal'
+import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { linkTexts } from '@/participation/responseTexts'
 import { Attendees } from './-components/Attendees'
 import { CalendarSection } from './-components/CalendarSection'
@@ -48,8 +49,7 @@ function ResponsePage() {
   if (moved.isError && !moved.data) throw moved.error
   if (page.data?.status === 404 && moved.isPending) return null
   if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('invitation-invalid')} />
-  if (page.isError) throw page.error
-  const data = dataOf(page.data)
+  const data = loadedData(page)
   if (!data) return null
   const { gathering, state, firstName, response, attendees, calendar, instanceTimeZone } = data
   const [firstDay, lastDay] = [dayOf(gathering.start), dayOf(gathering.end)]
@@ -57,10 +57,14 @@ function ResponsePage() {
   const lastDayToAnswer = gathering.lastDayToAnswer ? formatDay(gathering.lastDayToAnswer, locale) : undefined
   const changeable = translate('response-changeable', { day: lastDayToAnswer ?? formatDay(format(subDays(parseISO(firstDay), 1), 'yyyy-MM-dd'), locale) })
 
+  function showStored(stored: ResponseValues) {
+    return reloadAfterSave<typeof page.data>(queryClient, invitationQueryKey(secret), (shown) => (shown?.status === 200 ? { ...shown, data: { ...shown.data, response: stored } } : shown))
+  }
+
   async function save(values: ResponseValues): Promise<SaveResult> {
     const result = await answer(values, authorization(secret))
     if (result.status === 200) {
-      await queryClient.invalidateQueries({ queryKey: invitationQueryKey(secret) })
+      await showStored(result.data)
       return { status: 'saved', values: result.data }
     }
     if (result.status === 422) return { status: 'invalid', errors: result.data.errors }

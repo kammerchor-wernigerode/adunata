@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState } from 'react'
 import {
   getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
-  getGetGatheringQueryOptions,
   getListGatheringsQueryKey,
   getListInvitationsQueryKey,
   getListProjectsQueryKey,
@@ -19,18 +18,22 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import { destinationSteps, gatheringStep } from '@/app/steps'
+import { FieldFailed } from '@/components/FieldFailed'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { hasTimes } from '@/lib/dayOrTime'
 import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invite/choice'
+import { preselectionId } from '@/participation/invite/Preselection'
 import { useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
+import { loadGathering } from '../../-components/loadGathering'
 
 type InviteSearch = { step?: 'check' }
 
@@ -38,8 +41,8 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
-    const gathering = await queryClient.query(getGetGatheringQueryOptions(Number(gatheringId)))
-    if (gathering.status === 200 && (gathering.data.cancelled || gathering.data.ended || gathering.data.projectIds.length > 0)) {
+    const gathering = await loadGathering(queryClient, gatheringId)
+    if (gathering && (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0)) {
       throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
     }
   },
@@ -49,6 +52,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
 
 /** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
+  const failedToLoad = useFailedToLoad()
   const titleId = useId()
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -71,16 +75,17 @@ function InvitePage() {
 
   const lists = [members, sections, invitations, gatherings]
   const loadFailed = lists.some(failedToLoad)
-  const data = dataOf(gathering.data)
+  const data = loadedData(gathering)
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone(data !== undefined && hasTimes(data))
-  const memberList = loadFailed ? undefined : dataOf(members.data)
-  const sectionList = loadFailed ? undefined : dataOf(sections.data)
-  const currentInvitationList = loadFailed ? undefined : dataOf(invitations.data)
+  const memberList = loadFailed ? undefined : loadedData(members)
+  const sectionList = loadFailed ? undefined : loadedData(sections)
+  const currentInvitationList = loadFailed ? undefined : loadedData(invitations)
   const [shownInvitationList, setShownInvitationList] = useState(currentInvitationList)
   if (!leaving && shownInvitationList !== currentInvitationList) setShownInvitationList(currentInvitationList)
   const invitationList = leaving ? shownInvitationList : currentInvitationList
-  const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
-  const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
+  const gatheringList = loadFailed ? undefined : loadedData(gatherings)
+  const projectsFailed = failedToLoad(projects)
+  const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = memberList && sectionList && invitationList && gatheringList
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
@@ -174,6 +179,7 @@ function InvitePage() {
             labels={new Map([...invited].map((memberId) => [memberId, translate('invite-invited')]))}
             sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
             projects={projectList.filter((project) => project.activeLineUpCount > 0)}
+            projectsFailure={<FieldFailed failed={projectsFailed} name={translate('invite-preselection-projects')} retry={projects.refetch} focusAfterwards={preselectionId} />}
             options={gatheringOptions(gatheringList, id)}
             historyPosition={position}
             choice={choice}

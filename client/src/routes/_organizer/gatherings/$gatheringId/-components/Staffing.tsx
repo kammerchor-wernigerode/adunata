@@ -11,10 +11,7 @@ import type { Criteria, SectionFilter } from '@/participation/overviewStore'
 import { inSection, statuses } from './rows'
 import { StaffingBoxes } from './StaffingBoxes'
 import { sentenceParts, staffingOf, type Staffing as StaffingCounts } from './staffingCounts'
-import { foldStaffing, useStaffing } from './staffingStorage'
-
-/** The number of sections up to which a narrow block opens unfolded without a remembered choice. */
-const unfoldedUpTo = 6
+import { foldStaffing, opensUnfolded, useStaffing } from './staffingStorage'
 
 type StaffingProps = {
   rows: OverviewRow[]
@@ -29,7 +26,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   const [measure, width] = useWidthInRem()
   const chosen = useStaffing((state) => state.open)
   const isWide = width >= columnsWidth
-  const open = isWide || (chosen ?? sections.length <= unfoldedUpTo)
+  const open = isWide || opensUnfolded(chosen, sections.length)
   const groups: { key: SectionFilter; name: string }[] = [
     ...sections.map((section) => ({ key: `${section.id}` as const, name: section.name })),
     ...(rows.some((row) => inSection(row, 'none')) ? [{ key: 'none' as const, name: translate('overview-filter-no-section') }] : []),

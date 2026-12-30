@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, type ParsedLocation, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useCallback, useEffect, useId, useRef } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   getListProjectGatheringsQueryOptions,
   inviteToProject,
@@ -17,15 +17,18 @@ import { destinationSteps, projectStep } from '@/app/steps'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { activeMembers, gatheringOptions } from '@/participation/invite/choice'
+import { preselectionId } from '@/participation/invite/Preselection'
 import { emptyChoice, useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 import { GatheringSpan } from '@/components/GatheringSpan'
+import { FieldFailed } from '@/components/FieldFailed'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { finished } from '@/lib/succeeded'
+import { loadedData } from '@/lib/source'
+import { finished, orFallback } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
 import { recordSent, useSentInvitations } from '@/participation/invite/sentInvitations'
@@ -37,8 +40,8 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { projectId } }) => {
     await loadProject(queryClient, projectId)
-    const gatherings = await queryClient.query(getListProjectGatheringsQueryOptions(Number(projectId)))
-    if (gatherings.status === 200 && !takesResponses(gatherings.data)) {
+    const gatherings = await orFallback(() => queryClient.query(getListProjectGatheringsQueryOptions(Number(projectId))), undefined)
+    if (gatherings?.status === 200 && !takesResponses(gatherings.data)) {
       throw redirect({ to: '/projects/$projectId', params: { projectId } })
     }
   },
@@ -57,6 +60,7 @@ function skipped(count: number) {
 
 /** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
+  const failedToLoad = useFailedToLoad()
   const titleId = useId()
   const translate = useTranslate()
   const queryClient = useQueryClient()
@@ -84,14 +88,19 @@ function InvitePage() {
 
   const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
   const loadFailed = lists.some(failedToLoad)
-  const data = dataOf(project.data)
-  const upcoming = loadFailed ? undefined : dataOf(projectGatherings.data)?.upcoming
-  const lineUpList = loadFailed ? undefined : dataOf(lineUp.data)
-  const askedList = loadFailed ? undefined : dataOf(asked.data)
-  const memberList = loadFailed ? undefined : dataOf(members.data)
-  const sectionList = loadFailed ? undefined : dataOf(sections.data)
-  const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
-  const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
+  const data = loadedData(project)
+  const gatheringsOfProject = failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
+  const [foundOpenGathering, setFoundOpenGathering] = useState(false)
+  if (!foundOpenGathering && gatheringsOfProject && takesResponses(gatheringsOfProject)) setFoundOpenGathering(true)
+  const opensProject = !foundOpenGathering && gatheringsOfProject !== undefined && !takesResponses(gatheringsOfProject)
+  const upcoming = loadFailed || opensProject ? undefined : gatheringsOfProject?.upcoming
+  const lineUpList = loadFailed ? undefined : loadedData(lineUp)
+  const askedList = loadFailed ? undefined : loadedData(asked)
+  const memberList = loadFailed ? undefined : loadedData(members)
+  const sectionList = loadFailed ? undefined : loadedData(sections)
+  const gatheringList = loadFailed ? undefined : loadedData(gatherings)
+  const projectsFailed = failedToLoad(projects)
+  const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
 
   const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))
@@ -110,6 +119,10 @@ function InvitePage() {
     focusContinue.current = false
     target?.focus()
   }, [shown, ready, leaving])
+
+  useEffect(() => {
+    if (opensProject && isCurrentPage) void navigate({ to: '/projects/$projectId', params: { projectId }, replace: true })
+  }, [opensProject, isCurrentPage, navigate, projectId])
 
   const replaceWithEmptyChoice = useCallback(() => {
     const { publicHref } = router.buildLocation({ to: '/projects/$projectId/invite', params: { projectId }, search: {} })
@@ -232,6 +245,7 @@ function InvitePage() {
             skipped={skipped}
             sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
             projects={projectList.filter((other) => other.activeLineUpCount > 0 && other.id !== id)}
+            projectsFailure={<FieldFailed failed={projectsFailed} name={translate('invite-preselection-projects')} retry={projects.refetch} focusAfterwards={preselectionId} />}
             options={gatheringOptions(gatheringList)}
             historyPosition={position}
             choice={choice}

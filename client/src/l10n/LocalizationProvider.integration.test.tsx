@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { createQueryClient } from '@/lib/queryClient'
 import { chooseOption } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
@@ -24,9 +25,9 @@ function preferLanguages(languages: string[]) {
   Object.defineProperty(navigator, 'languages', { value: languages, configurable: true })
 }
 
-function openClient() {
+function openClient(queryClient = new QueryClient()) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <LocalizationProvider>
         <LanguageSwitcher />
       </LocalizationProvider>
@@ -38,15 +39,18 @@ describe('language of the client', () => {
   it('shows a notice when the catalogs cannot be loaded', async () => {
     server.use(http.get('*/api/catalogs/:locale', () => new HttpResponse(null, { status: 503 })))
     preferLanguages(['de-DE'])
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <LocalizationProvider>
-          <LanguageSwitcher />
-        </LocalizationProvider>
-      </QueryClientProvider>,
-    )
+    openClient(new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } }))
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByText(/cannot load its texts/)).toBeTruthy()
+  })
+
+  it('loads the catalogs again after one failure', async () => {
+    preferLanguages(['en'])
+    server.use(http.get('*/api/catalogs/en', () => new HttpResponse(null, { status: 502 }), { once: true }))
+    const queryClient = createQueryClient()
+    queryClient.setDefaultOptions({ queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 } })
+    openClient(queryClient)
+    expect(await screen.findByLabelText('Language')).toBeTruthy()
   })
 
   it('shows German text in a browser that prefers German', async () => {

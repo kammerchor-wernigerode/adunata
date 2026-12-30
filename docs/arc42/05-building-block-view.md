@@ -250,7 +250,7 @@ These alternatives were rejected.
 - One level for entities and one for features, as Feature-Sliced Design has them. The border between the two is hard to draw. One level for domain code is enough for the size of the client.
 - An index file per domain module that exports its parts again. It makes the bundler load a whole module for one part and hides no file from an import by path.
 
-Besides the two places named under [important interfaces](#important-interfaces), only `api/generated` sends requests to the API of the server. Some pages name a path of the API again to find the cached answers that a change makes stale. A change to the API reaches the client as a change of generated code. The [contract checks](08-cross-cutting-concepts.md#testing) fail until document and code match the server.
+Besides the two places named under [important interfaces](#important-interfaces), only `api/generated` sends requests to the API of the server. Every generated query passes through one function beside `api/generated`, which lets a query fail on an unexpected status, as the concept [State of a source of data](08-cross-cutting-concepts.md#state-of-a-source-of-data) describes. It lies there because generated code imports from no level above it. Some pages name a path of the API again to find the cached answers that a change makes stale. A change to the API reaches the client as a change of generated code. The [contract checks](08-cross-cutting-concepts.md#testing) fail until document and code match the server.
 
 ## Level 3
 

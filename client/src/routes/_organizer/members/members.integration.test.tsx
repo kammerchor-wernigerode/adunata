@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -21,10 +22,11 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, statusRegions, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { instanceIn } from '@/testing/settings'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -80,7 +82,7 @@ function holdAnswer(method: 'get' | 'put', route: string) {
 }
 
 function countStatus(): HTMLElement {
-  return screen.getAllByRole('status')[0]!
+  return statusRegions()[0]!
 }
 
 function visibleCount(): HTMLElement {
@@ -88,7 +90,7 @@ function visibleCount(): HTMLElement {
 }
 
 function copyStatus(): HTMLElement {
-  return screen.getAllByRole('status')[1]!
+  return statusRegions()[1]!
 }
 
 function copyButton(row: string): HTMLElement {
@@ -324,18 +326,22 @@ describe('member list', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false)
   })
 
-  it('shows no error while a page that opens after a failed load still loads the list', async () => {
+  it('shows no error of the last visit when the list opens again and loads', async () => {
     silenceProvokedErrors('fetch failed')
     signedIn()
+    server.use(http.get('*/api/members', () => HttpResponse.error()), instanceIn('Europe/Berlin'))
+    const { router } = renderApp('/members')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    await act(() => router.navigate({ to: '/settings' }))
     const reload = heldRequest('*/api/members')
-    server.use(http.get('*/api/members', () => HttpResponse.error(), { once: true }), reload.handler)
-    renderApp('/members')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
+    server.use(reload.handler)
+    act(() => void router.navigate({ to: '/members' }))
     await reload.asked()
     await act(resultRendered)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     reload.answer(HttpResponse.json([clara]))
     expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('leaves the focus on the main area when the list fails to load again after a press on the skip link', async () => {
@@ -589,11 +595,78 @@ describe('member form', () => {
     server.use(http.put('*/api/members/2', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members/2')
     const save = await screen.findByRole('button', { name: 'Save' })
-    const region = save.closest('form')!.querySelector('[role="alert"]')!
+    const region = save.parentElement!.nextElementSibling!
+    expect(region.getAttribute('role')).toBe('alert')
     expect(region.textContent).toBe('')
     await userEvent.click(save)
     const alert = await within(region as HTMLElement).findByText('Adunata did not answer. Try again in a moment.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+  })
+
+  it('keeps the typed name when the sections fail and offers them after "Try again"', async () => {
+    signedIn()
+    const sections = heldRequest('*/api/sections')
+    server.use(sections.handler)
+    const { container } = renderApp('/members/new')
+    const firstName = await screen.findByLabelText<HTMLInputElement>('First name')
+    await userEvent.type(firstName, 'Augusta')
+    await sections.asked()
+    sections.answer(new HttpResponse(null, { status: 500 }))
+    const missing = await screen.findByRole('group', { name: 'Section' })
+    expect(missing.closest('[role="alert"]')?.classList).not.toContain('empty:hidden')
+    expect(firstName.isConnected).toBe(true)
+    expect(firstName.value).toBe('Augusta')
+    expect(await violations(container)).toEqual([])
+    server.use(getListSectionsMockHandler(voices))
+    await userEvent.click(within(missing).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Section')))
+    expect(firstName.value).toBe('Augusta')
+  })
+
+  it('names a deleted section with the focus while the sections do not load', async () => {
+    signedIn([{ ...clara, sectionId: 12 }])
+    server.use(
+      http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })),
+      http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })),
+    )
+    const { container } = renderApp('/members/2')
+    await screen.findByRole('group', { name: 'Section' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const refused = (await screen.findByText('This section no longer exists. Choose another one.')).closest('[role="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(refused))
+    expect(await violations(container)).toEqual([])
+    server.use(getListSectionsMockHandler(voices))
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Section')))
+    expect(refused?.isConnected).toBe(true)
+  })
+
+  it('moves the focus to the error of a deleted section when the sections fail during the save', async () => {
+    signedIn([{ ...clara, sectionId: 12 }])
+    const sections = heldRequest('*/api/sections')
+    const change = heldRequest('*/api/members/2', 'put')
+    server.use(sections.handler, change.handler)
+    renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await change.asked()
+    sections.answer(new HttpResponse(null, { status: 500 }))
+    await screen.findByRole('group', { name: 'Section' })
+    change.answer(HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 }))
+    const refused = (await screen.findByText('This section no longer exists. Choose another one.')).closest('[role="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(refused))
+  })
+
+  it('keeps the focus on the error of a deleted section when the sections fail after it', async () => {
+    signedIn([{ ...clara, sectionId: 12 }])
+    const sections = heldRequest('*/api/sections')
+    server.use(sections.handler, http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    const refused = (await screen.findByText('This section no longer exists. Choose another one.')).closest('[role="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(refused))
+    sections.answer(new HttpResponse(null, { status: 500 }))
+    await screen.findByRole('group', { name: 'Section' })
+    expect(document.activeElement).toBe(refused)
   })
 
   it('returns the focus to "Save" after a failed save of a new member', async () => {
@@ -1407,7 +1480,7 @@ function counted(members: Member[], sections: Section[]) {
   return requests
 }
 
-/** Waits until the router is idle and no query fetches, and again after a pause, so a reload that starts a few tasks later has reached the mock too. */
+/** Waits until the router is idle and no query fetches, and again after the page has rendered the results, so a reload that starts with them has reached the mock too. */
 async function settled({ router, queryClient }: Pick<ReturnType<typeof renderApp>, 'router' | 'queryClient'>) {
   const idle = () =>
     waitFor(() => {
@@ -1415,7 +1488,7 @@ async function settled({ router, queryClient }: Pick<ReturnType<typeof renderApp
       expect(queryClient.isFetching()).toBe(0)
     })
   await idle()
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  await act(resultRendered)
   await idle()
 }
 
@@ -2053,7 +2126,7 @@ describe('section filter of the member list', () => {
     await screen.findByRole('link', { name: 'Anna Alt' })
     await settled({ router, queryClient })
     await openMoreFilters()
-    const invalidations = vi.spyOn(queryClient, 'invalidateQueries')
+    const invalidations = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
     try {
       await followDestination('Members')
       await waitFor(() => expect(requests).toBe(2))

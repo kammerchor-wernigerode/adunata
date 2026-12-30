@@ -1184,6 +1184,10 @@ error-time-offset = This time does not fit its time zone. Check the time and the
 error-language-unavailable = This language is not available. Choose another one.
 error-page-title = The page is not loading right now
 error-retry = Try again
+loading = Loading …
+loading-page = The page is loading.
+loading-part = Part of the page is still loading.
+loading-done = Everything is loaded.
 
 running-save = Saving …
 running-send = Sending …

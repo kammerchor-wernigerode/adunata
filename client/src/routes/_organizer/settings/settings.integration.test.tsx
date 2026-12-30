@@ -5,11 +5,12 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getListSectionsQueryKey } from '@/api/generated/api'
-import { getCurrentSessionMockHandler, getListMembersMockHandler, getListSectionsMockHandler } from '@/api/generated/api.msw'
+import { getListSectionsQueryKey, getReadSettingsQueryKey, type readSettingsResponse } from '@/api/generated/api'
+import { getCurrentSessionMockHandler, getListGatheringsMockHandler, getListMembersMockHandler, getListSectionsMockHandler } from '@/api/generated/api.msw'
 import type { FieldError, InstanceSettings, Member, Setting, SettingChanges } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { resultRendered } from '@/lib/resultRendered'
+import { availableData } from '@/lib/source'
 import { notAcceptedInForm } from '@/testing/answers'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
@@ -280,6 +281,7 @@ describe('retry of the settings while the sections fail', () => {
 
   it.each(['during', 'after'])('leaves the focus on a link of the navigation when the organizer moved to it and the sections fail %s the retry', async (moment) => {
     wideContainers()
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
     const { failSections, failSettings } = await retrySettings()
     if (moment === 'after') await failSettings()
     const link = screen.getByRole('link', { name: 'Gatherings' })
@@ -383,6 +385,19 @@ describe('form of a table', () => {
     expect(screen.queryByText('Saved.')).toBeNull()
   })
 
+  it('ends a save while the legal links still load', async () => {
+    instance()
+    renderApp('/settings/legal')
+    await enter('Address of the imprint', 'https://example.org/imprint')
+    const links = heldRequest('*/api/legal-links')
+    server.use(links.handler)
+    await userEvent.click(save())
+    await links.asked()
+    await saved()
+    await waitFor(() => expect(isLocked(save())).toBe(false))
+    links.answer(HttpResponse.json({}))
+  })
+
   it('sends only the changed settings and shows the new name in the header and the tab', async () => {
     const requests = instance({ stored: { 'contact.mail': 'orga@example.org' } })
     renderApp('/settings/ensemble')
@@ -393,6 +408,22 @@ describe('form of a table', () => {
     expect((await field('Name of the ensemble')).value).toBe('Vocal Ensemble Lindenhall')
     expect(await within(screen.getByRole('banner')).findByText('Vocal Ensemble Lindenhall')).toBeTruthy()
     await waitFor(() => expect(document.title).toBe('Edit Ensemble · Vocal Ensemble Lindenhall'))
+  })
+
+  it('keeps the saved value when a request that a link sent before the save answers after it', async () => {
+    instance({ stored: { 'ensemble.name': 'Choir' } })
+    const { queryClient } = renderApp('/settings/ensemble')
+    await enter('Name of the ensemble', 'Lindenhall')
+    const beforeSave = JSON.stringify(availableData({ data: queryClient.getQueryData<readSettingsResponse>(getReadSettingsQueryKey()), error: null }))
+    const settings = heldRequest('*/api/settings')
+    server.use(settings.handler)
+    await userEvent.hover(screen.getByRole('link', { name: 'Cancel' }))
+    await settings.asked()
+    await userEvent.click(save())
+    await saved()
+    settings.answer(new HttpResponse(beforeSave))
+    await act(resultRendered)
+    expect(JSON.stringify(queryClient.getQueryData(getReadSettingsQueryKey()))).toContain('Lindenhall')
   })
 
   it('removes a setting whose field was emptied', async () => {

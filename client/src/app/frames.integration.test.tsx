@@ -8,11 +8,11 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/ge
 import type { Member } from '@/api/generated/model'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { recordRequests, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
 const signedIn = getCurrentSessionMockHandler(ada)
@@ -151,8 +151,9 @@ describe('frame of the error page', () => {
     silenceProvokedErrors('fetch failed')
     let requests = 0
     serve(http.get('*/api/session', () => (++requests === 1 ? HttpResponse.error() : HttpResponse.json(ada))))
-    renderApp('/members')
+    const { queryClient } = renderApp('/members')
     await screen.findByRole('heading', { level: 1, name: notLoading })
+    await act(() => queryClient.refetchQueries({ queryKey: sessionQueryOptions().queryKey }))
     await screen.findByRole('link', { name: 'To the gatherings' })
     await expectFrame('max-w-reading')
     expect(headingInSection()).toBe(true)
@@ -234,17 +235,16 @@ describe('page for an unknown address', () => {
     return screen.findByRole('heading', { level: 1, name: unknown })
   }
 
-  it('stands still and asks for the session no more than twice when the session does not load', async () => {
+  it('stands still and asks for the session only once when the session does not load', async () => {
     silenceProvokedErrors('fetch failed')
     let requests = 0
     serve(http.get('*/api/session', () => (++requests < 6 ? HttpResponse.error() : HttpResponse.json(ada))))
     const { queryClient } = renderApp('/no/such/page')
     const main = await screen.findByRole('main')
-    await waitFor(() => expect(requests).toBeGreaterThanOrEqual(2))
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
-    expect(requests).toBe(2)
-    expect(screen.getByRole('main')).toBe(main)
     await unknownHeading()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(requests).toBe(1)
+    expect(screen.getByRole('main')).toBe(main)
     expect(linkInMain('To the sign-in')).toBeTruthy()
     await expectFrame('max-w-reading')
   })

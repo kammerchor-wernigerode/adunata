@@ -458,6 +458,17 @@ describe('page of an asked member in a project', () => {
     expect(within(linkSection()).queryByRole('button', { name: 'Revoke link' })).toBeNull()
   })
 
+  it('offers "Invite again" after "Try again" when the gatherings of the project failed', async () => {
+    serveAsked()
+    server.use(http.get('*/api/projects/7/gatherings', failure, { once: true }))
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('button', { name: 'Try again' })
+    await waitFor(() => expect(within(linkSection()).getAllByRole('alert')[0]!.textContent).toBe('Link to the project: Adunata did not answer. Try again in a moment.'))
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await within(linkSection()).findByRole('button', { name: 'Invite again' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Link to the project' })))
+  })
+
   it('offers no "Invite again" while no gathering takes responses', async () => {
     serveAsked(mia, false)
     renderApp('/projects/7/members/4')

@@ -17,6 +17,12 @@ export const useStaffing = create<StaffingState>()(
 
 followOtherTabs(useStaffing)
 
+const unfoldedUpTo = 6
+
+export function opensUnfolded(chosen: boolean | null, sections: number): boolean {
+  return chosen ?? sections <= unfoldedUpTo
+}
+
 export function foldStaffing(open: boolean): void {
   useStaffing.setState({ open })
 }

@@ -23,6 +23,8 @@ function useCatalog(locale: Locale) {
     queryKey: ['catalog', locale],
     queryFn: () => fetchCatalog(locale),
     staleTime: Infinity,
+    retry: 3,
+    networkMode: 'online',
     placeholderData: keepPreviousData,
   })
 }

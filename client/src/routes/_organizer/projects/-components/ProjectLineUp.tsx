@@ -5,9 +5,10 @@ import type { LineUpMember, Section } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { LineUpNames } from './LineUpNames'
 import { foldGroup, useLineUpGroups } from './lineUpStorage'
 import { RemindLineUp } from './RemindLineUp'
@@ -32,18 +33,19 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
 
 /** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to remind the members of the line-up who left a gathering unanswered and to edit the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
 export function ProjectLineUp({ projectId, onReminded }: { projectId: number; onReminded: (notice: Message) => Promise<void> }) {
+  const failedToLoad = useFailedToLoad()
   const translate = useTranslate()
   const lineUp = useListLineUp(projectId)
   const asked = useListAsked(projectId)
   const sections = useListSections()
   const projectGatherings = useListProjectGatherings(projectId)
-  const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
+  const gatherings = failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
   const closed = gatherings !== undefined && !takesResponses(gatherings)
   const [measure, width] = useWidthInRem()
   const choices = useLineUpGroups((state) => state.choices)
   const failed = failedToLoad(lineUp) || failedToLoad(sections)
-  const members = failed ? undefined : dataOf(lineUp.data)
-  const sectionList = failed ? undefined : dataOf(sections.data)
+  const members = failed ? undefined : loadedData(lineUp)
+  const sectionList = failed ? undefined : loadedData(sections)
   const inactive = members?.filter((member) => !member.active).length ?? 0
   const recipients = members?.filter((member) => member.remindable) ?? []
   const folds = width < wide && (members?.length ?? 0) >= foldFrom

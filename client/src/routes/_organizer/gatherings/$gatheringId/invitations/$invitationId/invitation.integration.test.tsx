@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getReadSettingsQueryKey } from '@/api/generated/api'
+import { getListLineUpAtQueryOptions, getReadSettingsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -21,12 +21,12 @@ import { createBundle, formatMessage, type Locale } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { gone, refusal } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
-import { setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
@@ -105,7 +105,7 @@ describe('invitation page for organizers', () => {
     const { queryClient } = invitationPage({ row: declinedByMember })
     server.use(http.get('*/api/settings', () => settings.clone()))
     expect((await screen.findByRole('radio', { name: 'No' })).getAttribute('aria-checked')).toBe('true')
-    await waitFor(() => expect(queryClient.getQueryData(getReadSettingsQueryKey())).toBeDefined())
+    await waitFor(() => expect(queryClient.getQueryState(getReadSettingsQueryKey())?.status).toMatch(/error|success/))
     await act(resultRendered)
     expect(screen.getByRole('button', { name: 'Save response' })).toBeTruthy()
     expect(screen.queryByText(/changed by/)).toBeNull()
@@ -159,11 +159,20 @@ describe('invitation page for organizers', () => {
     expect(screen.getByText(/changed by the member/)).toBeTruthy()
   })
 
+  it('stays usable when a line-up that the gathering does not need has failed', async () => {
+    const { queryClient } = invitationPage()
+    await screen.findByRole('radio', { name: 'Yes' })
+    await act(() => queryClient.prefetchQuery(getListLineUpAtQueryOptions(5)))
+    await act(resultRendered)
+    expect(queryClient.getQueryData(getListLineUpAtQueryOptions(5).queryKey)?.status).toBe(404)
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeTruthy()
+  })
+
   it('asks for the settings again on a page opened again after an error', async () => {
     const { queryClient, router } = invitationPage({ row: declinedByMember })
     server.use(http.get('*/api/settings', () => new HttpResponse(null, { status: 500 })))
     await screen.findByRole('radio', { name: 'No' })
-    await waitFor(() => expect(queryClient.getQueryData(getReadSettingsQueryKey())).toBeDefined())
+    await waitFor(() => expect(queryClient.getQueryState(getReadSettingsQueryKey())?.status).toBe('error'))
     expect(screen.queryByText(/changed by/)).toBeNull()
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
@@ -220,6 +229,41 @@ describe('invitation page for organizers', () => {
     expect(screen.getByRole('button', { name: 'Save response' })).toBeTruthy()
     expect(sent).toEqual({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null })
     expect(await violations(container)).toEqual([])
+  })
+
+  it('shows the saved response beside its notice when the overview does not load again', async () => {
+    invitationPage()
+    await screen.findByRole('radio', { name: 'No' })
+    server.use(
+      http.put('*/api/invitations/40/response', async ({ request }) => HttpResponse.json((await request.json()) as Record<string, unknown>)),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByText('Response of Sophie Graf saved.')).toBeTruthy()
+    expect(screen.getByText(/changed by an organizer/).previousElementSibling?.textContent).toBe('Declined')
+  })
+
+  it('loads the summary again on the page of the gathering when the overview failed after the save', async () => {
+    invitationPage()
+    await screen.findByRole('radio', { name: 'No' })
+    server.use(
+      http.put('*/api/invitations/40/response', async ({ request }) => HttpResponse.json((await request.json()) as Record<string, unknown>)),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await screen.findByText('Response of Sophie Graf saved.')
+    server.use(
+      getOverviewMockHandler({
+        rows: [{ ...sophie, status: 'declined', changedBy: 'organizer', changedAt: '2026-12-16T17:04:00Z' }],
+        sections: [],
+        cancellationMails: 0,
+        totals: { accepted: 0, tentative: 0, declined: 1, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
+      }),
+    )
+    await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
+    expect(await screen.findByRole('heading', { level: 2, name: '1 of 1 have answered' })).toBeTruthy()
   })
 
   it('returns the focus to "Save response" after a failed save', async () => {
@@ -420,6 +464,29 @@ describe('section "This gathering"', () => {
     return { changes, ...renderApp('/gatherings/5/invitations/41') }
   }
 
+  it.each([
+    ['the heading of the section', 'H2 This gathering', [inLineUp]],
+    ['the title when the member is not at the gathering', 'H1 Invitation of Clara Grün', []],
+  ])('keeps its failure while only the line-up loads again and then gives the focus to %s', async (_, focused, lineUp) => {
+    serve()
+    server.use(http.get('*/api/gatherings/5/line-up', () => HttpResponse.error()))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'This gathering' })
+    const section = within(heading.closest('section')!)
+    const retry = section.getByRole<HTMLButtonElement>('button', { name: 'Try again' })
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeTruthy()
+    const again = heldRequest('*/api/gatherings/5/line-up')
+    server.use(again.handler)
+    const requests = recordRequests(server)
+    await userEvent.click(retry)
+    await again.asked()
+    await act(resultRendered)
+    expect(retry.isConnected && isLocked(retry)).toBe(true)
+    expect(requests).toEqual(['GET /api/gatherings/5/line-up'])
+    again.answer(HttpResponse.json(lineUp))
+    await waitFor(() => expect(focusedHeading()).toBe(focused))
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
   it('follows "Personal link" with the sentence and the button', async () => {
     const { container } = serve()
     const heading = await screen.findByRole('heading', { level: 2, name: 'This gathering' })
@@ -504,7 +571,7 @@ describe('section "This gathering"', () => {
     server.use(http.post('*/api/gatherings/5/line-up', () => HttpResponse.json({ takenOff: 0, takenBack: 0 })))
     await confirmQuestion(takeOff, 'Take off this gathering')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
-    await screen.findByRole('heading', { level: 2, name: 'At this gathering' })
+    await screen.findByRole('heading', { level: 2, name: /at this gathering/i })
     expect(screen.queryByText(/was taken off this gathering/)).toBeNull()
   })
 

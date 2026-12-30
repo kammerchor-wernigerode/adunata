@@ -39,12 +39,12 @@ import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { reloadStores } from '@/testing/stores'
 import { wideContainers } from '@/testing/wideContainers'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
@@ -209,7 +209,7 @@ function partOf(): HTMLElement {
 function germanPage(gathering: Gathering) {
   reloadStores()
   organizerHandlers(gathering)
-  const queryClient = createQueryClient({ retry: false })
+  const queryClient = createQueryClient()
   onTestFinished(async () => {
     await queryClient.cancelQueries()
     queryClient.clear()
@@ -2436,11 +2436,11 @@ describe('end of the kept overview', () => {
     expect(overviewState()).toEqual(untouched)
   })
 
-  it('shows the defaults after a reload and keeps nothing in the storage of the browser', async () => {
+  it('shows the defaults after a reload and keeps nothing but the shape of its skeleton in the storage of the browser', async () => {
     localStorage.clear()
     sessionStorage.clear()
     const { router } = await openNarrowed()
-    expect([...Object.keys(localStorage), ...Object.keys(sessionStorage)]).toEqual([])
+    expect([...Object.keys(localStorage), ...Object.keys(sessionStorage)]).toEqual(['adunata.skeleton-shape'])
     cleanup()
     renderApp(router.history)
     await overviewShows()

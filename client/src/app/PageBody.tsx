@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Breadcrumbs } from '@/app/Breadcrumbs'
-import { type FrameKind, frameWidths, mainId } from '@/app/frame'
+import { type FrameKind, frameWidths } from '@/app/frame'
 import { LegalFooter } from '@/app/LegalFooter'
+import { mainId } from '@/lib/mainArea'
 import { cn } from '@/lib/utils'
 
 export function PageBody({ kind, besideSidebar = false, children }: { kind: FrameKind; besideSidebar?: boolean; children: ReactNode }) {

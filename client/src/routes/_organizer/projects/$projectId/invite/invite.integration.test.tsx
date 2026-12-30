@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
-import { getGetProjectQueryKey } from '@/api/generated/api'
+import { getGetProjectQueryKey, getListGatheringsQueryKey, getListProjectGatheringsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -24,6 +24,7 @@ import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/t
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { recordHeadings } from '@/testing/headings'
+import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
 import { isLocked } from '@/testing/signs'
 
@@ -152,6 +153,18 @@ async function continueToCheck() {
 }
 
 describe('selection of members for a project', () => {
+  it('keeps the step "Check" when a navigation to the same address fails to load the project again', async () => {
+    const { router, queryClient } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    server.use(http.get('*/api/projects/7', () => new HttpResponse(null, { status: 500 })))
+    await queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(7), refetchType: 'none' })
+    await act(() => router.navigate({ to: '.', search: true, state: true, replace: true }))
+    expect(queryClient.getQueryState(getGetProjectQueryKey(7))?.status).toBe('error')
+    expect(screen.getByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
+    expect(screen.queryByText('The page is not loading right now')).toBeNull()
+  })
+
   it('keeps the breadcrumbs in the step "Check"', async () => {
     openChoice()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
@@ -182,9 +195,9 @@ describe('selection of members for a project', () => {
     expect(deutsch('project-invite-subtitle', { name: 'Passion', count: 1 })).toBe('zu Passion mit einem kommenden Treffen')
   })
 
-  it('moves the focus to the main heading once "Try again" loads the choice', async () => {
+  it.each(['asked', 'gatherings'])('moves the focus to the main heading once "Try again" loads the choice after a failure of %s', async (list) => {
     handlers()
-    server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    server.use(http.get(`*/api/projects/7/${list}`, () => new HttpResponse(null, { status: 500 }), { once: true }))
     renderApp('/projects/7/invite')
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
     await screen.findByRole('checkbox', { name: /Ben Adler/ })
@@ -199,6 +212,48 @@ describe('selection of members for a project', () => {
   it('leads to the page of the project while no gathering takes responses', async () => {
     const { router } = openChoice({ upcoming: [entry(31, 'Probe', '2027-03-12', '2027-03-12', { deadlinePassed: true })] })
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+  })
+
+  it('leads to the page of the project in place of the choice when "Try again" finds no gathering that takes responses', async () => {
+    handlers({ upcoming: [entry(31, 'Probe', '2027-03-12', '2027-03-12', { deadlinePassed: true })] })
+    server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    const { router } = renderApp('/projects/7/invite')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(router.history.length).toBe(1)
+  })
+
+  it('leaves an organizer who pressed another link on the way there when "Try again" finds no gathering that takes responses', async () => {
+    handlers()
+    server.use(http.get('*/api/projects/7/gatherings', () => new HttpResponse(null, { status: 500 })))
+    const { router, queryClient } = renderApp('/projects/7/invite')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    await waitFor(() => expect(queryClient.getQueryState(getListGatheringsQueryKey())).toMatchObject({ status: 'success', fetchStatus: 'idle' }))
+    await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey(), refetchType: 'none' })
+    const gatheringsOfProject = heldRequest('*/api/projects/7/gatherings')
+    const gatheringList = heldRequest('*/api/gatherings')
+    server.use(gatheringsOfProject.handler, gatheringList.handler)
+    await userEvent.click(retry)
+    await gatheringsOfProject.asked()
+    await userEvent.click(screen.getByRole('link', { name: 'Gatherings' }))
+    await gatheringList.asked()
+    gatheringsOfProject.answer(HttpResponse.json({ upcoming: [], pastAndCancelled: [] }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
+    expect(router.state.location.pathname).toBe('/gatherings')
+    gatheringList.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(router.history.length).toBe(2)
+  })
+
+  it('keeps the check with its members when a later reload finds no gathering that takes responses', async () => {
+    const { router, queryClient } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    server.use(http.get('*/api/projects/7/gatherings', () => HttpResponse.json({ upcoming: [], pastAndCancelled: [] })))
+    await act(() => queryClient.refetchQueries({ queryKey: getListProjectGatheringsQueryKey(7) }))
+    await waitFor(() => expect(screen.queryByText('Probenwochenende')).toBeNull())
+    expect(router.state.location.pathname).toBe('/projects/7/invite')
+    expect(screen.getByText('Mia Lorenz')).toBeTruthy()
   })
 
   it('never ticks an asked member or a member of the line-up and names the asked ones it skipped', async () => {

@@ -1,6 +1,8 @@
 import type { StoreApi } from 'zustand'
 import type { PersistStorage } from 'zustand/middleware'
 import { useActions } from '@/hooks/actionStore'
+import { clearLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
+import { useSkeletonShape } from '@/hooks/skeletonShape'
 import { useSentInvitations } from '@/participation/invite/sentInvitations'
 import { useStoredChoices } from '@/participation/invite/storedChoices'
 import { useSends } from '@/participation/invite/useInvitationSend'
@@ -31,6 +33,8 @@ function reload<State>(store: PersistedStore<State>) {
 
 export function reloadStores() {
   reload(useOrder)
+  reload(useSkeletonShape)
+  clearLoadingAnnouncement()
   reload(pastYears)
   reload(withoutProjectYears)
   reload(pastProjectYears)

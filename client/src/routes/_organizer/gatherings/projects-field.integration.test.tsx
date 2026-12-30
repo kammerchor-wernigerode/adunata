@@ -11,14 +11,15 @@ import { getCurrentSessionMockHandler, getGetGatheringCountsMockHandler, getGetG
 import type { Gathering, GatheringInput, LineUpMember, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { resultRendered } from '@/lib/resultRendered'
 import { followDestination, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { recordRequests, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
@@ -80,7 +81,7 @@ function failingProjectPage() {
   server.use(http.get('*/api/projects/:id', () => HttpResponse.error()), http.get('*/api/projects/:id/gatherings', () => HttpResponse.error()))
 }
 
-/** Fails the first request of the list of projects and holds back the next one until the returned answer is called with a list. */
+/** Fails the first request of the list of projects, which the loader waits for, and holds back the one of `loadProjectsAgain` until the returned answer is called with a list. */
 function heldBackProjects() {
   const pending: ((projects: ListedProject[]) => void)[] = []
   server.use(
@@ -88,6 +89,10 @@ function heldBackProjects() {
     http.get('*/api/projects', async () => HttpResponse.json(await new Promise<ListedProject[]>((resolve) => pending.push(resolve))), { once: true }),
   )
   return pending
+}
+
+function loadProjectsAgain(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
 }
 
 function heldBackCounts() {
@@ -113,8 +118,10 @@ function observeProjects(queryClient: QueryClient) {
 
 async function projectsSettled(queryClient: QueryClient) {
   await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ fetchStatus: 'idle' }))
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  await act(resultRendered)
 }
+
+const outsideField = { ignore: 'fieldset p, .sr-only' }
 
 async function fillRequired() {
   await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
@@ -231,7 +238,9 @@ describe('field of the projects', () => {
   it('ticks the project it was opened from once a failed list loads again', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer', { past: true })])
     server.use(http.get('*/api/projects', () => HttpResponse.error(), { once: true }))
-    renderApp('/gatherings/new?project=7')
+    const { queryClient } = renderApp('/gatherings/new?project=7')
+    await screen.findByLabelText('Title')
+    loadProjectsAgain(queryClient)
     await screen.findByRole('checkbox', { name: 'Sommer' })
     expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
   })
@@ -250,8 +259,9 @@ describe('field of the projects', () => {
         { once: true },
       ),
     )
-    renderApp('/gatherings/new?project=7')
+    const { queryClient } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     for (const answer of pending) answer()
     await screen.findByRole('checkbox', { name: 'Sommer' })
@@ -259,12 +269,93 @@ describe('field of the projects', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
   })
 
+  it('offers the projects after "Try again" when their list failed once', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    server.use(http.get('*/api/projects', () => HttpResponse.error(), { once: true }))
+    const { container } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    const missing = await screen.findByRole('group', { name: 'Projects' })
+    expect(await violations(container)).toEqual([])
+    const projects = heldRequest('*/api/projects')
+    server.use(projects.handler)
+    await userEvent.click(within(missing).getByRole('button', { name: 'Try again' }))
+    await projects.asked()
+    expect(missing.isConnected).toBe(true)
+    projects.answer(HttpResponse.json([project(1, 'Passion'), project(7, 'Sommer')]))
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole('group', { name: 'Projects' })).getByText('Projects')))
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+  })
+
+  it('keeps its checkboxes when a list that shows fails to load again', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    const { queryClient } = renderApp('/gatherings/new?project=7')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }))
+    expect(queryClient.getQueryState(getListProjectsQueryKey())?.status).toBe('error')
+    await act(resultRendered)
+    expect(ticks()).toEqual(['[x] Passion', '[x] Sommer'])
+    expect(within(field()).queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it.each([
+    { older: 'without a project', list: [] },
+    { older: 'that lacks the project', list: [project(1, 'Passion')] },
+  ])('keeps the project it was opened from when an older list $older fails to load again', async ({ list }) => {
+    signedIn([])
+    failingProjectPage()
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
+    const sent = storing()
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
+    queryClient.setQueryData(getListProjectsQueryOptions().queryKey, { status: 200, data: list, headers: new Headers() }, { updatedAt: 1 })
+    await fillRequired()
+    expect(queryClient.getQueryState(getListProjectsQueryKey())?.status).toBe('error')
+    const retry = within(field()).getByRole('button', { name: 'Try again' })
+    await userEvent.click(save())
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeTruthy()
+    await waitFor(() => expect(isLocked(save())).toBe(false))
+    expect(sent).toEqual([])
+    await projectsSettled(queryClient)
+    server.use(getListProjectsMockHandler([project(1, 'Passion'), project(7, 'Sommer')]))
+    await userEvent.click(retry)
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    await userEvent.click(save())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
+  })
+
+  it('keeps a refusal with its focus in one field when the projects fail to load after it', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 }))
+    const { container } = renderApp('/gatherings/new?project=7')
+    await fillRequired()
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    const projects = heldRequest('*/api/projects')
+    server.use(projects.handler)
+    await userEvent.click(save())
+    const refusal = await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')
+    const focused = refusal.closest('[role="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(focused))
+    await projects.asked()
+    projects.answer(HttpResponse.error())
+    const retry = await within(field()).findByRole('button', { name: 'Try again' })
+    expect(field().contains(refusal)).toBe(true)
+    expect(document.activeElement).toBe(focused)
+    expect(within(field()).queryByRole('checkbox')).toBeNull()
+    expect(await violations(container)).toEqual([])
+    server.use(getListProjectsMockHandler([project(1, 'Passion')]))
+    await userEvent.click(retry)
+    await within(field()).findByRole('checkbox', { name: 'Passion' })
+    expect(within(field()).queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
   it('ticks the project it was opened from once a list answered with an error status loads again', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer', { past: true })])
     server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 })))
     const { queryClient } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
-    expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Sommer' })).toBeNull()
     server.use(getListProjectsMockHandler([project(1, 'Passion'), project(7, 'Sommer', { past: true })]))
     await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
     await screen.findByRole('checkbox', { name: 'Sommer' })
@@ -347,8 +438,9 @@ describe('field of the projects', () => {
     failingProjectPage()
     const pending = heldBackProjects()
     const sent = storing()
-    const { router } = renderApp('/gatherings/new?project=7')
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Save' }))).toBe(true))
@@ -362,8 +454,9 @@ describe('field of the projects', () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer')])
     const pending = heldBackProjects()
     const sent = storing()
-    renderApp('/gatherings/new?project=7')
+    const { queryClient } = renderApp('/gatherings/new?project=7')
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
     await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Save & add another' }))).toBe(true))
@@ -385,7 +478,7 @@ describe('field of the projects', () => {
     const pending: ((projects: ListedProject[]) => void)[] = []
     server.use(http.get('*/api/projects', async () => HttpResponse.json(await new Promise<ListedProject[]>((resolve) => pending.push(resolve))), { once: true }))
     await pressWithFocusOnBody(save())
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeTruthy()
     await waitFor(() => expect(isLocked(save())).toBe(false))
     expect(sent).toEqual([])
     await waitFor(() => expect(document.activeElement).toBe(save()))
@@ -394,7 +487,7 @@ describe('field of the projects', () => {
     await waitFor(() => expect(pending).toHaveLength(1))
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
@@ -418,7 +511,7 @@ describe('field of the projects', () => {
     server.use(http.get('*/api/gatherings/1/counts', () => new HttpResponse(null, { status: 500 })))
     const sent = answering(() => HttpResponse.json({ errors: [{ field: 'title', code: 'required' }] }, { status: 422 }))
     const { queryClient, router } = renderApp('/gatherings/1/edit')
-    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 500 }))
+    await waitFor(() => expect(queryClient.getQueryState(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     const pending = heldBackCounts()
     await pressWithFocusOnBody(save())
     expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
@@ -441,7 +534,7 @@ describe('field of the projects', () => {
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Save & add another' })
     await pressWithFocusOnBody(next)
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeTruthy()
     await waitFor(() => expect(isLocked(next)).toBe(false))
     expect(sent).toEqual([])
     await waitFor(() => expect(document.activeElement).toBe(next))
@@ -456,31 +549,27 @@ describe('field of the projects', () => {
     renderApp('/gatherings/new?project=7')
     await fillRequired()
     await userEvent.click(save())
-    expect((await screen.findByText(/did not answer|no longer exists/)).textContent).toBe('Adunata did not answer. Try again in a moment.')
+    expect((await screen.findByText(/did not answer|no longer exists/, outsideField)).textContent).toBe('Adunata did not answer. Try again in a moment.')
     expect(sent).toEqual([])
   })
 
-  it('saves nothing and says so while the load of the list of projects waits for the network', async () => {
+  it('saves nothing and says so when the list of projects fails again without a connection', async () => {
     signedIn([])
     server.use(http.get('*/api/projects', () => HttpResponse.error()))
     const sent = storing()
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await fillRequired()
-    await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     onlineManager.setOnline(false)
-    try {
-      void queryClient.resetQueries({ queryKey: getListProjectsQueryKey() })
-      await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'pending', fetchStatus: 'paused' }))
-      await pressWithFocusOnBody(save())
-      expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-      await waitFor(() => expect(isLocked(save())).toBe(false))
-      expect(sent).toEqual([])
-      await waitFor(() => expect(document.activeElement).toBe(save()))
-      expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
-      expect(router.state.location.pathname).toBe('/gatherings/new')
-    } finally {
-      onlineManager.setOnline(true)
-    }
+    onTestFinished(() => onlineManager.setOnline(true))
+    await queryClient.resetQueries({ queryKey: getListProjectsQueryKey() })
+    expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' })
+    await pressWithFocusOnBody(save())
+    expect(await screen.findByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeTruthy()
+    await waitFor(() => expect(isLocked(save())).toBe(false))
+    expect(sent).toEqual([])
+    await waitFor(() => expect(document.activeElement).toBe(save()))
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+    expect(router.state.location.pathname).toBe('/gatherings/new')
   })
 
   it('saves nothing when the session ends while it waits for the list of projects', async () => {
@@ -498,8 +587,9 @@ describe('field of the projects', () => {
       ),
     )
     const sent = storing()
-    const { router } = renderApp('/gatherings/new?project=7')
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Save' }))).toBe(true))
@@ -517,12 +607,12 @@ describe('field of the projects', () => {
     await fillRequired()
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     await userEvent.click(save())
-    const first = (await screen.findByText('Adunata did not answer. Try again in a moment.')).closest('[data-slot="alert"]')
+    const first = (await screen.findByText('Adunata did not answer. Try again in a moment.', outsideField)).closest('[data-slot="alert"]')
     await waitFor(() => expect(isLocked(save())).toBe(false))
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     await userEvent.click(save())
     await waitFor(() => expect(isLocked(save())).toBe(false))
-    const second = screen.getByText('Adunata did not answer. Try again in a moment.').closest('[data-slot="alert"]')
+    const second = screen.getByText('Adunata did not answer. Try again in a moment.', outsideField).closest('[data-slot="alert"]')
     expect(second).not.toBeNull()
     expect(second).not.toBe(first)
     expect(sent).toEqual([])
@@ -537,6 +627,7 @@ describe('field of the projects', () => {
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     observeProjects(queryClient)
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
     await waitFor(() => expect(isLocked(save())).toBe(true))
@@ -570,6 +661,7 @@ describe('field of the projects', () => {
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     observeProjects(queryClient)
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
     await waitFor(() => expect(isLocked(save())).toBe(true))
@@ -578,15 +670,16 @@ describe('field of the projects', () => {
     pending[0]!()
     await projectsSettled(queryClient)
     expect(requests.filter((request) => request === 'GET /api/projects')).toHaveLength(2)
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeNull()
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
     for (const answer of gatherings) answer()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    await act(resultRendered)
     expect(router.state.location.pathname).toBe('/gatherings/new')
     expect(requests).not.toContain('POST /api/gatherings')
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('Adunata did not answer. Try again in a moment.', outsideField)).toBeNull()
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
   })
 
@@ -595,8 +688,9 @@ describe('field of the projects', () => {
     failingProjectPage()
     const pending = heldBackProjects()
     storing()
-    const { router } = renderApp('/gatherings/new?project=7')
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
     await waitFor(() => expect(isLocked(save())).toBe(true))
@@ -610,8 +704,9 @@ describe('field of the projects', () => {
     server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()))
     const pending = heldBackProjects()
     const sent = storing()
-    const { router } = renderApp('/gatherings/new?project=7')
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
     await waitFor(() => expect(isLocked(save())).toBe(true))
@@ -634,8 +729,9 @@ describe('field of the projects', () => {
     server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()))
     const pending = heldBackProjects()
     const sent = storing()
-    const { router } = renderApp('/gatherings/new')
+    const { queryClient, router } = renderApp('/gatherings/new')
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent.map(({ projectIds }) => projectIds)).toEqual([[]]))
@@ -658,8 +754,9 @@ describe('field of the projects', () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer')])
     const pending = heldBackProjects()
     answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 }))
-    const { router } = renderApp('/gatherings/new?project=7')
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await fillRequired()
+    loadProjectsAgain(queryClient)
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
@@ -1037,7 +1134,7 @@ describe('preview below the field of the projects', () => {
     signedIn([oratorio], { ...rehearsal, projectIds: [1] })
     server.use(http.get('*/api/gatherings/1/counts', () => new HttpResponse(null, { status: 500 })))
     const { queryClient } = renderApp('/gatherings/1/edit')
-    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 500 }))
+    await waitFor(() => expect(queryClient.getQueryState(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     await tick('Weihnachtsoratorium')
     expect(preview()).toBeNull()
     expect(announced()).toBe('')

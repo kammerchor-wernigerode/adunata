@@ -16,7 +16,7 @@ const renderedClients: QueryClient[] = []
 /** Renders the whole client at a path or on a history, in English unless the test names a language, and against the API mocks of the test. Rendering again on the same history acts as a reload. */
 export function renderApp(at: string | RouterHistory, locale: Locale = 'en') {
   reloadStores()
-  const queryClient = createQueryClient({ retry: false })
+  const queryClient = createQueryClient()
   renderedClients.push(queryClient)
   const router = createAppRouter(queryClient, typeof at === 'string' ? createMemoryHistory({ initialEntries: [at] }) : at)
   const appIn = (language: Locale) => (
@@ -97,6 +97,16 @@ export function focusedHeading(): string | undefined {
 export async function followDestination(name: string) {
   await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
   await userEvent.click(within(await screen.findByRole('dialog', { name: 'Menu' })).getByRole('link', { name }))
+}
+
+export function loadingRegion(): HTMLElement {
+  const region = document.querySelector<HTMLElement>('[role="status"][data-slot="loading-status"]')
+  if (!region) throw new Error('The page has no region about its loading')
+  return region
+}
+
+export function statusRegions(): HTMLElement[] {
+  return screen.getAllByRole('status').filter((region) => region !== loadingRegion())
 }
 
 export async function openQuestion(trigger: string) {

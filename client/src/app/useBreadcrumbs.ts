@@ -9,9 +9,13 @@ function comparablePath(pathname: string | undefined) {
   return pathname?.replace(/\/+$/, '').toLowerCase()
 }
 
+function pathOfLoaded(match: { status: string; pathname: string } | undefined) {
+  return match?.status === 'pending' ? undefined : match?.pathname
+}
+
 function useOpenedPage() {
   const opened = useOpenedRoute()
-  const shown = useRouterState({ select: (state) => state.matches.at(-1)?.pathname })
+  const shown = useRouterState({ select: ({ matches }) => pathOfLoaded(matches.at(-1)) })
   const page = comparablePath(opened?.pathname)
   return {
     page,

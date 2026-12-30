@@ -11,6 +11,7 @@ import {
   useGetGathering,
   useOverview,
 } from '@/api/generated/api'
+import type { OverviewRow, ResponseValues } from '@/api/generated/model'
 import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/steps'
 import { ActionButton } from '@/components/ActionButton'
 import { NarrowColumn } from '@/components/NarrowColumn'
@@ -23,12 +24,14 @@ import { Alert } from '@/components/ui/alert'
 import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { useSubmission } from '@/hooks/useSubmission'
-import { dataOf } from '@/lib/dataOf'
+import { answeredData, loadedData } from '@/lib/source'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
+import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { sessionHasEnded } from '@/lib/session'
+import { loadGathering } from '../../../-components/loadGathering'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
 const invitationTexts = { gone: 'error-invitation-gone' }
@@ -47,8 +50,8 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invita
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
   loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
     void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
-    const overview = await queryClient.query(getOverviewQueryOptions(Number(gatheringId)))
-    const rows = dataOf(overview)?.rows
+    const [, overview] = await Promise.all([loadGathering(queryClient, gatheringId), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
+    const rows = answeredData(overview)?.rows
     if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
   },
   component: InvitationPage,
@@ -66,8 +69,8 @@ function InvitationPage() {
   const { action, failure, submit } = useSubmission()
   const resendId = useId()
   const revokeId = useId()
-  const gatheringData = dataOf(gathering.data)
-  const overviewData = dataOf(overview.data)
+  const gatheringData = loadedData(gathering)
+  const overviewData = loadedData(overview)
   const span = useGatheringSpan(gatheringData)
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone()
   if (!gatheringData || !overviewData) return null
@@ -77,7 +80,17 @@ function InvitationPage() {
   const { start, end, cancelled, ended } = gatheringData
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
   const name = `${row.firstName} ${row.lastName}`
-  const refresh = () => queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(Number(gatheringId)) })
+  const overviewKey = getOverviewQueryKey(Number(gatheringId))
+  const refresh = () => queryClient.invalidateQueries({ queryKey: overviewKey })
+
+  function showStored(stored: ResponseValues) {
+    const changed: Partial<OverviewRow> = { ...stored, changedBy: 'organizer', changedAt: new Date().toISOString() }
+    return reloadAfterSave<typeof overview.data>(queryClient, overviewKey, (shown) =>
+      shown?.status === 200
+        ? { ...shown, data: { ...shown.data, rows: shown.data.rows.map((other) => (other.invitationId === invitation ? { ...other, ...changed } : other)) } }
+        : shown,
+    )
+  }
 
   function act(send: typeof resend | typeof revoke, success: string, pressedId: string) {
     setNotice(undefined)
@@ -116,7 +129,7 @@ function InvitationPage() {
                 onSave={async (values): Promise<SaveResult> => {
                   const result = await answerForMember(row.invitationId, values)
                   if (result.status === 200) {
-                    await refresh()
+                    await showStored(result.data)
                     return { status: 'saved', values: result.data }
                   }
                   if (result.status === 422) return { status: 'invalid', errors: result.data.errors }

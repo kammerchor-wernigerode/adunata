@@ -10,7 +10,7 @@ import { useFragmentSecret } from '@/hooks/useFragmentSecret'
 import { useProjectPage } from '@/participation/useProjectPage'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
 import { PastGatherings } from './-components/PastGatherings'
 import { ProjectCard } from './-components/ProjectCard'
@@ -25,8 +25,7 @@ function ProjectLinkPage() {
   const page = useProjectPage(secret)
 
   if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('project-link-invalid')} />
-  if (page.isError && !page.data) throw page.error
-  const data = dataOf(page.data)
+  const data = loadedData(page)
   if (!data) return null
   const refetchFailed = page.isError
   const { name, description, firstName, inLineUp, gatherings, movedGathering, instanceTimeZone } = data

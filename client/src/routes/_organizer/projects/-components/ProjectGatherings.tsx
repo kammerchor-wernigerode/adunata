@@ -4,8 +4,9 @@ import { useListProjectGatherings } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { GatheringList } from '@/participation/GatheringList'
 import { MoreGatherings } from './MoreGatherings'
 
@@ -14,11 +15,12 @@ const openUpcoming = 4
 
 /** The section "Gatherings" of the page of a project with the way to create one in it. */
 export function ProjectGatherings({ projectId }: { projectId: number }) {
+  const failedToLoad = useFailedToLoad()
   const headingId = useId()
   const translate = useTranslate()
   const query = useListProjectGatherings(projectId)
   const failed = failedToLoad(query)
-  const gatherings = failed ? undefined : dataOf(query.data)
+  const gatherings = failed ? undefined : loadedData(query)
   const empty = gatherings !== undefined && gatherings.upcoming.length === 0 && gatherings.pastAndCancelled.length === 0
   const shown = gatherings && gatherings.upcoming.length > openUpcoming ? openUpcoming - 1 : openUpcoming
   const open = gatherings?.upcoming.slice(0, shown) ?? []

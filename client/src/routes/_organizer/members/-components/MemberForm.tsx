@@ -2,9 +2,10 @@ import { useQueryClient, type Query } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
 import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hook-form'
-import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
+import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, getListSectionsQueryOptions, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { FieldFailed } from '@/components/FieldFailed'
 import { Section } from '@/components/Section'
 import { SelectField } from '@/components/SelectField'
 import { Alert } from '@/components/ui/alert'
@@ -13,10 +14,11 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { availableData } from '@/lib/source'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
@@ -54,7 +56,11 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const [question, setQuestion] = useState<{ count: number; values: MemberValues }>()
   const [asking, setAsking] = useState(false)
   const focusAfterQuestion = useRef<string>(undefined)
-  const sections = dataOf(useListSections().data) ?? []
+  const failedToLoad = useFailedToLoad()
+  const sectionsQuery = useListSections()
+  const loadedSections = availableData(sectionsQuery)
+  const sections = loadedSections ?? []
+  const sectionsMissing = !loadedSections && failedToLoad(sectionsQuery)
   const form = useForm<MemberValues>({
     defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
     resolver: schemaResolver(memberSchema),
@@ -70,6 +76,10 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     await navigate({ to: '/members', search: memberListSearch(), state, replace: state !== undefined })
   }
 
+  function sectionsStandNow() {
+    return queryClient.getQueryData(getListSectionsQueryOptions().queryKey)?.status === 200
+  }
+
   function report(serverErrors: ServerFieldError[]) {
     if (serverErrors.some((error) => error.field === 'sectionId')) form.setValue('sectionId', null)
     for (const error of serverErrors) {
@@ -80,8 +90,9 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
       void queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
     const first = fields.find((field) => serverErrors.some((error) => error.field === field))
     setAsking(false)
-    focusAfterQuestion.current = first && `${id}-${first}`
-    if (first) focusAfterSave.focus(`${id}-${first}`)
+    const refusedId = first === 'sectionId' && !sectionsStandNow() ? `${id}-sectionId-error` : first && `${id}-${first}`
+    focusAfterQuestion.current = refusedId
+    if (refusedId) focusAfterSave.focus(refusedId)
     else focusAfterSave.focusPressed()
   }
 
@@ -176,7 +187,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
 
   function errorOf(field: FieldPath<MemberValues>) {
     const message = messageOfError(field, errors[field], memberTexts)
-    return <FieldError id={`${id}-${field}-error`} errors={message ? [{ message: translate(message.id, message.args) }] : []} />
+    return <FieldError id={`${id}-${field}-error`} tabIndex={field === 'sectionId' ? -1 : undefined} errors={message ? [{ message: translate(message.id, message.args) }] : []} />
   }
 
   return (
@@ -224,24 +235,29 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                 />
                 {errorOf('language')}
               </Field>
-              {(sections.length > 0 || errors.sectionId) && (
+              <FieldFailed failed={sectionsMissing} name={translate('member-section')} retry={sectionsQuery.refetch} focusAfterwards={`${id}-sectionId`} />
+              {(errors.sectionId !== undefined || sections.length > 0) && (
                 <Field data-invalid={errors.sectionId ? true : undefined}>
-                  <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>
-                  <Controller
-                    control={form.control}
-                    name="sectionId"
-                    render={({ field: { ref, value, onChange } }) => (
-                      <SelectField
-                        ref={ref}
-                        id={`${id}-sectionId`}
-                        label={translate('member-section')}
-                        value={String(value ?? '')}
-                        onChange={(chosen) => onChange(chosen === '' ? null : Number(chosen))}
-                        options={[{ value: '', label: translate('member-section-none') }, ...sections.map((section) => ({ value: String(section.id), label: section.name }))]}
-                        {...described('sectionId')}
+                  {loadedSections && (
+                    <>
+                      <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>
+                      <Controller
+                        control={form.control}
+                        name="sectionId"
+                        render={({ field: { ref, value, onChange } }) => (
+                          <SelectField
+                            ref={ref}
+                            id={`${id}-sectionId`}
+                            label={translate('member-section')}
+                            value={String(value ?? '')}
+                            onChange={(chosen) => onChange(chosen === '' ? null : Number(chosen))}
+                            options={[{ value: '', label: translate('member-section-none') }, ...sections.map((section) => ({ value: String(section.id), label: section.name }))]}
+                            {...described('sectionId')}
+                          />
+                        )}
                       />
-                    )}
-                  />
+                    </>
+                  )}
                   {errorOf('sectionId')}
                 </Field>
               )}

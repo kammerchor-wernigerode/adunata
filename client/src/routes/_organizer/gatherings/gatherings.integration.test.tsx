@@ -26,14 +26,14 @@ import type { Gathering, GatheringInput, ListedGathering, ListedProject, Respons
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
-import { focusedHeading, followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { focusedHeading, followDestination, pressWithFocusOnBody, renderApp, silenceProvokedErrors, statusRegions, violations } from '@/testing/app'
 import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { recordRequests, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 import { isLocked } from '@/testing/signs'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
@@ -306,7 +306,7 @@ function placesInput() {
 
 /** The line that names the gathering stored with save and add another. It comes before the announcements of the places. */
 function savedLine() {
-  return screen.getAllByRole('status')[0]!
+  return statusRegions()[0]!
 }
 
 function fieldOf(name: string) {
@@ -484,7 +484,7 @@ describe('gathering form', () => {
     renderApp('/gatherings/new')
     await fillNew()
     const save = screen.getByRole('button', { name: 'Save' })
-    const region = save.closest('form')!.querySelector('[role="alert"]:not([data-slot])') as HTMLElement
+    const region = [...save.closest('form')!.querySelectorAll<HTMLElement>('[role="alert"]:not([data-slot])')].at(-1)!
     expect(region.textContent).toBe('')
     await userEvent.click(save)
     const alert = await within(region).findByText('Adunata did not answer. Try again in a moment.')

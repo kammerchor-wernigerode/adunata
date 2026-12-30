@@ -12,7 +12,7 @@ export default defineConfig({
       schemas: './src/api/generated/model',
       mock: true,
       clean: true,
-      override: { header },
+      override: { header, query: { queryOptions: { path: './src/api/checkedAnswer.ts', name: 'withCheckedAnswer', useHooks: false } } },
     },
   },
   zod: {

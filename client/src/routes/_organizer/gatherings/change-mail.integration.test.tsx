@@ -17,9 +17,9 @@ import {
 import type { Gathering, GatheringInput, MembersToTell } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 
-const server = setupApiServer()
+const server = setupApiServer(...notFoundAheadOfGathering)
 
 const advent: Gathering = {
   id: 1,

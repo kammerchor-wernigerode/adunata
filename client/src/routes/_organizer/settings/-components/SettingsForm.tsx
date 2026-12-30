@@ -121,12 +121,13 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     const result = await orFallback(() => changeSettings({ changes }), undefined)
     await shownLongEnough()
     if (result?.status === 200) {
+      await queryClient.cancelQueries({ queryKey: getReadSettingsQueryKey() })
       queryClient.setQueryData(getReadSettingsQueryKey(), result)
       setShown(result.data.settings)
       form.setValues(valuesOf(result.data.settings))
       setOutcome('saved')
       focusAfterSave.focus(isTableLocked(result.data.settings, table) ? firstLockId : saveId)
-      await queryClient.invalidateQueries({ queryKey: getLegalLinksQueryKey() })
+      void queryClient.invalidateQueries({ queryKey: getLegalLinksQueryKey() })
       return true
     }
     if (result?.status === 422 && result.data.errors.some(({ field }) => nameOf(field))) {

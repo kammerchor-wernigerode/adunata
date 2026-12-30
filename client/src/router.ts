@@ -4,12 +4,16 @@ import { NotFound } from '@/app/NotFound'
 import { RouteError } from '@/app/RouteError'
 import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
+import { announceLoadingOf, forgetLoadingOfLeftPage } from '@/hooks/loadingAnnouncement'
+import { countPress } from '@/lib/aheadOfPress'
 import type { StartAndEnd } from '@/lib/dayOrTime'
+import { startPageClock } from '@/lib/pageClock'
+import { type ShownPage, shownPageOf } from '@/lib/shownPage'
 import { resetOverviewViewOutside } from '@/participation/overviewStore'
 import { resetMemberList } from '@/roster/memberListStore'
 import { routeTree } from './routeTree.gen'
 
-export type RouterContext = { queryClient: QueryClient }
+export type RouterContext = { queryClient: QueryClient; shownPage: () => ShownPage | undefined }
 
 function gatheringOf(page: { routeId: string; params: object; search: object } | undefined): number | undefined {
   if (page && 'gatheringId' in page.params) return Number(page.params.gatheringId)
@@ -18,11 +22,39 @@ function gatheringOf(page: { routeId: string; params: object; search: object } |
 }
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
-  const router = createRouter({ routeTree, history, context: { queryClient }, defaultErrorComponent: RouteError, defaultNotFoundComponent: NotFound, notFoundMode: 'root' })
+  const router = createRouter({
+    routeTree,
+    history,
+    context: { queryClient, shownPage: (): ShownPage | undefined => shownPageOf(router) },
+    defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: NotFound,
+    notFoundMode: 'root',
+    defaultPreload: 'intent',
+    defaultPreloadStaleTime: 0,
+    defaultPreloadGcTime: 0,
+    defaultStaleReloadMode: 'blocking',
+    defaultGcTime: 0,
+    defaultPendingMs: 1030,
+    defaultPendingMinMs: 500,
+  })
+  let openedPath: string | undefined
+  let loadingEntry: number | undefined
+  router.subscribe('onBeforeNavigate', ({ toLocation }) => {
+    countPress()
+    const { __TSR_index: entry } = toLocation.state
+    const redirected = entry === loadingEntry
+    loadingEntry = entry
+    if (toLocation.pathname === openedPath) return
+    openedPath = toLocation.pathname
+    if (!redirected) startPageClock()
+    announceLoadingOf(openedPath)
+  })
   onExpiredSession(queryClient, () => {
     if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })
   })
   router.subscribe('onResolved', ({ toLocation }) => {
+    loadingEntry = undefined
+    forgetLoadingOfLeftPage()
     if (currentDestination(toLocation.pathname)?.to !== '/members') resetMemberList()
     resetOverviewViewOutside(gatheringOf(router.state.matches.at(-1)))
   })

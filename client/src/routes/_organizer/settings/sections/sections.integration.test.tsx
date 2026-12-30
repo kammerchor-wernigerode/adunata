@@ -14,7 +14,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
 import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, statusRegions, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
@@ -120,7 +120,7 @@ function names(): string[] {
 }
 
 function moveStatus(): HTMLElement {
-  return [...screen.getAllByRole('status')].find((region) => region.classList.contains('sr-only'))!
+  return statusRegions().find((region) => region.classList.contains('sr-only'))!
 }
 
 describe('list of sections', () => {

@@ -4,8 +4,9 @@ import { getListSectionsQueryOptions, useListSections } from '@/api/generated/ap
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
+import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { loadedData } from '@/lib/source'
 import { Lock } from './-components/Lock'
 import { PasswordValue } from './-components/PasswordValue'
 import { SettingPanel } from './-components/SettingPanel'
@@ -17,20 +18,18 @@ import { changeableTables, isLocked, isTableLocked, serverTables } from './-comp
 import { useSettings } from './-components/useSettings'
 
 export const Route = createFileRoute('/_organizer/settings/')({
-  loader: {
-    ...settingsLoader,
-    handler: (options) => Promise.all([settingsLoader.handler(options), options.context.queryClient.prefetchQuery(getListSectionsQueryOptions())]),
-  },
+  loader: (options) => Promise.all([settingsLoader(options), options.context.queryClient.prefetchQuery(getListSectionsQueryOptions())]),
   component: SettingsPage,
 })
 
 function SettingsPage() {
+  const failedToLoad = useFailedToLoad()
   const id = useId()
   const translate = useTranslate()
   const { failed, loaded, refetch } = useSettings()
   const sectionsQuery = useListSections()
   const sectionsFailed = failedToLoad(sectionsQuery)
-  const sections = sectionsFailed ? undefined : dataOf(sectionsQuery.data)
+  const sections = sectionsFailed ? undefined : loadedData(sectionsQuery)
   const titleId = `${id}-title`
   const listsId = `${id}-lists`
   const rulesId = `${id}-rules`

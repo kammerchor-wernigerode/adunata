@@ -47,6 +47,7 @@ const answers: Record<string, unknown> = {
   'gatherings/5': gathering,
   'gatherings/5/counts': { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
   'gatherings/5/invitations': [],
+  'gatherings/5/line-up': [],
   'gatherings/5/overview': { rows: [], totals, sections, cancellationMails: 0 },
   'projects/7': project,
   'projects/7/gatherings': { upcoming: [], pastAndCancelled: [] },
