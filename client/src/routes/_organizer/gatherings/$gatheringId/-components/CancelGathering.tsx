@@ -21,6 +21,7 @@ export function CancelGathering({ gathering, onCancelled, onQuestionChange }: Ca
     const response = await orFallback(() => overview(gathering.id), undefined)
     if (response?.status !== 200) return undefined
     const { cancellationMails } = response.data
+    if (typeof cancellationMails !== 'number') return undefined
     return { description: cancellationMails > 0 ? translate('gathering-delete-mails', { count: cancellationMails }) : undefined }
   }
 

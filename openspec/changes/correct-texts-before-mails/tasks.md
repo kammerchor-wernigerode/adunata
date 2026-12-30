@@ -7,6 +7,7 @@
 - [x] 1.3 Cover the remaining scenarios of the two requirements about the number of mails in `invitation-actions.integration.test.tsx`, and adapt the tests there that expect the number at once or expect the general sentence to stay after the overview arrived. Verify that these tests pass.
 - [x] 1.4 Adapt the case "the cancellation" of "warning about the last state after an action that changes the shown rows" in `client/src/app/lastState.integration.test.tsx`, because the held overview now gets the request of the question first. Verify that it still waits for the load that follows the cancellation, and that `overview.integration.test.tsx` and `loading.integration.test.tsx` of the gathering pass.
 - [x] 1.5 Update the row that names `DestructiveQuestion` in `docs/arc42/08-cross-cutting-concepts.md` as the section arc42 of `design.md` says. Verify that it matches the code and that `python3 dev/markdown_links.py` prints nothing.
+- [x] 1.6 Keep the general sentence in `CancelGathering.tsx` when an answer with status 200 holds no number. Verify with a case for an empty answer in the test "keeps the general sentence when the request of the question ..." of `invitation-actions.integration.test.tsx`, which fails on an assertion without the check.
 
 ## 2. Text about asked members in the step "Check"
 

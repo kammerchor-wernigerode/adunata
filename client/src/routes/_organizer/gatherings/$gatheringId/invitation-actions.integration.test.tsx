@@ -254,6 +254,7 @@ describe('invitation actions', () => {
     it.each([
       ['gets no answer', () => HttpResponse.error()],
       ['is refused', () => new HttpResponse(null, { status: 500 })],
+      ['gets an empty answer', () => new HttpResponse(null, { status: 200 })],
     ])('keeps the general sentence when the request of the question %s', async (_, failed) => {
       const { answerAndSettle } = await askWithHeldOverview()
       await answerAndSettle(failed())
