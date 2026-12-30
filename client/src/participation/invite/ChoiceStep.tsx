@@ -265,7 +265,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
                 label={labels.get(String(member.id))}
                 note={
                   reinvitable.has(String(member.id)) && (
-                    <TextWithRoom room={translate('invite-invited-again')}>
+                    <TextWithRoom className="items-center" room={translate('invite-invited-again')}>
                       {translate(ticked.includes(String(member.id)) ? 'invite-invited-again' : 'invite-asked')}
                     </TextWithRoom>
                   )
