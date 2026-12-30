@@ -33,6 +33,6 @@
 
 ## 5. Documentation
 
-- [ ] 5.1 Update the sections of `docs/arc42/` that `design.md` names.
-- [ ] 5.2 Update `docs/operating/personal-data.md` where it lists the stored data, the periods, what goes with a project or a member, the field `line_ups_and_links`, the projects without a gathering and what organizers see.
-- [ ] 5.3 Name the shortlist in `retention.response-days` in `docs/operating/configuration.md` and in the sentence about restored data in `docs/operating/backup.md`.
+- [x] 5.1 Update the sections of `docs/arc42/` that `design.md` names.
+- [x] 5.2 Update `docs/operating/personal-data.md` where it lists the stored data, the periods, what goes with a project or a member, the field `line_ups_and_links`, the projects without a gathering and what organizers see.
+- [x] 5.3 Name the shortlist in `retention.response-days` in `docs/operating/configuration.md` and in the sentence about restored data in `docs/operating/backup.md`.
