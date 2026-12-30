@@ -414,7 +414,7 @@ The data of a page are critical or secondary.
 |Kind|Meaning|Failure|
 |-|-|-|
 |Critical|The title or the main content needs them.|The whole page shows its error notice at once.|
-|Secondary|They belong to an [area of the page](12-glossary.md) or only give a link its target.|Only the area shows a failure with its own retry. A link without its target is disabled.|
+|Secondary|They belong to an [area of the page](12-glossary.md) or only give a link its target.|For data of an area, only the area shows a failure with its own retry.|
 
 Secondary data that only give a link its target, such as the list of gatherings for the links to the previous and the next gathering, belong to no area. The link is disabled until they are there, and no failure shows. A failure notice was rejected, because the page that lists the targets reports the failure and offers the retry.
 
