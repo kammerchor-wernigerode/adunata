@@ -1294,7 +1294,7 @@ describe('remind pending members', () => {
     ['deadlinePassed', () => refusal('gathering', 'deadlinePassed'), 'The deadline for responses has passed in the meantime.'],
     ['begun', () => refusal('gathering', 'begun'), 'This gathering has begun in the meantime.'],
     ['a code it does not know', () => refusal('gathering', 'eclipsed'), 'Adunata did not accept this. Reload the page and try again.'],
-    ['a deleted gathering', gone, 'This gathering no longer exists.'],
+    ['a deleted gathering', gone, 'This gathering no longer exists. To the gatherings'],
     ['a wrong address', () => new HttpResponse(null, { status: 403 }), 'Adunata accepts nothing from the address of this page. Tell the operator.'],
   ])('keeps the dialog open and names the reason when the server refuses with %s', async (_, answer, text) => {
     server.use(http.post('*/api/gatherings/5/reminders', answer))
@@ -1992,7 +1992,7 @@ describe('notify members', () => {
 
   it.each([
     ['a cancelled gathering', () => refusal('gathering', 'cancelled'), 'This gathering was cancelled in the meantime.'],
-    ['a deleted gathering', gone, 'This gathering no longer exists.'],
+    ['a deleted gathering', gone, 'This gathering no longer exists. To the gatherings'],
     ['a fault of the server', failure, failedText],
   ])('keeps the dialog open and names %s', async (_, answer, text) => {
     server.use(http.post('*/api/gatherings/5/notifications', answer))

@@ -459,15 +459,6 @@ describe('form of a project', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
   })
 
-  it('sends the form of a project deleted elsewhere to the gathering list', async () => {
-    signedIn()
-    const { router, queryClient } = renderApp('/projects/7/edit')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeTruthy()
-    server.use(http.get('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
-    await act(() => queryClient.refetchQueries())
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
   it('locks every field and button while saving', async () => {
     signedIn()
     const pending: (() => void)[] = []
@@ -503,16 +494,6 @@ describe('form of a project', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(deutsch('project-edit-title', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium bearbeiten')
-  })
-
-  it('sends a save of a project deleted meanwhile to the gathering list', async () => {
-    signedIn()
-    const { router, queryClient } = renderApp('/projects/7/edit')
-    await screen.findByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })
-    server.use(http.put('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
-    await save()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-    expect(queryClient.getQueryData(['/api/projects/7'])).toBeUndefined()
   })
 
   it('counts a too long description after trimming white space as the server does', async () => {

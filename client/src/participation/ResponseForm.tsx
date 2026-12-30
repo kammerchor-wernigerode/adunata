@@ -5,6 +5,7 @@ import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, Re
 import { ActionButton } from '@/components/ActionButton'
 import { DatePicker } from '@/components/DatePicker'
 import { DayLabels } from '@/components/DayLabels'
+import { FailureAlert } from '@/components/FailureAlert'
 import { PresenceBar } from '@/participation/PresenceBar'
 import { StatusSign } from '@/participation/StatusSign'
 import { Alert } from '@/components/ui/alert'
@@ -614,7 +615,7 @@ export function ResponseForm({
             </ActionButton>
           </div>
         )}
-        <div role="alert">{errors.form && <Alert variant="error">{translate(errors.form.id, errors.form.args)}</Alert>}</div>
+        <div role="alert">{errors.form && <FailureAlert failure={errors.form} />}</div>
       </FieldGroup>
     </form>
   )

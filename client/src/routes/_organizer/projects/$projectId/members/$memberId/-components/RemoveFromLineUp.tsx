@@ -7,6 +7,7 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
+import { projectGone } from './goneTexts'
 
 type RemoveFromLineUpProps = {
   projectId: number
@@ -34,11 +35,7 @@ export function RemoveFromLineUp({ projectId, entry, disabled, onQuestionChange 
   async function remove() {
     const result = await changeLineUp(projectId, { removedMemberIds: [entry.memberId] })
     await shownLongEnough()
-    if (result.status === 404) {
-      await navigate({ to: '/gatherings' })
-      return true
-    }
-    if (result.status !== 201) return messageOfAnswer(result)
+    if (result.status !== 201) return messageOfAnswer(result, { gone: projectGone })
     await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
     await navigate({ to: '/projects/$projectId', params: { projectId: String(projectId) }, state: result.data.removed > 0 ? { lineUpRemoved: name } : {} })
     return true

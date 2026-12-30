@@ -10,9 +10,16 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 import { showQueuedMail } from './queuedMail'
+import type { TakenOutHandler } from './rows'
+
+type MailNoticeProps = {
+  row: OverviewRow
+  gathering: Gathering
+  onTakenOut: TakenOutHandler
+}
 
 /** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend. An open gathering sends the invitation again, a cancelled one only a failed mail as the cancellation, and an ended one offers no action. After a send the row shows the new mail as waiting, without the action, until the overview has loaded again. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice and for a row that is not notified yet. */
-export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Gathering }) {
+export function MailNotice({ row, gathering, onTakenOut }: MailNoticeProps) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
   const { action, pending, failure, submit, reset } = useSubmission()
@@ -53,8 +60,13 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
               aria-label={translate('overview-resend-name', { name: `${row.firstName} ${row.lastName}` })}
               onClick={() =>
                 submit(async () => {
+                  await onTakenOut(false)
                   const result = await send(row.invitationId)
-                  if (result.status !== 204) return messageOfAnswer(result, { gone: 'error-invitation-gone' })
+                  if (result.status === 404) {
+                    await onTakenOut(true)
+                    return true
+                  }
+                  if (result.status !== 204) return messageOfAnswer(result)
                   await showQueuedMail(queryClient, gathering.id, (shown) =>
                     shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !gathering.cancelled } : shown,
                   )

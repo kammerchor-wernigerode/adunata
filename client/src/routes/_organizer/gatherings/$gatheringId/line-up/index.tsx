@@ -13,20 +13,22 @@ import type { GatheringLineUpMember } from '@/api/generated/model'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
 import { lockedLink } from '@/components/lockedLink'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useLast } from '@/hooks/useLast'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
 import { matchesName } from '@/roster/matchesName'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
@@ -64,10 +66,10 @@ function GatheringLineUpPage() {
   const { gatheringId } = Route.useParams()
   const id = Number(gatheringId)
   const gatheringQuery = useGetGathering(id)
-  const gathering = loadedData(gatheringQuery)
+  const gathering = useLast(dataUnlessGone(gatheringQuery))
   const span = useGatheringSpan(gathering)
   const lineUpQuery = useListLineUpAt(id)
-  const lineUp = loadedData(lineUpQuery)
+  const lineUp = useLast(dataUnlessGone(lineUpQuery))
   const sectionsQuery = useListSections()
   const sections = loadedData(sectionsQuery)
   const [chosen, setChosen] = useState<Record<number, boolean>>({})
@@ -125,11 +127,7 @@ function GatheringLineUpPage() {
     return submit(async () => {
       const result = await changeLineUpAt(id, { takeOff: takingOff.map((member) => member.invitationId), takeBack: takingBack.map((member) => member.invitationId) })
       await shownLongEnough()
-      if (result.status === 404) {
-        await navigate({ to: '/gatherings' })
-        return true
-      }
-      if (result.status !== 200) return messageOfAnswer(result, formTexts)
+      if (result.status !== 200) return messageOfAnswer(result, { ...formTexts, gone: 'error-gathering-gone' })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
       const { takenOff, takenBack } = result.data
       await navigate({ ...overview, state: takenOff + takenBack > 0 ? { gatheringLineUpSaved: { takenOff, takenBack } } : {} })
@@ -139,6 +137,7 @@ function GatheringLineUpPage() {
 
   return (
     <>
+      <RecordGone record="gathering" gone={[gatheringQuery, lineUpQuery].some(isGone)} />
       <PageTitle title={translate('taken-out-page-title', { title: gathering.title })} subtitle={span} />
       <Section className="flex flex-col gap-5">
         <FieldSet ref={fields} className="min-w-0 gap-3">
@@ -190,7 +189,7 @@ function GatheringLineUpPage() {
             ))}
           </ul>
         )}
-        <ActionBar alert={failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}>
+        <ActionBar alert={failure && <FailureAlert failure={failure} />}>
           <ActionButton id={saveId} action={action} runningText="running-save" onClick={() => void save()}>
             {translate('member-save')}
           </ActionButton>

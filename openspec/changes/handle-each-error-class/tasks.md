@@ -12,11 +12,11 @@ Scenario names refer to the specs of this change. Tests hold a request with `hel
 
 ## 2. Missing record on write
 
-- [ ] 2.1 Add the component that shows a message with the link of its record and use it in every alert of a form, a page and a dialog. Verify with tests for "Question about a gathering that no longer exists", "Form of a member" and "Moving a section", and that a page behind a personal link shows no link.
-- [ ] 2.2 Keep the page open after status 404 in the form of a project, on both line-up pages, in `RemoveFromLineUp` and in `CancelGathering`. Verify with tests for "Save of a deleted project", "Save of the line-up of a deleted project" for both pages, "Removal from the line-up of a deleted project" and "Deleted meanwhile".
-- [ ] 2.3 Keep the last record on every page with input and show the text above it, and drop the state `asked` of the member and the section. Verify with tests for "Member deleted by somebody else", for each page of "Other pages with input", for "Own deletion" of a member and of a section, and that the text stands only once after a refused save.
-- [ ] 2.4 Mark the cached record as stale wherever a page learns of status 404. Verify with tests for "Cancel after a refused save", for the same after the dialog about the mail, for "Cancel after the check of a join" and for a reload of the counts.
-- [ ] 2.5 Load the overview again after a resend that answers 404 and show the text above its list. Verify with a test for "Member taken out meanwhile".
+- [x] 2.1 Add the component that shows a message with the link of its record and use it in every alert of a form, a page and a dialog. Verify with tests for "Question about a gathering that no longer exists", "Form of a member" and "Moving a section", and that a page behind a personal link shows no link.
+- [x] 2.2 Keep the page open after status 404 in the form of a project, on both line-up pages, in `RemoveFromLineUp` and in `CancelGathering`. Verify with tests for "Save of a deleted project", "Save of the line-up of a deleted project" for both pages, "Removal from the line-up of a deleted project" and "Deleted meanwhile".
+- [x] 2.3 Keep the last record on every page with input and show the text above it, and drop the state `asked` of the member and the section. Verify with tests for "Member deleted by somebody else", for each page of "Other pages with input", for "Own deletion" of a member and of a section, and that the text stands only once after a refused save.
+- [x] 2.4 Mark the cached record as stale wherever a page learns of status 404. Verify with tests for "Cancel after a refused save", for the same after the dialog about the mail, for "Cancel after the check of a join" and for a reload of the counts.
+- [x] 2.5 Load the overview again after a resend that answers 404 and show the text above its list. Verify with a test for "Member taken out meanwhile".
 
 ## 3. Form of a gathering
 

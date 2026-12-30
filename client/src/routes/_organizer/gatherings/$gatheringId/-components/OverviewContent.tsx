@@ -5,10 +5,13 @@ import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated
 import type { Gathering, Overview, Section } from '@/api/generated/model'
 import { SearchField } from '@/components/SearchField'
 import { SelectField } from '@/components/SelectField'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { dayOf } from '@/lib/dayOrTime'
+import { resultRendered } from '@/lib/resultRendered'
 import { changeOverviewView, noFilter, useOverviewView, type Criteria, type Grouping, type SectionFilter, type Sort } from '@/participation/overviewStore'
 import { DownloadOverview } from './DownloadOverview'
 import { OverviewFilters } from './OverviewFilters'
@@ -45,6 +48,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
   const { criteria: chosen, expanded, sort, grouping: chosenGrouping } = useOverviewView(gathering.id)
   const [notice, setNotice] = useState<Message>()
   const [focusNotice, setFocusNotice] = useState(false)
+  const [takenOut, setTakenOut] = useState(false)
   const needChip = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
   const { rows, sections } = overview
@@ -55,7 +59,8 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
   })
 
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
-  if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return null
+  const takenOutText = takenOut && <Alert variant="error">{translate('error-invitation-gone')}</Alert>
+  if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return takenOutText && <div role="alert">{takenOutText}</div>
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
     sort,
@@ -78,6 +83,16 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
   async function notified(message: Message) {
     await reminded(message)
     setFocusNotice(true)
+  }
+
+  async function showTakenOut(gone: boolean) {
+    setTakenOut(gone)
+    if (!gone) return
+    void queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
+    await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
+    await resultRendered()
+    const nextPlace = countLine.current ?? document.getElementById('invitations-heading')
+    if (nextPlace && focusRestsOn(nextPlace)) nextPlace.focus()
   }
 
   function showMissingBeds() {
@@ -152,8 +167,11 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
           ? translate('overview-count', { total: rows.length })
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}
       </p>
+      <div role="alert" className="empty:hidden">
+        {takenOutText}
+      </div>
       {shown.length > 0 ? (
-        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} />
+        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} onTakenOut={showTakenOut} />
       ) : (
         <div className="flex flex-col items-start gap-3">
           <p className="max-w-reading wrap-anywhere">{emptyMessage(translate, sections, criteria)}</p>

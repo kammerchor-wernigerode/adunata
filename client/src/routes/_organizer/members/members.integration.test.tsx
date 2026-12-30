@@ -2700,8 +2700,8 @@ describe('ways back to the member list', () => {
       await app.queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
       await userEvent.click(screen.getByRole('link', { name: 'Hanna M065' }))
       await screen.findByText('Perhaps the member was deleted.')
-      await userEvent.click(screen.getByRole('link', { name: 'To the members' }))
     }
+    await userEvent.click(await screen.findByRole('link', { name: 'To the members' }))
     await waitFor(() => expect(listState(app)).toEqual(altosWithoutOne))
   })
 })
@@ -2831,7 +2831,8 @@ describe('refused save of a member', () => {
     renderApp('/members/2')
     const dialog = await openLinksQuestion()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save and send new links' }))
-    expect(await within(dialog).findByText('This member no longer exists.')).toBeTruthy()
+    const alert = await within(dialog).findByText('This member no longer exists.')
+    expect(within(alert).getByRole('link', { name: 'To the members' }).getAttribute('href')).toBe('/members')
   })
 
   it('keeps the refusal of the server at the role when the active member changes', async () => {

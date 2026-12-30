@@ -35,6 +35,14 @@ export function loadedData<R extends Answer>(query: { data: R | undefined; error
   return source.state === 'loaded' ? source.data : undefined
 }
 
+export function isGone(query: { data: unknown }): boolean {
+  return statusOf(query.data) === 404
+}
+
+export function dataUnlessGone<R extends Answer>(query: { data: R | undefined; error: unknown }): Loaded<R> | undefined {
+  return isGone(query) ? undefined : loadedData(query)
+}
+
 export function availableData<R extends Answer>(query: { data: R | undefined; error: unknown }): Loaded<R> | undefined {
   const source = sourceOf(query)
   return source.state === 'loaded' ? source.data : undefined

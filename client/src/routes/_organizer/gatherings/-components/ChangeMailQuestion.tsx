@@ -1,7 +1,7 @@
 import { useId, useRef } from 'react'
 import type { MembersToTell } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
-import { Alert } from '@/components/ui/alert'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
@@ -48,7 +48,7 @@ export function ChangeMailQuestion({ open, mail, onCancel, onDecide, onClosed }:
           <DialogDescription>{mail.replaces ? `${text} ${translate('gathering-change-replaces')}` : text}</DialogDescription>
         </DialogHeader>
         <div role="alert" className="empty:hidden">
-          {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+          {failure && <FailureAlert failure={failure} />}
         </div>
         <DialogFooter className="sm:flex-col-reverse">
           <DialogClose asChild>

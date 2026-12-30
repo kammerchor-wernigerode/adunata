@@ -61,3 +61,5 @@ export function sortRows(rows: OverviewRow[], sort: Sort, firstDay: string, loca
     return names(a, b)
   })
 }
+
+export type TakenOutHandler = (takenOut: boolean) => Promise<void>

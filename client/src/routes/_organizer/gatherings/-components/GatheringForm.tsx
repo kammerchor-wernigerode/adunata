@@ -24,6 +24,7 @@ import { ActionButton } from '@/components/ActionButton'
 import { AlertRegion } from '@/components/AlertRegion'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
+import { FailureAlert } from '@/components/FailureAlert'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
@@ -862,7 +863,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                         {translate('member-cancel')}
                       </Button>
                     </div>
-                    <div role="alert">{refusal && <Alert variant="error">{translate(refusal.id, refusal.args)}</Alert>}</div>
+                    <div role="alert">{refusal && <FailureAlert failure={refusal} />}</div>
                   </>
                 }
               />

@@ -25,9 +25,11 @@ import { FieldFailed } from '@/components/FieldFailed'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
+import { useLast } from '@/hooks/useLast'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
 import { finished, orFallback } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
@@ -87,15 +89,17 @@ function InvitePage() {
   const shownStep = useRef<string | undefined>(undefined)
 
   const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
-  const loadFailed = lists.some(failedToLoad)
-  const data = loadedData(project)
-  const gatheringsOfProject = failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
+  const loadFailed = lists.some((list) => !isGone(list) && failedToLoad(list))
+  const data = useLast(dataUnlessGone(project))
+  const gatheringsOfProject = useLast(isGone(projectGatherings) || failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings))
   const [foundOpenGathering, setFoundOpenGathering] = useState(false)
   if (!foundOpenGathering && gatheringsOfProject && takesResponses(gatheringsOfProject)) setFoundOpenGathering(true)
   const opensProject = !foundOpenGathering && gatheringsOfProject !== undefined && !takesResponses(gatheringsOfProject)
   const upcoming = loadFailed || opensProject ? undefined : gatheringsOfProject?.upcoming
-  const lineUpList = loadFailed ? undefined : loadedData(lineUp)
-  const askedList = loadFailed ? undefined : loadedData(asked)
+  const lastLineUp = useLast(loadFailed ? undefined : dataUnlessGone(lineUp))
+  const lineUpList = loadFailed ? undefined : lastLineUp
+  const lastAsked = useLast(loadFailed ? undefined : dataUnlessGone(asked))
+  const askedList = loadFailed ? undefined : lastAsked
   const memberList = loadFailed ? undefined : loadedData(members)
   const sectionList = loadFailed ? undefined : loadedData(sections)
   const gatheringList = loadFailed ? undefined : loadedData(gatherings)
@@ -224,6 +228,7 @@ function InvitePage() {
 
   return (
     <>
+      <RecordGone record="project" gone={[project, projectGatherings, lineUp, asked].some(isGone)} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && upcoming && (

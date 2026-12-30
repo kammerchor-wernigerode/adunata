@@ -1,12 +1,13 @@
-import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getListMembersQueryOptions, getListOrganizersQueryOptions, useListMembers, useListOrganizers } from '@/api/generated/api'
-import type { Member } from '@/api/generated/model'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, nameFrom, type Step } from '@/app/steps'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
+import { useLast } from '@/hooks/useLast'
 import { useTranslate } from '@/l10n/translate'
-import { memberListSearch } from '@/lib/memberListStore'
 import { reportMissing } from '@/lib/missingRecords'
 import { answeredData, loadedData } from '@/lib/source'
 import { MemberForm } from '../-components/MemberForm'
@@ -41,17 +42,19 @@ function EditMemberPage() {
   const { memberId } = Route.useParams()
   const members = useListMembers()
   const organizers = useListOrganizers()
-  const [asked, setAsked] = useState<Member>()
+  const [asking, setAsking] = useState(false)
   const list = loadedData(members)
   const organizerIds = loadedData(organizers)
+  const current = list?.find((candidate) => String(candidate.id) === memberId)
+  const member = useLast(current)
   if (!list || !organizerIds) return null
-  const member = list.find((candidate) => String(candidate.id) === memberId) ?? asked
-  if (!member) return <Navigate to="/members" search={memberListSearch()} />
+  if (!member) return <NotFound data="member" />
   return (
     <>
+      <RecordGone record="member" gone={!current && !asking} />
       <PageTitle title={translate('member-edit-title', { name: `${member.firstName} ${member.lastName}` })} />
       <NarrowColumn>
-        <MemberForm member={member} organizer={organizerIds.includes(member.id)} onDeleteQuestionChange={(open) => setAsked(open ? member : undefined)} />
+        <MemberForm member={member} organizer={organizerIds.includes(member.id)} onDeleteQuestionChange={setAsking} />
       </NarrowColumn>
     </>
   )

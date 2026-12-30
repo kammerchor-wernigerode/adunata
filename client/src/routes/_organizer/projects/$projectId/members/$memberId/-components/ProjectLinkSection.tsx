@@ -3,8 +3,8 @@ import { inviteToProject, remindLineUp, revokeLink, useListProjectGatherings } f
 import type { LineUpEntry } from '@/api/generated/model'
 import { Area } from '@/components/Area'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
@@ -102,7 +102,7 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
         )}
       </div>
       <div role="alert" className="mt-3 empty:mt-0">
-        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+        {failure && <FailureAlert failure={failure} />}
       </div>
     </Section>
   )

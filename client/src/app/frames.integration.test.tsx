@@ -371,7 +371,7 @@ describe('page for a missing record', () => {
     expect(linkInMain(link).getAttribute('href')).toBe(target)
     expect(router.state.location.pathname).toBe(path)
     await waitFor(() => expect(document.activeElement).toBe(heading))
-    expect(document.title).toBe(`${missing} · Adunata`)
+    await waitFor(() => expect(document.title).toBe(`${missing} · Adunata`))
     await expectFrame('max-w-frame')
   })
 

@@ -22,9 +22,11 @@ import { FieldFailed } from '@/components/FieldFailed'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
+import { useLast } from '@/hooks/useLast'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
@@ -74,12 +76,13 @@ function InvitePage() {
   const shownStep = useRef<string | undefined>(undefined)
 
   const lists = [members, sections, invitations, gatherings]
-  const loadFailed = lists.some(failedToLoad)
-  const data = loadedData(gathering)
+  const loadFailed = lists.some((list) => !isGone(list) && failedToLoad(list))
+  const data = useLast(dataUnlessGone(gathering))
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone(data !== undefined && hasTimes(data))
   const memberList = loadFailed ? undefined : loadedData(members)
   const sectionList = loadFailed ? undefined : loadedData(sections)
-  const currentInvitationList = loadFailed ? undefined : loadedData(invitations)
+  const lastInvitationList = useLast(loadFailed ? undefined : dataUnlessGone(invitations))
+  const currentInvitationList = loadFailed ? undefined : lastInvitationList
   const [shownInvitationList, setShownInvitationList] = useState(currentInvitationList)
   if (!leaving && shownInvitationList !== currentInvitationList) setShownInvitationList(currentInvitationList)
   const invitationList = leaving ? shownInvitationList : currentInvitationList
@@ -160,6 +163,7 @@ function InvitePage() {
 
   return (
     <>
+      <RecordGone record="gathering" gone={[gathering, invitations].some(isGone)} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && (

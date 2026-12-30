@@ -1,4 +1,6 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { notFound, type NotFoundError } from '@tanstack/react-router'
+import type { Message } from '@/l10n/translate'
 
 export const missingRecords = {
   gathering: { sentence: 'not-found-gathering', gone: 'error-gathering-gone', link: 'nav-to-gatherings', to: '/gatherings' },
@@ -17,7 +19,14 @@ export function isRecordKind(kind: unknown): kind is RecordKind {
   return typeof kind === 'string' && kind in missingRecords
 }
 
-/** Shows the page for a missing record in place of the route that loads. A page that already shows decides on its own, because it may hold input. */
 export function reportMissing(record: RecordKind, { context, route }: Pick<RecordLoad<unknown, unknown>, 'context' | 'route'>): void {
   if (!context.stays) throw notFound({ routeId: route.id, data: record })
+}
+
+export function missingRecordOf(message: Message): RecordKind | undefined {
+  return Object.keys(missingRecords).filter(isRecordKind).find((record) => missingRecords[record].gone === message.id)
+}
+
+export function markRecordsStale(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(gatherings|projects|members|sections)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
 }

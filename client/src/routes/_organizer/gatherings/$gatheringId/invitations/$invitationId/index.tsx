@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import {
   answerForMember,
@@ -13,9 +13,12 @@ import {
 } from '@/api/generated/api'
 import type { OverviewRow, ResponseValues } from '@/api/generated/model'
 import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/steps'
+import { NotFound } from '@/app/NotFound'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
 import { Section } from '@/components/Section'
 import { TwoGroups } from '@/components/TwoGroups'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
@@ -23,8 +26,9 @@ import { StatusBadge } from '@/participation/StatusBadge'
 import { Alert } from '@/components/ui/alert'
 import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
+import { useLast } from '@/hooks/useLast'
 import { useSubmission } from '@/hooks/useSubmission'
-import { answeredData, loadedData } from '@/lib/source'
+import { answeredData, dataUnlessGone, isGone } from '@/lib/source'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
@@ -72,13 +76,15 @@ function InvitationPage() {
   const { action, failure, submit } = useSubmission()
   const resendId = useId()
   const revokeId = useId()
-  const gatheringData = loadedData(gathering)
-  const overviewData = loadedData(overview)
+  const gatheringData = useLast(dataUnlessGone(gathering))
+  const overviewData = dataUnlessGone(overview)
   const span = useGatheringSpan(gatheringData)
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone()
-  if (!gatheringData || !overviewData) return null
-  const row = overviewData.rows.find((candidate) => String(candidate.invitationId) === invitationId)
-  if (!row) return <Navigate to="/gatherings/$gatheringId" params={{ gatheringId }} />
+  const currentRow = overviewData?.rows.find((candidate) => String(candidate.invitationId) === invitationId)
+  const row = useLast(currentRow)
+  const gatheringGone = [gathering, overview].some(isGone)
+  if (!gatheringData) return null
+  if (!row) return overviewData ? <NotFound data="invitation" /> : null
   const { invitationId: invitation, firstName } = row
   const { start, end, cancelled, ended } = gatheringData
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
@@ -108,6 +114,7 @@ function InvitationPage() {
 
   return (
     <>
+      <RecordGone record={gatheringGone ? 'gathering' : 'invitation'} gone={gatheringGone || !currentRow} />
       <PageTitle title={translate('invitation-page-title', { name })} subtitle={span} />
       <NarrowColumn>
         <p className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
@@ -183,7 +190,7 @@ function InvitationPage() {
                     {notice && <Alert variant="success">{translate(notice.id, notice.args)}</Alert>}
                   </div>
                   <div role="alert" className="mt-3 empty:mt-0">
-                    {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+                    {failure && <FailureAlert failure={failure} />}
                   </div>
                 </Section>
               )}

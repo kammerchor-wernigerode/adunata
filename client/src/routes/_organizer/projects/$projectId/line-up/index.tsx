@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import {
   changeLineUp,
@@ -16,20 +16,22 @@ import {
 import { destinationSteps, projectStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
 import { lockedLink } from '@/components/lockedLink'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { shownLongEnough } from '@/hooks/actionStore'
+import { useLast } from '@/hooks/useLast'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData, statusOf } from '@/lib/source'
+import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
 import { matchesName } from '@/roster/matchesName'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { loadProject } from '../../-components/loadProject'
@@ -73,14 +75,14 @@ function LineUpPage() {
   const projectQuery = useGetProject(id)
   const lineUpQuery = useListLineUp(id)
   const gatheringsQuery = useListProjectGatherings(id)
-  const gone = [projectQuery, lineUpQuery, gatheringsQuery].some((query) => statusOf(query.data) === 404)
-  const project = gone ? undefined : loadedData(projectQuery)
+  const gone = [projectQuery, lineUpQuery, gatheringsQuery].some(isGone)
+  const project = useLast(dataUnlessGone(projectQuery))
   const membersQuery = useListMembers()
   const members = loadedData(membersQuery)
   const sectionsQuery = useListSections()
   const sections = loadedData(sectionsQuery)
-  const lineUp = gone ? undefined : loadedData(lineUpQuery)
-  const gatherings = gone ? undefined : loadedData(gatheringsQuery)
+  const lineUp = useLast(dataUnlessGone(lineUpQuery))
+  const gatherings = useLast(dataUnlessGone(gatheringsQuery))
   const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')
@@ -105,7 +107,6 @@ function LineUpPage() {
     ...(endingLinks > 0 ? [translate('line-up-status-links', { count: endingLinks })] : []),
   ].join(', ')
   const announced = usePausedValue(statusLine, announcePause)
-  if (gone) return <Navigate to="/gatherings" />
   if (!project || !members || !sections || !lineUp || !gatherings) return null
 
   const sectionNames = new Map(sections.map((section) => [section.id, section.name]))
@@ -137,11 +138,7 @@ function LineUpPage() {
     return submit(async () => {
       const result = await changeLineUp(id, { memberIds: joining, removedMemberIds: removing.map((member) => member.memberId) })
       await shownLongEnough()
-      if (result.status === 404) {
-        await navigate({ to: '/gatherings' })
-        return true
-      }
-      if (result.status !== 201) return messageOfAnswer(result, formTexts)
+      if (result.status !== 201) return messageOfAnswer(result, { ...formTexts, gone: 'error-project-gone' })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
       await navigate({ ...origin, state: { lineUpSaved: { joined: result.data.count, removed: result.data.removed } } })
       return true
@@ -150,6 +147,7 @@ function LineUpPage() {
 
   return (
     <>
+      <RecordGone record="project" gone={gone} />
       <div className="flex flex-col gap-1">
         <PageTitle title={translate('line-up-page-title', { name: project.name })} />
         {gathering !== undefined && <p className="max-w-reading text-muted-foreground">{translate('line-up-whole-project', { count: gatherings.upcoming.length })}</p>}
@@ -195,7 +193,7 @@ function LineUpPage() {
             ))}
           </ul>
         )}
-        <ActionBar alert={failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}>
+        <ActionBar alert={failure && <FailureAlert failure={failure} />}>
           <ActionButton id={saveId} action={action} runningText="running-save" onClick={() => void save()}>
             {translate('member-save')}
           </ActionButton>

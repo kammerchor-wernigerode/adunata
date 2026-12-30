@@ -1142,7 +1142,8 @@ describe('refusals and notices of sections', () => {
     const down = await screen.findByRole('button', { name: 'Move Alto down' })
     server.use(http.post('*/api/sections/:id/move', gone), http.get('*/api/sections', () => HttpResponse.json(choir().filter(({ name }) => name !== 'Alto'))))
     await userEvent.click(down)
-    expect((await screen.findByText('This section no longer exists.')).closest('[role="alert"]')).toBeTruthy()
+    const alert = (await screen.findByText('This section no longer exists.')).closest<HTMLElement>('[role="alert"]')!
+    expect(within(alert).queryByRole('link')).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
     switchTo('de')
     expect(screen.getByText('Dieses Register gibt es nicht mehr.')).toBeTruthy()

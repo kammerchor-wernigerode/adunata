@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { getListProjectsQueryOptions, useGetGathering } from '@/api/generated/api'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { PageTitle } from '@/components/PageTitle'
+import { RecordGone } from '@/components/RecordGone'
+import { useLast } from '@/hooks/useLast'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { dataUnlessGone, isGone } from '@/lib/source'
 import { GatheringForm } from '../../-components/GatheringForm'
 import { loadGathering } from '../../-components/loadGathering'
 
@@ -20,10 +22,11 @@ function EditGatheringPage() {
   const { gatheringId } = Route.useParams()
   const gathering = useGetGathering(Number(gatheringId))
   const [checking, setChecking] = useState(false)
-  const data = loadedData(gathering)
+  const data = useLast(dataUnlessGone(gathering))
   if (!data) return null
   return (
     <>
+      <RecordGone record="gathering" gone={isGone(gathering)} />
       <div hidden={checking}>
         <PageTitle title={translate('gathering-edit-title', { title: data.title })} />
       </div>

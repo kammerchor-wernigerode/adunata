@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import type { Member, Section as SectionModel } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { FailureAlert } from '@/components/FailureAlert'
 import { Section } from '@/components/Section'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import type { ActionState } from '@/hooks/actionStore'
 import { type Message, useTranslate } from '@/l10n/translate'
@@ -38,7 +38,7 @@ export function CheckStep({ count, details, chosen, everyone = false, sections, 
       </div>
       <p>{translate('invite-check-warning')}</p>
       <div role="alert" className="empty:hidden">
-        {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
+        {failure && <FailureAlert failure={failure} />}
       </div>
       <div className="flex flex-wrap gap-3">
         <ActionButton id={sendId} action={action} runningText="running-send" disabled={leaving} onClick={onSend}>

@@ -1,9 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
-import { cancel, getListGatheringsQueryKey } from '@/api/generated/api'
+import { cancel } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
-import { shownLongEnough } from '@/hooks/actionStore'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 import { showQueuedMail } from './queuedMail'
@@ -18,19 +16,12 @@ type CancelGatheringProps = {
 export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQuestionChange }: CancelGatheringProps) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
 
   async function confirm() {
     const response = await cancel(gathering.id)
     const { status } = response
-    if (status === 404) {
-      await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
-      await shownLongEnough()
-      await navigate({ to: '/gatherings' })
-      return true
-    }
     const cancelledOrEndedMeanwhile = status === 422
-    if (status !== 204 && !cancelledOrEndedMeanwhile) return messageOfAnswer(response)
+    if (status !== 204 && !cancelledOrEndedMeanwhile) return messageOfAnswer(response, { gone: 'error-gathering-gone' })
     const endedMeanwhile = response.status === 422 && response.data.errors.some(({ code }) => code === 'ended')
     if (!endedMeanwhile) await showQueuedMail(queryClient, gathering.id, (row) => (row.notified ? { ...row, mail: 'waiting' } : row))
     await onCancelled()
