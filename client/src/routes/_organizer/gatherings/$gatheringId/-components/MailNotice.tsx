@@ -60,10 +60,10 @@ export function MailNotice({ row, gathering, onTakenOut }: MailNoticeProps) {
               aria-label={translate('overview-resend-name', { name: `${row.firstName} ${row.lastName}` })}
               onClick={() =>
                 submit(async () => {
-                  await onTakenOut(false)
+                  await onTakenOut(undefined)
                   const result = await send(row.invitationId)
                   if (result.status === 404) {
-                    await onTakenOut(true)
+                    await onTakenOut(row)
                     return true
                   }
                   if (result.status !== 204) return messageOfAnswer(result)

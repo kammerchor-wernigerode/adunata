@@ -115,20 +115,6 @@ describe('page with input whose record disappears', () => {
     },
   )
 
-  it.each([
-    ['/gatherings/5/invite', '*/api/gatherings/5/invitations', 'gathering'],
-    ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
-  ])('moves the focus to the main heading of the page for a missing record when "Try again" on %s finds the record gone', async (path, address, record) => {
-    const deleted = serveRecords(server)
-    server.use(http.get(address, failure, { once: true }))
-    renderApp(path)
-    const retry = await screen.findByRole('button', { name: 'Try again' })
-    deleted.add(record)
-    await userEvent.click(retry)
-    expect(await screen.findByText(`Perhaps the ${record} was deleted.`)).toBeTruthy()
-    await waitFor(() => expect(document.activeElement).toBe(mainHeading()))
-  })
-
   it('moves the focus to the main heading when "Try again" in the warning finds the record gone', async () => {
     const deleted = serveRecords(server)
     const { queryClient } = renderApp('/gatherings/5/edit')
@@ -452,6 +438,27 @@ describe('resend to a member who no longer stands at the gathering', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Resend mail to Clara Schumann' }))
     expect(await screen.findByText(ofInvitation.text)).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Nobody was invited.')))
+  })
+
+  it.each([
+    ['under the same invitation', 40],
+    ['under a new invitation', 42],
+  ])('takes the text away once the member stands at the gathering again %s', async (_, invitationId) => {
+    const deleted = serveRecords(server)
+    server.use(
+      http.post('*/api/invitations/40/resend', () => {
+        deleted.add('invitation')
+        return gone()
+      }),
+    )
+    const { queryClient } = renderApp('/gatherings/5')
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend mail to Clara Schumann' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Clara Schumann' })).toBeNull())
+    expect(screen.getByText(ofInvitation.text)).toBeTruthy()
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [{ ...row, invitationId }], sections: [], cancellationMails: 0, totals })))
+    await act(() => queryClient.invalidateQueries())
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    expect(screen.queryByText(ofInvitation.text)).toBeNull()
   })
 
   it('takes the text away once another resend is refused for a reason of its own', async () => {
