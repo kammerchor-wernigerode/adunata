@@ -104,6 +104,9 @@ function serve({ upcoming = [probe], past = [], projects = [sommer, winter] }: {
 
   return {
     store,
+    deleteGathering: (id: number) => {
+      gatherings = gatherings.filter((gathering) => gathering.id !== id)
+    },
     deleteProject: (id: number) => {
       stored = stored.filter((project) => project.id !== id)
     },
@@ -204,6 +207,27 @@ describe('way back of a form opened from a row', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
   })
 
+  it.each([
+    ['/gatherings', 'Gatherings', '*/api/gatherings'],
+    ['/projects/7', 'Sommer', '*/api/projects/7/gatherings'],
+  ])('cancels to "%s" without the gathering once the server refused it as deleted', async (view, heading, rows) => {
+    const { deleteGathering } = serve({ upcoming: [probe, running] })
+    server.use(http.put('*/api/gatherings/:id', () => new HttpResponse(null, { status: 404 })))
+    await openFromRow(view)
+    deleteGathering(1)
+    await press('Save')
+    await screen.findByText('This gathering no longer exists.', { exact: false })
+    let answer: ((response?: Response) => void) | undefined
+    server.use(http.get(rows, () => new Promise<Response | undefined>((resolve) => (answer = resolve))))
+    await press('Cancel')
+    await waitFor(() => expect(answer).toBeDefined())
+    expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull()
+    answer!()
+    await screen.findByRole('heading', { level: 1, name: heading })
+    expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull()
+    expect(screen.getAllByRole('link', { name: 'Running' })).not.toEqual([])
+  })
+
   it('cancels to the page for a missing record once the project is deleted', async () => {
     const { deleteProject } = serve()
     const { router, queryClient } = await openFromRow('/projects/7')
@@ -252,9 +276,11 @@ describe('way back of a form opened from a row', () => {
     const { router } = await openFromRow('/projects/7')
     await rename()
     await press('Save')
+    await screen.findByText(savedNotice)
+    expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Generalprobe' })).toBeTruthy()
     await expectFocusedNotice()
     expect(router.state.location.href).toBe('/projects/7')
-    expect(await screen.findByRole('link', { name: 'Generalprobe' })).toBeTruthy()
   })
 
   it('returns to the page of the project after its tick was removed', async () => {
@@ -265,7 +291,7 @@ describe('way back of a form opened from a row', () => {
     await press('Save')
     await expectFocusedNotice()
     expect(router.state.location.pathname).toBe('/projects/7')
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull())
+    expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Generalprobe' })).toBeNull()
   })
 
