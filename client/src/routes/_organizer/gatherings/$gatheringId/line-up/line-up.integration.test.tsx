@@ -117,7 +117,7 @@ describe('page "Line-up at this gathering"', () => {
     expect(screen.getByRole('checkbox', { name: /Dora/ }).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/gatherings/5')
     expect(await violations(container)).toEqual([])
-    expect(deutsch('taken-out-page-title', { title: 'Stimmprobe' })).toBe('Mitwirkende an Stimmprobe')
+    expect(deutsch('taken-out-page-title', { title: 'Stimmprobe' })).toBe('Mitwirkende am Treffen Stimmprobe')
     expect(deutsch('taken-out-legend')).toBe('Mitwirkende an diesem Treffen')
     expect(deutsch('taken-out-view')).toBe('Herausgenommen')
   })

@@ -10,7 +10,6 @@ import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import { projectQueryKey } from '@/participation/useProjectPage'
 import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
-import { joinPlaces } from '@/l10n/places'
 import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone, notAcceptedInForm, withoutReason } from '@/testing/answers'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -705,7 +704,7 @@ describe('projects on the response page', () => {
   const longNames = ['A'.repeat(100), 'B'.repeat(100)]
 
   it('names the project below the day strip and before the description, without a link', async () => {
-    const { container } = openLink(() => HttpResponse.json(inProjects(['Weihnachtsoratorium 2027'])))
+    const { container, switchTo } = openLink(() => HttpResponse.json(inProjects(['Weihnachtsoratorium 2027'])))
     const line = await partOf()
     expect(line.textContent).toBe('Part of Weihnachtsoratorium 2027')
     expect(line.className).toContain('text-sm')
@@ -717,14 +716,16 @@ describe('projects on the response page', () => {
     expect(within(line).queryByRole('link')).toBeNull()
     expect(container.querySelector('a[href^="/projects"]')).toBeNull()
     expect(await violations(container)).toEqual([])
-    expect(deutsch('gathering-part-of', { names: joinPlaces(['Weihnachtsoratorium 2027'], 'de') })).toBe('Teil von Weihnachtsoratorium 2027')
+    switchTo('de')
+    expect(line.textContent).toBe('Teil des Projekts Weihnachtsoratorium 2027')
   })
 
   it('names two projects with long names in full', async () => {
-    openLink(() => HttpResponse.json(inProjects(longNames)))
-    expect((await partOf()).textContent).toBe(`Part of ${longNames[0]} and ${longNames[1]}`)
-    expect(deutsch('gathering-part-of', { names: joinPlaces(longNames, 'de') })).toBe(`Teil von ${longNames[0]} und ${longNames[1]}`)
-    expect(deutsch('gathering-part-of', { names: joinPlaces(['Passion 2028', 'Weihnachtsoratorium 2027'], 'de') })).toBe('Teil von Passion 2028 und Weihnachtsoratorium 2027')
+    const { switchTo } = openLink(() => HttpResponse.json(inProjects(longNames)))
+    const line = await partOf()
+    expect(line.textContent).toBe(`Part of ${longNames[0]} and ${longNames[1]}`)
+    switchTo('de')
+    expect(line.textContent).toBe(`Teil der Projekte ${longNames[0]} und ${longNames[1]}`)
   })
 
   it.each([

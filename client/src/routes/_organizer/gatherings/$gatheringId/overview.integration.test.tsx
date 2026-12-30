@@ -279,12 +279,12 @@ describe('projects in the head of the overview', () => {
   })
 
   it.each([
-    [[oratorio], 'Teil von Weihnachtsoratorium 2027'],
-    [[passion, oratorio], 'Teil von Passion 2028 und Weihnachtsoratorium 2027'],
-    [['A', 'B', 'C'].map((name, index) => ({ id: index + 1, name })), 'Teil von A, B und C'],
+    [[oratorio], 'Teil des Projekts Weihnachtsoratorium 2027'],
+    [[passion, oratorio], 'Teil der Projekte Passion 2028 und Weihnachtsoratorium 2027'],
+    [['A', 'B', 'C'].map((name, index) => ({ id: index + 1, name })), 'Teil der Projekte A, B und C'],
   ])('reads in German %#', async (projects, text) => {
     germanPage({ ...weekend, projects })
-    const line = await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent.startsWith('Teil von '))
+    const line = await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent.startsWith('Teil de'))
     expect(line.textContent).toBe(text)
     expect(within(line).getAllByRole('link')).toHaveLength(projects.length)
   })
@@ -647,7 +647,7 @@ describe('rows of the overview', () => {
     expect(sent).toEqual([])
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation to Sophie Graf' })))
     expect(deutsch('invitation-send-title', { name: 'Sophie Graf' })).toBe('Einladung an Sophie Graf senden?')
-    expect(deutsch('invitation-send-text', { name: 'Sophie Graf', title: 'Probe' })).toBe('Sophie Graf bekommt eine Mail mit der Einladung zu Probe.')
+    expect(deutsch('invitation-send-text', { name: 'Sophie Graf', title: 'Probe' })).toBe('Sophie Graf bekommt eine Mail mit der Einladung zum Treffen Probe.')
     expect(deutsch('mail-replaces-link')).toBe('Die Mail enthält einen neuen Link. Der alte Link funktioniert dann nicht mehr.')
   })
 
@@ -814,7 +814,7 @@ describe('rows of the overview', () => {
       await closeQuestion()
       expect(sent).toEqual([])
       expect(deutsch('cancellation-send-title', { name: 'Sophie Graf' })).toBe('Absage an Sophie Graf senden?')
-      expect(deutsch('cancellation-send-text', { name: 'Sophie Graf', title: 'Probe' })).toBe('Sophie Graf bekommt eine Mail mit der Absage von Probe.')
+      expect(deutsch('cancellation-send-text', { name: 'Sophie Graf', title: 'Probe' })).toBe('Sophie Graf bekommt eine Mail mit der Absage des Treffens Probe.')
     })
 
     it('keeps the failure in the question once the row offers no action and then focuses the main heading', async () => {
@@ -1982,7 +1982,7 @@ describe('notify members', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toEqual([])
     expect(deutsch('notify-title')).toBe('Mitwirkende benachrichtigen?')
-    expect(deutsch('notify-text', { count: 4, title: 'Probe' })).toBe('4 Mitwirkende bekommen die Einladung zu Probe per Mail.')
+    expect(deutsch('notify-text', { count: 4, title: 'Probe' })).toBe('4 Mitwirkende bekommen die Einladung zum Treffen Probe per Mail.')
     expect(deutsch('notify-send')).toBe('Benachrichtigen')
   })
 

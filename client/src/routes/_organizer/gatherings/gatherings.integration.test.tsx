@@ -1613,23 +1613,27 @@ describe('gathering list by project', () => {
 
   it('puts a gathering in two projects under both and names the other project', async () => {
     byProject([inBoth, inOratorio], [], [oratorio, passion])
-    renderApp('/gatherings')
+    const { switchTo } = renderApp('/gatherings')
     const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
     const rows = within(current).getAllByRole('link', { name: march.title }).map((link) => link.closest('li')!)
     const alsoIn = rows.map((row) => within(row).getByText(/^also in/))
     expect(alsoIn.map((line) => line.textContent)).toEqual(['also in Passion', 'also in Weihnachtsoratorium'])
     expect(alsoIn[0]!.className).toContain('text-sm')
     expect(within(sectionOf('Without project')).getByText('No upcoming gatherings.')).toBeTruthy()
-    expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
+    switchTo('de')
+    expect(alsoIn.map((line) => line.textContent)).toEqual(['auch im Projekt Passion', 'auch im Projekt Weihnachtsoratorium'])
   })
 
   it('names two other projects by name ignoring case, and all three by date', async () => {
     const passionLower = projectNamed(8, 'passion')
     const johannes = projectNamed(9, 'Johannes')
     byProject([{ ...march, projectIds: [7, 8, 9], projects: [named(johannes), named(passionLower), named(oratorio)] }], [], [oratorio, passionLower, johannes])
-    renderApp('/gatherings')
+    const { switchTo } = renderApp('/gatherings')
     const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
-    expect(within(current).getAllByRole('listitem')[0]!.textContent).toContain('also in Johannes and passion')
+    const alsoIn = within(within(current).getAllByRole('listitem')[0]!).getByText('also in Johannes and passion')
+    switchTo('de')
+    expect(alsoIn.textContent).toBe('auch in den Projekten Johannes und passion')
+    switchTo('en')
     await userEvent.click(chip('By date'))
     const row = within(sectionOf('Upcoming')).getByRole('link', { name: march.title }).closest('li')!
     expect(within(row).getByText('Part of Johannes, passion, and Weihnachtsoratorium')).toBeTruthy()
@@ -1644,7 +1648,7 @@ describe('gathering list by project', () => {
       [{ ...autumn, projectIds: [8], projects: [named(passion2028)] }],
       [oratorio2027, passion2028],
     )
-    const { container } = renderApp('/gatherings')
+    const { container, switchTo } = renderApp('/gatherings')
     const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
     expect(current.textContent).not.toMatch(/Part of/)
     await userEvent.click(chip('By date'))
@@ -1656,11 +1660,13 @@ describe('gathering list by project', () => {
     expect(within(line).queryByRole('link')).toBeNull()
     expect(upcoming.textContent).not.toMatch(/also in/)
     const past = screen.getByRole('link', { name: autumn.title }).closest('li')!
-    expect(within(past).getByText('Part of Passion 2028')).toBeTruthy()
+    const pastLine = within(past).getByText('Part of Passion 2028')
     const without = screen.getByRole('link', { name: april.title }).closest('li')!
     expect(without.textContent).not.toMatch(/Part of/)
-    expect(deutsch('gathering-part-of', { names: 'Passion 2028 und Weihnachtsoratorium 2027' })).toBe('Teil von Passion 2028 und Weihnachtsoratorium 2027')
     expect(await violations(container)).toEqual([])
+    switchTo('de')
+    expect(line.textContent).toBe('Teil der Projekte Passion 2028 und Weihnachtsoratorium 2027')
+    expect(pastLine.textContent).toBe('Teil des Projekts Passion 2028')
   })
 
   it('shows the span next to the name in the head of a group', async () => {

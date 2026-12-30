@@ -183,7 +183,7 @@ mod tests {
                 "Jugendherberge Musterstadt und Stadtkirche Musterstadt, März 2027",
                 "Geändert: Probenwochenende",
                 "Freitag, 19. März, 17:00 bis Sonntag, 21. März 2027, 13:00",
-                "Teil von Weihnachtsoratorium 2027",
+                "Teil des Projekts Weihnachtsoratorium 2027",
                 "",
                 "Hallo Anna,",
                 "",

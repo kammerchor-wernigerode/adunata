@@ -369,7 +369,19 @@ mod tests {
             "Abgesagt: Rehearsal weekend, 12.–14. März 2027"
         );
         assert!(mail.text.contains("Hallo Clara"), "{}", mail.text);
-        let sentence = "Rehearsal weekend in Drübeck Abbey, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
+        let place = "Drübeck Abbey, März 2027";
+        assert!(
+            mail.text.starts_with(&format!("{place}\n")),
+            "{}",
+            mail.text
+        );
+        assert!(
+            mail.html.contains(&format!(">{place}</p>")),
+            "{}",
+            mail.html
+        );
+        let sentence =
+            "Rehearsal weekend, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
         assert!(mail.text.contains(sentence), "{}", mail.text);
         assert!(mail.html.contains(sentence), "{}", mail.html);
     }
@@ -743,7 +755,7 @@ mod tests {
             ),
             (
                 "de",
-                "Sectional rehearsal in Springfield, Sa., 19. Juni 2027, 10:00–\u{2060}17:00, findet nicht statt. Du musst nichts weiter tun.",
+                "Sectional rehearsal, Sa., 19. Juni 2027, 10:00–\u{2060}17:00, findet nicht statt. Du musst nichts weiter tun.",
             ),
         ] {
             member.language = language.to_owned();
@@ -841,7 +853,7 @@ mod tests {
                 "de",
                 "Kloster Drübeck, März 2027",
                 "Freitag, 12. bis Sonntag, 14. März 2027",
-                "Teil von Weihnachtsoratorium 2027",
+                "Teil des Projekts Weihnachtsoratorium 2027",
                 "Hallo Mehmet,",
             ),
         ] {
@@ -870,7 +882,9 @@ mod tests {
     #[test]
     fn head_of_a_gathering_in_two_projects() {
         let long = ["A".repeat(100), "B".repeat(100)];
-        for (language, and, part_of) in [("en", "and", "Part of"), ("de", "und", "Teil von")] {
+        for (language, and, part_of) in
+            [("en", "and", "Part of"), ("de", "und", "Teil der Projekte")]
+        {
             let (member, gathering) = in_projects(&[&long[0], &long[1]], language);
             let line = format!("{part_of} {} {and} {}", long[0], long[1]);
             for (mail, _) in mails_about(&member, &gathering) {
@@ -925,7 +939,7 @@ mod tests {
             for (mail, _) in mails_about(&member, &gathering) {
                 for part in [&mail.text, &mail.html] {
                     assert!(
-                        !part.contains("Part of") && !part.contains("Teil von"),
+                        !part.contains("Part of") && !part.contains("Teil de"),
                         "{part}"
                     );
                 }
@@ -1019,7 +1033,22 @@ mod tests {
             mail.html
         );
         let cancellation = cancellation_mail(&member, &gathering, &api::testing::settings());
-        let sentence = "Rehearsal weekend in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
+        let sentence =
+            "Rehearsal weekend, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
+        assert!(
+            cancellation
+                .text
+                .starts_with("Köln und Düsseldorf, März 2027\n"),
+            "{}",
+            cancellation.text
+        );
+        assert!(
+            cancellation
+                .html
+                .contains(">Köln und Düsseldorf, März 2027</p>"),
+            "{}",
+            cancellation.html
+        );
         assert!(
             cancellation.text.contains(sentence),
             "{}",
@@ -2017,7 +2046,7 @@ mod tests {
                 (
                     "PUT",
                     json!({ "name": "Passion 2029" }),
-                    Some("Teil von Passion 2029"),
+                    Some("Teil des Projekts Passion 2029"),
                 ),
                 ("DELETE", Value::Null, None),
             ] {
@@ -2047,7 +2076,10 @@ mod tests {
                 notify(&pool, &cookie, weekend).await;
                 let stored = texts_in_outbox(&pool).await;
                 assert_eq!(stored.len(), 1);
-                assert_eq!(stored[0].lines().nth(3), Some("Teil von Passion 2028"));
+                assert_eq!(
+                    stored[0].lines().nth(3),
+                    Some("Teil des Projekts Passion 2028")
+                );
                 let (status, _) = send(
                     state(),
                     &cookie,
@@ -2078,7 +2110,7 @@ mod tests {
                 assert_eq!(texts.len(), 1, "{method}");
                 match resent {
                     Some(line) => assert_eq!(texts[0].lines().nth(3), Some(line)),
-                    None => assert!(!texts[0].contains("Teil von"), "{}", texts[0]),
+                    None => assert!(!texts[0].contains("Teil de"), "{}", texts[0]),
                 }
             }
         }

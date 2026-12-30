@@ -3,12 +3,8 @@ use std::fmt::Write;
 use delivery_application::{MUTED, button, escape_html, heading, muted};
 use participation_application::{Member, Phase, PlannedGathering, ProjectMailKind};
 
-use crate::letters::{Content, Letters, first_name};
+use crate::letters::{Content, Letters, first_name, number};
 use crate::{TextValue, Texts};
-
-fn number(count: usize) -> TextValue {
-    TextValue::Number(i64::try_from(count).unwrap_or(i64::MAX))
-}
 
 fn prefix_of(kind: ProjectMailKind) -> &'static str {
     match kind {
