@@ -613,6 +613,7 @@ describe('member form', () => {
     await sections.asked()
     sections.answer(new HttpResponse(null, { status: 500 }))
     const missing = await screen.findByRole('group', { name: 'Section' })
+    expect(missing.closest('[role="alert"]')?.classList).not.toContain('empty:hidden')
     expect(firstName.isConnected).toBe(true)
     expect(firstName.value).toBe('Augusta')
     expect(await violations(container)).toEqual([])

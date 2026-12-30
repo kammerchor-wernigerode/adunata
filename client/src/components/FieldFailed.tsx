@@ -8,7 +8,7 @@ type FieldFailedProps = { failed: boolean; name: string } & Pick<ComponentProps<
 export function FieldFailed({ failed, name, retry, focusAfterwards }: FieldFailedProps) {
   const id = useId()
   return (
-    <AlertRegion className="empty:hidden">
+    <AlertRegion className="empty:sr-only">
       {failed && (
         <Field aria-labelledby={id}>
           <FieldTitle id={id}>{name}</FieldTitle>
