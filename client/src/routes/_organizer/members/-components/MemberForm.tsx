@@ -2,7 +2,7 @@ import { useQueryClient, type Query } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
 import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hook-form'
-import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
+import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, getListSectionsQueryOptions, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { FieldFailed } from '@/components/FieldFailed'
@@ -76,6 +76,10 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     await navigate({ to: '/members', search: memberListSearch(), state, replace: state !== undefined })
   }
 
+  function sectionsStandNow() {
+    return queryClient.getQueryData(getListSectionsQueryOptions().queryKey)?.status === 200
+  }
+
   function report(serverErrors: ServerFieldError[]) {
     if (serverErrors.some((error) => error.field === 'sectionId')) form.setValue('sectionId', null)
     for (const error of serverErrors) {
@@ -86,7 +90,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
       void queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
     const first = fields.find((field) => serverErrors.some((error) => error.field === field))
     setAsking(false)
-    const refusedId = first === 'sectionId' && sectionsMissing ? `${id}-sectionId-error` : first && `${id}-${first}`
+    const refusedId = first === 'sectionId' && !sectionsStandNow() ? `${id}-sectionId-error` : first && `${id}-${first}`
     focusAfterQuestion.current = refusedId
     if (refusedId) focusAfterSave.focus(refusedId)
     else focusAfterSave.focusPressed()
@@ -232,9 +236,9 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                 {errorOf('language')}
               </Field>
               <FieldFailed failed={sectionsMissing} name={translate('member-section')} retry={sectionsQuery.refetch} focusAfterwards={`${id}-sectionId`} />
-              {(errors.sectionId !== undefined || (!sectionsMissing && sections.length > 0)) && (
+              {(errors.sectionId !== undefined || sections.length > 0) && (
                 <Field data-invalid={errors.sectionId ? true : undefined}>
-                  {!sectionsMissing && (
+                  {loadedSections && (
                     <>
                       <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>
                       <Controller

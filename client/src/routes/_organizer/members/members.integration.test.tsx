@@ -640,6 +640,34 @@ describe('member form', () => {
     expect(refused?.isConnected).toBe(true)
   })
 
+  it('moves the focus to the error of a deleted section when the sections fail during the save', async () => {
+    signedIn([{ ...clara, sectionId: 12 }])
+    const sections = heldRequest('*/api/sections')
+    const change = heldRequest('*/api/members/2', 'put')
+    server.use(sections.handler, change.handler)
+    renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await change.asked()
+    sections.answer(new HttpResponse(null, { status: 500 }))
+    await screen.findByRole('group', { name: 'Section' })
+    change.answer(HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 }))
+    const refused = (await screen.findByText('This section no longer exists. Choose another one.')).closest('[role="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(refused))
+  })
+
+  it('keeps the focus on the error of a deleted section when the sections fail after it', async () => {
+    signedIn([{ ...clara, sectionId: 12 }])
+    const sections = heldRequest('*/api/sections')
+    server.use(sections.handler, http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    const refused = (await screen.findByText('This section no longer exists. Choose another one.')).closest('[role="alert"]')
+    await waitFor(() => expect(document.activeElement).toBe(refused))
+    sections.answer(new HttpResponse(null, { status: 500 }))
+    await screen.findByRole('group', { name: 'Section' })
+    expect(document.activeElement).toBe(refused)
+  })
+
   it('returns the focus to "Save" after a failed save of a new member', async () => {
     signedIn()
     server.use(http.post('*/api/members', () => new HttpResponse(null, { status: 500 })))
