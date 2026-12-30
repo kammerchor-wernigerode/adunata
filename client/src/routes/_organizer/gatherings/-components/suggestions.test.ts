@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import type { ListedGathering } from '@/api/generated/model'
+import { suggestionsFor, usedValues } from './suggestions'
+
+function listed(title: string, places: string[] = []) {
+  return { gathering: { title, places } } as ListedGathering
+}
+
+function titlesFor(typed: string, titles: string[]) {
+  return suggestionsFor(typed, usedValues({ upcoming: [], past: titles.map((title) => listed(title)) }).titles, [])
+}
+
+function placesFor(typed: string, places: string[], chosen: string[] = []) {
+  return suggestionsFor(typed, usedValues({ upcoming: places.map((place) => listed('Probe', [place])), past: [] }).places, chosen)
+}
+
+describe('suggestions for a typed text', () => {
+  it('puts the start of the value before the start of a later word and that before the inside of a word, whatever the frequency', () => {
+    expect(titlesFor('probe', ['Hauptprobe', 'Hauptprobe', 'Hauptprobe', 'Lange Probe', 'Lange Probe', 'Probentag'])).toEqual(['Probentag', 'Lange Probe', 'Hauptprobe'])
+  })
+
+  it('puts the more frequent value first between equal matches and the alphabet after it', () => {
+    expect(titlesFor('p', ['Probe C', 'Probe B', 'Probe A', 'Probe C'])).toEqual(['Probe C', 'Probe A', 'Probe B'])
+  })
+
+  it('counts upcoming and past gatherings together', () => {
+    const { titles } = usedValues({ upcoming: [listed('Probe B')], past: [listed('Probe A'), listed('Probe B')] })
+    expect(suggestionsFor('probe', titles, [])).toEqual(['Probe B', 'Probe A'])
+  })
+
+  it('finds a value when a letter is left out', () => {
+    expect(placesFor('Wernigrode', ['Wernigerode', 'Köln'])).toEqual(['Wernigerode'])
+  })
+
+  it('ignores the case of the typed text and spaces around it', () => {
+    expect(placesFor(' KÖLN ', ['Köln'])).toEqual(['Köln'])
+  })
+
+  it.each(['', '  '])('suggests nothing for %j', (typed) => {
+    expect(placesFor(typed, ['Köln'])).toEqual([])
+  })
+
+  it('joins spellings that differ only in case under the most frequent one and counts them together', () => {
+    expect(placesFor('k', ['KÖLN', 'Köln', 'Köln', 'Kassel', 'Kassel'])).toEqual(['Köln', 'Kassel'])
+  })
+
+  it('shows at most five', () => {
+    expect(titlesFor('p', ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'])).toEqual(['P1', 'P2', 'P3', 'P4', 'P5'])
+  })
+
+  it('leaves out a chosen place in another case', () => {
+    expect(placesFor('k', ['Köln', 'Kassel'], ['köln'])).toEqual(['Kassel'])
+  })
+
+  it('leaves out a stored place with a comma', () => {
+    expect(placesFor('m', ['Music academy, Springfield', 'Magdeburg'])).toEqual(['Magdeburg'])
+  })
+})

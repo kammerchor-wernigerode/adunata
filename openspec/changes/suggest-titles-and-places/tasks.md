@@ -2,7 +2,7 @@
 
 ## 1. Suggestions from gatherings
 
-- [ ] 1.1 Add `suggestions.ts` beside the form with the functions that count titles and places and return the suggestions for a typed text, as the design describes. Verify with unit tests in `suggestions.test.ts` for match before frequency, frequency between equal matches, a letter left out, case, two spellings, at most five, a chosen place in another case and a stored place with a comma
+- [x] 1.1 Add `suggestions.ts` beside the form with the functions that count titles and places and return the suggestions for a typed text, as the design describes. Verify with unit tests in `suggestions.test.ts` for match before frequency, frequency between equal matches, a letter left out, case, two spellings, at most five, a chosen place in another case and a stored place with a comma
 
 ## 2. List and title
 
