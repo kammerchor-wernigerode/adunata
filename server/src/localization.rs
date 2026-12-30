@@ -256,6 +256,30 @@ mod tests {
     }
 
     #[test]
+    fn no_german_preposition_or_article_before_a_name() {
+        const NAMES: [&str; 7] = [
+            "title", "titles", "names", "project", "section", "location", "places",
+        ];
+        const WORDS_THAT_BEND: &str = "ab an am ans auf aufs aus außer bei beim bis durch durchs für fürs gegen hinter in im ins mit nach neben ohne seit statt trotz über um ums unter von vom vor während wegen zu zum zur zwischen der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner keines";
+        let (_, german) = CATALOGS[1];
+        let bent: Vec<&str> = german
+            .lines()
+            .filter(|line| {
+                line.match_indices("{ $").any(|(start, opening)| {
+                    let before = line[..start].split_whitespace().last();
+                    let variable = line[start + opening.len()..].split_whitespace().next();
+                    variable.is_some_and(|variable| NAMES.contains(&variable))
+                        && before.is_some_and(|word| {
+                            let word = word.to_lowercase();
+                            WORDS_THAT_BEND.split(' ').any(|bending| bending == word)
+                        })
+                })
+            })
+            .collect();
+        assert!(bent.is_empty(), "{bent:?}");
+    }
+
+    #[test]
     fn date_span_per_language() {
         let localizer = Localizer::new();
         let (start, end) = (date!(2027 - 03 - 14), date!(2027 - 03 - 16));

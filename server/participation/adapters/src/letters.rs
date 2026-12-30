@@ -165,6 +165,10 @@ pub fn subject_of_invitation(kind: InvitationMailKind) -> &'static str {
     }
 }
 
+pub fn number(count: usize) -> TextValue {
+    TextValue::Number(i64::try_from(count).unwrap_or(i64::MAX))
+}
+
 pub fn first_name(member: &Member) -> (&'static str, TextValue) {
     ("firstName", TextValue::from(member.first_name.as_str()))
 }

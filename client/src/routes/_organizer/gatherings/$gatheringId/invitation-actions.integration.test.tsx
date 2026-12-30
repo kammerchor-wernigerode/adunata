@@ -343,9 +343,9 @@ describe('gathering in a project', () => {
   })
 
   it('shows a gathering without members with the way to the project', async () => {
-    const { container } = projectPage(inProject, [])
+    const { container, switchTo } = projectPage(inProject, [])
     expect(await screen.findByRole('heading', { level: 2, name: 'Nobody at this gathering yet' })).toBeTruthy()
-    expect(await screen.findByText('Whoever is in the line-up of Weihnachtsoratorium stands here.')).toBeTruthy()
+    const sentence = await screen.findByText('Whoever is in the line-up of Weihnachtsoratorium stands here.')
     const project = screen.getByRole('link', { name: 'To the project' })
     expect(project.getAttribute('href')).toBe('/projects/7')
     expect(project.getAttribute('data-variant')).toBe('default')
@@ -354,12 +354,13 @@ describe('gathering in a project', () => {
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(await violations(container)).toEqual([])
     expect(deutsch('line-up-nobody-title')).toBe('Noch niemand an diesem Treffen')
-    expect(deutsch('line-up-nobody-text', { names: 'Weihnachtsoratorium' })).toBe('Wer in Weihnachtsoratorium mitwirkt, steht hier.')
     expect(deutsch('line-up-to-project')).toBe('Zum Projekt')
+    switchTo('de')
+    expect(sentence.textContent).toBe('Wer im Projekt Weihnachtsoratorium mitwirkt, steht hier.')
   })
 
   it('names both projects of a gathering without members', async () => {
-    projectPage({ ...inProject, ...inTwo }, [])
+    const { switchTo } = projectPage({ ...inProject, ...inTwo }, [])
     const sentence = await screen.findByText('Whoever is in the line-up of Passion and Weihnachtsoratorium stands here.')
     const section = within(sentence.closest('section')!)
     expect(section.getByRole('link', { name: 'Weihnachtsoratorium' }).getAttribute('href')).toBe('/projects/7')
@@ -368,6 +369,8 @@ describe('gathering in a project', () => {
     expect(section.getByRole('link', { name: 'Set line-up of Weihnachtsoratorium' })).toBeTruthy()
     expect(section.getByRole('link', { name: 'Set line-up of Passion' })).toBeTruthy()
     expect(section.queryByRole('link', { name: 'To the project' })).toBeNull()
+    switchTo('de')
+    expect(sentence.textContent).toBe('Wer in den Projekten Passion und Weihnachtsoratorium mitwirkt, steht hier.')
   })
 
   it('asks before it informs everyone who has a mail', async () => {

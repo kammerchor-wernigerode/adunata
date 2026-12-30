@@ -28,7 +28,7 @@ export function RemoveFromLineUp({ projectId, entry, disabled, onQuestionChange 
     translate('line-up-member-consequence', { name }),
     ...(lapsing > 0 ? [translate('line-up-member-lapse', { count: lapsing })] : []),
     ...(entry.link?.state === 'active' ? [translate('line-up-member-link')] : []),
-    ...kept.map((gathering) => translate('line-up-member-stays', { name, title: gathering.title, others: joinPlaces(gathering.keptBy, locale) })),
+    ...kept.map((gathering) => translate('line-up-member-stays', { count: gathering.keptBy.length, name, title: gathering.title, others: joinPlaces(gathering.keptBy, locale) })),
   ].join(' ')
 
   async function remove() {

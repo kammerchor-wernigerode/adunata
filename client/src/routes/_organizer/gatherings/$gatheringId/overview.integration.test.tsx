@@ -277,12 +277,12 @@ describe('projects in the head of the overview', () => {
   })
 
   it.each([
-    [[oratorio], 'Teil von Weihnachtsoratorium 2027'],
-    [[passion, oratorio], 'Teil von Passion 2028 und Weihnachtsoratorium 2027'],
-    [['A', 'B', 'C'].map((name, index) => ({ id: index + 1, name })), 'Teil von A, B und C'],
+    [[oratorio], 'Teil des Projekts Weihnachtsoratorium 2027'],
+    [[passion, oratorio], 'Teil der Projekte Passion 2028 und Weihnachtsoratorium 2027'],
+    [['A', 'B', 'C'].map((name, index) => ({ id: index + 1, name })), 'Teil der Projekte A, B und C'],
   ])('reads in German %#', async (projects, text) => {
     germanPage({ ...weekend, projects })
-    const line = await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent.startsWith('Teil von '))
+    const line = await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent.startsWith('Teil de'))
     expect(line.textContent).toBe(text)
     expect(within(line).getAllByRole('link')).toHaveLength(projects.length)
   })
@@ -1938,7 +1938,7 @@ describe('notify members', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toEqual([])
     expect(deutsch('notify-title')).toBe('Mitwirkende benachrichtigen?')
-    expect(deutsch('notify-text', { count: 4, title: 'Probe' })).toBe('4 Mitwirkende bekommen die Einladung zu Probe.')
+    expect(deutsch('notify-text', { count: 4, title: 'Probe' })).toBe('4 Mitwirkende bekommen die Einladung zum Treffen Probe.')
     expect(deutsch('notify-send')).toBe('Benachrichtigen')
   })
 
