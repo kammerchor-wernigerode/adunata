@@ -164,7 +164,7 @@ A failed area SHALL keep its heading, its links and its buttons that do not need
 - **THEN** the section "Line-up" shows "Invite members", "Set line-up" and the failure with "Try again", and the section "Asked" shows the asked members
 
 ### Requirement: Failures without a message
-Only data without which a page is still complete SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" of the form of a gathering and the time zone of the instance where a page only shows times. Without that time zone a page names the zone of a gathering with its times, and the page of one invitation leaves out the line of the last change.
+Only data without which a page is still complete SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" of the form of a gathering, the number of invitations in the notice after a save of a gathering and the time zone of the instance where a page only shows times. Without that time zone a page names the zone of a gathering with its times, and the page of one invitation leaves out the line of the last change.
 
 #### Scenario: Preview fails
 - **WHEN** an organizer ticks a project in the form of a gathering and the line-up of that project fails to load
