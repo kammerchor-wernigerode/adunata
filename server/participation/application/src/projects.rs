@@ -1141,11 +1141,12 @@ mod tests {
     }
 
     #[test]
-    fn a_reminder_repeats_no_cancelled_gathering_and_none_the_member_was_taken_out_of() {
+    fn a_reminder_repeats_no_gathering_that_was_cancelled_or_left_the_project_or_lost_the_member() {
         let begun = in_phase(Phase::Begun, gathering(1, &[7]));
         let since = [
             mailed_about(cancelled(begun.clone())).with_notified(1, 4),
             mailed_about(begun).with_taken_out(1, 4, TakenOut::ByHand),
+            mailed_about(in_phase(Phase::Begun, gathering(1, &[8]))).with_notified(1, 4),
         ];
         for ports in since {
             let ports = ports.with_mail(MailSubject::Project(PASSION), 4, MailState::Waiting);
