@@ -49,7 +49,7 @@ A status 404 for an invitation or for a member of a project does not say whether
 
 The issue drops the link there because the list loads again. The question before the mail stands outside of the row, so it stays open with the text while the row goes with that load. A text above the list was rejected, because the question already names the reason. Leaving the overview as it is was rejected, because the row would keep offering an action that cannot work.
 
-The changes `give-line-up-actions-one-label` and `ask-before-sending-mail` must be archived before this one, because this change builds on requirements that they rename or change.
+The changes `give-line-up-actions-one-label`, `keep-names-out-of-german-prepositions` and `ask-before-sending-mail` must be archived before this one, because this change builds on requirements that they rename or change.
 
 ### Pages with input keep the last record
 
@@ -80,7 +80,7 @@ A page collects its queries that decide about the warning, which are its critica
 
 Two pages do not start from old data. The form of a table of the settings copies its values once when it opens, so old values would stay in the fields after a retry. The page for the invitations to a project leads away when no gathering takes responses, and an old list cannot decide that. Both show `LoadFailed` until the load works. A form that is already open keeps its input and shows the warning.
 
-The list of invitations to a gathering answers a missing gathering with status 200 and an empty list. The page for its invitations therefore asks for the gathering first in "Try again" and takes a new list of invitations only once the gathering has answered. When the gathering fails to load again, the page keeps the list it holds. It takes a first list even then, because without one it could not show the choice.
+The list of invitations to a gathering answers a missing gathering with status 200 and an empty list. The page for its invitations therefore asks for the gathering first in "Try again", both in the alert and in the warning about the last state, and takes a new list of invitations only once the gathering has answered. When the gathering fails to load again, the page keeps the list it holds. It takes a first list even then, because without one it could not show the choice.
 
 The place of the warning does not change while its retry runs. `LastState` tells the page when a retry starts and ends, and `queriesAbovePage` keeps the warning above the page in between, also when only one area is still out of date.
 

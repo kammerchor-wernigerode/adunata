@@ -88,7 +88,7 @@ A deleted or unknown project SHALL show the page for a missing record, as `user-
 - **THEN** the list of gatherings opens
 
 ### Requirement: Page "Set line-up"
-The page SHALL live at `/projects/<id>/line-up` in the whole frame. It SHALL add members to the line-up and take members out of it. Its browser tab and its heading `h1` SHALL read "Line-up of {name}", in German "Mitwirkende von {name}". A deleted or unknown project SHALL show the page for a missing record, as `user-interface` describes it, and a failed load SHALL show the error of the route.
+The page SHALL live at `/projects/<id>/line-up` in the whole frame. It SHALL add members to the line-up and take members out of it. Its browser tab and its heading `h1` SHALL read "Line-up of {name}", in German "Mitwirkende im Projekt {name}". A deleted or unknown project SHALL show the page for a missing record, as `user-interface` describes it, and a failed load SHALL show the error of the route.
 
 #### Scenario: Open the page
 - **WHEN** an organizer chooses "Set line-up" on the page of the project Weihnachtsoratorium
