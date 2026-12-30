@@ -303,7 +303,7 @@ The flake groups its checks into targets that build on each other like the phase
 |`integration`|Integration tests of server and client, startup tests of the binary, the integration and startup tests of the server again on the oldest supported version of PostgreSQL in the check `oldestPostgresqlTests`, the contract and the integration tests on [the schema of a newer release](#tests-on-the-schema-of-a-newer-release)|`test`|
 |`nixos`|The NixOS VM test, Linux only|`integration`|
 
-The check `planning` belongs to no target, because `integration` already runs its tests. CI evaluates it and does not build it, so build it yourself after a change of its services or of `nix/context.nix`. `server/planning/default.nix` describes it and names the services that its tests need. `nix/context.nix` builds it and reads the crates that Planning uses from the `Cargo.toml` files.
+The check `planning` belongs to no target, because `integration` already runs its tests. CI evaluates it and does not build it, so build it yourself after a change of its services, of `nix/context.nix` or of what the crates of Planning read or depend on. `server/planning/default.nix` describes it and names the services that its tests need. `nix/context.nix` builds it and reads the crates that Planning uses from the `Cargo.toml` files.
 
 The target `quick` stands beside them. It holds the checks of `lint` that read files without a build, and CI runs it alone when [no build reads the changed files](docs/maintenance/ci.md#quick-checks).
 
