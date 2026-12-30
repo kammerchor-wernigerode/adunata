@@ -38,6 +38,11 @@ FAILURES = {"failure", "timed_out", "startup_failure"}
 REMOVED_LINES = re.compile(r"^@@ -(\d+)(?:,(\d+))? ", re.M)
 RUST_TEST_MODULE = re.compile(r"^( *)#\[cfg\(test\)\]\n(?: *#\[[^\n]*\]\n)*\1(?:pub(?:\([^)\n]*\))? )?mod \w+ \{\n.*?^\1\}$", re.M | re.S)
 
+WAIT = "wait after a push"
+WAIT_BEFORE_RETURN = "wait after a push that came back"
+WAITS = (WAIT, WAIT_BEFORE_RETURN)
+RETURN = "VERDICT: CHANGES"
+
 FAILED_CHECK = "a failed check"
 BLOCKING_THREAD = "a thread with the decoration `blocking`"
 CODERABBIT_THREAD = "a thread of CodeRabbit"
@@ -91,8 +96,8 @@ def end_of_local_review(round_folder):
     return max(map(modified, reviews), default=None)
 
 
-def steps_of(folder, ended):
-    steps = {name: [] for name in ("intake", "spec", "build", "local review", "wait after a push")}
+def steps_of(folder, ended, rounds_without_push=()):
+    steps = {name: [] for name in ("intake", "spec", "build", "local review", *WAITS)}
     issue, intake, spec = (modified(folder / f"{name}.md") for name in ("issue", "intake", "spec"))
     if not issue or issue > ended:
         return steps
@@ -109,8 +114,12 @@ def steps_of(folder, ended):
         remote = modified(round_folder / "review-remote.md")
         add("build", previous, checks)
         add("local review", checks, review)
-        add("wait after a push", review, remote)
         previous = remote or review or checks
+        if int(round_folder.name.removeprefix("round-")) in rounds_without_push:
+            continue
+        add(WAIT, review, remote)
+        if remote and (round_folder / "review-remote.md").read_text(encoding="utf-8").startswith(RETURN):
+            add(WAIT_BEFORE_RETURN, review, remote)
     return steps
 
 
@@ -133,7 +142,7 @@ def cause_of_return(text, factory):
 
 def causes_of(folder, factory):
     texts = [path.read_text(encoding="utf-8") for path in folder.glob("round-*/review-remote.md")]
-    returns = [text for text in texts if text.startswith("VERDICT: CHANGES")]
+    returns = [text for text in texts if text.startswith(RETURN)]
     return len(texts), Counter(cause_of_return(text, factory) for text in returns)
 
 
@@ -154,7 +163,7 @@ def read_jobs(jobs_folder, merged_at):
             "minutes": minutes_between(started, ended),
             "cost": job["cost_usd"],
             "rounds": len(rounds_of(path.parent)),
-            "steps": steps_of(path.parent, ended),
+            "steps": steps_of(path.parent, ended, job.get("unchanged_rounds", ())),
             "pushes": pushes,
             "causes": causes,
         })
@@ -349,7 +358,7 @@ def rows_of_jobs(jobs):
     yield row("Rounds per job, mean", groups, lambda items: f"{mean(job['rounds'] for job in items):.1f}" if items else "–")
     yield row("Jobs with one round", groups, lambda items: share_of(items, lambda job: job["rounds"] == 1))
     yield row("Duration of a job, median", groups, lambda items: middle([job["minutes"] for job in items], "min"))
-    for step in ("intake", "spec", "build", "local review", "wait after a push"):
+    for step in ("intake", "spec", "build", "local review", *WAITS):
         per = "" if step in ("intake", "spec") else " per round"
         yield row(
             f"Duration of {step}{per}, median", groups,

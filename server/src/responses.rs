@@ -231,7 +231,7 @@ mod integration {
     use crate::participation::testing::{expire, notify_within, take_back_within, take_off_within};
     use crate::secret;
     use crate::settings::testing::set;
-    use crate::test_logs::logged_while;
+    use crate::test_logs::{logged_while, logged_while_at};
 
     /// Invites one member to a gathering through the API and returns the secret from the queued mail.
     async fn invited(pool: &PgPool, first: i32, last: i32) -> String {
@@ -2096,6 +2096,357 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(sessions, 0);
+    }
+
+    async fn execute(pool: &PgPool, statement: &'static str) {
+        sqlx::query(statement).execute(pool).await.unwrap();
+    }
+
+    async fn records_of_deletion(pool: &PgPool, level: tracing::Level) -> Vec<Value> {
+        let state = api::testing::state(pool.clone());
+        let ((), records) = logged_while_at(level, delete_expired_data_once(&state)).await;
+        records
+    }
+
+    fn entries_about_deleted_data(records: Vec<Value>) -> Vec<Value> {
+        records
+            .into_iter()
+            .filter(|record| record["fields"]["message"] == "expired data deleted")
+            .collect()
+    }
+
+    async fn logged_deletion(pool: &PgPool) -> Value {
+        let records = records_of_deletion(pool, tracing::Level::INFO).await;
+        let [entry] = entries_about_deleted_data(records).try_into().unwrap();
+        assert_eq!(entry["level"], "INFO");
+        entry["fields"].clone()
+    }
+
+    fn numbers(above_zero: Value) -> Value {
+        let mut fields = json!({
+            "message": "expired data deleted",
+            "sessions": 0,
+            "sign_in_links": 0,
+            "comments": 0,
+            "invitations_and_responses": 0,
+            "pending_changes": 0,
+            "line_ups_and_links": 0,
+            "mails": 0,
+        });
+        let Value::Object(above_zero) = above_zero else {
+            panic!("the numbers must be an object");
+        };
+        fields.as_object_mut().unwrap().extend(above_zero);
+        fields
+    }
+
+    async fn end_sessions(pool: &PgPool) {
+        execute(
+            pool,
+            "UPDATE access.sessions SET expires_at = now() - interval '1 second'",
+        )
+        .await;
+    }
+
+    async fn decline_for_asked(pool: &PgPool, gathering: i64) {
+        sqlx::query("INSERT INTO participation.asked_declines (project_id, member_id, gathering_id, comment) SELECT project_id, member_id, $1, 'Urlaub' FROM participation.project_links")
+            .bind(gathering)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    async fn keep_old_link_for_asked(pool: &PgPool, gathering: i64) {
+        sqlx::query("INSERT INTO participation.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, $1, 'old'::bytea, 'link'::bytea FROM participation.project_links")
+            .bind(gathering)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    async fn only_gathering(pool: &PgPool) -> i64 {
+        sqlx::query_scalar("SELECT id FROM planning.gatherings")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn deletion_logs_its_numbers_once_and_nothing_of_the_data() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (organizer, _) = signed_in_organizer(&pool).await;
+        session_cookie(&pool, organizer).await;
+        end_sessions(&pool).await;
+        ended_with_comment(&pool, 31).await;
+        let records = records_of_deletion(&pool, tracing::Level::INFO).await;
+        let entries = entries_about_deleted_data(records);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["level"], "INFO");
+        assert_eq!(
+            entries[0]["fields"],
+            numbers(json!({ "sessions": 2, "comments": 1 }))
+        );
+        for word in ["Kuchen", "Anna", "Herbstcamp"] {
+            assert!(!entries[0].to_string().contains(word), "{word}");
+        }
+        let records = records_of_deletion(&pool, tracing::Level::INFO).await;
+        assert_eq!(entries_about_deleted_data(records), Vec::<Value>::new());
+    }
+
+    #[tokio::test]
+    async fn answered_invitation_counts_with_its_response_and_not_its_comment() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        ended_with_comment(&pool, 366).await;
+        execute(&pool, "INSERT INTO delivery.messages (reference, sent_at) SELECT 'invitation/' || id, now() FROM participation.invitations").await;
+        assert_eq!(
+            logged_deletion(&pool).await,
+            numbers(json!({ "invitations_and_responses": 2, "mails": 1 }))
+        );
+    }
+
+    #[tokio::test]
+    async fn records_of_an_asked_member_count_with_the_invitations() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let project: i64 = sqlx::query_scalar(
+            "INSERT INTO planning.projects (name) VALUES ('Passion') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let clara = member(&pool, "Clara", "de").await;
+        crate::project_links::testing::create(&pool, project, clara).await;
+        let later = gathering(&pool, "Probe", -32, -30).await;
+        let ended = gathering(&pool, "Sommercamp", -368, -366).await;
+        for id in [later, ended] {
+            join(&pool, id, project).await;
+        }
+        decline_for_asked(&pool, ended).await;
+        keep_old_link_for_asked(&pool, ended).await;
+        sqlx::query("INSERT INTO participation.project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)")
+            .bind(project)
+            .bind(clara)
+            .bind(ended)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            logged_deletion(&pool).await,
+            numbers(json!({ "invitations_and_responses": 3 }))
+        );
+    }
+
+    #[tokio::test]
+    async fn stored_decline_of_an_expired_project_counts_with_the_invitations() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        project_with_line_up(&pool, &[(366, false)]).await;
+        decline_for_asked(&pool, only_gathering(&pool).await).await;
+        execute(&pool, "INSERT INTO delivery.messages (reference, sent_at) SELECT 'project/' || id, now() FROM planning.projects").await;
+        assert_eq!(
+            logged_deletion(&pool).await,
+            numbers(json!({ "line_ups_and_links": 2, "invitations_and_responses": 1, "mails": 1 }))
+        );
+    }
+
+    #[tokio::test]
+    async fn old_link_to_a_gathering_outside_the_expired_project_counts_with_the_link() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        project_with_line_up(&pool, &[(366, false)]).await;
+        execute(&pool, "DELETE FROM participation.line_ups").await;
+        let outside = gathering(&pool, "Probe", 10, 12).await;
+        keep_old_link_for_asked(&pool, outside).await;
+        assert_eq!(
+            logged_deletion(&pool).await,
+            numbers(json!({ "line_ups_and_links": 2 }))
+        );
+    }
+
+    #[tokio::test]
+    async fn pending_change_counts_the_member_and_the_due_mail() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        gathering(&pool, "Sommercamp", -368, -366).await;
+        member(&pool, "Clara", "de").await;
+        execute(&pool, "INSERT INTO participation.heard_schedules (gathering_id, member_id, first_day, last_day, places) SELECT gatherings.id, members.id, first_day, last_day, places FROM planning.gatherings, roster.members").await;
+        execute(&pool, "INSERT INTO participation.waiting_change_mails (gathering_id, due_at) SELECT id, now() FROM planning.gatherings").await;
+        assert_eq!(
+            logged_deletion(&pool).await,
+            numbers(json!({ "pending_changes": 2 }))
+        );
+    }
+
+    #[tokio::test]
+    async fn deletion_without_expired_data_is_logged_only_at_debug() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        ended_with_comment(&pool, 30).await;
+        let records = records_of_deletion(&pool, tracing::Level::INFO).await;
+        assert_eq!(records, Vec::<Value>::new());
+        let records = records_of_deletion(&pool, tracing::Level::DEBUG).await;
+        let entries = entries_about_deleted_data(records);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["level"], "DEBUG");
+        assert_eq!(entries[0]["fields"], numbers(json!({})));
+    }
+
+    #[tokio::test]
+    async fn failed_part_of_a_deletion_leaves_out_its_numbers() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        signed_in_organizer(&pool).await;
+        end_sessions(&pool).await;
+        ended_with_comment(&pool, 31).await;
+        set(&pool, "retention.comment-days", Some("soon")).await;
+        let records = records_of_deletion(&pool, tracing::Level::INFO).await;
+        let errors = |records: &[Value]| {
+            records
+                .iter()
+                .filter(|record| record["level"] == "ERROR")
+                .map(|record| record["fields"]["message"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let sessions_failed = "ended sessions and sign-in links could not be deleted".to_owned();
+        let settings_failed = "expired data stays until the settings can be read again".to_owned();
+        assert!(errors(&records).contains(&settings_failed), "{records:?}");
+        let entries = entries_about_deleted_data(records);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            entries[0]["fields"],
+            json!({ "message": "expired data deleted", "sessions": 1, "sign_in_links": 0 })
+        );
+
+        execute(&pool, "ALTER TABLE access.sessions RENAME TO refused").await;
+        let records = records_of_deletion(&pool, tracing::Level::INFO).await;
+        let both = errors(&records);
+        assert!(both.contains(&sessions_failed), "{records:?}");
+        assert!(both.contains(&settings_failed), "{records:?}");
+        assert_eq!(entries_about_deleted_data(records), Vec::<Value>::new());
+
+        execute(&pool, "DELETE FROM configuration.settings").await;
+        let records = records_of_deletion(&pool, tracing::Level::INFO).await;
+        assert_eq!(errors(&records), [sessions_failed]);
+        let entries = entries_about_deleted_data(records);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            entries[0]["fields"],
+            json!({
+                "message": "expired data deleted",
+                "comments": 1,
+                "invitations_and_responses": 0,
+                "pending_changes": 0,
+                "line_ups_and_links": 0,
+                "mails": 0,
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn deletion_of_a_member_and_of_an_expired_project_end_without_a_deadlock() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        project_with_line_up(&pool, &[(366, false)]).await;
+        decline_for_asked(&pool, only_gathering(&pool).await).await;
+        let mut deletion_of_member = pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM participation.project_links FOR UPDATE")
+            .execute(&mut *deletion_of_member)
+            .await
+            .unwrap();
+        let run = tokio::spawn({
+            let pool = pool.clone();
+            async move {
+                expire(
+                    &pool,
+                    retention(RetentionPeriod::Days(30), RetentionPeriod::Days(365)),
+                    today(),
+                )
+                .await
+            }
+        });
+        until_requests_wait(&pool, 1).await;
+        sqlx::query("DELETE FROM participation.project_links")
+            .execute(&mut *deletion_of_member)
+            .await
+            .unwrap();
+        deletion_of_member.commit().await.unwrap();
+        run.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn deletion_of_a_member_in_two_expired_projects_ends_without_a_deadlock() {
+        for (insert, lock) in [
+            (
+                "INSERT INTO participation.project_links (project_id, member_id, secret_hash, asked) SELECT project_id, $2, NULL, true FROM planning.gathering_projects WHERE gathering_id = $1",
+                "SELECT 1 FROM participation.project_links JOIN planning.gathering_projects USING (project_id) WHERE gathering_id = $1 AND member_id = $2 FOR UPDATE OF project_links",
+            ),
+            (
+                "INSERT INTO participation.line_ups (project_id, member_id) SELECT project_id, $2 FROM planning.gathering_projects WHERE gathering_id = $1",
+                "SELECT 1 FROM participation.line_ups JOIN planning.gathering_projects USING (project_id) WHERE gathering_id = $1 AND member_id = $2 FOR UPDATE OF line_ups",
+            ),
+            (
+                "INSERT INTO participation.heard_schedules (gathering_id, member_id, first_day, last_day, places) SELECT id, $2, first_day, last_day, '{}' FROM planning.gatherings WHERE id = $1",
+                "SELECT 1 FROM participation.heard_schedules WHERE gathering_id = $1 AND member_id = $2 FOR UPDATE",
+            ),
+        ] {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let mut gatherings = Vec::new();
+            for name in ["Messiah", "Elijah"] {
+                let project: i64 = sqlx::query_scalar(
+                    "INSERT INTO planning.projects (name) VALUES ($1) RETURNING id",
+                )
+                .bind(name)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+                let id = gathering(&pool, name, -368, -366).await;
+                join(&pool, id, project).await;
+                gatherings.push(id);
+            }
+            let ben = member(&pool, "Ben", "de").await;
+            for id in gatherings.iter().rev() {
+                sqlx::query(insert)
+                    .bind(id)
+                    .bind(ben)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+            }
+            let mut holder = pool.begin().await.unwrap();
+            sqlx::query(lock)
+                .bind(gatherings[0])
+                .bind(ben)
+                .execute(&mut *holder)
+                .await
+                .unwrap();
+            let run = tokio::spawn({
+                let pool = pool.clone();
+                async move {
+                    expire(
+                        &pool,
+                        retention(RetentionPeriod::Days(30), RetentionPeriod::Days(365)),
+                        today(),
+                    )
+                    .await
+                }
+            });
+            until_requests_wait(&pool, 1).await;
+            let deletion_of_member = tokio::spawn({
+                let state = api::testing::state(pool.clone());
+                async move {
+                    let path = format!("/api/members/{ben}");
+                    send(state, &cookie, "DELETE", &path, &Value::Null).await.0
+                }
+            });
+            until_requests_wait(&pool, 2).await;
+            holder.rollback().await.unwrap();
+            run.await.unwrap().unwrap();
+            assert_eq!(deletion_of_member.await.unwrap(), StatusCode::NO_CONTENT);
+        }
     }
 
     #[tokio::test]

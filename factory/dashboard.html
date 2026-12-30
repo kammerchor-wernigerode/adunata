@@ -103,6 +103,7 @@
   }
   .cell.live { border: 2px solid var(--run); }
   .cell.live::after { content: ""; position: absolute; inset: 2px; background: var(--run); animation: work 1.6s ease-in-out infinite alternate; }
+  .cell.unneeded { border: 2px solid var(--pass); background: linear-gradient(-45deg, transparent 40%, var(--pass) 40% 60%, transparent 60%); }
   .cell:is(.pause, .skip) { background: linear-gradient(90deg, transparent 15%, var(--ink) 15% 40%, transparent 40% 60%, var(--ink) 60% 85%, transparent 85%); }
   .not-updating .cell.live::after { animation: none; }
   @keyframes work { to { opacity: .15; } }
@@ -302,13 +303,15 @@ function reviewState(job) {
   ].filter(Boolean).join(' ')
 }
 
+const unchanged = (job) => Boolean(job.rounds[job.round - 1]?.unchanged)
+
 const NOW = {
   intake: () => 'The issue is with intake.',
   spec: () => 'The change is with the spec writer. No build round yet.',
   build: (j) => `Round ${j.round} is with the builder${whyThisRound(j)}.${j.text_round ? ' It changes texts only.' : ''}`,
   gate: (j) => `Round ${j.round} is at the local checks.`,
   review: (j) => esc(reviewState(j)),
-  publish: (j) => `Round ${j.round} goes to GitHub once no earlier check runs.`,
+  publish: (j) => unchanged(j) ? `Round ${j.round} changed nothing, so it needs no push.` : `Round ${j.round} goes to GitHub once no earlier check runs.`,
   remote: (j) => j.ci_since ? ` since ${clock(j.ci_since)}.` : '.',
   approve: () => 'Everything passed. The merge is next.',
   merging: () => 'Everything passed. The PR is being merged.',
@@ -319,7 +322,7 @@ const STANDS = {
   build: (j) => `Round ${j.round} stands at the build`,
   gate: (j) => `Round ${j.round} stands at the local checks`,
   review: (j) => `Round ${j.round} stands at the review`,
-  publish: (j) => `Round ${j.round} stands before the push`,
+  publish: (j) => `Round ${j.round} stands before the ${unchanged(j) ? 'merge' : 'push'}`,
   approve: (j) => `Round ${j.round} stands before the merge`,
   merging: (j) => `Round ${j.round} stands before the merge`,
 }
@@ -340,22 +343,26 @@ function cells(job, r, n) {
     build: current || r.gate ? 'pass' : 'stop',
     gate: r.gate === 'PASS' ? 'pass' : r.gate ? 'stop' : 'none',
     review: reviews.includes('CHANGES') || reviews.includes('invalid') ? 'stop' : reviews.length && reviews.every((v) => v === 'PASS') ? 'pass' : 'none',
-    remote: r.remote === 'PASS' ? 'pass' : r.remote ? 'stop' : 'none',
+    remote: r.unchanged && (r.remote === 'PASS' || current && job.stage === 'publish') ? 'unneeded' : r.remote === 'PASS' ? 'pass' : r.remote ? 'stop' : 'none',
     merge: r.conflict ? 'stop' : 'none',
   }
-  const step = LIVE_ROW[job.stage]
+  const step = job.stage === 'publish' && r.unchanged ? 'merge' : LIVE_ROW[job.stage]
   if (current && step && !(job.stage === 'review' && reviews.includes('invalid'))) state[step] = { paused: 'pause', skipped: 'skip' }[stateOf(job)] || 'live'
   return state
 }
 
 const ROWS = { build: 'Build', gate: 'Gate', review: 'Review', remote: 'CI, bots', merge: 'Merge' }
-const WORDS = { pass: 'passed', stop: 'stopped here', live: 'running', pause: 'paused here', skip: 'skipped here', none: 'not reached' }
-const SPOKEN = ['stop', 'live', 'pause', 'skip']
+const WORDS = { pass: 'passed', stop: 'stopped here', live: 'running', pause: 'paused here', skip: 'skipped here', unneeded: 'not needed', none: 'not reached' }
+const SPOKEN = ['stop', 'live', 'pause', 'skip', 'unneeded']
 
-function conflictDetail(job, n, key) {
+const runningChecks = (job, n) => job.checks?.round === n && job.checks.running || 0
+
+function cellDetail(job, n, key, s) {
   const conflict = job.rounds[n - 1]?.conflict
-  if (key !== 'merge' || !conflict) return ''
-  return `, conflict with main${conflict.length ? ` in ${plural(conflict.length, 'file', 'files')}` : ''}`
+  if (key === 'merge' && conflict) return `, conflict with main${conflict.length ? ` in ${plural(conflict.length, 'file', 'files')}` : ''}`
+  if (s === 'unneeded') return ', the round changed nothing'
+  const running = key === 'remote' && s === 'stop' && runningChecks(job, n)
+  return running ? `, ${plural(running, 'check still runs', 'checks still run')}` : ''
 }
 
 function roundMap(job) {
@@ -366,11 +373,11 @@ function roundMap(job) {
     Array.from({ length: columns }, (_, i) => {
       const s = states[i]?.[key] || 'none'
       const detail = key === 'review' && job.rounds[i]
-        ? Object.entries(job.rounds[i].reviews).map(([r, v]) => `, ${NAMES[r] || r} ${v}`).join('') : conflictDetail(job, i + 1, key)
+        ? Object.entries(job.rounds[i].reviews).map(([r, v]) => `, ${NAMES[r] || r} ${v}`).join('') : cellDetail(job, i + 1, key, s)
       return `<span class="cell ${s}" title="${esc(`Round ${i + 1}, ${label}: ${WORDS[s]}${detail}`)}"></span>`
     }).join('')).join('')
   const spoken = states.map((s, i) => {
-    const at = Object.keys(ROWS).filter((k) => SPOKEN.includes(s[k])).map((k) => `${ROWS[k]} ${WORDS[s[k]]}${conflictDetail(job, i + 1, k)}`)
+    const at = Object.keys(ROWS).filter((k) => SPOKEN.includes(s[k])).map((k) => `${ROWS[k]} ${WORDS[s[k]]}${cellDetail(job, i + 1, k, s[k])}`)
     return `Round ${i + 1}: ${at.length ? at.join('. ') : s.remote === 'pass' ? 'all passed' : 'not finished'}`
   }).join('. ')
   return `<div class="map">
@@ -386,9 +393,10 @@ const copyText = (label, text, cls = '') =>
 function mergeFacts(job) {
   if (!job.pr) return 'No PR yet.'
   if (!job.checks) return `CI and the review bots have not judged round ${job.round}.`
-  const { failed, uncounted, threads, remarks, coderabbit, round } = job.checks
+  const { failed, running, uncounted, threads, remarks, coderabbit, round } = job.checks
   return [
-    failed ? `${plural(failed, 'check', 'checks')} failed` : 'CI passed',
+    failed ? `${plural(failed, 'check', 'checks')} failed${running ? `, ${running} still ${running === 1 ? 'runs' : 'run'}` : ''}`
+      : running ? `${plural(running, 'check still runs', 'checks still run')}, none failed so far` : 'CI passed',
     uncounted ? `${plural(uncounted, 'other check', 'other checks')} failed or cancelled` : '',
     threads || remarks ? '' : 'the last remote review found no open threads',
     threads ? `the last remote review found ${plural(threads, 'open thread', 'open threads')}${job.rounds[round - 1]?.remote === 'PASS' ? ', none blocks' : ''}` : '',
@@ -460,7 +468,9 @@ const unknownJob = (job) => `<article class="job card unknown">
 </article>`
 
 function openJob(job) {
-  const facts = [`Started ${since(job.started)} ago.`,
+  const running = job.stage !== 'remote' && job.checks?.round < job.round && job.checks.running
+  const facts = [running ? `${plural(running, 'check', 'checks')} of round ${job.checks.round} still ${running === 1 ? 'runs' : 'run'}.` : '',
+    `Started ${since(job.started)} ago.`,
     job.feedback_waiting ? `${job.feedback_waiting} waits for the builder.` : ''].filter(Boolean).join(' ')
   const state = stateOf(job)
   return `<article class="job ${state}">

@@ -58,7 +58,7 @@ pub use record::{
     InvitationRecord, ParticipationRecord, ProjectLinkRecord, ProjectRecord, StoredChange,
     StoredInvitation, StoredProjectLink, record_of_member_in,
 };
-pub use retention::{RetentionPeriods, delete_expired};
+pub use retention::{DeletedRows, RetentionPeriods, delete_expired};
 pub use store::{
     ChangeRepository, InvitationQueries, InvitationRepository, LineUpQueries, LineUpRepository,
     RecordQueries, Store,

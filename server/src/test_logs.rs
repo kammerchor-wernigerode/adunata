@@ -47,12 +47,20 @@ impl CapturedLogs {
 const SQLX_TARGETS_ABOUT_SLOW_WORK: [&str; 2] = ["sqlx::query", "sqlx::pool::acquire"];
 
 pub async fn logged_while<F: Future>(future: F) -> (F::Output, Vec<serde_json::Value>) {
+    logged_while_at(tracing::Level::INFO, future).await
+}
+
+pub async fn logged_while_at<F: Future>(
+    level: tracing::Level,
+    future: F,
+) -> (F::Output, Vec<serde_json::Value>) {
     use tracing::instrument::WithSubscriber;
     captured_logs();
     let logs = CapturedLogs::default();
     let writer = logs.clone();
     let subscriber = tracing_subscriber::fmt()
         .json()
+        .with_max_level(level)
         .with_writer(move || writer.clone())
         .finish();
     let output = future.with_subscriber(subscriber).await;

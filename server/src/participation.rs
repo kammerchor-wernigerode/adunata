@@ -6,7 +6,7 @@ use participation_adapters::{
     Texts, TimesForm, Wiring,
 };
 use participation_application::{
-    Clock, OrganizerProof, PlannedTimes, RetentionPeriods, Secret, SecretHash, Secrets,
+    Clock, DeletedRows, OrganizerProof, PlannedTimes, RetentionPeriods, Secret, SecretHash, Secrets,
 };
 use roster_adapters::Database;
 use sqlx::PgPool;
@@ -210,7 +210,7 @@ pub async fn delete_expired(
     settings: &Settings,
     retention: Retention,
     today: Date,
-) -> Result<(), Failure> {
+) -> Result<DeletedRows, Failure> {
     let periods = RetentionPeriods {
         days_of_comments: days_of(retention.comments),
         days_of_responses: days_of(retention.responses),
@@ -438,7 +438,8 @@ pub mod testing {
     }
 
     pub async fn expire(pool: &PgPool, retention: Retention, today: Date) -> Result<(), Failure> {
-        delete_expired(pool, &api::testing::settings(), retention, today).await
+        delete_expired(pool, &api::testing::settings(), retention, today).await?;
+        Ok(())
     }
 }
 

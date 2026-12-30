@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "access-adapters"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "access-application",
  "axum",
@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "access-application"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "access-domain",
  "use-case",
@@ -30,14 +30,14 @@ dependencies = [
 
 [[package]]
 name = "access-domain"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "kernel",
 ]
 
 [[package]]
 name = "adunata"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "access-adapters",
  "access-application",
@@ -434,7 +434,7 @@ dependencies = [
 
 [[package]]
 name = "delivery-adapters"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "delivery-application",
  "lettre",
@@ -449,7 +449,7 @@ dependencies = [
 
 [[package]]
 name = "delivery-application"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "delivery-domain",
  "time",
@@ -458,7 +458,7 @@ dependencies = [
 
 [[package]]
 name = "delivery-domain"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "kernel",
  "time",
@@ -1097,7 +1097,7 @@ dependencies = [
 
 [[package]]
 name = "kernel"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 
 [[package]]
 name = "lazy_static"
@@ -1328,7 +1328,7 @@ dependencies = [
 
 [[package]]
 name = "participation-adapters"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "axum",
  "delivery-application",
@@ -1347,7 +1347,7 @@ dependencies = [
 
 [[package]]
 name = "participation-application"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "participation-domain",
  "time",
@@ -1356,7 +1356,7 @@ dependencies = [
 
 [[package]]
 name = "participation-domain"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "kernel",
  "time",
@@ -1388,7 +1388,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "planning-adapters"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "axum",
  "planning-application",
@@ -1403,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "planning-application"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "planning-domain",
  "time",
@@ -1412,7 +1412,7 @@ dependencies = [
 
 [[package]]
 name = "planning-domain"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "kernel",
  "time",
@@ -1549,7 +1549,7 @@ dependencies = [
 
 [[package]]
 name = "roster-adapters"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "axum",
  "lettre",
@@ -1566,7 +1566,7 @@ dependencies = [
 
 [[package]]
 name = "roster-application"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "roster-domain",
  "time",
@@ -1575,7 +1575,7 @@ dependencies = [
 
 [[package]]
 name = "roster-domain"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "kernel",
 ]
@@ -2485,7 +2485,7 @@ dependencies = [
 
 [[package]]
 name = "use-case"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 
 [[package]]
 name = "utf8_iter"
@@ -2633,7 +2633,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "2027.0.0-rc.1"
+version = "2027.0.0-rc.2"
 dependencies = [
  "axum",
  "serde",

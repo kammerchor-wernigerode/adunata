@@ -48,7 +48,7 @@ The settings `organizer-mail`, `organizer-first-name` and `organizer-last-name` 
 
 ### Logs
 
-The log of Adunata holds names of actions, their outcomes and technical identifiers, but no personal data and no secrets, as the concept of [logging](../arc42/08-cross-cutting-concepts.md#logging) describes. Only [local mode](installation.md#local-mode) writes sign-in links to the log. It is not meant for an instance that people use. The reverse proxy, the mail server and the host keep logs of their own, which can hold network and mail addresses. Adunata does not control them.
+The log of Adunata holds names of actions, their outcomes, technical identifiers and the [numbers of deleted rows](#log-entry-of-a-deletion), but no personal data and no secrets, as the concept of [logging](../arc42/08-cross-cutting-concepts.md#logging) describes. Only [local mode](installation.md#local-mode) writes sign-in links to the log. It is not meant for an instance that people use. The reverse proxy, the mail server and the host keep logs of their own, which can hold network and mail addresses. Adunata does not control them.
 
 ## Periods
 
@@ -82,6 +82,24 @@ With `comment-days` set to `never`, a comment stays as long as its response or s
 - The line-up, the asked members, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
 
 Comments still go after `comment-days` then.
+
+### Log entry of a deletion
+
+After each run that deleted something, Adunata writes one entry with the message `expired data deleted` to its log. Its fields hold the number of rows that the run deleted or cleared:
+
+|Field|Counts|
+|-|-|
+|`sessions`|Ended sessions|
+|`sign_in_links`|Used or expired sign-in links|
+|`comments`|Comments that the run cleared from responses and stored declines that stay|
+|`invitations_and_responses`|Invitations, responses, stored declines, gatherings that mails of a project named and hashes of old links|
+|`pending_changes`|Changes that a member has yet to hear, and one more for each gathering with a mail about a change that still waited|
+|`line_ups_and_links`|Members in line-ups and links of members to a project, also of asked members, with the records that still belonged to such a link|
+|`mails`|Mails that belong to an invitation or a project, waiting or with only their delivery record|
+
+The numbers count rows and not members. An invitation with a response counts as 2. A comment that goes together with its response does not count on its own.
+
+A run that found nothing to delete leaves no entry. If a part of the run fails, the log holds an error, and the entry leaves out the fields of that part. The fields `sessions` and `sign_in_links` form one part and the other five form the other. If nothing was deleted in the part that succeeded, there is no entry either.
 
 ### After a return to an older release
 

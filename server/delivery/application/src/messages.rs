@@ -72,9 +72,10 @@ pub async fn remove_messages_in<C: Send, R: MessageRepository<C>>(
     messages: &R,
     connection: &mut C,
     references: &[Reference],
-) -> Result<(), Failure> {
+) -> Result<u64, Failure> {
     let ids = messages.lock_by_reference(connection, references).await?;
-    messages.delete(connection, &ids).await
+    messages.delete(connection, &ids).await?;
+    Ok(ids.len() as u64)
 }
 
 pub async fn remove_messages_of_member_in<C: Send, R: MessageRepository<C>>(
@@ -194,7 +195,8 @@ mod tests {
     fn a_removal_takes_sent_messages_too() {
         let ports = mixed();
         let mut connection = run(ports.begin()).unwrap();
-        run(remove_messages_in(&ports, &mut *connection, &invitation())).unwrap();
+        let removed = run(remove_messages_in(&ports, &mut *connection, &invitation())).unwrap();
+        assert_eq!(removed, 2);
         assert_eq!(
             ports.journal(),
             Journal::of(&["lock invitation/42", "delete 1,2"])

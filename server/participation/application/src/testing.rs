@@ -573,14 +573,14 @@ impl InvitationRepository<Connection> for Ports {
         &self,
         connection: &mut Connection,
         ids: &[InvitationId],
-    ) -> Result<(), Failure> {
+    ) -> Result<u64, Failure> {
         connection.write(format!("delete invitations {}", invitations_text(ids)))?;
         self.write(|stored| {
             stored
                 .invitations
                 .retain(|known| known.id().is_none_or(|id| !ids.contains(&id)));
         });
-        Ok(())
+        Ok(0)
     }
 
     async fn delete_invitations_of(
@@ -595,11 +595,12 @@ impl InvitationRepository<Connection> for Ports {
         &self,
         connection: &mut Connection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
+    ) -> Result<u64, Failure> {
         connection.write(format!(
             "clear comments of responses at {}",
             gatherings_text(gatherings)
-        ))
+        ))?;
+        Ok(0)
     }
 }
 
@@ -682,12 +683,21 @@ impl LineUpRepository<Connection> for Ports {
         Ok(())
     }
 
-    async fn delete_line_ups(
+    async fn lock_line_ups(
         &self,
         connection: &mut Connection,
         projects: &[ProjectId],
     ) -> Result<(), Failure> {
-        connection.write(format!("delete line-ups {}", projects_text(projects)))
+        connection.write(format!("lock line-ups {}", projects_text(projects)))
+    }
+
+    async fn delete_line_ups(
+        &self,
+        connection: &mut Connection,
+        projects: &[ProjectId],
+    ) -> Result<u64, Failure> {
+        connection.write(format!("delete line-ups {}", projects_text(projects)))?;
+        Ok(0)
     }
 
     async fn delete_from_line_ups(
@@ -702,19 +712,21 @@ impl LineUpRepository<Connection> for Ports {
         &self,
         connection: &mut Connection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
-        connection.write(format!("delete traces of {}", gatherings_text(gatherings)))
+    ) -> Result<u64, Failure> {
+        connection.write(format!("delete traces of {}", gatherings_text(gatherings)))?;
+        Ok(0)
     }
 
     async fn clear_comments_of_declines_at(
         &self,
         connection: &mut Connection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
+    ) -> Result<u64, Failure> {
         connection.write(format!(
             "clear comments of declines at {}",
             gatherings_text(gatherings)
-        ))
+        ))?;
+        Ok(0)
     }
 }
 
@@ -838,8 +850,9 @@ impl ChangeRepository<Connection> for Ports {
         &self,
         connection: &mut Connection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
-        connection.write(format!("delete changes of {}", gatherings_text(gatherings)))
+    ) -> Result<u64, Failure> {
+        connection.write(format!("delete changes of {}", gatherings_text(gatherings)))?;
+        Ok(0)
     }
 
     async fn members_with_waiting_mail(
@@ -1380,8 +1393,9 @@ impl Messages<Connection> for Ports {
         &self,
         connection: &mut Connection,
         about: &[MailSubject],
-    ) -> Result<(), Failure> {
-        connection.write(format!("remove mails about {}", subjects_text(about)))
+    ) -> Result<u64, Failure> {
+        connection.write(format!("remove mails about {}", subjects_text(about)))?;
+        Ok(0)
     }
 }
 

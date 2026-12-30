@@ -84,6 +84,8 @@ TERMINAL = {"merged", "rejected"}
 WAITING = {"needs-info", "needs-human"}
 CONCURRENCY = CONFIG["concurrency"]
 STASH = CONFIG["stash"]
+REVIEW_CHECK = "Review"
+CI_CHECK, CI_WORKFLOW = "Verdict", "CI"
 RUN_START_SECONDS = 120
 SETTLE_RUNS = 2
 HUMAN_PATHS_WHY = "A person merges the pull request once"
@@ -199,7 +201,7 @@ def round_verdicts(job, n):
     reviews = {p.stem.removeprefix("review-"): verdict_in(p) for p in sorted(rd.glob("review-*.md"))}
     remote = reviews.pop("remote", None)
     return {"gate": verdict_in(rd / "checks.md"), "reviews": job["reviews"] if n == job["round"] else reviews,
-            "remote": remote, "conflict": conflicting_files(rd)}
+            "remote": remote, "conflict": conflicting_files(rd), "unchanged": n in job.get("unchanged_rounds", [])}
 
 
 def conflicting_files(rd):
@@ -215,7 +217,11 @@ def remote_result(job):
     failed = re.search(r"^- \d+ checks finished, (\d+) failed", text, re.M)
     uncounted = re.search(r"^- (\d+) failed or cancelled checks outside", text, re.M)
     coderabbit = re.search(r"^- CodeRabbit: (\w+)", text, re.M)
-    return {"round": int(path.parent.name.split("-")[1]), "failed": int(failed.group(1)) if failed else None,
+    rnd, late = int(path.parent.name.split("-")[1]), job.get("late_checks") or {}
+    counts = {"failed": int(failed.group(1)) if failed else None, "running": 0}
+    if late.get("round") == rnd:
+        counts = {"failed": late["failed"], "running": late["running"]}
+    return {"round": rnd, **counts,
             "uncounted": int(uncounted.group(1)) if uncounted else 0,
             "threads": len(remote_threads(text)), "remarks": len(remote_remarks(text)), "coderabbit": coderabbit.group(1) if coderabbit else None}
 
@@ -786,8 +792,31 @@ def sync(job):
         if job["agents"] and job["stage"] in {"review", "publish", "remote", "approve", "merging", "merged", "needs-human"}:
             fresh = job["stage"] in {"review", "publish"}
             job["reviews"] = {r: review_verdict(rd, r, fresh and r in {"openspec", "ui"}) for r in job["reviews"]}
+    if job["stage"] not in TERMINAL:
+        recount_late_checks(job)
     job["cost_usd"] = cost_usd(job)
     return job
+
+
+def running_checks(checks):
+    return [c for c in checks if c["bucket"] == "pending"]
+
+
+def failed_checks(checks):
+    """Failed checks that decide the verdict. GitHub creates CI_CHECK after every other job of CI, so until then each job of CI counts. No I/O."""
+    ci_ended = any(c["name"] == CI_CHECK and c["bucket"] != "pending" for c in checks)
+    return [c for c in checks if c["bucket"] in {"fail", "cancel"}
+            and (c["name"] in CONFIG["ci"]["wait_for"] or (not ci_ended and c.get("workflow") == CI_WORKFLOW))]
+
+
+def recount_late_checks(job, before_push=False):
+    late = job.get("late_checks")
+    if not late or not late["running"]:
+        return
+    checks = pr_checks(job)
+    if checks:
+        late = {**late, "running": len(running_checks(checks)), "failed": len(failed_checks(checks))}
+    job["late_checks"] = {**late, "running": 0} if before_push else late
 
 
 def require(cond, msg):
@@ -1056,10 +1085,9 @@ def left_stage(job):
 
 
 def wait_until_quiet(job):
-    """Poll until no check of `ci.wait_for` is pending on the PR, without the job's lock.
+    """Poll until each check of `ci.wait_for` ended or no check is left that could still start it, without the job's lock.
 
-    Returns `quiet`, `timeout` after `ci.timeout_minutes`, or `moved` when the saved
-    stage or round differs from the job's, as after `job feedback`.
+    Returns `quiet`, `timeout` after `ci.timeout_minutes`, or `moved` when the saved stage or round differs from the job's.
     """
     ci = CONFIG["ci"]
     unlock(job["id"])
@@ -1071,7 +1099,8 @@ def wait_until_quiet(job):
         checks = json.loads(res.stdout) if res.stdout.strip().startswith("[") else []
         failed_call = res.returncode not in {0, 8} and "no checks reported" not in res.stderr
         waited = set(ci["wait_for"]) | set(ci["wait_if_reported"])
-        if not failed_call and not any(c["name"] in waited and c["bucket"] == "pending" for c in checks):
+        unreported = set(ci["wait_for"]) - {c["name"] for c in checks}
+        if not failed_call and not any(c["name"] in waited or unreported for c in running_checks(checks)):
             return "quiet"
         if time.monotonic() > deadline:
             return "timeout"
@@ -1093,6 +1122,7 @@ def push_before_escalation(job):
     reload_unless_moved(job["id"], job["stage"], job["round"])
     if outcome == "timeout":
         return False
+    recount_late_checks(job, before_push=True)
     head = local_head(job)
     try:
         push_head(job, head)
@@ -1391,6 +1421,11 @@ def cmd_queue():
             jobs[n] = {**load(j["id"]), "skipped": n not in open_numbers}
             save(jobs[n])
             unlock(j["id"])
+        elif j["stage"] not in TERMINAL and (j.get("late_checks") or {}).get("running"):
+            jobs[n] = load(j["id"])
+            recount_late_checks(jobs[n])
+            save(jobs[n])
+            unlock(j["id"])
     ready, active = ready_jobs(jobs.values()), len(active_jobs(jobs.values()))
     paused = paused_ids(jobs.values())
     replied_rows, new_rows, remote_rows, other_rows = [], [], [], []
@@ -1556,7 +1591,7 @@ def ready_pr(job):
         find_open_pr(job)
     if not job["pr"]:
         title, body = pr_text(job)
-        if job["intake"]["risk"] == "low":
+        if job["intake"]["risk"] != "high":
             body += f"\n\n{CODERABBIT_OPT_OUT}"
         gh("pr", "create", "--base", BASE, "--head", job["branch"], "--title", title, "--body", body)
         find_open_pr(job)
@@ -1597,6 +1632,15 @@ def return_conflict(job, conflict, push_unpushed):
     print(f"{job['id']}: conflict with {BASE}, {round_label(job)}")
 
 
+def only_texts_since_passed_checks(job):
+    remote = newest_remote(job)
+    commit = header(remote).get("COMMIT") if remote else None
+    if not commit or git(job, "merge-base", "--is-ancestor", commit, "HEAD", check=False).returncode != 0:
+        return False
+    changed = git(job, "diff", "--name-only", "--no-renames", "-z", commit, "HEAD").stdout.split("\0")
+    return all(is_text_file(p) for p in changed if p) and not unpassed_checks(pr_checks(job), CONFIG["ci"]["wait_for"])
+
+
 def publish_branch(job):
     """Sync with the base branch, push once and ready the PR. False when the job left publish without a push."""
     job_id, rnd = job["id"], job["round"]
@@ -1618,6 +1662,7 @@ def publish_branch(job):
                         f"Check PR #{job['pr']}.", push_unpushed=False, rnd=rnd)
                 return False
             job = reload_unless_moved(job_id, "publish", rnd)
+            recount_late_checks(job, before_push=True)
         if job.get("published_head") != local_head(job):
             if not branch_matches_gate(job):
                 give_up(job_id, "publish", f"The branch changed after the gate ran in round {rnd}, so nothing was "
@@ -1628,22 +1673,27 @@ def publish_branch(job):
             if conflict:
                 return_conflict(job, conflict, push_unpushed=True)
                 return False
-            merged = git(job, "merge", "--no-edit", f"origin/{BASE}", check=False)
-            if merged.returncode != 0:
-                git(job, "merge", "--abort", check=False)
-                give_up(job_id, "publish", f"Merging {BASE} into the branch failed:\n\n```\n"
-                       f"{(merged.stdout + merged.stderr).strip()}\n```", rnd=rnd)
-                return False
+            only_texts = only_texts_since_passed_checks(job)
+            if not only_texts:
+                merged = git(job, "merge", "--no-edit", f"origin/{BASE}", check=False)
+                if merged.returncode != 0:
+                    git(job, "merge", "--abort", check=False)
+                    give_up(job_id, "publish", f"Merging {BASE} into the branch failed:\n\n```\n"
+                           f"{(merged.stdout + merged.stderr).strip()}\n```", rnd=rnd)
+                    return False
+                job["synced_head"] = local_head(job)
             head = local_head(job)
-            job["synced_head"] = head
             if not job.get("ci_since"):
                 job["ci_since"] = now()
-            save(job)
-            try:
-                push_head(job, head)
-            except Refused as e:
-                give_up(job_id, "publish", f"The push failed:\n\n```\n{e}\n```", push_unpushed=False, rnd=rnd)
-                return False
+            if only_texts and head == header(newest_remote(job))["COMMIT"]:
+                job["unchanged_rounds"] = [*job.get("unchanged_rounds", []), rnd]
+            else:
+                save(job)
+                try:
+                    push_head(job, head)
+                except Refused as e:
+                    give_up(job_id, "publish", f"The push failed:\n\n```\n{e}\n```", push_unpushed=False, rnd=rnd)
+                    return False
             job["published_head"] = head
             save(job)
     if job["pr"]:
@@ -1687,16 +1737,19 @@ def await_remote(job):
         save(advance(job, "build"))
         print(f"{job_id}: {feedback} after CI or the reviews didn't finish, round {job['round']}")
         return
-    failed = [c for c in checks if c["name"] in CONFIG["ci"]["wait_for"] and c["bucket"] in {"fail", "cancel"}]
+    failed, running = failed_checks(checks), running_checks(checks)
     threads, remarks = open_bot_threads(job), bot_review_remarks(job)
     blocking = [t for t in threads if thread_blocks(t["comments"]["nodes"][0]["body"])]
     verdict = "CHANGES" if failed or blocking or remarks else "PASS"
+    if verdict == "PASS" and unpassed_checks(checks, CONFIG["ci"]["wait_for"]):
+        return await_remote(job)
     write_remote_md(job, verdict, head, checks, failed, threads, remarks)
     stage = after_remote(verdict, feedback, rnd >= job["round_limit"])
     if stage == "needs-human":
         return give_up(job_id, "remote", f"CI or the reviews still object in round {rnd}, the last allowed round. "
                        f"See round-{rnd}/review-remote.md.", rnd=rnd)
-    save(advance(sync(job), stage))
+    sync(job)["late_checks"] = {"round": rnd, "running": len(running), "failed": len(failed)} if running else None
+    save(advance(job, stage))
     if feedback:
         print(f"{job_id}: {feedback} after remote {verdict}, round {job['round']}")
     elif verdict == "PASS":
@@ -1818,7 +1871,7 @@ def cmd_review(job):
     """Review the changes since `review_since` with the skill code-review and write round-N/comments-code.json.
 
     A text round gives an empty list without a call while the lines added and removed outside text files since
-    `review_since` stay at most SMALL_TASK_LINES and the round changed the file of each blocking_items_that_count.
+    `review_since` stay at most SMALL_TASK_LINES, 0 once a check failed after the early start, and the round changed the file of each blocking_items_that_count.
     An empty range gives one too, unless such an item blocks: the review then judges the replies of the builder. A list
     without a call keeps the count of those lines, 0 for an empty range, as `unreviewed_lines`. A call records its
     `level` of review_level, the first for the whole branch or after feedback. An invalid answer starts Claude again.
@@ -1830,9 +1883,11 @@ def cmd_review(job):
     out.unlink(missing_ok=True)
     (round_dir(job) / "review-code.md").unlink(missing_ok=True)
     earlier = earlier_items(round_dir(job))
+    recount_late_checks(job)
+    unreviewed_limit = 0 if (job.get("late_checks") or {}).get("failed") else SMALL_TASK_LINES
     if (job.get("text_round") and (paths := changed_paths(job))
             and all(i["path"] in paths for i in blocking_items_that_count(job, earlier))
-            and (lines := code_lines_changed(job)) <= SMALL_TASK_LINES):
+            and (lines := code_lines_changed(job)) <= unreviewed_limit):
         out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": [], "unreviewed_lines": lines},
                                   indent=2) + "\n")
         print(f"{job['id']}: text round with {lines} unreviewed lines outside text files, no comments")
@@ -1948,7 +2003,7 @@ def stop_merge(job, why):
 
 def pr_checks(job):
     """The name and bucket of each check of the PR, or none when gh reports none."""
-    res = run(["gh", "pr", "checks", str(job["pr"]), "--json", "name,bucket"], check=False)
+    res = run(["gh", "pr", "checks", str(job["pr"]), "--json", "name,bucket,workflow"], check=False)
     return json.loads(res.stdout) if res.stdout.strip().startswith("[") else []
 
 
@@ -2014,8 +2069,17 @@ def wait_for_run(job, head):
         time.sleep(5)
 
 
+def reviews_object(job, checks):
+    if unpassed_checks(checks, [REVIEW_CHECK]):
+        return False
+    try:
+        return any(thread_blocks(t["comments"]["nodes"][0]["body"]) for t in open_bot_threads(job)) or bool(bot_review_remarks(job))
+    except Refused:
+        return False
+
+
 def await_checks(job):
-    """Poll the PR's checks until every `ci.wait_for` check has finished.
+    """Poll the PR's checks until every `ci.wait_for` check has finished, or until the finished reviews object.
 
     When two polls in a row find nothing pending but a `ci.wait_for` check
     missing, no run will report it, as after a run that saw the PR as a draft.
@@ -2031,11 +2095,14 @@ def await_checks(job):
     while True:
         if left_stage(job):
             return None
-        res = run(["gh", "pr", "checks", str(job["pr"]), "--json", "name,bucket,link"], check=False)
+        res = run(["gh", "pr", "checks", str(job["pr"]), "--json", "name,bucket,link,workflow"], check=False)
         checks = json.loads(res.stdout) if res.stdout.strip().startswith("[") else []
         done = {c["name"] for c in checks if c["bucket"] != "pending" and c.get("link") not in stale}
         optional_pending = any(c["name"] in ci["wait_if_reported"] and c["bucket"] == "pending" for c in checks)
         if all(w in done for w in ci["wait_for"]) and not optional_pending:
+            return checks
+        builder_follows = job["round"] < job["round_limit"]
+        if builder_follows and REVIEW_CHECK in done and not optional_pending and reviews_object(job, checks):
             return checks
         if time.monotonic() > deadline:
             return None
@@ -2088,9 +2155,11 @@ def uncounted_failures(checks, wait_for):
 
 
 def write_remote_md(job, verdict, head, checks, failed, threads, remarks):
-    uncounted = uncounted_failures(checks, CONFIG["ci"]["wait_for"])
+    uncounted = [c for c in uncounted_failures(checks, CONFIG["ci"]["wait_for"]) if c not in failed]
+    running = running_checks(checks)
     summary = [
-        f"{len(checks)} checks finished, {len(failed)} failed" + (f": {', '.join(c['name'] for c in failed)}" if failed else ""),
+        f"{len(checks) - len(running)} checks finished, {len(failed)} failed" + (f": {', '.join(c['name'] for c in failed)}" if failed else ""),
+        *([f"{len(running)} checks still ran when the reviews ended: {', '.join(c['name'] for c in running)}"] if running else []),
         *([f"{len(uncounted)} failed or cancelled checks outside ci.wait_for, not counted: "
            f"{', '.join(c['name'] for c in uncounted)}"] if uncounted else []),
         f"{len(threads)} open review threads from {', '.join(CONFIG['ci']['review_bots'])}",
@@ -2223,7 +2292,8 @@ def self_check():
     check_text_rounds()
     check_review_of_text_round()
     check_review_levels()
-    check_low_risk_skips_coderabbit()
+    check_only_high_risk_gets_coderabbit()
+    check_early_end_of_wait()
     levels = ["xhigh", "high", "medium"]
     assert [review_level(levels, n) for n in (0, 1, 2, 5)] == ["xhigh", "high", "medium", "medium"]
     assert [review_level(["high"], n) for n in (0, 1, 5)] == ["high"] * 3
@@ -2559,7 +2629,7 @@ def check_review_levels():
         globals().update(ask_claude=previous_ask)
 
 
-def check_low_risk_skips_coderabbit():
+def check_only_high_risk_gets_coderabbit():
     global JOBS
     previous_jobs, previous_gh, previous_gh_json, bodies = JOBS, gh, gh_json, {}
 
@@ -2578,8 +2648,8 @@ def check_low_risk_skips_coderabbit():
             JOBS = Path(tmp)
             job_dir("001-demo").mkdir()
             (job_dir("001-demo") / "build.md").write_text("# Build: Add a page\n\n## Summary\nA page.\n")
-            assert opened_body("low") == f"Closes #1\n\nA page.\n\n{CODERABBIT_OPT_OUT}"
-            assert opened_body("medium") == opened_body("high") == "Closes #1\n\nA page."
+            assert opened_body("low") == opened_body("medium") == f"Closes #1\n\nA page.\n\n{CODERABBIT_OPT_OUT}"
+            assert opened_body("high") == "Closes #1\n\nA page."
     finally:
         JOBS = previous_jobs
         globals().update(gh=previous_gh, gh_json=previous_gh_json)
@@ -2668,6 +2738,12 @@ def check_review_of_text_round():
             (round_dir(job) / "earlier-comments.json").write_text(json.dumps([thread]))
             assert not review(True, since)[0]
             assert not review(False, since=local_head(job))[0]
+
+            since = local_head(job)
+            commit("server/src/fix.rs")
+            assert not review(True, since)[0]
+            job["late_checks"] = {"round": 2, "running": 0, "failed": 1}
+            assert review(True, since)[0]
     finally:
         JOBS = previous_jobs
         globals().update(ask_claude=previous_ask)
@@ -2752,9 +2828,11 @@ def check_overview():
                       "Thread `PRRT_a`, comment `1`, https://example.org\n\n> issue: It leaks.\n")
             saved(11, "remote", 1, {"code": "PASS"}, checks="GATE: PASS\n", review_code="VERDICT: PASS\n", review_remote=remote)
             saved(11, "build", 2)
-            assert shown(11)["rounds"] == [{"gate": "PASS", "reviews": {"code": "PASS"}, "remote": "CHANGES", "conflict": None},
-                                           {"gate": None, "reviews": {}, "remote": None, "conflict": None}]
-            assert shown(11)["checks"] == {"round": 1, "failed": 2, "uncounted": 0, "threads": 1, "remarks": 0, "coderabbit": "skipping"}
+            assert shown(11)["rounds"] == [{"gate": "PASS", "reviews": {"code": "PASS"}, "remote": "CHANGES", "conflict": None, "unchanged": False},
+                                           {"gate": None, "reviews": {}, "remote": None, "conflict": None, "unchanged": False}]
+            assert shown(11)["checks"] == {"round": 1, "failed": 2, "uncounted": 0, "threads": 1, "remarks": 0, "coderabbit": "skipping", "running": 0}
+            save({**load("011-demo"), "late_checks": {"round": 1, "running": 4, "failed": 0}, "unchanged_rounds": [2]})
+            assert (shown(11)["checks"]["running"], shown(11)["checks"]["failed"]) == (4, 0) and shown(11)["rounds"][1]["unchanged"]
 
             saved(12, "needs-info", intake="DECISION: NEEDS-INFO\n\n## Questions\n1. Which text?\n")
             assert shown(12)["waits"]["text"] == "1. Which text?" and shown(12)["waits"]["file"] == "intake.md"
@@ -2997,7 +3075,7 @@ def check_feedback_during_remote():
             advance(job, "approve")
             assert job["stage"] == "approve"
 
-            passed = [{"name": "Verdict", "bucket": "pass"}]
+            passed = [{"name": "Verdict", "bucket": "pass"}, {"name": "Review", "bucket": "pass"}]
 
             def await_with(checks, head="abc", state="OPEN", threads=(), **extra):
                 """Run await_remote on a job published at `abc`, with every call to GitHub replaced."""
@@ -3066,6 +3144,24 @@ def check_feedback_during_remote():
             assert (saved["stage"], saved["text_round"]) == ("build", False)
             saved, give_ups = await_with([{"name": "Verdict", "bucket": "fail"}], threads=[todo])
             assert (saved["stage"], saved["text_round"]) == ("build", False) and not give_ups
+
+            build = {"name": "Build", "bucket": "pending", "workflow": "CI"}
+            ci_runs = [build, {"name": "Review", "bucket": "pass", "workflow": "review"}]
+            saved, give_ups = await_with(ci_runs, threads=[todo])
+            assert (saved["stage"], saved["text_round"]) == ("build", True) and not give_ups
+            assert saved["late_checks"] == {"round": 2, "running": 1, "failed": 0}
+            summary = section(round_dir(saved, 2) / "review-remote.md", "Summary")
+            assert "1 checks finished, 0 failed" in summary and "1 checks still ran when the reviews ended: Build" in summary
+            saved, give_ups = await_with([*ci_runs, {**build, "name": "Build on ARM", "bucket": "fail"}], threads=[todo])
+            assert (saved["text_round"], saved["late_checks"]["failed"]) == (False, 1)
+            assert "outside ci.wait_for" not in (round_dir(saved, 2) / "review-remote.md").read_text()
+
+            answers = [ci_runs, passed]
+            await_with(None)
+            globals().update(await_checks=lambda job: answers.pop(0))
+            job = fake_job("remote", 2, pr=7, published_head="abc")
+            await_remote(job)
+            assert load(job["id"])["stage"] == "approve" and not answers
 
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed):
@@ -3190,6 +3286,7 @@ def check_merge_by_paths():
             check_merge_approved_by_person(job_changing, git_in, merged, base)
             check_merge_on_github(job_changing)
             check_conflicts(job_changing, git_in, merged, base)
+            check_push_after_remote_changes(job_changing, commit, git_in, base)
 
             job = job_changing("server/src/main.rs")
             cmd_feedback(job, "Rename it.")
@@ -3577,6 +3674,104 @@ def check_conflicts(job_changing, git_in, merged, base):
         git_in("push", "-q", "-f", "origin", f"{base}:refs/heads/{BASE}")
     finally:
         gh_json = previous
+
+
+def check_push_after_remote_changes(job_changing, commit, git_in, base):
+    previous = {n: globals()[n] for n in ("pr_checks", "wait_until_quiet", "ready_pr", "post_builder_replies", "resolve_remote_threads")}
+    pushed_file = "server/src/pushed.rs"
+
+    def published(*names, verdict="pass"):
+        job = {**job_changing(pushed_file, stage="publish"), "round": 2}
+        remote_head = git_in("rev-parse", "HEAD")
+        git_in("push", "-q", "-f", "origin", "HEAD:refs/heads/factory/001-demo")
+        (round_dir(job, 1) / "review-remote.md").write_text(f"VERDICT: CHANGES\nCOMMIT: {remote_head}\n")
+        round_dir(job).mkdir()
+        git_in("checkout", "-q", "--detach", base)
+        commit("server/src/on_base.rs")
+        git_in("push", "-q", "-f", "origin", f"HEAD:refs/heads/{BASE}")
+        git_in("checkout", "-q", "factory/001-demo")
+        for name in names:
+            commit(name)
+        (round_dir(job) / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {git_in('rev-parse', 'HEAD')}\n")
+        globals().update(pr_checks=lambda job: [{"name": "Verdict", "bucket": verdict}, {"name": "Review", "bucket": "skipping"}])
+        save(job)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            cmd_publish(job)
+        saved = load(job["id"])
+        assert saved["stage"] == "remote" and saved["ci_since"] and printed.getvalue() == "001-demo: pushed, round 2\n"
+        head = git_in("rev-parse", "HEAD")
+        assert saved["published_head"] == head == git_in("ls-remote", "origin", "refs/heads/factory/001-demo").split()[0]
+        has_base = bool(git_in("ls-tree", "-r", "--name-only", "HEAD", "server/src/on_base.rs"))
+        return has_base, head != remote_head, saved.get("unchanged_rounds", [])
+
+    try:
+        globals().update(wait_until_quiet=lambda job: "quiet", ready_pr=lambda job: None,
+                         post_builder_replies=lambda *args: None, resolve_remote_threads=lambda *args: None)
+        assert published("docs/guide.md") == (False, True, [])
+        assert published() == (False, False, [2])
+        assert published("docs/guide.md", "server/src/fix.rs") == (True, True, [])
+        assert published("docs/guide.md", verdict="fail") == (True, True, [])
+        assert published(verdict="fail") == (True, True, [])
+        git_in("push", "-q", "-f", "origin", f"{base}:refs/heads/{BASE}")
+    finally:
+        globals().update(previous)
+
+
+def check_early_end_of_wait():
+    names = ("run", "left_stage", "open_bot_threads", "bot_review_remarks", "pr_checks")
+    previous, sleep = {n: globals()[n] for n in names}, time.sleep
+
+    class StillWaits(Exception):
+        pass
+
+    def waits_on(*_):
+        raise StillWaits
+
+    def returns_early(body="issue (blocking): It leaks.\n\nThe scenario promises a refusal.", remarks=(), rnd=1, **buckets):
+        checks = {"Build": "pending", "Review": "pass", **buckets}
+        answer = json.dumps([{"name": n, "bucket": b, "link": n} for n, b in checks.items()])
+        threads = [{"comments": {"nodes": [{"body": body}]}}] if body else []
+        globals().update(run=lambda *args, **kwargs: subprocess.CompletedProcess(args, 8, answer, ""), left_stage=lambda job: False,
+                         open_bot_threads=lambda job: threads, bot_review_remarks=lambda job: list(remarks))
+        try:
+            return bool(await_checks({"id": "001-demo", "pr": 7, "stage": "remote", "round": rnd, "round_limit": 5}))
+        except StillWaits:
+            return False
+
+    try:
+        time.sleep = waits_on
+        assert returns_early() and returns_early(Review="skipping") and returns_early(body=None, remarks=["remark"])
+        assert not returns_early(body=None) and not returns_early(body="suggestion: Rename it.")
+        assert not returns_early(CodeRabbit="pending") and returns_early(CodeRabbit="pass")
+        assert not returns_early(Review="fail") and not returns_early(Review="pending")
+        assert not returns_early(rnd=5) and returns_early(body=None, Verdict="pass")
+
+        def is_quiet(**buckets):
+            answer = json.dumps([{"name": n, "bucket": b} for n, b in buckets.items()])
+            globals().update(run=lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, answer, ""))
+            try:
+                return wait_until_quiet({"id": "001-demo", "pr": 7}) == "quiet"
+            except StillWaits:
+                return False
+
+        assert not is_quiet(Review="pass", Build="pending") and is_quiet(Review="pass", Verdict="pass", Other="pending")
+        assert is_quiet()
+
+        job = {"pr": 7, "late_checks": {"round": 1, "running": 2, "failed": 0}}
+        globals().update(pr_checks=lambda job: [])
+        recount_late_checks(job)
+        assert job["late_checks"]["running"] == 2
+        globals().update(pr_checks=lambda job: [{"name": "Verdict", "bucket": "fail", "workflow": "CI"},
+                                                {"name": "Build", "bucket": "fail", "workflow": "CI"}, {"name": "Other", "bucket": "pending"}])
+        recount_late_checks(job)
+        assert job["late_checks"] == {"round": 1, "running": 1, "failed": 1}
+        recount_late_checks(job, before_push=True)
+        assert job["late_checks"] == {"round": 1, "running": 0, "failed": 1}
+        recount_late_checks({"pr": 7})
+    finally:
+        time.sleep = sleep
+        globals().update(previous)
 
 
 def check_merge_on_github(job_changing):

@@ -3,6 +3,7 @@ mod calendar_file;
 mod change_letter;
 mod change_store;
 mod contexts;
+mod deletion;
 mod export;
 mod gathering_head;
 mod identifiers;

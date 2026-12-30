@@ -273,23 +273,79 @@ async fn delete_expired_data(state: api::AppState, interval: Duration) {
 }
 
 async fn delete_expired_data_once(state: &api::AppState) {
-    if let Err(error) = access::delete_expired(&state.pool).await {
-        tracing::error!(%error, "ended sessions and sign-in links could not be deleted");
-    }
+    let of_access = access::delete_expired(&state.pool)
+        .await
+        .inspect_err(
+            |error| tracing::error!(%error, "ended sessions and sign-in links could not be deleted"),
+        )
+        .ok();
+    let of_participation = delete_expired_data_of_participation(state).await;
+    log_deleted_rows(of_access, of_participation);
+}
+
+async fn delete_expired_data_of_participation(
+    state: &api::AppState,
+) -> Option<participation_application::DeletedRows> {
     let retention = match state.current.refresh(&state.pool).await {
         Ok(changeable) => changeable.retention,
         Err(unusable) => {
             unusable.log();
             tracing::error!("expired data stays until the settings can be read again");
-            return;
+            return None;
         }
     };
     let settings = state.participation();
     let today = settings.today();
-    if let Err(error) =
-        participation::delete_expired(&state.pool, &settings, retention, today).await
-    {
-        tracing::error!(%error, "expired personal data could not be deleted");
+    participation::delete_expired(&state.pool, &settings, retention, today)
+        .await
+        .inspect_err(|error| tracing::error!(%error, "expired personal data could not be deleted"))
+        .ok()
+}
+
+fn log_deleted_rows(
+    of_access: Option<access_application::DeletedRows>,
+    of_participation: Option<participation_application::DeletedRows>,
+) {
+    let counts = [
+        of_access.map(|rows| rows.sessions),
+        of_access.map(|rows| rows.sign_in_links),
+        of_participation.map(|rows| rows.comments),
+        of_participation.map(|rows| rows.invitations_and_responses),
+        of_participation.map(|rows| rows.pending_changes),
+        of_participation.map(|rows| rows.line_ups_and_links),
+        of_participation.map(|rows| rows.mails),
+    ];
+    let [
+        sessions,
+        sign_in_links,
+        comments,
+        invitations_and_responses,
+        pending_changes,
+        line_ups_and_links,
+        mails,
+    ] = counts;
+    if counts.iter().flatten().any(|count| *count > 0) {
+        tracing::info!(
+            sessions,
+            sign_in_links,
+            comments,
+            invitations_and_responses,
+            pending_changes,
+            line_ups_and_links,
+            mails,
+            "expired data deleted"
+        );
+    } else if counts.iter().any(Option::is_some) {
+        tracing::debug!(
+            sessions,
+            sign_in_links,
+            comments,
+            invitations_and_responses,
+            pending_changes,
+            line_ups_and_links,
+            mails,
+            "expired data deleted"
+        );
     }
 }
 

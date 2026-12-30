@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 use time::{Date, OffsetDateTime, Time};
 use use_case::Failure;
 
+use crate::deletion::delete_rows;
 use crate::{Tables, identifiers};
 
 #[derive(sqlx::FromRow)]
@@ -119,10 +120,15 @@ impl ChangeRepository<PgConnection> for Tables {
         connection: &mut PgConnection,
         member: MemberId,
     ) -> Result<(), Failure> {
-        sqlx::query("DELETE FROM participation.heard_schedules WHERE member_id = $1")
-            .bind(member.0)
-            .execute(connection)
-            .await?;
+        for statement in [
+            "SELECT 1 FROM participation.heard_schedules WHERE member_id = $1 ORDER BY gathering_id FOR UPDATE",
+            "DELETE FROM participation.heard_schedules WHERE member_id = $1",
+        ] {
+            sqlx::query(statement)
+                .bind(member.0)
+                .execute(&mut *connection)
+                .await?;
+        }
         Ok(())
     }
 
@@ -130,17 +136,17 @@ impl ChangeRepository<PgConnection> for Tables {
         &self,
         connection: &mut PgConnection,
         gatherings: &[GatheringId],
-    ) -> Result<(), Failure> {
-        for statement in [
-            "DELETE FROM participation.waiting_change_mails WHERE gathering_id = ANY($1)",
-            "DELETE FROM participation.heard_schedules WHERE gathering_id = ANY($1)",
-        ] {
-            sqlx::query(statement)
-                .bind(identifiers::gatherings(gatherings))
-                .execute(&mut *connection)
-                .await?;
-        }
-        Ok(())
+    ) -> Result<u64, Failure> {
+        let ids = identifiers::gatherings(gatherings);
+        let waiting =
+            ["DELETE FROM participation.waiting_change_mails WHERE gathering_id = ANY($1)"];
+        let heard = ["DELETE FROM participation.heard_schedules WHERE gathering_id = ANY($1)"];
+        let waited = delete_rows(connection, &waiting, &ids).await?;
+        sqlx::query("SELECT 1 FROM participation.heard_schedules WHERE gathering_id = ANY($1) ORDER BY gathering_id, member_id FOR UPDATE")
+            .bind(&ids)
+            .execute(&mut *connection)
+            .await?;
+        Ok(waited + delete_rows(connection, &heard, &ids).await?)
     }
 
     async fn members_with_waiting_mail(

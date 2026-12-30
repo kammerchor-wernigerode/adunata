@@ -94,7 +94,7 @@ The first release of the project is the pre-release `2027.0.0-rc.1`. A trial run
     Three things stay for you. If the script ends by naming a migration that waits for this release, move or rename it as [Migrations that wait](../../CONTRIBUTING.md#migrations-that-wait) describes. The edits of the script stay. For a minor release, check whether support for the oldest version of PostgreSQL has ended and raise that version then, as [Choose the version](#choose-the-version) says. For the first stable release, also remove the paragraph on schema changes from [Updates](../operating/installation.md#updates), because the product site links the guide at the commit of the release.
 2. Merge the change through a pull request. Wait until CI and `publish` passed for its commit on `main`.
 3. Try the release without publishing anything. Under Actions, `Release`, Run workflow, enter the tag and that merge commit. The run checks the conditions, the archives and the attestations and stops before it writes anything.
-4. Tag the commit on `main` that CI ran for, which is the merge commit of the pull request, not the commit inside it. For a minor release, also a pre-release, write the body of the section "Before you update" into a file and make it the message of an annotated tag:
+4. Tag the commit on `main` that CI ran for, which is the merge commit of the pull request, not the commit inside it. For a minor release, also a pre-release, write the body of the section "Before you update" into a file. If the release fixes a known vulnerability, add the heading `## Fixed vulnerabilities` and its text to the end of that file, as [Name fixed vulnerabilities](#name-fixed-vulnerabilities) describes. Then make the file the message of an annotated tag:
 
     ```sh
     git tag --annotate --cleanup=whitespace --file before-you-update.md v2027.1.0 <commit>
@@ -102,8 +102,36 @@ The first release of the project is the pre-release `2027.0.0-rc.1`. A trial run
     ```
 
     The body names every action that the update needs from an operator or says that it needs none. It also names everything that the release deprecates, what replaces it and the release from which it is gone. The workflow writes the heading and puts the generated notes after the body. Git removes lines that start with `#` from a message unless you give `--cleanup=whitespace`. Use `--sign` instead of `--annotate` to sign the tag. A patch release needs no message, so `git tag v2027.1.1 <commit>` is enough. The workflow ignores a message that it has.
+5. If a patch release fixes a known vulnerability, edit its notes on GitHub right after the workflow has published it. Put the heading `## Fixed vulnerabilities` and its text above the generated notes, as [Name fixed vulnerabilities](#name-fixed-vulnerabilities) describes. The mail that GitHub sends about the release goes out before this edit.
 
 The workflow stops with a message when the tag is not on `main`, when the tag does not equal the version of both files, when the commit does not raise the version above its first parent, when a patch release brings another migration or removes, changes or newly requires a setting, when a release changes or lacks a released migration, when `nix/previous-release.json` does not name the [first release of the newest stable minor version](#after-a-stable-minor-release), when a minor release has no text for "Before you update", when `sha-<commit>` does not exist or when CI no longer keeps the archives of the commit. It also stops when an attestation is missing or cannot be verified and when the attested SBOM of an archive or an image differs from the SBOM inside it or, for an archive, from the file next to it. The message names the artifact and the kind of attestation. If a tag is refused and you do not release its commit, delete the tag with `git push --delete origin v2027.1.0` and with `git tag --delete v2027.1.0` in each clone that has it. The checks otherwise take it for the previous release. CI keeps the archives for 30 days. After that, a new commit that raises the version is needed. If a stable version that was not released has the patch version 0, raise the minor version, because a patch release needs the tag of its first release. A commit whose artifacts have no attestations cannot become a release and needs a new commit too. A version with a pre-release part, such as `2027.1.0-rc.1`, becomes a pre-release. It leaves `latest` where it is and neither moves nor creates the tag of its minor version. A new run deletes a draft of an earlier attempt and creates it again, so the notes always come from the tag that was pushed last. [Correct a mistake](#correct-a-mistake) says how to change the text or the files of a release before and after it is public. Two runs for the same tag publish one after the other. A failed run can run again within a day, because each step accepts what an earlier attempt left and the archives between its jobs last a day. Later, run all its jobs again. For `publish`, run all jobs again within a day, because CI keeps the images for a day. [Continuous integration](ci.md#workflow-publish) says why all of them. After that, a new run stops for a commit whose image has no index. The next push to `main` that passes CI then publishes its own commit.
+
+### Name fixed vulnerabilities
+
+The release notes name each known vulnerability that the release fixes, in Adunata or in a dependency that ships with it. The text stands under the heading `## Fixed vulnerabilities`. A release that fixes none needs no such section.
+
+- For a dependency, name the package and the identifier of the vulnerability, such as its RUSTSEC, GHSA or CVE number, with a link.
+- For a vulnerability in Adunata, name its identifier with a link. If it has none, say in a sentence what the vulnerability allowed.
+
+Before you tag, compare the new release with the previous one. For a stable release, that is the stable release before it, so that its notes also name what its pre-releases fixed. Operators of stable releases do not read the notes of a pre-release. The first stable release has no stable release before it, so compare it with the pre-release before it.
+
+These dependencies ship, and each kind needs its own comparison:
+
+- **Crates in the binary and client packages with the scope `required` in the SBOM.** Scan the SBOM of both releases with the command under [SBOM](../operating/installation.md#sbom) in the installation guide. The scanner ignores the scope, so in both scans count only findings in crates and in client packages whose name and version have the scope `required` in that SBOM. Name a finding of the previous release if it no longer counts in the new one. An update can stop short of the fixed version, and then the finding still counts. CI built the SBOM of the new release together with the archive for the commit you tag. `gh run download <run-id> --name release-x86_64-linux --dir new` downloads both into the folder `new`, apart from the files of the previous release. The ID of the run is the number at the end of its URL.
+- **System packages of the image.** The scan skips them. Copy the SBOM out of the image of the previous release and out of the image `sha-<commit>`, each into a file of its own:
+
+    ```sh
+    docker create --name adunata-previous ghcr.io/kammerchor-wernigerode/adunata:<previous version>
+    docker cp adunata-previous:/share/licenses/sbom.cdx.json previous.cdx.json
+    docker rm adunata-previous
+    docker create --name adunata-new ghcr.io/kammerchor-wernigerode/adunata:sha-<commit>
+    docker cp adunata-new:/share/licenses/sbom.cdx.json new.cdx.json
+    docker rm adunata-new
+    ```
+
+    The entries with `pkg:nix` are the system packages. For each one with another version, read the security advisories of its project. nixpkgs can also patch a package without a new version. So compare the revision of `nixpkgs` in `flake.lock` of both releases. If it changed, read the commits in [nixpkgs](https://github.com/NixOS/nixpkgs) between both revisions that changed the folder of a system package, also of one with the same version. Name each vulnerability that the advisories or the commits say is fixed.
+- **The Rust standard library.** The SBOM does not list it. Compare its version in `licenses.txt` of both archives. If it changed, read the [advisories for the standard library](https://rustsec.org/packages/std.html) and the [advisories of Rust](https://github.com/rust-lang/rust/security/advisories).
+- **The code copied from shadcn.** The SBOM does not list it either. If the release changes that code, read the [advisories of shadcn](https://github.com/shadcn-ui/ui/security/advisories).
 
 ### Correct a mistake
 
