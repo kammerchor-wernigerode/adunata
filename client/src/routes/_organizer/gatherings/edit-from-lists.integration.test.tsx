@@ -17,6 +17,7 @@ import {
   getListLineUpMockHandler,
   getListMembersMockHandler,
   getListSectionsMockHandler,
+  getListShortlistMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput, ListedProject } from '@/api/generated/model'
@@ -70,6 +71,7 @@ function serve({ upcoming = [probe], past = [], projects = [sommer, winter] }: {
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
     getGetGatheringCountsMockHandler(counts),
     getListAskedMockHandler([]),
+    getListShortlistMockHandler([]),
     getListInvitationsMockHandler([]),
     getListLineUpAtMockHandler([]),
     getListLineUpMockHandler([]),

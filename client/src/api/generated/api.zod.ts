@@ -868,6 +868,7 @@ export const ExportMemberResponse = zod.object({
   "name": zod.string()
 }),
   "inLineUp": zod.boolean(),
+  "shortlisted": zod.boolean().describe('Whether organizers shortlisted the member for the project.'),
   "link": zod.union([zod.object({
   "asked": zod.boolean(),
   "linkStored": zod.boolean().describe('Whether the hash of a personal link is stored.'),
@@ -895,7 +896,7 @@ export const ExportMemberResponse = zod.object({
   "lastDay": zod.iso.date()
 }))
 }),zod.null()]).optional()
-}).describe('A project whose line-up holds the member or that has a record of a link for the member.')).describe('The projects by name.'),
+}).describe('A project whose line-up or shortlist holds the member or that has a record of a link for the member.')).describe('The projects by name.'),
   "changesToHear": zod.array(zod.object({
   "gathering": zod.object({
   "id": zod.int(),
@@ -1486,6 +1487,32 @@ export const remindLineUpResponseCountMin = 0;
 export const RemindLineUpResponse = zod.object({
   "count": zod.int().min(remindLineUpResponseCountMin)
 }).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
+
+
+export const ListShortlistParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const ListShortlistResponseItem = zod.object({
+  "memberId": zod.int(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "sectionId": zod.int().nullish(),
+  "active": zod.boolean()
+}).describe('A member whom organizers shortlisted for a project, without having asked the member.')
+export const ListShortlistResponse = zod.array(ListShortlistResponseItem)
+
+
+export const ChangeShortlistParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const ChangeShortlistBody = zod.object({
+  "memberIds": zod.array(zod.int()).optional(),
+  "removedMemberIds": zod.array(zod.int()).optional()
+})
+
+export const ChangeShortlistResponse = zod.void()
 
 
 export const ListSectionsResponseItem = zod.object({

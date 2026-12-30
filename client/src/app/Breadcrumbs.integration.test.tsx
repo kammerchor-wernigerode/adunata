@@ -77,6 +77,7 @@ const answers: Record<string, unknown> = {
   'projects/7': passion,
   'projects/7/gatherings': { upcoming: [{ gathering: concert, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, otherProjects: [] }], pastAndCancelled: [] },
   'projects/7/asked': [],
+  'projects/7/shortlist': [],
   'projects/7/line-up': [],
   'projects/7/line-up/100': claraInPassion,
 }
@@ -108,6 +109,7 @@ const trails = [
   ['/projects/7/edit', [gatherings, ['Passion 2028', '/projects/7'], ['Edit', null]]],
   ['/projects/7/invite', [gatherings, ['Passion 2028', '/projects/7'], ['Invite members', null]]],
   ['/projects/7/line-up', [gatherings, ['Passion 2028', '/projects/7'], ['Line-up', null]]],
+  ['/projects/7/shortlist', [gatherings, ['Passion 2028', '/projects/7'], ['Shortlist members', null]]],
   ['/projects/7/members/100', [gatherings, ['Passion 2028', '/projects/7'], ['Clara Schumann', null]]],
   ['/members/new', [['Members', '/members'], ['Add member', null]]],
   ['/members/100', [['Members', '/members'], ['Clara Schumann', null]]],

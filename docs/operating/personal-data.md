@@ -15,7 +15,7 @@ Adunata stores all of this data in its PostgreSQL database, unless this section 
 |Member record|First name, last name, mail address, language of mail, whether the member is active, the section if the member has one and the time of creation|
 |Invitation to a gathering|The member and the gathering, the time of creation, the hash of the personal link, whether the member was notified and whether the member was taken out of the gathering|
 |Response to an invitation|The answer, arrival and departure, beds needed or offered with their number, whether the member comes by car, free seats, whether the member needs a ride, a comment, the time of the last change and whether the member or an organizer made it. Adunata does not store which organizer it was. A new response replaces the old one.|
-|Part in a project|Whether the member is in the line-up or is asked to join, the hash of the link to the project and its time of creation|
+|Part in a project|Whether the member is shortlisted, asked to join or in the line-up, the hash of the link to the project and its time of creation|
 |Stored decline of an asked member|The gathering, a comment and the time of the last change|
 |Records behind a link to a project|The gatherings that mails of the project named to the member and the hashes of old links to gatherings that joined the project|
 |Change of a gathering that a member has yet to hear|The member, the gathering and the days, times and places of the gathering that the last mail told the member, whether that mail named the days or the places as not fixed yet, and whether a mail about the change waits|
@@ -59,7 +59,7 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 |Comments of responses and of stored declines|The days in `retention.comment-days` after the last day of the gathering|
 |Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|The days in `retention.response-days` after the last day of the gathering|
 |Change of a gathering that a member has yet to hear|Until a mail tells the member the current state or somebody cancels the gathering, and at most as long as the invitations. When the gathering gets the state back that the member heard, the data goes at once, or, while mails about a change of the gathering wait, when that wait ends.|
-|Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
+|Line-up, asked members, shortlist and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
 |Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, until the hours in [`mail.retry-hours`](configuration.md#failed-deliveries) have passed since it queued the mail. A sign-in mail fails for good earlier, when its link expires, unless an earlier release queued it [without an expiry](configuration.md#failed-deliveries). Adunata deletes a waiting sign-in mail as soon as the organizer loses the role, becomes inactive or gets a new mail address. A sign-in mail that an earlier release queued without the reference `sign-in/<id>` stays and can still arrive with a link that no longer works. If older mail is due first or Adunata does not run at the end of the wait, all of it stays until Adunata reaches the mail.|
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
 |Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
@@ -80,7 +80,7 @@ With `comment-days` set to `never`, a comment stays as long as its response or s
 - Invitations and responses and the mails that belong to an invitation go with the gathering or the member. Deleting a project keeps them.
 - Stored declines, the gatherings that mails of a project named and hashes of old links go with the gathering, the project or the member.
 - A change that a member has yet to hear goes with the gathering or the member, or earlier, once a mail told it or the gathering is cancelled. When the gathering has the state back that the member heard, it goes too, at the latest when no mail about a change of the gathering waits any more.
-- The line-up, the asked members, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
+- The line-up, the asked members, the shortlist, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
 
 Comments still go after `comment-days` then.
 
@@ -95,7 +95,7 @@ After each run that deleted something, Adunata writes one entry with the message
 |`comments`|Comments that the run cleared from responses and stored declines that stay|
 |`invitations_and_responses`|Invitations, responses, stored declines, gatherings that mails of a project named and hashes of old links|
 |`pending_changes`|Changes that a member has yet to hear, and one more for each gathering with a mail about a change that still waited|
-|`line_ups_and_links`|Members in line-ups and links of members to a project, also of asked members, with the records that still belonged to such a link|
+|`line_ups_and_links`|Members in line-ups, members on shortlists and links of members to a project, also of asked members, with the records that still belonged to such a link|
 |`mails`|Mails that belong to an invitation or a project, waiting or with only their delivery record|
 
 The numbers count rows and not members. An invitation with a response counts as 2. A comment that goes together with its response does not count on its own.
@@ -119,7 +119,7 @@ This data stays until somebody deletes it, whatever the settings say:
 - the member record, also of an inactive member
 - the role of an organizer
 - gatherings, projects and sections with their free text
-- the line-up, the asked members, the links and the mails of a project without a gathering, with their delivery records
+- the line-up, the asked members, the shortlist, the links and the mails of a project without a gathering, with their delivery records
 - delivery records that belong to neither an invitation nor a project, which go only with the member. These are the records of sign-in mails, of cancellation mails for a deleted gathering, of mails about a changed gathering that carry no personal link and of cancellation mails to members who knew the gathering only from a mail of a project.
 
 The concept of [retention](../arc42/08-cross-cutting-concepts.md#retention-of-personal-data) describes how the periods work inside Adunata.
@@ -130,7 +130,7 @@ The concept of [retention](../arc42/08-cross-cutting-concepts.md#retention-of-pe
 |-|-|
 |The configured mail server and through it the mail provider of the recipient|Name and address of the recipient, subject, content with the personal link or the sign-in link and the calendar file of each mail|
 |Whoever runs the host, the database, the reverse proxy or the backups|Possibly all stored data and all traffic, depending on their access|
-|Organizers|The records of all members and all invitations, responses, comments, line-ups and stored declines. They can download the responses to a gathering as a CSV file with name, section, status, arrival, departure, beds, seats and comment and the data of one member as a JSON file.|
+|Organizers|The records of all members and all invitations, responses, comments, line-ups, shortlists and stored declines. They can download the responses to a gathering as a CSV file with name, section, status, arrival, departure, beds, seats and comment and the data of one member as a JSON file.|
 |Members with a personal link to a gathering|The names of those who answered yes or maybe and only the number of those who declined or have not answered, until the gathering ends or is cancelled|
 |Members in the line-up of a project|The same for each gathering that the link to the project shows them|
 |Asked members of a project|No names of other members and no numbers|
@@ -187,7 +187,7 @@ No search of Adunata finds a name in free text, so look at each page:
 1. Open "Members", search for the person and open the member.
 2. Choose "Delete member" and confirm. This cannot be undone.
 
-Adunata then deletes the member record with the role, the sessions and the sign-in links, all invitations and responses, the places in line-ups, the state as an asked member with the stored declines, the links to projects, the changes of gatherings that the member has yet to hear, waiting mail and all delivery records.
+Adunata then deletes the member record with the role, the sessions and the sign-in links, all invitations and responses, the places in line-ups and on shortlists, the state as an asked member with the stored declines, the links to projects, the changes of gatherings that the member has yet to hear, waiting mail and all delivery records.
 
 Adunata refuses to delete the only active organizer. Give another active member the role first.
 

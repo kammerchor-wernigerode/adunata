@@ -30,7 +30,7 @@ export function ProjectGatherings({ projectId, warnedAbove }: { projectId: numbe
         <h2 id="project-gatherings-heading" tabIndex={-1}>
           {translate('project-gatherings')}
         </h2>
-        <Button asChild variant={empty ? 'default' : 'outline'} className="h-auto min-h-11 py-2 whitespace-normal">
+        <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
           <Link to="/gatherings/new" search={{ project: projectId }}>
             {translate('gatherings-create')}
           </Link>

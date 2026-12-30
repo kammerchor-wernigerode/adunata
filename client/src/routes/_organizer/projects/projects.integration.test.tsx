@@ -20,9 +20,10 @@ import {
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
+  getListShortlistMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
+import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section, ShortlistedMember } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/source'
 import type { Translate } from '@/l10n/translate'
@@ -61,6 +62,7 @@ function signedIn(initial: ListedProject[] = [oratorio]) {
     http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects })),
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
     getListAskedMockHandler([]),
+    getListShortlistMockHandler([]),
     getListLineUpMockHandler([]),
     getListSectionsMockHandler([]),
     http.get('*/api/projects/:id', ({ params }) => {
@@ -524,13 +526,13 @@ describe('deletion of a project', () => {
   it('names what goes with the project and how many gatherings stay', async () => {
     signedIn([spanned(4), { ...spanned(1), id: 8, name: 'Passion' }, { ...oratorio, id: 9, name: 'Johannespassion' }])
     const { router } = renderApp('/projects/7/edit')
-    const removes = 'This also removes the line-up, the asked members and the links to the project.'
+    const removes = 'This also removes the shortlist, the line-up, the asked members and the links to the project.'
     expect(await screen.findByText(`${removes} The 4 gatherings stay with everyone who stands at them.`)).toBeTruthy()
     await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '8' } }))
     expect(await screen.findByText(`${removes} The gathering stays with everyone who stands at it.`)).toBeTruthy()
     await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '9' } }))
     expect(await screen.findByText(removes)).toBeTruthy()
-    expect(deutsch('project-delete-removes')).toBe('Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.')
+    expect(deutsch('project-delete-removes')).toBe('Das entfernt auch Vorgemerkte, Mitwirkende, Angefragte und die Links zum Projekt.')
     expect(deutsch('project-delete-consequence', { count: 4 })).toBe('Die 4 Treffen bleiben mit allen, die daran stehen.')
     expect(deutsch('project-delete-consequence', { count: 1 })).toBe('Das Treffen bleibt mit allen, die daran stehen.')
   })
@@ -540,7 +542,7 @@ describe('deletion of a project', () => {
     renderApp('/projects/7/edit')
     await openQuestion('Delete project')
     expect(
-      screen.getByRole('alertdialog', { name: 'Delete Weihnachtsoratorium?', description: 'This also removes the line-up, the asked members and the links to the project.' }),
+      screen.getByRole('alertdialog', { name: 'Delete Weihnachtsoratorium?', description: 'This also removes the shortlist, the line-up, the asked members and the links to the project.' }),
     ).toBeTruthy()
     await closeQuestion()
     expect(requests).toEqual([])
@@ -714,7 +716,7 @@ describe('gatherings of a project', () => {
     expect(await screen.findByText('No gatherings yet. Create one or tick this project in the form of an existing gathering.')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'Gatherings' })).toBeTruthy()
     const create = screen.getByRole('link', { name: 'Create gathering' })
-    expect(create.getAttribute('data-variant')).toBe('default')
+    expect(create.getAttribute('data-variant')).toBe('outline')
     expect(create.getAttribute('href')).toBe('/gatherings/new?project=7')
     expect(screen.queryByRole('heading', { name: 'Upcoming' })).toBeNull()
     expect(await violations(container)).toEqual([])
@@ -1466,7 +1468,7 @@ describe('action "Invite members" of a project', () => {
     expect(within(section).getByText('2 of them inactive')).toBeTruthy()
     const invite = await within(section).findByRole('link', { name: 'Invite members' })
     expect(within(section).getAllByRole('link').slice(0, 2).map((link) => link.textContent)).toEqual(['Invite members', 'Set line-up'])
-    expect(invite.getAttribute('data-variant')).toBe('default')
+    expect(invite.getAttribute('data-variant')).toBe('outline')
     expect(invite.getAttribute('href')).toBe('/projects/7/invite')
     expect(within(section).queryByText('Create an upcoming gathering first.')).toBeNull()
     expect(await violations(container)).toEqual([])
@@ -1787,17 +1789,16 @@ async function openNotification(count: number) {
 }
 
 describe('action "Notify line-up" of a project', () => {
-  it('stands between "Invite members" and "Remind line-up" and leaves the primary variant to "Invite members"', async () => {
+  it('stands between "Invite members" and "Remind line-up" and is no primary button like them', async () => {
     signedIn([spanned(1)])
     withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
     withLineUp([...notifiableMembers(3), ...recipients(2).map((member) => Object.assign(member, { memberId: member.memberId + 50 }))])
     const { container } = renderApp('/projects/7')
     const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (5)' })).closest('section')!
-    const notify = await within(section).findByRole('button', { name: 'Notify line-up (3)' })
+    await within(section).findByRole('button', { name: 'Notify line-up (3)' })
     const actions = [...section.querySelectorAll('a, button')].slice(0, 4)
     expect(actions.map(labelOf)).toEqual(['Invite members', 'Notify line-up (3)', 'Remind line-up (2)', 'Set line-up'])
-    expect(actions.filter((action) => action.getAttribute('data-variant') !== 'outline').map(labelOf)).toEqual(['Invite members'])
-    expect(notify.getAttribute('data-variant')).toBe('outline')
+    expect(actions.filter((action) => action.getAttribute('data-variant') !== 'outline').map(labelOf)).toEqual([])
     expect(await violations(container)).toEqual([])
     expect(deutsch('notify-members', { count: 11 })).toBe('Mitwirkende benachrichtigen (11)')
   })
@@ -2229,6 +2230,137 @@ describe('section "Asked" of a project', () => {
     expect(item.textContent).toContain('L'.repeat(100))
     expect(item.className).toContain('min-w-0')
     expect(item.className).toContain('wrap-anywhere')
+  })
+})
+
+function shortlisted(count: number, sectionOf: (index: number) => number | null = () => null): ShortlistedMember[] {
+  return Array.from({ length: count }, (_, index) => ({
+    memberId: 400 + index,
+    firstName: `Noted${index}`,
+    lastName: `Member${String(index).padStart(2, '0')}`,
+    sectionId: sectionOf(index),
+    active: true,
+  }))
+}
+
+function namesBelow(group: HTMLElement) {
+  return within(group.nextElementSibling as HTMLElement).getAllByRole('listitem').map((item) => item.textContent)
+}
+
+async function shortlistSection(count: number) {
+  return (await screen.findByRole('heading', { level: 2, name: `Shortlisted (${count})` })).closest('section')!
+}
+
+describe('section "Shortlisted" of a project', () => {
+  it('stands between the gatherings and the line-up', async () => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    server.use(getListShortlistMockHandler(shortlisted(1)), getListAskedMockHandler(askedMembers(1)))
+    const { container } = renderApp('/projects/7')
+    await askedTrigger(1)
+    await shortlistSection(1)
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Gatherings', 'Shortlisted (1)', 'Line-up (0)', 'Asked (1)'])
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('shortlist-title', { count: 21 })).toBe('Vorgemerkt (21)')
+  })
+
+  it.each<[string, ProjectGatherings, ShortlistedMember[]]>([
+    ['without a gathering', { upcoming: [], pastAndCancelled: [] }, []],
+    ['with an upcoming gathering and nobody shortlisted', { upcoming: [entry(20)], pastAndCancelled: [] }, []],
+    ['with shortlisted members', { upcoming: [entry(20)], pastAndCancelled: [] }, shortlisted(2)],
+    ['with past gatherings only', { upcoming: [], pastAndCancelled: [entry(1, { begun: true, ended: true })] }, []],
+  ])('has the only primary button of a project %s', async (_, gatherings, members) => {
+    signedIn([spanned(1)])
+    withGatherings(gatherings)
+    server.use(getListShortlistMockHandler(members))
+    renderApp('/projects/7')
+    await shortlistSection(members.length)
+    const invite = await screen.findByText('Invite members')
+    expect(invite.closest('a, button')!.getAttribute('data-variant')).toBe('outline')
+    const primary = [...screen.getByRole('main').querySelectorAll('[data-variant="default"]')]
+    expect(primary.map((button) => [button.textContent, button.getAttribute('href')])).toEqual([['Shortlist members', '/projects/7/shortlist']])
+  })
+
+  it('names the members by section as text, an inactive one marked', async () => {
+    signedIn()
+    const members = shortlisted(4, (index) => [1, null, 2, 1][index]!)
+    members[2] = { ...members[2]!, firstName: 'Ben', lastName: 'Adler', active: false }
+    server.use(getListShortlistMockHandler(members), getListSectionsMockHandler([soprano, alto]))
+    renderApp('/projects/7')
+    const section = await shortlistSection(4)
+    expect(await within(section).findByText('Not invited yet')).toBeTruthy()
+    const groups = within(section).getAllByRole('heading', { level: 3 })
+    expect(groups.map((group) => [group.textContent, namesBelow(group)])).toEqual([
+      ['Soprano (2)', ['Noted0 Member00', 'Noted3 Member03']],
+      ['Alto (1)', ['Ben Adler Inactive']],
+      ['No section (1)', ['Noted1 Member01']],
+    ])
+    expect(within(section).getAllByRole('link').map((link) => link.textContent)).toEqual(['Shortlist members'])
+    expect(deutsch('shortlist-not-invited')).toBe('Noch nicht eingeladen')
+  })
+
+  it('says that nobody is shortlisted without a box', async () => {
+    signedIn()
+    renderApp('/projects/7')
+    const section = await shortlistSection(0)
+    expect(within(section).getByText('Nobody shortlisted.')).toBeTruthy()
+    expect(within(section).queryByText('Not invited yet')).toBeNull()
+    expect(deutsch('shortlist-empty')).toBe('Niemand vorgemerkt.')
+  })
+
+  it('folds by its own number of members and not by that of the line-up', async () => {
+    signedIn()
+    containersOf(390)
+    withLineUp(lineUp(5, () => 2), [soprano, alto])
+    server.use(getListShortlistMockHandler(shortlisted(24, (index) => (index < 18 ? 1 : 2))))
+    renderApp('/projects/7')
+    const section = await shortlistSection(24)
+    await waitFor(() => expect(groupTriggers(section)).toEqual(['Soprano, 18 shortlisted false', 'Alto, 6 shortlisted false']))
+    expect(within(section).queryAllByRole('listitem')).toEqual([])
+    expect(await screen.findByRole('heading', { level: 3, name: 'Alto (5)' })).toBeTruthy()
+    expect(deutsch('shortlist-group-trigger', { name: 'Alt', count: 6 })).toBe('Alt, 6 vorgemerkt')
+    expect(deutsch('shortlist-no-section-trigger', { count: 2 })).toBe('Ohne Register, 2 vorgemerkt')
+  })
+
+  it('remembers an opened group apart from the same section of the line-up', async () => {
+    signedIn()
+    containersOf(390)
+    withLineUp(lineUp(30, (index) => (index < 24 ? 1 : 2)), [soprano, alto])
+    server.use(getListShortlistMockHandler(shortlisted(30, (index) => (index < 24 ? 1 : 2))))
+    renderApp('/projects/7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Alto, 6 shortlisted' }))
+    cleanup()
+    renderApp('/projects/7')
+    const section = await shortlistSection(30)
+    await waitFor(() => expect(groupTriggers(section)).toEqual(['Soprano, 24 shortlisted false', 'Alto, 6 shortlisted true']))
+    const inLineUp = (await screen.findByRole('heading', { level: 2, name: 'Line-up (30)' })).closest('section')!
+    expect(groupTriggers(inLineUp)).toEqual(['Soprano, 24 in the line-up false', 'Alto, 6 in the line-up false'])
+  })
+
+  it('keeps its button and the line-up while the shortlist fails and loads it again', async () => {
+    signedIn()
+    withLineUp(lineUp(1))
+    let failing = true
+    server.use(http.get('*/api/projects/7/shortlist', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(shortlisted(1)))))
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Shortlisted' })).closest('section')!
+    expect(await within(section).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(within(section).getByRole('link', { name: 'Shortlist members' })).toBeTruthy()
+    expect(await screen.findByText('First0 Last00')).toBeTruthy()
+    failing = false
+    await userEvent.click(within(section).getByRole('button', { name: 'Try again' }))
+    expect(within(await shortlistSection(1)).getByText('Noted0 Member00')).toBeTruthy()
+  })
+
+  it('lists the names without groups while the sections fail and leaves the alert to the line-up', async () => {
+    signedIn()
+    server.use(getListShortlistMockHandler(shortlisted(3, () => 1)), http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
+    const { queryClient } = renderApp('/projects/7')
+    expect(await oneAlertInLineUp(queryClient, ['/api/sections'])).toBeTruthy()
+    const section = await shortlistSection(3)
+    expect(within(section).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(section).queryByRole('heading', { level: 3 })).toBeNull()
   })
 })
 

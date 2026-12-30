@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useRouter, type LinkProps } from '@tanstack/react-router'
+import { Link, useNavigate, type LinkProps } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type FieldError as FormError, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form'
@@ -40,6 +40,7 @@ import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { instanceTimeZoneIn, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { useLast } from '@/hooks/useLast'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
+import { useWasLeft } from '@/hooks/useWasLeft'
 import { formatDay } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { availableData, failedToLoad, loadedData, statusOf } from '@/lib/source'
@@ -89,7 +90,6 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const joinSaveId = `${id}-join-save`
   const translate = useTranslate()
   const navigate = useNavigate()
-  const router = useRouter()
   const queryClient = useQueryClient()
   const { locale } = useLocale()
   const [refusal, setRefusal] = useState<Message>()
@@ -98,7 +98,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const [step, setStep] = useState<Step>()
   const { ask, dialog } = useChangeMailQuestion()
   const places = useRef<PlacesFieldHandle>(null)
-  const formPath = useRef('')
+  const wasLeft = useWasLeft()
   const projectsQuery = useListProjects()
   const projects = useLast(availableData(projectsQuery)) ?? []
   const gatheringsQuery = useListGatherings()
@@ -153,13 +153,6 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     recheck.current = []
     void form.trigger(names)
   })
-
-  useEffect(() => {
-    formPath.current = router.latestLocation.pathname
-    return () => {
-      formPath.current = ''
-    }
-  }, [router])
 
   useEffect(() => {
     if (saved && !pending) form.setFocus('title')
@@ -228,10 +221,6 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   function deadlineBefore(firstDay: string): { amount: string; unit: DeadlineUnit; refusedDay: string } {
     const lateDayFits = lateDay !== '' && firstDay !== '' && lateDay <= lastDayToAnswer(firstDay, 1)
     return lateDayFits ? { amount: daysBetween(lateDay, firstDay), unit: 'days', refusedDay: '' } : { amount: enteredAmount, unit: enteredUnit, refusedDay: lateDay }
-  }
-
-  function wasLeft() {
-    return router.latestLocation.pathname !== formPath.current
   }
 
   function refuseWith(reason: Message) {

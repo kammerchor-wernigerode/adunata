@@ -625,7 +625,7 @@ describe('question before a shorter retention period', () => {
     renderApp('/settings/retention')
     await userEvent.click(await checkbox('Never delete responses'))
     await userEvent.click(save())
-    expect(await screen.findByRole('alertdialog', { description: /line-ups, links and mails of past projects/ })).toBeTruthy()
+    expect(await screen.findByRole('alertdialog', { description: /shortlists, line-ups, links and mails of past projects/ })).toBeTruthy()
     await pressInQuestion('Save')
     await saved()
     expect(requests).toEqual([[{ key: 'retention.response-days', value: null, confirmsEarlierDeletion: true }]])
@@ -694,7 +694,7 @@ describe('question before a shorter retention period', () => {
     })
     await userEvent.click(within(question).getByRole('button', { name: 'Save' }))
     expect(await within(question).findByText('The period has changed in the meantime.')).toBeTruthy()
-    expect(within(question).getByText(/line-ups, links and mails of past projects/)).toBeTruthy()
+    expect(within(question).getByText(/shortlists, line-ups, links and mails of past projects/)).toBeTruthy()
     await pressInQuestion('Save')
     await saved()
     expect(requests[1]).toEqual([

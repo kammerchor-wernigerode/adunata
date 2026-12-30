@@ -14,6 +14,7 @@ import {
   getListLineUpMockHandler,
   getListProjectGatheringsMockHandler,
   getListSectionsMockHandler,
+  getListShortlistMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
@@ -76,6 +77,7 @@ function serve(entry: LineUpEntry = clara) {
     getGetProjectMockHandler(oratorio),
     getGetLineUpEntryMockHandler(entry),
     getListAskedMockHandler([]),
+    getListShortlistMockHandler([]),
     getListLineUpMockHandler([]),
     getListSectionsMockHandler([]),
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),

@@ -216,7 +216,7 @@ describe('retry from the warning about the last state of a page that gives way t
       http.get('*/api/invitation', () => HttpResponse.json(byInvitation)),
       http.get('*/api/project', () => HttpResponse.json(byProject)),
       http.get('*/api/projects/8', () => HttpResponse.json({ ...oratorio, id: 8 })),
-      ...['line-up', 'asked'].map((list) => http.get(`*/api/projects/8/${list}`, () => HttpResponse.json([]))),
+      ...['line-up', 'asked', 'shortlist'].map((list) => http.get(`*/api/projects/8/${list}`, () => HttpResponse.json([]))),
       http.get('*/api/projects/8/gatherings', () => HttpResponse.json({ upcoming: [], pastAndCancelled: [] })),
     )
     window.history.replaceState(null, '', first)

@@ -140,7 +140,7 @@
   "client/src/routes/_organizer/projects/-components/ProjectAsked.tsx": 1,
   "client/src/routes/_organizer/projects/-components/ProjectForm.tsx": 1,
   "client/src/routes/_organizer/projects/-components/ProjectGatherings.tsx": 2,
-  "client/src/routes/_organizer/projects/-components/ProjectLineUp.tsx": 4,
+  "client/src/routes/_organizer/projects/-components/ProjectLineUp.tsx": 1,
   "client/src/routes/_organizer/projects/-components/loadProject.ts": 1,
   "client/src/routes/_organizer/projects/-components/takesResponses.ts": 1,
   "client/src/routes/_organizer/projects/projects.integration.test.tsx": 10,

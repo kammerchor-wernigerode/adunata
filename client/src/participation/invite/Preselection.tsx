@@ -21,6 +21,7 @@ type PreselectionProps = {
   options: GatheringOption[]
   activeCount: number
   action: ActionState | undefined
+  disabled?: boolean
   onProject: (id: number) => void
   onGathering: (id: number) => void
   onAll: () => void
@@ -36,7 +37,7 @@ function filterByText(value: string, search: string, keywords?: string[]) {
 }
 
 /** The combobox "Apply a preselection", which applies the line-up of a project, the invitees of a gathering or all active members at once and closes. */
-export function Preselection({ projects, options, activeCount, action, onProject, onGathering, onAll }: PreselectionProps) {
+export function Preselection({ projects, options, activeCount, action, disabled, onProject, onGathering, onAll }: PreselectionProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const { timeZone, pending } = useInstanceTimeZone(options.some(({ gathering }) => hasTimes(gathering)))
@@ -60,6 +61,7 @@ export function Preselection({ projects, options, activeCount, action, onProject
           <Button
             id={preselectionId}
             variant="outline"
+            disabled={disabled}
             aria-disabled={sign.pressed || undefined}
             aria-labelledby={sign.saysText ? undefined : 'invite-preselection-label invite-preselection-value'}
             className="h-auto min-h-11 w-full justify-between py-2 text-left whitespace-normal"
