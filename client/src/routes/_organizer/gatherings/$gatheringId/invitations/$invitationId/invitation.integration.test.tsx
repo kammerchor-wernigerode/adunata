@@ -381,6 +381,16 @@ describe('invitation page for organizers', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
+  it('sends nothing after Escape and returns the focus to "Send invitation"', async () => {
+    const requests = recordRequests(server)
+    invitationPage()
+    await openQuestion('Send invitation')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation' })))
+    expect(requests).not.toContain('POST /api/invitations/40/resend')
+  })
+
   it('names a failed send in the question alone', async () => {
     server.use(http.post('*/api/invitations/40/resend', () => new HttpResponse(null, { status: 500 })))
     invitationPage()
