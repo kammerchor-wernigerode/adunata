@@ -30,10 +30,10 @@ export function GatheringList({ gatherings, projectId }: { gatherings: Row[]; pr
           <li
             key={gathering.id}
             className={cn(
-              'grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-3',
+              'grid grid-cols-[var(--container-row-date)_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-3',
               withActions
-                ? '@row-with-action/page:grid-cols-[4.5rem_minmax(0,1fr)_var(--container-row-action)] @columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem_var(--container-row-action)]'
-                : '@columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem]',
+                ? '@row-with-action/page:grid-cols-[var(--container-row-date)_minmax(0,1fr)_var(--container-row-action)] @columns/page:grid-cols-[var(--container-row-date)_minmax(0,1fr)_var(--container-row-responses)_var(--container-row-action)]'
+                : '@columns/page:grid-cols-[var(--container-row-date)_minmax(0,1fr)_var(--container-row-responses)]',
             )}
           >
             <DateBlock firstDay={dayOf(gathering.start)} lastDay={dayOf(gathering.end)} cancelled={gathering.cancelled} />
