@@ -236,10 +236,32 @@ describe('page "Line-up at this gathering"', () => {
     lineUpPage()
     const search = await screen.findByRole('searchbox', { name: 'Search members by name' })
     await userEvent.type(search, 'Zelter')
-    expect(screen.getByText('No member matches the search.')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset search' }))
+    expect(screen.getByText('No member matches the search “Zelter”.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     expect(rowTexts()).toHaveLength(3)
     expect(document.activeElement).toBe(search)
+  })
+
+  it('names the view that leaves no row and resets it into the search field', async () => {
+    lineUpPage([ben, clara])
+    await userEvent.click(await screen.findByRole('radio', { name: 'Taken out' }))
+    expect(screen.getByText('No member matches the filter.')).toBeTruthy()
+    const search = screen.getByRole('searchbox', { name: 'Search members by name' })
+    await userEvent.type(search, 'xyz')
+    expect(screen.getByText('No member matches the search “xyz” and the filter.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    expect(rowTexts()).toHaveLength(2)
+    expect(document.activeElement).toBe(search)
+  })
+
+  it('says that nobody is in an empty line-up, whatever the view is, and offers no reset', async () => {
+    lineUpPage([])
+    expect(await screen.findByText('Nobody is in the line-up yet.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('radio', { name: 'Taken out' }))
+    expect(screen.getByText('Nobody is in the line-up yet.')).toBeTruthy()
+    expect(screen.queryByText(/No member matches/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search and filters' })).toBeNull()
   })
 
   it('returns without a request and without a notice without a change', async () => {

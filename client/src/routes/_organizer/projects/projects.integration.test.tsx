@@ -211,8 +211,8 @@ function groupTriggers(section: HTMLElement) {
 }
 
 describe('gathering list', () => {
-  it('offers to create a project before a gathering, also without any project', async () => {
-    signedIn([])
+  it('offers to create a project before a gathering', async () => {
+    signedIn()
     const { router } = renderApp('/gatherings')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
     const links = within(heading.parentElement!.parentElement!).getAllByRole('link')

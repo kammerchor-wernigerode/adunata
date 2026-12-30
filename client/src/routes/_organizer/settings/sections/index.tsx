@@ -17,6 +17,7 @@ import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { loadedData } from '@/lib/source'
@@ -123,13 +124,12 @@ function SectionListPage() {
       </div>
       {failed && <LoadFailed retry={retry} focusAfterwards={`${id}-title`} />}
       {sectionList && sectionList.length === 0 && (
-        <Section aria-labelledby={`${id}-empty`} className="flex flex-col items-start gap-3">
-          <h2 id={`${id}-empty`} className="font-heading text-lg">
-            {translate('sections-empty-title')}
-          </h2>
-          <p className="max-w-reading">{translate('sections-empty-text')}</p>
-          <p className="max-w-reading">{translate('sections-empty-staffing')}</p>
-          {add}
+        <Section aria-labelledby={`${id}-empty`}>
+          <Empty>
+            <EmptyTitle id={`${id}-empty`}>{translate('sections-empty-title')}</EmptyTitle>
+            <EmptyDescription>{translate('sections-empty-text')}</EmptyDescription>
+            {add}
+          </Empty>
         </Section>
       )}
       {list && list.length > 0 && (

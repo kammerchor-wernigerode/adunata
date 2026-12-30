@@ -310,7 +310,10 @@ gatherings-title = Treffen
 gatherings-create = Treffen anlegen
 gatherings-upcoming = Kommende
 gatherings-past = Vergangene
-gatherings-none = Noch keine.
+gatherings-empty-title = Noch keine Treffen
+gatherings-empty-text = Hier stehen alle Treffen mit ihren Antworten.
+gatherings-no-upcoming = Keine kommenden Treffen.
+gatherings-no-current-projects = Keine aktuellen Projekte.
 gatherings-counts = { $accepted } Ja, { $tentative } vielleicht, { $declined } Nein, { $pending } offen
 gatherings-answer-until = Antworten bis { $day }
 gatherings-deadline-passed = Die Frist ist abgelaufen.
@@ -433,7 +436,6 @@ invite-status = { $selected } von { $total } aktiven Mitgliedern ausgewählt
 invite-status-search = { $selected } ausgewählt, { $found } passen auf „{ $term }“
 invite-clear = Alle Häkchen entfernen
 invite-invited = eingeladen
-invite-reset-search = Suche zurücksetzen
 invite-continue = Weiter
 invite-no-active = Noch keine aktiven Mitglieder.
 invite-none-selected = Noch niemand ausgewählt.
@@ -652,7 +654,6 @@ overview-count-search = Suche „{ $term }“
 overview-empty-search = Niemand passt auf die Suche „{ $term }“.
 overview-empty-filters = Niemand passt auf die Filter.
 overview-empty-both = Niemand passt auf die Suche „{ $term }“ und die Filter.
-overview-reset = Suche und Filter zurücksetzen
 overview-resend-name = Mail neu senden an { $name }
 overview-nobody-title = Noch niemand eingeladen
 overview-nobody-text = Lade Mitglieder ein. Jedes bekommt eine Mail mit seinem persönlichen Link.
@@ -803,6 +804,7 @@ members-empty-search = Kein Mitglied passt auf die Suche „{ $term }“.
 members-empty-filter = Kein Mitglied passt auf den Filter.
 members-empty-both = Kein Mitglied passt auf die Suche „{ $term }“ und den Filter.
 members-deleted = { $name } ist gelöscht.
+reset-search-and-filters = Suche und Filter zurücksetzen
 paging-label = Seiten
 paging-previous = Zurück
 paging-next = Weiter
@@ -924,8 +926,7 @@ sections-title = Register
 sections-add = Register hinzufügen
 sections-hint = Die Reihenfolge gilt überall, wo Adunata Register zeigt.
 sections-empty-title = Noch keine Register
-sections-empty-text = Lege für jede Stimme oder jedes Instrument ein Register an, etwa Sopran oder Violine.
-sections-empty-staffing = Die Übersicht eines Treffens zeigt dann, wie jedes Register besetzt ist.
+sections-empty-text = Lege Einträge für Stimmgruppen oder Instrumente an.
 sections-move-up = { $name } nach oben
 sections-move-down = { $name } nach unten
 sections-moved = { $name } steht jetzt an Stelle { $place } von { $total }.
@@ -969,7 +970,6 @@ section-members-status-losing = { $count ->
         [one] ein Mitglied verliert sein Register
        *[other] { $count } verlieren ihr Register
     }
-section-members-reset = Suche und Filter zurücksetzen
 section-member-in = in { $section }
 section-member-moves = wechselt von { $section }
 section-member-loses = verliert das Register
@@ -1046,7 +1046,6 @@ line-up-status-joining = { $count ->
     }
 line-up-joins = kommt dazu
 line-up-in = wirkt mit
-line-up-empty-search = Kein Mitglied passt auf die Suche.
 line-up-whole-project = { $count ->
         [one] Wer dazukommt, wirkt im ganzen Projekt mit und steht an seinem einen Treffen.
        *[other] Wer dazukommt, wirkt im ganzen Projekt mit und steht an seinen { $count } Treffen.
