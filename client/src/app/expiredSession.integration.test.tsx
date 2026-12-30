@@ -258,6 +258,7 @@ describe('page after the next sign-in', () => {
     expect(localStorage.getItem(storedPage)).toBe('/members/12')
     await openLinkAndSignIn()
     await waitFor(() => expect(router.state.location.pathname).toBe('/members/12'))
+    expect(localStorage.getItem(storedPage), 'the address after its use').toBe('')
     await signOut()
     await openLinkAndSignIn()
     expect(await heading('Gatherings')).toBeTruthy()
@@ -330,7 +331,6 @@ describe('page after the next sign-in', () => {
     expect(JSON.stringify([localStorage, sessionStorage])).not.toContain('lovelace')
   })
 
-  it('is no personal link, whose secret stays out of the storage', async () => {
   it.each([
     ['/members?q=lovelace', '/members'],
     ['/members?sections=3,lovelace&q=lovelace', '/members?sections=%223%22'],
@@ -342,6 +342,7 @@ describe('page after the next sign-in', () => {
     expect(localStorage.getItem(storedPage)).toBe(stored)
   })
 
+  it('is no personal link, whose secret stays out of the storage', async () => {
     server.use(
       http.get('*/api/invitation', () => new HttpResponse(null, { status: 404 })),
       http.get('*/api/project', () => new HttpResponse(null, { status: 404 })),
