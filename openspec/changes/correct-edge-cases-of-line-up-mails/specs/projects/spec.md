@@ -93,7 +93,7 @@ A member of the line-up who never had a link to the project and counts as notifi
 - **THEN** the section reads "no link yet"
 
 ### Requirement: Reading the line-up again after a failed mail to the line-up
-After a failed "Notify line-up" or "Remind line-up" the page of the project SHALL read the line-up again behind the open dialog, also when no answer arrives, apart from a status 404. The dialog SHALL stay open with the text of the failure. The buttons of the section "Line-up" and the count and names in the dialog SHALL then follow the new read.
+After a failed "Notify line-up" or "Remind line-up" the page of the project SHALL read the line-up again behind the open dialog, also when no answer arrives, apart from a status 404. The dialog SHALL stay open and show the text of the failure without waiting for this read. The buttons of the section "Line-up" and the count and names in the dialog SHALL then follow the new read.
 
 #### Scenario: Further members join before the answer is lost
 - **WHEN** the page offers "Notify line-up (3)", the server notifies the 3 members, its answer never arrives and another organizer has added 2 members who are not notified yet meanwhile
@@ -102,6 +102,10 @@ After a failed "Notify line-up" or "Remind line-up" the page of the project SHAL
 #### Scenario: Answer to the reminder is lost
 - **WHEN** an organizer sends the reminder to Ben and Clara, Clara answered her last open gathering meanwhile and the answer of the server never arrives
 - **THEN** the dialog stays open with "Adunata did not answer. Try again in a moment." and names only Ben, and behind it the button reads "Remind line-up (1)"
+
+#### Scenario: Read gets no answer
+- **WHEN** the send fails with status 500 and the read of the line-up after it gets no answer
+- **THEN** the dialog shows the text of the failure and "Back" closes it
 
 #### Scenario: Project is gone
 - **WHEN** the server answers the send with status 404
@@ -114,7 +118,40 @@ When the read after a failed send finds no recipient, the dialog SHALL stay open
 - **WHEN** an organizer confirms "Notify line-up (11)", the server notifies the 11 members, who all have an open gathering, and its answer never arrives
 - **THEN** the dialog "Notify the line-up?" shows "Adunata did not answer. Try again in a moment." and offers only "Back", and once the organizer pressed "Back" the section offers "Remind line-up (11)" and no "Notify line-up" and the main heading has the focus
 
+### Requirement: Nobody left to mail while the question to the line-up is open
+When a read of the line-up finds no recipient while the dialog of "Notify line-up" or "Remind line-up" is open and shows no failure, the dialog SHALL keep its question, its names and its buttons, also during a send. The button that opened it SHALL be missing behind the dialog. When the organizer closes the dialog without a send, the focus SHALL be on the main heading of the page.
+
+#### Scenario: Another organizer notified the line-up
+- **WHEN** the dialog "Notify the line-up?" names 2 members, another organizer notifies both, the page reads the line-up again and the organizer presses "Notify"
+- **THEN** the dialog names both members until the server answers, then closes, and "Nobody left to notify." holds the focus
+
 ## MODIFIED Requirements
+
+### Requirement: Route that reminds the line-up of a project
+`POST /api/projects/{id}/reminders` with the body `{}` SHALL queue one mail for every recipient of the reminder of the project in one transaction and answer 201 with `{"count": n}`, the number of queued mails. The mail SHALL be the reminder of the project, or the mail "Notify line-up" where "Reminder of a project while an earlier mail has not arrived" puts it in place of the reminder. The body MAY hold `memberIds`, and then the route SHALL remind only the recipients among those members. With nobody to remind it SHALL queue nothing and answer 201 with `{"count": 0}`. It SHALL answer 401 without an organizer session and 404 for an unknown project.
+
+#### Scenario: Nobody to remind
+- **WHEN** an organizer sends `POST /api/projects/{id}/reminders` with `{}` for a project whose line-up has answered every gathering that takes responses
+- **THEN** Adunata answers with status 201 and `{"count":0}` and the outbox of mails holds no new mail
+
+#### Scenario: One member
+- **WHEN** an organizer sends `POST /api/projects/{id}/reminders` with `{"memberIds":[<Ben>]}` and both Ben and Clara are recipients
+- **THEN** Adunata answers with status 201 and `{"count":1}` and the outbox holds one new mail, to Ben
+
+#### Scenario: Without a session
+- **WHEN** the request comes without a valid organizer session
+- **THEN** Adunata answers with status 401 and queues no mail
+
+### Requirement: Notification or reminder of a project
+No member SHALL be a recipient of the notification and of the reminder of the same project at the same time. The button "Notify line-up", its dialog, its notice, "Send invitation" on the page of a member and the route that notifies the line-up SHALL all follow "Recipients of the notification of a project". The mail "Notify line-up" SHALL go to these recipients and to the recipients of the reminder for whom "Reminder of a project while an earlier mail has not arrived" puts it in place of the reminder.
+
+#### Scenario: Line-up with both kinds
+- **WHEN** a project has one upcoming gathering that takes responses, 3 members of the line-up who are not notified yet and 2 notified members without a response
+- **THEN** the section "Line-up" offers "Notify line-up (3)" and "Remind line-up (2)", and the two dialogs name different members
+
+#### Scenario: Notified members become recipients of the reminder
+- **WHEN** an organizer sends the notification to these 3 members
+- **THEN** "Notify line-up" is missing and the button of the reminder reads "Remind line-up (5)"
 
 ### Requirement: Member of the line-up without a link to the project in the section "Link to the project"
 A member of the line-up who never had a link to the project and does not count as notified in the project, as "Member notified in a project" defines, SHALL show `notify-not-notified`, "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link, as the page of an invitation that is not notified does.
@@ -139,7 +176,7 @@ The reminder SHALL name the open gatherings of its member and no other gathering
 - **THEN** the invitation at "Probe" is notified with an active personal link and the overview of "Probe" no longer shows "not notified yet" for Ben
 
 ### Requirement: Gatherings the mail "Notify line-up" names
-The mail "Notify line-up" SHALL name the gatherings that "Gatherings a mail of the project names" gives, so each gathering of the project that has neither ended nor been cancelled and where the member is not taken out, by first day. When it takes the place of a reminder, it SHALL name only the gatherings that "Reminder of a project while an earlier mail has not arrived" gives. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" describes.
+The mail "Notify line-up" SHALL name the gatherings that "Gatherings a mail of the project names" gives, so each gathering of the project that has neither ended nor been cancelled and where the member is not taken out, by first day. When "Reminder of a project while an earlier mail has not arrived" puts it in place of a reminder, it SHALL name only the gatherings that this requirement gives. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" describes.
 
 #### Scenario: Gatherings of the mail
 - **WHEN** a project has an ended, a cancelled, a begun and two upcoming gatherings, Ben is taken out at one of the upcoming ones, and an organizer notifies the line-up

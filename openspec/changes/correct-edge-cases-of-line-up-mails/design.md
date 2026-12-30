@@ -31,7 +31,7 @@ When the reminder would drop a gathering, the new mail is of the kind `Notificat
 
 ### The line-up records what the newest mail named
 
-`ProjectLink` gets a second set, the gatherings that the newest mail named, and `participation.project_mail_gatherings` gets `in_newest_mail BOOLEAN NOT NULL DEFAULT false`. Each mail of the project replaces this set, repeated gatherings included, so a chain of reminders loses nothing. `named` alone was rejected, because it also holds what an older, delivered mail said. Reading the gatherings from the calendar file in the outbox was rejected, because Delivery and Participation would then depend on the text of a mail.
+`ProjectLink` gets a second set, the gatherings that the newest mail named, and `participation.project_mail_gatherings` gets `in_newest_mail BOOLEAN NOT NULL` with the default `false`. Each mail of the project replaces this set, repeated gatherings included, so a chain of reminders loses nothing. The migration sets the column to `true` for the rows that exist, because no record says which mail named them. `named` alone was rejected, because it also holds what an older, delivered mail said. Reading the gatherings from the calendar file in the outbox was rejected, because Delivery and Participation would then depend on the text of a mail.
 
 ### A failed mail counts like a waiting one
 
@@ -51,7 +51,7 @@ The entry of a member already lists every gathering of the project with `notifie
 
 ### The dialog outlives its button
 
-`MailLineUp` stays mounted while its dialog is open, also without recipients. It calls a second callback after a failure that is no 404 and waits for the read before it shows the error, as `readAgainAfter` in `ProjectLinkSection.tsx` does. The page shares the read with `showSent`, which marks the queries stale and reads the line-up. The send may throw, so it runs through `orFallback` with `noAnswer`. The dialog without a recipient offers only "Back", because a further send has nobody to reach. The focus on the main heading follows "Focus after a question before a mail whose button is gone" of `user-interface`.
+`MailLineUp` stays mounted while its dialog is open, also without recipients. It calls a second callback after a failure that is no 404 and does not wait for the read. Waiting was rejected, because a read that gets no answer would hide the error and keep the dialog locked. The names may change a moment after the error appears. The page shares the read with `showSent`, which marks the queries stale and reads the line-up. The send may throw, so it runs through `orFallback` with `noAnswer`. After a failure the dialog without a recipient offers only "Back", because a further send has nobody to reach. Without a failure, as when another organizer notified the line-up and the browser reads it again, the dialog keeps the question and the names it had. A send then ends with "Nobody left to notify." or a count of 0, as the capability already describes. Emptying or closing the dialog there was rejected, because neither gives a reason. The focus on the main heading follows "Focus after a question before a mail whose button is gone" of `user-interface`.
 
 ### Records and architecture documentation
 
@@ -66,9 +66,9 @@ The texts and the client need no change there.
 ## Risks / Trade-offs
 
 - [A reminder leaves the same members remindable, so a read after a lost answer cannot show that it went out, and a second send mails them again] → The organizer sees the current recipients. The server withdraws the first mail if it still waits. Telling the two states apart needs a time of the last mail in the line-up, which the issue does not ask for.
-- [A mail that waits during the update has no record of what it named, so a reminder right after the update can still drop a gathering] → Accepted. The case ends with the delivery of that mail.
+- [A mail that waits or failed before the update has no record of what it named, so the first reminder after the update can repeat a gathering that only an older, delivered mail named] → Accepted. The member then reads about a gathering twice instead of never, and the next mail of the project replaces the record.
 - [An answered gathering that the waiting mail named is repeated too] → Accepted. The member has not received the mail about it, and an organizer may have saved the answer.
 
 ## Migration Plan
 
-The migration only adds a column with a default. An older release ignores it, so the migration does not raise the oldest schema version.
+The migration only adds a column, `true` for existing rows and `false` as the default of new ones. An older release ignores it, so the migration does not raise the oldest schema version.
