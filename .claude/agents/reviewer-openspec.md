@@ -21,9 +21,9 @@ Your prompt gives the job's worktree: a checkout of the job branch in `.worktree
 5. The change: `git log --oneline <base>..HEAD` and `git diff <base>...HEAD`. Read the whole diff in every round, also from round 2 on, because a merge of the base changes what the branch does. Read the changed files in full where the diff isn't enough.
 6. From round 2 on, your own review from the last round that had reviews (`round-<M>/review-openspec.md`). Check whether each finding was fixed.
 
-## Checks are done
+## Checks run in CI
 
-`factory/checks.sh` already passed on this commit: `round-<N>/checks.md` in the job folder has its output. Don't re-run the test suite, lint or build. Run a command yourself only to confirm a specific finding, and never use a mode that rewrites files, such as `--fix`.
+CI runs the test suite, lint and build after the push, and a failure there sends the job back to the builder. A run of your own takes minutes and only repeats that. Run a command yourself only to confirm a specific finding, and never use a mode that rewrites files, such as `--fix`.
 
 ## How to verify
 
