@@ -167,7 +167,8 @@ function ShortlistPage() {
   }
 
   function applyMembers(memberIds: number[]) {
-    const { ticked, count, already } = applyPreselection(tickable.filter(isTicked).map(String), memberIds, new Set(tickable.map(String)))
+    const eligible = active.filter((member) => !labels.has(member.id)).map((member) => String(member.id))
+    const { ticked, count, already } = applyPreselection(tickable.filter(isTicked).map(String), memberIds, new Set(eligible))
     setTicks(ticked.map(Number), true)
     setShownTicked((shown) => [...shown, ...ticked.map(Number)])
     return [{ id: 'invite-applied', args: { count, already } }]

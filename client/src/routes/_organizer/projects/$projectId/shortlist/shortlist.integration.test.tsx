@@ -22,6 +22,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone } from '@/testing/answers'
 import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { concert, counts } from '@/testing/records'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
@@ -180,6 +181,20 @@ describe('page "Shortlist members"', () => {
     expect(box(/Theo/).getAttribute('aria-checked')).toBe('true')
     await userEvent.click(box(/Ada/))
     expect(statusLine()).toBe('3 of 7 shortlisted, 2 are added')
+  })
+
+  it('leaves the cleared tick of an inactive member who was invited to the applied gathering', async () => {
+    shortlistPage()
+    server.use(
+      getListGatheringsMockHandler({ upcoming: [{ gathering: concert, counts }], past: [], projects: [] }),
+      http.get('*/api/gatherings/5/invitations', () =>
+        HttpResponse.json([ben, pia].map(({ id, firstName, lastName }) => ({ id, memberId: id, firstName, lastName, linkActive: true, notified: true }))),
+      ),
+    )
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben/ }))
+    await applyPreselection(/Concert/)
+    await waitFor(() => expect(statusLine()).toBe('1 applied. 3 of 7 shortlisted, one is added, one is removed'))
+    expect(box(/Ben/).getAttribute('aria-checked')).toBe('false')
   })
 
   it('does not offer the line-up of the project itself', async () => {
