@@ -34,7 +34,7 @@ describe('page that does not load', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
     const section = heading.closest('section')!
     expect(section).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.')
+    expect(within(section).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.')
     expect(section.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(true)
     expect(await violations(container)).toEqual([])
     answering = true

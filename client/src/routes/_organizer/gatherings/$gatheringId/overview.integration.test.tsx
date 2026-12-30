@@ -217,7 +217,7 @@ function germanPage(gathering: Gathering) {
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/gatherings/5'] }))
   return render(
     <QueryClientProvider client={queryClient}>
-      <LocalizationContext.Provider value={{ locale: 'de', chosenLocale: 'de', translate: deutsch, setLocale: () => {} }}>
+      <LocalizationContext.Provider value={{ locale: 'de', chosenLocale: 'de', localeFailed: false, translate: deutsch, setLocale: () => {} }}>
         <RouterProvider router={router} />
       </LocalizationContext.Provider>
     </QueryClientProvider>,

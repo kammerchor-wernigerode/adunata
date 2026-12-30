@@ -35,8 +35,8 @@ Scenario names refer to the specs of this change. Tests hold a request with `hel
 ## 5. Faults and texts of the client
 
 - [x] 5.1 Mark the errors of requests with a class of their own and show the page about a fault for every other error. Verify with tests for "Exception while a page renders", "Request without an answer" with an answer that cannot be read too, and "Press on the button".
-- [ ] 5.2 Keep the last catalog in `LocalizationProvider`, set the choice back after a failure and show the text beside the select and above the button of the account menu. Verify with tests for every scenario of "Switch to a language whose texts do not load" and with the existing tests for a switch whose texts still load.
-- [ ] 5.3 Add both buttons to `CatalogUnavailable`. Verify with tests for both scenarios of "Texts that do not load at the start".
+- [x] 5.2 Keep the last catalog in `LocalizationProvider`, set the choice back after a failure and show the text beside the select and above the button of the account menu. Verify with tests for every scenario of "Switch to a language whose texts do not load" and with the existing tests for a switch whose texts still load.
+- [x] 5.3 Add both buttons to `CatalogUnavailable`. Verify with tests for both scenarios of "Texts that do not load at the start".
 
 ## 6. Whole client
 

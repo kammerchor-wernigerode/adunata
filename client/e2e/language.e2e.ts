@@ -21,6 +21,58 @@ test('switches the language and stays accessible', async ({ page }) => {
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
 })
 
+for (const [place, path, signedIn] of [
+  ['the sign-in page', '/sign-in', false],
+  ['the organizer area', '/gatherings', true],
+] as const) {
+  test.describe(`language whose texts do not load on ${place}`, () => {
+    if (signedIn) test.use({ storageState: session })
+
+    for (const width of [1280, 320]) {
+      test(`leaves the page in its language and names the failure at ${width} px`, async ({ page }) => {
+        await page.clock.install()
+        await page.route('**/api/catalogs/de', (route) => route.fulfill({ status: 503 }))
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto(path)
+        if (signedIn) {
+          if (width === 320) await page.getByRole('button', { name: 'Menu' }).click()
+          await page.getByRole('button', { name: /^Account of/ }).click()
+          await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+        } else {
+          await page.getByLabel('Language').click()
+          await page.getByRole('option', { name: 'Deutsch' }).click()
+        }
+        const failure = page.getByRole('alert').filter({ hasText: 'Adunata did not answer. Try again in a moment.' })
+        await expect(async () => {
+          await page.clock.runFor(4000)
+          await expect(failure).toBeInViewport({ ratio: 1, timeout: 100 })
+        }).toPass()
+        await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically').toBe(true)
+        const { violations } = await new AxeBuilder({ page }).analyze()
+        expect(violations.map(({ id, help }) => `${id}: ${help}`)).toEqual([])
+      })
+    }
+  })
+}
+
+for (const button of ['Neu laden', 'Reload']) {
+  test(`"${button}" loads the client again after its texts did not load`, async ({ page }) => {
+    await page.clock.install()
+    let failing = true
+    await page.route('**/api/catalogs/*', (route) => (failing ? route.fulfill({ status: 503 }) : route.fallback()))
+    await page.goto('/sign-in')
+    const reload = page.getByRole('button', { name: button, exact: true })
+    await expect(async () => {
+      await page.clock.runFor(4000)
+      await expect(reload).toBeVisible({ timeout: 100 })
+    }).toPass()
+    failing = false
+    await reload.click()
+    await expect(page.getByLabel('Language')).toBeVisible()
+  })
+}
+
 for (const touch of [false, true]) {
   test.describe(touch ? 'on a phone' : 'on a computer', () => {
     test.use({ hasTouch: touch, isMobile: touch })

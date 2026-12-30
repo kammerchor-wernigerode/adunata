@@ -14,6 +14,7 @@ import { LocalizationProvider } from '@/l10n/LocalizationProvider'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { renderApp } from '@/testing/app'
+import { chooseOption } from '@/testing/fields'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -57,6 +58,7 @@ function renderLocalizedApp(pathname: string) {
     ),
   )
   const queryClient = createQueryClient()
+  queryClient.setDefaultOptions({ queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 } })
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [pathname] }))
   return render(
     <QueryClientProvider client={queryClient}>
@@ -180,5 +182,36 @@ describe('account menu', () => {
     expect(screen.getByRole('menuitemradio', { name: 'Deutsch' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByRole('combobox', { name: 'Sprache' })).toBeNull()
     expect(changes).toEqual([])
+  })
+  it('keeps a changed form and marks the earlier language when the texts of the chosen one fail', async () => {
+    signedIn()
+    renderLocalizedApp('/members/1')
+    server.use(http.get('*/api/catalogs/de', () => new HttpResponse(null, { status: 503 })))
+    const lastName = await screen.findByDisplayValue('Lovelace')
+    await userEvent.clear(lastName)
+    await userEvent.type(lastName, 'King')
+    await openMenu()
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Deutsch' }))
+    await waitFor(() => expect(alertAboveTrigger()).toBe('Adunata did not answer. Try again in a moment.'))
+    expect(screen.getByDisplayValue('King')).toBe(lastName)
+    await openMenu()
+    expect(screen.getByRole('menuitemradio', { name: 'English' }).getAttribute('aria-checked')).toBe('true')
+  })
+})
+
+describe('language select of the sign-in page', () => {
+  it('keeps the entered address and names the failure beside it when the texts of the chosen language fail', async () => {
+    server.use(getLegalLinksMockHandler({}), http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    renderLocalizedApp('/sign-in')
+    server.use(http.get('*/api/catalogs/de', () => new HttpResponse(null, { status: 503 })))
+    const mail = await screen.findByRole('textbox')
+    await userEvent.type(mail, 'ada@example.org')
+    const select = screen.getByLabelText('Language')
+    await chooseOption(select, 'Deutsch')
+    const text = await screen.findByText('Adunata did not answer. Try again in a moment.')
+    expect(text.getAttribute('role')).toBe('alert')
+    expect(text.parentElement?.contains(select)).toBe(true)
+    expect(select.textContent).toBe('English')
+    expect(screen.getByDisplayValue('ada@example.org')).toBe(mail)
   })
 })
