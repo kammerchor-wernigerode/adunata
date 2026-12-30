@@ -102,11 +102,8 @@ describe('gathering list', () => {
     const { container } = renderApp('/gatherings')
     const upcoming = (await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).closest('section')!
     const past = screen.getByRole('heading', { level: 2, name: 'Past' }).closest('section')!
-    expect(within(upcoming).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Rehearsal weekend in March',
-      'Concert in April',
-    ])
-    expect(within(past).getAllByRole('link').map((link) => link.textContent)).toEqual(['Autumn camp'])
+    expect(shownTitles(upcoming)).toEqual(['Rehearsal weekend in March', 'Concert in April'])
+    expect(shownTitles(past)).toEqual(['Autumn camp'])
     const first = within(upcoming).getByRole('link', { name: 'Rehearsal weekend in March' }).closest('li')!
     expect(within(first).getByRole('img', { name: 'March 12 to 14' }).textContent).toBe('Mar12–14')
     expect(within(first).getByText('Drübeck Abbey')).toBeTruthy()
@@ -198,7 +195,7 @@ function openYears(section: HTMLElement) {
 }
 
 function shownTitles(section: HTMLElement) {
-  return within(section).queryAllByRole('link').map((link) => link.textContent)
+  return within(section).queryAllByRole('link', { name: /^(?!Edit )/ }).map((link) => link.textContent)
 }
 
 describe('retry of the gathering list', () => {

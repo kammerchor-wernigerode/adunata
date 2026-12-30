@@ -1,19 +1,27 @@
 import { Link } from '@tanstack/react-router'
-import type { ListedGathering } from '@/api/generated/model'
+import { Pencil } from 'lucide-react'
+import type { Gathering, ListedGathering } from '@/api/generated/model'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { DateBlock } from '@/components/DateBlock'
 import { GatheringTimes } from '@/components/GatheringTimes'
 import { dayOf } from '@/lib/dayOrTime'
+import { cn } from '@/lib/utils'
 import { GatheringResponses } from './GatheringResponses'
 
 type Row = ListedGathering & { otherProjects?: string[] }
 
-/** Gatherings as rows inside a section: date block, title with places, and where their responses stand. A row under a project names the other projects of its gathering, any other row names all of them. */
-export function GatheringList({ gatherings }: { gatherings: Row[] }) {
+function isEditable({ cancelled, ended }: Gathering) {
+  return !cancelled && !ended
+}
+
+/** Gatherings as rows inside a section: date block, title with places, and where their responses stand. A row under a project names the other projects of its gathering, any other row names all of them. The form that a row opens returns to the page of `projectId`, otherwise to the gathering list. */
+export function GatheringList({ gatherings, projectId }: { gatherings: Row[]; projectId?: number }) {
   const translate = useTranslate()
   const { locale } = useLocale()
+  const withActions = gatherings.some(({ gathering }) => isEditable(gathering))
   return (
     <ul className="divide-y divide-border">
       {gatherings.map((listed) => {
@@ -21,7 +29,12 @@ export function GatheringList({ gatherings }: { gatherings: Row[] }) {
         return (
           <li
             key={gathering.id}
-            className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-3 @columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem]"
+            className={cn(
+              'grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-3',
+              withActions
+                ? '@min-[14rem]/page:grid-cols-[4.5rem_minmax(0,1fr)_2.75rem] @columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem_2.75rem]'
+                : '@columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem]',
+            )}
           >
             <DateBlock firstDay={dayOf(gathering.start)} lastDay={dayOf(gathering.end)} cancelled={gathering.cancelled} />
             <div className="min-w-0">
@@ -46,9 +59,26 @@ export function GatheringList({ gatherings }: { gatherings: Row[] }) {
                 </p>
               )}
             </div>
-            <div className="col-start-2 min-w-0 text-sm text-muted-foreground @columns/page:col-start-3 @columns/page:row-start-1 @columns/page:text-right">
+            <div className="col-[2/-1] min-w-0 text-sm text-muted-foreground @columns/page:col-[3] @columns/page:row-start-1 @columns/page:text-right">
               <GatheringResponses listed={listed} />
             </div>
+            {isEditable(gathering) && (
+              <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className="col-start-2 justify-self-end text-muted-foreground @min-[14rem]/page:col-start-3 @min-[14rem]/page:row-start-1 @columns/page:col-start-4"
+              >
+                <Link
+                  to="/gatherings/$gatheringId/edit"
+                  params={{ gatheringId: String(gathering.id) }}
+                  search={projectId === undefined ? { from: 'list' } : { project: projectId }}
+                  aria-label={translate('gathering-edit-title', { title: gathering.title })}
+                >
+                  <Pencil aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
           </li>
         )
       })}

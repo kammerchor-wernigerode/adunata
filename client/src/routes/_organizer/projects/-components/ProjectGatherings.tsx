@@ -44,13 +44,13 @@ export function ProjectGatherings({ projectId }: { projectId: number }) {
         <>
           <h3 className="font-sans font-semibold">{translate('gatherings-upcoming')}</h3>
           <Section padded={false} className="overflow-hidden">
-            <GatheringList gatherings={open} />
+            <GatheringList gatherings={open} projectId={projectId} />
           </Section>
-          {more.length > 0 && <MoreGatherings heading="h4" label={translate('project-more-upcoming', { count: more.length })} gatherings={more} />}
+          {more.length > 0 && <MoreGatherings heading="h4" label={translate('project-more-upcoming', { count: more.length })} gatherings={more} projectId={projectId} />}
         </>
       )}
       {gatherings && gatherings.pastAndCancelled.length > 0 && (
-        <MoreGatherings heading="h3" label={translate('project-past-and-cancelled', { count: gatherings.pastAndCancelled.length })} gatherings={gatherings.pastAndCancelled} />
+        <MoreGatherings heading="h3" label={translate('project-past-and-cancelled', { count: gatherings.pastAndCancelled.length })} gatherings={gatherings.pastAndCancelled} projectId={projectId} />
       )}
     </section>
   )

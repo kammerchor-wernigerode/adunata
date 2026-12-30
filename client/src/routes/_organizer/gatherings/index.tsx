@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
+import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { useTranslate } from '@/l10n/translate'
 import { loadedData } from '@/lib/source'
 import { ByDate } from './-components/ByDate'
@@ -26,12 +27,16 @@ function GatheringListPage() {
   const titleId = useId()
   const translate = useTranslate()
   const deleted = useArrivalNotice('deleted')
+  const savedGathering = useArrivalNotice('savedGathering')
+  const savedSpan = useGatheringSpan(savedGathering)
   const gatherings = useListGatherings()
   const failed = failedToLoad(gatherings)
   const list = failed ? undefined : loadedData(gatherings)
   const order = useOrder((state) => state.order)
   const empty = list !== undefined && list.projects.length + list.upcoming.length + list.past.length === 0
   const ordered = list !== undefined && list.projects.length > 0
+
+  const notice = savedGathering ? translate('gathering-saved', { title: savedGathering.title, span: savedSpan }) : deleted && translate('gatherings-deleted', { name: deleted })
 
   const create = (
     <Button asChild>
@@ -53,9 +58,9 @@ function GatheringListPage() {
           </div>
         }
       />
-      {deleted && (
+      {notice && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
-          {translate('gatherings-deleted', { name: deleted })}
+          {notice}
         </Alert>
       )}
       {failed && <LoadFailed retry={gatherings.refetch} focusAfterwards={titleId} />}

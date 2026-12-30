@@ -1,5 +1,5 @@
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { Link, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter, type LinkProps } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type FieldError as FormError, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form'
@@ -70,15 +70,18 @@ type Step = { values: GatheringInput; check: JoinCheck; error?: Message }
 
 type FormValues = GatheringValues & { responseDeadlineDays?: number | null }
 
+type Destination = Pick<LinkProps, 'to' | 'params'>
+
 type Props = {
   gathering?: Gathering
   project?: number
+  openedFrom?: Destination
   /** Called when the step "Check the change" opens or closes, so the page hides its title while the step stands in its place. */
   onStepChange?: (open: boolean) => void
 }
 
-/** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. A gathering with invited members that joins a project passes the step "Check the change" first. */
-export function GatheringForm({ gathering, project, onStepChange }: Props) {
+/** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. A changed gathering returns to the view it was opened from, otherwise to its page. A gathering with invited members that joins a project passes the step "Check the change" first. */
+export function GatheringForm({ gathering, project, openedFrom, onStepChange }: Props) {
   const id = useId()
   const joinSaveId = `${id}-join-save`
   const translate = useTranslate()
@@ -434,7 +437,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       if (wasLeft()) return showStoredOnReturn(result.data)
       if (addAnother) return startNext(result.data)
       if (returnsTo !== undefined) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnsTo) }, state: { savedGathering: { ...savedGathering, invitationCount: invitations } } })
-      return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) }, state: fromStep ? { savedGathering } : undefined })
+      return navigate({ ...destinationOf(result.data.id), state: openedFrom || fromStep ? { savedGathering } : undefined })
     }
     if (result.status !== 422) return refuseWith(messageOfAnswer(result, gatheringTexts))
     return refuseInput(values, result.data.errors)
@@ -445,8 +448,12 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     return answer?.status === 200 ? invitationCount(answer.data) : undefined
   }
 
+  function destinationOf(gatheringId: number): Destination {
+    return openedFrom ?? { to: '/gatherings/$gatheringId', params: { gatheringId: String(gatheringId) } }
+  }
+
   function cancel() {
-    if (gathering) return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(gathering.id) } })
+    if (gathering) return navigate(destinationOf(gathering.id))
     if (returnTo) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } })
     return navigate({ to: '/gatherings' })
   }

@@ -2499,7 +2499,7 @@ describe('end of the kept overview', () => {
   ])('shows the defaults when the gathering is opened from %s', async (_page, openPage) => {
     const app = await openNarrowed(inProject)
     await openPage(app)
-    await userEvent.click(await screen.findByRole('link', { name: /Rehearsal weekend/ }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Rehearsal weekend' }))
     await overviewShows()
     expect(overviewState()).toEqual(untouched)
   })

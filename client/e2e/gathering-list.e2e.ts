@@ -7,7 +7,7 @@ import { untilSettled } from './settled.ts'
 test.use({ locale: 'en-US' })
 
 const longName = 'Weihnachtsoratorium'.repeat(6).slice(0, 100)
-const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0 }
+const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
 const gathering = {
   title: 'Rehearsal weekend',
   places: ['Drübeck Abbey'],
@@ -22,11 +22,11 @@ const list = {
 }
 
 /** Serves an organizer's session and the gathering list, so the page needs neither a sign-in link nor stored data. */
-async function openGatheringList(page: Page, projects = list.projects): Promise<void> {
+async function openGatheringList(page: Page, projects = list.projects, upcoming = list.upcoming): Promise<void> {
   await page.route('**/api/session', (route) =>
     route.fulfill({ json: { id: 1, firstName: 'Ada', lastName: 'Lovelace' } }),
   )
-  await page.route('**/api/gatherings', (route) => route.fulfill({ json: { ...list, projects } }))
+  await page.route('**/api/gatherings', (route) => route.fulfill({ json: { ...list, projects, upcoming } }))
   await page.goto('/gatherings')
   await expect(page.getByRole('heading', { level: 2, name: 'Current projects' })).toBeVisible()
 }
@@ -102,6 +102,45 @@ test('gathering list by date reflows a long name of a project and lines up the s
     { name: 'Passion', nameInside: true, spanBeside: true },
   ])
   expect(rows[0]!.spanLeft).toBe(rows[1]!.spanLeft)
+})
+
+async function actionAt(page: Page, width: number, fontSize: string) {
+  await resize(page, width, fontSize)
+  return page.getByRole('link', { name: 'Edit Rehearsal weekend' }).evaluate((action) => {
+    const row = action.closest('li')!
+    const [box, edit, title, responses] = [row, action, row.querySelector('a')!, row.querySelector(':scope > div:last-of-type')!].map((element) => element.getBoundingClientRect())
+    return {
+      fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      inside: edit!.left >= box!.left && edit!.right <= box!.right && edit!.top >= box!.top && edit!.bottom <= box!.bottom,
+      largeEnough: edit!.width >= 44 && edit!.height >= 44,
+      besideTitle: edit!.left >= title!.right && edit!.top < title!.bottom && edit!.bottom > title!.top,
+      belowResponses: edit!.top >= responses!.bottom,
+    }
+  })
+}
+
+test('edit action stands beside the title on a phone and below the responses with enlarged text', async ({ page }) => {
+  await openGatheringList(page)
+  for (const width of [320, 390]) {
+    expect(await actionAt(page, width, '100%'), `${width} px`).toEqual({ fits: true, inside: true, largeEnough: true, besideTitle: true, belowResponses: false })
+  }
+  expect(await actionAt(page, 390, '200%')).toEqual({ fits: true, inside: true, largeEnough: true, besideTitle: false, belowResponses: true })
+})
+
+test('responses share one right edge beside a cancelled gathering without an edit action', async ({ page }) => {
+  const [open] = list.upcoming
+  await openGatheringList(page, list.projects, [open!, { ...open!, gathering: { ...open!.gathering, id: 3, title: 'Cancelled rehearsal', cancelled: true } }])
+  await resize(page, 1280, '100%')
+  const responsesOf = (title: string) =>
+    page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('link', { name: title, exact: true }) })
+      .evaluate((row) => row.querySelector(':scope > div:last-of-type')!.getBoundingClientRect().right)
+  const right = await responsesOf('Rehearsal weekend')
+  expect(await responsesOf('Cancelled rehearsal')).toBe(right)
+  const action = await page.getByRole('link', { name: 'Edit Rehearsal weekend' }).boundingBox()
+  expect(action!.x).toBeGreaterThanOrEqual(right)
+  await expect(page.getByRole('link', { name: 'Edit Cancelled rehearsal' })).toHaveCount(0)
 })
 
 test('sub-heading "Past" under "Without project" takes the sans serif at 600', async ({ page }) => {

@@ -104,7 +104,7 @@ function serve(...first: RequestHandler[]) {
 async function gatheringList(...first: RequestHandler[]) {
   serve(...first)
   const rendered = renderApp('/gatherings')
-  const link = await screen.findByRole('link', { name: new RegExp(title) })
+  const link = await screen.findByRole('link', { name: title })
   const clock = stopClock()
   return { ...rendered, link, clock }
 }
@@ -323,7 +323,7 @@ describe('page of a gathering that loads', () => {
     const { router } = await pressedGathering()
     await screen.findByRole('heading', { level: 2, name: answered })
     act(() => router.history.back())
-    await userEvent.click(await screen.findByRole('link', { name: new RegExp(title) }))
+    await userEvent.click(await screen.findByRole('link', { name: title }))
     expect(await screen.findByRole('heading', { level: 2, name: answered })).toBeTruthy()
   })
 
@@ -333,7 +333,7 @@ describe('page of a gathering that loads', () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
     const clock = stopClock()
     const { router } = renderApp(history)
-    await screen.findByRole('link', { name: new RegExp(title) })
+    await screen.findByRole('link', { name: title })
     act(() => void router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' }, state: { invited: 12 } }))
     await overview.asked()
     await clock.pass(1000)
@@ -452,7 +452,7 @@ describe('request before the press', () => {
     const session = held('session')
     serve()
     const { router, queryClient } = renderApp('/gatherings')
-    await screen.findByRole('link', { name: new RegExp(title) })
+    await screen.findByRole('link', { name: title })
     const clock = stopClock()
     server.use(session.handler)
     await queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey(), refetchType: 'none' })
