@@ -235,7 +235,10 @@ gatherings-title = Gatherings
 gatherings-create = Create gathering
 gatherings-upcoming = Upcoming
 gatherings-past = Past
-gatherings-none = None yet.
+gatherings-empty-title = No gatherings yet
+gatherings-empty-text = All gatherings with their responses stand here.
+gatherings-no-upcoming = No upcoming gatherings.
+gatherings-no-current-projects = No current projects.
 gatherings-counts = { $accepted } yes, { $tentative } maybe, { $declined } no, { $pending } pending
 gatherings-answer-until = Answers until { $day }
 gatherings-deadline-passed = The deadline has passed.
@@ -361,7 +364,6 @@ invite-status = { $selected } of { $total } active members selected
 invite-status-search = { $selected } selected, { $found } match “{ $term }”
 invite-clear = Clear all ticks
 invite-invited = invited
-invite-reset-search = Reset search
 invite-continue = Continue
 invite-no-active = No active members yet.
 invite-none-selected = Nobody is selected yet.
@@ -580,7 +582,6 @@ overview-count-search = search “{ $term }”
 overview-empty-search = Nobody matches the search “{ $term }”.
 overview-empty-filters = Nobody matches the filters.
 overview-empty-both = Nobody matches the search “{ $term }” and the filters.
-overview-reset = Reset search and filters
 overview-resend-name = Resend mail to { $name }
 overview-nobody-title = Nobody invited yet
 overview-nobody-text = Invite members. Each receives a mail with a personal link.
@@ -728,6 +729,7 @@ members-empty-search = No member matches the search “{ $term }”.
 members-empty-filter = No member matches the filter.
 members-empty-both = No member matches the search “{ $term }” and the filter.
 members-deleted = { $name } was deleted.
+reset-search-and-filters = Reset search and filters
 paging-label = Pages
 paging-previous = Previous
 paging-next = Next
@@ -849,8 +851,7 @@ sections-title = Sections
 sections-add = Add section
 sections-hint = This order applies wherever Adunata shows sections.
 sections-empty-title = No sections yet
-sections-empty-text = Add a section for each voice or instrument, such as soprano or violin.
-sections-empty-staffing = The overview of a gathering then shows how each section is staffed.
+sections-empty-text = Add entries for voice groups or instruments.
 sections-move-up = Move { $name } up
 sections-move-down = Move { $name } down
 sections-moved = { $name } is now in place { $place } of { $total }.
@@ -894,7 +895,6 @@ section-members-status-losing = { $count ->
         [one] one member loses its section
        *[other] { $count } lose their section
     }
-section-members-reset = Reset search and filter
 section-member-in = in { $section }
 section-member-moves = moves from { $section }
 section-member-loses = loses the section
@@ -941,7 +941,7 @@ line-up-inactive = { $count ->
         [one] one of them inactive
        *[other] { $count } of them inactive
     }
-line-up-edit = Edit line-up
+line-up-set = Set line-up
 line-up-remind = Remind line-up ({ $count })
 line-up-remind-title = Remind the line-up?
 line-up-remind-text = { $count ->
@@ -971,7 +971,6 @@ line-up-status-joining = { $count ->
     }
 line-up-joins = joins
 line-up-in = in the line-up
-line-up-empty-search = No member matches the search.
 line-up-whole-project = { $count ->
         [one] Whoever you add takes part in the whole project and stands at its one gathering.
        *[other] Whoever you add takes part in the whole project and stands at its { $count } gatherings.
@@ -982,8 +981,7 @@ line-up-saved-joined = { $count ->
        *[other] Line-up saved. { $count } joined and are not notified yet.
     }
 line-up-at-gathering = At this gathering
-line-up-add-member = Add member
-line-up-add-member-to = Add member to { $name }
+line-up-set-of = Set line-up of { $name }
 line-up-nobody-title = Nobody at this gathering yet
 line-up-nobody-text = Whoever is in the line-up of { $names } stands here.
 line-up-to-project = To the project
@@ -1051,7 +1049,7 @@ taken-out-take-off = Take off this gathering
 taken-out-take-off-title = Take { $name } off this gathering?
 taken-out-take-off-name = Take off this gathering: { $name }
 taken-out-taken-off = { $name } was taken off this gathering.
-taken-out-edit = Edit the line-up at this gathering
+taken-out-set = Set the line-up at this gathering
 taken-out-list = Taken out ({ $count })
 taken-out-take-back = Take back
 taken-out-take-back-name = Take back { $name }

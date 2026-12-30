@@ -31,7 +31,7 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
   ].filter((group) => group.members.length > 0)
 }
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to remind the members of the line-up who left a gathering unanswered and to edit the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to remind the members of the line-up who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
 export function ProjectLineUp({ projectId, onReminded }: { projectId: number; onReminded: (notice: Message) => Promise<void> }) {
   const failedToLoad = useFailedToLoad()
   const translate = useTranslate()
@@ -108,7 +108,7 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
           {recipients.length > 0 && <RemindLineUp projectId={projectId} recipients={recipients} onReminded={onReminded} />}
           <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
             <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
-              {translate('line-up-edit')}
+              {translate('line-up-set')}
             </Link>
           </Button>
         </div>

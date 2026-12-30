@@ -403,7 +403,7 @@ describe('choice of members to invite', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(1)
     await userEvent.type(search, 'x')
     expect(screen.getByText('No member matches the search “hanx”.')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset search' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search members by name' }))
     expect(screen.getAllByRole('checkbox')).toHaveLength(3)
   })
@@ -771,7 +771,7 @@ describe('choice of members to invite', () => {
     expect(await screen.findByText('Nobody is selected yet.')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByText('Ada Lovelace')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reset search' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search and filters' })).toBeNull()
     expect(statusLine().textContent).toBe('0 of 3 active members selected')
   })
 
@@ -950,7 +950,7 @@ describe('choice of members to invite', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
     expect(screen.getByText('No active members yet.')).toBeTruthy()
     expect(screen.queryByText('Nobody is selected yet.')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reset search' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search and filters' })).toBeNull()
     expect(formatMessage([german], 'invite-no-active')).toBe('Noch keine aktiven Mitglieder.')
   })
 
@@ -961,8 +961,22 @@ describe('choice of members to invite', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'xyz')
     expect(screen.getByText('Nobody is selected yet.')).toBeTruthy()
     expect(screen.queryByText(/No member matches/)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reset search' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search and filters' })).toBeNull()
     expect(formatMessage([german], 'invite-none-selected')).toBe('Noch niemand ausgewählt.')
+  })
+
+  it('resets a search without a match in the view "Selected" to every member and keeps the tick', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    const search = screen.getByRole('searchbox', { name: 'Search members by name' })
+    await userEvent.type(search, 'xyz')
+    expect(screen.getByText('No member matches the search “xyz” and the filter.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+    expect(screen.getByRole('checkbox', { name: /Ada Lovelace/ }).getAttribute('aria-checked')).toBe('true')
+    expect(document.activeElement).toBe(search)
   })
 
   it('checks 12 members per section', async () => {

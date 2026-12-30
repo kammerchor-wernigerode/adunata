@@ -1,15 +1,16 @@
 import { type Dispatch, type KeyboardEvent, type SetStateAction, useRef, useState } from 'react'
 import type { Section as EnsembleSection, Member } from '@/api/generated/model'
+import { NoMatch } from '@/components/NoMatch'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
-import { Button } from '@/components/ui/button'
 import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { usePausedValue } from '@/hooks/usePausedValue'
-import { type Translate, useTranslate } from '@/l10n/translate'
+import { useTranslate } from '@/l10n/translate'
 import { inSection } from '@/roster/sectionFilter'
 import { matchesName } from '@/roster/matchesName'
+import { noMemberMatches } from '@/roster/noMemberMatches'
 import { SectionMemberRow } from './SectionMemberRow'
 
 /** The ticks that differ from the stored section of their member, by member id. */
@@ -29,13 +30,6 @@ const announcePause = 500
 
 function keepEnterFromSaving(event: KeyboardEvent) {
   if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'search') event.preventDefault()
-}
-
-function emptyMessage(translate: Translate, search: string, view: View): string {
-  const term = search.trim()
-  if (term && view !== 'all') return translate('members-empty-both', { term })
-  if (term) return translate('members-empty-search', { term })
-  return translate('members-empty-filter')
 }
 
 /** The list "Members" of the form of a section, where a tick puts a member into the section. Its controls stand on the page colour and its rows in a card that the bar of the form ends. A row stays in place when its tick changes, because only a change of the search or of "Show" decides again which rows stand. */
@@ -111,12 +105,7 @@ export function MembersField({ sectionId, members, sections, ticks, onTicksChang
       </p>
       <Section endedByBar className="flex flex-col gap-5 pb-5!">
         {rows.length === 0 ? (
-          <div className="flex flex-col items-start gap-3">
-            <p className="max-w-full min-w-0 wrap-anywhere">{emptyMessage(translate, search, view)}</p>
-            <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={reset}>
-              {translate('section-members-reset')}
-            </Button>
-          </div>
+          <NoMatch message={noMemberMatches(translate, search, view !== 'all')} onReset={reset} />
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((member) => (

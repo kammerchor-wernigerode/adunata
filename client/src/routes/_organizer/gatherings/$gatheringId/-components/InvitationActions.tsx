@@ -39,7 +39,7 @@ const cancelledStatementId = 'gathering-cancelled'
 /** Row of links that stand side by side in a wide container and below each other in a narrow one. */
 const linkRow = 'mb-4 flex flex-col items-start gap-3 @columns/page:flex-row @columns/page:flex-wrap'
 
-/** Leads to the choice of members to invite and cancels a gathering. In a project it is named "At this gathering" and leads to the line-ups of its projects and to the line-up at this gathering instead, and lists the members taken out there. An open gathering without invitations shows only this section, which then explains how members come to it. */
+/** Leads to the choice of members to invite and cancels a gathering. In a project it is named "At this gathering" and leads to the line-ups of its projects and to the line-up at this gathering instead, and lists the members taken out there. An open gathering without invitations shows only this section, which then explains how members come to it. A closed one leaves it out unless it holds a notice. */
 export function InvitationActions({ gathering, deleted }: { gathering: Gathering; deleted: boolean }) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -83,6 +83,9 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
     if (inProject && lineUpSize !== undefined) rememberShape({ lineUp: lineUpSize })
   }, [inProject, lineUpSize])
 
+  const hasNotice = [savedGathering, invitedCount, lineUpSaved, takenOff, gatheringLineUpSaved].some((notice) => notice !== undefined)
+  if (!offersCancellation && !hasNotice && overviewData?.rows.length === 0) return null
+
   return (
     <Section aria-labelledby="invitations-heading">
       <h2 id="invitations-heading" tabIndex={-1} className="mb-3">
@@ -124,10 +127,10 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
           retry={() => loadMissing(needed)}
           headingId="invitations-heading"
         >
-          {nobody && !inProject && <p className="mb-4 max-w-reading">{translate('overview-nobody-text')}</p>}
+          {nobody && !inProject && <p className="mb-4 max-w-reading text-muted-foreground">{translate('overview-nobody-text')}</p>}
           {nobody && projects && (
             <>
-              <p className="mb-4 max-w-reading wrap-anywhere">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
+              <p className="mb-4 max-w-reading wrap-anywhere text-muted-foreground">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
               <div className={linkRow}>
                 {projects.map((project) => (
                   <Button key={project.id} asChild variant={projects.length === 1 ? 'default' : 'outline'} className="h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere">

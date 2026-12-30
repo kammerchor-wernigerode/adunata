@@ -72,7 +72,7 @@ function upcoming(count: number): ProjectGathering[] {
 
 type Options = { gatherings?: number; claraLapsing?: number; links?: number[] }
 
-/** Serves the page "Edit line-up" of Weihnachtsoratorium, the page of the project and the overview of the gathering it may return to, and records each saved line-up. */
+/** Serves the page "Set line-up" of Weihnachtsoratorium, the page of the project and the overview of the gathering it may return to, and records each saved line-up. */
 function serve({ gatherings = 3, claraLapsing = 0, links = [] }: Options = {}) {
   const saved: unknown[] = []
   server.use(
@@ -115,7 +115,7 @@ function statusLine() {
   return screen.getByText(/in the line-up(,|$)/, { selector: 'p:not([role])' })
 }
 
-describe('page "Edit line-up"', () => {
+describe('page "Set line-up"', () => {
   it('opens with heading, tab, fieldset and the line-up ticked', async () => {
     const { container } = lineUpPage('/projects/7/line-up')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })
@@ -278,11 +278,24 @@ describe('page "Edit line-up"', () => {
     expect(rowTexts()).toEqual(['Ben Grün', 'Hannah GrünewaldAlto'])
     await userEvent.clear(search)
     await userEvent.type(search, 'Zelter')
-    expect(screen.getByText('No member matches the search.')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset search' }))
+    expect(screen.getByText('No member matches the search “Zelter”.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     expect(rowTexts()).toHaveLength(5)
     expect(document.activeElement).toBe(search)
-    expect(deutsch('line-up-empty-search')).toBe('Kein Mitglied passt auf die Suche.')
+  })
+
+  it('names the view that leaves no row and resets it into the search field', async () => {
+    lineUpPage('/projects/7/line-up')
+    server.use(getListLineUpMockHandler([]))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Line-up' }))
+    expect(screen.getByText('No member matches the filter.')).toBeTruthy()
+    const search = screen.getByRole('searchbox', { name: 'Search members by name' })
+    await userEvent.type(search, 'xyz')
+    expect(screen.getByText('No member matches the search “xyz” and the filter.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    expect(rowTexts().length).toBeGreaterThan(0)
+    expect(document.activeElement).toBe(search)
   })
 
   it('shows the line-up and the ticks of the moment in the view "Line-up"', async () => {

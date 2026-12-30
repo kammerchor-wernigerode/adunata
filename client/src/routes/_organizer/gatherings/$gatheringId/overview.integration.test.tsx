@@ -192,6 +192,21 @@ describe('head of the overview', () => {
     expect(screen.queryByRole('link', { name: 'Edit gathering' })).toBeNull()
   })
 
+  it.each<[string, Partial<Gathering>, string]>([
+    ['cancelled', { cancelled: true }, 'Invitations'],
+    ['ended', { begun: true, ended: true, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }, 'At this gathering'],
+  ])('says only that nobody was invited when a gathering without invitations is %s', async (_, closed, heading) => {
+    const { container } = organizerPage({ ...weekend, ...closed }, { ...overviewOf([]), sections: [{ id: 1, name: 'Alto' }] })
+    expect((await screen.findByText(/^Nobody (was invited|matches the filters)\.$/)).textContent).toBe('Nobody was invited.')
+    expect(screen.queryByRole('heading', { level: 2, name: heading })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Delete gathering' })).toBeTruthy()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search and filters' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Download CSV' })).toBeNull()
+    expect(await violations(container)).toEqual([])
+  })
+
   it('says that an ended gathering is over and offers no action on it', async () => {
     const { container } = organizerPage({ ...weekend, begun: true, ended: true })
     expect(await screen.findByText('This gathering is over.')).toBeTruthy()
@@ -543,8 +558,9 @@ describe('search, filters and view', () => {
     expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('')
     expect(screen.getByRole('radio', { name: 'All 5' }).getAttribute('aria-checked')).toBe('true')
     expect(names()).toHaveLength(5)
+    expect(document.activeElement?.textContent).toBe('5 invitations')
     expect(deutsch('overview-empty-search', { term: 'xyz' })).toBe('Niemand passt auf die Suche „xyz“.')
-    expect(deutsch('overview-reset')).toBe('Suche und Filter zurücksetzen')
+    expect(deutsch('reset-search-and-filters')).toBe('Suche und Filter zurücksetzen')
   })
 })
 
@@ -2214,6 +2230,12 @@ async function openFormOfGathering() {
   await screen.findByRole('heading', { level: 1, name: 'Edit Rehearsal weekend' })
 }
 
+async function visitFormOfGathering() {
+  await openFormOfGathering()
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await overviewShows()
+}
+
 describe('return to the overview', () => {
 
   it.each<[string, string, (app: RenderedApp) => Promise<void>]>([
@@ -2266,6 +2288,16 @@ describe('return to the overview', () => {
     expect(overviewState()).toEqual(narrowed)
   })
 
+  it('shows every row after a reset between two returns', async () => {
+    await openNarrowed()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search name' }), 'xyz')
+    await visitFormOfGathering()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    await visitFormOfGathering()
+    expect(overviewState()).toMatchObject({ search: '', status: 'All 6', chips: [] })
+    expect(names()).toHaveLength(6)
+  })
+
   it('keeps "Pending" after a member was taken off the gathering', async () => {
     let shown = sectionedOverview
     const sophie = { invitationId: 5, memberId: 5, firstName: 'Sophie', lastName: 'Graf', sectionId: 1, active: true, status: 'pending' as const, notified: true, takenOut: false }
@@ -2307,10 +2339,10 @@ describe('return to the overview', () => {
   })
 
   it.each([
-    ['link', 'Cancel', 'gathering', 'Edit the line-up at this gathering', 'Line-up at Rehearsal weekend'],
-    ['button', 'Save', 'gathering', 'Edit the line-up at this gathering', 'Line-up at Rehearsal weekend'],
-    ['link', 'Cancel', 'project', 'Add member', 'Line-up of Weihnachtsoratorium'],
-    ['button', 'Save', 'project', 'Add member', 'Line-up of Weihnachtsoratorium'],
+    ['link', 'Cancel', 'gathering', 'Set the line-up at this gathering', 'Line-up at Rehearsal weekend'],
+    ['button', 'Save', 'gathering', 'Set the line-up at this gathering', 'Line-up at Rehearsal weekend'],
+    ['link', 'Cancel', 'project', 'Set line-up', 'Line-up of Weihnachtsoratorium'],
+    ['button', 'Save', 'project', 'Set line-up', 'Line-up of Weihnachtsoratorium'],
   ])('keeps "Pending" on the %s "%s" in the line-up of the %s', async (role, way, _page, link, heading) => {
     await openPending(inProject)
     await userEvent.click(await screen.findByRole('link', { name: link }))
