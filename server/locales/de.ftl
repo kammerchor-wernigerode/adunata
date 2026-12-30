@@ -1147,11 +1147,8 @@ taken-out-saved-back = { $count ->
         [one] Einer steht wieder an diesem Treffen, noch nicht benachrichtigt.
        *[other] { $count } stehen wieder an diesem Treffen, noch nicht benachrichtigt.
     }
-notify-members = { $count ->
-        [one] Ein Mitglied benachrichtigen
-       *[other] { $count } Mitglieder benachrichtigen
-    }
-notify-title = Mitglieder benachrichtigen?
+notify-members = Mitwirkende benachrichtigen ({ $count })
+notify-title = Mitwirkende benachrichtigen?
 notify-text = { $count ->
         [one] Einer der Mitwirkenden bekommt die Einladung zu { $title }.
        *[other] { $count } Mitwirkende bekommen die Einladung zu { $title }.
@@ -1159,8 +1156,8 @@ notify-text = { $count ->
 notify-show-names = Namen zeigen
 notify-send = Benachrichtigen
 notify-sent = { $count ->
-        [one] Ein Mitglied benachrichtigt.
-       *[other] { $count } Mitglieder benachrichtigt.
+        [one] Ein Mitwirkender benachrichtigt.
+       *[other] { $count } Mitwirkende benachrichtigt.
     }
 notify-not-notified = noch nicht benachrichtigt
 notify-cancelled-nobody = Niemand hat eine Absage bekommen.

@@ -1074,11 +1074,8 @@ taken-out-saved-back = { $count ->
         [one] One is back at this gathering, not notified yet.
        *[other] { $count } are back at this gathering, not notified yet.
     }
-notify-members = { $count ->
-        [one] Notify one member
-       *[other] Notify { $count } members
-    }
-notify-title = Notify members?
+notify-members = Notify line-up ({ $count })
+notify-title = Notify the line-up?
 notify-text = { $count ->
         [one] One member of the line-up receives the invitation to { $title }.
        *[other] { $count } members of the line-up receive the invitation to { $title }.
@@ -1086,8 +1083,8 @@ notify-text = { $count ->
 notify-show-names = Show names
 notify-send = Notify
 notify-sent = { $count ->
-        [one] One member notified.
-       *[other] { $count } members notified.
+        [one] One member of the line-up notified.
+       *[other] { $count } members of the line-up notified.
     }
 notify-not-notified = not notified yet
 notify-cancelled-nobody = Nobody was told of the cancellation.

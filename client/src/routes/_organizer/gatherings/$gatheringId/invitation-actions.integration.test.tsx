@@ -400,7 +400,7 @@ describe('gathering in a project', () => {
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
     expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
     expect(within(await screen.findByRole('link', { name: 'Clara Schumann' }).then((link) => link.closest('li')!)).getByText('not notified yet')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Notify one member' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Notify line-up (1)' })).toBeTruthy()
   })
 
   it('offers to set the line-up at this gathering', async () => {
