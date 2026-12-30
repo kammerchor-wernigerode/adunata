@@ -158,6 +158,10 @@ Only data without which a page is still complete SHALL fail without a message. T
 - **WHEN** an organizer ticks a project in the form of a gathering and the line-up of that project fails to load
 - **THEN** the form shows no preview and no failure, and "Save" works
 
+#### Scenario: Number in a notice fails
+- **WHEN** a gathering saves and the number of its invitations for the notice fails to load
+- **THEN** the notice says that the gathering is saved, without the number and without a failure
+
 ### Requirement: Fault in the client
 When the client itself fails while it shows a page, the page SHALL show the main heading "This page cannot be shown", in German "Diese Seite lässt sich nicht anzeigen", and the text "Adunata ran into an error. If it happens again, tell the operator.", in German "In Adunata ist ein Fehler aufgetreten. Passiert es wieder, sag dem Betreiber Bescheid." A page whose request failed SHALL keep the texts of "Page that does not load".
 
