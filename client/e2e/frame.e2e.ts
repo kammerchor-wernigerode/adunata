@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { tokenColour } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
-import { boxOf, gathering, near, open, project, reportSafeArea, roomOfScrollBar, serve, totals } from './organizer-area.ts'
+import { boxOf, gathering, lineUp, near, open, project, reportSafeArea, roomOfScrollBar, serve, totals } from './organizer-area.ts'
 
 test.use({ locale: 'en-US', launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--disable-features=OverlayScrollbar'] } })
 
@@ -325,6 +325,22 @@ test('dialog higher than the window ends above the safe area and scrolls in itse
     await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
     await expect(dialog.getByRole('button').last()).toBeInViewport({ ratio: 1 })
   }
+})
+
+test('dialog that notifies the line-up shows a long project name whole at 320 px', async ({ page }) => {
+  await serve(page)
+  const name = 'W'.repeat(100)
+  await page.route('**/api/projects/7', (route) => route.fulfill({ json: { ...project, name } }))
+  await page.route('**/api/projects/7/line-up', (route) => route.fulfill({ json: lineUp.map((member) => Object.assign({}, member, { notifiable: true, remindable: false })) }))
+  await page.setViewportSize({ width: 320, height: 844 })
+  await open(page, '/projects/7')
+  await page.getByRole('button', { name: 'Notify line-up (41)' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Notify the line-up?' })
+  await expect(dialog).toBeVisible()
+  const sentence = dialog.getByText(name)
+  await expect(sentence).toBeInViewport({ ratio: 1 })
+  expect(await sentence.evaluate((element) => element.scrollWidth <= element.clientWidth), 'whole name in its lines').toBe(true)
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth), 'dialog scrolls only vertically').toBe(true)
 })
 
 test('bar has the edges of its section or of the card it ends', async ({ page }) => {

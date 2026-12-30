@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
-import { useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
-import type { LineUpMember, Section } from '@/api/generated/model'
+import { notifyLineUp, remindLineUp, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
+import type { LineUpMember, Project, Section } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -11,7 +11,7 @@ import { type Message, useTranslate } from '@/l10n/translate'
 import { loadedData } from '@/lib/source'
 import { LineUpNames } from './LineUpNames'
 import { foldGroup, useLineUpGroups } from './lineUpStorage'
-import { RemindLineUp } from './RemindLineUp'
+import { MailLineUp } from './MailLineUp'
 import { takesResponses } from './takesResponses'
 
 /** The width in rem from which two groups of 14 rem with their gap stand side by side. Below it the groups stand below each other. */
@@ -31,8 +31,9 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
   ].filter((group) => group.members.length > 0)
 }
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to remind the members of the line-up who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
-export function ProjectLineUp({ projectId, onReminded }: { projectId: number; onReminded: (notice: Message) => Promise<void> }) {
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to notify the members of the line-up whom no mail reached yet, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
+export function ProjectLineUp({ project, onSent }: { project: Project; onSent: (notice: Message) => Promise<void> }) {
+  const projectId = project.id
   const failedToLoad = useFailedToLoad()
   const translate = useTranslate()
   const lineUp = useListLineUp(projectId)
@@ -47,7 +48,8 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
   const members = failed ? undefined : loadedData(lineUp)
   const sectionList = failed ? undefined : loadedData(sections)
   const inactive = members?.filter((member) => !member.active).length ?? 0
-  const recipients = members?.filter((member) => member.remindable) ?? []
+  const notifiable = members?.filter((member) => member.notifiable) ?? []
+  const remindable = members?.filter((member) => member.remindable) ?? []
   const folds = width < wide && (members?.length ?? 0) >= foldFrom
 
   function group({ id, name, members: groupMembers }: Group) {
@@ -105,7 +107,36 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
               </Link>
             </Button>
           )}
-          {recipients.length > 0 && <RemindLineUp projectId={projectId} recipients={recipients} onReminded={onReminded} />}
+          {notifiable.length > 0 && (
+            <MailLineUp
+              key="notify"
+              recipients={notifiable}
+              texts={{
+                label: { id: 'notify-members', args: { count: notifiable.length } },
+                title: { id: 'notify-title' },
+                question: { id: 'line-up-notify-text', args: { count: notifiable.length, name: project.name } },
+                send: { id: 'notify-send' },
+                sent: (count) => ({ id: 'notify-sent', args: { count } }),
+              }}
+              send={() => notifyLineUp(projectId, {})}
+              onSent={onSent}
+            />
+          )}
+          {remindable.length > 0 && (
+            <MailLineUp
+              key="remind"
+              recipients={remindable}
+              texts={{
+                label: { id: 'line-up-remind', args: { count: remindable.length } },
+                title: { id: 'line-up-remind-title' },
+                question: { id: 'line-up-remind-text', args: { count: remindable.length } },
+                send: { id: 'overview-remind-send' },
+                sent: (count) => ({ id: 'reminders-sent', args: { count } }),
+              }}
+              send={() => remindLineUp(projectId, {})}
+              onSent={onSent}
+            />
+          )}
           <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
             <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
               {translate('line-up-set')}

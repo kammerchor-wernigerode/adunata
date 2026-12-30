@@ -947,6 +947,10 @@ line-up-remind-text = { $count ->
         [one] One member of the line-up receives a new link to the project. Their old link stops working then.
        *[other] { $count } members of the line-up receive a new link to the project. Their old link stops working then.
     }
+line-up-notify-text = { $count ->
+        [one] One member of the line-up receives one invitation to the whole project { $name }.
+       *[other] { $count } members of the line-up each receive one invitation to the whole project { $name }.
+    }
 line-up-group = { $name } ({ $count })
 line-up-no-section = No section ({ $count })
 line-up-group-trigger = { $name }, { $count } in the line-up

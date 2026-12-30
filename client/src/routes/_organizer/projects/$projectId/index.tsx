@@ -40,12 +40,12 @@ function ProjectPage() {
   const invited = useArrivalNotice('invited')
   const query = useGetProject(Number(projectId))
   const queryClient = useQueryClient()
-  const [reminded, setReminded] = useState<Message>()
+  const [sent, setSent] = useState<Message>()
   const noticeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (reminded || invited !== undefined) noticeRef.current?.focus()
-  }, [reminded, invited])
+    if (sent || invited !== undefined) noticeRef.current?.focus()
+  }, [sent, invited])
 
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
   const project = loadedData(query)
@@ -61,10 +61,10 @@ function ProjectPage() {
     return invitationCount ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
-  async function remind(message: Message) {
-    setReminded(undefined)
+  async function showSent(message: Message) {
+    setSent(undefined)
     await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-    setReminded(message)
+    setSent(message)
   }
 
   const notice = saved
@@ -78,7 +78,7 @@ function ProjectPage() {
           : askedStopped
             ? translate('asked-stopped', { name: askedStopped })
             : invited !== undefined && translate('invitations-sent', { count: invited })
-  const shown = reminded ? translate(reminded.id, reminded.args) : notice
+  const shown = sent ? translate(sent.id, sent.args) : notice
 
   return (
     <>
@@ -104,7 +104,7 @@ function ProjectPage() {
         left={<ProjectGatherings projectId={project.id} />}
         right={
           <>
-            <ProjectLineUp projectId={project.id} onReminded={remind} />
+            <ProjectLineUp project={project} onSent={showSent} />
             <ProjectAsked projectId={project.id} />
           </>
         }
