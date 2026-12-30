@@ -13,9 +13,10 @@ import {
   type changeGatheringResponse,
   type checkJoinResponse,
   type createGatheringResponse,
-  getListGatheringsQueryKey,
+  getListGatheringsQueryOptions,
   getListProjectsQueryKey,
   getListProjectsQueryOptions,
+  useListGatherings,
   useListProjects,
 } from '@/api/generated/api'
 import type { Gathering, GatheringInput, JoinCheck, MembersToTell, ValidationErrors } from '@/api/generated/model'
@@ -53,10 +54,12 @@ import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
 import { ProjectsPreview } from './ProjectsPreview'
 import { TimeZoneChoice, type ZoneName } from './TimeZoneChoice'
+import { TitleInput } from './TitleInput'
 import { problemOf, timeProblems, type GatheringField, type GatheringProblem } from './gatheringProblems'
 import { gatheringTexts } from './gatheringTexts'
 import { gatheringSchema } from './gatheringSchema'
 import { dayOfInput, emptyValues, inputOf, valuesOf, zonesOf, type GatheringValues, type TimesOnDays } from './gatheringValues'
+import { usedValues } from './suggestions'
 import { deadlineDays, lastDayToAnswer, type DeadlineUnit } from './deadline'
 import { useChangeMailQuestion } from './useChangeMailQuestion'
 
@@ -97,6 +100,8 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const formPath = useRef('')
   const projectsQuery = useListProjects()
   const projects = useLast(availableData(projectsQuery)) ?? []
+  const gatheringsQuery = useListGatherings()
+  const used = usedValues(availableData(gatheringsQuery) ?? { upcoming: [], past: [] }, locale, gathering?.id)
   const [firstProjects] = useState(projects)
   const [firstProject] = useState(project)
   const [deletedProjects, setDeletedProjects] = useState<number[]>([])
@@ -380,7 +385,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
     if (result.status === 200 || result.status === 201) {
-      await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      void reloadGatherings()
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
@@ -396,6 +401,14 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     }
     if (result.status !== 422) return refuseWith(messageOfAnswer(result, gatheringTexts))
     return refuseInput(values, result.data.errors)
+  }
+
+  async function reloadGatherings() {
+    const options = getListGatheringsQueryOptions()
+    const list = queryClient.getQueryState(options.queryKey)
+    const firstRequestRuns = list?.fetchStatus === 'fetching' && list.data === undefined
+    if (firstRequestRuns) await queryClient.prefetchQuery(options)
+    await queryClient.invalidateQueries({ queryKey: options.queryKey })
   }
 
   async function invitationsAfterSave(gatheringId: number) {
@@ -459,7 +472,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     if (deleted.length > 0) {
       setDeletedProjects((before) => [...before, ...deleted])
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
-      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      void reloadGatherings()
     }
     if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
   }
@@ -784,12 +797,22 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                 left={
                   <>
                     <fieldset disabled={pending} className="contents">
-                      {field('title', translate('gathering-title'), <Input autoComplete="off" aria-required="true" {...control('title')} />)}
+                      {field(
+                        'title',
+                        translate('gathering-title'),
+                        <Controller
+                          control={form.control}
+                          name="title"
+                          render={({ field: { ref, value, onChange, onBlur } }) => (
+                            <TitleInput ref={ref} id={`${id}-title`} value={value} used={used.titles} onChange={onChange} onBlur={onBlur} aria-required="true" {...described('title')} />
+                          )}
+                        />,
+                      )}
                       <Controller
                         control={form.control}
                         name="places"
                         render={({ field: { value, onChange } }) => (
-                          <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={textOfError('places')} />
+                          <PlacesField ref={places} id={`${id}-places`} value={value} used={used.places} onChange={onChange} error={textOfError('places')} />
                         )}
                       />
                       {field(

@@ -196,7 +196,7 @@ describe('step "Check the change"', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     await waitFor(() => expect(document.activeElement).toBe(heading))
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Adventssingen' })).toBeNull()
-    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Title' })).toBeNull()
     expect(paragraphs()).toEqual([
       'Adventssingen joins Weihnachtsoratorium. For its 27 invited members this then holds:',
       '18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.',
@@ -514,7 +514,7 @@ describe('saving from the step "Check the change"', () => {
     const { queryClient } = renderApp('/gatherings/1/edit')
     await join('Weihnachtsoratorium')
     const save = await screen.findByRole('button', { name: 'Save and add to the project' })
-    vi.spyOn(queryClient, 'invalidateQueries').mockRejectedValueOnce(new Error('invalidation failed'))
+    vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValueOnce().mockRejectedValueOnce(new Error('invalidation failed'))
     await userEvent.click(save)
     expect(await screen.findByText('Your change is saved, but the next page did not open. Reload the page.')).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()

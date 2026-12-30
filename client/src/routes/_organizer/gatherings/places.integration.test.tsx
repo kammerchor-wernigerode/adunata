@@ -8,12 +8,13 @@ import {
   getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
+  getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListMembersMockHandler,
   getListProjectsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput } from '@/api/generated/model'
+import type { Gathering, GatheringInput, ListedGathering } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -62,7 +63,7 @@ function storing() {
 }
 
 function input() {
-  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Places (optional)' })
+  return screen.getByRole<HTMLInputElement>('combobox', { name: 'Places (optional)' })
 }
 
 function entries() {
@@ -84,8 +85,13 @@ async function pickDay(label: string, dayOfMonth: string) {
 async function editTwoPlaces() {
   server.use(getGetGatheringMockHandler(twoPlaces))
   const rendered = renderApp('/gatherings/1/edit')
-  await screen.findByRole('textbox', { name: 'Places (optional)' })
+  await screen.findByRole('combobox', { name: 'Places (optional)' })
   return rendered
+}
+
+function usedPlaces(...places: string[]) {
+  const past = places.map((place, index): ListedGathering => ({ gathering: { ...twoPlaces, id: 30 + index, places: [place] }, counts: pendingInvitations(0) }))
+  server.use(getListGatheringsMockHandler({ upcoming: [], past, projects: [] }))
 }
 
 async function newGathering() {
@@ -179,7 +185,7 @@ describe('field of the places', () => {
   it('opens the clicked place after committing typed text before it', async () => {
     server.use(getGetGatheringMockHandler({ ...twoPlaces, places: ['Köln', 'Bonn', 'Halle'] }))
     renderApp('/gatherings/1/edit')
-    await screen.findByRole('textbox', { name: 'Places (optional)' })
+    await screen.findByRole('combobox', { name: 'Places (optional)' })
     await userEvent.click(screen.getByRole('button', { name: 'Change Köln' }))
     await userEvent.clear(input())
     await userEvent.type(input(), 'Berlin')
@@ -252,6 +258,107 @@ describe('field of the places', () => {
   })
 })
 
+describe('suggestions of the field of the places', () => {
+  it('turn a clicked place into the only entry with its announcement and keep the focus in the empty input', async () => {
+    usedPlaces('Wernigerode')
+    await newGathering()
+    await userEvent.type(input(), 'wer')
+    await userEvent.click(await screen.findByRole('option', { name: 'Wernigerode' }))
+    expect(entries()).toEqual(['Wernigerode'])
+    expect(input().value).toBe('')
+    expect(document.activeElement).toBe(input())
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await waitFor(() => expect(announcement()).toBe('Wernigerode added.'))
+  })
+
+  it('keep the position of a changed place', async () => {
+    usedPlaces('Bonn')
+    await editTwoPlaces()
+    await userEvent.click(screen.getByRole('button', { name: 'Change Köln' }))
+    await userEvent.clear(input())
+    await userEvent.type(input(), 'bo')
+    await screen.findByRole('option', { name: 'Bonn' })
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(entries()).toEqual(['Bonn', 'Düsseldorf'])
+  })
+
+  it('leave the typed text as the entry on Enter without a mark', async () => {
+    usedPlaces('Halle')
+    await newGathering()
+    await userEvent.type(input(), 'Hal')
+    await screen.findByRole('option', { name: 'Halle' })
+    await userEvent.keyboard('{Enter}')
+    expect(entries()).toEqual(['Hal'])
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('leave a held Enter that chose one without a save', async () => {
+    const sent = storing()
+    server.use(getGetGatheringMockHandler(twoPlaces))
+    usedPlaces('Halle')
+    await newGathering()
+    await chooseToday('First day')
+    await chooseToday('Last day')
+    await userEvent.type(input(), 'Hal')
+    await screen.findByRole('option', { name: 'Halle' })
+    await userEvent.keyboard('{ArrowDown}{Enter>3/}')
+    expect(entries()).toEqual(['Halle'])
+    await userEvent.type(input(), 'Bonn')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent.map(({ places }) => places)).toEqual([['Halle', 'Bonn']]))
+  })
+
+  it('leave the typed text as the entry on Tab with a mark', async () => {
+    usedPlaces('Wernigerode')
+    await newGathering()
+    await userEvent.type(input(), 'wer')
+    await screen.findByRole('option', { name: 'Wernigerode' })
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('option', { selected: true }).textContent).toBe('Wernigerode')
+    await userEvent.tab()
+    expect(entries()).toEqual(['wer'])
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(document.activeElement).not.toBe(input())
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('stay closed for an entry opened for changes until the text changes', async () => {
+    usedPlaces('Düsseldorf')
+    await editTwoPlaces()
+    await userEvent.type(input(), 'd')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await userEvent.type(input(), '{Backspace}{Backspace}')
+    expect(input().value).toBe('Düsseldorf')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await userEvent.type(input(), '{Backspace}')
+    expect(await screen.findByRole('option', { name: 'Düsseldorf' })).toBeTruthy()
+  })
+
+  it('leave out a place that only the edited gathering has', async () => {
+    const past = [twoPlaces, { ...twoPlaces, id: 30, places: ['Dresden'] }].map((gathering): ListedGathering => ({ gathering, counts: pendingInvitations(0) }))
+    server.use(getListGatheringsMockHandler({ upcoming: [], past, projects: [] }))
+    await editTwoPlaces()
+    await userEvent.click(screen.getByRole('button', { name: 'Change Düsseldorf' }))
+    await userEvent.clear(input())
+    await userEvent.type(input(), 'd')
+    await screen.findByRole('option', { name: 'Dresden' })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Dresden'])
+  })
+
+  it('leave the text and the focus on Escape and open again with the next character', async () => {
+    usedPlaces('Wernigerode')
+    await newGathering()
+    await userEvent.type(input(), 'wer')
+    await screen.findByRole('option', { name: 'Wernigerode' })
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(input().value).toBe('wer')
+    expect(document.activeElement).toBe(input())
+    await userEvent.keyboard('n')
+    expect(screen.getByRole('option', { name: 'Wernigerode' })).toBeTruthy()
+  })
+})
+
 describe('errors of the field of the places', () => {
   it('names a refusal of the server and moves the focus to the input', async () => {
     server.use(http.post('*/api/gatherings', () => HttpResponse.json({ errors: [{ field: 'places', code: 'duplicate' }] }, { status: 422 })))
@@ -272,7 +379,7 @@ describe('errors of the field of the places', () => {
       http.put('*/api/gatherings/1', () => HttpResponse.json({ errors: [{ field: 'places', code: 'invalid' }] }, { status: 422 })),
     )
     renderApp('/gatherings/1/edit')
-    await screen.findByRole('textbox', { name: 'Places (optional)' })
+    await screen.findByRole('combobox', { name: 'Places (optional)' })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('This value is not valid.')).toBeTruthy()
     expect(input().getAttribute('aria-invalid')).toBe('true')
@@ -285,7 +392,7 @@ describe('errors of the field of the places', () => {
       http.put('*/api/gatherings/1', () => HttpResponse.json({ errors: [{ field: 'places', code: 'comma' }] }, { status: 422 })),
     )
     renderApp('/gatherings/1/edit')
-    await screen.findByRole('textbox', { name: 'Places (optional)' })
+    await screen.findByRole('combobox', { name: 'Places (optional)' })
     expect(entries()).toEqual(['Music academy, Springfield'])
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('A place holds no comma. Open it and separate the places with Enter.')).toBeTruthy()

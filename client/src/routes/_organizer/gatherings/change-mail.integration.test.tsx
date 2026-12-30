@@ -75,7 +75,7 @@ async function saveWithNewPlace() {
 
 async function openWithDialog() {
   const app = renderApp('/gatherings/1/edit')
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Places (optional)' }), 'Halle{Enter}')
+  await userEvent.type(await screen.findByRole('combobox', { name: 'Places (optional)' }), 'Halle{Enter}')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await screen.findByRole('dialog', { name: 'Send a mail about the change?' })
   return app
@@ -269,7 +269,7 @@ describe('dialog about the change mail', () => {
     await saveWithNewPlace()
     await userEvent.click(button('Save and send mail'))
     await dialogIsGone()
-    const title = screen.getByRole('textbox', { name: 'Title' })
+    const title = screen.getByRole('combobox', { name: 'Title' })
     await waitFor(() => expect(document.activeElement).toBe(title))
     expect(title.getAttribute('aria-invalid')).toBe('true')
   })

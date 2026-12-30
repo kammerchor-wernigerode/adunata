@@ -1252,7 +1252,7 @@ describe('stored choice at the end of the session', () => {
     const { router } = await tickTwoAndSearch()
     server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)), getReadSettingsMockHandler({ settings: [{ key: 'ensemble.name', source: 'default' }], mailPasswordSet: false }))
     await act(() => router.navigate({ to: path }))
-    for (const label of labels) await userEvent.type(await screen.findByRole('textbox', { name: label }), 'new@example.org')
+    for (const label of labels) await userEvent.type(await screen.findByLabelText(label), 'new@example.org')
     server.use(http.get('*/api/session', failure), refusedSave)
     const alerts = recordAlerts()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))

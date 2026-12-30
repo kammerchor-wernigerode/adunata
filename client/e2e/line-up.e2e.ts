@@ -432,7 +432,7 @@ test('check before a gathering with an invited member joins a project with a lon
   await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
 
   await page.goto(`/gatherings/${gathering.id}/edit`)
-  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Vorher')
+  await expect(page.getByRole('combobox', { name: 'Title' })).toHaveValue('Vorher')
   const more = page.getByRole('button', { name: /^More projects/ })
   if (await more.isVisible()) await more.click()
   await page.getByRole('checkbox', { name }).check()

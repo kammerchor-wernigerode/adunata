@@ -78,7 +78,7 @@ function storing() {
 
 async function fillRequired() {
   await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
-  await userEvent.type(screen.getByRole('textbox', { name: 'Places (optional)' }), 'Wernigerode')
+  await userEvent.type(screen.getByRole('combobox', { name: 'Places (optional)' }), 'Wernigerode')
   await chooseToday('First day')
   await chooseToday('Last day')
 }

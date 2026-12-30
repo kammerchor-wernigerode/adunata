@@ -122,7 +122,7 @@ async function inviteOwnMembers(page: Page): Promise<void> {
 async function createAndInvite(page: Page, title: string, firstDay: number, lastDay: number): Promise<Set<string>> {
   await page.goto('/gatherings/new')
   await page.getByLabel('Title').fill(title)
-  await page.getByRole('textbox', { name: 'Places' }).fill('Drübeck Abbey')
+  await page.getByRole('combobox', { name: 'Places' }).fill('Drübeck Abbey')
   await pickDay(page, 'First day', isoDay(firstDay))
   await pickDay(page, 'Last day', isoDay(lastDay))
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -379,7 +379,7 @@ test('organizer invites and a member answers through the personal link',async ({
   const partOf = `Part of ${projects[1]} and ${projects[0]}`
   await page.getByRole('link', { name: 'Create gathering' }).click()
   await page.getByLabel('Title').fill('Rehearsal weekend')
-  await page.getByRole('textbox', { name: 'Places' }).fill('Drübeck Abbey')
+  await page.getByRole('combobox', { name: 'Places' }).fill('Drübeck Abbey')
   await pickDay(page, 'First day', isoDay(30))
   await pickDay(page, 'Last day', isoDay(32))
   for (const name of projects) await page.getByRole('checkbox', { name }).check()

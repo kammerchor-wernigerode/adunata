@@ -97,7 +97,7 @@ async function openNew(timeZone?: string) {
   signedIn(timeZone)
   const rendered = renderApp('/gatherings/new')
   await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
-  await userEvent.type(screen.getByRole('textbox', { name: 'Places (optional)' }), 'Drübeck Abbey')
+  await userEvent.type(screen.getByRole('combobox', { name: 'Places (optional)' }), 'Drübeck Abbey')
   enter(screen.getByLabelText('First day'), '2027-03-12')
   enter(screen.getByLabelText('Last day'), '2027-03-12')
   return rendered

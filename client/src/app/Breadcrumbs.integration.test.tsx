@@ -165,7 +165,7 @@ describe('steps of a page', () => {
       }),
     )
     renderApp('/gatherings/5/edit')
-    const field = await screen.findByRole('textbox', { name: 'Title' })
+    const field = await screen.findByRole('combobox', { name: 'Title' })
     await userEvent.clear(field)
     await userEvent.type(field, 'Retreat')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -236,7 +236,7 @@ describe('breadcrumbs of a page that does not load', () => {
   it('keep all steps above a form that keeps its entries when the shown page fails to load again', async () => {
     serve()
     const { queryClient } = renderApp('/gatherings/5/edit')
-    const title = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Title' })
+    const title = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Title' })
     await userEvent.type(title, ' in May')
     server.use(failing('gatherings/5'))
     await act(() => queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(5) }))
