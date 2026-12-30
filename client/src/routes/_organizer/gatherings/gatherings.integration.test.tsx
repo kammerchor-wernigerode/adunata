@@ -277,6 +277,12 @@ async function pickDay(label: string, dayOfMonth: string) {
   await userEvent.click(within(grid).getByText(dayOfMonth))
 }
 
+async function pickFirstDayInNextMonth(day: RegExp) {
+  await userEvent.click(screen.getByLabelText('First day'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Go to the Next Month' }))
+  await userEvent.click(within(screen.getByRole('grid', { name: 'First day' })).getByRole('button', { name: day }))
+}
+
 /** The days of the month a calendar shows that the organizer can choose, by their accessible names. */
 function enabledDays(grid: HTMLElement) {
   return within(grid)
@@ -871,6 +877,30 @@ describe('gathering form', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First day')))
     expect(savedLine().textContent).toBe('')
     expect(stored).toHaveLength(1)
+  })
+
+  it('opens the empty first day at the month of the stored gathering, also after a refused save, until a day is chosen', async () => {
+    signedIn()
+    storing()
+    renderApp('/gatherings/new')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
+    const firstDay = screen.getByLabelText('First day')
+    await pickFirstDayInNextMonth(/April 19th, 2027/)
+    await pickDay('Last day', '20')
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await waitFor(() => expect(firstDay.getAttribute('aria-invalid')).toBe('true'))
+    await userEvent.click(firstDay)
+    const grid = await screen.findByRole('grid', { name: 'First day' })
+    expect(within(grid).getByRole('button', { name: /April 19th, 2027/ })).toBeTruthy()
+    expect(within(grid).queryByRole('button', { name: /selected/ })).toBeNull()
+    expect(firstDay.textContent).toBe('Choose a day')
+    await userEvent.keyboard('{Escape}')
+    await pickFirstDayInNextMonth(/May 19th, 2027/)
+    await userEvent.click(firstDay)
+    const reopened = await screen.findByRole('grid', { name: 'First day' })
+    expect(within(reopened).getByRole('button', { name: /May 19th, 2027, selected/ })).toBeTruthy()
   })
 
   it('offers no last day to answer when none is left before the first day', async () => {

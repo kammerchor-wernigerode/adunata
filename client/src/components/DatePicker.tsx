@@ -23,9 +23,10 @@ type DatePickerProps = Pick<ComponentProps<typeof Button>, 'className' | 'disabl
   firstDay?: string
   lastDay?: string
   storedDay?: string | null
+  openingDay?: string
 }
 
-/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. Its limits begin at `storedDay` when that lies before `firstDay`, because pickers move an earlier day to the limit. It takes its value outside of React, which would also make it the default that "Reset" on iOS restores. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. */
+/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. Its limits begin at `storedDay` when that lies before `firstDay`, because pickers move an earlier day to the limit. It takes its value outside of React, which would also make it the default that "Reset" on iOS restores. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. While no day is chosen, it opens at the month of `openingDay`, or of `firstDay` without one. The native field ignores `openingDay`. */
 export function DatePicker({
   id,
   labelId,
@@ -37,6 +38,7 @@ export function DatePicker({
   firstDay,
   lastDay,
   storedDay,
+  openingDay,
   className,
   'aria-required': required,
   ...control
@@ -52,6 +54,7 @@ export function DatePicker({
   const selected = value ? parseISO(value) : undefined
   const first = firstDay ? parseISO(firstDay) : undefined
   const last = lastDay ? parseISO(lastDay) : undefined
+  const opening = openingDay ? parseISO(openingDay) : first
 
   if (coarsePointer) {
     return (
@@ -101,7 +104,7 @@ export function DatePicker({
           required
           locale={locale === 'de' ? de : enUS}
           weekStartsOn={1}
-          defaultMonth={selected ?? first}
+          defaultMonth={selected ?? opening}
           selected={selected}
           onSelect={choose}
           disabled={(day) => !(selected && isSameDay(day, selected)) && ((!!first && isBefore(day, first)) || (!!last && isAfter(day, last)))}
