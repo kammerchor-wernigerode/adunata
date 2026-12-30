@@ -13,6 +13,7 @@ import {
   useListProjectGatherings,
   useListSections,
 } from '@/api/generated/api'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
 import { ActionButton } from '@/components/ActionButton'
@@ -108,6 +109,7 @@ function LineUpPage() {
     ...(endingLinks > 0 ? [translate('line-up-status-links', { count: endingLinks })] : []),
   ].join(', ')
   const announced = usePausedValue(statusLine, announcePause)
+  if (gone && !(project && lineUp && gatherings)) return <NotFound data="project" />
   if (!project || !members || !sections || !lineUp || !gatherings) return null
 
   const sectionNames = new Map(sections.map((section) => [section.id, section.name]))

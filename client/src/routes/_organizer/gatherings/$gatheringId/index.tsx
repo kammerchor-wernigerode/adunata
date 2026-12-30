@@ -29,7 +29,7 @@ import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { loadPage } from '@/lib/loadPage'
-import { availableData, loadedData, queriesAbovePage, statusOf } from '@/lib/source'
+import { availableData, isGone, loadedData, queriesAbovePage } from '@/lib/source'
 import { type GatheringLoad, loadGathering } from '../-components/loadGathering'
 import { DeleteGathering } from './-components/DeleteGathering'
 import { GatheringSkeleton } from './-components/GatheringSkeleton'
@@ -80,7 +80,7 @@ function GatheringPage() {
   const { needed } = useInvitationQueries(id, availableData(gathering), deleted)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  if (statusOf(gathering.data) === 404) return <NotFound data="gathering" />
+  if ([gathering, overview, ...needed].some(isGone)) return <NotFound data="gathering" />
   const data = loadedData(gathering)
   if (!data) return null
   const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data

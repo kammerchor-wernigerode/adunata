@@ -15,7 +15,7 @@ import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { formatSpan } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { availableData, loadedData, queriesAbovePage, statusOf } from '@/lib/source'
+import { availableData, isGone, loadedData, queriesAbovePage } from '@/lib/source'
 import { lineUpNotice } from '@/participation/lineUpNotice'
 import { loadProject } from '../-components/loadProject'
 import { ProjectAsked } from '../-components/ProjectAsked'
@@ -53,7 +53,7 @@ function ProjectPage() {
     if (reminded || invited !== undefined) noticeRef.current?.focus()
   }, [reminded, invited])
 
-  if (statusOf(query.data) === 404) return <NotFound data="project" />
+  if ([query, gatherings, lineUp, asked].some(isGone)) return <NotFound data="project" />
   const project = loadedData(query)
   if (!project) return null
   const askedShows = (availableData(asked)?.length ?? 0) > 0

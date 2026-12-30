@@ -10,6 +10,7 @@ import {
   useListSections,
 } from '@/api/generated/api'
 import type { GatheringLineUpMember } from '@/api/generated/model'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
 import { ActionButton } from '@/components/ActionButton'
@@ -93,6 +94,8 @@ function GatheringLineUpPage() {
     ...(lapsing > 0 ? [translate('line-up-status-lapsing', { count: lapsing })] : []),
   ].join(', ')
   const announced = usePausedValue(statusLine, announcePause)
+  const gone = [gatheringQuery, lineUpQuery].some(isGone)
+  if (gone && !(gathering && lineUp)) return <NotFound data="gathering" />
   if (!gathering || !lineUp || !sections) return null
 
   const sectionNames = new Map(sections.map((section) => [section.id, section.name]))
@@ -138,7 +141,7 @@ function GatheringLineUpPage() {
 
   return (
     <>
-      <RecordGone record="gathering" gone={[gatheringQuery, lineUpQuery].some(isGone)} />
+      <RecordGone record="gathering" gone={gone} />
       <LastState queries={[gatheringQuery, lineUpQuery, sectionsQuery]} />
       <PageTitle title={translate('taken-out-page-title', { title: gathering.title })} subtitle={span} />
       <Section className="flex flex-col gap-5">

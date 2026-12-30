@@ -10,7 +10,7 @@ import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { reportMissing } from '@/lib/missingRecords'
-import { loadedData, queriesAbovePage, statusOf } from '@/lib/source'
+import { isGone, loadedData, queriesAbovePage, statusOf } from '@/lib/source'
 import { loadProject } from '../../../-components/loadProject'
 import { AskedDeclines } from './-components/AskedDeclines'
 import { MemberGatherings } from './-components/MemberGatherings'
@@ -50,8 +50,8 @@ function MemberInProjectPage() {
     if (notice) noticeRef.current?.focus()
   }, [notice])
 
-  if (statusOf(projectQuery.data) === 404) return <NotFound data="project" />
-  if (statusOf(entryQuery.data) === 404) return <NotFound data="projectMember" />
+  if ([projectQuery, gatheringsQuery].some(isGone)) return <NotFound data="project" />
+  if (isGone(entryQuery)) return <NotFound data="projectMember" />
   const project = loadedData(projectQuery)
   const entry = loadedData(entryQuery)
   if (!project || !entry) return null

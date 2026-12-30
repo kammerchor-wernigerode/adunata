@@ -4,9 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { JoinCheck } from '@/api/generated/model'
-import { gone, refusal } from '@/testing/answers'
+import { failure, gone, refusal } from '@/testing/answers'
 import { confirmQuestion, openQuestion, renderApp } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
+import { lastStateWarning, retryIn } from '@/testing/lastState'
 import { atGathering, row, serveRecords, totals } from '@/testing/records'
 import { setupApiServer } from '@/testing/server'
 
@@ -176,6 +177,54 @@ describe('page with input whose record disappears', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/sign-in' })
     expect(document.contains(answer)).toBe(true)
     expect(textsAbout(ofInvitation.text)).toEqual([])
+  })
+})
+
+describe('record that data below it finds gone', () => {
+  it.each([
+    ['/projects/7/line-up', '*/api/projects/7/line-up', 'project'],
+    ['/projects/7/line-up', '*/api/projects/7/gatherings', 'project'],
+    ['/gatherings/6/line-up', '*/api/gatherings/6/line-up', 'gathering'],
+    ['/gatherings/6', '*/api/gatherings/6/overview', 'gathering'],
+    ['/projects/7', '*/api/projects/7/asked', 'project'],
+    ['/projects/7/members/2', '*/api/projects/7/gatherings', 'project'],
+  ])('shows the page for a missing record at %s when only %s knows it', async (path, address, record) => {
+    serveRecords(server)
+    server.use(http.get(address, gone))
+    renderApp(path)
+    expect(await screen.findByText(`Perhaps the ${record} was deleted.`)).toBeTruthy()
+    expect(mainHeading().textContent).toBe('This page does not exist')
+    expect(screen.getByRole('link', { name: 'To the gatherings' }).getAttribute('href')).toBe('/gatherings')
+  })
+
+  it.each([
+    ['/gatherings/5', '*/api/gatherings/5/overview', 'gathering'],
+    ['/projects/7', '*/api/projects/7/line-up', 'project'],
+    ['/projects/7', '*/api/projects/7/gatherings', 'project'],
+  ])('shows that page at %s after "Try again" for %s', async (path, address, record) => {
+    const deleted = serveRecords(server)
+    const { queryClient } = renderApp(path)
+    await screen.findByRole('link', { name: /Clara Schumann/ })
+    server.use(http.get(address, failure, { once: true }))
+    await act(() => queryClient.invalidateQueries())
+    const warning = await lastStateWarning()
+    deleted.add(record)
+    await userEvent.click(retryIn(warning))
+    expect(await screen.findByText(`Perhaps the ${record} was deleted.`)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('shows that page after "Resend" at a deleted gathering', async () => {
+    const deleted = serveRecords(server)
+    server.use(
+      http.post('*/api/invitations/40/resend', () => {
+        deleted.add('gathering')
+        return gone()
+      }),
+    )
+    renderApp('/gatherings/5')
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend mail to Clara Schumann' }))
+    expect(await screen.findByText('Perhaps the gathering was deleted.')).toBeTruthy()
   })
 })
 
