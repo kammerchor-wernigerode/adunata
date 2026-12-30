@@ -167,7 +167,6 @@ describe('invitation actions', () => {
     queryClient.setQueryData(getGetGatheringCountsQueryKey(5), { status: 200, data: pendingInvitations(0), headers: new Headers() })
     await screen.findByRole('heading', { level: 2, name: 'Invitations' })
     await openQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Every invited member is informed by mail.' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel gathering', hidden: true, expanded: true })).toBeTruthy()
     await closeQuestion()
     expect(cancelled).toBe(false)
@@ -180,7 +179,6 @@ describe('invitation actions', () => {
     await waitFor(() => expect(document.activeElement).toBe(statement))
     expect(deutsch('gathering-cancelled')).toBe('Abgesagt')
     expect(deutsch('gathering-cancel-title', { title: 'Probe' })).toBe('Probe absagen?')
-    expect(deutsch('gathering-cancel-consequence')).toBe('Alle Eingeladenen werden per Mail informiert.')
     await waitFor(() => expect(queryClient.getQueryState(getListProjectGatheringsQueryKey(7))?.isInvalidated).toBe(true))
     expect(queryClient.getQueryState(getGetGatheringCountsQueryKey(5))?.isInvalidated).toBe(true)
   })
@@ -202,11 +200,24 @@ describe('invitation actions', () => {
     organizerPage()
     server.use(http.get('*/api/gatherings/5/overview', () => new Promise<Response>((resolve) => answers.push(resolve))))
     await openQuestion('Cancel gathering')
+    expect(deutsch('line-up-cancel-consequence')).toBe('Alle, die eine Mail dazu haben, werden per Mail informiert.')
     const soft = { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' }
     expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
     answers[0]!(HttpResponse.json({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }))
     await waitFor(() => expect(loadingRegion().textContent).toBe('Everything is loaded.'))
     expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
+  })
+
+  it.each([
+    [12, '12 members get the cancellation mail.'],
+    [1, 'One member gets the cancellation mail.'],
+    [0, ''],
+  ])('says before a cancellation that reaches %i members "%s"', async (cancellationMails, description) => {
+    organizerPage()
+    server.use(getOverviewMockHandler({ rows: [claraRow], totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails }))
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await openQuestion('Cancel gathering')
+    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description })).toBeTruthy()
   })
 
   it('names only members with a mail when the overview fails to load', async () => {
@@ -221,7 +232,7 @@ describe('invitation actions', () => {
     organizerPage()
     await screen.findByRole('heading', { level: 2, name: 'Invitations' })
     await expectFailureInQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Every invited member is informed by mail.' })).toBeTruthy()
+    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?' })).toBeTruthy()
   })
 
   it('keeps the question open when the gathering is cancelled behind it and leads from "Back" to "Cancelled"', async () => {
@@ -368,28 +379,6 @@ describe('gathering in a project', () => {
     expect(section.getByRole('link', { name: 'Set line-up of Weihnachtsoratorium' })).toBeTruthy()
     expect(section.getByRole('link', { name: 'Set line-up of Passion' })).toBeTruthy()
     expect(section.queryByRole('link', { name: 'To the project' })).toBeNull()
-  })
-
-  it('asks before it informs everyone who has a mail', async () => {
-    projectPage()
-    await openQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' })).toBeTruthy()
-    expect(deutsch('line-up-cancel-consequence')).toBe('Alle, die eine Mail dazu haben, werden per Mail informiert.')
-  })
-
-  it('asks for everyone who has a mail when a gathering that left its project keeps a member not notified', async () => {
-    projectPage({ ...inProject, projectIds: [], projects: [] })
-    await screen.findByRole('link', { name: 'Clara Schumann' })
-    await openQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' })).toBeTruthy()
-  })
-
-  it('asks for everyone who has a mail when a gathering that left its project mails a member without an invitation', async () => {
-    organizerPage([], undefined, { ...inProject, projectIds: [], projects: [] })
-    server.use(getOverviewMockHandler({ rows: [{ ...claraRow, notified: true }], totals, sections: [], cancellationMails: 2 }))
-    await screen.findByRole('link', { name: 'Clara Schumann' })
-    await openQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' })).toBeTruthy()
   })
 
   it('names the saved line-up on arrival from the page "Set line-up"', async () => {

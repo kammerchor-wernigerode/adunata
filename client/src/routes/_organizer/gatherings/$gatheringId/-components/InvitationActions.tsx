@@ -167,7 +167,7 @@ export function InvitationActions({ gathering, deleted }: { gathering: Gathering
         <CancelGathering
           onQuestionChange={setAsking}
           gathering={gathering}
-          mailNotCertain={overviewData === undefined || overviewData.rows.some((row) => !row.notified) || overviewData.cancellationMails > overviewData.rows.length}
+          mails={overviewData?.cancellationMails}
           onCancelled={async () => {
             focusAfterCancellation.focus(cancelledStatementId)
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })

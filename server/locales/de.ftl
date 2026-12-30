@@ -490,7 +490,6 @@ invitation-cancellation-resent = Absage erneut an { $name } gesendet.
 invitation-revoked = Link von { $name } widerrufen.
 gathering-cancel = Treffen absagen
 gathering-cancel-title = { $title } absagen?
-gathering-cancel-consequence = Alle Eingeladenen werden per Mail informiert.
 line-up-cancel-consequence = Alle, die eine Mail dazu haben, werden per Mail informiert.
 gathering-delete = Treffen löschen
 gathering-delete-title = { $title } löschen?

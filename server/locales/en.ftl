@@ -417,7 +417,6 @@ invitation-cancellation-resent = Cancellation resent to { $name }.
 invitation-revoked = Link of { $name } revoked.
 gathering-cancel = Cancel gathering
 gathering-cancel-title = Cancel { $title }?
-gathering-cancel-consequence = Every invited member is informed by mail.
 line-up-cancel-consequence = Everyone who has a mail about it is informed by mail.
 gathering-delete = Delete gathering
 gathering-delete-title = Delete { $title }?
