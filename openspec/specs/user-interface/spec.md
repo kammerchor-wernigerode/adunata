@@ -3390,11 +3390,11 @@ The warning about the last state SHALL not stand for data that fail without a me
 - **THEN** the form shows neither a failure nor the warning about the last state
 
 ### Requirement: Missing time zone of the instance
-Without the time zone of the instance a page that only shows times SHALL name the zone of a gathering with its times, and the page of one invitation SHALL leave out the line of the last change.
+Without the time zone of the instance a page that only shows times SHALL name the zone of a gathering with its times. The line of the last change on the page of one invitation follows "Time of the last change as an instant" of `responses`.
 
 #### Scenario: Time zone fails on the page of one invitation
-- **WHEN** an organizer opens the page of one invitation to a gathering with times, a member has changed the response and the time zone of the instance fails to load
-- **THEN** the page names the zone of the gathering with its times, shows no line of the last change and shows no failure
+- **WHEN** an organizer opens the page of one invitation to a gathering with times and the time zone of the instance fails to load
+- **THEN** the page names the zone of the gathering with its times and shows no failure
 
 ### Requirement: Fault in the client
 When the client itself fails while it shows a page, the page SHALL show the main heading "This page cannot be shown", in German "Diese Seite lässt sich nicht anzeigen", and the text "Adunata ran into an error. If it happens again, tell the operator.", in German "In Adunata ist ein Fehler aufgetreten. Passiert es wieder, sag dem Betreiber Bescheid." A page whose request failed SHALL keep the texts of "Page that does not load".

@@ -762,7 +762,7 @@ When an organizer returns from the form of a member or of a new member to the me
 "Return to the member list" SHALL hold for "Cancel", in German "Abbrechen", "Save", in German "Speichern", the deletion of the member, the link "Members", in German "Mitglieder", in the breadcrumbs, Back in the browser and the link "To the members", in German "Zu den Mitgliedern", after the member no longer exists.
 
 #### Scenario: Save
-- **WHEN** an organizer with the same search, filter, chip and page changes the language of a member and presses "Save", in German "Speichern"
+- **WHEN** an organizer with the chip "Alto" on, "Show" set to "Active", in German "Aktive", the search "an" and page 2 open changes the language of a member and presses "Save", in German "Speichern"
 - **THEN** the member list shows the same search, filter, chip and page
 
 #### Scenario: Deletion
