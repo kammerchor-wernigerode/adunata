@@ -349,7 +349,7 @@ function storing() {
 }
 
 function placesInput() {
-  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Places (optional)' })
+  return screen.getByRole<HTMLInputElement>('combobox', { name: 'Places (optional)' })
 }
 
 /** The line that names the gathering stored with save and add another. It comes before the announcements of the places. */

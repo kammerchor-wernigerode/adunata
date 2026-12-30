@@ -31,7 +31,7 @@ test.describe('on a desktop', () => {
   test('saves a gathering in two time zones and finds it again in the form', async ({ page }) => {
     await page.goto('/gatherings/new')
     await page.getByLabel('Title').fill('Journey north')
-    await page.getByRole('textbox', { name: 'Places' }).fill('Helsinki')
+    await page.getByRole('combobox', { name: 'Places' }).fill('Helsinki')
     await page.getByLabel('Start (optional)', { exact: true }).fill('18:00')
     const [tick, start, end] = [page.getByRole('checkbox', { name: 'Start or end in another time zone' }), page.getByRole('button', { name: /^Time zone of the start/ }), page.getByRole('button', { name: /^Time zone of the end/ })]
     await tick.check()
@@ -89,7 +89,7 @@ test.describe('on a phone', () => {
   test('shows a message about a time as wide as the row of its day', async ({ page }) => {
     await page.goto('/gatherings/new')
     await page.getByLabel('Title').fill('Rehearsal')
-    await page.getByRole('textbox', { name: 'Places' }).fill('Wernigerode')
+    await page.getByRole('combobox', { name: 'Places' }).fill('Wernigerode')
     const [lastDay, end] = [page.getByLabel('Last day', { exact: true }), page.getByLabel('End (optional)', { exact: true })]
     await page.getByLabel('First day', { exact: true }).fill(isoDay(40))
     await lastDay.fill(isoDay(41))

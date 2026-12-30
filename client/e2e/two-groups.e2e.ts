@@ -338,7 +338,7 @@ test('tick, title and focus survive a change of the window', async ({ page }) =>
 
 async function fillData(page: Page): Promise<void> {
   await titleField(page).fill('Concert')
-  await page.getByRole('textbox', { name: /Place/ }).first().fill('Drübeck')
+  await page.getByRole('combobox', { name: /Place/ }).first().fill('Drübeck')
   for (const name of [/^First day/, /^Last day/]) {
     await page.getByRole('button', { name }).first().click()
     await page.getByRole('dialog').getByRole('gridcell').getByRole('button', { disabled: false }).last().click()

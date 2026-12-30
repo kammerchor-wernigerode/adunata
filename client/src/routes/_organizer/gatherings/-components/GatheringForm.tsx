@@ -804,7 +804,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                         control={form.control}
                         name="places"
                         render={({ field: { value, onChange } }) => (
-                          <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={textOfError('places')} />
+                          <PlacesField ref={places} id={`${id}-places`} value={value} used={used.places} onChange={onChange} error={textOfError('places')} />
                         )}
                       />
                       {field(

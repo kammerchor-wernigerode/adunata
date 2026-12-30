@@ -75,7 +75,7 @@ async function saveWithNewPlace() {
 
 async function openWithDialog() {
   const app = renderApp('/gatherings/1/edit')
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Places (optional)' }), 'Halle{Enter}')
+  await userEvent.type(await screen.findByRole('combobox', { name: 'Places (optional)' }), 'Halle{Enter}')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await screen.findByRole('dialog', { name: 'Send a mail about the change?' })
   return app

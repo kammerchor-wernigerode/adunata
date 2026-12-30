@@ -32,7 +32,7 @@ async function expectDaysInsideForm(page: Page, days: Locator[]) {
 test('form of a gathering takes its days from native fields on a phone', async ({ page }) => {
   await page.goto('/gatherings/new')
   await page.getByLabel('Title').fill('Touch gathering')
-  await page.getByRole('textbox', { name: 'Places' }).fill('Wernigerode')
+  await page.getByRole('combobox', { name: 'Places' }).fill('Wernigerode')
   const [firstDay, lastDay, deadline] = [page.getByLabel('First day', { exact: true }), page.getByLabel('Last day', { exact: true }), page.getByLabel('Last day to answer')]
   await firstDay.fill(isoDay(40))
   await lastDay.fill(isoDay(42))

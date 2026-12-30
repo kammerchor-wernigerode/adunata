@@ -12,8 +12,8 @@
 
 ## 3. Places
 
-- [ ] 3.1 Use the list in `PlacesField.tsx` and choose through `commitTyped`. Change the tests that look for a `textbox` named "Places (optional)". Verify with integration tests in `places.integration.test.tsx` that a chosen place becomes an entry with its announcement and an empty input, that a changed place keeps its position, that Enter without a mark and Tab with a mark add the typed text, that an entry opened for changes opens no list, and that the existing tests of the field pass
+- [x] 3.1 Use the list in `PlacesField.tsx` and choose through `commitTyped`. Change the tests that look for a `textbox` named "Places (optional)". Verify with integration tests in `places.integration.test.tsx` that a chosen place becomes an entry with its announcement and an empty input, that a changed place keeps its position, that Enter without a mark and Tab with a mark add the typed text, that an entry opened for changes opens no list, and that the existing tests of the field pass
 
 ## 4. Real browser
 
-- [ ] 4.1 Add an end-to-end test for the form that clicks a suggested place and finds only this entry with the focus in the input, and that at 390 px with text at 200 % finds the list inside the window, a long title wrapped, each suggestion at least 2.75rem high and no sideways scrolling. Verify that it passes and that it fails when the press on a suggestion takes the focus
+- [x] 4.1 Add an end-to-end test for the form that clicks a suggested place and finds only this entry with the focus in the input, and that at 390 px with text at 200 % finds the list inside the window, a long title wrapped, each suggestion at least 2.75rem high and no sideways scrolling. Verify that it passes and that it fails when the press on a suggestion takes the focus
