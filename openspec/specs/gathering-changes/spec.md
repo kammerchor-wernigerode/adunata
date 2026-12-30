@@ -342,7 +342,7 @@ After the greeting the change mail SHALL name the parts that changed in one sent
 - **THEN** the sentence reads "the date has changed.", in German "der Termin hat sich geändert."
 
 ### Requirement: Earlier values in the change mail
-Directly below that sentence the mail SHALL hold one line for each changed part with the value the member heard last: "Previously: <value>", in German "Bisher: <value>". The earlier date SHALL be written as the full form of start and end writes it in the head, and the earlier places as the place line joins them, without month and year. A value that was marked when the member heard it SHALL read with "probably" before it, also when only the mark changed. An earlier state without a place SHALL read "Previously: Place to follow", in German "Bisher: Ort folgt". The new values SHALL stand only in the head.
+Directly below that sentence the mail SHALL hold one line for each changed part with the value the member heard last: "Previously: <value>", in German "Bisher: <value>". The earlier date SHALL be written as the full form of start and end writes it in the head, and the earlier places as the place line joins them, without month and year. The new values SHALL stand only in the head.
 
 #### Scenario: Date and place
 - **WHEN** a gathering moved from Friday 12 March 2027, 18:00, to Sunday 14 March 2027, 13:00, at "Gemeindehaus Musterstadt" to other days and places
@@ -352,13 +352,16 @@ Directly below that sentence the mail SHALL hold one line for each changed part 
 - **WHEN** only the place changed
 - **THEN** the mail holds one line with "Previously", the one of the place
 
-#### Scenario: First place
-- **WHEN** a gathering without a place gets the place "Gemeindehaus Musterstadt"
-- **THEN** the mail holds "Previously: Place to follow"
-
 #### Scenario: Gathering without times
 - **WHEN** a gathering without times moved from 12 to 14 March 2027 to 19 to 21 March 2027
 - **THEN** the line with "Previously" writes the earlier days as the head writes days without times
+
+### Requirement: Marked and missing earlier values in the change mail
+In a line with "Previously" a value that was marked when the member heard it SHALL read with "probably" before it, also when only the mark changed. An earlier state without a place SHALL read "Previously: Place to follow", in German "Bisher: Ort folgt".
+
+#### Scenario: First place
+- **WHEN** a gathering without a place gets the place "Gemeindehaus Musterstadt"
+- **THEN** the mail holds "Previously: Place to follow"
 
 #### Scenario: Mark of the days cleared
 - **WHEN** a gathering without times from 12 to 14 March 2027 loses the mark of its days and keeps them

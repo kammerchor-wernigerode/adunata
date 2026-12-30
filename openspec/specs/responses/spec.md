@@ -295,7 +295,7 @@ The response page SHALL offer the button "Add to calendar", in German "In Kalend
 - **THEN** it answers 404 and the response holds no data of a gathering
 
 ### Requirement: Content of the calendar file
-The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION` only when the gathering has a place, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`. `LOCATION` SHALL hold every place in order, joined by a comma and a space, with "Probably" once before all of them when the places are marked, and escaped like every text of the file.
+The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION` only when the gathering has a place, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`.
 
 #### Scenario: Gathering over three days
 - **WHEN** a member downloads the file of "Rehearsal weekend" without times at the places "Music academy" and "Town hall Springfield" from 12 to 14 March 2027 with the description "Please bring your scores." and "We start with dinner." on two lines
@@ -316,6 +316,9 @@ The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-/
 #### Scenario: Gathering without a place
 - **WHEN** a gathering has no place
 - **THEN** the file holds no line `LOCATION`, whether a member downloads it or a mail carries it
+
+### Requirement: Places in the calendar file
+`LOCATION` of the calendar file SHALL hold every place in order, joined by a comma and a space, with "Probably" once before all of them when the places are marked, and escaped like every text of the file.
 
 #### Scenario: Marked places
 - **WHEN** a member whose language is English downloads the file of a gathering at "Music academy" and "Town hall Springfield" with marked places
@@ -988,7 +991,7 @@ A response stored before this change SHALL have no statement about a car, and it
 - **THEN** the response has no statement about a car and the form opens with the question unanswered
 
 ### Requirement: Head of the overview
-The overview SHALL show on the page colour, in this order, the place in italics with month and year, or month and year before marked places, or only month and year in italics for a gathering without a place, the title as main heading with the action "Edit gathering", in German "Treffen bearbeiten", while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description. A cancelled gathering SHALL show its day strip with a dashed edge and the line "Cancelled", in German "Abgesagt".
+The overview SHALL show on the page colour, in this order, the place in italics with month and year, or month and year before marked places, or only month and year in italics for a gathering without a place, the title as main heading with the action "Edit gathering", in German "Treffen bearbeiten", while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description.
 
 #### Scenario: Open gathering
 - **WHEN** an organizer opens the overview of a gathering at Kloster Drübeck in March 2027
@@ -1001,6 +1004,13 @@ The overview SHALL show on the page colour, in this order, the place in italics 
 #### Scenario: Marked place
 - **WHEN** an organizer opens the overview of a gathering at "Harz" in March 2027 with marked places
 - **THEN** the italic line reads "March 2027, probably Harz", in German "März 2027, voraussichtlich Harz"
+
+### Requirement: Head of the overview of a cancelled gathering
+The overview of a cancelled gathering SHALL show the day strip with a dashed edge and the line "Cancelled", in German "Abgesagt".
+
+#### Scenario: Cancelled gathering
+- **WHEN** an organizer opens the overview of a cancelled gathering
+- **THEN** the day strip has a dashed edge and the page shows the line "Cancelled", in German "Abgesagt"
 
 ### Requirement: Head of an ended gathering
 An ended gathering SHALL show the line "This gathering is over.", in German "Das Treffen ist vorbei."
@@ -2402,7 +2412,7 @@ A `VTIMEZONE` SHALL hold one `STANDARD` or `DAYLIGHT` part for each rule of the 
 - **THEN** the file holds the same `DTSTART`, `DTEND` and `VTIMEZONE` as before the cancellation and `STATUS:CANCELLED`
 
 ### Requirement: Times of a gathering below its day strip
-The response page and the overview of a gathering SHALL show the times of a gathering with times in the compact form of `user-interface` in a line directly below the day strip and above the line that names its projects, which stands above the note of a cancelled gathering as before. The line SHALL have the size and colour of normal text and SHALL be muted for a cancelled gathering. The day strip and its name for screen readers SHALL stay as they are. With marked days the line SHALL carry the mark and SHALL also show for a gathering without times, as "Marked days beside their days" of `user-interface` says.
+The response page and the overview of a gathering SHALL show the times of a gathering with times in the compact form of `user-interface` in a line directly below the day strip and above the line that names its projects, which stands above the note of a cancelled gathering as before. The line SHALL have the size and colour of normal text and SHALL be muted for a cancelled gathering. The day strip and its name for screen readers SHALL stay as they are.
 
 #### Scenario: Response page
 - **WHEN** a member opens the personal link of a gathering from Friday 18:00 to Sunday 15:00
@@ -2419,6 +2429,9 @@ The response page and the overview of a gathering SHALL show the times of a gath
 #### Scenario: Gathering without times
 - **WHEN** a member opens the personal link of a gathering without times whose days are not marked
 - **THEN** the page shows no such line
+
+### Requirement: Marked days below the day strip
+With marked days the line directly below the day strip SHALL carry the mark and SHALL also show for a gathering without times, as "Marked days beside their days" of `user-interface` says.
 
 #### Scenario: Marked days
 - **WHEN** a member opens the personal link of a gathering from Friday 18:00 to Sunday 15:00 with marked days

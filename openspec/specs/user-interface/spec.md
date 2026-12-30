@@ -2682,7 +2682,7 @@ A press that opens a page SHALL start one clock, also for a page it leads on to,
 - **THEN** the page of the gathering appears 1 second after the press with a skeleton in place of the responses
 
 ### Requirement: Page after 1 second
-From 1 second after the press a page with a skeleton of its own SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area, except data that only give a link its target or a field its suggestions. Such a link SHALL be disabled until they are there, and such a field SHALL work without suggestions until then.
+From 1 second after the press a page with a skeleton of its own SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area, except data that only give a link its target or a field its suggestions.
 
 #### Scenario: Area is missing
 - **WHEN** an organizer opens a gathering, the gathering has its answer and the responses have none after 1 second
@@ -2691,6 +2691,9 @@ From 1 second after the press a page with a skeleton of its own SHALL appear wit
 #### Scenario: Critical data are missing
 - **WHEN** an organizer opens a gathering and the gathering has no answer after 1 second
 - **THEN** the frame stays and the main area shows the skeleton of the page
+
+### Requirement: Links and fields that wait for their data
+A link whose target needs data that are not there yet SHALL be disabled until they are there, and a field whose suggestions need such data SHALL work without suggestions until then.
 
 #### Scenario: Data that only give a link its target
 - **WHEN** an organizer opens a gathering and only the list of gatherings has no answer after 1 second
@@ -3365,7 +3368,7 @@ A failed area SHALL keep its heading, its links and its buttons that do not need
 - **THEN** the section "Line-up" shows "Invite members", "Set line-up" and the failure with "Try again", and the section "Asked" shows the asked members
 
 ### Requirement: Failures without a message
-Only data without which a page is still complete SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" of the form of a gathering, the number of invitations in the notice after a save of a gathering, the list of gatherings behind the links to the previous and the next gathering and behind the suggestions of the form of a gathering, and the time zone of the instance where a page only shows times. The warning about the last state SHALL not stand for them either. Without that time zone a page names the zone of a gathering with its times, and the page of one invitation leaves out the line of the last change.
+Only data without which a page is still complete SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" of the form of a gathering, the number of invitations in the notice after a save of a gathering, the list of gatherings behind the links to the previous and the next gathering and behind the suggestions of the form of a gathering, and the time zone of the instance where a page only shows times.
 
 #### Scenario: Preview fails
 - **WHEN** an organizer ticks a project in the form of a gathering and the line-up of that project fails to load
@@ -3375,6 +3378,9 @@ Only data without which a page is still complete SHALL fail without a message. T
 - **WHEN** a gathering saves and the number of its invitations for the notice fails to load
 - **THEN** the notice says that the gathering is saved, without the number and without a failure
 
+### Requirement: No warning about the last state for failures without a message
+The warning about the last state SHALL not stand for data that fail without a message.
+
 #### Scenario: List behind the links to other gatherings fails
 - **WHEN** the page of a gathering shows and only the list of gatherings fails to load, for the first time or again
 - **THEN** the page shows neither a failure nor the warning about the last state
@@ -3382,6 +3388,13 @@ Only data without which a page is still complete SHALL fail without a message. T
 #### Scenario: List behind the suggestions fails
 - **WHEN** the form of a gathering is open and only the list of gatherings fails to load, for the first time or again
 - **THEN** the form shows neither a failure nor the warning about the last state
+
+### Requirement: Missing time zone of the instance
+Without the time zone of the instance a page that only shows times SHALL name the zone of a gathering with its times, and the page of one invitation SHALL leave out the line of the last change.
+
+#### Scenario: Time zone fails on the page of one invitation
+- **WHEN** an organizer opens the page of one invitation to a gathering with times, a member has changed the response and the time zone of the instance fails to load
+- **THEN** the page names the zone of the gathering with its times, shows no line of the last change and shows no failure
 
 ### Requirement: Fault in the client
 When the client itself fails while it shows a page, the page SHALL show the main heading "This page cannot be shown", in German "Diese Seite lässt sich nicht anzeigen", and the text "Adunata ran into an error. If it happens again, tell the operator.", in German "In Adunata ist ein Fehler aufgetreten. Passiert es wieder, sag dem Betreiber Bescheid." A page whose request failed SHALL keep the texts of "Page that does not load".

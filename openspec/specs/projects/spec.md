@@ -2360,26 +2360,29 @@ After "Stop asking" the member SHALL be neither asked nor in the line-up and MAY
 - **THEN** Mia gets the first mail of the project with a new link and is asked again
 
 ### Requirement: Failed "Stop asking"
-A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. A member who left the project or joined the line-up meanwhile follows "Reading the member again after a failed "Stop asking"".
+A failed action SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. A member who left the project meanwhile follows "Reading the member again after a failed "Stop asking"", and one who joined the line-up meanwhile follows "Member who joined the line-up before a failed "Stop asking"".
 
 #### Scenario: Stop asking fails
 - **WHEN** the server answers "Stop asking" with status 500
 - **THEN** the question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and Mia stays asked
 
 ### Requirement: Reading the member again after a failed "Stop asking"
-After a failed "Stop asking" the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt.", or with "This project no longer exists." when the project is gone too. When that read shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
+After a failed "Stop asking" the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt.", or with "This project no longer exists." when the project is gone too.
 
 #### Scenario: Member left the project meanwhile
 - **WHEN** Mia Zander no longer belongs to the project when an organizer confirms the question of "Stop asking", so the server answers the action and the read with status 404
 - **THEN** the page and the question stay open with "Mia Zander no longer belongs to this project."
 
-#### Scenario: Member joined the line-up meanwhile
-- **WHEN** Mia joins the line-up through her link while the question of "Stop asking" is open, and the organizer confirms, so the server answers with status 404
-- **THEN** the question closes and the page shows the view of a member of the line-up with "Remove from the line-up" and "in the line-up" below the heading, shows no error and has the focus on the main heading
-
 #### Scenario: Project deleted meanwhile
 - **WHEN** another organizer deleted the project when an organizer confirms the question of "Stop asking"
 - **THEN** the page and the question stay open with "This project no longer exists." and the link "To the gatherings"
+
+### Requirement: Member who joined the line-up before a failed "Stop asking"
+When the read after a failed "Stop asking" shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
+
+#### Scenario: Member joined the line-up meanwhile
+- **WHEN** Mia joins the line-up through her link while the question of "Stop asking" is open, and the organizer confirms, so the server answers with status 404
+- **THEN** the question closes and the page shows the view of a member of the line-up with "Remove from the line-up" and "in the line-up" below the heading, shows no error and has the focus on the main heading
 
 ### Requirement: Routes of the link of one member
 `POST /api/projects/{id}/members/{memberId}/revocation` SHALL revoke the link of a member who is asked or in the line-up and has a link to the project, and SHALL answer 204. `DELETE /api/projects/{id}/asked/{memberId}` SHALL stop asking an asked member and SHALL answer 204. Both SHALL need an organizer session and SHALL answer 401 without one. Both SHALL answer 404 and change nothing for an unknown project and for a member they do not apply to. Neither SHALL send a mail.

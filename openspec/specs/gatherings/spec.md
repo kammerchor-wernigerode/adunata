@@ -698,7 +698,7 @@ An entry SHALL show the name of the place as a button named "Change <place>", in
 - **THEN** the name wraps inside its entry and the page has no horizontal scrollbar
 
 ### Requirement: Entering places
-A comma or the Enter key SHALL turn the typed text into an entry at the end of the list, except that Enter with a marked suggestion adds that suggestion. Pasted text with commas SHALL give one entry per part, in order, without empty parts. Leaving the input SHALL turn the typed text into an entry, after the pointer is released when a pointer caused it. Saving with either button SHALL first turn the typed text into an entry. The window losing the focus SHALL NOT turn it into an entry. Enter with typed text SHALL NOT save the form.
+A comma or the Enter key SHALL turn the typed text into an entry at the end of the list, except that Enter with a marked suggestion adds that suggestion. Pasted text with commas SHALL give one entry per part, in order, without empty parts. Enter with typed text SHALL NOT save the form.
 
 #### Scenario: Comma ends a place
 - **WHEN** an organizer types "Köln,"
@@ -707,6 +707,9 @@ A comma or the Enter key SHALL turn the typed text into an entry at the end of t
 #### Scenario: Paste
 - **WHEN** an organizer pastes "Köln, Düsseldorf,, Halle (Saale), köln"
 - **THEN** the field shows the entries "Köln", "Düsseldorf" and "Halle (Saale)" in this order and no message
+
+### Requirement: Typed place when the input is left or the form is saved
+Leaving the input of the field of the places SHALL turn the typed text into an entry, after the pointer is released when a pointer caused it. Saving with either button SHALL first turn the typed text into an entry. The window losing the focus SHALL NOT turn it into an entry.
 
 #### Scenario: Typed text when saving
 - **WHEN** an organizer types "Halle" without a comma and chooses "Save" or "Save & add another"
@@ -794,7 +797,7 @@ Every page and every mail that names the place of a gathering SHALL show its pla
 - **THEN** page and mail show "Köln, Düsseldorf, and Halle", and with only "Köln" and "Düsseldorf" they show "Köln and Düsseldorf"
 
 ### Requirement: Where places are joined
-Pages and mails SHALL give the same text for the same list of at least one place and the same language, and the same text for marked places. The gathering list, the overview of a gathering, the response page and the place line of the mails and the cancellation sentence of an English mail are such places. What stands in their stead for a gathering without a place follows "Place that follows", "Cancellation mail without a place", "Marks in the cancellation mail" and "Rows of the gathering list", and "Head of the overview" of `responses`.
+Pages and mails SHALL give the same text for the same list of at least one place and the same language, and the same text for marked places. This covers the gathering list, the overview of a gathering, the response page, the place line of the mails and the cancellation sentence of an English mail. Without a place, "Place that follows", "Cancellation mail without a place", "Marks in the cancellation mail" and "Rows of the gathering list", and "Head of the overview" of `responses` apply.
 
 #### Scenario: Response page
 - **WHEN** a member whose language is German opens the personal link of a gathering at "Köln" and "Düsseldorf" in March 2027
@@ -2153,15 +2156,18 @@ When an organizer opens or closes a year in one tab and the browser stores it, t
 - **THEN** 2025 is still closed
 
 ### Requirement: Areas of the page of a gathering
-The gathering SHALL be critical for its page. The responses and the invitations SHALL each be an area of their own. As soon as the gathering is there, its head SHALL stand complete, and so SHALL the heading of the section of the invitations, "Cancel gathering", in German "Treffen absagen", where the gathering offers it, and the heading and the button of "Delete gathering", in German "Treffen löschen". Every control of the page SHALL stay. The links to the previous and the next gathering SHALL follow "Links to other gatherings without the list of gatherings" instead.
-
-#### Scenario: Only the gathering is there
-- **WHEN** an open gathering without a project has loaded and neither its responses nor its invitations have an answer after 1 second
-- **THEN** the page shows the head with "Edit gathering", in German "Treffen bearbeiten", the skeleton of the responses, the heading "Invitations", in German "Einladungen", with a skeleton below it and an enabled "Cancel gathering", and the heading "Delete gathering" with its enabled button
+The gathering SHALL be critical for its page. The responses and the invitations SHALL each be an area of their own.
 
 #### Scenario: Gathering in a project
 - **WHEN** an open gathering in a project has loaded and nothing else has an answer after 1 second
 - **THEN** the section reads "At this gathering", in German "An diesem Treffen", and shows a skeleton and an enabled "Cancel gathering"
+
+### Requirement: Parts of the page of a gathering that need only the gathering
+As soon as the gathering is there, the head of its page SHALL stand complete, and so SHALL the heading of the section of the invitations, "Cancel gathering", in German "Treffen absagen", where the gathering offers it, and the heading and the button of "Delete gathering", in German "Treffen löschen". Every control of the page SHALL stay. The links to the previous and the next gathering SHALL follow "Links to other gatherings without the list of gatherings" instead.
+
+#### Scenario: Only the gathering is there
+- **WHEN** an open gathering without a project has loaded and neither its responses nor its invitations have an answer after 1 second
+- **THEN** the page shows the head with "Edit gathering", in German "Treffen bearbeiten", the skeleton of the responses, the heading "Invitations", in German "Einladungen", with a skeleton below it and an enabled "Cancel gathering", and the heading "Delete gathering" with its enabled button
 
 ### Requirement: Skeleton of the responses
 The skeleton of the responses SHALL show, in this order, the card of the summary, the staffing if the ensemble has sections, the search field in its real width, the filters, the sorting and rows at least down to the lower edge of the window.
