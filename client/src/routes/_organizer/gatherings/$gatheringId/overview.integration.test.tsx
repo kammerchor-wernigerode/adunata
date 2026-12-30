@@ -542,8 +542,9 @@ describe('search, filters and view', () => {
     expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('')
     expect(screen.getByRole('radio', { name: 'All 5' }).getAttribute('aria-checked')).toBe('true')
     expect(names()).toHaveLength(5)
+    expect(document.activeElement?.textContent).toBe('5 invitations')
     expect(deutsch('overview-empty-search', { term: 'xyz' })).toBe('Niemand passt auf die Suche „xyz“.')
-    expect(deutsch('overview-reset')).toBe('Suche und Filter zurücksetzen')
+    expect(deutsch('reset-search-and-filters')).toBe('Suche und Filter zurücksetzen')
   })
 })
 
@@ -2201,6 +2202,12 @@ async function openFormOfGathering() {
   await screen.findByRole('heading', { level: 1, name: 'Edit Rehearsal weekend' })
 }
 
+async function visitFormOfGathering() {
+  await openFormOfGathering()
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await overviewShows()
+}
+
 describe('return to the overview', () => {
 
   it.each<[string, string, (app: RenderedApp) => Promise<void>]>([
@@ -2251,6 +2258,16 @@ describe('return to the overview', () => {
     await leaveAndReturn(app)
     await overviewShows(title)
     expect(overviewState()).toEqual(narrowed)
+  })
+
+  it('shows every row after a reset between two returns', async () => {
+    await openNarrowed()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search name' }), 'xyz')
+    await visitFormOfGathering()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    await visitFormOfGathering()
+    expect(overviewState()).toMatchObject({ search: '', status: 'All 6', chips: [] })
+    expect(names()).toHaveLength(6)
   })
 
   it('keeps "Pending" after a member was taken off the gathering', async () => {

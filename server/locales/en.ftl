@@ -360,7 +360,6 @@ invite-status = { $selected } of { $total } active members selected
 invite-status-search = { $selected } selected, { $found } match “{ $term }”
 invite-clear = Clear all ticks
 invite-invited = invited
-invite-reset-search = Reset search
 invite-continue = Continue
 invite-no-active = No active members yet.
 invite-none-selected = Nobody is selected yet.
@@ -579,7 +578,6 @@ overview-count-search = search “{ $term }”
 overview-empty-search = Nobody matches the search “{ $term }”.
 overview-empty-filters = Nobody matches the filters.
 overview-empty-both = Nobody matches the search “{ $term }” and the filters.
-overview-reset = Reset search and filters
 overview-resend-name = Resend mail to { $name }
 overview-nobody-title = Nobody invited yet
 overview-nobody-text = Invite members. Each receives a mail with a personal link.
@@ -727,6 +725,7 @@ members-empty-search = No member matches the search “{ $term }”.
 members-empty-filter = No member matches the filter.
 members-empty-both = No member matches the search “{ $term }” and the filter.
 members-deleted = { $name } was deleted.
+reset-search-and-filters = Reset search and filters
 paging-label = Pages
 paging-previous = Previous
 paging-next = Next
@@ -893,7 +892,6 @@ section-members-status-losing = { $count ->
         [one] one member loses its section
        *[other] { $count } lose their section
     }
-section-members-reset = Reset search and filter
 section-member-in = in { $section }
 section-member-moves = moves from { $section }
 section-member-loses = loses the section
@@ -970,7 +968,6 @@ line-up-status-joining = { $count ->
     }
 line-up-joins = joins
 line-up-in = in the line-up
-line-up-empty-search = No member matches the search.
 line-up-whole-project = { $count ->
         [one] Whoever you add takes part in the whole project and stands at its one gathering.
        *[other] Whoever you add takes part in the whole project and stands at its { $count } gatherings.

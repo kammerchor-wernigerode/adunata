@@ -903,14 +903,14 @@ describe('list "Members" of a section', () => {
     await userEvent.type(within(membersField()).getByRole('searchbox'), 'Anna')
     expect(within(membersField()).queryAllByRole('listitem')).toEqual([])
     expect(within(membersField()).getByText('No member matches the search “Anna” and the filter.')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filter' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     const search = within(membersField()).getByRole('searchbox')
     expect((search as HTMLInputElement).value).toBe('')
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     expect(rowNames()).toHaveLength(7)
     expect(document.activeElement).toBe(search)
     expect(deutsch('members-empty-both', { term: 'Anna' })).toBe('Kein Mitglied passt auf die Suche „Anna“ und den Filter.')
-    expect(deutsch('section-members-reset')).toBe('Suche und Filter zurücksetzen')
+    expect(deutsch('reset-search-and-filters')).toBe('Suche und Filter zurücksetzen')
   })
 
   it('names the search term or the filter that leaves no row', async () => {
