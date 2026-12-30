@@ -169,9 +169,9 @@ The prototype behind the issue also changes empty states, adds a spinner and sho
 
 ### Architecture documentation and records
 
-- [Section 8](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) gets a subsection on the state of a source of data: the type with its three cases, critical and secondary data, who waits for what and why a failed answer never replaces good data. The sentence in "State of the client" that the table does not cover whether a request runs links to it.
-- [Section 5](../../../docs/arc42/05-building-block-view.md#white-box-client) names the shared query function beside `api/generated`.
-- [Section 12](../../../docs/arc42/12-glossary.md) gets "Skeleton" and "Area of a page".
+- [Section 8](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) gets a subsection on the state of a source of data: the type with its three cases, critical and secondary data, who waits for what and why a failed answer never replaces good data. The sentence in "State of the client" that the table does not cover whether a request runs links to it.
+- [Section 5](../../../../docs/arc42/05-building-block-view.md#white-box-client) names the shared query function beside `api/generated`.
+- [Section 12](../../../../docs/arc42/12-glossary.md) gets "Skeleton" and "Area of a page".
 
 No decision needs a record, because section 8 holds the subject and no existing record changes.
 

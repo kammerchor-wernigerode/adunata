@@ -40,7 +40,7 @@ The section "SBOM" shows one command with `osv-scanner` on the file `adunata-x86
 
 Grype was considered. It matches the system packages of the image by their CPE, but ignores the patch suffix of nixpkgs. For glibc `2.44-79` it listed many vulnerabilities without saying whether nixpkgs has patched them. That gives an operator nothing to act on, so the guide names the limit of `osv-scanner` instead. Fixes of these packages arrive with a patch release.
 
-No record, because the choice binds nobody and [ADR 0032](../../../docs/decisions/0032-sbom-and-attestations-for-published-artifacts.md) already decides that an SBOM exists for scanners.
+No record, because the choice binds nobody and [ADR 0032](../../../../docs/decisions/0032-sbom-and-attestations-for-published-artifacts.md) already decides that an SBOM exists for scanners.
 
 ### Same heading in both kinds of release notes
 
