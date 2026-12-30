@@ -906,11 +906,19 @@ describe('actions "Send invitation" and "Send reminder" of a member of the line-
     expect(screen.queryByText('Reminder sent to Clara Grün.')).toBeNull()
   })
 
-  it('names a failed reminder in the question', async () => {
+  it('names a failed reminder in the question and reads the member again', async () => {
     serveRemindable(remindable)
-    server.use(http.post('*/api/projects/7/reminders', () => new HttpResponse(null, { status: 500 })))
+    let reads = 0
+    server.use(
+      http.post('*/api/projects/7/reminders', () => new HttpResponse(null, { status: 500 })),
+      http.get('*/api/projects/7/line-up/2', () => {
+        reads += 1
+        return HttpResponse.json(remindable)
+      }),
+    )
     renderApp('/projects/7/members/2')
     await expectFailureInQuestion('Send reminder')
+    expect(reads).toBe(2)
     await closeQuestion()
     expect(within(linkSection()).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
   })
