@@ -15,7 +15,7 @@ Without a gathering the page behind a link to a project SHALL show below its fir
 
 ## MODIFIED Requirements
 
-### Requirement: Search on the page "Edit line-up"
+### Requirement: Search on the page "Set line-up"
 The search SHALL filter the rows by name. When search and view leave no row, the page SHALL name the cause and quote the search term, as "Empty list after filter or search" of `user-interface` asks, and offer "Reset search and filters", in German "Suche und Filter zurücksetzen". The button SHALL empty the search, choose the view "All" and move the focus to the search field.
 
 #### Scenario: Search finds a member
