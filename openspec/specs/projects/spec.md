@@ -2746,11 +2746,11 @@ The paragraph SHALL start with "9 no longer stand at {title} and are asked in {n
 - **THEN** the paragraph reads "9 no longer stand at Adventssingen and are asked in Weihnachtsoratorium. 4 of them declined, 5 never answered. Their link to Adventssingen then leads to the project."
 
 ### Requirement: Link sentence in the paragraph of the members who become asked
-After the split the paragraph SHALL end with "Their link to {title} then leads to the project.", in German "Ihr Link zum Treffen {title} führt dann zum Projekt.", for one member in German "Sein Link zum Treffen {title} führt dann zum Projekt.". With two or more joining projects only the paragraph under the project of the old link of the outcome SHALL end with it.
+After the split the paragraph SHALL end with "Their link to {title} then leads to the project.", in German "Ihr Link zum Treffen {title} führt dann zum Projekt.", and for one member "Their link to {title} then leads to the project.", in German "Sein Link zum Treffen {title} führt dann zum Projekt.". With two or more joining projects only the paragraph under the project of the old link of the outcome SHALL end with it.
 
 #### Scenario: Link sentence for one member in German
 - **WHEN** one member becomes asked and a German-speaking organizer opens the step for the gathering "Adventssingen"
-- **THEN** the paragraph ends with "Sein Link zum Treffen Adventssingen führt dann zum Projekt."
+- **THEN** the paragraph ends with "Their link to Adventssingen then leads to the project.", in German "Sein Link zum Treffen Adventssingen führt dann zum Projekt."
 
 #### Scenario: Link sentence with two projects
 - **WHEN** Clara declined "Adventssingen", Weihnachtsoratorium has a gathering on 1 November, Passion has none before "Adventssingen" on 6 December, and an organizer ticks both and chooses "Save"
@@ -2959,11 +2959,18 @@ The reminder SHALL hold no description of the project, no place and no day strip
 - **THEN** neither part of the mail holds the description and the HTML part holds no day strip
 
 ### Requirement: Preheader of the reminder of a project
-The preheader SHALL read "Tell us whether you come to {titles}.", in German "Sag uns zum Treffen {titles}, ob du kommst." and with two named gatherings "Sag uns zu den Treffen {titles}, ob du kommst.". `{titles}` SHALL name the title of one named gathering, the titles of two joined by "and", in German "und", and from three on the first title followed by "and {count} more gatherings", in German "und zu {count} weiteren Treffen", where `{count}` counts the other named gatherings.
+The preheader SHALL read "Tell us whether you come to {titles}.", in German "Sag uns zum Treffen {titles}, ob du kommst.", and with two named gatherings "Tell us whether you come to {titles}.", in German "Sag uns zu den Treffen {titles}, ob du kommst.". "Titles in the preheader of the reminder of a project" defines `{titles}`.
 
 #### Scenario: Titles for one, two and three gatherings
 - **WHEN** Adunata sends the reminder naming "Probenwochenende Frühjahr", then "Probenwochenende Frühjahr" and "Generalprobe", then those two and "Konzert", in this order
 - **THEN** the hidden preheader reads "Tell us whether you come to Probenwochenende Frühjahr.", "Tell us whether you come to Probenwochenende Frühjahr and Generalprobe." and "Tell us whether you come to Probenwochenende Frühjahr and 2 more gatherings.", in German "Sag uns zum Treffen Probenwochenende Frühjahr, ob du kommst.", "Sag uns zu den Treffen Probenwochenende Frühjahr und Generalprobe, ob du kommst." and "Sag uns zum Treffen Probenwochenende Frühjahr und zu 2 weiteren Treffen, ob du kommst.", and the plain text part holds none of them
+
+### Requirement: Titles in the preheader of the reminder of a project
+In the preheader of the reminder of a project `{titles}` SHALL name the title of one named gathering, the titles of two joined by "and", in German "und", and from three on the first title followed by "and {count} more gatherings", in German "und zu {count} weiteren Treffen", where `{count}` counts the other named gatherings.
+
+#### Scenario: Three gatherings
+- **WHEN** Adunata sends the reminder naming "Probenwochenende Frühjahr", "Generalprobe" and "Konzert", in this order
+- **THEN** the hidden preheader names "Probenwochenende Frühjahr and 2 more gatherings", in German "Probenwochenende Frühjahr und zu 2 weiteren Treffen"
 
 ### Requirement: Head and request of the reminder of a project
 Below the name of the project the reminder SHALL show in muted text the line "{count} open gatherings", in German "{count} offene Treffen", or with one gathering "one open gathering", in German "ein offenes Treffen", without a span. The request after the greeting `invitation-mail-greeting` SHALL read "you are in the line-up of {name}. Tell us for the gatherings below whether you come.", in German "du wirkst im Projekt {name} mit. Sag uns zu den Treffen unten, ob du kommst.".
@@ -3117,7 +3124,7 @@ For an asked member, an inactive member and a member who is a recipient of neith
 ### Requirement: Sending the reminder to one member of the line-up
 "Send reminder" SHALL send the reminder of the project to this member alone once the organizer has confirmed the question. When the server reminded the member, the question SHALL close and the page SHALL show the state of the new link and mail and the notice "Reminder sent to {name}.", in German "Erinnerung an {name} gesendet.", as an `Alert` of the kind success that takes the focus.
 
-#### Scenario: Resend to one member
+#### Scenario: Reminder to one member
 - **WHEN** an organizer confirms "Send reminder" on the page of Clara Grün, who is notified and has an open gathering
 - **THEN** the outbox holds one reminder of the project to Clara, her old link opens the page of an invalid link and the page shows "Reminder sent to Clara Grün." with the focus
 
@@ -3131,7 +3138,7 @@ When the server reminds nobody after "Send reminder", the question SHALL stay op
 ### Requirement: Reading the member again after a mail to one member of the line-up
 After a "Send invitation" or "Send reminder" that reaches nobody and after every failed one the section "Link to the project" SHALL read the member again behind the question, also when no answer arrives, apart from a status 404. The text of the failure SHALL stay in the question.
 
-#### Scenario: Resend fails
+#### Scenario: Reminder fails
 - **WHEN** the server answers "Send reminder" on the page of Clara Grün with status 500
 - **THEN** the question stays open with "Adunata could not do this. If it happens again, tell the operator the error {id}." and the section reads Clara again
 
@@ -3940,7 +3947,7 @@ While a member of the line-up is a recipient of the notification of the project,
 ### Requirement: Sending the invitation to a member who is not notified
 "Send invitation" SHALL send the mail "Notify line-up" to this member alone once the organizer has confirmed the question. The question SHALL then close and the page SHALL show the state of the new link and mail and the notice "Invitation sent to {name}.", in German "Einladung an {name} gesendet.", as an `Alert` of the kind success that takes the focus.
 
-#### Scenario: Resend to one member
+#### Scenario: Invitation to one member
 - **WHEN** Ben Adler and Clara Grün are recipients of the notification and an organizer confirms "Send invitation" on the page of Ben
 - **THEN** the outbox holds one mail "Notify line-up" to Ben and none to Clara, and the page shows "Invitation sent to Ben Adler." with the focus and offers "Send reminder" while Ben has no response at a gathering that takes responses
 

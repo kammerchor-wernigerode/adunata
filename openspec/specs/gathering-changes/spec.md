@@ -147,7 +147,7 @@ When a save of the form of a gathering is answered with status 409, the form SHA
 - **THEN** the dialog opens above the step, and the step stays as it is
 
 ### Requirement: Text of the dialog
-The dialog SHALL say when the mail leaves and how many members get it, and SHALL promise no delivery: "The mail goes to 3 members in 5 minutes.", in German "Die Mail wird in 5 Minuten an 3 Mitglieder verschickt.". For one member it SHALL read "The mail goes to one member in 5 minutes.", in German "Die Mail wird in 5 Minuten an ein Mitglied verschickt.".
+The dialog SHALL say when the mail leaves and how many members get it, and SHALL promise no delivery: "The mail goes to 3 members in 5 minutes.", in German "Die Mail wird in 5 Minuten an 3 Mitglieder verschickt.". For one member it SHALL read "The mail goes to one member in 5 minutes.", in German "Die Mail wird in 5 Minuten an ein Mitglied verschickt.". "Old link in the text of the dialog" gives the end of the text.
 
 #### Scenario: Three members
 - **WHEN** the dialog opens for a save with `count` 3

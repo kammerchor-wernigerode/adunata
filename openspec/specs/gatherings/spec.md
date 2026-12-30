@@ -310,7 +310,7 @@ A row in the group of a project SHALL name the other projects of its gathering b
 - **THEN** the row reads "also in Johannes and passion", in German "auch in den Projekten Johannes und passion"
 
 ### Requirement: Part of line in a row
-In the list by date, upcoming and past, a row of a gathering in one or more projects SHALL show "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, below the location, muted in small text and without a link, as "Project line on pages about a gathering" of `user-interface` describes the line.
+In the list by date, upcoming and past, a row of a gathering in one or more projects SHALL show "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, below the location, muted in small text and without a link, as "Project line on pages about a gathering" and "Names in the project line" of `user-interface` describe the line.
 
 #### Scenario: Row of a gathering in projects
 - **WHEN** an organizer opens the gathering list by date with an upcoming gathering in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and an open past year with a gathering in the project "Passion 2028"

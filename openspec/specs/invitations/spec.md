@@ -731,7 +731,7 @@ When the step "Choice" has no active member to list, it SHALL show "No active me
 - **THEN** the view "Selected" lists only the other member, with a tick, and the status line counts one selected member
 
 ### Requirement: Search without a hit in the step "Choice"
-When only the search leaves no row, the step "Choice" SHALL offer "Reset search and filters", in German "Suche und Filter zurücksetzen", which empties the search, chooses the view "All" and moves the focus to the search field.
+When "Empty list of the step "Choice"" names no other text and the search leaves no row, alone or together with the view "Selected", the step "Choice" SHALL offer "Reset search and filters", in German "Suche und Filter zurücksetzen", which empties the search, chooses the view "All" and moves the focus to the search field.
 
 #### Scenario: Search without a hit
 - **WHEN** an organizer enters "xyz" in the search of the view "All" and no active member matches

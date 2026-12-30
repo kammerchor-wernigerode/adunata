@@ -561,7 +561,7 @@ The form of a gathering SHALL show title and places as fields and the day strip 
 - **THEN** the form shows no italic line of the place, and the day strip with three cells stands below the fields of the first and the last day
 
 ### Requirement: Project line on pages about a gathering
-A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip, or below the line of the times of a gathering with times, and muted in small text, the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several. A gathering without a project SHALL show no line.
+A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip, or below the line of the times of a gathering with times, and muted in small text, the line "Part of {names}", in German "Teil des Projekts {names}" for one project and "Teil der Projekte {names}" for several, with the names as "Names in the project line" describes. A gathering without a project SHALL show no line.
 
 #### Scenario: Response page of a gathering in a project
 - **WHEN** a member whose language is English opens the personal link of an open gathering with a description that lies in the project "Weihnachtsoratorium 2027"
