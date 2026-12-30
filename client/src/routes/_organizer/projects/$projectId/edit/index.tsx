@@ -15,6 +15,7 @@ import { ProjectForm } from '../../-components/ProjectForm'
 export const Route = createFileRoute('/_organizer/projects/$projectId/edit/')({
   staticData: { steps: [destinationSteps.gatherings, projectStep, { to: '/projects/$projectId/edit', text: 'breadcrumbs-edit' }] },
   loader: (load) => loadProject(load),
+  remountDeps: ({ params }) => params,
   component: EditProjectPage,
 })
 

@@ -1390,14 +1390,14 @@ describe('two failed parts of a project', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
-  it('leaves the focus alone when the retry fails after the organizer left the page and came back', async () => {
+  it('leaves the focus alone when the organizer left the page during the retry and came back', async () => {
     const { router, answerSections } = await retryLineUpUntilSectionsAnswer()
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
     await screen.findByRole('heading', { level: 1, name: 'Passion' })
     act(() => router.history.back())
     await focusBodyOf('Weihnachtsoratorium')
     await answerSections(HttpResponse.error())
-    await waitFor(() => expect(isLocked(retryInLineUp())).toBe(false))
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
     await act(resultRendered)
     expect(document.activeElement).toBe(document.body)
   })

@@ -9,7 +9,7 @@ import { failure, gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, openQuestion, renderApp } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { lastStateWarning, lastStateWarnings, retryIn } from '@/testing/lastState'
-import { concert, atGathering, inProject, row, serveRecords, totals } from '@/testing/records'
+import { concert, atGathering, inProject, oratorio, row, serveRecords, totals } from '@/testing/records'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -198,6 +198,18 @@ describe('page with input whose record disappears', () => {
     await screen.findByText(notice)
     expect(router.state.location.pathname).toBe(list)
     expect(wasNamed()).toBe(false)
+  })
+
+  it('names a deleted project after the question about deleting another one was open on the same page', async () => {
+    serveRecords(server)
+    server.use(http.get('*/api/projects/8', () => HttpResponse.json({ ...oratorio, id: 8, name: 'Magnificat' })))
+    const { router, queryClient } = renderApp('/projects/7/edit')
+    await openQuestion('Delete project')
+    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '8' } }))
+    await waitFor(() => expect(mainHeading().textContent).toContain('Magnificat'))
+    server.use(http.get('*/api/projects/8', gone))
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(textsAbout(ofProject.text)).toHaveLength(1))
   })
 
   it('never calls an invitation missing that the organizer takes off the gathering there', async () => {

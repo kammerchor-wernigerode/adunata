@@ -25,6 +25,7 @@ import { ProjectLineUp } from '../-components/ProjectLineUp'
 export const Route = createFileRoute('/_organizer/projects/$projectId/')({
   staticData: { steps: [destinationSteps.gatherings, projectStep] },
   loader: (load) => loadProject(load),
+  remountDeps: ({ params }) => params,
   component: ProjectPage,
 })
 

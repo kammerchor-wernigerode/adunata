@@ -42,6 +42,7 @@ import { useInvitationQueries } from './-components/useInvitationQueries'
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep] },
   loader: (load) => loadGatheringPage(load),
+  remountDeps: ({ params }) => params,
   pendingComponent: GatheringSkeleton,
   component: GatheringPage,
 })
