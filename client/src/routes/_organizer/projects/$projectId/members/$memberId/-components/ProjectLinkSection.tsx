@@ -8,9 +8,10 @@ import { Alert } from '@/components/ui/alert'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { messageOfAnswer } from '@/lib/refusal'
+import { messageOfAnswer, noAnswer } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
 import { availableData } from '@/lib/source'
+import { orFallback } from '@/lib/succeeded'
 import { takesResponses } from '../../../../-components/takesResponses'
 import { memberGone, namesGone, projectGone } from './goneTexts'
 
@@ -51,7 +52,7 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
 
   function act(run: () => Promise<Outcome>, notice: Message, pressedId: string) {
     return submit(async () => {
-      const outcome = await run()
+      const outcome = await orFallback(run, noAnswer)
       if (!namesGone(outcome)) await onDone(outcome === true ? notice : undefined)
       await resultRendered()
       return outcome

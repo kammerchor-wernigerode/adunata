@@ -925,6 +925,24 @@ describe('action "Resend" of a member of the line-up', () => {
     )
   })
 
+  it('reads the member again and keeps the failure when the answer to a sent invitation is lost', async () => {
+    silenceProvokedErrors('fetch failed')
+    let entry = notNotified
+    serve(entry)
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+      http.post('*/api/projects/7/notifications', () => {
+        entry = remindable
+        return HttpResponse.error()
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Resend' }))
+    expect((await within(linkSection()).findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
+    expect(linkSection().textContent).toContain('Resend sends the reminder of the project.')
+    expect(screen.queryByText('Invitation sent to Clara Grün.')).toBeNull()
+  })
+
   it('offers "Resend" and no "Revoke link" to a member added by hand with an open gathering', async () => {
     serveRemindable({ ...clara, remindable: true })
     renderApp('/projects/7/members/2')
