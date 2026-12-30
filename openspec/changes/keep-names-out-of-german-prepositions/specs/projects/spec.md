@@ -255,3 +255,17 @@ Below the name of the project the reminder SHALL show in muted text the line "{c
 #### Scenario: Line below the name with one gathering
 - **WHEN** Adunata sends the reminder naming one gathering to a German-speaking member
 - **THEN** the line below the name of the project reads "one open gathering", in German "ein offenes Treffen"
+
+### Requirement: Preheader and request of the mail "Notify line-up"
+The preheader SHALL be the one of "Preheader of the reminder of a project". The request SHALL read "you are in the line-up of {name}. Tell us for the gatherings below whether you come.", in German "du wirkst im Projekt {name} mit. Sag uns zu den Treffen unten, ob du kommst.".
+
+#### Scenario: Preheader with two gatherings
+- **WHEN** Adunata sends the mail "Notify line-up" naming "Probenwochenende Frühjahr" and "Generalprobe"
+- **THEN** the hidden preheader reads "Tell us whether you come to Probenwochenende Frühjahr and Generalprobe.", in German "Sag uns zu den Treffen Probenwochenende Frühjahr und Generalprobe, ob du kommst.", and the plain text part does not hold it
+
+### Requirement: Content left out of the mail "Notify line-up"
+The mail "Notify line-up" SHALL hold no sentence about joining and no description of the project. No part of it SHALL ask whether the member takes part, and none SHALL say that the member was asked, that the mail is a reminder or that an answer is missing.
+
+#### Scenario: No question and no reminder
+- **WHEN** Adunata sends the mail "Notify line-up" in English and in German
+- **THEN** neither part holds "Will you take part?", "whether you take part", "you join the line-up", "once more", "Reminder" or "no answer", in German "Wirkst du mit?", "ob du im Projekt", "wirkst du mit.", "noch einmal", "Erinnerung" or "keine Antwort"

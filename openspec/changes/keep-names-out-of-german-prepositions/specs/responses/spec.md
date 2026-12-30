@@ -2,12 +2,12 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Dialog of "Notify members"
-The button SHALL open a shadcn `Dialog` with the title "Notify members?", in German "Mitglieder benachrichtigen?", the text "4 members of the line-up receive the invitation to {title}.", in German "4 Mitwirkende bekommen die Einladung zum Treffen {title}.", and below it the names as text, joined as places are joined. With more than twelve names they SHALL stand behind "Show names", in German "Namen zeigen". It SHALL offer "Notify", in German "Benachrichtigen", and "Back", in German "Zurück".
+### Requirement: Dialog of "Notify line-up" on the overview
+The button SHALL open a shadcn `Dialog` with the title "Notify the line-up?", in German "Mitwirkende benachrichtigen?", the text "4 members of the line-up receive the invitation to {title}.", in German "4 Mitwirkende bekommen die Einladung zum Treffen {title}.", and below it the names as text, joined as places are joined. With more than twelve names they SHALL stand behind "Show names", in German "Namen zeigen". It SHALL offer "Notify", in German "Benachrichtigen", and "Back", in German "Zurück".
 
 #### Scenario: Dialog with four names
-- **WHEN** an organizer chooses "Notify 4 members" on the overview of "Probe"
-- **THEN** a dialog opens with "Notify members?", "4 members of the line-up receive the invitation to Probe.", the four names joined with "and", "Notify" and "Back", and no mail is queued
+- **WHEN** an organizer chooses "Notify line-up (4)" on the overview of "Probe"
+- **THEN** a dialog opens with "Notify the line-up?", "4 members of the line-up receive the invitation to Probe.", the four names joined with "and", "Notify" and "Back", and no mail is queued
 
 #### Scenario: Many names
 - **WHEN** an organizer opens the dialog for 13 members

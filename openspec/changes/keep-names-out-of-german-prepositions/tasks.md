@@ -3,7 +3,7 @@
 ## 1. Texts with one name
 
 - [x] 1.1 Change the texts of the table in `design.md` that need no number of projects in `server/locales/de.ftl`, including `project-mail-reminder-preheader` with its form for two gatherings and `project-mail-reminder-titles-more`. Leave `server/locales/en.ftl` as it is. Update the German texts in the client tests that assert them, such as `join-check.integration.test.tsx`, `invite.integration.test.tsx`, `sections.integration.test.tsx`, `member.integration.test.tsx`, `project.integration.test.tsx`, `overview.integration.test.tsx` and both `line-up.integration.test.tsx`. Verify that these tests pass.
-- [x] 1.2 Update the German texts of the mails in `server/src/invitations.rs` and `server/src/project_links.rs`: the cancellation sentence with one, several and no place, the requests, the three subjects and the three preheaders of the reminder. Verify that the cancellation tests also find the places in the head of the mail and that the tests pass.
+- [x] 1.2 Update the German texts of the mails in `server/src/invitations.rs` and `server/src/project_links.rs`: the cancellation sentence with one, several and no place, the requests, the three subjects and the three preheaders of the reminder, and the request and the preheaders of the mail "Notify line-up". Verify that the cancellation tests also find the places in the head of the mail and that the tests pass.
 
 ## 2. Texts with one or several projects
 

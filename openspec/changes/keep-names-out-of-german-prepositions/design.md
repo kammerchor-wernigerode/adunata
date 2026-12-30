@@ -4,7 +4,7 @@
 
 See proposal.md for the motivation. All texts live in `server/locales/de.ftl`, which server and client share. Most texts get a name through one variable and need only a new wording. Five texts get several names of projects as one joined string, so the catalog cannot see how many there are: `gathering-part-of`, `project-also-in`, `line-up-nobody-text`, `line-up-member-stays` and `projects-preview-join`. The texts `projects-preview-join-both` and `projects-preview-join-several` always name at least two projects.
 
-The changes `give-line-up-actions-one-label` and `unify-empty-states` are merged and not archived. This change modifies some requirements that `give-line-up-actions-one-label` renames or modifies, such as "Page "Set line-up"" and "Gathering in a project without members". Its deltas start from the newer text, so they apply once the older changes are archived first.
+The changes `give-line-up-actions-one-label`, `unify-empty-states` and `notify-line-up-of-project` are merged and not archived. This change modifies some requirements that `give-line-up-actions-one-label` renames or modifies, such as "Page "Set line-up"" and "Gathering in a project without members". It also modifies requirements that `notify-line-up-of-project` renames or adds, namely "Dialog of "Notify line-up" on the overview" and two about the mail "Notify line-up", which uses the request and the preheader of the reminder of a project. Its deltas start from the newer text, so they apply once the older changes are archived first.
 
 ## Goals / Non-Goals
 

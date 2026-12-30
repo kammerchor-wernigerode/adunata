@@ -25,7 +25,7 @@ None.
 - `gatherings`: German texts of the cancellation mail and of the project line of a row
 - `invitations`: German project line of the invitation mail and the reminder mail
 - `projects`: German texts of the mails, the pages and the step "Check the change"
-- `responses`: German texts of "Notify members", of a gathering without members and of the page "Line-up at this gathering"
+- `responses`: German texts of the dialog of "Notify line-up", of a gathering without members and of the page "Line-up at this gathering"
 - `ensemble-sections`: German end of a row of the list "Members"
 - `user-interface`: German project line on pages about a gathering
 
