@@ -34,7 +34,6 @@ import { noMemberMatches } from '@/roster/noMemberMatches'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
 
-/** The chosen chips of the address as written, also when the address reads like a number. */
 function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: string } {
   if (typeof sections !== 'string' && typeof sections !== 'number') return {}
   const known = String(sections).split(',').filter((section) => /^(\d+|none)$/.test(section))
