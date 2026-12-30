@@ -330,8 +330,10 @@ test.describe('sorting and grouping in German with text above 200 %', () => {
     const german = languages[1]!
     await openOverview(page)
     await page.setViewportSize({ width: 320, height: 844 })
-    for (const fontSize of ['250%', '300%']) {
+    for (const [fontSize, rem] of [['250%', 40], ['300%', 48]] as const) {
       await enlargeText(page, fontSize)
+      const [, sortSelect, group] = (await controlBoxes(page, german)) as [Box, Box, Box, Box]
+      expect(Math.abs(group.y - sortSelect.y - sortSelect.height - rem), `1rem between the pairs with text at ${fontSize}`).toBeLessThanOrEqual(1)
       for (const name of [german.sort, german.group]) {
         expect(await layoutOf(page.locator('label').filter({ hasText: name })), `label "${name}" with text at ${fontSize}`).toMatchObject(whollyShown)
         expect(await layoutOf(page.getByRole('combobox', { name, exact: true })), `select "${name}" with text at ${fontSize}`).toMatchObject({ onScreen: true })
