@@ -21,6 +21,7 @@ import { sameResponse } from '@/participation/sameResponse'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { cn } from '@/lib/utils'
 import { messageOfAnswer } from '@/lib/refusal'
+import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { linkTexts } from '@/participation/responseTexts'
 import { Attendees } from './-components/Attendees'
 import { CalendarSection } from './-components/CalendarSection'
@@ -57,14 +58,13 @@ function ResponsePage() {
   const changeable = translate('response-changeable', { day: lastDayToAnswer ?? formatDay(format(subDays(parseISO(firstDay), 1), 'yyyy-MM-dd'), locale) })
 
   function showStored(stored: ResponseValues) {
-    queryClient.setQueryData<typeof page.data>(invitationQueryKey(secret), (shown) => (shown?.status === 200 ? { ...shown, data: { ...shown.data, response: stored } } : shown))
+    return reloadAfterSave<typeof page.data>(queryClient, invitationQueryKey(secret), (shown) => (shown?.status === 200 ? { ...shown, data: { ...shown.data, response: stored } } : shown))
   }
 
   async function save(values: ResponseValues): Promise<SaveResult> {
     const result = await answer(values, authorization(secret))
     if (result.status === 200) {
-      await queryClient.invalidateQueries({ queryKey: invitationQueryKey(secret) })
-      if (queryClient.getQueryState(invitationQueryKey(secret))?.status === 'error') showStored(result.data)
+      await showStored(result.data)
       return { status: 'saved', values: result.data }
     }
     if (result.status === 422) return { status: 'invalid', errors: result.data.errors }

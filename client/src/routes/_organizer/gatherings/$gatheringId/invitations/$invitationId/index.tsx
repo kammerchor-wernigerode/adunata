@@ -28,6 +28,7 @@ import { answeredData, loadedData } from '@/lib/source'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
+import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { formTexts, messageOfAnswer } from '@/lib/refusal'
 import { sessionHasEnded } from '@/lib/session'
 import { loadGathering } from '../../../-components/loadGathering'
@@ -84,7 +85,7 @@ function InvitationPage() {
 
   function showStored(stored: ResponseValues) {
     const changed: Partial<OverviewRow> = { ...stored, changedBy: 'organizer', changedAt: new Date().toISOString() }
-    queryClient.setQueryData<typeof overview.data>(overviewKey, (shown) =>
+    return reloadAfterSave<typeof overview.data>(queryClient, overviewKey, (shown) =>
       shown?.status === 200
         ? { ...shown, data: { ...shown.data, rows: shown.data.rows.map((other) => (other.invitationId === invitation ? { ...other, ...changed } : other)) } }
         : shown,
@@ -128,8 +129,7 @@ function InvitationPage() {
                 onSave={async (values): Promise<SaveResult> => {
                   const result = await answerForMember(row.invitationId, values)
                   if (result.status === 200) {
-                    await refresh()
-                    if (queryClient.getQueryState(overviewKey)?.status === 'error') showStored(result.data)
+                    await showStored(result.data)
                     return { status: 'saved', values: result.data }
                   }
                   if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
