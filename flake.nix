@@ -367,6 +367,7 @@
               nativeCheckInputs = map (service: service.package) services;
               preCheck = ''
                 stopTestServices() {
+                  :
                   ${pkgs.lib.concatMapStringsSep "\n" (service: service.stop) (pkgs.lib.reverseList services)}
                 }
                 failureHooks+=(stopTestServices)
