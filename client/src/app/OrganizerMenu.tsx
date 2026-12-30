@@ -1,4 +1,4 @@
-import { useRouter } from '@tanstack/react-router'
+import { type ParsedLocation, type RouterEvents, useRouter } from '@tanstack/react-router'
 import { MenuIcon, XIcon } from 'lucide-react'
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useOrganizer } from '@/access/useOrganizer'
@@ -38,8 +38,8 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
       setLeaving(true)
     }
     const unsubscribes = [
-      router.subscribe('onBeforeNavigate', (change) => change.hrefChanged && leaveFor(change)),
-      router.subscribe('onResolved', (change) => change.hrefChanged && leaveFor(change)),
+      router.subscribe('onBeforeNavigate', (change) => leavesEntry(change) && leaveFor(change)),
+      router.subscribe('onResolved', (change) => leavesEntry(change) && leaveFor(change)),
       router.history.subscribe(({ action }) => ['BACK', 'FORWARD', 'GO'].includes(action.type) && setLeaving(true)),
     ]
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
@@ -110,6 +110,14 @@ export function OrganizerMenu({ signOut }: { signOut: SignOut }) {
       </SheetContent>
     </Sheet>
   )
+}
+
+function leavesEntry({ hrefChanged, pathChanged, fromLocation, toLocation }: RouterEvents['onBeforeNavigate' | 'onResolved']) {
+  return hrefChanged && (pathChanged || !fromLocation || entryOf(fromLocation) !== entryOf(toLocation))
+}
+
+function entryOf({ state: { __TSR_index: entry } }: ParsedLocation) {
+  return entry
 }
 
 function focusCurrentDestination() {

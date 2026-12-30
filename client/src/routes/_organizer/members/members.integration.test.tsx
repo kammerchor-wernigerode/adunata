@@ -2804,6 +2804,22 @@ describe('address of the member list without the chip "No section" that is gone'
     expect(app.router.state.location.search.sections).toBe('none')
     expect(pressed()).toEqual(['No section 1'])
   })
+
+  it('leaves the open dialog "Menu" and its focus alone', async () => {
+    signedIn(sectioned, sectionList)
+    const app = renderApp('/members?sections=none')
+    await screen.findByRole('link', { name: 'Nora Ohne' })
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Menu' })
+    const focused = document.activeElement
+    expect(dialog.contains(focused)).toBe(true)
+    server.use(getListMembersMockHandler(sectioned.filter((member) => member.sectionId !== null)))
+    await act(() => app.queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    await settled(app)
+    expect(app.router.state.location.href).toBe('/members')
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBe(dialog)
+    expect(document.activeElement).toBe(focused)
+  })
 })
 
 function answeringSaves() {
