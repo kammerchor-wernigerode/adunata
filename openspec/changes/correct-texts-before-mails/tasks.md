@@ -10,4 +10,4 @@
 
 ## 2. Text about asked members in the step "Check"
 
-- [ ] 2.1 Change the second sentence of both plural forms of `project-invite-check-asked` in `server/locales/en.ftl` to "An old link stops working then." and in `server/locales/de.ftl` to "Ein alter Link funktioniert dann nicht mehr.". Verify with the tests in `client/src/routes/_organizer/projects/$projectId/invite/invite.integration.test.tsx`, which quote the new text in both languages.
+- [x] 2.1 Change the second sentence of both plural forms of `project-invite-check-asked` in `server/locales/en.ftl` to "An old link stops working then." and in `server/locales/de.ftl` to "Ein alter Link funktioniert dann nicht mehr.". Verify with the tests in `client/src/routes/_organizer/projects/$projectId/invite/invite.integration.test.tsx`, which quote the new text in both languages.
