@@ -8,6 +8,7 @@ import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
@@ -22,6 +23,7 @@ import { applyPreselection, type GatheringOption } from './choice'
 import { MemberRow } from './MemberRow'
 import { Preselection, preselectionId } from './Preselection'
 import { choiceClearings } from './storedChoices'
+import { TextWithRoom } from './TextWithRoom'
 
 export type Choice = NonNullable<HistoryState['invite']>
 
@@ -54,6 +56,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const [moves, setMoves] = useState(0)
   const loading = useSubmission({ sharedKey: `${useId()}/${moves}` })
   const [applied, setApplied] = useState<Message[]>([])
+  const [appliedRoom, setAppliedRoom] = useState<Message[]>([])
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
   const [shownSelected, setShownSelected] = useState(choice.ticked)
@@ -63,8 +66,8 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     setMoves(moves + 1)
     setShownSelected(choice.ticked)
     clearNotices()
+    setAppliedRoom([])
   }
-  const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
   const latestMoves = useRef(moves)
@@ -78,11 +81,17 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const term = choice.search.trim()
   const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id)) && tickable.has(String(member.id))) : active
   const rows = inView.filter((member) => matchesName(member, choice.search))
+  const tickableRows = rows.map((member) => String(member.id)).filter((id) => tickable.has(id))
+  const tickedRows = tickableRows.filter((id) => ticked.includes(id))
+  const allRowsTicked = tickableRows.length > 0 && tickedRows.length === tickableRows.length
   const emptyList = (active.length === 0 && 'invite-no-active') || (inView.length === 0 && 'invite-none-selected')
-  const selection = term
-    ? translate('invite-status-search', { selected: ticked.length, found: active.filter((member) => matchesName(member, term)).length, term })
-    : translate('invite-status', { selected: ticked.length, total: active.length })
-  const line = [...applied.map(({ id, args }) => translate(id, args)), selection].join(' ')
+  const statusLine = (sentences: Message[], selected: number) => {
+    const selection = term
+      ? translate('invite-status-search', { selected, found: active.filter((member) => matchesName(member, term)).length, term })
+      : translate('invite-status', { selected, total: active.length })
+    return [...sentences.map(({ id, args }) => translate(id, args)), selection].join(' ')
+  }
+  const line = statusLine(applied, ticked.length)
   const announced = usePausedValue(line, announcePause)
 
   useEffect(() => {
@@ -107,15 +116,21 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
 
   function change(next: Partial<Choice>) {
     clearNotices()
+    setAppliedRoom([])
     onChange((current) => ({ ...current, ...next }))
   }
 
-  function tick(id: string, on: boolean) {
+  function tick(ids: string[], on: boolean) {
     clearNotices()
     onChange((current) => {
-      const others = current.ticked.filter((other) => other !== id)
-      return { ...current, ticked: on ? [...others, id] : others }
+      const others = current.ticked.filter((other) => !ids.includes(other))
+      return { ...current, ticked: on ? [...others, ...ids] : others }
     })
+  }
+
+  function clearShown() {
+    clearNotices()
+    onChange((current) => ({ ...current, ticked: current.ticked.filter((id) => tickable.has(id) && !tickableRows.includes(id)) }))
   }
 
   function view(next: Choice['view']) {
@@ -129,7 +144,9 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     setShownSelected((shown) => [...shown, ...result.ticked])
     setPreselectionFailed(false)
     const unticked = [...new Set(memberIds.map(String))].filter((id) => latestUnpreselected.current.has(id) && !result.ticked.includes(id)).length
-    setApplied([{ id: 'invite-applied', args: { count: result.count, already: result.already } }, skipped?.(unticked)].filter((sentence) => sentence !== undefined))
+    const sentences = [{ id: 'invite-applied', args: { count: result.count, already: result.already } }, skipped?.(unticked)].filter((sentence) => sentence !== undefined)
+    setApplied(sentences)
+    setAppliedRoom(sentences)
   }
 
   async function applyLoaded<Answer extends { status: number }>(request: () => Promise<Answer>, memberIdsOf: (answer: Answer) => number[] | undefined) {
@@ -165,11 +182,6 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
 
   function applyProject(id: number) {
     return applyLoaded(() => listLineUp(id), (answer) => (answer.status === 200 ? answer.data.filter((member) => member.active).map((member) => member.memberId) : undefined))
-  }
-
-  function clear() {
-    change({ ticked: [] })
-    status.current?.focus()
   }
 
   function resetSearchAndView() {
@@ -220,36 +232,50 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
             <RadioGroupChip value="selected">{translate('invite-filter-selected')}</RadioGroupChip>
           </RadioGroup>
         </div>
-        <p ref={status} tabIndex={-1} className="text-sm text-muted-foreground">
-          {line}
+        <p className="text-sm text-muted-foreground wrap-anywhere">
+          <TextWithRoom room={statusLine(appliedRoom, active.length)}>{line}</TextWithRoom>
         </p>
         <p role="status" className="sr-only">
           {announced}
         </p>
-        {ticked.length > 0 && (
-          <Button variant="link" className="min-h-11 w-fit text-sm whitespace-normal" onClick={clear}>
-            {translate('invite-clear')}
-          </Button>
-        )}
       </FieldSet>
       {emptyList && <p className="text-muted-foreground">{translate(emptyList)}</p>}
       {!emptyList && rows.length === 0 && (
         <NoMatch message={noMemberMatches(translate, term, choice.view !== 'all')} onReset={resetSearchAndView} />
       )}
       {rows.length > 0 && (
-        <ul className="-mt-2 divide-y divide-border border-t border-border">
-          {rows.map((member) => (
-            <MemberRow
-              key={member.id}
-              member={member}
-              section={sectionNames.get(member.sectionId ?? 0)}
-              label={labels.get(String(member.id))}
-              note={reinvitable.has(String(member.id)) ? translate(ticked.includes(String(member.id)) ? 'invite-invited-again' : 'invite-asked') : undefined}
-              ticked={ticked.includes(String(member.id))}
-              onTick={(on) => tick(String(member.id), on)}
+        <div className="-mt-2 border-t border-border">
+          <div className="flex items-center gap-3">
+            <Checkbox
+              id="invite-all-shown"
+              checked={allRowsTicked || (tickedRows.length > 0 && 'indeterminate')}
+              disabled={tickableRows.length === 0}
+              onCheckedChange={(checked) => (checked === true ? tick(tickableRows, true) : clearShown())}
             />
-          ))}
-        </ul>
+            <label htmlFor="invite-all-shown" className="flex min-h-11 min-w-0 flex-1 items-center py-2 text-sm text-muted-foreground">
+              {translate('invite-all-shown')}
+            </label>
+          </div>
+          <ul className="divide-y divide-border border-t border-border">
+            {rows.map((member) => (
+              <MemberRow
+                key={member.id}
+                member={member}
+                section={sectionNames.get(member.sectionId ?? 0)}
+                label={labels.get(String(member.id))}
+                note={
+                  reinvitable.has(String(member.id)) && (
+                    <TextWithRoom className="items-center" room={translate('invite-invited-again')}>
+                      {translate(ticked.includes(String(member.id)) ? 'invite-invited-again' : 'invite-asked')}
+                    </TextWithRoom>
+                  )
+                }
+                ticked={ticked.includes(String(member.id))}
+                onTick={(on) => tick([String(member.id)], on)}
+              />
+            ))}
+          </ul>
+        </div>
       )}
       <ActionBar
         alert={

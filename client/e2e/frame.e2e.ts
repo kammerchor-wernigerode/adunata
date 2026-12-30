@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { tokenColour } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
-import { boxOf, gathering, lineUp, near, open, project, reportSafeArea, roomOfScrollBar, serve, totals } from './organizer-area.ts'
+import { boxOf, gathering, lineUp, members, near, open, project, reportSafeArea, roomOfScrollBar, serve, totals } from './organizer-area.ts'
 
 test.use({ locale: 'en-US', launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--disable-features=OverlayScrollbar'] } })
 
@@ -127,6 +127,62 @@ test('line below the heading of the choice of members wraps at the reading width
     expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), `${path} wraps`).toBe(true)
   }
 })
+
+for (const width of [1280, 390]) {
+  test(`first tick moves neither the head nor a row of the choice of members at ${width} px`, async ({ page }) => {
+    await serve(page)
+    await page.route('**/api/projects/7/line-up', (route) => route.fulfill({ json: [] }))
+    await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
+    await page.setViewportSize({ width, height: 844 })
+    for (const path of ['/gatherings/5/invite', '/projects/7/invite']) {
+      await open(page, path)
+      const boxes = page.getByRole('checkbox')
+      await expect(boxes, path).toHaveCount(members.length + 1)
+      const tops = () => boxes.evaluateAll((all) => all.map((box) => box.getBoundingClientRect().top + window.scrollY))
+      const before = await tops()
+      await boxes.nth(1).click()
+      await expect(page.getByRole('checkbox', { name: 'Select all shown' })).toBeChecked({ indeterminate: true })
+      expect(await tops(), path).toEqual(before)
+      await expect(page.getByRole('button', { name: 'Clear all ticks' })).toHaveCount(0)
+    }
+  })
+}
+
+for (const locale of ['en-US', 'de-DE']) {
+  test.describe(`choice of members in ${locale}`, () => {
+    test.use({ locale })
+
+    test('tick after a preselection and tick of an asked member move neither the head nor a row', async ({ page }) => {
+      const named = members.map((member, index) => ({ ...member, lastName: 'n'.repeat(index + 1) }))
+      const asked = named.slice(1).map(({ id, firstName, lastName, active }) => ({ memberId: id, firstName, lastName, active, declineCount: 0, mail: 'sent' }))
+      await serve(page)
+      await page.route('**/api/members', (route) => route.fulfill({ json: named }))
+      await page.route('**/api/projects/7/asked', (route) => route.fulfill({ json: asked }))
+      await page.route('**/api/projects/7/line-up', (route) => route.fulfill({ json: [] }))
+      await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
+      await page.setViewportSize({ width: 390, height: 844 })
+      await open(page, '/projects/7/invite')
+      const boxes = page.getByRole('checkbox')
+      await expect(boxes).toHaveCount(members.length + 1)
+      const tops = () => boxes.evaluateAll((all) => all.map((box) => box.getBoundingClientRect().top + window.scrollY))
+      const line = page.locator('fieldset p').first()
+      const again = page.getByText(/^(invited again|wird erneut eingeladen)$/)
+
+      await page.locator('#invite-preselection').click()
+      await page.getByRole('option').last().click()
+      await expect(line).toContainText(/40 (asked members stay unticked|angefragte Mitglieder bleiben ohne Häkchen)/)
+      const before = await tops()
+
+      await boxes.nth(1).click()
+      await expect(line).toHaveText(/^0 /)
+      expect(await tops(), 'tick after a preselection').toEqual(before)
+
+      await boxes.first().click()
+      await expect(again).toHaveCount(asked.length)
+      expect(await tops(), 'press on the head').toEqual(before)
+    })
+  })
+}
 
 test('frame takes its width from the room around it', async ({ page }) => {
   await serve(page)

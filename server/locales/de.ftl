@@ -451,7 +451,7 @@ invite-search = Mitglieder nach Namen suchen
 invite-filter-selected = Ausgewählte
 invite-status = { $selected } von { $total } aktiven Mitgliedern ausgewählt
 invite-status-search = { $selected } ausgewählt, { $found } passen auf „{ $term }“
-invite-clear = Alle Häkchen entfernen
+invite-all-shown = Alle angezeigten auswählen
 invite-invited = eingeladen
 invite-continue = Weiter
 invite-no-active = Noch keine aktiven Mitglieder.
@@ -1245,7 +1245,7 @@ error-project-deleted = Das Projekt { $name } gibt es nicht mehr. Sein Häkchen 
 join-check-title = Änderung prüfen
 join-check-opening = { $count ->
         [one] { $title } kommt ins Projekt { $name }. Für das eine eingeladene Mitglied gilt dann:
-       *[other] { $title } kommt ins Projekt { $name }. Für seine { $count } Eingeladenen gilt dann:
+       *[other] { $title } kommt ins Projekt { $name }. Für die { $count } Eingeladenen gilt dann:
     }
 join-check-entering = { $count ->
         [one] Ein Mitglied{ $cut } wirkt im Projekt { $name } mit, denn es hat zugesagt oder vorläufig zugesagt.
