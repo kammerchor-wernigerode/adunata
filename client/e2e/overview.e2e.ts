@@ -239,6 +239,13 @@ async function pairOf(page: Page, name: string) {
   return { name, select, beside: select.y < y + height, ...measured }
 }
 
+async function enlargeText(page: Page, fontSize: string): Promise<void> {
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size
+  }, fontSize)
+  await untilSettled(page)
+}
+
 async function openSkeleton(page: Page): Promise<Locator> {
   await page.route('**/api/gatherings/5/overview', () => new Promise<void>(() => {}))
   await page.reload()
@@ -313,6 +320,23 @@ test.describe('sorting and grouping in German with text at 200 %', () => {
       }
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically at 390 px').toBe(true)
+  })
+})
+
+test.describe('sorting and grouping in German with text above 200 %', () => {
+  test.use({ locale: 'de-DE' })
+
+  test('wraps a label wider than the page', async ({ page }) => {
+    const german = languages[1]!
+    await openOverview(page)
+    await page.setViewportSize({ width: 320, height: 844 })
+    for (const fontSize of ['250%', '300%']) {
+      await enlargeText(page, fontSize)
+      for (const name of [german.sort, german.group]) {
+        expect(await layoutOf(page.locator('label').filter({ hasText: name })), `label "${name}" with text at ${fontSize}`).toMatchObject(whollyShown)
+        expect(await layoutOf(page.getByRole('combobox', { name, exact: true })), `select "${name}" with text at ${fontSize}`).toMatchObject({ onScreen: true })
+      }
+    }
   })
 })
 

@@ -15,7 +15,7 @@ import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
-import { upToWidthOfOtherLabel } from './labelWidth'
+import { onOneLineWithRoom, upToWidthOfOtherLabel } from './labelWidth'
 import { matches, sortRows, withAvailableSections } from './rows'
 
 function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
@@ -123,7 +123,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
       <div className="flex flex-col gap-4 @reading/page:flex-row @reading/page:flex-wrap">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Label htmlFor={`${id}-sort`} data-other-label={translate('overview-group-by')} className={upToWidthOfOtherLabel}>
-            {translate('overview-sort')}
+            <span className={onOneLineWithRoom}>{translate('overview-sort')}</span>
           </Label>
           <SelectField
             id={`${id}-sort`}
@@ -139,7 +139,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Label htmlFor={`${id}-group`} data-other-label={translate('overview-sort')} className={upToWidthOfOtherLabel}>
-            {translate('overview-group-by')}
+            <span className={onOneLineWithRoom}>{translate('overview-group-by')}</span>
           </Label>
           <SelectField
             id={`${id}-group`}
