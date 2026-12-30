@@ -11,6 +11,7 @@ import { getCurrentSessionMockHandler, getGetGatheringCountsMockHandler, getGetG
 import type { Gathering, GatheringInput, LineUpMember, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { resultRendered } from '@/lib/resultRendered'
 import { followDestination, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
@@ -284,6 +285,18 @@ describe('field of the projects', () => {
     await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
     await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole('group', { name: 'Projects' })).getByText('Projects')))
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+  })
+
+  it('keeps its checkboxes when a list that shows fails to load again', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    const { queryClient } = renderApp('/gatherings/new?project=7')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }))
+    expect(queryClient.getQueryState(getListProjectsQueryKey())?.status).toBe('error')
+    await act(resultRendered)
+    expect(ticks()).toEqual(['[x] Passion', '[x] Sommer'])
+    expect(within(field()).queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('keeps a refusal with its focus in one field when the projects fail to load after it', async () => {

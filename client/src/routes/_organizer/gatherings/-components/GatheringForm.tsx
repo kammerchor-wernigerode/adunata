@@ -21,6 +21,7 @@ import {
 } from '@/api/generated/api'
 import type { Gathering, GatheringInput, JoinCheck, MembersToTell, Project, ValidationErrors } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
+import { AlertRegion } from '@/components/AlertRegion'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -42,7 +43,7 @@ import { instanceTimeZoneIn, useInstanceTimeZone } from '@/hooks/useInstanceTime
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { formatDay } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { failedToLoad, loadedData, statusOf } from '@/lib/source'
+import { availableData, failedToLoad, loadedData, statusOf } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
 import { invitationCount } from '@/participation/invitationCount'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
@@ -93,8 +94,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const places = useRef<PlacesFieldHandle>(null)
   const formPath = useRef('')
   const projectsQuery = useListProjects()
-  const projectsMissing = useFailedToLoad()(projectsQuery)
-  const projects = projectsMissing ? undefined : loadedData(projectsQuery)
+  const projectsFailed = useFailedToLoad()(projectsQuery)
+  const projects = availableData(projectsQuery)
   const countsQuery = useGetGatheringCounts(gathering?.id ?? 0, { query: { enabled: gathering !== undefined } })
   const counts = failedToLoad(countsQuery) ? undefined : loadedData(countsQuery)
   const invited = gathering ? counts && invitationCount(counts) : 0
@@ -122,6 +123,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     defaultValues: gathering ? valuesOf(gathering) : emptyValues(origin ? [origin] : []),
   })
   const { errors } = form.formState
+  const projectsMissing = projectsFailed && (projects === undefined || errors.projectIds !== undefined)
   const { action, pending, submit: run } = useSubmission()
   const focusAfterSave = useFocusAfterSave(pending)
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
@@ -796,9 +798,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                     <div role="status" className={saved ? undefined : 'sr-only'}>
                       {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
                     </div>
-                    <div role="alert" className="sr-only">
-                      {projectsMissing && `${translate('projects-field')}: ${translate('error-unexpected')}`}
-                    </div>
+                    <AlertRegion className="sr-only">{projectsMissing && `${translate('projects-field')}: ${translate('error-unexpected')}`}</AlertRegion>
                     {(projectsMissing || (projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
                       <Controller
                         control={form.control}
@@ -806,7 +806,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                         render={({ field: { value, onChange } }) => (
                           <ProjectsField
                             id={`${id}-projectIds`}
-                            projects={projects ?? []}
+                            projects={projectsMissing ? [] : (projects ?? [])}
                             disabled={pending}
                             gathering={gathering}
                             origin={origin}
