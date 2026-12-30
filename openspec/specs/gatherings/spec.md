@@ -83,7 +83,7 @@ A calendar of the form SHALL enable only days that can be valid, and a native da
 - **THEN** the calendar shows March 2027
 
 ### Requirement: Edit gatherings
-An organizer SHALL be able to change every field of a gathering that has not ended. Existing responses SHALL keep their values when the span changes. A save that changes the days, the times or the places of a gathering SHALL ask the organizer about a mail to the members first, as the capability `gathering-changes` describes.
+An organizer SHALL be able to change every field of a gathering that has not ended. Existing responses SHALL keep their values when the span changes. A save that changes the days, the times, the places or a mark of a gathering SHALL ask the organizer about a mail to the members first, as the capability `gathering-changes` describes.
 
 #### Scenario: Shorten a gathering
 - **WHEN** an organizer moves the first day of a gathering one day later
@@ -358,7 +358,7 @@ The page of a gathering that is cancelled or has ended SHALL offer no page actio
 - **THEN** the page shows no link "Edit gathering"
 
 ### Requirement: Save and add another gathering
-The form for a new gathering SHALL offer a second button "Save & add another", in German "Speichern & Weiter", after the button "Save". The form that changes a gathering SHALL NOT offer it. "Save" SHALL stay the button that the Enter key triggers and SHALL open the page of the stored gathering, unless the form was opened from the page of a project, as "Page opened after saving from a project" of `projects` says.
+The form for a new gathering SHALL offer a second button "Save & add another", in German "Speichern & Weiter", after the button "Save". The form that changes a gathering SHALL NOT offer it. In the form for a new gathering "Save" SHALL stay the button that the Enter key triggers and SHALL open the page of the stored gathering, unless that form was opened from the page of a project, as "Page opened after saving from a project" of `projects` says.
 
 #### Scenario: Second button only for a new gathering
 - **WHEN** an organizer opens the form for a new gathering and then the form that changes a gathering
@@ -684,7 +684,7 @@ Upgrading an instance SHALL turn the location of every stored gathering into a l
 - **THEN** the form showed one entry "Music academy, Springfield" and Adunata refuses the save with the code `comma` at the field `places`
 
 ### Requirement: Field of the places
-The form of a gathering SHALL show the places in one field labelled "Places (optional)", in German "Orte (freiwillig)", with one entry per place followed by a text input, and the hint "Separate several places with a comma or Enter.", in German "Mehrere Orte trennst du mit Komma oder Enter.", below it. The field SHALL offer no selection and no suggestions.
+The form of a gathering SHALL show the places in one field labelled "Places (optional)", in German "Orte (freiwillig)", with one entry per place followed by a text input, and the hint "Separate several places with a comma or Enter.", in German "Mehrere Orte trennst du mit Komma oder Enter.", below it. The input SHALL suggest places of other gatherings, as "Suggested titles and places" describes.
 
 #### Scenario: Two places
 - **WHEN** an organizer opens the form of a gathering at "Köln" and "Düsseldorf" in German
@@ -698,7 +698,7 @@ An entry SHALL show the name of the place as a button named "Change <place>", in
 - **THEN** the name wraps inside its entry and the page has no horizontal scrollbar
 
 ### Requirement: Entering places
-A comma or the Enter key SHALL turn the typed text into an entry at the end of the list. Pasted text with commas SHALL give one entry per part, in order, without empty parts. Leaving the input SHALL turn the typed text into an entry, after the pointer is released when a pointer caused it. Saving with either button SHALL first turn the typed text into an entry. The window losing the focus SHALL NOT turn it into an entry. Enter with typed text SHALL NOT save the form.
+A comma or the Enter key SHALL turn the typed text into an entry at the end of the list, except that Enter with a marked suggestion adds that suggestion. Pasted text with commas SHALL give one entry per part, in order, without empty parts. Leaving the input SHALL turn the typed text into an entry, after the pointer is released when a pointer caused it. Saving with either button SHALL first turn the typed text into an entry. The window losing the focus SHALL NOT turn it into an entry. Enter with typed text SHALL NOT save the form.
 
 #### Scenario: Comma ends a place
 - **WHEN** an organizer types "Köln,"
@@ -794,7 +794,7 @@ Every page and every mail that names the place of a gathering SHALL show its pla
 - **THEN** page and mail show "Köln, Düsseldorf, and Halle", and with only "Köln" and "Düsseldorf" they show "Köln and Düsseldorf"
 
 ### Requirement: Where places are joined
-Pages and mails SHALL give the same text for the same list of at least one place and the same language. The gathering list, the overview of a gathering, the response page and the place line of the mails and the cancellation sentence of an English mail are such places. What stands in their stead for a gathering without a place follows "Place that follows", "Cancellation mail without a place" and "Rows of the gathering list", and "Head of the overview" of `responses`.
+Pages and mails SHALL give the same text for the same list of at least one place and the same language, and the same text for marked places. The gathering list, the overview of a gathering, the response page and the place line of the mails and the cancellation sentence of an English mail are such places. What stands in their stead for a gathering without a place follows "Place that follows", "Cancellation mail without a place", "Marks in the cancellation mail" and "Rows of the gathering list", and "Head of the overview" of `responses`.
 
 #### Scenario: Response page
 - **WHEN** a member whose language is German opens the personal link of a gathering at "Köln" and "Düsseldorf" in March 2027
@@ -957,10 +957,10 @@ A new gathering SHALL start without a tick, and from the page of a project with 
 - **THEN** the form stays open with Weihnachtsoratorium still ticked
 
 ### Requirement: Destination of Save in the form of a gathering
-"Save" SHALL open the page of the project when the form was opened from there and the stored gathering lies in that project, as "Page opened after saving from a project" of `projects` describes, otherwise the page of the gathering. When the server refuses the project the form was opened from as deleted, "Save" SHALL open the page of the gathering.
+"Save" in the form of a new gathering SHALL open the page of the project when the form was opened from there and the stored gathering lies in that project, as "Page opened after saving from a project" of `projects` describes, otherwise the page of the gathering. When the server refuses the project the form of a new gathering was opened from as deleted, "Save" SHALL open the page of the gathering.
 
 #### Scenario: Deleted project of origin
-- **WHEN** an organizer opens the form from the page of the project Sommer, the server answers on "Save" that Sommer no longer exists and the organizer saves again
+- **WHEN** an organizer opens the form of a new gathering from the page of the project Sommer, the server answers on "Save" that Sommer no longer exists and the organizer saves again
 - **THEN** Adunata opens the page of the new gathering
 
 #### Scenario: Save from the page of a project
@@ -968,7 +968,7 @@ A new gathering SHALL start without a tick, and from the page of a project with 
 - **THEN** Adunata opens the page of the project Sommer
 
 #### Scenario: Save without a project of origin
-- **WHEN** an organizer saves the form of a gathering that was not opened from the page of a project
+- **WHEN** an organizer saves the form of a new gathering that was not opened from the page of a project, or a form that changes a gathering and was opened from its page or through its address
 - **THEN** Adunata opens the page of the gathering
 
 ### Requirement: Field for a gathering with invited members
@@ -1402,7 +1402,7 @@ Adunata SHALL refuse a gathering whose description, after trimming, holds a cont
 - **THEN** Adunata answers with status 401
 
 ### Requirement: Form of a gathering reads the counts
-The form of a stored gathering SHALL take whether members are invited and how many from the counts of that gathering. While the counts load, Save and "Save & add another", in German "Speichern & Weiter", SHALL wait for them, as they wait for the list of projects.
+The form of a stored gathering SHALL take whether members are invited and how many from the counts of that gathering. Save SHALL use the counts that the form holds and SHALL not wait for a reload of them.
 
 #### Scenario: Join of a gathering with invited members
 - **WHEN** an organizer ticks a project in the form of a gathering whose counts sum to 3 and presses Save
@@ -1413,29 +1413,33 @@ The form of a stored gathering SHALL take whether members are invited and how ma
 - **THEN** the gathering is saved without the step
 
 ### Requirement: Counts of a gathering fail to load
-When the counts of a stored gathering fail to load, the form SHALL treat the save as a save without a usable list of projects. When the counts answer with status 404, the form SHALL show "This gathering no longer exists.", in German "Dieses Treffen gibt es nicht mehr.", instead.
+When the counts of a stored gathering fail to load again while its form is open, the form SHALL keep the counts it has and show the warning about the last state of `user-interface`, and Save SHALL work. When the reload answers with status 404, the form SHALL show "This gathering no longer exists.", in German "Dieses Treffen gibt es nicht mehr.", as "Form whose record no longer exists" of `user-interface` describes.
 
 #### Scenario: Counts fail to load
-- **WHEN** the counts of the gathering fail to load and the organizer presses Save
-- **THEN** the form saves nothing and shows what it shows for a save without a usable list of projects
+- **WHEN** the counts of the gathering fail to load again while the form is open and the organizer presses Save
+- **THEN** the warning stands above the page, and the form saves the gathering
 
 #### Scenario: Counts of a deleted gathering
-- **WHEN** another organizer deleted the gathering, its counts answer with status 404 and the organizer presses Save
-- **THEN** the form saves nothing and shows "This gathering no longer exists."
+- **WHEN** another organizer deleted the gathering and the counts load again and answer with status 404 while the form is open
+- **THEN** the form keeps every value and shows "This gathering no longer exists." with the link "To the gatherings" above it
 
 ### Requirement: Preview below the field of projects while the counts load
-The preview below the field of projects of a stored gathering SHALL show no sentence until the counts of the gathering are there. When the counts arrive without an action of the organizer, the preview SHALL show its sentence and its live region SHALL announce nothing. When the counts fail to load, the preview SHALL show no sentence.
+While the counts of a stored gathering load again, and after that load failed, the preview below the field of projects SHALL keep its sentence. When new counts arrive without an action of the organizer, the preview SHALL show its sentence for them and its live region SHALL announce nothing.
 
 #### Scenario: Counts still loading
-- **WHEN** an organizer opens the form of a stored gathering and ticks a project before the counts arrived
-- **THEN** the preview shows no sentence and announces nothing
+- **WHEN** a project is ticked, the preview shows its sentence and the counts load again without an answer
+- **THEN** the sentence stays and the live region announces nothing
+
+#### Scenario: Counts fail to load again
+- **WHEN** a project is ticked, the preview shows its sentence and the counts fail to load again
+- **THEN** the sentence stays
 
 #### Scenario: Counts arrive
-- **WHEN** the counts arrive while a project is ticked
+- **WHEN** new counts arrive while a project is ticked
 - **THEN** the preview shows the sentence for that tick and the live region stays silent until the organizer changes a tick
 
 ### Requirement: Counts in the notice after a save
-After a successful save that returns to the page of a project the form SHALL read the counts of the saved gathering and build the notice of the save from them. When that read fails, the save SHALL count as done and the notice SHALL show only its first sentence. After a save, a cancellation and a change of invitations, the client SHALL read the counts of the gathering again where it shows them.
+After a successful save of a new gathering that returns to the page of a project the form SHALL read the counts of the saved gathering and build the notice of the save from them. When that read fails, the save SHALL count as done and the notice SHALL show only its first sentence. After a save, a cancellation and a change of invitations, the client SHALL read the counts of the gathering again where it shows them.
 
 #### Scenario: New gathering in a project with a line-up
 - **WHEN** an organizer creates a gathering from the page of a project whose line-up has three active members
@@ -1481,7 +1485,7 @@ While the last loaded overview is up to date, the description of the question be
 - **THEN** the question has no description
 
 ### Requirement: Gathering cancelled behind the question
-When the server refuses the cancellation because the gathering was cancelled or has ended meanwhile, the question SHALL close without an error and the overview SHALL load again. When the gathering was deleted meanwhile, the gathering list SHALL open.
+When the server refuses the cancellation because the gathering was cancelled or has ended meanwhile, the question SHALL close without an error and the overview SHALL load again. When the gathering was deleted meanwhile, the question SHALL stay open and say so, as "Something that no longer exists" of `user-interface` describes.
 
 #### Scenario: Back after a cancellation by someone else
 - **WHEN** another organizer cancels the gathering while the question is open, the overview loads again and the organizer presses "Back"
@@ -1497,7 +1501,7 @@ When the server refuses the cancellation because the gathering was cancelled or 
 
 #### Scenario: Deleted meanwhile
 - **WHEN** another organizer deletes the gathering while the question is open and the organizer presses "Cancel gathering" in the question
-- **THEN** the gathering list opens
+- **THEN** the question stays open and shows "This gathering no longer exists.", in German "Dieses Treffen gibt es nicht mehr.", with the link "To the gatherings", in German "Zu den Treffen"
 
 ### Requirement: Section to delete a gathering
 The overview of a gathering SHALL show a section "Delete gathering", in German "Treffen löschen", below the section of invitations, in every state of the gathering, as soon as the gathering itself has loaded. It SHALL not wait for the responses. It SHALL hold the button "Delete gathering" and sit outside the page header.
@@ -2026,15 +2030,23 @@ After "Save & add another", in German "Speichern & Weiter", the form SHALL keep 
 - **THEN** the form shows empty days, 18:00, 21:30, the tick and Helsinki in both fields
 
 ### Requirement: Times in a row of the gathering list
-A row of a gathering with times SHALL show the times in the compact form of `user-interface` in a line of its own below the places and above the line of the projects, small and muted. The date block SHALL stay as it is. A row of a gathering without times SHALL show no such line.
+A row of a gathering with times SHALL show the times in the compact form of `user-interface` in a line of its own below the places and above the line of the projects, small and muted. The date block SHALL stay as it is. A row of a gathering without times SHALL show no such line, unless its days are marked. With marked days the line SHALL carry the mark, as "Marked days beside their days" of `user-interface` says.
 
 #### Scenario: Row with times
 - **WHEN** an organizer opens the list with a gathering from Friday 18:00 to Sunday 15:00
 - **THEN** its row shows "Fri 18:00 to Sun 15:00", in German "Fr., 18:00 bis So., 15:00", below the places
 
 #### Scenario: Row without times
-- **WHEN** the list holds a gathering without times
+- **WHEN** the list holds a gathering without times whose days are not marked
 - **THEN** its row looks as it does without this requirement
+
+#### Scenario: Marked days with times
+- **WHEN** the days of the gathering from Friday 18:00 to Sunday 15:00 are marked
+- **THEN** its row shows "Probably Fri 18:00 to Sun 15:00", in German "Voraussichtlich Fr., 18:00 bis So., 15:00"
+
+#### Scenario: Marked days without times
+- **WHEN** the list holds a gathering from 12 to 14 March without times and with marked days
+- **THEN** its row shows "Probably March 12 to 14", in German "Voraussichtlich 12. bis 14. März", below the places
 
 ### Requirement: Times in the notice after a save
 The notice after saving a gathering with times SHALL name it with the short form of `user-interface` in place of the span of days.
@@ -2107,7 +2119,7 @@ The database SHALL accept a gathering with an empty list of places. An upgrade S
 - **THEN** the gathering still has these two places in this order, and an organizer can remove both and save
 
 ### Requirement: Cancel in the form of a stored gathering
-"Cancel", in German "Abbrechen", in the form that changes a stored gathering SHALL open the page of that gathering and store nothing. The target SHALL NOT depend on the history of the browser.
+"Cancel", in German "Abbrechen", in the form that changes a stored gathering SHALL store nothing and return to the view whose row opened the form, which is the gathering list or the page of a project. Without such a view it SHALL open the page of the gathering. The target SHALL NOT depend on the history of the browser and SHALL stay the same after a reload of the form.
 
 #### Scenario: Cancel returns to the gathering
 - **WHEN** an organizer chooses "Edit gathering" on the page of the gathering with the id 1, changes the title and presses "Cancel"
@@ -2116,6 +2128,18 @@ The database SHALL accept a gathering with an empty list of places. An upgrade S
 #### Scenario: Cancel after opening the address of the form
 - **WHEN** an organizer opens the address `/gatherings/1/edit` directly and presses "Cancel"
 - **THEN** the address `/gatherings/1` opens
+
+#### Scenario: Cancel returns to the gathering list
+- **WHEN** an organizer chose "By date", opens the form from a row of the gathering list, changes the title and presses "Cancel"
+- **THEN** the gathering list opens by date and the gathering keeps its stored title
+
+#### Scenario: Cancel returns to the page of a project
+- **WHEN** an organizer opens the form from a row on the page of the project with the id 7 and presses "Cancel"
+- **THEN** the address `/projects/7` opens
+
+#### Scenario: Cancel after a reload
+- **WHEN** an organizer opens the form from a row of the gathering list, reloads the page and presses "Cancel"
+- **THEN** the gathering list opens
 
 ### Requirement: Open years across tabs and without storage
 When an organizer opens or closes a year in one tab and the browser stores it, the same section of the gathering list in every other open tab of the same browser SHALL follow without a reload. When the browser refuses to store it, Adunata SHALL keep the choice until the page reloads or another tab stores a choice for that section, also while the organizer visits other pages.
@@ -2129,7 +2153,7 @@ When an organizer opens or closes a year in one tab and the browser stores it, t
 - **THEN** 2025 is still closed
 
 ### Requirement: Areas of the page of a gathering
-The gathering SHALL be critical for its page. The responses and the invitations SHALL each be an area of their own. As soon as the gathering is there, its head SHALL stand complete, and so SHALL the heading of the section of the invitations, "Cancel gathering", in German "Treffen absagen", where the gathering offers it, and the heading and the button of "Delete gathering", in German "Treffen löschen". Every control of the page SHALL stay.
+The gathering SHALL be critical for its page. The responses and the invitations SHALL each be an area of their own. As soon as the gathering is there, its head SHALL stand complete, and so SHALL the heading of the section of the invitations, "Cancel gathering", in German "Treffen absagen", where the gathering offers it, and the heading and the button of "Delete gathering", in German "Treffen löschen". Every control of the page SHALL stay. The links to the previous and the next gathering SHALL follow "Links to other gatherings without the list of gatherings" instead.
 
 #### Scenario: Only the gathering is there
 - **WHEN** an open gathering without a project has loaded and neither its responses nor its invitations have an answer after 1 second
@@ -2199,51 +2223,33 @@ While the responses load, a bar SHALL stand for the sentence of consequence. The
 - **THEN** the section shows only "All responses are lost."
 
 ### Requirement: No failure after deleting a gathering
-From the success of the deletion of a gathering until the gathering list opens, no area of the page SHALL newly show a failure.
+From the success of the deletion of a gathering until the gathering list opens, no area of the page SHALL newly show a failure. When the client holds the gathering list already, it SHALL open as "Actions while the list of gatherings loads again" says. Otherwise it SHALL open once it has loaded.
 
 #### Scenario: Responses answer after the deletion
-- **WHEN** an organizer deletes a gathering whose responses still load, the deletion succeeds, the responses then answer with status 404 and the gathering list has no answer yet
+- **WHEN** an organizer deletes a gathering whose responses still load, the deletion succeeds, the responses then answer with status 404 and the gathering list has never had an answer
 - **THEN** the page shows no failure, and the gathering list opens once it has loaded
 
 #### Scenario: Members or sections fail after the deletion
-- **WHEN** an organizer deletes a gathering while the members, or in a project the sections, still load, the deletion succeeds and that request then fails before the gathering list has its answer
+- **WHEN** an organizer deletes a gathering while the members, or in a project the sections, still load, the deletion succeeds and that request then fails before the gathering list has had its first answer
 - **THEN** the section of the invitations keeps its skeleton and the page shows no failure
 
 #### Scenario: Responses are gone while the deletion shows its sign
 - **WHEN** the button of the deletion has just begun to show that it runs, the responses answer with status 404 and the deletion succeeds before that sign has stood for its shortest time
 - **THEN** the page shows no failure until the gathering list opens
 
-### Requirement: Projects that fail to load in the form of a gathering
-When the list of projects fails to load and the form does not show it yet, the form of a gathering SHALL stay with its input and SHALL show the field "Projects", in German "Projekte", with "Adunata did not answer. Try again in a moment." and "Try again" in place of its checkboxes and its preview. "Try again" SHALL load only the list. Once it has loaded, the checkboxes SHALL show and the name of the field SHALL have the focus. While a save runs, "Try again" SHALL be disabled.
-
-#### Scenario: List of projects fails once
-- **WHEN** an organizer opens the form of a new gathering from the page of the project Sommer, the list of projects fails, the organizer enters the title "Probe" and presses "Try again", and the list loads
-- **THEN** the field "Projects" shows with Sommer ticked, its name has the focus and "Probe" is still the title
-
-#### Scenario: Notice in two groups
-- **WHEN** the list of projects fails on the form of a new gathering at 1280 px
-- **THEN** the field "Projects" with the notice stands right of "Title" in the same card, and "Try again" comes before "Title" in the order of the focus
-
-### Requirement: Older list without the project of origin
-When the client holds an older list that lacks the project the form was opened from and that list fails to load again as the form opens, the form SHALL show the notice of "Projects that fail to load in the form of a gathering" in place of that list. Such a list SHALL count neither as the first list of projects nor as a usable one.
-
-#### Scenario: Older list lacks the project of origin
-- **WHEN** the client holds an older list of projects without Sommer, an organizer opens the form of a new gathering from the page of Sommer, the list fails to load again and the organizer presses "Save"
-- **THEN** the field "Projects" shows "Try again", nothing is saved, and Sommer is ticked once the list has loaded
-
 ### Requirement: Projects that show and fail to load again
-A list of projects that the form of a gathering already shows SHALL keep its checkboxes and ticks without a notice when it fails to load again, except as "Older list without the project of origin" and "Error at a field whose projects fail to load" say.
+A list of projects that the form of a gathering already shows SHALL keep its checkboxes and ticks when it fails to load again, and the warning about the last state of `user-interface` SHALL stand above the page.
 
 #### Scenario: List of projects that shows fails to load again
 - **WHEN** the form shows the projects with Sommer ticked, the list loads again and gets no answer
-- **THEN** the checkboxes stay with Sommer ticked and no "Try again" shows in the field
+- **THEN** the checkboxes stay with Sommer ticked, the field holds no "Try again" and the warning stands above the page
 
 ### Requirement: Error at a field whose projects fail to load
-An error at the field "Projects", in German "Projekte", such as that of a deleted project, SHALL stay in the same field below the notice of a list that failed to load, and SHALL keep the focus. While the field holds such an error, the notice SHALL also replace a list that the form already showed, because that list may still offer the deleted project.
+An error at the field "Projects", in German "Projekte", such as that of a deleted project, SHALL stay in the field with the checkboxes and SHALL keep the focus when the list of projects then fails to load again. The list may still offer the deleted project, and the server refuses it again.
 
 #### Scenario: List of projects fails after a refused save
 - **WHEN** an organizer saves a gathering with the project Sommer, the server refuses it because Sommer was deleted meanwhile, and the list of projects then fails to load again
-- **THEN** the form shows one field "Projects" that holds "Try again" and "The project Sommer no longer exists. Its tick is removed. Save again.", in German "Das Projekt Sommer gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.", and this error keeps the focus
+- **THEN** the form shows one field "Projects" with its checkboxes and "The project Sommer no longer exists. Its tick is removed. Save again.", in German "Das Projekt Sommer gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.", this error keeps the focus and the warning about the last state stands above the page
 
 ### Requirement: Empty gathering list
 Without any gathering and any project the gathering list SHALL show, in place of its sections and their headings, a card with the title "No gatherings yet", in German "Noch keine Treffen", the sentence "All gatherings with their responses stand here.", in German "Hier stehen alle Treffen mit ihren Antworten.", and the link "Create gathering", in German "Treffen anlegen", with the variant `primary`. The head of the page SHALL then hold "Create project" alone.
@@ -2285,3 +2291,502 @@ The number in the question before a cancellation SHALL include asked members to 
 #### Scenario: Nobody gets a mail
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of a gathering whose only invitation is not notified and not named in a mail
 - **THEN** the question shows its title and its two buttons and has no description
+
+### Requirement: Data of the form of a gathering
+The list of projects and, for a stored gathering, its counts SHALL be critical for the form of a gathering. When one of them fails as the form opens, also while the client holds older data of it, the page SHALL show the notice of "Page that does not load" of `user-interface` in place of the form. When the counts answer with status 404, the page for a missing record SHALL show.
+
+#### Scenario: List of projects fails
+- **WHEN** an organizer opens the form of a new gathering, and once more the form of a stored one, and `GET /api/projects` fails
+- **THEN** the page shows "The page is not loading right now" with "Try again" and no form
+
+#### Scenario: Counts fail
+- **WHEN** an organizer opens the form of a stored gathering and its counts fail to load
+- **THEN** the page shows "The page is not loading right now" with "Try again" and no form
+
+#### Scenario: Retry from the page of a project
+- **WHEN** an organizer opens the form of a new gathering from the page of the project Sommer, the list of projects fails, the organizer presses "Try again" and the list loads
+- **THEN** the form opens with Sommer ticked
+
+#### Scenario: Older list without the project of origin
+- **WHEN** the client holds an older list of projects without Sommer, an organizer opens the form of a new gathering from the page of Sommer and the list fails to load again
+- **THEN** the page shows "The page is not loading right now", so no gathering is saved without Sommer
+
+### Requirement: Links to the previous and the next gathering
+The page of a gathering SHALL offer a link to the page of the previous gathering and one to the page of the next, also when the gathering is cancelled or has ended. The two SHALL run through all gatherings, whether upcoming, past or cancelled, and SHALL not depend on a project or on the page the organizer came from.
+
+#### Scenario: Step forward and back
+- **WHEN** an organizer opens the second of three gatherings and follows the link to the next one and there the link to the previous one
+- **THEN** the page of the third gathering opens and then the page of the second
+
+#### Scenario: From past to upcoming
+- **WHEN** an organizer opens the latest past gathering while an upcoming one exists
+- **THEN** its next gathering is the first upcoming one, whose previous gathering is that past one
+
+#### Scenario: Cancelled gathering between two others
+- **WHEN** the gathering after the opened one is cancelled
+- **THEN** the link to the next gathering leads to the cancelled one, whose page offers both links and no "Edit gathering"
+
+#### Scenario: Opened from a project
+- **WHEN** an organizer opens a gathering from the page of its project and the next gathering in time lies in no project
+- **THEN** the link to the next gathering leads to the one without a project
+
+### Requirement: Order of the previous and the next gathering
+The links SHALL follow the start of the gatherings, earliest first. Gatherings of the same first day SHALL follow the requirement "Order of gatherings on one day". Gatherings with the same start SHALL follow each other in the order they were created.
+
+#### Scenario: Same start
+- **WHEN** three gatherings without times have the same first day and an organizer follows the link to the next gathering from the first to the last and then goes back with the link to the previous one
+- **THEN** each of the three opens once in each direction, in reverse order on the way back
+
+#### Scenario: Long gathering that still runs
+- **WHEN** a gathering from 1 to 30 June still runs on 20 June and another one from 10 to 11 June has ended
+- **THEN** the ended gathering is the next one after the running gathering
+
+#### Scenario: Changed first day
+- **WHEN** an organizer moves the first of three gatherings behind the other two and saves
+- **THEN** on its page the previous gathering is the one that was last before, and the link to the next gathering is disabled
+
+### Requirement: Look of the links to the previous and the next gathering
+Both links SHALL stand on one line above the place and the title, the previous one at the left and the next one at the right edge of the page. Each SHALL take at most half of the width, be at least 2.75rem high and show the title of its target in 0.875rem on one line, cut with an ellipsis where it does not fit. An arrow to the left SHALL stand before the previous title and an arrow to the right after the next one, never cut.
+
+#### Scenario: Long titles on a narrow screen
+- **WHEN** both neighbours have titles of 100 characters without spaces and an organizer opens the gathering at 1280 px, at 390 px, at 320 px and at 390 px with text at 200 %
+- **THEN** both links stand on one line, each title ends with an ellipsis, both arrows are visible in full and the page does not scroll sideways
+
+#### Scenario: Head below the links
+- **WHEN** an organizer opens an open gathering at 390 px
+- **THEN** place, title and "Edit gathering" stand below the links as they do without them, and "Edit gathering" is still the first control after the main heading
+
+### Requirement: Names of the links to the previous and the next gathering
+The links SHALL stand in a navigation named "Previous and next gathering", in German "Voriges und nächstes Treffen". Their accessible names SHALL be "Previous gathering: {title}" and "Next gathering: {title}", in German "Voriges Treffen: {title}" and "Nächstes Treffen: {title}", with the whole title. A screen reader SHALL not read the arrows.
+
+#### Scenario: Screen reader
+- **WHEN** a screen reader reads the link to the next gathering "Rehearsal weekend in Drübeck", whose title is cut on the screen
+- **THEN** it reads "Next gathering: Rehearsal weekend in Drübeck", in German "Nächstes Treffen: Rehearsal weekend in Drübeck"
+
+### Requirement: No previous or no next gathering
+At the first gathering the link to the previous one and at the last gathering the link to the next one SHALL be disabled. A disabled link SHALL keep its place and its arrow, read "Previous gathering" or "Next gathering", in German "Voriges Treffen" or "Nächstes Treffen", in the muted text colour without an underline, and SHALL react to neither pointer nor keyboard. A screen reader SHALL read it as a disabled link.
+
+#### Scenario: First gathering
+- **WHEN** an organizer opens the earliest of several gatherings
+- **THEN** "Previous gathering" is a disabled link without an address that Tab skips, and the link to the next gathering works
+
+#### Scenario: Only gathering
+- **WHEN** an organizer opens the only gathering
+- **THEN** both links are disabled
+
+### Requirement: Text of a disabled link to another gathering
+The text of a disabled link to the previous or the next gathering SHALL wrap instead of being cut. The row MAY grow for it when the text is enlarged.
+
+#### Scenario: Text of a disabled link on a narrow screen
+- **WHEN** an organizer opens the only gathering at 390 px with text at 200 %
+- **THEN** "Previous gathering" and "Next gathering" show in full and the page does not scroll sideways
+
+### Requirement: Links to other gatherings without the list of gatherings
+The page of a gathering SHALL request the list of gatherings together with its other data. While that list is missing after 1 second, when it has failed, and when it lacks an opened gathering that exists, both links SHALL be disabled. At text of 100 % the row SHALL keep its height when the list arrives. When a list that the client already holds fails to load again, the links SHALL keep its targets. The row SHALL show neither a skeleton nor a failure nor the warning about the last state.
+
+#### Scenario: List is missing
+- **WHEN** the gathering and its areas have loaded and the list of gatherings has no answer after 1 second
+- **THEN** the page shows with both links disabled, and once the list arrives they lead to the neighbours and, at text of 100 %, the main heading has not moved
+
+#### Scenario: List fails
+- **WHEN** the server answers the request for the list of gatherings with status 500
+- **THEN** both links are disabled, the rest of the page stays usable and no failure shows
+
+#### Scenario: List fails to load again
+- **WHEN** the links lead to both neighbours, the list of gatherings loads again and the server answers with status 500
+- **THEN** both links keep their targets, and the page shows neither a failure nor the warning about the last state
+
+#### Scenario: Gathering that the list does not hold
+- **WHEN** the client holds a list from before the opened gathering was created
+- **THEN** both links are disabled until the list has loaded again
+
+### Requirement: Actions while the list of gatherings loads again
+Cancelling a gathering, deleting it and taking a member back SHALL not wait for the list of gatherings to load again. After a deletion the list SHALL open without the deleted gathering, also before it has loaded again, and each project in it SHALL show the span of its remaining gatherings. Until the list opens, the links to the previous and the next gathering SHALL keep their targets.
+
+#### Scenario: List loads again after a cancellation or a deletion
+- **WHEN** the page of a gathering has the list of gatherings, an organizer cancels or deletes the gathering and the list then gets no answer
+- **THEN** the question closes after the cancellation, and after the deletion the list of gatherings opens with the gatherings loaded before, without the deleted one
+
+#### Scenario: Span of a project after a deletion
+- **WHEN** an organizer deletes the last gathering of a project that has an earlier one and the list of gatherings then gets no answer
+- **THEN** the project shows the span of the earlier gathering in the list
+
+#### Scenario: Links between a deletion and the list
+- **WHEN** the links lead to both neighbours, an organizer deletes the gathering and its page still shows while the list of gatherings opens
+- **THEN** both links keep their targets
+
+#### Scenario: List loads again after a member was taken back
+- **WHEN** an organizer chooses "Take back" for a member and the list of gatherings then gets no answer
+- **THEN** the notice names the member and the focus moves as it does with an answer
+
+### Requirement: Edit action in a row
+A row of a gathering that is neither cancelled nor ended SHALL offer a link that opens the form of that gathering, in the gathering list by date and by project and on the page of a project. It SHALL show only an icon, have no visible edge and carry the accessible name "Edit {title}", in German "{title} bearbeiten". A row of a cancelled or ended gathering SHALL offer no such link.
+
+#### Scenario: Gathering list in both orders
+- **WHEN** an organizer opens the gathering list with the upcoming gathering "Rehearsal weekend" in a current project, by project and then by date
+- **THEN** its row offers the link "Edit Rehearsal weekend", in German "Rehearsal weekend bearbeiten", in both orders, and the link opens the form of that gathering
+
+#### Scenario: Page of a project
+- **WHEN** an organizer opens the page of a project with five upcoming gatherings and opens "More upcoming gatherings (2)"
+- **THEN** each of the five rows offers the link to edit its gathering
+
+#### Scenario: Gathering that runs today
+- **WHEN** the first day of a gathering has begun, its last day has not passed and it is not cancelled
+- **THEN** its row offers the link to edit it
+
+#### Scenario: Cancelled or ended gathering
+- **WHEN** the gathering list or the page of a project shows the row of a cancelled gathering, also one whose first day still lies ahead, or of an ended gathering
+- **THEN** the row offers no link to edit it
+
+### Requirement: Place of the edit action in a row
+The edit action SHALL stand at the end of the row, on a narrow and on a wide screen. Where the row is too narrow for the title to stand beside it, it SHALL stand at the right below the state of the responses. In a list whose rows stand in columns, the states of the responses SHALL share one right edge, also when only some rows offer the action.
+
+#### Scenario: Phone
+- **WHEN** a row with the edit action is shown at 320 px and at 390 px
+- **THEN** the action stands to the right of the title inside the row, is at least 44 px wide and high, and the page has no horizontal scrollbar
+
+#### Scenario: Enlarged text
+- **WHEN** a row with the edit action is shown at 390 px with text at 150 %, at 170 % and at 200 %
+- **THEN** the action stands inside the row below the state of the responses and the page has no horizontal scrollbar
+
+#### Scenario: Cancelled gathering between others
+- **WHEN** the gathering list at 1280 px shows a cancelled and an upcoming gathering in the group of one project
+- **THEN** the states of the responses of both rows end at the same right edge, and the action stands to the right of it in the row of the upcoming gathering
+
+### Requirement: Notice after saving from the gathering list
+After a save returned to the gathering list, the list SHALL show the notice "{title}, {span} saved.", in German "{title}, {span} gespeichert.", as a success alert below its head and SHALL move the focus to it. The title SHALL travel in the state of the navigation, never in the address of the page. Opening the gathering list any other way SHALL show no such notice.
+
+#### Scenario: Return after saving
+- **WHEN** an organizer opens the form of "Probe" on 5 December 2026 from the gathering list, changes the title to "Generalprobe" and saves
+- **THEN** the gathering list shows "Generalprobe, Sat, December 5, 2026 saved." with the focus on it and lists the gathering with its new title
+
+#### Scenario: Back to the list
+- **WHEN** the gathering list shows the notice, the organizer opens a gathering and goes back with the Back button of the browser
+- **THEN** the gathering list shows no notice
+
+### Requirement: Destination of Save in the form of a stored gathering
+"Save" in the form that changes a stored gathering SHALL go where "Cancel in the form of a stored gathering" leads, also when the gathering no longer lies in the project whose page opened the form.
+
+#### Scenario: Save returns to the gathering list
+- **WHEN** an organizer opens the form that changes a gathering from a row of the gathering list and saves
+- **THEN** the gathering list opens in the order it was shown in
+
+#### Scenario: Save returns to the page of a project
+- **WHEN** an organizer opens the form that changes a gathering from a row on the page of the project Sommer and saves
+- **THEN** the page of the project Sommer opens
+
+#### Scenario: Tick of the project removed
+- **WHEN** an organizer opens the form that changes a gathering from a row on the page of the project Sommer, removes the tick of Sommer and saves
+- **THEN** the page of the project Sommer opens, names the saved gathering in its notice and no longer lists it
+
+#### Scenario: Save after the question about the mail
+- **WHEN** an organizer opens the form from a row of the gathering list, changes the first day of a gathering with a member to tell, saves and answers the question about the mail
+- **THEN** the gathering list opens with the notice that names the saved gathering
+
+#### Scenario: Save after the project was refused as deleted
+- **WHEN** an organizer opens the form that changes a gathering from a row on the page of the project Sommer, the server answers "Save" that Sommer no longer exists and the organizer saves again
+- **THEN** the gathering list opens with the notice that names the saved gathering
+
+### Requirement: Deleted project whose page opened the form of a stored gathering
+Once the server refused the project whose page opened the form of a stored gathering as deleted, or when the first list of projects does not hold it, the gathering list SHALL take the place of the page of the project for "Cancel" and "Save".
+
+#### Scenario: Project refused as deleted
+- **WHEN** an organizer opens the form from a row on the page of the project Sommer, the server answers "Save" that Sommer no longer exists and the organizer presses "Cancel"
+- **THEN** the gathering list opens
+
+#### Scenario: Project deleted meanwhile
+- **WHEN** an organizer opens the form from a row on the page of a project, another organizer deletes the project and the organizer presses "Cancel" once the data of the project is out of date
+- **THEN** the page for a missing record of `user-interface` shows and reads "Perhaps the project was deleted."
+
+### Requirement: Suggested titles and places
+The fields "Title", in German "Titel", and "Places (optional)", in German "Orte (freiwillig)", SHALL suggest titles and places of all stored gatherings, whether upcoming, past or cancelled, in the form of a new and of a stored gathering. A title or a place that no gathering has SHALL stay possible, and choosing a suggestion SHALL never be required.
+
+#### Scenario: Title of a past gathering
+- **WHEN** a past gathering is titled "Regular rehearsal" and an organizer types "reg" into "Title" in the form of a new gathering
+- **THEN** a list below the field suggests "Regular rehearsal"
+
+#### Scenario: Form of a stored gathering
+- **WHEN** another gathering has the place "Wernigerode" and an organizer opens the form of a stored gathering and types "wer" into the field of the places
+- **THEN** a list below the field suggests "Wernigerode"
+
+#### Scenario: New value
+- **WHEN** an organizer types the title "Summer party" and the place "Harzburg", which no gathering has, and saves
+- **THEN** Adunata stores the gathering with "Summer party" and "Harzburg"
+
+### Requirement: Own values of an edited gathering
+The form of a stored gathering SHALL NOT count the title and the places of that gathering for the suggestions, so it suggests only values that another gathering has.
+
+#### Scenario: Value of the edited gathering only
+- **WHEN** only one gathering has the place "Wernigerodee" and an organizer opens this entry for changes in its form and deletes the last "e"
+- **THEN** no list shows
+
+### Requirement: Opening the suggestions
+The list SHALL open when an organizer types and at least one suggestion fits the typed text. The focus, text that the form fills in and an entry opened for changes SHALL NOT open it before the organizer types. Without typed text or without a fitting suggestion no list and no message SHALL show.
+
+#### Scenario: Focus alone
+- **WHEN** an organizer stores a gathering with "Save & add another", in German "Speichern & Weiter", and the focus is on the title
+- **THEN** no list shows until the organizer types
+
+#### Scenario: Entry opened for changes
+- **WHEN** another gathering has the place "Köln" and an organizer opens the entry "Köln" for changes with Backspace
+- **THEN** no list shows, and after the organizer deletes the "n" the list suggests "Köln"
+
+#### Scenario: Nothing fits
+- **WHEN** an organizer types "xyz" and no title has these letters
+- **THEN** no list and no message shows
+
+#### Scenario: Only spaces
+- **WHEN** an organizer types a space into the empty title
+- **THEN** no list shows
+
+### Requirement: Search of the suggestions
+A suggestion SHALL fit when it holds the typed characters in their order, also with other characters between them. Case and spaces around the typed text SHALL not matter.
+
+#### Scenario: Part of a value
+- **WHEN** a gathering has the place "Parish hall Wernigerode" and an organizer types "WERNI" into the field of the places
+- **THEN** the list suggests "Parish hall Wernigerode"
+
+#### Scenario: Letter doubled
+- **WHEN** a gathering has the place "Salzburg" and an organizer types "saal"
+- **THEN** the list does not suggest "Salzburg"
+
+#### Scenario: Letter left out
+- **WHEN** a gathering has the place "Köln" and an organizer types "kln"
+- **THEN** the list suggests "Köln"
+
+### Requirement: Order and number of the suggestions
+The list SHALL show at most 5 suggestions, the closest match first. A value that starts with the typed text SHALL stand before one with a later word that starts with it, that one before a value that holds it only inside a word, and that one before a value with other characters between the typed ones. Equally close values SHALL stand by the number of gatherings that have them, the highest first, and then by the alphabet of the language that Adunata shows.
+
+#### Scenario: Match before frequency
+- **WHEN** five gatherings are titled "Dress rehearsal", one is titled "Rehearsal weekend" and an organizer types "reh"
+- **THEN** "Rehearsal weekend" stands before "Dress rehearsal"
+
+#### Scenario: Frequency between equal matches
+- **WHEN** one gathering is titled "Rehearsal", three are titled "Rehearsal weekend" and an organizer types "reh"
+- **THEN** "Rehearsal weekend" stands before "Rehearsal"
+
+#### Scenario: More than five
+- **WHEN** seven different titles start with "Reh" and an organizer types "reh"
+- **THEN** the list shows five of them
+
+### Requirement: Values left out of the suggestions
+Values that differ only in case SHALL give one suggestion, in the spelling that most gatherings have, and SHALL count together. Between equally frequent spellings the one with the upper case first SHALL show. The field of the places SHALL not suggest a place that is already an entry of the field, without regard to case, nor a stored place with a comma, because no gathering can be saved with it.
+
+#### Scenario: Two spellings
+- **WHEN** two gatherings have the place "Köln", one has "köln" and an organizer types "k"
+- **THEN** the list suggests "Köln" once and not "köln"
+
+#### Scenario: Chosen place
+- **WHEN** the field holds the entry "köln", other gatherings have the places "Köln" and "Königswinter" and an organizer types "kö"
+- **THEN** the list suggests only "Königswinter"
+
+#### Scenario: Stored place with a comma
+- **WHEN** a gathering has the stored place "Music academy, Springfield" and an organizer types "music"
+- **THEN** the list does not suggest it
+
+### Requirement: Keys of the suggestions
+The list SHALL open without a marked suggestion, and typing SHALL remove the mark. The arrow keys down and up SHALL mark the next and the previous suggestion, go on at the other end of the list and leave the focus and the typed text as they are. Enter SHALL choose the marked suggestion and not save the form. Without a mark every key SHALL work as without the list. The pointer SHALL never mark a suggestion.
+
+#### Scenario: Choose with the keyboard
+- **WHEN** the list below the title suggests "Rehearsal weekend" first and the organizer presses the arrow key down and Enter
+- **THEN** the title reads "Rehearsal weekend", the list is closed, the focus is in the title and nothing is saved
+
+#### Scenario: Enter without a mark in the title
+- **WHEN** a valid form shows suggestions below the title, none is marked and the organizer presses Enter
+- **THEN** Adunata saves the gathering with the typed title
+
+#### Scenario: Enter without a mark in the places
+- **WHEN** an organizer types "Hal", the list suggests "Halle" without a mark and the organizer presses Enter
+- **THEN** the field shows the entry "Hal"
+
+#### Scenario: Up from the typed text
+- **WHEN** the list shows three suggestions without a mark and the organizer presses the arrow key up
+- **THEN** the third suggestion is marked
+
+### Requirement: Repeats of a held Enter
+While an organizer holds Enter in "Title" or in the field of the places, only the first press SHALL count. Its repeats SHALL do nothing, with or without a marked suggestion and whether the list is open or not.
+
+#### Scenario: Enter held on a marked suggestion
+- **WHEN** a valid form suggests "Rehearsal" below the title, the organizer marks it and holds Enter
+- **THEN** the title reads "Rehearsal" and nothing is saved
+
+### Requirement: Choosing a suggestion
+A click, a tap or Enter on a suggestion SHALL choose it, close the list and keep the focus in the field. In "Title" it SHALL replace the typed text. In the field of the places it SHALL become an entry in place of the typed text, at the position where typed text would become one, and SHALL be announced like any added place.
+
+#### Scenario: Click on a place
+- **WHEN** an organizer types "wer" into the field of the places and clicks the suggestion "Wernigerode"
+- **THEN** the field shows the entry "Wernigerode" and no entry "wer", the input is empty and has the focus, and the status element reads "Wernigerode added.", in German "Wernigerode hinzugefügt."
+
+#### Scenario: Changed place keeps its position
+- **WHEN** the field holds "Köln" and "Düsseldorf", the organizer opens "Köln", replaces the text by "bo" and chooses the suggestion "Bonn"
+- **THEN** the field holds "Bonn" and "Düsseldorf" in this order
+
+### Requirement: Closing the suggestions
+Escape, leaving the field, a press beside the field and the list, saving and turning the typed text into an entry SHALL close the list without choosing a suggestion, also a marked one. Escape SHALL keep the typed text and the focus. The next typed character SHALL open the list again.
+
+#### Scenario: Escape
+- **WHEN** the list below the field of the places is open for "wer" and the organizer presses Escape
+- **THEN** the list is closed, the input still holds "wer" and has the focus, and typing "n" opens the list again
+
+#### Scenario: Tab with a marked suggestion
+- **WHEN** an organizer types "wer" into the field of the places, marks "Wernigerode" and presses Tab
+- **THEN** the list is closed, the field shows the entry "wer" and the focus is on the next field
+
+#### Scenario: Refused save
+- **WHEN** the list below the title is open, no first day is chosen and the organizer presses Enter without a mark
+- **THEN** the list is closed and the focus is on the first day
+
+### Requirement: Suggestions for screen readers
+Both inputs SHALL be comboboxes with a list of suggestions, named by their label, that say whether the list is open and which suggestion is marked. The list SHALL carry the name of its field. The hint, the sentence about the keys and the announcements of the places SHALL stay.
+
+#### Scenario: Marked suggestion
+- **WHEN** an organizer types "reg" into the title and presses the arrow key down
+- **THEN** the title is an expanded combobox named "Title", in German "Titel", whose active descendant is the selected option "Regular rehearsal" in a listbox of the same name
+
+#### Scenario: Closed list
+- **WHEN** the list is closed
+- **THEN** the combobox is not expanded and names neither a list nor an active descendant
+
+### Requirement: Look of the suggestions
+The list SHALL be as wide as its field and lie inside the window. A suggestion SHALL be at least 2.75rem high and break its text instead of cutting it. A list that is higher than the room SHALL scroll and keep the marked suggestion in view. The marked suggestion SHALL have an outline in the highlight colour while the operating system forces its own colours.
+
+#### Scenario: Narrow window with enlarged text
+- **WHEN** a gathering has a title of 100 characters without spaces and an organizer types its first letters at 390 px with text at 200 %
+- **THEN** the list lies inside the window, the title wraps inside its suggestion and the page does not scroll sideways
+
+### Requirement: Form without the list of gatherings
+The form SHALL not wait for the list of gatherings, neither when it opens nor when it saves. While that list is missing or has failed, both fields SHALL work without suggestions, and no failure SHALL show.
+
+#### Scenario: List fails
+- **WHEN** an organizer opens the form of a new gathering, the server answers the request for the list of gatherings with status 500 and the organizer fills the form and saves
+- **THEN** no list and no failure shows, and Adunata stores the gathering
+
+#### Scenario: Save before the first answer
+- **WHEN** an organizer stores "Winter party" with "Save & add another" before the first request for the list of gatherings has its answer
+- **THEN** Adunata requests the list again after that answer, and typing "win" into the title suggests "Winter party" once the new answer is there
+
+#### Scenario: List without an answer after the save
+- **WHEN** the suggestions have loaded, an organizer stores a gathering with "Save & add another" and the list of gatherings then gets no answer
+- **THEN** the form is ready for the next gathering, and the title still has suggestions
+
+### Requirement: Marks of a gathering
+A gathering SHALL carry two independent marks, one that its start and end are not fixed yet and one that its places are not fixed yet. The API SHALL carry `daysProbable` wherever it carries `start` and `end` of a gathering and `placesProbable` wherever it carries its `places`. In `GatheringInput` an absent mark SHALL mean that it is not set. Start and end SHALL stay required.
+
+#### Scenario: One mark
+- **WHEN** an organizer creates a gathering at "Harz" with `placesProbable` true and without `daysProbable`
+- **THEN** reading it returns `placesProbable` true and `daysProbable` false
+
+#### Scenario: New gathering with marks
+- **WHEN** an organizer creates a gathering with both marks
+- **THEN** Adunata stores it and queues no mail
+
+#### Scenario: Marked days without a day
+- **WHEN** an organizer saves a gathering with `daysProbable` true and without a first day
+- **THEN** Adunata refuses the save as it does without the mark
+
+### Requirement: Places not fixed need a place
+A gathering without a place SHALL carry no mark of the places. A save with `placesProbable` true and no place SHALL succeed and store the mark as not set.
+
+#### Scenario: Save without a place
+- **WHEN** a request changes a gathering without invited members to `places` `[]` and `placesProbable` true
+- **THEN** the answer has status 200 and holds `placesProbable` false
+
+#### Scenario: Last place removed
+- **WHEN** an organizer removes the only place of a gathering with marked places, saves, and later adds the place "Harz" in a new visit to the form
+- **THEN** the checkbox of the places has no tick
+
+### Requirement: Marked gathering works like any other
+Apart from `gathering-changes`, a mark SHALL change no rule about a gathering. Members SHALL see a marked gathering, get invitations to it and answer it. The order of the lists, the last day to answer and whether a gathering has begun or ended SHALL follow the entered days.
+
+#### Scenario: Answer to a marked gathering
+- **WHEN** a member opens the personal link of a gathering with both marks and accepts
+- **THEN** Adunata stores the response as for a gathering without marks
+
+#### Scenario: Marked days in the past
+- **WHEN** the last day of a gathering with marked days has passed
+- **THEN** the gathering is past in every list
+
+### Requirement: Stored gatherings without marks
+An upgrade SHALL leave both marks of every stored gathering unset and SHALL queue no mail.
+
+#### Scenario: Upgrade
+- **WHEN** an instance with an invited member and a gathering at "Harz" is upgraded and an organizer then saves the gathering with only a new title
+- **THEN** both marks are not set and the save raises no question about a mail
+
+### Requirement: Checkboxes for the marks in the form
+The form of a gathering SHALL show the checkbox "Not fixed yet", in German "Stehen noch nicht fest", directly below the field of the places, and the checkbox "Not fixed yet", in German "Steht noch nicht fest", below start and end and above the day strip.
+
+#### Scenario: New gathering
+- **WHEN** an organizer opens the form for a new gathering
+- **THEN** both checkboxes have no tick
+
+#### Scenario: Stored marks
+- **WHEN** an organizer opens the form of a gathering whose days are marked and whose places are not
+- **THEN** only the checkbox below start and end has a tick
+
+### Requirement: Hints of the checkboxes for the marks
+Each checkbox for a mark SHALL have a hint below it that also describes it for a screen reader: "Members read “Probably” before the places.", in German "Mitglieder lesen „Voraussichtlich“ vor den Orten.", and "Members read “Probably” before start and end.", in German "Mitglieder lesen „Voraussichtlich“ vor Beginn und Ende.".
+
+#### Scenario: Two checkboxes for a screen reader
+- **WHEN** a screen reader reads both checkboxes
+- **THEN** each has the name "Not fixed yet" and its own hint as its description
+
+### Requirement: Checkbox of the places without a place
+The checkbox of the places SHALL be disabled and show no tick while the field of the places holds neither an entry nor typed text. A tick set before SHALL come back when the field holds a place again before the gathering is saved or the form is left.
+
+#### Scenario: Form without a place
+- **WHEN** an organizer opens the form for a new gathering
+- **THEN** the checkbox of the places is disabled, and it can be ticked as soon as the organizer types "Harz"
+
+#### Scenario: Place replaced
+- **WHEN** an organizer ticks the checkbox, removes the only place and enters "Celle"
+- **THEN** the checkbox is disabled without a tick in between and has its tick again with "Celle"
+
+#### Scenario: Only place opened for changes
+- **WHEN** an organizer opens the only place of a gathering with marked places for changes
+- **THEN** the checkbox stays enabled and keeps its tick
+
+### Requirement: Marks after Save & add another
+After "Save & add another", in German "Speichern & Weiter", the form SHALL keep the mark of the places as the save stored it and clear the mark of start and end.
+
+#### Scenario: Next gathering
+- **WHEN** an organizer saves a new gathering at "Harz" with both checkboxes ticked through "Save & add another"
+- **THEN** the form shows "Harz" with the tick of the places, empty days and no tick below start and end
+
+#### Scenario: Next gathering after one without a place
+- **WHEN** an organizer ticks the checkbox of the places, removes the only place, saves through "Save & add another" and enters "Celle" for the next gathering
+- **THEN** the checkbox of the places has no tick
+
+#### Scenario: Refused save
+- **WHEN** Adunata refuses such a save
+- **THEN** both ticks stay
+
+### Requirement: Marked places in a line with the month
+Where the month and the year follow the places in one line, that line SHALL start with month and year when the places are marked, followed by a comma and the marked places. This SHALL hold for the overview of a gathering, the response page, the cards behind a link to a project and the place line of every mail. The line SHALL never show the mark of the days.
+
+#### Scenario: Marked place
+- **WHEN** a member opens the personal link of a gathering in March 2027 at "Harz" with marked places
+- **THEN** the italic line reads "March 2027, probably Harz", in German "März 2027, voraussichtlich Harz"
+
+#### Scenario: Several marked places in a mail
+- **WHEN** Adunata invites a member to a gathering in March 2027 at "Hannover" and "Celle" with marked places
+- **THEN** the place line of both parts reads "March 2027, probably Hannover and Celle", in German "März 2027, voraussichtlich Hannover und Celle"
+
+#### Scenario: Only the days are marked
+- **WHEN** only the days of a gathering in March 2027 at "Harz" are marked
+- **THEN** the line reads "Harz, March 2027", in German "Harz, März 2027"
+
+### Requirement: Marked places in a row of the gathering list
+A row of the gathering list, also on the page of a project, SHALL show marked places as "Probably Harz", in German "Voraussichtlich Harz".
+
+#### Scenario: Two marked places
+- **WHEN** an organizer opens the list with a gathering at "Hannover" and "Celle" with marked places
+- **THEN** its row shows "Probably Hannover and Celle", in German "Voraussichtlich Hannover und Celle"
+
+### Requirement: Marks in the cancellation mail
+The cancellation mail SHALL show the marks in its subject, its place line, its full date and its sentence. The English sentence SHALL leave out marked places, as it does for a gathering without a place, because "in" does not go with the mark.
+
+#### Scenario: Cancelled with both marks
+- **WHEN** an organizer cancels "Probenwochenende" at "Harz" from 12 to 14 March 2027 without times and with both marks
+- **THEN** the subject reads "Cancelled: Probenwochenende, probably March 12–14, 2027", in German "Abgesagt: Probenwochenende, voraussichtlich 12.–14. März 2027"
+- **AND** both parts hold the place line "March 2027, probably Harz", in German "März 2027, voraussichtlich Harz", and the sentence "Probenwochenende, probably March 12–14, 2027, does not take place. There is nothing more for you to do.", in German "Probenwochenende, voraussichtlich 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."

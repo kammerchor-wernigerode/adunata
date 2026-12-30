@@ -437,7 +437,7 @@ When search and "Show" leave no row, the list SHALL name the search term and whe
 - **THEN** the list of sections opens with "Alto was saved." and Alto as its last row with "2 members"
 
 ### Requirement: Members that do not load in the form of a section
-When the members cannot be loaded, the alert of "Page that does not load" of the user interface SHALL stand in place of the list "Members", on the form of a new section too. "Save" SHALL then store the name without a change of members, also when ticks were set before the list failed to load. The ticks SHALL return once the list loads again.
+When the members cannot be loaded, the alert of "Page that does not load" of the user interface SHALL stand in place of the list "Members", on the form of a new section too. "Save" SHALL then store the name without a change of members. A list that shows SHALL stay with its ticks when it fails to load again, with the warning about the last state of `user-interface`, and "Save" SHALL store its ticks.
 
 #### Scenario: Members fail to load
 - **WHEN** an organizer opens the form of a new section and `GET /api/members` fails
@@ -445,7 +445,7 @@ When the members cannot be loaded, the alert of "Page that does not load" of the
 
 #### Scenario: Members fail to load again after ticks
 - **WHEN** an organizer ticks Ben on the form of Alto, a new load of `GET /api/members` fails and the organizer presses "Save"
-- **THEN** the alert stands in place of the list and the save sends no member to put in or take out
+- **THEN** the list stayed with Ben ticked below the warning, and the save puts Ben into Alto
 
 ### Requirement: Narrow list "Members"
 A name of 100 characters in the list "Members" SHALL wrap and never be cut. The status at the end of a row SHALL wrap or move below the name and never leave the row. The form SHALL scroll only vertically at 320 px and at 390 px with text at 200 %.
@@ -544,7 +544,7 @@ When the members cannot be loaded, the alert of "Page that does not load" of the
 
 #### Scenario: Back while the members fail
 - **WHEN** an organizer presses "Delete section" on the form of Alto while it has 22 members, `GET /api/members` fails while the question is open and the organizer presses "Back"
-- **THEN** no request to delete goes out, the section "Delete section" shows the alert with "Try again", in German "Erneut versuchen", in place of the text, the button "Delete section" is disabled and "Try again" has the focus
+- **THEN** no request to delete goes out, the section "Delete section" keeps "Alto has 22 members.", the button "Delete section" is enabled and has the focus, and the warning about the last state of `user-interface` stands above the page
 
 ### Requirement: Alert after a confirmed deletion of a section
 After the deletion of a section the list SHALL open with a success alert and the focus on it, with the name and the number of members of the section in the state of the navigation. For a section without members it SHALL say "Alt was deleted.", in German "Alt ist gelöscht."

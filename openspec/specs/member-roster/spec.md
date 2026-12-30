@@ -434,15 +434,15 @@ A chip of the group "Sections", in German "Register", that the organizer chose r
 - **THEN** the address is `/members` with the chip "Alto" in its parameter `sections`, which the router writes for a chip as `sections=%223%22`, and the chip "Alto" is on
 
 ### Requirement: One load on a failed reload of the member list
-When "Members", in German "Mitglieder", in the header reloads the open member list and the load fails, Adunata SHALL load the members once and SHALL NOT start a second load after the failure. The page SHALL name the failure with "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.".
+When "Members", in German "Mitglieder", in the header reloads the open member list and the load fails, Adunata SHALL load the members once and SHALL NOT start a second load after the failure. The list SHALL stay with the warning about the last state of `user-interface`.
 
 #### Scenario: Reload answered with an error status
 - **WHEN** an organizer on `/members` chooses "Members" in the header and the server answers `GET /api/members` with status 500
-- **THEN** exactly one more request `GET /api/members` goes out and the page shows "Adunata did not answer. Try again in a moment."
+- **THEN** exactly one more request `GET /api/members` goes out, the list stays and the page shows "Adunata did not answer. You see the last state."
 
 #### Scenario: Reload without an answer
 - **WHEN** an organizer on `/members` chooses "Members" in the header and every request `GET /api/members` fails without an answer from the server
-- **THEN** exactly one more request `GET /api/members` goes out and the page shows "Adunata did not answer. Try again in a moment."
+- **THEN** exactly one more request `GET /api/members` goes out, the list stays and the page shows "Adunata did not answer. You see the last state."
 
 ### Requirement: Back after deleting a member
 After the deletion of a member the member list SHALL take the place of the form of the member in the history of the browser, so "Back" never opens the form of the deleted member. A save of the form SHALL keep adding the member list to the history as before.
@@ -736,7 +736,7 @@ When the server refuses the language of a member with the code `invalid`, the fo
 - **THEN** the field "Language of mail" has `aria-invalid="true"` and the focus and shows the text, and every value stays
 
 ### Requirement: Return to the member list
-When an organizer returns from the form of a member or of a new member to the member list, the list SHALL show the search, the filter "Show", in German "Anzeigen", the chips of the group "Sections", in German "Register", and the page it had when the organizer left it. This SHALL hold for "Cancel", in German "Abbrechen", "Save", in German "Speichern", the deletion of the member, the link "Members", in German "Mitglieder", in the breadcrumbs and Back in the browser.
+When an organizer returns from the form of a member or of a new member to the member list, the list SHALL show the search, the filter "Show", in German "Anzeigen", the chips of the group "Sections", in German "Register", and the page it had when the organizer left it. This SHALL hold for "Cancel", in German "Abbrechen", "Save", in German "Speichern", the deletion of the member, the link "Members", in German "Mitglieder", in the breadcrumbs Back in the browser and the link "To the members", in German "Zu den Mitgliedern", after the member no longer exists.
 
 #### Scenario: Cancel
 - **WHEN** an organizer turns on the chip "Alto" with the id 3, sets "Show" to "Active", in German "Aktive", searches for "an", turns to page 2, opens a member from the list and presses "Cancel", in German "Abbrechen"
@@ -767,7 +767,7 @@ When an organizer returns from the form of a member or of a new member to the me
 - **THEN** no chip is on, as the address of that entry says, the search field reads "an" and the list shows page 1
 
 #### Scenario: Member gone before the form opens
-- **WHEN** an organizer with the chip "Alto" on and the search "an" opens the form of a member who does not exist anymore, so that the member list opens instead
+- **WHEN** an organizer with the chip "Alto" on and the search "an" opens the form of a member who does not exist anymore and presses "To the members" on the page for a missing record
 - **THEN** the chip "Alto" is on and the search field reads "an"
 
 #### Scenario: Chip disappears with its last member
