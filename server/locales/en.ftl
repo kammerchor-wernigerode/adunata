@@ -1095,6 +1095,7 @@ taken-out-taken-back = { $name } stands at this gathering again, not notified ye
 taken-out-page-title = Line-up at { $title }
 taken-out-legend = Line-up at this gathering
 taken-out-view = Taken out
+taken-out-nobody = Nobody from the line-up is at this gathering.
 taken-out-status = { $standing } of { $total } stand at this gathering
 taken-out-status-removing = { $count ->
         [one] one is taken out
