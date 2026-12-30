@@ -52,13 +52,15 @@ No record and no section, because the description of the API is generated from t
 
 ### Expiry and the number in the log
 
-`line_ups_and_links` counts the rows of a shortlist. A new field was rejected, because the shortlist expires with the line-up under one rule. `projects_with_line_up_or_links` also has to find a project that holds only a shortlist, otherwise it would never expire. The question before a shorter retention period keeps its text, which sums up the data of a past project and does not name asked members either.
+`line_ups_and_links` counts the rows of a shortlist. A new field was rejected, because the shortlist expires with the line-up under one rule. `projects_with_line_up_or_links` also has to find a project that holds only a shortlist, otherwise it would never expire. The question before a shorter retention period names the shortlists too, because an organizer who confirms it loses them for good.
 
 Place: the concept "Retention of personal data". No record, because the period and its rule stay.
 
 ### Ticks live in the page
 
 The page keeps its ticks as "Set line-up" does, as changes against the stored shortlist. When the list loads again, unchanged rows follow it, and a member who became asked meanwhile loses the checkbox and the tick. The storage of the selection for an invitation was rejected, because it serves the way between two steps, and this page has one.
+
+"Save" is locked while a preselection loads. Otherwise a save would report success without the members the organizer just chose. Dropping the late answer was rejected, because it would leave them out as silently.
 
 "Save" sends the request also without a changed tick. This needs no second path and gives the notice that the issue asks for in every case.
 

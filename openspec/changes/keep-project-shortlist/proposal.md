@@ -24,6 +24,7 @@ None. The shortlist is a state of a member in a project and belongs to `projects
 
 - `projects`: the shortlist with its routes, its section on the page of a project and the page "Shortlist members", the variants of the buttons on the page of a project, the deletion of a project and the expiry of its line-up.
 - `member-data-export`: an entry in `projects` says whether the project shortlists the member.
+- `instance-settings`: the question before a shorter retention period names the shortlists.
 - `service-operation`: the number `line_ups_and_links` counts expired rows of a shortlist too.
 - `user-interface`: the breadcrumbs of the new page and the order of the focus on the page of a project.
 

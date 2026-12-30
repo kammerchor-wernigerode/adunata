@@ -248,11 +248,19 @@ The row of an active member who is asked or in the line-up SHALL have no checkbo
 - **THEN** the rows of Hugo and Clara have no checkbox and read "asked" and "in the line-up", and every other active member is ticked
 
 ### Requirement: Preselection on the page "Shortlist members"
-"Apply a preselection", in German "Vorauswahl übernehmen", SHALL offer the options of the selection of members for a project, SHALL tick each member with a checkbox among the active members of the choice and SHALL never remove a tick. Its running load, its failed load and the failed load of the projects SHALL behave as in the step "Choice" of an invitation.
+"Apply a preselection", in German "Vorauswahl übernehmen", SHALL offer the options of the selection of members for a project, SHALL tick each member with a checkbox among the active members of the choice and SHALL never remove a tick. Its running load, its failed load and the failed load of the projects SHALL behave as in the step "Choice" of an invitation. While the members of a chosen preselection load, "Save" SHALL be locked too, so that no save leaves them out.
 
 #### Scenario: Line-up of another project
 - **WHEN** an organizer applies the line-up of Passion, which holds Anton, who is shortlisted, Pia, who is not, and Hugo, who is asked for this project
 - **THEN** Anton reads "shortlisted", Pia reads "is added", Hugo has no checkbox and the status line starts with "2 applied, 1 of them were ticked already.", in German "2 übernommen, 1 davon waren schon angehakt."
+
+#### Scenario: Inactive member in the choice
+- **WHEN** an organizer clears the tick of Ben, who is inactive and shortlisted, and applies a gathering that invited Ben and Pia
+- **THEN** Pia reads "is added", Ben keeps the cleared tick and the status line starts with "1 applied."
+
+#### Scenario: Save while a preselection loads
+- **WHEN** an organizer applies the line-up of Passion and the server has not answered yet
+- **THEN** "Save" is locked, ticking a member by hand still works, and "Save" is free once the members of Passion are ticked
 
 #### Scenario: Own project not offered
 - **WHEN** an organizer opens "Choose a preselection" on the page of Weihnachtsoratorium

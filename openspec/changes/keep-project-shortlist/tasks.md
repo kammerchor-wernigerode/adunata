@@ -30,6 +30,8 @@
 - [x] 4.3 Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the specs quote them.
 - [x] 4.4 Test the texts of the rows, members without a checkbox, the preselection, "Select all shown", the view, the status line, the content of the request, a save without a change, a failed save and a deleted project.
 - [x] 4.5 Add an end-to-end test that shortlists members, sees them on the page of the project, takes one out again and checks that no mail arrived, and check the page at 390 px with text at 200 %.
+- [x] 4.6 Tick only active members through a preselection and lock "Save" while one loads. Test both.
+- [x] 4.7 Name the shortlists in the question before a shorter retention period.
 
 ## 5. Documentation
 
