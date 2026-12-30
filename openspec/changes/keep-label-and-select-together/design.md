@@ -34,7 +34,11 @@ The markup stays the same in both forms, so a container query decides and not `u
 
 ### Same left edge through equally wide labels
 
-Below `reading` each label reserves the width of the wider of the two labels. It carries the text of the other label in a data attribute and renders it with `::after` as a block without height and with `visibility: hidden`. The label is a flex row by default, so it becomes a column in this form for the hidden text to lie below and not beside the visible one. The hidden text does not enter the accessible name of the select. On a wide page the hidden text is off, so the distance between label and select stays as today.
+Below `reading` each label grows up to the width of the wider of the two labels. It carries the text of the other label in a data attribute and renders it with `::after` as a block without height and with `visibility: hidden`. The label is a flex row by default, so it becomes a column in this form for the hidden text to lie below and not beside the visible one. The hidden text does not enter the accessible name of the select. On a wide page the hidden text is off, so the distance between label and select stays as today.
+
+The width of the hidden text takes no part in the decision about the line break, because a flex container breaks its lines by the width of its items before they grow. The label starts at `min-content`. Its own text does not wrap, while the hidden text may break after every character, so `min-content` is the width of its own text. The label then grows into the free room up to `max-content`, the width of the wider text. A line without room for the wider label still keeps its select beside its label, which then starts further left.
+
+The skeleton uses the same classes and the translated texts of the labels, so its bars stand where the selects appear.
 
 Alternatives:
 
