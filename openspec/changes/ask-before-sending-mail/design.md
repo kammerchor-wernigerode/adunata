@@ -36,7 +36,11 @@ The four buttons use `QuestionDialog`. It gains a property for the variant of it
 
 Each place renders one controlled `QuestionDialog`, through the component `MailQuestion`, outside of the condition that shows its button. For a row of the overview that place is the overview itself, because a row moves to another group when its member answers meanwhile and would take the question with it. Title and description are fixed when it opens, as `DestructiveQuestion` does it. The question has no trigger of Radix, so Radix has no button to return the focus to. `MailQuestion` moves it in `onCloseAutoFocus`, after a close without a mail to the button and to the main heading when the button is gone. It moves the focus only when no other element has it. When the session ends during the send, the sign-in page opens and has put the focus on the mail address by then.
 
-After a success the question must be closed before a notice takes the focus, because an open dialog pulls the focus back. This concerns the notice in a row and the notice on the page of a member of a project. `onCloseAutoFocus` runs after the close, so `MailQuestion` gives the focus to the notice there. On the page of one invitation the focus returns to the button, as today.
+After a success the question must be closed before a notice takes the focus, because an open dialog pulls the focus back. This concerns the notice in a row and the notice on the page of a member of a project. `onCloseAutoFocus` runs after the close, so `MailQuestion` gives the focus to the notice there. On the page of one invitation the focus returns to the button, as today. The notice there enters its region while the question still hides the page from screen readers. The dialog spares only elements with `aria-live`, so the region carries `aria-live="polite"` next to `role="status"`.
+
+The notice of a row outlives a change of its group too. `OverviewContent` remembers the sent mails by invitation through `useRowMails`, because the row that opened the question is gone after such a change. It forgets a mail when its row leaves the list or offers the button again.
+
+The page of one invitation starts afresh for each invitation with `remountDeps`. Without it a jump in the history to another invitation would keep the question about the member of the page before.
 
 "Revoke link" keeps its own failure region on both pages. The failures of the four buttons show only in the question.
 
