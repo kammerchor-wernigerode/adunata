@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+import fcntl
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+USAGE = """usage: board sync | plan | self-check
+
+sync        write the order of the open issues into the GitHub Project and align the queue with its label
+plan        print what sync would write, change nothing
+self-check  assert the rule for the queue"""
+
+FACTORY = Path(__file__).resolve().parents[1]
+OVERVIEW = Path(os.environ.get("FACTORY_JOBS") or FACTORY / "jobs").resolve() / "overview.json"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "adunata/board.json"
+OWNER, REPO, PROJECT = "kammerchor-wernigerode", "adunata", 1
+REPOSITORY = f"{OWNER}/{REPO}"
+QUEUE_LABEL = json.loads((FACTORY / "config.json").read_text())["labels"]["queue"]
+REFINEMENT_LABEL = "needs-refinement"
+WAITING_STAGES = {"needs-info", "needs-human"}
+STEP, WAITS_FOR, LEADS_TO = "Step", "Waits for", "Leads to"
+NEEDS_YOU, IN_FACTORY, QUEUE, CANDIDATE, READY, BLOCKED, REFINEMENT = COLUMNS = [
+    "a6744149", "bafde112", "99b7fdf5", "4e679b2b", "8397b4f9", "69744fdf", "d1c74b6a",
+]
+URGENCY = ["Feature", "Bug", "Task"]
+LONGEST_CALL = 60
+
+ISSUES = """query($cursor:String,$owner:String!,$repo:String!){repository(owner:$owner,name:$repo){
+  issues(states:OPEN,first:100,after:$cursor){pageInfo{hasNextPage endCursor} nodes{
+    id number title issueType{name} labels(first:20){nodes{name}}
+    subIssues(first:100){nodes{state}} blockedBy(first:50){nodes{number state repository{nameWithOwner}}}}}}}"""
+BOARD = """query($owner:String!,$number:Int!){organization(login:$owner){projectV2(number:$number){id url
+  fields(first:50){nodes{... on ProjectV2FieldCommon{id name} ... on ProjectV2SingleSelectField{options{id name}}}}}}}"""
+CARDS = """query($cursor:String,$project:ID!){node(id:$project){... on ProjectV2{
+  items(first:100,after:$cursor,archivedStates:[ARCHIVED,NOT_ARCHIVED],orderBy:{field:POSITION,direction:ASC}){
+    pageInfo{hasNextPage endCursor} nodes{id isArchived content{... on Issue{id number repository{nameWithOwner}}}
+    step:fieldValueByName(name:"Step"){... on ProjectV2ItemFieldSingleSelectValue{optionId}}
+    waits:fieldValueByName(name:"Waits for"){... on ProjectV2ItemFieldTextValue{text}}
+    leads:fieldValueByName(name:"Leads to"){... on ProjectV2ItemFieldTextValue{text}}}}}}}"""
+
+
+def gh(*arguments, body=None):
+    try:
+        return subprocess.run(["gh", *arguments], input=body, capture_output=True, text=True, timeout=LONGEST_CALL)
+    except FileNotFoundError:
+        sys.exit("The GitHub CLI gh is not on the PATH.")
+    except subprocess.TimeoutExpired:
+        sys.exit(f"GitHub did not answer within {LONGEST_CALL} seconds.")
+
+
+def graphql(query, **variables):
+    run = gh("api", "graphql", "--input", "-", body=json.dumps({"query": query, "variables": variables}))
+    try:
+        answer = json.loads(run.stdout or "{}")
+    except json.JSONDecodeError:
+        sys.exit("GitHub took too long. Run the command again, it goes on where it stopped.")
+    if run.returncode or answer.get("errors"):
+        sys.exit(f"GitHub refused: {answer.get('errors') or run.stderr}")
+    return answer["data"]
+
+
+def pages(query, path, **variables):
+    cursor = None
+    while True:
+        node = graphql(query, cursor=cursor, **variables)
+        for key in path:
+            node = node[key]
+        yield from node["nodes"]
+        if not node["pageInfo"]["hasNextPage"]:
+            return
+        cursor = node["pageInfo"]["endCursor"]
+
+
+def mutate(mutations, size=25):
+    answers = []
+    for start in range(0, len(mutations), size):
+        chunk = mutations[start:start + size]
+        answers += graphql("mutation{" + " ".join(f"m{i}:{m}" for i, m in enumerate(chunk)) + "}").values()
+    return answers
+
+
+def mutation(name, fields, result="clientMutationId"):
+    arguments = ",".join(f"{key}:{value}" for key, value in fields.items())
+    return f"{name}(input:{{{arguments}}}){{{result}}}"
+
+
+def name_of(issue):
+    repository = issue["repository"]["nameWithOwner"]
+    return issue["number"] if repository == REPOSITORY else f"{repository}#{issue['number']}"
+
+
+def read_issues():
+    issues = {}
+    for node in pages(ISSUES, ["repository", "issues"], owner=OWNER, repo=REPO):
+        issues[node["number"]] = {
+            "id": node["id"],
+            "title": node["title"],
+            "kind": (node["issueType"] or {}).get("name"),
+            "labels": {label["name"] for label in node["labels"]["nodes"]},
+            "waits": sorted((name_of(b) for b in node["blockedBy"]["nodes"] if b["state"] == "OPEN"), key=str),
+            "has_open_parts": any(part["state"] == "OPEN" for part in node["subIssues"]["nodes"]),
+        }
+    return issues
+
+
+def read_board():
+    board = graphql(BOARD, owner=OWNER, number=PROJECT)["organization"]["projectV2"]
+    fields = {field["name"]: field for field in board["fields"]["nodes"]}
+    if not {STEP, WAITS_FOR, LEADS_TO} <= fields.keys():
+        sys.exit(f"The project needs the fields {STEP}, {WAITS_FOR} and {LEADS_TO}.")
+    columns = {option["id"]: option["name"] for option in fields[STEP]["options"]}
+    if not set(COLUMNS) <= columns.keys():
+        sys.exit(f"A column of the field {STEP} is gone. Put the id of its replacement into COLUMNS.")
+    cards = [
+        {
+            "id": node["id"],
+            "archived": node["isArchived"],
+            "issue": node["content"]["id"],
+            "number": node["content"]["number"],
+            STEP: (node["step"] or {}).get("optionId"),
+            WAITS_FOR: (node["waits"] or {}).get("text", ""),
+            LEADS_TO: (node["leads"] or {}).get("text", ""),
+        }
+        for node in pages(CARDS, ["node", "items"], project=board["id"])
+        if node["content"] and node["content"]["repository"]["nameWithOwner"] == REPOSITORY
+    ]
+    return {"id": board["id"], "url": board["url"], "fields": fields, "columns": columns, "cards": cards}
+
+
+def read_open_jobs():
+    if not OVERVIEW.exists():
+        sys.exit(f"{OVERVIEW} is missing. Run this in the checkout where the factory runs, or set FACTORY_JOBS.")
+    return {job["issue"]: job["stage"] for job in json.loads(OVERVIEW.read_text())["open"]}
+
+
+def belongs_in_queue(labeled, column, last, unrefined=False):
+    if column is None:
+        return labeled
+    moved_in = column == QUEUE and not unrefined
+    if last is None:
+        return labeled or moved_in
+    label_changed = labeled != last["labeled"]
+    card_moved = column != last["column"]
+    if label_changed or not card_moved:
+        return labeled
+    if column == QUEUE:
+        return labeled or moved_in
+    return labeled and last["column"] != QUEUE
+
+
+def choose_queue(issues, cards, jobs, state):
+    if state is None:
+        return {number for number, issue in issues.items() if QUEUE_LABEL in issue["labels"]}
+    columns = {card["number"]: card[STEP] for card in cards}
+    queue = set()
+    for number, issue in issues.items():
+        labeled = QUEUE_LABEL in issue["labels"]
+        unrefined = REFINEMENT_LABEL in issue["labels"]
+        last = state.get(str(number))
+        if labeled if number in jobs else belongs_in_queue(labeled, columns.get(number), last, unrefined):
+            queue.add(number)
+    return queue
+
+
+def depth(number, issues, seen=()):
+    if number in seen:
+        sys.exit(f"The issues block each other in a circle: {[*seen, number]}")
+    blockers = issues[number]["waits"] if number in issues else []
+    return 1 + max((depth(blocker, issues, (*seen, number)) for blocker in blockers), default=0)
+
+
+def followers(number, leads):
+    found, todo = set(), [number]
+    while todo:
+        new = set(leads.get(todo.pop(), [])) - found
+        found |= new
+        todo += new
+    return found
+
+
+def column_of(number, issues, queue, jobs, behind):
+    if number in jobs:
+        return NEEDS_YOU if jobs[number] in WAITING_STAGES else IN_FACTORY
+    if number in queue:
+        return QUEUE
+    if REFINEMENT_LABEL in issues[number]["labels"]:
+        return REFINEMENT
+    if issues[number]["waits"]:
+        return BLOCKED
+    return CANDIDATE if any(issues[n]["kind"] == "Feature" for n in (number, *behind)) else READY
+
+
+def urgency_of(kind):
+    return URGENCY.index(kind) if kind in URGENCY else len(URGENCY)
+
+
+def arrange(issues, queue, jobs):
+    leads = {number: sorted(n for n, issue in issues.items() if number in issue["waits"]) for number in issues}
+    rows = []
+    for number, issue in issues.items():
+        if issue["has_open_parts"] and number not in jobs and number not in queue:
+            continue
+        behind = followers(number, leads)
+        column = column_of(number, issues, queue, jobs, behind)
+        urgency = urgency_of(issue["kind"]) if column == READY else 0
+        rows.append({
+            "number": number,
+            "issue": issue["id"],
+            "place": (COLUMNS.index(column), urgency, depth(number, issues), -len(behind), number),
+            STEP: column,
+            WAITS_FOR: listed(issue["waits"]),
+            LEADS_TO: listed(leads[number]),
+        })
+    return sorted(rows, key=lambda row: row["place"])
+
+
+def listed(numbers):
+    return ", ".join(f"#{number}" if isinstance(number, int) else number for number in numbers)
+
+
+def set_label(number, wanted):
+    option = "--add-label" if wanted else "--remove-label"
+    run = gh("issue", "edit", str(number), "--repo", REPOSITORY, option, QUEUE_LABEL)
+    if run.returncode:
+        sys.exit(f"The label of #{number} did not change: {run.stderr}")
+    print(f"#{number}: label {QUEUE_LABEL} {'added' if wanted else 'removed'}")
+
+
+def align_cards(board, rows):
+    project = json.dumps(board["id"])
+    known = {card["issue"] for card in board["cards"]}
+    wanted = {row["issue"] for row in rows}
+    stale = [card for card in board["cards"] if card["issue"] not in wanted]
+    mutate([mutation("deleteProjectV2Item", {"projectId": project, "itemId": json.dumps(card["id"])}) for card in stale])
+    missing = [row for row in rows if row["issue"] not in known]
+    added = mutate([
+        mutation("addProjectV2ItemById", {"projectId": project, "contentId": json.dumps(row["issue"])}, "item{id}")
+        for row in missing
+    ])
+    cards = [card for card in board["cards"] if card["issue"] in wanted]
+    archived = [card for card in cards if card["archived"]]
+    mutate([mutation("unarchiveProjectV2Item", {"projectId": project, "itemId": json.dumps(card["id"])}) for card in archived])
+    cards += [
+        {"id": answer["item"]["id"], "issue": row["issue"], STEP: None, WAITS_FOR: "", LEADS_TO: ""}
+        for row, answer in zip(missing, added)
+    ]
+    return cards, len(missing), len(stale)
+
+
+def write_values(board, rows, cards, kinds):
+    by_issue = {card["issue"]: card for card in cards}
+    changes = []
+    for row in rows:
+        card = by_issue[row["issue"]]
+        for name, kind in kinds.items():
+            if card[name] != row[name]:
+                changes.append(mutation("updateProjectV2ItemFieldValue", {
+                    "projectId": json.dumps(board["id"]),
+                    "itemId": json.dumps(card["id"]),
+                    "fieldId": json.dumps(board["fields"][name]["id"]),
+                    "value": f"{{{kind}:{json.dumps(row[name])}}}",
+                }))
+    mutate(changes)
+    return len(changes)
+
+
+def write_places(board, rows, cards):
+    by_issue = {card["issue"]: card["id"] for card in cards}
+    places = [card["id"] for card in cards]
+    moves = []
+    for place, card in enumerate(by_issue[row["issue"]] for row in rows):
+        if places[place] == card:
+            continue
+        fields = {"projectId": json.dumps(board["id"]), "itemId": json.dumps(card)}
+        if place:
+            fields["afterId"] = json.dumps(places[place - 1])
+        moves.append(mutation("updateProjectV2ItemPosition", fields))
+        places.remove(card)
+        places.insert(place, card)
+    mutate(moves, size=5)
+    return len(moves)
+
+
+def plan():
+    board, issues, jobs = read_board(), read_issues(), read_open_jobs()
+    state = json.loads(STATE.read_text()) if STATE.exists() else None
+    queue = choose_queue(issues, board["cards"], jobs, state)
+    labeled = {number for number, issue in issues.items() if QUEUE_LABEL in issue["labels"]}
+    return board, issues, queue, queue ^ labeled, arrange(issues, queue, jobs)
+
+
+def print_plan():
+    board, issues, _, relabeled, rows = plan()
+    for row in rows:
+        issue = issues[row["number"]]
+        links = f"waits for: {row[WAITS_FOR] or '-'}  leads to: {row[LEADS_TO] or '-'}"
+        print(f"{board['columns'][row[STEP]]}  #{row['number']}  {issue['kind'] or 'no type'}  {issue['title']}  {links}")
+    print(f"Labels to change: {listed(sorted(relabeled)) or 'none'}")
+
+
+def save_state(rows, queue):
+    state = {row["number"]: {"labeled": row["number"] in queue, "column": row[STEP]} for row in rows}
+    unfinished = STATE.with_suffix(".tmp")
+    unfinished.write_text(json.dumps(state, indent=1) + "\n")
+    unfinished.replace(STATE)
+
+
+def sync():
+    board, issues, queue, relabeled, rows = plan()
+    for number in sorted(relabeled):
+        set_label(number, number in queue)
+    cards, added, removed = align_cards(board, rows)
+    values = write_values(board, rows, cards, {STEP: "singleSelectOptionId"})
+    save_state(rows, queue)
+    values += write_values(board, rows, cards, {WAITS_FOR: "text", LEADS_TO: "text"})
+    places = write_places(board, rows, cards)
+    if not (sys.stdout.isatty() or added or removed or values or places):
+        return
+    untyped = [row["number"] for row in rows if issues[row["number"]]["kind"] is None]
+    if untyped:
+        print(f"Without a type: {listed(untyped)}")
+    print(f"{len(rows)} issues, {added} added, {removed} removed, {values} values and {places} places changed: {board['url']}")
+
+
+def self_check():
+    inside, outside = {"labeled": True, "column": QUEUE}, {"labeled": False, "column": READY}
+    assert belongs_in_queue(False, QUEUE, outside), "moved in"
+    assert not belongs_in_queue(True, READY, inside), "moved out"
+    assert belongs_in_queue(True, READY, outside), "label added on the issue"
+    assert not belongs_in_queue(False, QUEUE, inside), "label removed on the issue"
+    assert belongs_in_queue(True, QUEUE, inside) and not belongs_in_queue(False, READY, outside), "nothing changed"
+    assert belongs_in_queue(True, READY, {"labeled": True, "column": IN_FACTORY}), "an ended job keeps its label"
+    assert not belongs_in_queue(False, BLOCKED, outside), "moved between other columns"
+    assert belongs_in_queue(True, None, None) and belongs_in_queue(False, QUEUE, None), "new issue"
+    assert not belongs_in_queue(False, None, None), "new issue without a card"
+    assert belongs_in_queue(True, None, inside), "card deleted"
+    assert not belongs_in_queue(False, QUEUE, outside, unrefined=True), "moved in without refinement"
+    assert not belongs_in_queue(False, QUEUE, None, unrefined=True), "new issue without refinement"
+    assert belongs_in_queue(True, REFINEMENT, {"labeled": False, "column": REFINEMENT}, unrefined=True), "label wins"
+    issue = {"id": "", "kind": "Bug", "labels": set(), "waits": [], "has_open_parts": False}
+    cards = [{"number": 1, STEP: QUEUE}]
+    assert choose_queue({1: issue}, cards, {}, None) == set(), "the labels decide without a state"
+    assert choose_queue({1: issue}, cards, {}, {}) == {1}, "a new card in the queue counts"
+    kinds = {1: {**issue, "kind": "Epic"}, 2: {**issue, "kind": "Task"}, 3: issue, 4: {**issue, "has_open_parts": True}}
+    assert [row["number"] for row in arrange(kinds, set(), {})] == [3, 2, 1], "bugs first, unknown types last"
+    assert [row["number"] for row in arrange(kinds, set(), {4: "needs-human"})][0] == 4, "a job keeps its card"
+    print("self-check passed")
+
+
+def main(arguments):
+    if arguments == ["self-check"]:
+        self_check()
+    elif arguments == ["plan"]:
+        print_plan()
+    elif arguments == ["sync"]:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        with open(STATE.with_suffix(".lock"), "w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("Another run is at work.")
+                return
+            sync()
+    else:
+        sys.exit(USAGE)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
