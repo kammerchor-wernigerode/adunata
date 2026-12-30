@@ -49,9 +49,7 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     if (!redirected) startPageClock()
     announceLoadingOf(openedPath)
   })
-  onExpiredSession(queryClient, () => {
-    if (router.state.location.pathname !== '/sign-in') void router.navigate({ to: '/sign-in' })
-  })
+  onExpiredSession(queryClient, router)
   router.subscribe('onResolved', ({ toLocation }) => {
     loadingEntry = undefined
     forgetLoadingOfLeftPage()

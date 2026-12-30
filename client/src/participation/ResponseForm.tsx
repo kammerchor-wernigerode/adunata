@@ -21,7 +21,7 @@ import { dayCount, formatDay, formatPeriod, formatTimes, wallClock } from '@/l10
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { clockOf } from '@/lib/dayOrTime'
 import { trimmed } from '@/lib/invisibleCharacter'
-import { messageOfAnswer, messageOfRefusal, noAnswer } from '@/lib/refusal'
+import { messageOfAnswer, messageOfRefusal, noAnswer, signedOut } from '@/lib/refusal'
 import { refusalsOf } from '@/lib/schemaCheck'
 import { orFallback } from '@/lib/succeeded'
 import { cn } from '@/lib/utils'
@@ -313,7 +313,7 @@ export function ResponseForm({
   async function send(values: ResponseValues): Promise<true> {
     const result = await orFallback<SaveResult>(() => onSave(values), { status: 'failed', failure: noAnswer })
     await shownLongEnough()
-    if (!mounted.current) return true
+    if (!mounted.current || (result.status === 'failed' && result.failure === signedOut)) return true
     const refused = result.status === 'invalid' && result.errors.length > 0
     setChecked(refused ? askedFields() : [])
     if (result.status === 'saved') {

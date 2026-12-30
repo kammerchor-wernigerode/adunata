@@ -34,7 +34,7 @@ import { carSummary } from '@/routes/_organizer/gatherings/$gatheringId/-car'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
-import { confirmQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { confirmQuestion, pressWithFocusOnBody, recordAlerts, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { refuseBrowserStorage } from '@/testing/browserHistory'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
@@ -1622,28 +1622,39 @@ describe('download the overview', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('names an ended session and opens the sign-in page', async () => {
+  it('opens the sign-in page without an alert or a lost change when the download shows the end of the session', async () => {
+    const saved = recordSavedFiles()
     const { router } = organizerPage()
     const link = await screen.findByRole('link', { name: 'Download CSV' })
     answerDownload(() => new HttpResponse(null, { status: 401 }))
-    const session: { answer?: () => void } = {}
-    server.use(
-      http.get('*/api/session', async () => {
-        await new Promise<void>((resolve) => {
-          session.answer = resolve
-        })
-        return new HttpResponse(null, { status: 401 })
-      }),
-    )
+    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    const alerts = recordAlerts()
     await userEvent.click(link)
-    expect((await screen.findByText('You are signed out. Sign in again.')).closest('[role="alert"]')).toBeTruthy()
-    await waitFor(() => expect(session.answer).toBeTruthy())
-    session.answer!()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
-    cleanup()
-    organizerPage()
+    expect((await screen.findByText('You are signed out. Sign in again.')).parentElement!.textContent).toBe('You are signed out. Sign in again.')
+    expect(router.state.location.pathname).toBe('/sign-in')
+    expect(saved.names).toEqual([])
+    expect([...alerts]).toEqual([])
+  })
+
+  it('opens the sign-in page from another page when a late download shows the end of the session and names no failure after a return', async () => {
+    const { router, queryClient } = organizerPage()
+    server.use(http.get('*/api/organizers', () => HttpResponse.json([])))
+    const link = await screen.findByRole('link', { name: 'Download CSV' })
+    const download = heldRequest('*/api/gatherings/5/overview.csv')
+    server.use(download.handler)
+    await userEvent.click(link)
+    await download.asked()
+    await act(() => router.navigate({ to: '/members' }))
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    const alerts = recordAlerts()
+    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    download.answer(new HttpResponse(null, { status: 401 }))
+    await screen.findByText('You are signed out. Sign in again.')
+    organizerHandlers()
+    await queryClient.resetQueries({ queryKey: sessionQueryOptions().queryKey })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     await rowOf('Anna Becker')
-    expect(screen.queryByText('You are signed out. Sign in again.')).toBeNull()
+    expect([...alerts]).toEqual([])
   })
 
   it('removes the alert on the next press and saves the file once the server answers with it', async () => {

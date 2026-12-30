@@ -26,7 +26,7 @@ import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject,
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
-import { focusedHeading, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { focusedHeading, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { refuseBrowserStorage, reloadInBrowser, renderInBrowser } from '@/testing/browserHistory'
 import { heldRequest } from '@/testing/heldRequest'
@@ -1019,7 +1019,7 @@ function storedInSession() {
   return JSON.stringify(sessionStorage)
 }
 
-async function signInAs(organizer: Member) {
+async function signInAs(organizer: Member, heading: string) {
   await screen.findByRole('heading', { level: 1, name: 'Sign in' })
   handlers({})
   server.use(getCurrentSessionMockHandler(organizer), http.post('*/api/sessions', () => new HttpResponse(null, { status: 201 })))
@@ -1027,7 +1027,7 @@ async function signInAs(organizer: Member) {
   window.history.replaceState(null, '', '/sign-in#abc123')
   act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
   await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
-  await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+  await screen.findByRole('heading', { level: 1, name: heading })
 }
 
 async function tickTwo() {
@@ -1067,7 +1067,7 @@ describe('stored choice at the end of the session', () => {
   it('shows another organizer no tick and no search after signing out', async () => {
     const rendered = await tickTwoAndSearch()
     await signOutWith(204)
-    await signInAs(hannah)
+    await signInAs(hannah, 'Gatherings')
     expect(await choiceAfterGoingBack(rendered)).toEqual({ status: '0 of 3 active members selected', search: '' })
     expect(storedInSession()).not.toMatch(/ticked|han/)
   })
@@ -1076,7 +1076,7 @@ describe('stored choice at the end of the session', () => {
     const rendered = await tickTwoAndSearch()
     server.use(http.get('*/api/session', expired), http.get('*/api/members', expired))
     await act(() => rendered.queryClient.invalidateQueries())
-    await signInAs(miriam)
+    await signInAs(miriam, 'Gatherings')
     expect(await choiceAfterGoingBack(rendered)).toEqual({ status: '0 of 3 active members selected', search: '' })
     expect(storedInSession()).not.toMatch(/ticked|han/)
   })
@@ -1109,9 +1109,12 @@ describe('stored choice at the end of the session', () => {
     await act(() => router.navigate({ to: path }))
     for (const label of labels) await userEvent.type(await screen.findByRole('textbox', { name: label }), 'new@example.org')
     server.use(http.get('*/api/session', failure), refusedSave)
+    const alerts = recordAlerts()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(storedInSession()).not.toMatch(/ticked|han/))
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+    expect(await screen.findByText('Your last change is not saved.')).toBeTruthy()
+    expect([...alerts]).toEqual([])
   })
 
   it('stores no choice any more after a refused change of a role, also when the session cannot be checked', async () => {
@@ -1125,17 +1128,52 @@ describe('stored choice at the end of the session', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
   })
 
+  it.each(['locked', 'unconfirmed'])('opens the sign-in page and stores no choice any more when the settings read after a save refused as %s show the end of the session', async (code) => {
+    const { router } = await tickTwoAndSearch()
+    const settings = { settings: [{ key: 'retention.comment-days', value: '365', default: '30', source: 'database' as const }], mailPasswordSet: false }
+    server.use(getReadSettingsMockHandler(settings))
+    await act(() => router.navigate({ to: '/settings/retention' }))
+    const days = (await screen.findAllByRole('textbox'))[0]!
+    await userEvent.clear(days)
+    await userEvent.type(days, '400')
+    server.use(
+      http.get('*/api/session', expired),
+      http.patch('*/api/settings', () => refusal('retention.comment-days', code)),
+      http.get('*/api/settings', expired),
+    )
+    const alerts = recordAlerts()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('You are signed out. Sign in again.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/sign-in')
+    expect(storedInSession()).not.toMatch(/ticked|han/)
+    expect([...alerts]).toEqual([])
+  })
+
+  it('names no failure at a send that shows the end of the session, also not after a new sign-in', async () => {
+    recordInvite(401)
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    server.use(http.get('*/api/session', expired))
+    const alerts = recordAlerts()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    expect(await screen.findByText('Your last change is not saved.')).toBeTruthy()
+    await signInAs(miriam, 'Gatherings')
+    expect([...alerts]).toEqual([])
+  })
+
   it.each([
     ['gathering', /Summer concert/, http.get('*/api/gatherings/6/invitations', expired)],
     ['project', /Passion 2028/, http.get('*/api/projects/:id/line-up', expired)],
   ])('stores no choice any more after a preselection of a %s that shows the end of the session', async (_, preselection, refusedList) => {
     openChoice({ projects: [project(1, 'Passion 2028', 1)] })
     await tickTwo()
-    server.use(refusedList)
+    server.use(http.get('*/api/session', expired), refusedList)
+    const alerts = recordAlerts()
     await applyPreselection(preselection)
-    await waitFor(() => expect(screen.getAllByRole('alert').some((alert) => alert.textContent !== '')).toBe(true))
+    expect(await screen.findByText('You are signed out. Sign in again.')).toBeTruthy()
     expect(storedInSession()).not.toContain('ticked')
-    expect(statusLine().textContent).toBe('0 of 3 active members selected')
+    expect([...alerts]).toEqual([])
   })
 
   it('ticks nobody through a preselection that was still loading when the choices were cleared', async () => {

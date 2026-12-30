@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
 import { useForm, type UseFormReturn } from 'react-hook-form'
 import { changeSettings, getLegalLinksQueryKey, getReadSettingsQueryKey, readSettings } from '@/api/generated/api'
@@ -16,9 +16,8 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer } from '@/lib/refusal'
+import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer, signedOut } from '@/lib/refusal'
 import { orFallback } from '@/lib/succeeded'
-import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import type { FieldState } from './SettingField'
 import { changedSettings, enteredValue, isPeriod, nameOf, periodsToConfirm, problemOf, settingKeys, settingOf, shortensPeriod, valuesOf, type PeriodName, type SettingName, type SettingsValues } from './settingValues'
 import { settingTexts } from './settingTexts'
@@ -33,7 +32,6 @@ type SettingsFormProps = { table: ChangeableTable; settings: Setting[]; children
 export function SettingsForm({ table, settings, children }: SettingsFormProps) {
   const id = useId()
   const translate = useTranslate()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [shown, setShown] = useState(settings)
   const [outcome, setOutcome] = useState<'saved' | Message>()
@@ -84,7 +82,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
       return true
     }
     const answer = await save(values, [])
-    if (answer === true) return true
+    if (answer === true || answer === signedOut) return answer
     if ('periods' in answer) {
       ask(answer)
       return true
@@ -134,6 +132,7 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
       const unconfirmed = periodsToConfirm(result.data.errors)
       if (unconfirmed.length > 0) {
         const locked = await showCurrentPeriods()
+        if (!locked) return signedOut
         const refused = changed.filter((name) => settingOf(locked, settingKeys[name]))
         if (refused.length > 0) {
           report(refused.map((name) => ({ field: settingKeys[name], code: 'locked' })), locked)
@@ -142,20 +141,17 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
         return { periods: [...confirmed, ...unconfirmed], reason: { id: 'settings-question-changed' } }
       }
       const locked = result.data.errors.some(({ code }) => code === 'locked') ? await showLocks() : []
+      if (!locked) return signedOut
       report(result.data.errors, locked)
-      return true
-    }
-    if (result?.status === 401) {
-      clearStoredChoices()
-      await navigate({ to: '/sign-in' })
       return true
     }
     return result ? messageOfAnswer(result, settingTexts) : noAnswer
   }
 
-  async function showCurrentPeriods(): Promise<Setting[]> {
+  async function showCurrentPeriods(): Promise<Setting[] | undefined> {
     const read = await orFallback(() => readSettings(), undefined)
     await shownLongEnough()
+    if (read?.status === 401) return undefined
     if (read?.status !== 200) return []
     const periods = read.data.settings.filter(({ key }) => key === settingKeys.commentDays || key === settingKeys.responseDays)
     const locked = periods.filter(({ source }) => source === 'operator')
@@ -173,9 +169,10 @@ export function SettingsForm({ table, settings, children }: SettingsFormProps) {
     if (isPeriod(name)) form.setValue(`${name}Never`, values[`${name}Never`])
   }
 
-  async function showLocks(): Promise<Setting[]> {
+  async function showLocks(): Promise<Setting[] | undefined> {
     const read = await orFallback(() => readSettings(), undefined)
     await shownLongEnough()
+    if (read?.status === 401) return undefined
     if (read?.status !== 200) return []
     const locked = read.data.settings.filter(({ source }) => source === 'operator')
     const values = valuesOf(locked)

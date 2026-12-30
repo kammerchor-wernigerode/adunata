@@ -14,11 +14,12 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
+import { orFallback } from '@/lib/succeeded'
 import { matchesName } from '@/roster/matchesName'
 import { applyPreselection, type GatheringOption } from './choice'
 import { MemberRow } from './MemberRow'
 import { Preselection, preselectionId } from './Preselection'
-import { choiceClearings, clearStoredChoices } from './storedChoices'
+import { choiceClearings } from './storedChoices'
 
 export type Choice = NonNullable<HistoryState['invite']>
 
@@ -132,14 +133,15 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   async function applyLoaded<Answer extends { status: number }>(request: () => Promise<Answer>, memberIdsOf: (answer: Answer) => number[] | undefined) {
     const movesAtStart = latestMoves.current
     const clearingsAtStart = choiceClearings()
-    const loaded = await request()
-      .then((answer) => {
-        if (answer.status === 401) clearStoredChoices()
-        return memberIdsOf(answer)
-      })
-      .catch(() => undefined)
+    const { ended, loaded } = await orFallback(
+      async () => {
+        const answer = await request()
+        return { ended: answer.status === 401, loaded: memberIdsOf(answer) }
+      },
+      { ended: false, loaded: undefined },
+    )
     await shownLongEnough()
-    if (!mounted.current || latestMoves.current !== movesAtStart) return
+    if (!mounted.current || latestMoves.current !== movesAtStart || ended) return
     if (!loaded) {
       setApplied([])
       setPreselectionFailed(true)

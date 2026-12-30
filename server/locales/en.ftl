@@ -217,6 +217,7 @@ account-own-entry = My member entry
 
 sign-in-title = Sign in
 sign-in-intro = You get a link by mail. You need no password.
+sign-in-change-lost = Your last change is not saved.
 sign-in-mail = Mail address
 sign-in-send = Send sign-in link
 sign-in-sent-title = Check your inbox

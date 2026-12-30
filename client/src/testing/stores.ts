@@ -1,5 +1,6 @@
 import type { StoreApi } from 'zustand'
 import type { PersistStorage } from 'zustand/middleware'
+import { noteSessionEnd } from '@/access/sessionEnd'
 import { useActions } from '@/hooks/actionStore'
 import { clearLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { useSkeletonShape } from '@/hooks/skeletonShape'
@@ -42,6 +43,7 @@ export function reloadStores() {
   reload(useLineUpGroups)
   reload(useSentInvitations)
   reload(useStoredChoices)
+  noteSessionEnd(undefined)
   useActions.setState(useActions.getInitialState(), true)
   useSends.setState(useSends.getInitialState(), true)
   resetMemberList()
