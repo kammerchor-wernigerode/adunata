@@ -43,12 +43,16 @@ A suggestion SHALL fit when it holds the typed characters in their order, also w
 - **WHEN** a gathering has the place "Parish hall Wernigerode" and an organizer types "WERNI" into the field of the places
 - **THEN** the list suggests "Parish hall Wernigerode"
 
+#### Scenario: Letter doubled
+- **WHEN** a gathering has the place "Salzburg" and an organizer types "saal"
+- **THEN** the list does not suggest "Salzburg"
+
 #### Scenario: Letter left out
 - **WHEN** a gathering has the place "Köln" and an organizer types "kln"
 - **THEN** the list suggests "Köln"
 
 ### Requirement: Order and number of the suggestions
-The list SHALL show at most 5 suggestions, the closest match first. A value that starts with the typed text SHALL stand before one with a later word that starts with it, and that one before a value that holds it only inside a word. Equally close values SHALL stand by the number of gatherings that have them, the highest first, and then by alphabet.
+The list SHALL show at most 5 suggestions, the closest match first. A value that starts with the typed text SHALL stand before one with a later word that starts with it, that one before a value that holds it only inside a word, and that one before a value with other characters between the typed ones. Equally close values SHALL stand by the number of gatherings that have them, the highest first, and then by alphabet.
 
 #### Scenario: Match before frequency
 - **WHEN** five gatherings are titled "Dress rehearsal", one is titled "Rehearsal weekend" and an organizer types "reh"
@@ -63,7 +67,7 @@ The list SHALL show at most 5 suggestions, the closest match first. A value that
 - **THEN** the list shows five of them
 
 ### Requirement: Values left out of the suggestions
-Values that differ only in case SHALL give one suggestion, in the spelling that most gatherings have, and SHALL count together. The field of the places SHALL not suggest a place that is already an entry of the field, without regard to case, nor a stored place with a comma, because no gathering can be saved with it.
+Values that differ only in case SHALL give one suggestion, in the spelling that most gatherings have, and SHALL count together. Between equally frequent spellings the one with the upper case first SHALL show. The field of the places SHALL not suggest a place that is already an entry of the field, without regard to case, nor a stored place with a comma, because no gathering can be saved with it.
 
 #### Scenario: Two spellings
 - **WHEN** two gatherings have the place "Köln", one has "köln" and an organizer types "k"
@@ -78,7 +82,7 @@ Values that differ only in case SHALL give one suggestion, in the spelling that 
 - **THEN** the list does not suggest it
 
 ### Requirement: Keys of the suggestions
-The list SHALL open without a marked suggestion, and typing SHALL remove the mark. The arrow keys down and up SHALL mark the next and the previous suggestion, go on at the other end of the list and leave the focus and the typed text as they are. Enter SHALL choose the marked suggestion and not save the form. Without a mark every key SHALL work as without the list. The pointer SHALL never mark a suggestion.
+The list SHALL open without a marked suggestion, and typing SHALL remove the mark. The arrow keys down and up SHALL mark the next and the previous suggestion, go on at the other end of the list and leave the focus and the typed text as they are. Enter SHALL choose the marked suggestion and not save the form, also when the organizer holds the key down. Without a mark every key SHALL work as without the list. The pointer SHALL never mark a suggestion.
 
 #### Scenario: Choose with the keyboard
 - **WHEN** the list below the title suggests "Rehearsal weekend" first and the organizer presses the arrow key down and Enter
