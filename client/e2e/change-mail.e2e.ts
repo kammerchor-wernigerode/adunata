@@ -28,3 +28,30 @@ test('moves a gathering after the question about the mail to its members', async
   const firstDayOnPage = page.getByRole('main').locator('[data-slot="day"] b').first()
   await expect(firstDayOnPage).toHaveText(String(Number(moved.slice(-2))))
 })
+
+test('clears the mark of places that are not fixed yet after the question about the mail', async ({ page }) => {
+  const member = await created<{ id: number }>(
+    page.request.post('/api/members', { data: { firstName: 'Clara', lastName: 'Schumann', mail: 'clara-marked@example.org', language: 'en' } }),
+  )
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', {
+      data: { title: 'Marked rehearsal', places: ['Harz'], placesProbable: true, start: { date: isoDay(30) }, end: { date: isoDay(32) }, projectIds: [] },
+    }),
+  )
+  await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
+
+  await page.goto(`/gatherings/${gathering.id}`)
+  await expect(page.getByText(/, probably Harz$/)).toBeVisible()
+  await page.goto(`/gatherings/${gathering.id}/edit`)
+  const mark = page.getByRole('checkbox', { name: 'Not fixed yet' }).first()
+  await expect(mark).toBeChecked()
+  await mark.click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const question = page.getByRole('dialog', { name: 'Send a mail about the change?' })
+  await expect(question).toBeVisible()
+  await question.getByRole('button', { name: 'Save and send mail' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Marked rehearsal' })).toBeVisible()
+  await expect(page.getByText(/^Harz, /)).toBeVisible()
+  await expect(page.getByText(/probably/i)).toHaveCount(0)
+})
