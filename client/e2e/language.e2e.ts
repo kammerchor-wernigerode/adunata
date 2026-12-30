@@ -1,4 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright'
+import { loadUntilGivenUp } from './catalogs.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { session } from './session.ts'
 
@@ -37,16 +38,13 @@ for (const [place, path, signedIn] of [
         if (signedIn) {
           if (width === 320) await page.getByRole('button', { name: 'Menu' }).click()
           await page.getByRole('button', { name: /^Account of/ }).click()
-          await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+          await loadUntilGivenUp(page, 'de', () => page.getByRole('menuitemradio', { name: 'Deutsch' }).click())
         } else {
           await page.getByLabel('Language').click()
-          await page.getByRole('option', { name: 'Deutsch' }).click()
+          await loadUntilGivenUp(page, 'de', () => page.getByRole('option', { name: 'Deutsch' }).click())
         }
         const failure = page.getByRole('alert').filter({ hasText: 'Adunata did not answer. Try again in a moment.' })
-        await expect(async () => {
-          await page.clock.runFor(4000)
-          await expect(failure).toBeInViewport({ ratio: 1, timeout: 100 })
-        }).toPass()
+        await expect(failure).toBeInViewport({ ratio: 1 })
         await expect(page.locator('html')).toHaveAttribute('lang', 'en')
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically').toBe(true)
         const { violations } = await new AxeBuilder({ page }).analyze()
@@ -61,12 +59,9 @@ for (const button of ['Neu laden', 'Reload']) {
     await page.clock.install()
     let failing = true
     await page.route('**/api/catalogs/*', (route) => (failing ? route.fulfill({ status: 503 }) : route.fallback()))
-    await page.goto('/sign-in')
+    await loadUntilGivenUp(page, 'en', () => page.goto('/sign-in'))
     const reload = page.getByRole('button', { name: button, exact: true })
-    await expect(async () => {
-      await page.clock.runFor(4000)
-      await expect(reload).toBeVisible({ timeout: 100 })
-    }).toPass()
+    await expect(reload).toBeVisible()
     failing = false
     await reload.click()
     await expect(page.getByLabel('Language')).toBeVisible()
