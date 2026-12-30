@@ -10,10 +10,10 @@
 ## 2. Use cases, routes and export
 
 - [x] 2.1 Add the use cases that read and change the shortlist in `server/participation/application/src/`, with the locks in the order of `change_line_up`, and test the refusals and the members left out.
-- [ ] 2.2 Add `GET` and `POST /api/projects/{id}/shortlist` with their description and test session, unknown project, two saves one after the other and a save against an invitation at the same moment.
-- [ ] 2.3 Test against the database that an invitation, a join of a gathering with invited members, an answer that joins the line-up and "Set line-up" take a member off the shortlist, and that the deletions of a project and of a member take its rows along.
+- [x] 2.2 Add `GET` and `POST /api/projects/{id}/shortlist` with their description and test session, unknown project, two saves one after the other and a save against an invitation at the same moment.
+- [x] 2.3 Test against the database that an invitation, a join of a gathering with invited members, an answer that joins the line-up and "Set line-up" take a member off the shortlist, and that the deletions of a project and of a member take its rows along.
 - [x] 2.4 Add `shortlisted` to the projects in the export and list the columns of the new table in the test of `server/src/member_export.rs`.
-- [ ] 2.5 Generate `client/openapi.json` and the API client anew.
+- [x] 2.5 Generate `client/openapi.json` and the API client anew.
 
 ## 3. Page of a project
 

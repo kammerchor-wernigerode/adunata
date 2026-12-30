@@ -74,6 +74,8 @@ import type {
   Section,
   SectionChange,
   SettingChanges,
+  ShortlistChange,
+  ShortlistedMember,
   SignInRequest,
   SignedInOrganizer,
   WholeDay,
@@ -212,6 +214,8 @@ export const getGetLineUpEntryResponseMock = (overrideResponse: Partial<Extract<
 export const getNotifyLineUpResponseMock = (overrideResponse: Partial<Extract<Invited, object>> = {}): Invited => ({count: faker.number.int({min: 0}), ...overrideResponse})
 
 export const getRemindLineUpResponseMock = (overrideResponse: Partial<Extract<Invited, object>> = {}): Invited => ({count: faker.number.int({min: 0}), ...overrideResponse})
+
+export const getListShortlistResponseMock = (overrideResponse?: ShortlistedMember[]): ShortlistedMember[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({memberId: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), active: faker.datatype.boolean()})))
 
 export const getListSectionsResponseMock = (overrideResponse?: Section[]): Section[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})))
 
@@ -836,6 +840,28 @@ export const getRemindLineUpMockHandler = (overrideResponse?: Invited | ((info: 
   }, options)
 }
 
+export const getListShortlistMockHandler = (overrideResponse?: ShortlistedMember[] | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<ShortlistedMember[]> | ShortlistedMember[]), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/projects/:id/shortlist', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListShortlistResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChangeShortlistMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }, ShortlistChange>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, ShortlistChange>('*/api/projects/:id/shortlist', async (info: Parameters<HttpResponseResolver<{ id: string }, ShortlistChange>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getListSectionsMockHandler = (overrideResponse?: Section[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Section[]> | Section[]), options?: RequestHandlerOptions) => {
   return http.get('*/api/sections', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -1014,6 +1040,8 @@ export const getAdunataMock = () => [
   getRevokeLinkMockHandler(),
   getNotifyLineUpMockHandler(),
   getRemindLineUpMockHandler(),
+  getListShortlistMockHandler(),
+  getChangeShortlistMockHandler(),
   getListSectionsMockHandler(),
   getAddSectionMockHandler(),
   getChangeSectionMockHandler(),

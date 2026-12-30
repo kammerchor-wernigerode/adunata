@@ -34,6 +34,8 @@ mod sections;
 mod serving;
 mod settings;
 #[cfg(test)]
+mod shortlists;
+#[cfg(test)]
 mod sign_in_mails;
 #[cfg(test)]
 mod test_logs;

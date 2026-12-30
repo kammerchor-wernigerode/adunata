@@ -1979,6 +1979,80 @@
         }
       }
     },
+    "/api/projects/{id}/shortlist": {
+      "get": {
+        "operationId": "list_shortlist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The shortlisted members of the project, sorted by last name, then first name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShortlistedMember"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        }
+      },
+      "post": {
+        "operationId": "change_shortlist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShortlistChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The members of `memberIds` are shortlisted and those of `removedMemberIds` are not. Leaves out members to add who are unknown, inactive, asked for the project or in its line-up. A member in both lists stays as before. No mail goes out"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        }
+      }
+    },
     "/api/sections": {
       "get": {
         "operationId": "list_sections",
@@ -5000,6 +5074,57 @@
           "database",
           "default"
         ]
+      },
+      "ShortlistChange": {
+        "type": "object",
+        "properties": {
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "removedMemberIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "ShortlistedMember": {
+        "type": "object",
+        "description": "A member whom organizers shortlisted for a project, without having asked the member.",
+        "required": [
+          "memberId",
+          "firstName",
+          "lastName",
+          "active"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "sectionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
       },
       "SignInRequest": {
         "type": "object",

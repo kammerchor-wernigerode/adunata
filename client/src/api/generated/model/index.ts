@@ -91,6 +91,8 @@ export * from './setting';
 export * from './settingChange';
 export * from './settingChanges';
 export * from './settingSource';
+export * from './shortlistChange';
+export * from './shortlistedMember';
 export * from './signedInOrganizer';
 export * from './signInRequest';
 export * from './status';
