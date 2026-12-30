@@ -151,6 +151,21 @@ A failed action of the section "Link to the project" SHALL show the text that "T
 - **WHEN** an organizer presses "Revoke link" on the page of the asked member Mia Zander and the server answers with status 404
 - **THEN** the page stays open with the text that "Something that no longer exists" of `user-interface` gives and does not read the member again
 
+### Requirement: Reading the member again after a failed "Stop asking"
+After a failed "Stop asking" the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt.", or with "This project no longer exists." when the project is gone too. When that read shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
+
+#### Scenario: Member left the project meanwhile
+- **WHEN** Mia Zander no longer belongs to the project when an organizer confirms the question of "Stop asking", so the server answers the action and the read with status 404
+- **THEN** the page and the question stay open with "Mia Zander no longer belongs to this project."
+
+#### Scenario: Member joined the line-up meanwhile
+- **WHEN** Mia joins the line-up through her link while the question of "Stop asking" is open, and the organizer confirms, so the server answers with status 404
+- **THEN** the question closes and the page shows the view of a member of the line-up with "Remove from the line-up" and "in the line-up" below the heading, shows no error and has the focus on the main heading
+
+#### Scenario: Project deleted meanwhile
+- **WHEN** another organizer deleted the project when an organizer confirms the question of "Stop asking"
+- **THEN** the page and the question stay open with "This project no longer exists." and the link "To the gatherings"
+
 ### Requirement: Back after deleting a project
 After the deletion of a project the gathering list SHALL take the place of the form of the project in the history of the browser, so "Back" never opens the form of the deleted project. When "Back" reaches the page of the deleted project that stood before the form, the page for a missing record SHALL show, not the project from data loaded before.
 

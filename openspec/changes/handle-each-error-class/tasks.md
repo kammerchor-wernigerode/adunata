@@ -17,6 +17,7 @@ Scenario names refer to the specs of this change. Tests hold a request with `hel
 - [x] 2.3 Keep the last record on every page with input and show the text above it, and drop the state `asked` of the member and the section. Verify with tests for "Member deleted by somebody else", for each page of "Other pages with input", for "Own deletion" of a member and of a section, and that the text stands only once after a refused save.
 - [x] 2.4 Mark the cached record as stale wherever a page learns of status 404. Verify with tests for "Cancel after a refused save", for the same after the dialog about the mail, for "Cancel after the check of a join" and for a reload of the counts.
 - [x] 2.5 Load the overview again after a resend that answers 404 and show the text above its list. Verify with a test for "Member taken out meanwhile".
+- [x] 2.6 Ask for the record above before a page or a text names an invitation or a member of a project as gone. Verify with tests for "Project deleted a moment after it loaded", "Only a list knows that the record is gone", "Action below a deleted record" and "Project deleted meanwhile".
 
 ## 3. Form of a gathering
 

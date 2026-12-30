@@ -29,6 +29,14 @@ A page of the organizer area whose record does not exist SHALL look like the pag
 - **WHEN** an organizer opens `/projects/7/members/99`, the project exists and the member is neither in its line-up nor asked for it
 - **THEN** the page reads "Perhaps the member no longer takes part.", in German "Vielleicht wirkt das Mitglied nicht mehr mit.", and the link "To the project", in German "Zum Projekt", leads to `/projects/7`
 
+#### Scenario: Project deleted a moment after it loaded
+- **WHEN** the page of a project shows, somebody else deletes the project and the organizer opens the page of one of its members within 10 seconds
+- **THEN** the page reads "Perhaps the project was deleted." with the link "To the gatherings"
+
+#### Scenario: Only a list knows that the record is gone
+- **WHEN** an organizer opens the choice of members to invite to a gathering, and once more to a project, the record loads and a list of it answers with status 404 before the choice has shown
+- **THEN** the page for a missing record shows and names the gathering or the project
+
 #### Scenario: Closed gathering exists
 - **WHEN** an organizer opens the invite page, and once more the line-up page, of a gathering that is cancelled or has ended
 - **THEN** the page of that gathering opens, as before
@@ -183,7 +191,7 @@ The page about a fault in the client SHALL offer the button "Reload page", in Ge
 ## MODIFIED Requirements
 
 ### Requirement: Something that no longer exists
-When the server answers an action with status 404 because its subject no longer exists, the control SHALL say what no longer exists and SHALL NOT ask to try again. The control SHALL stay where it is with its input and SHALL open no other page. Only a deletion SHALL count as done. The download of the calendar file SHALL ask to reload the page instead, because the page then says what became of the link.
+When the server answers an action with status 404 because its subject no longer exists, the control SHALL say what no longer exists and SHALL NOT ask to try again. When the record above it is gone too, it SHALL name that one. The control SHALL stay where it is with its input and SHALL open no other page. Only a deletion SHALL count as done. The download of the calendar file SHALL ask to reload the page instead, because the page then says what became of the link.
 
 #### Scenario: Save of a deleted gathering
 - **WHEN** an organizer saves the form of a gathering that another organizer deleted meanwhile
@@ -204,6 +212,10 @@ When the server answers an action with status 404 because its subject no longer 
 #### Scenario: Resend to a member taken out
 - **WHEN** an organizer presses "Resend" on the page of an invitation whose member was taken out at the gathering meanwhile
 - **THEN** the section shows "This member no longer stands at this gathering.", in German "Dieses Mitglied steht nicht mehr an diesem Treffen."
+
+#### Scenario: Action below a deleted record
+- **WHEN** an organizer presses "Resend", "Revoke link" or "Save response" on the page of an invitation whose gathering was deleted, and once more "Revoke link" on the page of a member in a deleted project
+- **THEN** the control shows "This gathering no longer exists.", and for the member "This project no longer exists.", each with the link "To the gatherings"
 
 #### Scenario: Deletion of something deleted
 - **WHEN** an organizer confirms "Delete gathering", in German "Treffen löschen", and the server answers with status 404

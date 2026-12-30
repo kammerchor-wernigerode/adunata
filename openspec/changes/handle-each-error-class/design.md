@@ -41,6 +41,10 @@ The issue names the links for a gathering, a project and a member. A section, an
 
 One component shows a `Message` with its link and replaces `translate(failure.id, failure.args)` in every alert of a form, a page and a dialog. `SectionRow` and `MailNotice` keep the plain text.
 
+### Which record is gone
+
+A status 404 for an invitation or for a member of a project does not say whether the gathering or the project above it still exists. The page asks the server for the record above before it names one, because the cache can hold that record for 10 seconds after its deletion. After an action the page reads it outside the cache, so the page and its text stay. When that read fails, the text names the record of the action.
+
 ### Text after a resend in the overview
 
 The issue drops the link there because the list loads again. The alert of today stands inside the row, and the row goes with that load. The text therefore stands above the list, as it does on the page of the sections. Leaving the overview as it is was rejected, because the row would keep offering an action that cannot work.
@@ -49,7 +53,7 @@ The issue drops the link there because the list loads again. The alert of today 
 
 A hook in `client/src/hooks/` or `client/src/lib/` keeps the last data with status 200 of a query and says whether the record is gone. The forms, both line-up pages, both choices of members to invite and the page of one invitation use it. The form of a member and of a section find their record in a list, so they keep the last entry in the same way. That replaces the state `asked`, which holds the member or the section today only while the question to delete is open. After an own deletion the page must not say that the record is gone, so it stops saying so once the deletion was confirmed.
 
-The page of a gathering, of a project and of a member in a project hold no input and give way to the page for a missing record.
+A choice of members that has never shown holds no input either, so it gives way to the page for a missing record too. The page of a gathering, of a project and of a member in a project hold no input and give way to the page for a missing record.
 
 When a save has already named the reason in its alert, the page does not repeat it above.
 
