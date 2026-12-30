@@ -56,11 +56,11 @@ describe('list without a deleted gathering', () => {
     expect(withoutGathering({ upcoming, past, projects: [current, emptied] }, 2).projects).toEqual([project(2, null, null, 0), current])
   })
 
-  it('puts each current project that lost its only gathering before those with a gathering, next to one that had none', () => {
+  it('puts each current project that lost its only gathering before those with a gathering, newest first together with one that had none', () => {
     const upcoming = [listed(1, '2027-03-01', '2027-03-02', [2]), listed(2, '2027-04-01', '2027-04-02', [3, 4])]
     const [empty, current] = [project(1, null, null, 0), project(2, '2027-03-01', '2027-03-02', 1)]
     const projects = [empty, current, project(3, '2027-04-01', '2027-04-02', 1), project(4, '2027-04-01', '2027-04-02', 1)]
-    expect(withoutGathering({ upcoming, past: [], projects }, 2).projects).toEqual([empty, project(3, null, null, 0), project(4, null, null, 0), current])
+    expect(withoutGathering({ upcoming, past: [], projects }, 2).projects).toEqual([project(4, null, null, 0), project(3, null, null, 0), empty, current])
   })
 
   it('leaves a current project that keeps an upcoming gathering in its place', () => {
