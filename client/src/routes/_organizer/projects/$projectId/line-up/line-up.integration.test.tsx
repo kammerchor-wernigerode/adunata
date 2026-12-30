@@ -20,6 +20,7 @@ import {
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
+  getListShortlistMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
@@ -84,6 +85,7 @@ function serve({ gatherings = 3, claraLapsing = 0, links = [] }: Options = {}) {
     getListMembersMockHandler([ada, clara, ben, dora, erik, hannah]),
     getListSectionsMockHandler([{ id: 1, name: 'Alto' }]),
     getListAskedMockHandler([]),
+    getListShortlistMockHandler([]),
     getListLineUpMockHandler([{ ...inLineUp(erik), linkActive: links.includes(erik.id) }, { ...inLineUp(clara), lapsingAcceptances: claraLapsing, linkActive: links.includes(clara.id) }]),
     getListProjectGatheringsMockHandler({ upcoming: upcoming(gatherings), pastAndCancelled: [{ ...upcoming(1)[0]!, gathering: { ...weekend, id: 9, ended: true } }] }),
     getGetGatheringMockHandler(weekend),

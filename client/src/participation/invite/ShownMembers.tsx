@@ -5,12 +5,13 @@ import { useTranslate } from '@/l10n/translate'
 type ShownMembersProps<Id> = {
   tickable: Id[]
   isTicked: (id: Id) => boolean
+  disabled?: boolean
   onTickAll: () => void
   onClearAll: () => void
   children: ReactNode
 }
 
-export function ShownMembers<Id>({ tickable, isTicked, onTickAll, onClearAll, children }: ShownMembersProps<Id>) {
+export function ShownMembers<Id>({ tickable, isTicked, disabled = false, onTickAll, onClearAll, children }: ShownMembersProps<Id>) {
   const translate = useTranslate()
   const tickedCount = tickable.filter(isTicked).length
   const allTicked = tickable.length > 0 && tickedCount === tickable.length
@@ -20,7 +21,7 @@ export function ShownMembers<Id>({ tickable, isTicked, onTickAll, onClearAll, ch
         <Checkbox
           id="invite-all-shown"
           checked={allTicked || (tickedCount > 0 && 'indeterminate')}
-          disabled={tickable.length === 0}
+          disabled={disabled || tickable.length === 0}
           onCheckedChange={(checked) => (checked === true ? onTickAll() : onClearAll())}
         />
         <label htmlFor="invite-all-shown" className="flex min-h-11 min-w-0 flex-1 items-center py-2 text-sm text-muted-foreground">

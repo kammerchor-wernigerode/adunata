@@ -18,17 +18,17 @@
 ## 3. Page of a project
 
 - [x] 3.1 Move the grouping, the measured width and the folding out of `ProjectLineUp.tsx` into a component that both sections use, without a change of behavior.
-- [ ] 3.2 Add the section "Shortlisted" with its box, its empty state, its folds and its failures, place it before "Line-up" and include its query in the warning about the last state and in the check for a missing project.
-- [ ] 3.3 Turn "Create gathering" and "Invite members" into outline buttons, also in the disabled state.
-- [ ] 3.4 Name the shortlist in the sentence before the deletion of a project.
-- [ ] 3.5 Test order, primary button, names without links, inactive members, folds apart from the line-up and the failed loads.
+- [x] 3.2 Add the section "Shortlisted" with its box, its empty state, its folds and its failures, place it before "Line-up" and include its query in the warning about the last state and in the check for a missing project.
+- [x] 3.3 Turn "Create gathering" and "Invite members" into outline buttons, also in the disabled state.
+- [x] 3.4 Name the shortlist in the sentence before the deletion of a project.
+- [x] 3.5 Test order, primary button, names without links, inactive members, folds apart from the line-up and the failed loads.
 
 ## 4. Page "Shortlist members"
 
 - [x] 4.1 Move the preselection with its load and the head "Select all shown" out of `ChoiceStep.tsx` into parts that both pages use, without a change of behavior.
-- [ ] 4.2 Add the route `/projects/$projectId/shortlist` with its breadcrumbs, list, view, status line, save and cancel, and the notice "Shortlist saved." on the page of the project.
-- [ ] 4.3 Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the specs quote them.
-- [ ] 4.4 Test the texts of the rows, members without a checkbox, the preselection, "Select all shown", the view, the status line, the content of the request, a save without a change, a failed save and a deleted project.
+- [x] 4.2 Add the route `/projects/$projectId/shortlist` with its breadcrumbs, list, view, status line, save and cancel, and the notice "Shortlist saved." on the page of the project.
+- [x] 4.3 Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the specs quote them.
+- [x] 4.4 Test the texts of the rows, members without a checkbox, the preselection, "Select all shown", the view, the status line, the content of the request, a save without a change, a failed save and a deleted project.
 - [ ] 4.5 Add an end-to-end test that shortlists members, sees them on the page of the project, takes one out again and checks that no mail arrived, and check the page at 390 px with text at 200 %.
 
 ## 5. Documentation

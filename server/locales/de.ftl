@@ -1024,7 +1024,7 @@ project-edit = Projekt bearbeiten
 project-full-description = Ganze Beschreibung
 error-project-taken = Ein Projekt mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 error-project-description-too-long = Die Beschreibung hat { $count } Zeichen. Erlaubt sind höchstens 2000.
-project-delete-removes = Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.
+project-delete-removes = Das entfernt auch Vorgemerkte, Mitwirkende, Angefragte und die Links zum Projekt.
 project-delete-consequence = { $count ->
         [one] Das Treffen bleibt mit allen, die daran stehen.
        *[other] Die { $count } Treffen bleiben mit allen, die daran stehen.
@@ -1045,6 +1045,28 @@ project-link-joined = Deine Antwort: { $answer }. Damit wirkst du jetzt mit.
 project-link-past = Vorbei ({ $count })
 project-link-no-response = Keine Antwort
 project-link-invalid = Du hast nichts falsch gemacht. Vielleicht wurde der Link durch einen neueren ersetzt. Sieh nach der neuesten Mail zu diesem Projekt. Findest du keine, bitte die Leute, die das Projekt planen, um einen neuen Link.
+shortlist-title = Vorgemerkt ({ $count })
+shortlist-heading = Vorgemerkt
+shortlist-page-title = Mitglieder vormerken
+shortlist-subtitle = für das Projekt { $name }
+shortlist-not-invited = Noch nicht eingeladen
+shortlist-empty = Niemand vorgemerkt.
+shortlist-group-trigger = { $name }, { $count } vorgemerkt
+shortlist-no-section-trigger = Ohne Register, { $count } vorgemerkt
+shortlist-in = vorgemerkt
+shortlist-added = kommt dazu
+shortlist-removed = wird herausgenommen
+shortlist-status = { $shortlisted } von { $total } vorgemerkt
+shortlist-status-added = { $count ->
+        [one] eines kommt dazu
+       *[other] { $count } kommen dazu
+    }
+shortlist-status-removed = { $count ->
+        [one] eines wird herausgenommen
+       *[other] { $count } werden herausgenommen
+    }
+shortlist-view = Vorgemerkte
+shortlist-saved = Vorgemerkte gespeichert.
 line-up-title = Mitwirkende ({ $count })
 line-up-inactive = { $count ->
         [one] davon eines inaktiv

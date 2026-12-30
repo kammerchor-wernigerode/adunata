@@ -41,15 +41,16 @@ export function ProjectLineUp({ project, warnedAbove, onSent }: { project: Proje
         <div className="flex flex-wrap gap-3">
           {closed ? (
             <Button
+              variant="outline"
               aria-disabled="true"
               aria-describedby="invite-members-reason"
               onClick={(event) => event.preventDefault()}
-              className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:border-input aria-disabled:bg-card aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
+              className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:hover:bg-card aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
             >
               {translate('invite-title')}
             </Button>
           ) : (
-            <Button asChild className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
+            <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
               <Link to="/projects/$projectId/invite" params={{ projectId: String(projectId) }}>
                 {translate('invite-title')}
               </Link>

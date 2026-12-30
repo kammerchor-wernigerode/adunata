@@ -941,7 +941,7 @@ project-edit = Edit project
 project-full-description = Full description
 error-project-taken = A project named { $conflict } already exists. Choose another name.
 error-project-description-too-long = The description has { $count } characters. At most 2,000 are allowed.
-project-delete-removes = This also removes the line-up, the asked members and the links to the project.
+project-delete-removes = This also removes the shortlist, the line-up, the asked members and the links to the project.
 project-delete-consequence = { $count ->
         [one] The gathering stays with everyone who stands at it.
        *[other] The { $count } gatherings stay with everyone who stands at them.
@@ -959,6 +959,28 @@ project-link-joined = Your response: { $answer }. With it you are now in the lin
 project-link-past = Past ({ $count })
 project-link-no-response = No response
 project-link-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this project. If you find none, ask the people who plan the project for a new link.
+shortlist-title = Shortlisted ({ $count })
+shortlist-heading = Shortlisted
+shortlist-page-title = Shortlist members
+shortlist-subtitle = for the project { $name }
+shortlist-not-invited = Not invited yet
+shortlist-empty = Nobody shortlisted.
+shortlist-group-trigger = { $name }, { $count } shortlisted
+shortlist-no-section-trigger = No section, { $count } shortlisted
+shortlist-in = shortlisted
+shortlist-added = is added
+shortlist-removed = is removed
+shortlist-status = { $shortlisted } of { $total } shortlisted
+shortlist-status-added = { $count ->
+        [one] one is added
+       *[other] { $count } are added
+    }
+shortlist-status-removed = { $count ->
+        [one] one is removed
+       *[other] { $count } are removed
+    }
+shortlist-view = Shortlisted
+shortlist-saved = Shortlist saved.
 line-up-title = Line-up ({ $count })
 line-up-inactive = { $count ->
         [one] one of them inactive

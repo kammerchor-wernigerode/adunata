@@ -25,6 +25,7 @@ import {
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
+  getListShortlistMockHandler,
   getOverviewMockHandler,
   getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
@@ -2234,6 +2235,7 @@ function handlersOfOtherPages() {
     getGetProjectMockHandler(listed),
     getListLineUpMockHandler([]),
     getListAskedMockHandler([]),
+    getListShortlistMockHandler([]),
     getListProjectGatheringsMockHandler({ upcoming: [{ gathering: inProject, counts: pendingInvitations(6), otherProjects: [] }], pastAndCancelled: [] }),
   )
 }

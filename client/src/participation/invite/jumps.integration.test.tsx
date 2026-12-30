@@ -73,6 +73,7 @@ function serveInvitations() {
     http.get('*/api/projects/:id/gatherings', () => HttpResponse.json({ upcoming: [{ gathering: gathering(31), counts, otherProjects: [] }], pastAndCancelled: [] })),
     http.get('*/api/projects/:id/line-up', () => HttpResponse.json([])),
     http.get('*/api/projects/:id/asked', () => HttpResponse.json([])),
+    http.get('*/api/projects/:id/shortlist', () => HttpResponse.json([])),
   )
 }
 
