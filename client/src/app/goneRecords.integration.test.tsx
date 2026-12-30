@@ -115,15 +115,16 @@ describe('page with input whose record disappears', () => {
   )
 
   it.each([
-    ['/gatherings/5/invite', '*/api/gatherings/5/invitations', ofGathering.text],
-    ['/projects/7/invite', '*/api/projects/7/asked', ofProject.text],
-  ])('moves the focus to the main heading of %s when "Try again" loads the members beside a list that is gone', async (path, address, text) => {
-    serveRecords(server)
-    server.use(http.get(address, gone), http.get('*/api/members', failure, { once: true }))
+    ['/gatherings/5/invite', '*/api/gatherings/5/invitations', 'gathering'],
+    ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
+  ])('moves the focus to the main heading of the page for a missing record when "Try again" on %s finds the record gone', async (path, address, record) => {
+    const deleted = serveRecords(server)
+    server.use(http.get(address, failure, { once: true }))
     renderApp(path)
-    await waitFor(() => expect(textsAbout(text)).toHaveLength(1))
-    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    deleted.add(record)
+    await userEvent.click(retry)
+    expect(await screen.findByText(`Perhaps the ${record} was deleted.`)).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(mainHeading()))
   })
 
@@ -233,6 +234,10 @@ describe('record that data below it finds gone', () => {
     ['/gatherings/5/invitations/40', '*/api/gatherings/5/overview', 'gathering'],
     ['/projects/7', '*/api/projects/7/asked', 'project'],
     ['/projects/7/members/2', '*/api/projects/7/gatherings', 'project'],
+    ['/gatherings/5/invite', '*/api/gatherings/5/invitations', 'gathering'],
+    ['/projects/7/invite', '*/api/projects/7/gatherings', 'project'],
+    ['/projects/7/invite', '*/api/projects/7/line-up', 'project'],
+    ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
   ])('shows the page for a missing record at %s when only %s knows it', async (path, address, record) => {
     serveRecords(server)
     server.use(http.get(address, gone))

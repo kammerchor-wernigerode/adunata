@@ -13,6 +13,7 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
@@ -107,6 +108,8 @@ function InvitePage() {
   const projectsFailed = failedToLoad(projects)
   const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
+  const gone = [project, projectGatherings, lineUp, asked].some(isGone)
+  const choiceHasShown = useLast(ready && !gone ? true : undefined)
 
   const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))
   const askedIds = new Set(askedList?.map((member) => String(member.memberId)))
@@ -139,6 +142,7 @@ function InvitePage() {
     if (sent) replaceWithEmptyChoice()
   }, [sent, replaceWithEmptyChoice])
 
+  if (gone && !choiceHasShown) return <NotFound data="project" />
   if (!data) return null
 
   function leaveCheck(next: Choice) {
@@ -229,7 +233,7 @@ function InvitePage() {
 
   return (
     <>
-      <RecordGone record="project" gone={[project, projectGatherings, lineUp, asked].some(isGone)} />
+      <RecordGone record="project" gone={gone} />
       <LastState queries={loadFailed ? [project] : [project, ...lists, projects]} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />

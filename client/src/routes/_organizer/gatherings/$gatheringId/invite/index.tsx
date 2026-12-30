@@ -17,6 +17,7 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
+import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { FieldFailed } from '@/components/FieldFailed'
 import { LastState } from '@/components/LastState'
@@ -91,6 +92,8 @@ function InvitePage() {
   const projectsFailed = failedToLoad(projects)
   const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = memberList && sectionList && invitationList && gatheringList
+  const gone = [gathering, invitations].some(isGone)
+  const choiceHasShown = useLast(ready && !gone ? true : undefined)
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
   const active = activeMembers(memberList ?? [])
@@ -108,6 +111,7 @@ function InvitePage() {
     target?.focus()
   }, [shown, ready, leaving])
 
+  if (gone && !choiceHasShown) return <NotFound data="gathering" />
   if (!data) return null
 
   function leaveCheck(next: Choice) {
@@ -164,7 +168,7 @@ function InvitePage() {
 
   return (
     <>
-      <RecordGone record="gathering" gone={[gathering, invitations].some(isGone)} />
+      <RecordGone record="gathering" gone={gone} />
       <LastState queries={loadFailed ? [gathering] : [gathering, ...lists, projects]} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
