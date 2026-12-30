@@ -1,10 +1,12 @@
-import type { AnyRouter } from '@tanstack/react-router'
+import type { AnyRoute, AnyRouter } from '@tanstack/react-router'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { browserStorage, followOtherTabs } from '@/lib/browserStorage'
 import { parsedUrl } from '@/lib/parsedUrl'
 
-type Matching = Pick<AnyRouter, 'getMatchedRoutes'>
+type Matching = Pick<AnyRouter, 'getMatchedRoutes' | 'options'>
+type Search = Record<string, unknown>
+type SearchCheck = (given: Search) => Search
 
 export const usePageAfterSignIn = create<{ address: string }>()(
   persist(() => ({ address: '' }), {
@@ -16,8 +18,16 @@ followOtherTabs(usePageAfterSignIn)
 
 function organizerAddress(router: Matching, address: string): string | undefined {
   const url = parsedUrl(address, window.location.origin)
-  if (url?.origin !== window.location.origin) return undefined
-  return isOrganizerPage(router, url.pathname) ? url.pathname + url.search : undefined
+  if (url?.origin !== window.location.origin || !isOrganizerPage(router, url.pathname)) return undefined
+  const [routes, params] = router.getMatchedRoutes(url.pathname)
+  if (!Object.values(params).every((id) => /^\d+$/.test(id))) return undefined
+  return url.pathname + knownSearch(router, routes, url.search)
+}
+
+function knownSearch({ options }: Matching, routes: readonly AnyRoute[], searchStr: string): string {
+  const given: Search = options.parseSearch(searchStr)
+  const known = routes.flatMap((route) => Object.entries((route.options.validateSearch as SearchCheck | undefined)?.(given) ?? {}))
+  return options.stringifySearch(Object.fromEntries(known))
 }
 
 export function isOrganizerPage(router: Matching, pathname: string): boolean {

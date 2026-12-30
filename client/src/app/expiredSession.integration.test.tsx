@@ -331,6 +331,17 @@ describe('page after the next sign-in', () => {
   })
 
   it('is no personal link, whose secret stays out of the storage', async () => {
+  it.each([
+    ['/members?q=lovelace', '/members'],
+    ['/members?sections=3,lovelace&q=lovelace', '/members?sections=%223%22'],
+    ['/members/lovelace', null],
+  ])('leaves a name in the address %s out of the storage', async (address, stored) => {
+    hasSession = false
+    renderApp(address)
+    await mailField()
+    expect(localStorage.getItem(storedPage)).toBe(stored)
+  })
+
     server.use(
       http.get('*/api/invitation', () => new HttpResponse(null, { status: 404 })),
       http.get('*/api/project', () => new HttpResponse(null, { status: 404 })),

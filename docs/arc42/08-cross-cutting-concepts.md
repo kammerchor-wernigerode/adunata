@@ -379,7 +379,7 @@ Each kind of state has one place.
 |State that outlives the page|Zustand, in memory or in the session storage|
 |State of an action, meaning whether it runs and how it failed last|The shared store `client/src/hooks/actionStore.ts`, which only `useSubmission` starts and ends|
 |Preference for this device|Zustand with its middleware `persist`, in the local storage. The language is the exception. It is a single value that `client/src/l10n/bundle.ts` reads before React renders.|
-|Address of the page that opens after the next sign-in|Zustand with its middleware `persist`, in the local storage, because the link from the mail opens another tab. The address holds identifiers, but no name and no search term. The client checks it before it stores it and again before it opens it, because the storage can hold anything.|
+|Address of the page that opens after the next sign-in|Zustand with its middleware `persist`, in the local storage, because the link from the mail opens another tab. The address holds identifiers, but no name and no search term. The client keeps only the parameters that the route of the page knows and refuses a path whose identifier is no number. It checks the address before it stores it and again before it opens it, because the storage can hold anything.|
 
 [ADR 0039](../decisions/0039-zustand-for-client-state-that-outlives-a-page.md) gives the reason for Zustand and the alternatives. For data that a page loads, [State of a source of data](#state-of-a-source-of-data) says whether a request runs or failed.
 
