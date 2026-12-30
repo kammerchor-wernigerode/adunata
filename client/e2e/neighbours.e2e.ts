@@ -13,6 +13,9 @@ const longTitle = 'W'.repeat(100)
 const longNeighbours = { upcoming: [listed(4, longTitle, '2099-02-01'), opened, listed(6, longTitle, '2099-04-01')], past: [], projects: [] }
 const firstOfTwo = { upcoming: [opened, listed(6, 'Summer party', '2099-04-01')], past: [], projects: [] }
 
+const onlyOne = { upcoming: [opened], past: [], projects: [] }
+const shortPrevious = { upcoming: [listed(4, 'Probe', '2099-02-01'), opened], past: [], projects: [] }
+
 const neighbours = (page: Page) => page.getByRole('navigation', { name: 'Previous and next gathering' }).getByRole('link')
 
 async function textIsCut(link: Locator): Promise<boolean> {
@@ -47,6 +50,58 @@ for (const [width, fontSize] of [[1280, '100%'], [390, '100%'], [320, '100%'], [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })
 }
+
+for (const locale of ['en-US', 'de-DE']) {
+  test.describe(`in ${locale}`, () => {
+    test.use({ locale })
+
+    test('fixed texts of disabled links wrap without a cut at 390 px with text at 200%', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await serve(page)
+      await page.route('**/api/gatherings', (route) => route.fulfill({ json: onlyOne }))
+      await open(page, '/gatherings/5')
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      await untilSettled(page)
+      const links = page.locator('nav a[aria-disabled="true"]')
+      await expect(links).toHaveCount(2)
+      for (const link of await links.all()) {
+        const box = await boxOf(link)
+        const text = await boxOf(link.locator('span'))
+        expect(await textIsCut(link)).toBe(false)
+        expect(text.left).toBeGreaterThanOrEqual(box.left)
+        expect(text.right).toBeLessThanOrEqual(box.right + 0.5)
+        expect(text.top).toBeGreaterThanOrEqual(box.top)
+        expect(text.bottom).toBeLessThanOrEqual(box.bottom)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    })
+  })
+}
+
+for (const [width, list] of [[1280, onlyOne], [390, onlyOne], [320, onlyOne], [390, longNeighbours]] as const) {
+  test(`row is 2.75rem high at ${width} px with ${list.upcoming.length} gatherings`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await serve(page)
+    await page.route('**/api/gatherings', (route) => route.fulfill({ json: list }))
+    await open(page, '/gatherings/5')
+    await untilSettled(page)
+    const row = await boxOf(page.getByRole('navigation', { name: 'Previous and next gathering' }))
+    expect(row.bottom - row.top).toBeCloseTo(44, 0)
+  })
+}
+
+test('a short previous title leaves the rest of its half without a link', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await serve(page)
+  await page.route('**/api/gatherings', (route) => route.fulfill({ json: shortPrevious }))
+  await open(page, '/gatherings/5')
+  const previous = neighbours(page).first()
+  await expect(previous).toHaveText('Probe')
+  const [link, text] = [await boxOf(previous), await boxOf(previous.locator('span'))]
+  expect(link.right).toBeCloseTo(text.right, 0)
+})
 
 for (const width of [1280, 390]) {
   test(`main heading keeps its place when the list of gatherings arrives late at ${width} px`, async ({ page }) => {
