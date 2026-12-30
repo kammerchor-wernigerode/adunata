@@ -25,7 +25,7 @@ type Props = {
 
 type Focus = { remove: number } | 'input' | 'box'
 
-/** The places of a gathering as entries in one field. Comma, Enter, paste, leaving the field and saving turn typed text into entries. The checkbox below says that they are not fixed yet and waits for a place, also a typed one. */
+/** The places of a gathering as entries in one field. Comma, Enter, paste, leaving the field and saving turn typed text into entries. */
 export function PlacesField({ id, value, used, onChange, probable, onProbableChange, error, ref }: Props) {
   const translate = useTranslate()
   const [typed, setTyped] = useState('')
