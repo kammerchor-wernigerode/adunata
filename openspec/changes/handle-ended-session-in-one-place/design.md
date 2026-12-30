@@ -40,6 +40,8 @@ Three constraints shape the approach.
 1. The watcher of the query cache, for every answer that goes through a query. It keeps the protection of requests before the press. For the query of the session it keeps the rule that only a change from 200 to 401 is an end. A first answer with 401 clears state with personal data and does nothing else.
 2. A request function in `client/src/api/`, for everything else, which covers writes and direct reads. Orval calls it through `override.mutator` in `client/orval.config.ts`. It does what the generated body does today and reports a 401 to one listener before it returns the answer. The router registers the listener.
 
+The four operations that answer with text, which are the catalog, the CSV file and both calendar files, use a second function with the same reporting. It keeps a body that is not JSON as text, whatever the status, so the page of a proxy keeps the text for its status. All other operations fail on such a body.
+
 A generated query always passes a `signal`, and no direct read does. So the request function leaves a GET with a `signal` to the watcher. It also ignores `POST /api/sessions`. The download of the CSV file sends its request by hand and passes a `signal` for its time limit, so it calls the reporting part of the request function directly.
 
 Rejected alternatives:
@@ -52,7 +54,7 @@ Rejected alternatives:
 
 At the first report it does all of this synchronously, before the caller sees the answer: it notes the end, remembers the address, clears the state with personal data and starts the navigation to `/sign-in`. Once that page is open, it resets the query of the session and removes inactive queries, as the sign-out does today. Without the reset the route guard would take the old session as known.
 
-Further reports until the next session change nothing, except that a write adds the second sentence. An answer 200 of the session query ends this state and removes the warning.
+Further reports until the next session change nothing, with two exceptions. A write adds the second sentence. A report on a page of the organizer area opens the sign-in page again, because another navigation can take the place of the one to `/sign-in` while that page loads. The reset of the session query gives such a report even when the other page loads without an answer 401. The same holds after a sign-out, still without a warning. A page outside the organizer area stays. An answer 200 of the session query ends this state and removes the warning.
 
 The sign-out uses the same function for clearing, navigation and queries. It notes a sign-out instead of an end, so an answer 401 that arrives later adds neither a warning nor an address. The state with personal data is the stored choices of an invitation, the view of the member list and the view of the overview.
 
@@ -79,7 +81,7 @@ One function decides whether an address may be used. It resolves the text agains
 
 ### Sign-in page
 
-`RequestSignIn` shows the `Alert` with `variant="warning"` between the paragraph `sign-in-intro` and the `FieldGroup`, with one `<p>` per sentence. Its id joins `aria-describedby` of the field after the intro and before the error of the field. It gets no live role, because it stands there from the start. The first sentence reuses `error-signed-out`. The second gets a new key in `server/locales/en.ftl` and `de.ftl`.
+`RequestSignIn` shows the `Alert` with `variant="warning"` between the paragraph `sign-in-intro` and the `FieldGroup`, with one `<p>` per sentence. Its id joins `aria-describedby` of the field after the intro and before the error of the field. The first sentence gets no live role, because it stands there from the start. The second can follow when a write answers after a load, so it lies in a region with `role="status"` that exists from the start. The first sentence reuses `error-signed-out`. The second gets a new key in `server/locales/en.ftl` and `de.ftl`.
 
 ### Architecture documentation
 

@@ -30,7 +30,11 @@ When the server answers a request of an organizer with status 401, the sign-in p
 
 #### Scenario: Several requests after the session ended
 - **WHEN** three requests of one page are answered with status 401 one after another
-- **THEN** the sign-in page opens once and one step back in the browser leaves it
+- **THEN** the sign-in page opens once, with one new entry in the history of the browser
+
+#### Scenario: Other navigation while the sign-in page loads
+- **WHEN** a save is answered with status 401 and the organizer opens the list of gatherings before the sign-in page shows
+- **THEN** the sign-in page opens in the end, also when the server still answers `GET /api/gatherings` with status 200
 
 #### Scenario: Invalid personal link
 - **WHEN** a signed-in organizer opens a personal link that is not valid
