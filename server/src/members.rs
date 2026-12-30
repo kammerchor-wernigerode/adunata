@@ -1266,7 +1266,7 @@ mod integration {
             ended = granting => Some(ended.unwrap()),
             () = until_requests_wait(&instance.pool, 1) => None,
         };
-        assert_eq!(ended, None, "the grant ended without waiting for the role");
+        assert_eq!(ended, None, "the grant ended without waiting for a lock");
     }
 
     #[tokio::test]
