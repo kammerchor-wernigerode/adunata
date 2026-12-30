@@ -4,7 +4,7 @@ use delivery_application::{MUTED, button, escape_html, heading, muted};
 use participation_application::{Member, Phase, PlannedGathering, ProjectMailKind};
 
 use crate::letters::{Content, Letters, first_name, number};
-use crate::{TextValue, Texts};
+use crate::{Probable, TextValue, Texts};
 
 fn prefix_of(kind: ProjectMailKind) -> &'static str {
     match kind {
@@ -88,8 +88,13 @@ impl<T: Texts> Letters<T> {
         let mut html = String::new();
         for planned in gatherings {
             let days = &planned.gathering;
-            let place = self.texts.place(language, &planned.places, days.first_day);
-            let full_date = self.full_span(language, planned);
+            let place = self.texts.place(
+                language,
+                &planned.places,
+                days.first_day,
+                planned.places_probable,
+            );
+            let full_date = self.full_span(language, planned, Probable::AtStart);
             let deadline = self.deadline_line(language, planned);
             let mut lines = vec![place.clone(), planned.title.clone(), full_date.clone()];
             lines.extend(deadline.clone());

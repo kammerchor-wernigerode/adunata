@@ -17,6 +17,7 @@ export const ListGatheringsResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "description": zod.string().nullish(),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
@@ -30,6 +31,7 @@ export const ListGatheringsResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -55,6 +57,7 @@ export const ListGatheringsResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "description": zod.string().nullish(),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
@@ -68,6 +71,7 @@ export const ListGatheringsResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -125,6 +129,7 @@ export const createGatheringBodyResponseDeadlineDaysMin = 1;
 export const CreateGatheringBody = zod.object({
   "title": zod.string().min(createGatheringBodyTitleMin).max(createGatheringBodyTitleMax).regex(createGatheringBodyTitleRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "places": zod.array(zod.string().min(createGatheringBodyPlacesItemMin).max(createGatheringBodyPlacesItemMax).regex(createGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).max(createGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
+  "placesProbable": zod.boolean().optional().describe('Whether the places are not fixed yet. Absent means false. Without a place the mark is not kept.'),
   "description": zod.string().max(createGatheringBodyDescriptionMax).regex(createGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
   "start": zod.object({
   "date": zod.iso.date().optional(),
@@ -136,10 +141,11 @@ export const CreateGatheringBody = zod.object({
   "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
   "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
 }).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().optional().describe('Whether start and end are not fixed yet. Absent means false.'),
   "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
   "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.'),
-  "notifyMembers": zod.boolean().nullish().describe('Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it.'),
+  "notifyMembers": zod.boolean().nullish().describe('Whether the members get a mail about changed days, times or places or about a changed mark of them. A change that would tell at least one member needs the decision. Every other save ignores it.'),
   "replacesWaitingMail": zod.boolean().optional().describe('The value `replaces` of the answer that the decision follows. A decision against a mail is asked again when no mail waits any more.')
 })
 
@@ -147,6 +153,7 @@ export const CreateGatheringResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "description": zod.string().nullish(),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
@@ -160,6 +167,7 @@ export const CreateGatheringResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -182,6 +190,7 @@ export const GetGatheringResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "description": zod.string().nullish(),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
@@ -195,6 +204,7 @@ export const GetGatheringResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -236,6 +246,7 @@ export const changeGatheringBodyResponseDeadlineDaysMin = 1;
 export const ChangeGatheringBody = zod.object({
   "title": zod.string().min(changeGatheringBodyTitleMin).max(changeGatheringBodyTitleMax).regex(changeGatheringBodyTitleRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "places": zod.array(zod.string().min(changeGatheringBodyPlacesItemMin).max(changeGatheringBodyPlacesItemMax).regex(changeGatheringBodyPlacesItemRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.')).max(changeGatheringBodyPlacesMax).describe('Texts in order, each different and without a comma.'),
+  "placesProbable": zod.boolean().optional().describe('Whether the places are not fixed yet. Absent means false. Without a place the mark is not kept.'),
   "description": zod.string().max(changeGatheringBodyDescriptionMax).regex(changeGatheringBodyDescriptionRegExp).nullish().describe('Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.'),
   "start": zod.object({
   "date": zod.iso.date().optional(),
@@ -247,10 +258,11 @@ export const ChangeGatheringBody = zod.object({
   "dateTime": zod.string().optional().describe('The time on the wall after RFC 3339, with seconds `00`. The offset may be absent. Another offset than that of the time zone at that time is refused. A time that exists twice has the earlier of its two offsets.'),
   "timeZone": zod.string().optional().describe('The name of the time zone in the IANA time zone database. Required with `dateTime`.')
 }).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().optional().describe('Whether start and end are not fixed yet. Absent means false.'),
   "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days from the last day to answer to the first day. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
   "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.'),
-  "notifyMembers": zod.boolean().nullish().describe('Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it.'),
+  "notifyMembers": zod.boolean().nullish().describe('Whether the members get a mail about changed days, times or places or about a changed mark of them. A change that would tell at least one member needs the decision. Every other save ignores it.'),
   "replacesWaitingMail": zod.boolean().optional().describe('The value `replaces` of the answer that the decision follows. A decision against a mail is asked again when no mail waits any more.')
 })
 
@@ -258,6 +270,7 @@ export const ChangeGatheringResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "description": zod.string().nullish(),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
@@ -271,6 +284,7 @@ export const ChangeGatheringResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -530,6 +544,7 @@ export const InvitationPageResponse = zod.object({
   "gathering": zod.object({
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "description": zod.string().nullish(),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
@@ -543,6 +558,7 @@ export const InvitationPageResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The last day on which the member can answer, or null without a deadline.'),
   "projectNames": zod.array(zod.string()).describe('The names of the projects the gathering lies in, by name ignoring case.')
 }),
@@ -898,10 +914,12 @@ export const ExportMemberResponse = zod.object({
   "time": zod.string(),
   "timeZone": zod.string()
 }),zod.null()]).optional(),
-  "places": zod.array(zod.string())
-}).describe('The days, times and places of a gathering that the member heard last.'),
+  "daysProbable": zod.boolean().describe('Whether start and end were not fixed yet.'),
+  "places": zod.array(zod.string()),
+  "placesProbable": zod.boolean().describe('Whether the places were not fixed yet.')
+}).describe('The days, times and places of a gathering that the member heard last, with their marks.'),
   "mailWaits": zod.boolean().describe('Whether a mail about the change waits. The mail leaves out a member who declined or was taken out and has not come back.')
-})).describe('The gatherings whose changed days, times or places no mail told the member yet, by their first day.')
+})).describe('The gatherings whose changed days, times, places or marks no mail told the member yet, by their first day.')
 }).and(zod.object({
   "member": zod.object({
   "id": zod.int(),
@@ -986,6 +1004,7 @@ export const ProjectPageResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
 }),zod.object({
@@ -998,6 +1017,7 @@ export const ProjectPageResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The last day on which the member can answer, or null without a deadline.'),
   "state": zod.enum(['open', 'begun', 'deadlinePassed', 'ended', 'cancelled', 'takenOut']).describe('Whether a member can still answer through the personal link.'),
   "otherProjects": zod.array(zod.string()).describe('The names of the other projects the gathering lies in, by name ignoring case.'),
@@ -1217,6 +1237,7 @@ export const ListProjectGatheringsResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "description": zod.string().nullish(),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
@@ -1230,6 +1251,7 @@ export const ListProjectGatheringsResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -1256,6 +1278,7 @@ export const ListProjectGatheringsResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "placesProbable": zod.boolean().describe('Whether the places are not fixed yet. Always false without a place.'),
   "description": zod.string().nullish(),
   "start": zod.union([zod.object({
   "date": zod.iso.date()
@@ -1269,6 +1292,7 @@ export const ListProjectGatheringsResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "responseDeadlineDays": zod.int().nullish().describe('Days from the last day to answer to the first day, or null without a deadline.'),
   "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline, or null without a deadline.'),
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
@@ -1390,6 +1414,7 @@ export const GetLineUpEntryResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "cancelled": zod.boolean(),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "invitationId": zod.int(),
@@ -1413,6 +1438,7 @@ export const GetLineUpEntryResponse = zod.object({
   "dateTime": zod.iso.datetime({"offset":true}).describe('The time on the wall with the offset of the time zone at that time, after RFC 3339.'),
   "timeZone": zod.string().describe('The name of the time zone in the IANA time zone database.')
 })]).describe('The last day itself, with the end time for a gathering that has times.'),
+  "daysProbable": zod.boolean().describe('Whether start and end are not fixed yet.'),
   "comment": zod.string().nullish()
 })),
   "notifiable": zod.boolean().describe('Whether the member receives the notification of the project, as in the line-up.'),

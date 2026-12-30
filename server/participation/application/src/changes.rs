@@ -612,6 +612,31 @@ mod tests {
     }
 
     #[test]
+    fn a_mark_set_and_cleared_before_the_mail_goes_out_tells_nobody() {
+        let unmarked = gathering(1, &[]);
+        let marked = PlannedGathering {
+            days_probable: true,
+            places_probable: true,
+            ..unmarked.clone()
+        };
+        let set = Ports::with_members(&[1])
+            .with_gathering(marked.clone())
+            .with_notified(1, 1);
+        changed(&set, &unmarked, true);
+        assert_eq!(set.heard(1, 1), Some(unmarked.schedule()));
+        assert_eq!(set.change_mails_due_at(1), Some(NOW + WAITING_TIME));
+        let cleared = Ports::with_members(&[1])
+            .with_gathering(unmarked.clone())
+            .with_notified(1, 1)
+            .with_heard(1, &unmarked)
+            .with_change_mails_due_at(1, NOW);
+        assert_eq!(question(&cleared).0, 0);
+        changed(&cleared, &marked, false);
+        assert_eq!(cleared.heard(1, 1), None);
+        assert_eq!(cleared.change_mails_due_at(1), None);
+    }
+
+    #[test]
     fn due_mails_go_out_under_the_locks_in_order_with_a_new_link_each() {
         let ports = due(gathering(1, &[]))
             .with_answer(1, 1, accepted())

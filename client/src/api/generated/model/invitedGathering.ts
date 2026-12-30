@@ -8,12 +8,16 @@ export interface InvitedGathering {
   title: string;
   /** The places in the order the organizer entered them. */
   places: string[];
+  /** Whether the places are not fixed yet. Always false without a place. */
+  placesProbable: boolean;
   /** @nullable */
   description?: string | null;
   /** The first day, with the start time for a gathering that has times. */
   start: DayOrTime;
   /** The last day itself, with the end time for a gathering that has times. */
   end: DayOrTime;
+  /** Whether start and end are not fixed yet. */
+  daysProbable: boolean;
   /**
      * The last day on which the member can answer, or null without a deadline.
      * @nullable

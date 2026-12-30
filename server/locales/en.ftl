@@ -7,6 +7,9 @@ full-date-same-month = { $startWeekday }, { $month } { $startDay } to { $endWeek
 full-date-same-year = { $startWeekday }, { $startMonth } { $startDay } to { $endWeekday }, { $endMonth } { $endDay }, { $year }
 full-date-across-years = { $startWeekday }, { $startMonth } { $startDay }, { $startYear } to { $endWeekday }, { $endMonth } { $endDay }, { $endYear }
 mail-place = { $location }, { $month } { $year }
+mail-place-month-first = { $month } { $year }, { $location }
+probable-at-start = Probably { $value }
+probable-within = probably { $value }
 place-to-follow = Place to follow
 
 weekday-1 = Monday

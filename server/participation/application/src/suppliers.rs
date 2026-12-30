@@ -102,8 +102,10 @@ pub struct PlannedTimes {
 pub struct PlannedGathering {
     pub gathering: Gathering,
     pub times: Option<PlannedTimes>,
+    pub days_probable: bool,
     pub title: String,
     pub places: Vec<String>,
+    pub places_probable: bool,
     pub description: Option<String>,
     pub deadline_days: Option<i32>,
     pub last_day_to_answer: Option<Date>,
@@ -127,7 +129,9 @@ impl PlannedGathering {
                 start: heard(&times.start),
                 end: heard(&times.end),
             }),
+            days_probable: self.days_probable,
             places: self.places.clone(),
+            places_probable: self.places_probable,
         }
     }
 
@@ -137,7 +141,9 @@ impl PlannedGathering {
         earlier.gathering.first_day = heard.first_day;
         earlier.gathering.last_day = heard.last_day;
         earlier.times = times;
+        earlier.days_probable = heard.days_probable;
         earlier.places.clone_from(&heard.places);
+        earlier.places_probable = heard.places_probable;
         earlier
     }
 

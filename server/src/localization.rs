@@ -109,17 +109,31 @@ impl Localizer {
     }
 
     /// The place line of a gathering in mail: its joined places or the text that the place follows, then month and year of its first day, such as Köln und Düsseldorf, März 2027.
-    pub fn place(&self, locale: &str, places: &[String], first_day: Date) -> String {
+    pub fn place(
+        &self,
+        locale: &str,
+        places: &[String],
+        first_day: Date,
+        probable: bool,
+    ) -> String {
         let location = if places.is_empty() {
             self.message(locale, "place-to-follow", &FluentArgs::new())
         } else {
             joined_places(locale, places)
         };
         let mut args = FluentArgs::new();
-        args.set("location", location);
+        let form = if probable {
+            let mut marked = FluentArgs::new();
+            marked.set("value", location);
+            args.set("location", self.message(locale, "probable-within", &marked));
+            "mail-place-month-first"
+        } else {
+            args.set("location", location);
+            "mail-place"
+        };
         args.set("month", self.month(locale, first_day));
         args.set("year", first_day.year());
-        self.message(locale, "mail-place", &args)
+        self.message(locale, form, &args)
     }
 
     pub fn short_weekday(&self, locale: &str, date: Date) -> String {
@@ -351,20 +365,45 @@ mod tests {
         let localizer = Localizer::new();
         let day = date!(2027 - 03 - 12);
         assert_eq!(
-            localizer.place("de", &["Drübeck Abbey".to_owned()], day),
+            localizer.place("de", &["Drübeck Abbey".to_owned()], day, false),
             "Drübeck Abbey, März 2027"
         );
         assert_eq!(
-            localizer.place("en", &["Drübeck Abbey".to_owned()], day),
+            localizer.place("en", &["Drübeck Abbey".to_owned()], day, false),
             "Drübeck Abbey, March 2027"
         );
-        assert_eq!(localizer.place("de", &[], day), "Ort folgt, März 2027");
         assert_eq!(
-            localizer.place("en", &[], day),
+            localizer.place("de", &[], day, false),
+            "Ort folgt, März 2027"
+        );
+        assert_eq!(
+            localizer.place("en", &[], day, false),
             "Place to follow, March 2027"
         );
         assert_eq!(localizer.short_weekday("de", day), "Fr");
         assert_eq!(localizer.short_weekday("en", day), "Fri");
+    }
+
+    #[test]
+    fn marked_places_follow_the_month() {
+        let localizer = Localizer::new();
+        let day = date!(2027 - 03 - 12);
+        let places = ["Hannover".to_owned(), "Celle".to_owned()];
+        for (language, one, several) in [
+            (
+                "en",
+                "March 2027, probably Hannover",
+                "March 2027, probably Hannover and Celle",
+            ),
+            (
+                "de",
+                "März 2027, voraussichtlich Hannover",
+                "März 2027, voraussichtlich Hannover und Celle",
+            ),
+        ] {
+            assert_eq!(localizer.place(language, &places[..1], day, true), one);
+            assert_eq!(localizer.place(language, &places, day, true), several);
+        }
     }
 
     #[test]

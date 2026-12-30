@@ -22,7 +22,9 @@ pub struct HeardSchedule {
     pub first_day: Date,
     pub last_day: Date,
     pub times: Option<HeardTimes>,
+    pub days_probable: bool,
     pub places: Vec<String>,
+    pub places_probable: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,9 +54,11 @@ impl HeardSchedule {
                 schedule.first_day,
                 schedule.last_day,
                 schedule.times.clone(),
+                schedule.days_probable,
             )
         };
-        match (date(self) != date(current), self.places != current.places) {
+        let places = |schedule: &Self| (schedule.places.clone(), schedule.places_probable);
+        match (date(self) != date(current), places(self) != places(current)) {
             (true, true) => Some(ChangedParts::DateAndPlaces),
             (true, false) => Some(ChangedParts::Date),
             (false, true) => Some(ChangedParts::Places),
@@ -108,7 +112,9 @@ mod tests {
                 start: at(time!(18:00)),
                 end: at(time!(13:00)),
             }),
+            days_probable: false,
             places: vec!["Gemeindehaus".to_owned()],
+            places_probable: false,
         }
     }
 
@@ -125,11 +131,21 @@ mod tests {
             first_day: date!(2027 - 03 - 11),
             ..other_place.clone()
         };
+        let marked_days = HeardSchedule {
+            days_probable: true,
+            ..schedule()
+        };
+        let marked_places = HeardSchedule {
+            places_probable: true,
+            ..schedule()
+        };
         for (heard, changed) in [
             (schedule(), None),
             (other_zone, Some(ChangedParts::Date)),
             (other_place, Some(ChangedParts::Places)),
             (other_day_and_place, Some(ChangedParts::DateAndPlaces)),
+            (marked_days, Some(ChangedParts::Date)),
+            (marked_places, Some(ChangedParts::Places)),
         ] {
             assert_eq!(heard.changed_parts(&current), changed);
         }

@@ -105,7 +105,7 @@ A list that shows data of Planning together with data of Participation, such as 
 
 |Notified context|Raising context|Events|
 |-|-|-|
-|Participation|Planning|A gathering about to be cancelled, a cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a gathering whose days, times or places changed, a project about to be deleted|
+|Participation|Planning|A gathering about to be cancelled, a cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a gathering whose days, times, places or marks as [probable](12-glossary.md) changed, a project about to be deleted|
 |Participation|Roster|A member about to be deleted, a member who became active again, a member with a new address|
 |Access|Roster|A member about to be deactivated, a member about to be deleted, a member with a new address, a member who became inactive|
 |Delivery|Roster|A member about to be deleted, a member whose name or address changed|
@@ -128,7 +128,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
-|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that is about to be cancelled, that changes its state, its projects or its days, times or places and about a project about to be deleted. A port asks how many members a mail about a changed gathering would tell, and the binary answers it with the number of Participation.|
+|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that is about to be cancelled, that changes its state, its projects or its days, times, places or marks as probable and about a project about to be deleted. A port asks how many members a mail about a changed gathering would tell, and the binary answers it with the number of Participation.|
 |Place in the source code|`server/planning/`|
 |Open points|None.|
 
@@ -267,7 +267,9 @@ A response is a value object. It has no identity besides its invitation, and a l
 
 A line-up is loaded as a whole and names the members whose rows a change touches, and the repository writes only the differences of these members. Writing every row was rejected, because a deletion of another member or of a gathering at the same time would then bring back rows that name something gone. An aggregate per member of a project was rejected, because the rules about the line-up as a set would then span aggregates.
 
-Next to its aggregates, Participation keeps the days, times and places of a changed gathering that a member heard last. Such a row stands for a member who is behind. When the gathering gets the state back that the member heard, the row stays while mails about the gathering wait, because a further change can put the member behind again. Its presence alone therefore does not say that a member is behind. The first change that no mail carried creates it with the state before the change. Every mail that names the gathering to the member deletes it. The comparison of the row with the gathering says who gets a mail about the change and which parts it names. A row for every notified member was rejected, because each place that notifies a member would then have to write one. A history of versions in Planning was rejected, because Planning would keep data that only Participation reads.
+Next to its aggregates, Participation keeps the days, times and places of a changed gathering and its marks as [probable](12-glossary.md) that a member heard last. Such a row stands for a member who is behind. When the gathering gets the state back that the member heard, the row stays while mails about the gathering wait, because a further change can put the member behind again. Its presence alone therefore does not say that a member is behind. The first change that no mail carried creates it with the state before the change. Every mail that names the gathering to the member deletes it. The comparison of the row with the gathering says who gets a mail about the change and which parts it names. A row for every notified member was rejected, because each place that notifies a member would then have to write one. A history of versions in Planning was rejected, because Planning would keep data that only Participation reads.
+
+The marks as probable belong to the schedule of a gathering in Planning and in Participation. The mark of the days counts to the date and the mark of the places to the places, so a mark that an organizer sets or clears follows every rule of a changed day or place. An event of its own for a mark was rejected, because it would need its own state per member and its own rules for a mail that waits.
 
 The other contexts have no level 3 for these reasons.
 

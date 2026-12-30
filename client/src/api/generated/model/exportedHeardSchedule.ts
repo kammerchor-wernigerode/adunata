@@ -5,12 +5,16 @@
 import type { ExportedHeardTime } from './exportedHeardTime';
 
 /**
- * The days, times and places of a gathering that the member heard last.
+ * The days, times and places of a gathering that the member heard last, with their marks.
  */
 export interface ExportedHeardSchedule {
   firstDay: string;
   lastDay: string;
   start?: ExportedHeardTime | null;
   end?: ExportedHeardTime | null;
+  /** Whether start and end were not fixed yet. */
+  daysProbable: boolean;
   places: string[];
+  /** Whether the places were not fixed yet. */
+  placesProbable: boolean;
 }

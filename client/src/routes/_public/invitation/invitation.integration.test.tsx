@@ -32,6 +32,8 @@ const page: InvitationPage = {
   gathering: {
     title: 'Rehearsal weekend',
     places: ['Drübeck Abbey'],
+    placesProbable: false,
+    daysProbable: false,
     description: 'We rehearse the April programme.',
     start: { date: '2027-03-12' },
     end: { date: '2027-03-14' },
@@ -57,6 +59,8 @@ function movedProject(response: ProjectPageGathering['response']): ProjectPage {
         id: 1,
         title: 'Rehearsal weekend',
         places: ['Drübeck Abbey'],
+        placesProbable: false,
+        daysProbable: false,
         start: { date: '2027-03-12' },
         end: { date: '2027-03-14' },
         lastDayToAnswer: null,

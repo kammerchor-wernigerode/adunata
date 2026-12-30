@@ -33,6 +33,8 @@ function gathering(id: number, overrides: Partial<ProjectPageGathering> = {}): P
     id,
     title: `Probe ${id}`,
     places: ['Drübeck'],
+    placesProbable: false,
+    daysProbable: false,
     start: { date: `2027-${month}-12` },
     end: { date: `2027-${month}-14` },
     lastDayToAnswer: null,

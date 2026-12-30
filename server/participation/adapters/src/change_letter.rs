@@ -4,7 +4,7 @@ use participation_application::{ChangedParts, KeptAnswer, Member, Phase, Planned
 use crate::gathering_head::{GatheringHead, Strip};
 use crate::invitation_letter::paragraph;
 use crate::letters::{Content, Letters, first_name};
-use crate::{TextValue, Texts};
+use crate::{Probable, TextValue, Texts};
 
 pub struct Change {
     pub planned: PlannedGathering,
@@ -26,12 +26,16 @@ impl Change {
     fn preheader(&self) -> &'static str {
         match self.changed {
             ChangedParts::Date => "change-mail-preheader-date",
-            ChangedParts::Places if self.planned.places.is_empty() => {
+            ChangedParts::Places if self.names_no_new_place() => {
                 "change-mail-preheader-place-removed"
             }
             ChangedParts::Places => "change-mail-preheader-places",
             ChangedParts::DateAndPlaces => "change-mail-preheader-date-and-places",
         }
+    }
+
+    fn names_no_new_place(&self) -> bool {
+        self.planned.places.is_empty() || self.planned.places == self.earlier.places
     }
 
     fn first_day_moved(&self) -> bool {
@@ -154,13 +158,16 @@ impl<T: Texts> Letters<T> {
         let date = change
             .changed
             .hold_the_date()
-            .then(|| self.full_span(language, &change.earlier));
+            .then(|| self.full_span(language, &change.earlier, Probable::Within));
         let places = change.changed.hold_the_places().then(|| {
             let places = &change.earlier.places;
             if places.is_empty() {
                 self.texts.text(language, "place-to-follow", &[])
             } else {
-                self.texts.enumeration(language, places)
+                let places = self.texts.enumeration(language, places);
+                let probable = change.earlier.places_probable;
+                self.texts
+                    .marked(language, Probable::Within, probable, places)
             }
         });
         let line = |value: String| {
@@ -177,6 +184,13 @@ impl<T: Texts> Letters<T> {
             .last_day_to_answer
             .map(|day| self.texts.date_span(language, day, day))
             .unwrap_or_default();
+        let location = self.texts.enumeration(language, &planned.places);
+        let location = self.texts.marked(
+            language,
+            Probable::Within,
+            planned.places_probable,
+            location,
+        );
         let count = i64::try_from(planned.places.len()).unwrap_or(i64::MAX);
         let values = [
             first_name(member),
@@ -184,16 +198,13 @@ impl<T: Texts> Letters<T> {
             ("span", TextValue::Text(self.short_span(language, planned))),
             ("day", TextValue::Text(day)),
             ("count", TextValue::Number(count)),
-            (
-                "location",
-                TextValue::Text(self.texts.enumeration(language, &planned.places)),
-            ),
+            ("location", TextValue::Text(location)),
         ];
         let text = |id: &str| self.texts.text(language, id, &values);
         let head = GatheringHead {
             texts: self.texts.clone(),
             gathering: planned.clone(),
-            full_date: self.full_span(language, planned),
+            full_date: self.full_span(language, planned, Probable::AtStart),
             heading: text("change-mail-title"),
             language: language.to_owned(),
         };

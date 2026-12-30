@@ -36,6 +36,8 @@ const probe: Gathering = {
   id: 1,
   title: 'Probe',
   places: ['Wernigerode'],
+  placesProbable: false,
+  daysProbable: false,
   description: null,
   start: { date: '2099-12-05' },
   end: { date: '2099-12-05' },

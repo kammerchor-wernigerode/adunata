@@ -25,9 +25,13 @@ pub struct GatheringHead<T> {
 
 impl<T: Texts> GatheringHead<T> {
     fn place(&self) -> String {
-        let first_day = self.gathering.gathering.first_day;
-        self.texts
-            .place(&self.language, &self.gathering.places, first_day)
+        let planned = &self.gathering;
+        self.texts.place(
+            &self.language,
+            &planned.places,
+            planned.gathering.first_day,
+            planned.places_probable,
+        )
     }
 
     pub fn text(&self) -> String {

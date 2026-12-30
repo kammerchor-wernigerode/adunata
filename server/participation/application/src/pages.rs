@@ -163,13 +163,33 @@ async fn opened_invitation<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     Ok(planned.map(|planned| (own, planned)))
 }
 
+pub struct CalendarFile {
+    pub gathering: PlannedGathering,
+    pub language: String,
+}
+
+async fn file_for<C: Send, P: Suppliers<C>>(
+    suppliers: &P,
+    connection: &mut C,
+    reader: MemberId,
+    gathering: PlannedGathering,
+) -> Result<Option<CalendarFile>, Failure> {
+    let members = suppliers
+        .members(connection, &[reader], MemberOrder::FirstNameFirst)
+        .await?;
+    Ok(members.into_iter().next().map(|member| CalendarFile {
+        gathering,
+        language: member.language,
+    }))
+}
+
 pub async fn calendar_of_invitation<T, S, P, I>(
     transactions: &T,
     store: &S,
     suppliers: &P,
     instance: &I,
     secret: &str,
-) -> Result<Option<PlannedGathering>, Failure>
+) -> Result<Option<CalendarFile>, Failure>
 where
     T: Transactions,
     S: Store<T::Connection>,
@@ -177,11 +197,18 @@ where
     I: Instance,
 {
     let mut transaction = transactions.begin().await?;
-    let opened = opened_invitation(store, suppliers, instance, &mut *transaction, secret).await?;
+    let connection = &mut *transaction;
+    let opened = opened_invitation(store, suppliers, instance, connection, secret)
+        .await?
+        .filter(|(own, planned)| {
+            offers_calendar(&planned.gathering, !own.stands(), own.response())
+        });
+    let Some((own, planned)) = opened else {
+        return Ok(None);
+    };
+    let file = file_for(suppliers, connection, own.member, planned).await?;
     transactions.commit(transaction).await?;
-    Ok(opened
-        .filter(|(own, planned)| offers_calendar(&planned.gathering, !own.stands(), own.response()))
-        .map(|(_, planned)| planned))
+    Ok(file)
 }
 
 async fn opened_project<C: Send, S: Store<C>, P: Suppliers<C>>(
@@ -283,7 +310,7 @@ pub async fn calendar_in_project<T, S, P, I>(
     instance: &I,
     secret: &str,
     id: GatheringId,
-) -> Result<Option<PlannedGathering>, Failure>
+) -> Result<Option<CalendarFile>, Failure>
 where
     T: Transactions,
     S: Store<T::Connection>,
@@ -301,12 +328,17 @@ where
     };
     let planned = suppliers.gathering(connection, id, today).await?;
     let standings = store.standings_at(connection, &[id]).await?;
-    transactions.commit(transaction).await?;
     let own = own_standing(&standings, id, opened.member).filter(|own| own.stands());
-    Ok(planned.filter(|planned| {
+    let offered = planned.filter(|planned| {
         planned.gathering.lies_in(project.id)
             && offers_calendar(&planned.gathering, false, own.and_then(Standing::response))
-    }))
+    });
+    let Some(planned) = offered else {
+        return Ok(None);
+    };
+    let file = file_for(suppliers, connection, opened.member, planned).await?;
+    transactions.commit(transaction).await?;
+    Ok(file)
 }
 
 #[cfg(test)]

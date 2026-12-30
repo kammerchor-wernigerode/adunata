@@ -130,6 +130,8 @@ pub struct MemberGathering {
     pub start: DayOrTime,
     /// The last day itself, with the end time for a gathering that has times.
     pub end: DayOrTime,
+    /// Whether start and end are not fixed yet.
+    pub days_probable: bool,
     pub cancelled: bool,
     /// Whether the last day has passed in the time zone of the instance.
     pub ended: bool,
@@ -150,6 +152,7 @@ impl From<application::MemberGathering> for MemberGathering {
             id: planned.gathering.id.0,
             start,
             end,
+            days_probable: planned.days_probable,
             cancelled: planned.gathering.cancelled,
             ended: planned.gathering.has_ended(),
             title: planned.title,
@@ -171,6 +174,8 @@ pub struct AskedDecline {
     pub start: DayOrTime,
     /// The last day itself, with the end time for a gathering that has times.
     pub end: DayOrTime,
+    /// Whether start and end are not fixed yet.
+    pub days_probable: bool,
     pub comment: Option<String>,
 }
 
@@ -182,6 +187,7 @@ impl From<application::AskedDecline> for AskedDecline {
             gathering_id: planned.gathering.id.0,
             start,
             end,
+            days_probable: planned.days_probable,
             title: planned.title,
             comment: decline.comment,
         }

@@ -11,6 +11,6 @@ export interface ExportedParticipation {
   invitations: ExportedInvitation[];
   /** The projects by name. */
   projects: ExportedProject[];
-  /** The gatherings whose changed days, times or places no mail told the member yet, by their first day. */
+  /** The gatherings whose changed days, times, places or marks no mail told the member yet, by their first day. */
   changesToHear: ExportedChangeToHear[];
 }

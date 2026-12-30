@@ -9,16 +9,18 @@ use use_case::Failure;
 
 use crate::Tables;
 
-const SELECT: &str = "SELECT id, title, places, description, first_day, last_day, start_time, start_zone, end_time, end_zone, response_deadline_days, cancelled_at, created_at, changed_at, version, ARRAY(SELECT projects.id FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_ids, ARRAY(SELECT projects.name FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names FROM planning.gatherings";
+const SELECT: &str = "SELECT id, title, places, places_probable, description, first_day, last_day, days_probable, start_time, start_zone, end_time, end_zone, response_deadline_days, cancelled_at, created_at, changed_at, version, ARRAY(SELECT projects.id FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_ids, ARRAY(SELECT projects.name FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names FROM planning.gatherings";
 
 #[derive(sqlx::FromRow)]
 struct Row {
     id: i64,
     title: String,
     places: Vec<String>,
+    places_probable: bool,
     description: Option<String>,
     first_day: Date,
     last_day: Date,
+    days_probable: bool,
     start_time: Option<Time>,
     start_zone: Option<String>,
     end_time: Option<Time>,
@@ -47,11 +49,13 @@ impl From<Row> for GatheringRecord {
             details: GatheringDetails {
                 title: Title::restored(&row.title),
                 places: Places::restored(row.places),
+                places_probable: row.places_probable,
                 description: row
                     .description
                     .as_deref()
                     .map(GatheringDescription::restored),
                 days: Days::restored(row.first_day, row.last_day, times),
+                days_probable: row.days_probable,
                 deadline: row.response_deadline_days.map(ResponseDeadline::restored),
             },
             cancelled_at: row.cancelled_at,
@@ -122,6 +126,8 @@ fn bind<'q, O>(
         .bind(times.map(|times| times.end.time))
         .bind(times.map(|times| times.end.zone.as_str()))
         .bind(details.deadline.map(|deadline| deadline.days()))
+        .bind(details.days_probable)
+        .bind(details.places_probable)
 }
 
 impl GatheringRepository<PgConnection> for Tables {
@@ -131,7 +137,7 @@ impl GatheringRepository<PgConnection> for Tables {
         gathering: &NewGathering,
     ) -> Result<GatheringId, Failure> {
         let query = sqlx::query_scalar(
-            "INSERT INTO planning.gatherings (title, places, description, first_day, last_day, start_time, start_zone, end_time, end_zone, response_deadline_days) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+            "INSERT INTO planning.gatherings (title, places, description, first_day, last_day, start_time, start_zone, end_time, end_zone, response_deadline_days, days_probable, places_probable) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id",
         );
         let id = GatheringId(
             bind(query, gathering.details())
@@ -196,7 +202,7 @@ impl GatheringRepository<PgConnection> for Tables {
             .await?;
         join(connection, gathering.id(), gathering.projects()).await?;
         let query = sqlx::query_scalar(
-            "UPDATE planning.gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, start_time = $6, start_zone = $7, end_time = $8, end_zone = $9, response_deadline_days = $10, version = version + 1, changed_at = statement_timestamp() WHERE id = $11 RETURNING id",
+            "UPDATE planning.gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, start_time = $6, start_zone = $7, end_time = $8, end_zone = $9, response_deadline_days = $10, days_probable = $11, places_probable = $12, version = version + 1, changed_at = statement_timestamp() WHERE id = $13 RETURNING id",
         );
         let _: i64 = bind(query, gathering.details())
             .bind(gathering.id().0)

@@ -79,8 +79,10 @@ pub fn gathering(id: i64, projects: &[i64]) -> PlannedGathering {
     let projects: Vec<ProjectId> = projects.iter().copied().map(ProjectId).collect();
     PlannedGathering {
         times: None,
+        days_probable: false,
         title: format!("Gathering {id}"),
         places: vec!["Köln".to_owned()],
+        places_probable: false,
         description: None,
         deadline_days: None,
         last_day_to_answer: None,

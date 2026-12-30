@@ -109,7 +109,7 @@ impl RecordQueries<PgConnection> for Tables {
         connection: &mut PgConnection,
         member: MemberId,
     ) -> Result<Vec<StoredChange>, Failure> {
-        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places, mail_waits FROM participation.heard_schedules WHERE member_id = $1")
+        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, days_probable, places, places_probable, mail_waits FROM participation.heard_schedules WHERE member_id = $1")
             .bind(member.0)
             .fetch_all(connection)
             .await?;

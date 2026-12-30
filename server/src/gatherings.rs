@@ -99,6 +99,45 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn marks_of_days_and_places_are_kept_until_a_save_leaves_them_out() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let with_marks = |days: bool, places: bool| {
+            let mut body = weekend(10, 12);
+            body["daysProbable"] = json!(days);
+            body["placesProbable"] = json!(places);
+            body
+        };
+        let marks = |gathering: &Value| {
+            (
+                gathering["daysProbable"].clone(),
+                gathering["placesProbable"].clone(),
+            )
+        };
+        let (status, created) = send(
+            &pool,
+            &cookie,
+            "POST",
+            "/api/gatherings",
+            &with_marks(true, false),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(marks(&created), (json!(true), json!(false)));
+        let path = format!("/api/gatherings/{}", created["id"]);
+        for (body, expected) in [
+            (with_marks(false, true), (json!(false), json!(true))),
+            (weekend(10, 12), (json!(false), json!(false))),
+        ] {
+            let (status, _) = send(&pool, &cookie, "PUT", &path, &body).await;
+            assert_eq!(status, StatusCode::OK);
+            let (_, stored) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
+            assert_eq!(marks(&stored), expected);
+        }
+    }
+
+    #[tokio::test]
     async fn refuses_control_characters() {
         let database = fresh_database().await;
         let pool = database.pool();

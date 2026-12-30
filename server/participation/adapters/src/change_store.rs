@@ -20,7 +20,9 @@ pub struct HeardRow {
     start_zone: Option<String>,
     end_time: Option<Time>,
     end_zone: Option<String>,
+    days_probable: bool,
     places: Vec<String>,
+    places_probable: bool,
     mail_waits: bool,
 }
 
@@ -53,7 +55,9 @@ impl From<HeardRow> for HeardSchedule {
             times: heard_time(row.start_time, row.start_zone)
                 .zip(heard_time(row.end_time, row.end_zone))
                 .map(|(start, end)| HeardTimes { start, end }),
+            days_probable: row.days_probable,
             places: row.places,
+            places_probable: row.places_probable,
         }
     }
 }
@@ -64,7 +68,7 @@ impl ChangeRepository<PgConnection> for Tables {
         connection: &mut PgConnection,
         gathering: GatheringId,
     ) -> Result<BTreeMap<MemberId, HeardSchedule>, Failure> {
-        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places, mail_waits FROM participation.heard_schedules WHERE gathering_id = $1")
+        let rows: Vec<HeardRow> = sqlx::query_as("SELECT gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, days_probable, places, places_probable, mail_waits FROM participation.heard_schedules WHERE gathering_id = $1")
             .bind(gathering.0)
             .fetch_all(connection)
             .await?;
@@ -83,7 +87,7 @@ impl ChangeRepository<PgConnection> for Tables {
     ) -> Result<(), Failure> {
         let start = heard.times.as_ref().map(|times| &times.start);
         let end = heard.times.as_ref().map(|times| &times.end);
-        sqlx::query("INSERT INTO participation.heard_schedules (gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, places) SELECT $1, unnest($2::bigint[]), $3, $4, $5, $6, $7, $8, $9 ON CONFLICT (gathering_id, member_id) DO NOTHING")
+        sqlx::query("INSERT INTO participation.heard_schedules (gathering_id, member_id, first_day, last_day, start_time, start_zone, end_time, end_zone, days_probable, places, places_probable) SELECT $1, unnest($2::bigint[]), $3, $4, $5, $6, $7, $8, $9, $10, $11 ON CONFLICT (gathering_id, member_id) DO NOTHING")
             .bind(gathering.0)
             .bind(identifiers::members(members))
             .bind(heard.first_day)
@@ -92,7 +96,9 @@ impl ChangeRepository<PgConnection> for Tables {
             .bind(start.map(|start| start.zone.as_str()))
             .bind(end.map(|end| end.time))
             .bind(end.map(|end| end.zone.as_str()))
+            .bind(heard.days_probable)
             .bind(&heard.places)
+            .bind(heard.places_probable)
             .execute(connection)
             .await?;
         Ok(())

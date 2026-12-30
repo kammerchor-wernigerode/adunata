@@ -105,7 +105,7 @@ pub struct ExportedHeardTime {
     time_zone: String,
 }
 
-/// The days, times and places of a gathering that the member heard last.
+/// The days, times and places of a gathering that the member heard last, with their marks.
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportedHeardSchedule {
@@ -117,7 +117,11 @@ pub struct ExportedHeardSchedule {
     last_day: Date,
     start: Option<ExportedHeardTime>,
     end: Option<ExportedHeardTime>,
+    /// Whether start and end were not fixed yet.
+    days_probable: bool,
     places: Vec<String>,
+    /// Whether the places were not fixed yet.
+    places_probable: bool,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -136,7 +140,7 @@ pub struct ExportedParticipation {
     invitations: Vec<ExportedInvitation>,
     /// The projects by name.
     projects: Vec<ExportedProject>,
-    /// The gatherings whose changed days, times or places no mail told the member yet, by their first day.
+    /// The gatherings whose changed days, times, places or marks no mail told the member yet, by their first day.
     changes_to_hear: Vec<ExportedChangeToHear>,
 }
 
@@ -251,7 +255,9 @@ impl From<HeardSchedule> for ExportedHeardSchedule {
             last_day: heard.last_day,
             start,
             end,
+            days_probable: heard.days_probable,
             places: heard.places,
+            places_probable: heard.places_probable,
         }
     }
 }

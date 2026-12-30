@@ -45,6 +45,8 @@ const rehearsal: Gathering = {
   id: 31,
   title: 'Probe',
   places: ['Wernigerode'],
+  placesProbable: false,
+  daysProbable: false,
   description: null,
   start: { date: '2027-03-12' },
   end: { date: '2027-03-14' },

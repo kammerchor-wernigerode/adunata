@@ -36,6 +36,8 @@ const weekend: Gathering = {
   places: ['Drübeck Abbey'],
   description: null,
   start: { dateTime: '2027-03-12T18:00:00+01:00', timeZone: berlin },
+  placesProbable: false,
+  daysProbable: false,
   end: { dateTime: '2027-03-14T15:00:00+01:00', timeZone: berlin },
   cancelled: false,
   deadlinePassed: false,

@@ -52,9 +52,11 @@ pub fn proposal(projects: &[i64]) -> GatheringProposal {
     GatheringProposal {
         title: "Probe".to_owned(),
         places: vec!["Köln".to_owned()],
+        places_probable: false,
         description: None,
         first_day: TODAY,
         last_day: TODAY,
+        days_probable: false,
         start: None,
         end: None,
         response_deadline_days: None,
@@ -146,8 +148,10 @@ impl Ports {
         let details = GatheringDetails {
             title: Title::restored("Probe"),
             places: Places::restored(vec!["Köln".to_owned()]),
+            places_probable: false,
             description: None,
             days,
+            days_probable: false,
             deadline: Some(ResponseDeadline::restored(7)),
         };
         self.gatherings.push(Gathering::restored(

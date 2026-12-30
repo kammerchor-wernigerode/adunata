@@ -10,7 +10,7 @@ use use_case::Failure;
 use crate::calendar_file::calendar_with;
 use crate::change_letter::Change;
 use crate::messages::reference_to;
-use crate::{Contexts, TextValue, Texts, TimesForm};
+use crate::{Contexts, Probable, TextValue, Texts, TimesForm};
 
 pub struct Letters<T> {
     pub texts: T,
@@ -33,27 +33,32 @@ pub struct Content {
 impl<T: Texts> Letters<T> {
     pub fn short_span(&self, language: &str, planned: &PlannedGathering) -> String {
         let days = (planned.gathering.first_day, planned.gathering.last_day);
-        match &planned.times {
+        let span = match &planned.times {
             None => self.texts.date_span(language, days.0, days.1),
             Some(times) => {
                 self.texts
                     .times(language, TimesForm::Short, days, times, &self.time_zone)
             }
-        }
+        };
+        self.texts
+            .marked(language, Probable::Within, planned.days_probable, span)
     }
 
-    pub fn full_span(&self, language: &str, planned: &PlannedGathering) -> String {
+    pub fn full_span(&self, language: &str, planned: &PlannedGathering, form: Probable) -> String {
         let days = (planned.gathering.first_day, planned.gathering.last_day);
-        match &planned.times {
+        let span = match &planned.times {
             None => self.texts.full_date(language, days.0, days.1),
             Some(times) => {
                 self.texts
                     .times(language, TimesForm::Full, days, times, &self.time_zone)
             }
-        }
+        };
+        self.texts
+            .marked(language, form, planned.days_probable, span)
     }
 
     pub fn message(&self, recipient: &Member, mail: &Mail) -> NewMessage {
+        let language = recipient.language.as_str();
         let (about, content, calendar) = match mail {
             Mail::Invitation {
                 kind,
@@ -65,7 +70,7 @@ impl<T: Texts> Letters<T> {
                 (
                     Some(MailSubject::Invitation(*invitation)),
                     self.invitation(recipient, gathering, &link, *kind),
-                    calendar_with(std::slice::from_ref(gathering)),
+                    calendar_with(&self.texts, language, std::slice::from_ref(gathering)),
                 )
             }
             Mail::Cancellation {
@@ -74,7 +79,7 @@ impl<T: Texts> Letters<T> {
             } => (
                 invitation.map(MailSubject::Invitation),
                 self.cancellation(recipient, gathering),
-                calendar_with(std::slice::from_ref(gathering)),
+                calendar_with(&self.texts, language, std::slice::from_ref(gathering)),
             ),
             Mail::Change {
                 invitation,
@@ -96,7 +101,7 @@ impl<T: Texts> Letters<T> {
                 (
                     invitation.map(MailSubject::Invitation),
                     self.change(recipient, &change),
-                    calendar_with(std::slice::from_ref(gathering)),
+                    calendar_with(&self.texts, language, std::slice::from_ref(gathering)),
                 )
             }
             Mail::Project {
@@ -110,7 +115,7 @@ impl<T: Texts> Letters<T> {
                 (
                     Some(MailSubject::Project(*project)),
                     self.project(recipient, name, gatherings, &link, *kind),
-                    calendar_with(gatherings),
+                    calendar_with(&self.texts, language, gatherings),
                 )
             }
         };
