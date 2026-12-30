@@ -26,7 +26,7 @@ type DatePickerProps = Pick<ComponentProps<typeof Button>, 'className' | 'disabl
   openingDay?: string
 }
 
-/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. Its limits begin at `storedDay` when that lies before `firstDay`, because pickers move an earlier day to the limit. It takes its value outside of React, which would also make it the default that "Reset" on iOS restores. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. While no day is chosen, it opens at the month of `openingDay`, or of `firstDay` without one. The native field ignores `openingDay`. */
+/** A field for an ISO day such as 2027-03-14, the native one on a coarse pointer and otherwise a button that names the day and opens a calendar to choose another. The native one may hand over an empty day or one outside `firstDay` and `lastDay`. Its limits begin at `storedDay` when that lies before `firstDay`, because pickers move an earlier day to the limit. It takes its value outside of React, which would also make it the default that "Reset" on iOS restores. The day is a local date, so it never moves between time zones. The calendar disables days before `firstDay` and after `lastDay`, except the chosen day. */
 export function DatePicker({
   id,
   labelId,
