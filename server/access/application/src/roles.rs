@@ -23,6 +23,7 @@ where
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GrantRefusal {
+    FormerOrganizer,
     UnknownMember,
     InactiveMember,
 }
@@ -37,7 +38,7 @@ pub async fn grant_role<T, S, M>(
     transactions: &T,
     store: &S,
     members: &M,
-    _: &Organizer,
+    organizer: &Organizer,
     member: MemberId,
 ) -> Result<Result<(), GrantRefusal>, Failure>
 where
@@ -46,9 +47,12 @@ where
     M: Members<T::Connection>,
 {
     let mut transaction = transactions.begin().await?;
-    let granted = members
-        .hold_person(&mut *transaction, member)
-        .await?
+    let person = members.hold_person(&mut *transaction, member).await?;
+    let acting = organizer.person().id;
+    if !store.hold_role(&mut *transaction, acting).await? {
+        return Ok(Err(GrantRefusal::FormerOrganizer));
+    }
+    let granted = person
         .ok_or(GrantRefusal::UnknownMember)
         .and_then(|person| Ok(OrganizerRole::granted_to(person.id, person.active)?));
     let role = match granted {
@@ -137,7 +141,22 @@ mod tests {
         let ports = Ports::with_organizer(1).with_member(4, false);
         assert_eq!(grant(&ports, 99).unwrap(), Err(GrantRefusal::UnknownMember));
         assert_eq!(grant(&ports, 4).unwrap(), Err(GrantRefusal::InactiveMember));
-        assert_eq!(ports.journal(), Journal::of(&["hold 99", "hold 4"]));
+        let steps = ["hold 99", "hold role of 1", "hold 4", "hold role of 1"];
+        assert_eq!(ports.journal(), Journal::of(&steps));
+    }
+
+    #[test]
+    fn a_former_organizer_grants_no_role_whatever_the_state_of_the_member() {
+        let ports = Ports::default()
+            .with_member(1, true)
+            .with_member(4, true)
+            .with_member(5, false);
+        for member in [1, 4, 5, 99] {
+            let refused = grant(&ports, member).unwrap();
+            assert_eq!(refused, Err(GrantRefusal::FormerOrganizer), "{member}");
+        }
+        assert_eq!(ports.holders(), [0; 0]);
+        assert!(!ports.journal().holds("commit"));
     }
 
     #[test]

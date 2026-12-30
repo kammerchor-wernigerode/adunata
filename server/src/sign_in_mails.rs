@@ -1,10 +1,11 @@
 mod integration {
     use std::time::Duration;
 
-    use axum::http::StatusCode;
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode, header};
     use serde_json::{Value, json};
 
-    use crate::access::testing::make_organizer;
+    use crate::access::testing::{make_organizer, session_cookie};
     use crate::address_changes::integration::{DELIVERED, NEW_ADDRESS};
     use crate::database::testing::until_requests_wait;
     use crate::invitations::testing::fail_waiting_mails;
@@ -159,6 +160,43 @@ mod integration {
     async fn a_revocation_during_a_delivery_that_fails_withdraws_the_mail() {
         let mails = sign_in_mails_after_a_revocation_during_a_delivery(KEPT_WAITING).await;
         assert!(mails.is_empty(), "{mails:?}");
+    }
+
+    #[tokio::test]
+    async fn an_organizer_cannot_regain_the_role_while_its_revocation_waits_for_a_delivery() {
+        let (instance, ada) = instance_with_ada().await;
+        let cookie = session_cookie(&instance.pool, ada).await;
+        instance.queue_sign_in("ada@example.org").await;
+        let mut delivery = instance.delivery().await;
+        let grant_to_herself = Request::put(format!("/api/organizers/{ada}"))
+            .header(header::COOKIE, cookie)
+            .body(Body::empty())
+            .unwrap();
+        let ((), granted, ()) = tokio::join!(
+            instance.assert_revokes_role(ada),
+            async {
+                until_requests_wait(&instance.pool, 1).await;
+                instance.request(grant_to_herself).await
+            },
+            async {
+                until_requests_wait(&instance.pool, 2).await;
+                sqlx::query(DELIVERED)
+                    .execute(&mut *delivery)
+                    .await
+                    .unwrap();
+                delivery.commit().await.unwrap();
+            }
+        );
+        assert_eq!(granted.status, StatusCode::UNAUTHORIZED, "{}", granted.text);
+        assert_eq!(granted.text, "");
+        let holds_role: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM access.organizers WHERE member_id = $1)",
+        )
+        .bind(ada)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        assert!(!holds_role);
     }
 
     #[tokio::test]
