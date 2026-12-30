@@ -138,6 +138,13 @@ The reminder SHALL name the open gatherings of its member and no other gathering
 - **WHEN** Ben is notified at "Konzert", his invitation at "Probe" is not notified yet and an organizer reminds the line-up
 - **THEN** the invitation at "Probe" is notified with an active personal link and the overview of "Probe" no longer shows "not notified yet" for Ben
 
+### Requirement: Gatherings the mail "Notify line-up" names
+The mail "Notify line-up" SHALL name the gatherings that "Gatherings a mail of the project names" gives, so each gathering of the project that has neither ended nor been cancelled and where the member is not taken out, by first day. When it takes the place of a reminder, it SHALL name only the gatherings that "Reminder of a project while an earlier mail has not arrived" gives. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" describes.
+
+#### Scenario: Gatherings of the mail
+- **WHEN** a project has an ended, a cancelled, a begun and two upcoming gatherings, Ben is taken out at one of the upcoming ones, and an organizer notifies the line-up
+- **THEN** the mail to Ben names the begun gathering and the other upcoming one, its calendar file `gathering.ics` holds these two as `VEVENT`, and Ben stays not notified at the gathering where he is taken out
+
 ### Requirement: Preheader and request of the mail "Notify line-up"
 While one or more gatherings that the mail names have not begun, the preheader SHALL be the one of "Preheader of the reminder of a project". The request SHALL then read "you are in the line-up of {name}. Tell us for the gatherings below whether you come.", in German "du wirkst im Projekt {name} mit. Sag uns zu den Treffen unten, ob du kommst.".
 
