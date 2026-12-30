@@ -32,7 +32,7 @@ export function failOnIsoDates() {
   }
 }
 
-export const notFoundAheadOfGathering = ['/api/members', '/api/sections', '/api/settings', '/api/gatherings/:id/line-up', '/api/gatherings/:id/overview', '/api/gatherings/:id/invitations'].map((path) =>
+export const notFoundAheadOfGathering = ['/api/gatherings', '/api/members', '/api/sections', '/api/settings', '/api/gatherings/:id/line-up', '/api/gatherings/:id/overview', '/api/gatherings/:id/invitations'].map((path) =>
   http.get(path, () => new Response(null, { status: 404 })),
 )
 

@@ -122,6 +122,9 @@ const failedCard = () => screen.getByRole('heading', { level: 2, name: 'Response
 const invitations = () => screen.getByRole('region', { name: /Invitations|Nobody invited yet|At this gathering/ })
 const alerts = () => screen.getAllByRole('alert').map((region) => region.textContent).filter(Boolean)
 const deletion = () => screen.getByRole('heading', { level: 2, name: 'Delete gathering' }).closest('section')!
+const neighbourLinks = () => within(screen.getByRole('navigation', { name: 'Previous and next gathering' })).getAllByRole('link')
+const lockedNeighbours = () => neighbourLinks().map((link) => [link.textContent, link.getAttribute('aria-disabled'), link.getAttribute('href')])
+const bothLocked = [['Previous gathering', 'true', null], ['Next gathering', 'true', null]]
 const remembered = () => JSON.parse(localStorage.getItem(shapeKey)!) as { state?: unknown }
 
 async function skeletonOfResponses() {
@@ -344,6 +347,41 @@ describe('page of a gathering that loads', () => {
     await clock.pass(100)
     expect(skeletons()[0]).toBe(skeleton)
     expect(loadingRegion().textContent).toBe('Part of the page is still loading.')
+  })
+})
+
+describe('links to the neighbours while the list of gatherings is missing', () => {
+  const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
+  const threeGatherings = {
+    upcoming: [4, 5, 6].map((id) => ({ gathering: { ...weekend, id, title: `Gathering ${id}` }, counts })),
+    past: [],
+    projects: [],
+  }
+
+  it('are disabled after one second without a skeleton and get their targets once the list arrives', async () => {
+    const list = held('gatherings')
+    serve(list.handler)
+    const clock = stopClock()
+    renderApp('/gatherings/5')
+    await list.asked()
+    await clock.pass(999)
+    expect(queryTitle()).toBeNull()
+    await clock.pass(afterTheWait)
+    await waitFor(() => expect(queryTitle()).toBeTruthy())
+    expect(lockedNeighbours()).toEqual(bothLocked)
+    expect(skeletons()).toHaveLength(0)
+    list.answer(HttpResponse.json(threeGatherings))
+    await waitFor(() => expect(neighbourLinks().map((link) => link.getAttribute('href'))).toEqual(['/gatherings/4', '/gatherings/6']))
+  })
+
+  it('are disabled without a failure when the list fails, and the rest of the page stays', async () => {
+    serve(http.get('*/api/gatherings', failure))
+    renderApp('/gatherings/5')
+    expect(await screen.findByRole('heading', { level: 2, name: answered })).toBeTruthy()
+    expect(lockedNeighbours()).toEqual(bothLocked)
+    expect(alerts()).toEqual([])
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Edit gathering' })).toBeTruthy()
   })
 })
 

@@ -32,9 +32,12 @@ for (const width of [1280, 390]) {
       near(own.top, heading.top, `${path}, top of the heading`)
     }
     await open(page, '/gatherings/5')
+    const links = await boxOf(page.getByRole('navigation', { name: 'Previous and next gathering' }))
     const [place, title] = [await boxOf(page.getByText('Drübeck Abbey').first()), await boxOf(mainHeading(page))]
+    near(links.left, heading.left, 'left edge of the links to other gatherings')
+    near(links.top, heading.top, 'top of the links to other gatherings')
     near(place.left, heading.left, 'left edge of the place line')
-    near(place.top, heading.top, 'top of the place line')
+    expect(place.top).toBeGreaterThanOrEqual(links.bottom - 1)
     near(title.left, heading.left, 'left edge of the heading below the place line')
     expect(title.top).toBeGreaterThanOrEqual(place.bottom - 1)
   })
