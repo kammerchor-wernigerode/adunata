@@ -60,7 +60,7 @@ The notices of success keep their texts.
 |"Send invitation" for a project|"Send invitation to {name}?"|"{name} gets a mail with the invitation to the project {project}."|
 |"Send reminder"|"Send reminder to {name}?"|"{name} gets a mail with the reminder of the project {project}."|
 
-While a working link exists, "The mail holds a new link. The old link stops working then." follows, except for the cancellation. It is one text of the catalog for four questions. The specs hold the German texts.
+While a working link exists, "The mail holds a new link. The old link stops working then." follows, except for the cancellation. It is one text of the catalog for four questions. The specs hold the German texts, which put a fixed word before the name of a gathering or a project, as `localization` says.
 
 ### Invitation and reminder on the page of a member of a project
 
@@ -72,11 +72,13 @@ The notification replaces the link of its member. Most recipients never had one,
 
 ### Reload of the overview after a mail from a row
 
-The question closes as soon as the server has accepted the mail, and the overview loads behind it. Waiting for that load would keep the notice out of reach on a slow connection. The load can report the new mail as failed and swap the notice for the button. The button then takes the focus when the notice had it.
+The question closes as soon as the server has accepted the mail, and the overview loads behind it. Waiting for that load would keep the notice out of reach on a slow connection. The load can report the new mail as failed and swap the notice for the button. The button then takes the focus when the notice had it. The load can also report a new status and move the row to another group. The notice there is a new element and takes the focus in the same way.
 
 ### Order of the archive
 
 This change builds on `notify-line-up-of-project`, which introduces the invitation to a project for one member, and its deltas change requirements of that change. So `notify-line-up-of-project` is archived first.
+
+`keep-names-out-of-german-prepositions` is archived before this change too. Both change the dialog of "Notify line-up" on the overview. The delta here holds the fixed word before the name from that change and adds that the invitation goes out by mail.
 
 ### Name for one member, number for a group
 
@@ -84,7 +86,7 @@ An action for one chosen member names the member. An action for a group gives th
 
 ### Number in the question before a cancellation
 
-`cancellationMails` of the overview counts exactly the members a cancellation reaches, because a deletion informs the same members. The question takes the text `gathering-delete-mails` that the deletion uses. This replaces the distinction between gatherings with and without a project, so `mailNotCertain` and the text `gathering-cancel-consequence` go. `line-up-cancel-consequence` stays for an overview that has not loaded. With the number 0 no mail goes out and the question has no description, as for a deletion without a consequence.
+`cancellationMails` of the overview counts exactly the members a cancellation reaches, because a deletion informs the same members. The question takes the text `gathering-delete-mails` that the deletion uses. This replaces the distinction between gatherings with and without a project, so `mailNotCertain` and the text `gathering-cancel-consequence` go. `line-up-cancel-consequence` stays for an overview that has not loaded, loads again or failed in its last load. The number on the page can be out of date then, for example right after members were notified, and a 0 would hide a mail that goes out. With the number 0 no mail goes out and the question has no description, as for a deletion without a consequence.
 
 ### Sentence about the link in the dialog about a change
 

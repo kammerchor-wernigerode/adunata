@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Question before an invitation to one member
-"Send invitation" SHALL open the question "Send invitation to {name}?", in German "Einladung an {name} senden?", in a row of the overview and on the page of one invitation. Its description SHALL read "{name} gets a mail with the invitation to {title}.", in German "{name} bekommt eine Mail mit der Einladung zu {title}.". `{name}` SHALL be the first and the last name. Only the confirming button SHALL send the invitation.
+"Send invitation" SHALL open the question "Send invitation to {name}?", in German "Einladung an {name} senden?", in a row of the overview and on the page of one invitation. Its description SHALL read "{name} gets a mail with the invitation to {title}.", in German "{name} bekommt eine Mail mit der Einladung zum Treffen {title}.". `{name}` SHALL be the first and the last name. Only the confirming button SHALL send the invitation.
 
 #### Scenario: Question in a row
 - **WHEN** an organizer presses "Send invitation" in the row of Emil Petersen, whose link is revoked, on the overview of the open gathering "Probe"
@@ -33,7 +33,7 @@ While the invitation is notified and its link works, the description of the ques
 - **THEN** the description says nothing about a link
 
 ### Requirement: Question before a cancellation to one member
-"Send cancellation" in a row of the overview SHALL open the question "Send cancellation to {name}?", in German "Absage an {name} senden?", with the description "{name} gets a mail with the cancellation of {title}.", in German "{name} bekommt eine Mail mit der Absage von {title}.". The description SHALL say nothing about a link, because the link stays as it is. Only the confirming button SHALL send the cancellation.
+"Send cancellation" in a row of the overview SHALL open the question "Send cancellation to {name}?", in German "Absage an {name} senden?", with the description "{name} gets a mail with the cancellation of {title}.", in German "{name} bekommt eine Mail mit der Absage des Treffens {title}.". The description SHALL say nothing about a link, because the link stays as it is. Only the confirming button SHALL send the cancellation.
 
 #### Scenario: Question
 - **WHEN** an organizer presses "Send cancellation" in the row of Emil Petersen, whose link works, on the overview of the cancelled gathering "Probe"
@@ -51,7 +51,7 @@ The notice of "Notice after resending from the overview" SHALL stand in a region
 - **THEN** the region that stood in the row before the press holds the notice, and a screen reader announces it
 
 ### Requirement: Reload of the overview after resending
-After the server has accepted a resend from a row of the overview, the question SHALL close and the notice SHALL take the focus without waiting until the overview has loaded again. When the loaded overview reports the new mail as failed while the notice has the focus, the button that replaces the notice SHALL take the focus.
+After the server has accepted a resend from a row of the overview, the question SHALL close and the notice SHALL take the focus without waiting until the overview has loaded again. When the loaded overview reports the new mail as failed while the notice has the focus, the button that replaces the notice SHALL take the focus. When the loaded overview moves the row to another group while the notice has the focus, the notice SHALL keep it there.
 
 #### Scenario: Overview still loads
 - **WHEN** the server accepts a resend from a row and the overview then takes long to load again
@@ -60,6 +60,10 @@ After the server has accepted a resend from a row of the overview, the question 
 #### Scenario: Button replaces the notice
 - **WHEN** the notice has the focus and the overview loads again with the mail of that row failed
 - **THEN** the notice is gone and the button to resend has the focus
+
+#### Scenario: Row moves to another group
+- **WHEN** the notice has the focus, the list is grouped by status and the overview loads again with a new status of that member
+- **THEN** the row stands in the group of the new status and its notice has the focus
 
 ## MODIFIED Requirements
 
@@ -180,7 +184,7 @@ A click on the remind button SHALL open a dialog that names the number of member
 - **THEN** Adunata sends nothing
 
 ### Requirement: Dialog of "Notify line-up" on the overview
-The button SHALL open a shadcn `Dialog` with the title "Notify the line-up?", in German "Mitwirkende benachrichtigen?", the text "4 members of the line-up receive the invitation to {title} by mail.", in German "4 Mitwirkende bekommen die Einladung zu {title} per Mail.", and below it the names as text, joined as places are joined. With more than twelve names they SHALL stand behind "Show names", in German "Namen zeigen". It SHALL offer "Notify", in German "Benachrichtigen", and "Back", in German "Zurück".
+The button SHALL open a shadcn `Dialog` with the title "Notify the line-up?", in German "Mitwirkende benachrichtigen?", the text "4 members of the line-up receive the invitation to {title} by mail.", in German "4 Mitwirkende bekommen die Einladung zum Treffen {title} per Mail.", and below it the names as text, joined as places are joined. With more than twelve names they SHALL stand behind "Show names", in German "Namen zeigen". It SHALL offer "Notify", in German "Benachrichtigen", and "Back", in German "Zurück".
 
 #### Scenario: Dialog with four names
 - **WHEN** an organizer chooses "Notify line-up (4)" on the overview of "Probe"
