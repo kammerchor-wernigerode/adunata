@@ -17,6 +17,7 @@ import { destinationSteps, projectStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
 import { SearchField } from '@/components/SearchField'
@@ -148,6 +149,7 @@ function LineUpPage() {
   return (
     <>
       <RecordGone record="project" gone={gone} />
+      <LastState queries={[projectQuery, lineUpQuery, gatheringsQuery, membersQuery, sectionsQuery]} />
       <div className="flex flex-col gap-1">
         <PageTitle title={translate('line-up-page-title', { name: project.name })} />
         {gathering !== undefined && <p className="max-w-reading text-muted-foreground">{translate('line-up-whole-project', { count: gatherings.upcoming.length })}</p>}

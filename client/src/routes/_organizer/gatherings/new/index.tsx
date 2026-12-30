@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { getListProjectsQueryOptions } from '@/api/generated/api'
+import { getListProjectsQueryOptions, useListProjects } from '@/api/generated/api'
 import { destinationSteps } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { answeredData } from '@/lib/source'
@@ -21,8 +22,10 @@ export const Route = createFileRoute('/_organizer/gatherings/new/')({
 function NewGatheringPage() {
   const translate = useTranslate()
   const { project } = Route.useSearch()
+  const projects = useListProjects()
   return (
     <>
+      <LastState queries={[projects]} />
       <PageTitle title={translate('gathering-new-title')} />
       <GatheringForm project={project} />
     </>

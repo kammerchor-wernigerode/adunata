@@ -10,10 +10,10 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
 import { useTranslate } from '@/l10n/translate'
-import { availableData } from '@/lib/source'
+import { availableData, isAreaOutOfDate } from '@/lib/source'
 import { messageOfAnswer } from '@/lib/refusal'
 
-export function TakeOffGathering({ gathering, invitationId, name }: { gathering: Gathering; invitationId: number; name: string }) {
+export function TakeOffGathering({ gathering, invitationId, name, warnedAbove }: { gathering: Gathering; invitationId: number; name: string; warnedAbove: boolean }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -38,12 +38,13 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
   }
 
   return (
-    <Area name={translate('taken-out-section')} source={failed ? 'failed' : 'loaded'} skeleton={null} retry={lineUpQuery.refetch} headingId="this-gathering-heading" headingComesWithData>
-      {shown && (
+    <Area name={translate('taken-out-section')} source={failed ? 'failed' : 'loaded'} skeleton={null} retry={lineUpQuery.refetch} headingId="this-gathering-heading" headingComesWithData outOfDate={offered && !warnedAbove && isAreaOutOfDate([lineUpQuery])}>
+      {(lastState) => shown && (
         <Section aria-labelledby="this-gathering-heading">
           <h2 id="this-gathering-heading" tabIndex={-1}>
             {translate('taken-out-section')}
           </h2>
+          {lastState && <div className="mt-2">{lastState}</div>}
           <p className="mt-2 mb-3 wrap-anywhere">{consequence}</p>
           <DestructiveQuestion
             label={translate('taken-out-take-off')}

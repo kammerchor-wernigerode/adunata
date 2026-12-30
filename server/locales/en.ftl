@@ -1164,6 +1164,7 @@ join-check-back = Back to the form
 join-check-changed = Something changed at { $title } in the meantime. Check the change again.
 project-moved-gathering = { $title } now belongs to { $name }.
 error-unexpected = Adunata did not answer. Try again in a moment.
+error-last-state = Adunata did not answer. You see the last state.
 error-not-accepted = Adunata did not accept this. Reload the page and try again.
 error-not-accepted-in-form = Adunata did not accept this. Note your entries and reload the page, because it then loses them.
 error-failed = Adunata could not do this. If it happens again, tell the operator the error { $id }.

@@ -1,12 +1,14 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useId } from 'react'
 import { getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
+import { Area } from '@/components/Area'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { isAreaOutOfDate, loadedData, queriesAbovePage } from '@/lib/source'
 import { Lock } from './-components/Lock'
 import { PasswordValue } from './-components/PasswordValue'
 import { SettingPanel } from './-components/SettingPanel'
@@ -26,7 +28,7 @@ function SettingsPage() {
   const failedToLoad = useFailedToLoad()
   const id = useId()
   const translate = useTranslate()
-  const { failed, loaded, refetch } = useSettings()
+  const { query, failed, loaded } = useSettings()
   const sectionsQuery = useListSections()
   const sectionsFailed = failedToLoad(sectionsQuery)
   const sections = sectionsFailed ? undefined : loadedData(sectionsQuery)
@@ -39,19 +41,32 @@ function SettingsPage() {
     return (
       <>
         <PageTitle id={titleId} title={translate('settings-title')} />
-        <LoadFailed retry={() => Promise.all([refetch(), sectionsQuery.refetch()])} focusAfterwards={titleId} alsoReloads={[listsId, rulesId]} />
+        <LoadFailed retry={() => Promise.all([query.refetch(), sectionsQuery.refetch()])} focusAfterwards={titleId} alsoReloads={[listsId, rulesId]} />
       </>
     )
   }
 
+  const above = queriesAbovePage([], [[sectionsQuery], [query]])
+  const warnedAbove = above.length > 0
+
   return (
     <>
+      <LastState queries={above} areas={[listsId, rulesId]} />
       <PageTitle id={titleId} title={translate('settings-title')} />
       <section aria-labelledby={listsId} className="mt-2 flex flex-col gap-3">
         <h2 id={listsId} tabIndex={-1} className="wrap-anywhere hyphens-auto">
           {translate('settings-lists')}
         </h2>
-        {sectionsFailed && <LoadFailed retry={sectionsQuery.refetch} focusAfterwards={listsId} />}
+        <Area
+          name={translate('settings-lists')}
+          source={sectionsFailed ? 'failed' : 'loaded'}
+          skeleton={null}
+          retry={sectionsQuery.refetch}
+          headingId={listsId}
+          outOfDate={!warnedAbove && isAreaOutOfDate([sectionsQuery])}
+        >
+          {(lastState) => lastState}
+        </Area>
         {sections && (
           <Section padded={false}>
             <ul>
@@ -69,7 +84,17 @@ function SettingsPage() {
         <h2 id={rulesId} tabIndex={-1} className="-mb-1 wrap-anywhere hyphens-auto">
           {translate('settings-rules')}
         </h2>
-        {failed && <LoadFailed retry={refetch} focusAfterwards={rulesId} alsoReloads={[titleId]} />}
+        <Area
+          name={translate('settings-rules')}
+          source={failed ? 'failed' : 'loaded'}
+          skeleton={null}
+          retry={query.refetch}
+          headingId={rulesId}
+          alsoReloads={[titleId]}
+          outOfDate={!warnedAbove && isAreaOutOfDate([query])}
+        >
+          {(lastState) => lastState}
+        </Area>
         {loaded &&
           Object.values(changeableTables).map((table) => (
             <SettingPanel key={table.to} title={translate(table.title)} editAt={isTableLocked(loaded.settings, table) ? undefined : table.to}>

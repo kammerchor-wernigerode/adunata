@@ -14,6 +14,7 @@ import { destinationSteps, gatheringStep } from '@/app/steps'
 import { ActionBar } from '@/components/ActionBar'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
 import { SearchField } from '@/components/SearchField'
@@ -138,6 +139,7 @@ function GatheringLineUpPage() {
   return (
     <>
       <RecordGone record="gathering" gone={[gatheringQuery, lineUpQuery].some(isGone)} />
+      <LastState queries={[gatheringQuery, lineUpQuery, sectionsQuery]} />
       <PageTitle title={translate('taken-out-page-title', { title: gathering.title })} subtitle={span} />
       <Section className="flex flex-col gap-5">
         <FieldSet ref={fields} className="min-w-0 gap-3">

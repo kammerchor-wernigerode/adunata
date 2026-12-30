@@ -3,85 +3,13 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished } from 'vitest'
-import type { Gathering, GatheringLineUpMember, JoinCheck, LineUpMember, ListedProject, Member, OverviewRow } from '@/api/generated/model'
+import type { JoinCheck } from '@/api/generated/model'
 import { gone, refusal } from '@/testing/answers'
 import { confirmQuestion, openQuestion, renderApp } from '@/testing/app'
-import { pendingInvitations } from '@/testing/pendingInvitations'
+import { row, serveRecords, totals } from '@/testing/records'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
-
-const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, sectionId: null }
-const clara: Member = { ...ada, id: 2, firstName: 'Clara', lastName: 'Schumann', sectionId: 3 }
-const oratorio: ListedProject = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2099-03-12', lastDay: '2099-03-14', gatheringCount: 1, past: false, activeLineUpCount: 1 }
-const concert: Gathering = {
-  id: 5,
-  title: 'Concert',
-  places: ['Wernigerode'],
-  description: null,
-  start: { date: '2099-03-12' },
-  end: { date: '2099-03-14' },
-  cancelled: false,
-  deadlinePassed: false,
-  begun: false,
-  ended: false,
-  projectIds: [],
-  projects: [],
-}
-const rehearsal: Gathering = { ...concert, id: 6, title: 'Rehearsal', projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
-const counts = { accepted: 0, tentative: 0, declined: 0, pending: 1, notified: 1 }
-const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
-const row: OverviewRow = {
-  invitationId: 40,
-  firstName: 'Clara',
-  lastName: 'Schumann',
-  status: 'pending',
-  arrival: null,
-  departure: null,
-  beds: null,
-  bedCount: null,
-  comment: null,
-  changedBy: null,
-  changedAt: null,
-  outsideSpan: false,
-  linkActive: true,
-  notified: true,
-  active: true,
-  mail: 'failed',
-}
-const inProject: LineUpMember = { memberId: 2, firstName: 'Clara', lastName: 'Schumann', sectionId: 3, active: true, counts, lapsingAcceptances: 0, remindable: false, linkActive: false }
-const atGathering: GatheringLineUpMember = { invitationId: 40, memberId: 2, firstName: 'Clara', lastName: 'Schumann', sectionId: 3, active: true, status: 'pending', notified: true, takenOut: false }
-
-function serve() {
-  const deleted = new Set<string>()
-  const unlessDeleted = (record: string, body: object) => () => (deleted.has(record) ? gone() : HttpResponse.json(body))
-  const listed = <T,>(record: string, entries: T[], isIt: (entry: T) => boolean) => () => HttpResponse.json(deleted.has(record) ? entries.filter((entry) => !isIt(entry)) : entries)
-  server.use(
-    http.get('*/api/legal-links', () => HttpResponse.json({})),
-    http.get('*/api/session', () => HttpResponse.json(ada)),
-    http.get('*/api/organizers', () => HttpResponse.json([1])),
-    http.get('*/api/settings', () => HttpResponse.json({ settings: [], mailPasswordSet: true })),
-    http.get('*/api/members', listed('member', [ada, clara], ({ id }) => id === clara.id)),
-    http.get('*/api/sections', listed('section', [{ id: 3, name: 'Alto' }], () => true)),
-    http.get('*/api/projects', () => HttpResponse.json([oratorio])),
-    http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects: [] })),
-    http.get('*/api/projects/7', unlessDeleted('project', oratorio)),
-    http.get('*/api/projects/7/line-up', unlessDeleted('project', [inProject])),
-    http.get('*/api/projects/7/line-up/2', unlessDeleted('project', { ...inProject, gatherings: [] })),
-    http.get('*/api/projects/7/asked', unlessDeleted('project', [])),
-    http.get('*/api/projects/7/gatherings', unlessDeleted('project', { upcoming: [{ gathering: rehearsal, counts, otherProjects: [] }], pastAndCancelled: [] })),
-    ...[concert, rehearsal].flatMap((gathering) => [
-      http.get(`*/api/gatherings/${gathering.id}`, unlessDeleted('gathering', gathering)),
-      http.get(`*/api/gatherings/${gathering.id}/counts`, unlessDeleted('gathering', pendingInvitations(1))),
-      http.get(`*/api/gatherings/${gathering.id}/line-up`, unlessDeleted('gathering', [atGathering])),
-      http.get(`*/api/gatherings/${gathering.id}/invitations`, unlessDeleted('gathering', [])),
-      http.get(`*/api/gatherings/${gathering.id}/overview`, () =>
-        deleted.has('gathering') ? gone() : HttpResponse.json({ rows: deleted.has('invitation') ? [] : [row], sections: [], cancellationMails: 0, totals }),
-      ),
-    ]),
-  )
-  return deleted
-}
 
 function mainHeading() {
   return screen.getByRole('heading', { level: 1 })
@@ -123,7 +51,7 @@ const pagesWithInput = [
 
 describe('page with input whose record disappears', () => {
   it.each(pagesWithInput)('keeps the input of $path and names the record above the main heading without moving the focus', async ({ path, input, record, text, link, href }) => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     const { queryClient } = renderApp(path)
     const control = await input()
     await change(control)
@@ -144,7 +72,7 @@ describe('page with input whose record disappears', () => {
     ['the member was taken out', ofInvitation],
     ['the gathering was deleted', ofGathering],
   ])('keeps the comment on the page of one invitation when %s', async (_, { record, text, link, href }) => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     const { queryClient } = renderApp('/gatherings/5/invitations/40')
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     const comment = screen.getByLabelText<HTMLTextAreaElement>(/Comment/)
@@ -162,7 +90,7 @@ describe('page with input whose record disappears', () => {
     ['/projects/7/edit', '*/api/projects/7', ofProject],
     ['/gatherings/5/edit', '*/api/gatherings/5', ofGathering],
   ])('names the record only once on %s when a reload follows a refused save', async (path, address, { record, text, link }) => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     server.use(http.put(address, gone))
     const { queryClient } = renderApp(path)
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
@@ -177,7 +105,7 @@ describe('page with input whose record disappears', () => {
     ['member', '/members/2', '*/api/members/2', 'Delete member', '/members', 'Clara Schumann was deleted.', ofMember.text],
     ['section', '/settings/sections/3', '*/api/sections/3', 'Delete section', '/settings/sections', /Alto was deleted/, ofSection.text],
   ])('never calls a %s missing that the organizer deletes there', async (record, path, address, action, list, notice, text) => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     server.use(
       http.delete(address, () => {
         deleted.add(record)
@@ -203,7 +131,7 @@ describe('action on a record that no longer exists', () => {
     ['/projects/7/line-up', '*/api/projects/7/line-up', ofProject.text],
     ['/gatherings/6/line-up', '*/api/gatherings/6/line-up', ofGathering.text],
   ])('keeps every tick on %s and names the record in the bar', async (path, address, text) => {
-    serve()
+    serveRecords(server)
     server.use(http.post(address, gone))
     const { router } = renderApp(path)
     const tick = await screen.findByRole('checkbox', { name: /Clara/ })
@@ -219,7 +147,7 @@ describe('action on a record that no longer exists', () => {
     ['Cancel gathering', '/gatherings/5', http.post('*/api/gatherings/5/cancellation', gone), ofGathering.text],
     ['Remove from the line-up', '/projects/7/members/2', http.post('*/api/projects/7/line-up', gone), ofProject.text],
   ])('keeps the question of "%s" open with the text and the link', async (action, path, handler, text) => {
-    serve()
+    serveRecords(server)
     server.use(handler)
     const { router } = renderApp(path)
     const question = await confirmQuestion(action)
@@ -232,7 +160,7 @@ describe('action on a record that no longer exists', () => {
 
 describe('"Cancel" after the record is known to be gone', () => {
   it('shows the page for a missing record after a refused save', async () => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     server.use(http.put('*/api/gatherings/5', gone))
     renderApp('/gatherings/5/edit')
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
@@ -244,7 +172,7 @@ describe('"Cancel" after the record is known to be gone', () => {
   })
 
   it('shows the page for a missing record after the save from the dialog about the mail', async () => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     server.use(
       http.put('*/api/gatherings/5', async ({ request }) => ('notifyMembers' in ((await request.json()) as object) ? gone() : HttpResponse.json({ count: 1, replaces: false }, { status: 409 }))),
     )
@@ -269,7 +197,7 @@ describe('"Cancel" after the record is known to be gone', () => {
       () => HttpResponse.json({ invitedCount: 1, projects: [{ id: 7, name: 'Weihnachtsoratorium', entering: 1, asked: 1, declined: 0, neverAnswered: 0, fromLineUp: 0, oldLink: false }], leaving: [], confirmation: 'first' } satisfies JoinCheck),
     ],
   ])('shows the page for a missing record after %s', async (_, inStep, check) => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     server.use(http.post('*/api/gatherings/5/join-check', check), http.put('*/api/gatherings/5', gone))
     renderApp('/gatherings/5/edit')
     await userEvent.click(await screen.findByRole('checkbox', { name: /Weihnachtsoratorium/ }))
@@ -286,7 +214,7 @@ describe('"Cancel" after the record is known to be gone', () => {
 
 describe('resend to a member who no longer stands at the gathering', () => {
   it('names it above the list without a link and leads to the line with the count', async () => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     server.use(
       http.get('*/api/gatherings/5/overview', () =>
         HttpResponse.json({ rows: deleted.has('invitation') ? [{ ...row, invitationId: 41, firstName: 'Ada', lastName: 'Lovelace', mail: 'sent' }] : [row, { ...row, invitationId: 41, firstName: 'Ada', lastName: 'Lovelace', mail: 'sent' }], sections: [], cancellationMails: 0, totals }),
@@ -307,7 +235,7 @@ describe('resend to a member who no longer stands at the gathering', () => {
   })
 
   it('names the reason and leads to the section of the invitations when nobody is left', async () => {
-    const deleted = serve()
+    const deleted = serveRecords(server)
     server.use(
       http.post('*/api/invitations/40/resend', () => {
         deleted.add('invitation')
@@ -321,7 +249,7 @@ describe('resend to a member who no longer stands at the gathering', () => {
   })
 
   it('takes the text away once another resend is refused for a reason of its own', async () => {
-    serve()
+    serveRecords(server)
     server.use(http.post('*/api/invitations/40/resend', gone, { once: true }))
     renderApp('/gatherings/5')
     await userEvent.click(await screen.findByRole('button', { name: 'Resend mail to Clara Schumann' }))

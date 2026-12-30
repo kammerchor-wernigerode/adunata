@@ -12,12 +12,14 @@ import {
   getOverviewQueryOptions,
   getReadSettingsQueryOptions,
   useGetGathering,
+  useOverview,
 } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { DayStrip } from '@/components/DayStrip'
 import { GatheringTimes } from '@/components/GatheringTimes'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
 import { shownLongEnough } from '@/hooks/actionStore'
@@ -27,13 +29,15 @@ import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { loadPage } from '@/lib/loadPage'
-import { loadedData, statusOf } from '@/lib/source'
+import { availableData, loadedData, queriesAbovePage, statusOf } from '@/lib/source'
 import { type GatheringLoad, loadGathering } from '../-components/loadGathering'
 import { DeleteGathering } from './-components/DeleteGathering'
 import { GatheringSkeleton } from './-components/GatheringSkeleton'
 import { InvitationActions } from './-components/InvitationActions'
 import { Overview } from './-components/Overview'
 import { PartOfProjects } from './-components/PartOfProjects'
+import { showsResponses } from './-components/showsResponses'
+import { useInvitationQueries } from './-components/useInvitationQueries'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep] },
@@ -69,18 +73,25 @@ function GatheringPage() {
   const { locale } = useLocale()
   const { gatheringId } = Route.useParams()
   const [deletedId, setDeletedId] = useState<number>()
-  const gathering = useGetGathering(Number(gatheringId), { query: { enabled: deletedId !== Number(gatheringId) } })
+  const id = Number(gatheringId)
+  const deleted = id === deletedId
+  const gathering = useGetGathering(id, { query: { enabled: !deleted } })
+  const overview = useOverview(id, { query: { enabled: !deleted } })
+  const { needed } = useInvitationQueries(id, availableData(gathering), deleted)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   if (statusOf(gathering.data) === 404) return <NotFound data="gathering" />
   const data = loadedData(gathering)
   if (!data) return null
   const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
-  const deleted = data.id === deletedId
+  const responsesShow = showsResponses(data, availableData(overview))
+  const above = queriesAbovePage(responsesShow ? [gathering] : [gathering, overview], responsesShow ? [[overview], needed] : [needed])
+  const warnedAbove = above.length > 0
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
 
   return (
     <>
+      <LastState queries={above} areas={['overview-answered', 'invitations-heading']} />
       <div className="flex min-w-0 flex-col gap-3">
         <p className="font-heading font-medium text-muted-foreground italic">
           {places.length > 0 && `${joinPlaces(places, locale)}, `}
@@ -117,8 +128,8 @@ function GatheringPage() {
         )}
         {description && <p className="max-w-reading wrap-anywhere whitespace-pre-line">{description}</p>}
       </div>
-      <Overview key={`overview-${data.id}`} gathering={data} deleted={deleted} />
-      <InvitationActions key={`invitations-${data.id}`} gathering={data} deleted={deleted} />
+      <Overview key={`overview-${data.id}`} gathering={data} deleted={deleted} warnedAbove={warnedAbove} />
+      <InvitationActions key={`invitations-${data.id}`} gathering={data} deleted={deleted} warnedAbove={warnedAbove} />
       <DeleteGathering
         key={data.id}
         gathering={data}

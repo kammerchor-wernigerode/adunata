@@ -13,6 +13,7 @@ import {
 } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { ListSection } from '@/components/ListSection'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Paging } from '@/components/Paging'
@@ -25,7 +26,7 @@ import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate, type Translate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { loadAgain, loadedData } from '@/lib/source'
 import { changeMemberList, sectionsSearch, type StatusFilter, useMemberList } from '@/lib/memberListStore'
 import { chosenSections, inSection, type SectionFilter } from '@/roster/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
@@ -181,14 +182,6 @@ function MemberListPage() {
     if (sectionsInAddress !== undefined) changeSections([])
   }
 
-  function retry() {
-    return Promise.all([
-      failedToLoad(members) && members.refetch(),
-      failedToLoad(organizers) && organizers.refetch(),
-      failedToLoad(sections) && sections.refetch(),
-    ])
-  }
-
   function turn(next: number) {
     changeMemberList({ page: next })
     window.scrollTo(0, 0)
@@ -197,6 +190,7 @@ function MemberListPage() {
 
   return (
     <>
+      <LastState queries={failed ? [] : [members, organizers, sections]} />
       <PageTitle
         id={titleId}
         title={translate('members-title')}
@@ -238,7 +232,7 @@ function MemberListPage() {
           </p>
         </div>
       </div>
-      {failed && <LoadFailed retry={retry} focusAfterwards={titleId} />}
+      {failed && <LoadFailed retry={() => loadAgain([members, organizers, sections])} focusAfterwards={titleId} />}
       {list && found.length === 0 && (
         <div className="flex flex-col items-start gap-3">
           <p className="max-w-reading wrap-anywhere">{emptyMessage(translate, search, filtered)}</p>

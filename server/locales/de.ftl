@@ -1246,6 +1246,7 @@ join-check-back = Zurück zum Formular
 join-check-changed = An { $title } hat sich inzwischen etwas geändert. Prüfe die Änderung noch einmal.
 project-moved-gathering = { $title } gehört jetzt zu { $name }.
 error-unexpected = Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.
+error-last-state = Adunata hat nicht geantwortet. Du siehst den letzten Stand.
 error-not-accepted = Adunata hat das nicht angenommen. Lade die Seite neu und versuch es noch einmal.
 error-not-accepted-in-form = Adunata hat das nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.
 error-failed = Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler { $id }.

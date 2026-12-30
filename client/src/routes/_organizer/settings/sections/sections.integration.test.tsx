@@ -17,6 +17,7 @@ import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answe
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, openQuestion, pressWithFocusOnBody, renderApp, statusRegions, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
 import { heldRequest } from '@/testing/heldRequest'
+import { warningAbovePage } from '@/testing/lastState'
 import { setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, reduceMotion, showSignsAtOnce, spinningControls } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
@@ -463,7 +464,7 @@ describe('deletion of a section', () => {
     expect(replaced).toHaveBeenCalledTimes(1)
   })
 
-  it('leads from "Back" to "Try again" when the members failed to load behind the question', async () => {
+  it('keeps the number and the focus on "Delete section" after "Back" when the members failed behind the question', async () => {
     const requests = signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
     const { queryClient } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
@@ -472,12 +473,12 @@ describe('deletion of a section', () => {
     await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
     await closeQuestion()
     const deletion = screen.getByRole('heading', { level: 2, name: 'Delete section' }).closest('section')!
-    const retry = within(deletion).getByRole('button', { name: 'Try again' })
-    await waitFor(() => expect(document.activeElement).toBe(retry))
-    expect(within(deletion).queryByText(/^Alto has/)).toBeNull()
-    expect(within(deletion).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+    const button = within(deletion).getByRole('button', { name: 'Delete section' })
+    await waitFor(() => expect(document.activeElement).toBe(button))
+    expect(button.matches(':disabled')).toBe(false)
+    expect(within(deletion).getByText(/^Alto has 22 members/)).toBeTruthy()
+    await warningAbovePage()
     expect(requests).toEqual([])
-    expect(deutsch('error-retry')).toBe('Erneut versuchen')
   })
 
   it('opens the list once with the alert while the members answer late after the deletion', async () => {
@@ -947,20 +948,6 @@ describe('saving the members of a section', () => {
     expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(membersField().lastElementChild)
   })
 
-  it('keeps the focus on "Save" while the list "Members" disappears and appears', async () => {
-    const { queryClient } = await openAlto()
-    const save = screen.getByRole('button', { name: 'Save' })
-    save.focus()
-    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
-    await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
-    expect(document.activeElement).toBe(save)
-    server.use(http.get('*/api/members', () => HttpResponse.json(roster())))
-    await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
-    await screen.findByRole('group', { name: 'Members' })
-    expect(document.activeElement).toBe(save)
-  })
-
   it.each([
     ['/settings/sections/new', 'Add section'],
     ['/settings/sections/2', 'Edit Alto'],
@@ -1061,27 +1048,15 @@ describe('saving the members of a section', () => {
     expect(deutsch('error-retry')).toBe('Erneut versuchen')
   })
 
-  it('saves only the name and keeps the ticks while the members fail to load again', async () => {
+  it('keeps the list with its ticks and saves them when the members fail to load again', async () => {
     const { requests, queryClient } = await openAlto()
     await userEvent.click(checkbox('Ben Tenor'))
     server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
-    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    await warningAbovePage()
+    expect(checkbox('Ben Tenor').getAttribute('aria-checked')).toBe('true')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(requests).toEqual(['change {"name":"Alto","memberIds":[],"removedMemberIds":[]}']))
-  })
-
-  it('brings the ticks back once the members load again', async () => {
-    signedIn(choir(), roster())
-    const { queryClient } = renderApp('/settings/sections/2')
-    await screen.findByRole('group', { name: 'Members' })
-    await userEvent.click(checkbox('Ben Tenor'))
-    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
-    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
-    server.use(http.get('*/api/members', () => HttpResponse.json(roster())))
-    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
-    expect((await screen.findByRole('checkbox', { name: /^Ben Tenor/ })).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(requests).toEqual(['change {"name":"Alto","memberIds":[30],"removedMemberIds":[]}']))
   })
 
   it('says in the question that unsaved ticks are lost by the deletion', async () => {

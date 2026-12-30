@@ -25,8 +25,25 @@ export function stateOfAll(queries: AreaQuery[]): Source<unknown>['state'] {
   return states.has('loading') ? 'loading' : 'loaded'
 }
 
-export function loadMissing(queries: AreaQuery[]): Promise<Reload[]> {
-  return Promise.all(queries.filter((query) => sourceOf(query).state !== 'loaded').map((query) => query.refetch({ cancelRefetch: false })))
+export function outOfDate(queries: AreaQuery[]): AreaQuery[] {
+  return queries.filter((query) => {
+    const source = sourceOf(query)
+    return source.state === 'loaded' && source.outOfDate
+  })
+}
+
+export function queriesAbovePage(page: AreaQuery[], areas: AreaQuery[][]): AreaQuery[] {
+  const oldAreas = areas.filter(isAreaOutOfDate)
+  return outOfDate(page).length > 0 || oldAreas.length > 1 ? [...page, ...oldAreas.flat()] : []
+}
+
+export function isAreaOutOfDate(queries: AreaQuery[]): boolean {
+  return stateOfAll(queries) === 'loaded' && outOfDate(queries).length > 0
+}
+
+export function loadAgain(queries: AreaQuery[]): Promise<Reload[]> {
+  const old = outOfDate(queries)
+  return Promise.all(queries.filter((query) => sourceOf(query).state !== 'loaded' || old.includes(query)).map((query) => query.refetch({ cancelRefetch: false })))
 }
 
 export function loadedData<R extends Answer>(query: { data: R | undefined; error: unknown }): Loaded<R> | undefined {

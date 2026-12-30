@@ -1,8 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import { getListMembersQueryOptions, getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
+import { getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, nameFrom, sectionsStep, type Step } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
@@ -34,6 +35,7 @@ function EditSectionPage() {
   const translate = useTranslate()
   const { sectionId } = Route.useParams()
   const sections = useListSections()
+  const members = useListMembers()
   const [asking, setAsking] = useState(false)
   const list = loadedData(sections)
   const current = list?.find((candidate) => String(candidate.id) === sectionId)
@@ -43,6 +45,7 @@ function EditSectionPage() {
   return (
     <>
       <RecordGone record="section" gone={!current && !asking} />
+      <LastState queries={[sections, members]} />
       <PageTitle id={titleId} title={translate('section-edit-title', { name: section.name })} />
       <NarrowColumn>
         <SectionForm titleId={titleId} section={section} onDeleteQuestionChange={setAsking} />

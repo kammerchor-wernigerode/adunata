@@ -15,6 +15,7 @@ import { notAcceptedInForm } from '@/testing/answers'
 import { closeQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { setupApiServer } from '@/testing/server'
+import { warningBelow } from '@/testing/lastState'
 import { isLocked } from '@/testing/signs'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -249,34 +250,26 @@ async function retrySettings(failure = failed) {
   }
 }
 
-const onlyRetry = () => screen.getByRole('button', { name: 'Try again' })
-
-async function retryOfThePage() {
-  await waitFor(() => expect(headings(2)).toEqual([]))
-  return onlyRetry()
+async function sectionsWithLastState() {
+  await warningBelow(screen.getByRole('heading', { level: 2, name: 'Lists of the ensemble' }))
+  expect(within(screen.getByRole('main')).getByRole('link', { name: 'Sections' })).toBeTruthy()
+  const rules = screen.getByRole('heading', { level: 2, name: 'Details and rules' }).closest('section')!
+  return within(rules).getByRole('button', { name: 'Try again' })
 }
 
 describe('retry of the settings while the sections fail', () => {
-  describe.each([
-    ['status 500', failed],
-    ['no answer', () => HttpResponse.error()],
-  ])('with %s for the settings', (_failure, failure) => {
-    it('moves the focus to "Try again" of the whole page when the sections fail during the retry', async () => {
-      const { failSections, failSettings } = await retrySettings(failure)
-      await failSections()
-      await failSettings()
-      const retry = await retryOfThePage()
-      await waitFor(() => expect(document.activeElement).toBe(retry))
-    })
-
-    it('moves the focus to "Try again" of the whole page when the sections fail after the retry', async () => {
-      const { failSections, failSettings } = await retrySettings(failure)
-      await failSettings()
-      await waitFor(() => expect(document.activeElement).toBe(onlyRetry()))
-      await failSections()
-      const retry = await retryOfThePage()
-      await waitFor(() => expect(document.activeElement).toBe(retry))
-    })
+  it.each([
+    ['status 500', 'during', failed],
+    ['status 500', 'after', failed],
+    ['no answer', 'during', () => HttpResponse.error()],
+    ['no answer', 'after', () => HttpResponse.error()],
+  ])('keeps the row of the sections and the focus on "Try again" of the settings with %s when the sections fail %s the retry', async (_failure, moment, failure) => {
+    const { failSections, failSettings } = await retrySettings(failure)
+    if (moment === 'after') await failSettings()
+    await failSections()
+    if (moment === 'during') await failSettings()
+    const retry = await sectionsWithLastState()
+    await waitFor(() => expect(document.activeElement).toBe(retry))
   })
 
   it.each(['during', 'after'])('leaves the focus on a link of the navigation when the organizer moved to it and the sections fail %s the retry', async (moment) => {
@@ -288,7 +281,7 @@ describe('retry of the settings while the sections fail', () => {
     act(() => link.focus())
     await failSections()
     if (moment === 'during') await failSettings()
-    await retryOfThePage()
+    await sectionsWithLastState()
     expect(document.activeElement).toBe(link)
   })
 })

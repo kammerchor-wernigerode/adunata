@@ -2,16 +2,16 @@ import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
-import { LoadFailed } from '@/components/LoadFailed'
+import { Area } from '@/components/Area'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { isAreaOutOfDate, loadedData } from '@/lib/source'
 import { takesResponses } from './takesResponses'
 
 /** The section "Asked" of the page of a project: the asked members behind a trigger with their count. Folded until the line-up has loaded empty, then open until the organizer folds it, and a choice by hand wins. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, the heading with an error and a retry when the asked members cannot load. When the asked members cannot load while the line-up or the sections have no data, because they still load or the section "Line-up" shows their error, renders nothing. */
-export function ProjectAsked({ projectId }: { projectId: number }) {
+export function ProjectAsked({ projectId, warnedAbove }: { projectId: number; warnedAbove: boolean }) {
   const failedToLoad = useFailedToLoad()
   const translate = useTranslate()
   const asked = useListAsked(projectId)
@@ -23,12 +23,25 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
   const lineUpList = lineUpFailed ? undefined : loadedData(lineUp)
   if (chosen === undefined && lineUpList?.length === 0 && !lineUp.isFetching) setChosen(true)
   const sectionList = failedToLoad(sections) ? undefined : loadedData(sections)
-  if (failedToLoad(asked)) {
+  const failed = failedToLoad(asked)
+  const area = (
+    <Area
+      name={translate('asked-heading')}
+      source={failed ? 'failed' : 'loaded'}
+      skeleton={null}
+      retry={asked.refetch}
+      headingId="asked-heading"
+      outOfDate={!warnedAbove && isAreaOutOfDate([asked])}
+    >
+      {(lastState) => lastState}
+    </Area>
+  )
+  if (failed) {
     if (!lineUpList || !sectionList) return null
     return (
       <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
         <h2 id="asked-heading" tabIndex={-1}>{translate('asked-heading')}</h2>
-        <LoadFailed retry={() => asked.refetch()} focusAfterwards="asked-heading" />
+        {area}
       </section>
     )
   }
@@ -48,6 +61,7 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
             </Button>
           </CollapsibleTrigger>
         </h2>
+        {area}
         <CollapsibleContent className="flex flex-col gap-4">
           <p className="max-w-reading text-muted-foreground">{translate('asked-no-reminder')}</p>
           {ticked.length > 0 && gatherings && takesResponses(gatherings) && (

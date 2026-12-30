@@ -9,6 +9,7 @@ import {
   resend,
   revoke,
   useGetGathering,
+  useListLineUpAt,
   useOverview,
 } from '@/api/generated/api'
 import type { OverviewRow, ResponseValues } from '@/api/generated/model'
@@ -16,6 +17,7 @@ import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/step
 import { NotFound } from '@/app/NotFound'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
+import { LastState } from '@/components/LastState'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
@@ -28,7 +30,7 @@ import { formatDateTime, isKnownTimeZone } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
 import { useLast } from '@/hooks/useLast'
 import { useSubmission } from '@/hooks/useSubmission'
-import { answeredData, dataUnlessGone, isGone } from '@/lib/source'
+import { answeredData, availableData, dataUnlessGone, isGone, queriesAbovePage } from '@/lib/source'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
@@ -83,6 +85,8 @@ function InvitationPage() {
   const currentRow = overviewData?.rows.find((candidate) => String(candidate.invitationId) === invitationId)
   const row = useLast(currentRow)
   const gatheringGone = [gathering, overview].some(isGone)
+  const inProject = gatheringData !== undefined && gatheringData.projectIds.length > 0 && !gatheringData.cancelled && !gatheringData.ended
+  const lineUpAt = useListLineUpAt(Number(gatheringId), { query: { enabled: inProject } })
   if (!gatheringData) return null
   if (!row) return overviewData ? <NotFound data="invitation" /> : null
   const { invitationId: invitation, firstName } = row
@@ -90,6 +94,8 @@ function InvitationPage() {
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
   const name = `${row.firstName} ${row.lastName}`
   const overviewKey = getOverviewQueryKey(Number(gatheringId))
+  const offersTakeOff = inProject && availableData(lineUpAt)?.some((member) => member.invitationId === invitation && !member.takenOut) === true
+  const above = queriesAbovePage(inProject && !offersTakeOff ? [gathering, overview, lineUpAt] : [gathering, overview], offersTakeOff ? [[lineUpAt]] : [])
   const refresh = () => queryClient.invalidateQueries({ queryKey: overviewKey })
 
   function showStored(stored: ResponseValues) {
@@ -115,6 +121,7 @@ function InvitationPage() {
   return (
     <>
       <RecordGone record={gatheringGone ? 'gathering' : 'invitation'} gone={gatheringGone || !currentRow} />
+      <LastState queries={above} areas={['this-gathering-heading']} />
       <PageTitle title={translate('invitation-page-title', { name })} subtitle={span} />
       <NarrowColumn>
         <p className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
@@ -194,7 +201,7 @@ function InvitationPage() {
                   </div>
                 </Section>
               )}
-              <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} />
+              <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} warnedAbove={above.length > 0} />
             </>
           }
         />

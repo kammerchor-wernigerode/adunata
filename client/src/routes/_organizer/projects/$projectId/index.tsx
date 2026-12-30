@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { useGetProject } from '@/api/generated/api'
+import { useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
 import { ProjectDescription } from '@/planning/ProjectDescription'
@@ -14,7 +15,7 @@ import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { formatSpan } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { loadedData, statusOf } from '@/lib/source'
+import { availableData, loadedData, queriesAbovePage, statusOf } from '@/lib/source'
 import { lineUpNotice } from '@/participation/lineUpNotice'
 import { loadProject } from '../-components/loadProject'
 import { ProjectAsked } from '../-components/ProjectAsked'
@@ -40,6 +41,10 @@ function ProjectPage() {
   const askedStopped = useArrivalNotice('askedStopped')
   const invited = useArrivalNotice('invited')
   const query = useGetProject(Number(projectId))
+  const gatherings = useListProjectGatherings(Number(projectId))
+  const lineUp = useListLineUp(Number(projectId))
+  const sections = useListSections()
+  const asked = useListAsked(Number(projectId))
   const queryClient = useQueryClient()
   const [reminded, setReminded] = useState<Message>()
   const noticeRef = useRef<HTMLDivElement>(null)
@@ -51,6 +56,9 @@ function ProjectPage() {
   if (statusOf(query.data) === 404) return <NotFound data="project" />
   const project = loadedData(query)
   if (!project) return null
+  const askedShows = (availableData(asked)?.length ?? 0) > 0
+  const above = queriesAbovePage(askedShows ? [query] : [query, asked], [[gatherings], [lineUp, sections], ...(askedShows ? [[asked]] : [])])
+  const warnedAbove = above.length > 0
 
   function summary({ firstDay, lastDay, gatheringCount }: Project) {
     if (!firstDay || !lastDay) return undefined
@@ -83,6 +91,7 @@ function ProjectPage() {
 
   return (
     <>
+      <LastState queries={above} areas={['project-gatherings-heading', 'line-up-heading', 'asked-heading']} />
       <PageTitle
         title={project.name}
         subtitle={summary(project)}
@@ -102,11 +111,11 @@ function ProjectPage() {
       {project.description && <ProjectDescription key={project.description} description={project.description} />}
       <TwoGroups
         pair="lists"
-        left={<ProjectGatherings projectId={project.id} />}
+        left={<ProjectGatherings projectId={project.id} warnedAbove={warnedAbove} />}
         right={
           <>
-            <ProjectLineUp projectId={project.id} onReminded={remind} />
-            <ProjectAsked projectId={project.id} />
+            <ProjectLineUp projectId={project.id} warnedAbove={warnedAbove} onReminded={remind} />
+            <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
           </>
         }
       />

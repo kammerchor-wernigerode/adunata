@@ -8,9 +8,9 @@ import { resultRendered } from '@/lib/resultRendered'
 
 type Reloaded = Parameters<typeof failedToLoad>[0] | false
 
-type LoadFailedProps = { retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[]; announcedElsewhere?: boolean }
+type LoadFailedProps = { kind?: 'error' | 'warning'; retry: () => Promise<Reloaded | Reloaded[]>; focusAfterwards: string; alsoReloads?: string[]; announcedElsewhere?: boolean }
 
-export function LoadFailed({ retry, focusAfterwards, alsoReloads, announcedElsewhere }: LoadFailedProps) {
+export function LoadFailed({ kind = 'error', retry, focusAfterwards, alsoReloads, announcedElsewhere }: LoadFailedProps) {
   const translate = useTranslate()
   const id = buttonIdOf(focusAfterwards)
   const { action, retry: run } = useRetry(id, alsoReloads?.map(buttonIdOf) ?? [])
@@ -25,13 +25,13 @@ export function LoadFailed({ retry, focusAfterwards, alsoReloads, announcedElsew
   }
 
   function focusHeading() {
-    const heading = document.getElementById(focusAfterwards) ?? document.querySelector<HTMLElement>('main h1')
+    const heading = document.getElementById(focusAfterwards) ?? shownMainHeading()
     if (heading && (document.activeElement?.id === id || focusRestsOn(heading))) heading.focus()
   }
 
   return (
-    <Alert variant="error">
-      <p aria-hidden={announcedElsewhere}>{translate('error-unexpected')}</p>
+    <Alert variant={kind}>
+      <p aria-hidden={announcedElsewhere}>{translate(kind === 'warning' ? 'error-last-state' : 'error-unexpected')}</p>
       <AlertAction>
         <ActionButton id={id} action={action} runningText="running-load" type="button" variant="outline" onClick={() => run(reload)}>
           {translate('error-retry')}
@@ -39,6 +39,10 @@ export function LoadFailed({ retry, focusAfterwards, alsoReloads, announcedElsew
       </AlertAction>
     </Alert>
   )
+}
+
+function shownMainHeading() {
+  return [...document.querySelectorAll<HTMLElement>('main h1')].find((heading) => !heading.closest('[hidden]'))
 }
 
 function buttonIdOf(headingId: string) {

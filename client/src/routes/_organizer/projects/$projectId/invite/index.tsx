@@ -22,6 +22,7 @@ import { emptyChoice, useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
 import { GatheringSpan } from '@/components/GatheringSpan'
 import { FieldFailed } from '@/components/FieldFailed'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
@@ -229,6 +230,7 @@ function InvitePage() {
   return (
     <>
       <RecordGone record="project" gone={[project, projectGatherings, lineUp, asked].some(isGone)} />
+      <LastState queries={loadFailed ? [project] : [project, ...lists, projects]} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && upcoming && (

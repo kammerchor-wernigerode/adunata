@@ -226,7 +226,7 @@ describe('breadcrumbs of a page that does not load', () => {
     serve(failing('gatherings/:id/overview'))
     renderApp('/gatherings/5/invitations/40')
     await screen.findByRole('heading', { level: 1, name: notLoading })
-    expect(breadcrumbs()).toEqual([gatherings, ['Rehearsal weekend', '/gatherings/5']])
+    await waitFor(() => expect(breadcrumbs()).toEqual([gatherings, ['Rehearsal weekend', '/gatherings/5']]))
     serve()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(breadcrumbs()).toEqual([gatherings, ['Rehearsal weekend', '/gatherings/5'], ['Invitation of Clara Schumann', null]]))

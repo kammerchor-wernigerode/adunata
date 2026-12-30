@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useGetProject } from '@/api/generated/api'
 import { destinationSteps, projectStep } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
@@ -27,6 +28,7 @@ function EditProjectPage() {
   return (
     <>
       <RecordGone record="project" gone={isGone(query) && !asking} />
+      <LastState queries={[query]} />
       <PageTitle title={translate('project-edit-title', { name: project.name })} />
       <NarrowColumn>
         <ProjectForm key={project.id} project={project} onDeleteQuestionChange={setAsking} />

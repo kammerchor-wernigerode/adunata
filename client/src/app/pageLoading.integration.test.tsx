@@ -11,6 +11,7 @@ import { failure, gone } from '@/testing/answers'
 import { renderApp, silenceProvokedErrors } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
+import { lastStateWarnings, retryIn, warningAbovePage } from '@/testing/lastState'
 import { isLocked } from '@/testing/signs'
 import { stopClock } from '@/testing/stoppedClock'
 
@@ -77,14 +78,58 @@ describe('request for data that fails', () => {
     await waitFor(() => expect(screen.queryByText(noAnswer)).toBeNull())
   })
 
-  it('replaces a list that shows by its alert', async () => {
+  it('keeps a list that shows with the warning about the last state until a later load works on its own', async () => {
+    serve()
+    const { queryClient } = renderApp('/members')
+    const link = await screen.findByRole('link', { name: /Ada Lovelace/ })
+    link.focus()
+    server.use(http.get('*/api/members', failure))
+    void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    const warning = await warningAbovePage()
+    expect(retryIn(warning)).toBeTruthy()
+    expect(screen.queryByText(noAnswer)).toBeNull()
+    expect(document.activeElement).toBe(link)
+    server.use(getListMembersMockHandler([ada]))
+    void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    await waitFor(() => expect(lastStateWarnings()).toEqual([]))
+    expect(link.isConnected).toBe(true)
+    expect(document.activeElement).toBe(link)
+  })
+
+  it('shows no sign while data load again on their own', async () => {
+    serve()
+    const { queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: /Ada Lovelace/ })
+    const members = heldRequest('*/api/members')
+    server.use(members.handler)
+    const main = screen.getByRole('main')
+    const before = main.innerHTML
+    const clock = stopClock()
+    void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    await members.asked()
+    await clock.pass(1000)
+    expect(main.innerHTML).toBe(before)
+    members.answer(HttpResponse.json([ada]))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  })
+
+  it('locks "Try again" of the warning during a retry that fails and gives it the focus afterwards', async () => {
     serve()
     const { queryClient } = renderApp('/members')
     await screen.findByRole('link', { name: /Ada Lovelace/ })
     server.use(http.get('*/api/members', failure))
-    await act(() => queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }))
-    expect(await screen.findByText(noAnswer)).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /Ada Lovelace/ })).toBeNull()
+    void queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    const warning = await warningAbovePage()
+    const members = heldRequest('*/api/members')
+    server.use(members.handler)
+    await userEvent.click(retryIn(warning))
+    await members.asked()
+    await act(resultRendered)
+    expect(warning.isConnected && isLocked(retryIn(warning))).toBe(true)
+    members.answer(failure())
+    await waitFor(() => expect(isLocked(retryIn(warning))).toBe(false))
+    expect(warning.isConnected).toBe(true)
+    expect(document.activeElement).toBe(retryIn(warning))
   })
 })
 

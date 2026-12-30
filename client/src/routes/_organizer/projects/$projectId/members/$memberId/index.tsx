@@ -1,15 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject } from '@/api/generated/api'
+import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject, useListProjectGatherings } from '@/api/generated/api'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, nameFrom, projectStep, type Step } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { reportMissing } from '@/lib/missingRecords'
-import { loadedData, statusOf } from '@/lib/source'
+import { loadedData, queriesAbovePage, statusOf } from '@/lib/source'
 import { loadProject } from '../../../-components/loadProject'
 import { AskedDeclines } from './-components/AskedDeclines'
 import { MemberGatherings } from './-components/MemberGatherings'
@@ -41,6 +42,7 @@ function MemberInProjectPage() {
   const { projectId, memberId } = Route.useParams()
   const projectQuery = useGetProject(Number(projectId))
   const entryQuery = useGetLineUpEntry(Number(projectId), Number(memberId))
+  const gatheringsQuery = useListProjectGatherings(Number(projectId))
   const [notice, setNotice] = useState<Message>()
   const noticeRef = useRef<HTMLDivElement>(null)
 
@@ -53,6 +55,7 @@ function MemberInProjectPage() {
   const project = loadedData(projectQuery)
   const entry = loadedData(entryQuery)
   if (!project || !entry) return null
+  const above = queriesAbovePage([projectQuery, entryQuery], entry.asked && entry.active ? [[gatheringsQuery]] : [])
   const name = `${entry.firstName} ${entry.lastName}`
   const subtitle = entry.asked ? (entry.active ? 'invite-asked' : 'asked-state-inactive') : entry.active ? 'line-up-in' : 'line-up-member-inactive'
 
@@ -64,6 +67,7 @@ function MemberInProjectPage() {
 
   return (
     <>
+      <LastState queries={above} areas={['project-link-heading']} />
       <PageTitle title={translate('line-up-member-title', { name, project: project.name })} subtitle={translate(subtitle)} />
       {notice && (
         <Alert ref={noticeRef} variant="success" tabIndex={-1}>
@@ -75,7 +79,7 @@ function MemberInProjectPage() {
         left={entry.asked ? <AskedDeclines declines={entry.declines} /> : <MemberGatherings gatherings={entry.gatherings} />}
         right={
           <>
-            <ProjectLinkSection projectId={project.id} entry={entry} onDone={done} />
+            <ProjectLinkSection projectId={project.id} entry={entry} warnedAbove={above.length > 0} onDone={done} />
             <MemberLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
           </>
         }

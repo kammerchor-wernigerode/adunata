@@ -1,8 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { getListMembersQueryOptions, getListOrganizersQueryOptions, useListMembers, useListOrganizers } from '@/api/generated/api'
+import { getListMembersQueryOptions, getListOrganizersQueryOptions, useListMembers, useListOrganizers, useListSections } from '@/api/generated/api'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, nameFrom, type Step } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
@@ -42,6 +43,7 @@ function EditMemberPage() {
   const { memberId } = Route.useParams()
   const members = useListMembers()
   const organizers = useListOrganizers()
+  const sections = useListSections()
   const [asking, setAsking] = useState(false)
   const list = loadedData(members)
   const organizerIds = loadedData(organizers)
@@ -52,6 +54,7 @@ function EditMemberPage() {
   return (
     <>
       <RecordGone record="member" gone={!current && !asking} />
+      <LastState queries={[members, organizers, sections]} />
       <PageTitle title={translate('member-edit-title', { name: `${member.firstName} ${member.lastName}` })} />
       <NarrowColumn>
         <MemberForm member={member} organizer={organizerIds.includes(member.id)} onDeleteQuestionChange={setAsking} />

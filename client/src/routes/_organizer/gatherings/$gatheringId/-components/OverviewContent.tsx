@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import type { Gathering, Overview, Section } from '@/api/generated/model'
@@ -18,6 +18,7 @@ import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
+import { showsResponses } from './showsResponses'
 import { matches, sortRows, withAvailableSections } from './rows'
 
 function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
@@ -40,7 +41,7 @@ function emptyMessage(translate: Translate, sections: Section[], criteria: Crite
   return translate('overview-empty-filters')
 }
 
-export function OverviewContent({ gathering, overview }: { gathering: Gathering; overview: Overview }) {
+export function OverviewContent({ gathering, overview, lastState }: { gathering: Gathering; overview: Overview; lastState: ReactNode }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const id = useId()
@@ -60,7 +61,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
 
   const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
   const takenOutText = takenOut && <Alert variant="error">{translate('error-invitation-gone')}</Alert>
-  if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return takenOutText && <div role="alert">{takenOutText}</div>
+  if (!showsResponses(gathering, overview)) return takenOutText && <div role="alert">{takenOutText}</div>
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
     sort,
@@ -113,6 +114,7 @@ export function OverviewContent({ gathering, overview }: { gathering: Gathering;
       <OverviewSummary
         gathering={gathering}
         overview={overview}
+        lastState={lastState}
         notice={notice}
         focusNotice={focusNotice}
         onReminded={reminded}

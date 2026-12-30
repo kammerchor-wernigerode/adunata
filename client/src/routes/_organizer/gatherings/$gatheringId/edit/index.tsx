@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { getGetGatheringCountsQueryOptions, getListProjectsQueryOptions, useGetGathering, useGetGatheringCounts } from '@/api/generated/api'
+import { getGetGatheringCountsQueryOptions, getListProjectsQueryOptions, useGetGathering, useGetGatheringCounts, useListProjects } from '@/api/generated/api'
 import { destinationSteps, gatheringStep } from '@/app/steps'
+import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { RecordGone } from '@/components/RecordGone'
 import { useLast } from '@/hooks/useLast'
@@ -34,6 +35,7 @@ function EditGatheringPage() {
   const { gatheringId } = Route.useParams()
   const gathering = useGetGathering(Number(gatheringId))
   const counts = useGetGatheringCounts(Number(gatheringId))
+  const projects = useListProjects()
   const [checking, setChecking] = useState(false)
   const data = useLast(dataUnlessGone(gathering))
   const lastCounts = useLast(dataUnlessGone(counts))
@@ -41,6 +43,7 @@ function EditGatheringPage() {
   return (
     <>
       <RecordGone record="gathering" gone={isGone(gathering) || isGone(counts)} />
+      <LastState queries={[gathering, counts, projects]} />
       <div hidden={checking}>
         <PageTitle title={translate('gathering-edit-title', { title: data.title })} />
       </div>

@@ -12,6 +12,7 @@ import {
 import type { Direction, Section as EnsembleSection } from '@/api/generated/model'
 import { destinationSteps, sectionsStep } from '@/app/steps'
 import { ListSection } from '@/components/ListSection'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -19,7 +20,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Message, useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { loadAgain, loadedData } from '@/lib/source'
 import { countMembers } from '@/roster/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
 import { shownLongEnough } from '@/hooks/actionStore'
@@ -66,10 +67,6 @@ function SectionListPage() {
     return `${id}-${section.id}-${direction}`
   }
 
-  function retry() {
-    return Promise.all([failedToLoad(sections) && sections.refetch(), failedToLoad(members) && members.refetch()])
-  }
-
   async function shift(section: EnsembleSection, direction: Direction): Promise<Outcome> {
     const result = await orFallback(() => moveSection(section.id, { direction }), undefined)
     if (result?.status !== 200) {
@@ -103,6 +100,7 @@ function SectionListPage() {
 
   return (
     <>
+      <LastState queries={failed ? [] : [sections, members]} />
       <PageTitle id={`${id}-title`} title={translate('sections-title')} action={sectionList && sectionList.length > 0 ? add : undefined} />
       <p className="-mt-2 max-w-reading text-muted-foreground">{translate('sections-hint')}</p>
       {saved && (
@@ -121,7 +119,7 @@ function SectionListPage() {
       <div role="alert" className="empty:hidden">
         {failure && <Alert variant="error">{translate(failure.id, failure.args)}</Alert>}
       </div>
-      {failed && <LoadFailed retry={retry} focusAfterwards={`${id}-title`} />}
+      {failed && <LoadFailed retry={() => loadAgain([sections, members])} focusAfterwards={`${id}-title`} />}
       {sectionList && sectionList.length === 0 && (
         <Section aria-labelledby={`${id}-empty`} className="flex flex-col items-start gap-3">
           <h2 id={`${id}-empty`} className="font-heading text-lg">

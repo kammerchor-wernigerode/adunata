@@ -4,12 +4,12 @@ import type { Gathering } from '@/api/generated/model'
 import { Area } from '@/components/Area'
 import { rememberShape } from '@/hooks/skeletonShape'
 import { useTranslate } from '@/l10n/translate'
-import { availableData, sourceOf } from '@/lib/source'
+import { availableData, isAreaOutOfDate, sourceOf } from '@/lib/source'
 import { OverviewContent } from './OverviewContent'
 import { OverviewSkeleton } from './OverviewSkeleton'
 
 /** The responses of a gathering as an area of its page. Once the gathering is deleted, they are no longer asked for. */
-export function Overview({ gathering, deleted }: { gathering: Gathering; deleted: boolean }) {
+export function Overview({ gathering, deleted, warnedAbove }: { gathering: Gathering; deleted: boolean; warnedAbove: boolean }) {
   const translate = useTranslate()
   const query = useOverview(gathering.id, { query: { enabled: !deleted } })
   const overview = availableData(query)
@@ -27,9 +27,10 @@ export function Overview({ gathering, deleted }: { gathering: Gathering; deleted
       retry={query.refetch}
       headingId="overview-answered"
       headingComesWithData
+      outOfDate={!warnedAbove && isAreaOutOfDate([query])}
       followsPageSkeleton
     >
-      {overview && <OverviewContent gathering={gathering} overview={overview} />}
+      {(lastState) => overview && <OverviewContent gathering={gathering} overview={overview} lastState={lastState} />}
     </Area>
   )
 }

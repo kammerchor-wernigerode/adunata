@@ -10,19 +10,20 @@ import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
-import { availableData } from '@/lib/source'
+import { availableData, isAreaOutOfDate } from '@/lib/source'
 import { takesResponses } from '../../../../-components/takesResponses'
 import { memberGone, namesGone, projectGone } from './goneTexts'
 
 type ProjectLinkSectionProps = {
   projectId: number
   entry: LineUpEntry
+  warnedAbove: boolean
   /** Reads the member again after an action, with the notice of its success or nothing after a failure. */
   onDone: (notice?: Message) => Promise<unknown>
 }
 
 /** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Resend" for a member of the line-up who would receive the reminder of the project and "Revoke link" while the link works. */
-export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSectionProps) {
+export function ProjectLinkSection({ projectId, entry, warnedAbove, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
   const { action, failure, submit } = useSubmission({ fallbackId: 'project-link-heading' })
   const failedToLoad = useFailedToLoad()
@@ -80,7 +81,7 @@ export function ProjectLinkSection({ projectId, entry, onDone }: ProjectLinkSect
       <p className="mb-3 max-w-reading text-sm text-muted-foreground">{state}</p>
       {entry.remindable && <p className="mb-3 max-w-reading">{translate('project-link-resend-hint')}</p>}
       <div>
-        <Area name={translate('project-link-title')} source={gatheringsFailed ? 'failed' : 'loaded'} skeleton={null} retry={gatheringsQuery.refetch} headingId="project-link-heading">
+        <Area name={translate('project-link-title')} source={gatheringsFailed ? 'failed' : 'loaded'} skeleton={null} retry={gatheringsQuery.refetch} headingId="project-link-heading" outOfDate={invitable && !warnedAbove && isAreaOutOfDate([gatheringsQuery])}>
           {null}
         </Area>
       </div>

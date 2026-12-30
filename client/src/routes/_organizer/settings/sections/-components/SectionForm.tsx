@@ -18,7 +18,7 @@ import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { loadedData } from '@/lib/source'
+import { loadAgain, loadedData } from '@/lib/source'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { cn } from '@/lib/utils'
@@ -138,7 +138,7 @@ export function SectionForm({ titleId, section, onDeleteQuestionChange }: { titl
         {failed && (
           <fieldset disabled={pending} className="contents">
             <LoadFailed
-              retry={() => Promise.all([failedToLoad(membersQuery) && membersQuery.refetch(), failedToLoad(sectionsQuery) && sectionsQuery.refetch()])}
+              retry={() => loadAgain([membersQuery, sectionsQuery])}
               focusAfterwards={titleId}
             />
           </fieldset>

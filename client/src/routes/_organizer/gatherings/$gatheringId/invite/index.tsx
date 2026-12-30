@@ -19,6 +19,7 @@ import {
 } from '@/api/generated/api'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { FieldFailed } from '@/components/FieldFailed'
+import { LastState } from '@/components/LastState'
 import { LoadFailed } from '@/components/LoadFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { PageTitle } from '@/components/PageTitle'
@@ -164,6 +165,7 @@ function InvitePage() {
   return (
     <>
       <RecordGone record="gathering" gone={[gathering, invitations].some(isGone)} />
+      <LastState queries={loadFailed ? [gathering] : [gathering, ...lists, projects]} />
       <div className="flex flex-col gap-1">
         <PageTitle id={titleId} title={title} tabTitle={translate('invite-title')} />
         {shown === 'choice' && (

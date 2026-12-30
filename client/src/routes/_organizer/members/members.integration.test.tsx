@@ -25,6 +25,7 @@ import { gone, notAcceptedInForm, refusal, withoutReason } from '@/testing/answe
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, statusRegions, violations } from '@/testing/app'
 import { chooseOption, emulateCoarsePointer, openSelect } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
+import { warningAbovePage } from '@/testing/lastState'
 import { setupApiServer } from '@/testing/server'
 import { instanceIn } from '@/testing/settings'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
@@ -613,7 +614,8 @@ describe('member form', () => {
     await sections.asked()
     sections.answer(new HttpResponse(null, { status: 500 }))
     const missing = await screen.findByRole('group', { name: 'Section' })
-    expect(missing.closest('[role="alert"]')?.classList).not.toContain('empty:hidden')
+    expect(missing.closest('[role="alert"]')).toBeNull()
+    expect(screen.getByText('Section: Adunata did not answer. Try again in a moment.').innerHTML).toBe('Section: Adunata did not answer. Try again in a moment.')
     expect(firstName.isConnected).toBe(true)
     expect(firstName.value).toBe('Augusta')
     expect(await violations(container)).toEqual([])
@@ -2236,7 +2238,8 @@ describe('section filter of the member list', () => {
     await screen.findByRole('link', { name: 'Anna Alt' })
     expect(requests.members).toBe(1)
     await followDestination('Members')
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    await warningAbovePage()
+    expect(screen.getByRole('link', { name: 'Anna Alt' })).toBeTruthy()
     await settled(app)
     expect(requests.members).toBe(2)
   })

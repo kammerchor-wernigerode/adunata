@@ -14,6 +14,7 @@ import { resultRendered } from '@/lib/resultRendered'
 import { renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
+import { warningAbovePage } from '@/testing/lastState'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { showSignsAtOnce, spinningControls } from '@/testing/signs'
@@ -218,6 +219,33 @@ describe('field of the projects', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
     expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7], []])
+  })
+
+  it('stays with its ticks and without a retry of its own when the list fails to load again', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    const { queryClient } = renderApp('/gatherings/new')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Sommer' }))
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }))
+    await warningAbovePage()
+    expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
+    expect(within(field()).queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('keeps the error of a deleted project and its focus when the list then fails to load again', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    answering(() => {
+      server.use(http.get('*/api/projects', () => HttpResponse.error()))
+      return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 })
+    })
+    renderApp('/gatherings/new')
+    await fillRequired()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Sommer' }))
+    await userEvent.click(save())
+    await warningAbovePage()
+    expect(within(field()).getByText('The project Sommer no longer exists. Its tick is removed. Save again.')).toBeTruthy()
+    expect(within(field()).getAllByRole('checkbox').length).toBeGreaterThan(0)
+    await waitFor(() => expect(field().contains(document.activeElement)).toBe(true))
   })
 
   it('drops the group of a project deleted meanwhile from the gathering list', async () => {
