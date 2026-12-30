@@ -28,7 +28,7 @@ import { RecordGone } from '@/components/RecordGone'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useLast } from '@/hooks/useLast'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
+import { dataUnlessGone, isGone, loadAgain, loadedData } from '@/lib/source'
 import { CheckStep } from '@/participation/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
@@ -79,12 +79,13 @@ function InvitePage() {
   const shownStep = useRef<string | undefined>(undefined)
 
   const lists = [members, sections, invitations, gatherings]
-  const loadFailed = lists.some((list) => !isGone(list) && failedToLoad(list))
+  const loadFailed = lists.some(failedToLoad)
+  const gone = isGone(gathering)
   const data = useLast(dataUnlessGone(gathering))
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone(data !== undefined && hasTimes(data))
   const memberList = loadFailed ? undefined : loadedData(members)
   const sectionList = loadFailed ? undefined : loadedData(sections)
-  const lastInvitationList = useLast(loadFailed ? undefined : dataUnlessGone(invitations))
+  const lastInvitationList = useLast(loadFailed || gone || gathering.isFetching ? undefined : loadedData(invitations))
   const currentInvitationList = loadFailed ? undefined : lastInvitationList
   const [shownInvitationList, setShownInvitationList] = useState(currentInvitationList)
   if (!leaving && shownInvitationList !== currentInvitationList) setShownInvitationList(currentInvitationList)
@@ -93,7 +94,6 @@ function InvitePage() {
   const projectsFailed = failedToLoad(projects)
   const projectList = projectsFailed ? [] : (loadedData(projects) ?? [])
   const ready = memberList && sectionList && invitationList && gatheringList
-  const gone = [gathering, invitations].some(isGone)
   const choiceHasShown = useLast(ready && !gone ? true : undefined)
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
@@ -161,8 +161,9 @@ function InvitePage() {
     void queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' })
   }
 
-  function retry() {
-    return Promise.all(lists.filter(failedToLoad).map((list) => list.refetch()))
+  async function retry() {
+    const reloaded = await gathering.refetch()
+    return isGone(reloaded) ? [reloaded] : [reloaded, ...(await loadAgain(lists))]
   }
 
   const title = shown === 'check' ? translate('invite-check-title') : translate('invite-title')

@@ -67,7 +67,7 @@ export function serveRecords(server: SetupServer) {
       http.get(`*/api/gatherings/${gathering.id}`, unlessDeleted('gathering', gathering)),
       http.get(`*/api/gatherings/${gathering.id}/counts`, unlessDeleted('gathering', pendingInvitations(1))),
       http.get(`*/api/gatherings/${gathering.id}/line-up`, unlessDeleted('gathering', [atGathering])),
-      http.get(`*/api/gatherings/${gathering.id}/invitations`, unlessDeleted('gathering', [])),
+      http.get(`*/api/gatherings/${gathering.id}/invitations`, () => HttpResponse.json([])),
       http.get(`*/api/gatherings/${gathering.id}/overview`, () =>
         deleted.has('gathering') ? gone() : HttpResponse.json({ rows: deleted.has('invitation') ? [] : [row], sections: [], cancellationMails: 0, totals }),
       ),

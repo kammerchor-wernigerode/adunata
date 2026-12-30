@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getListInvitationsQueryKey } from '@/api/generated/api'
 import type { JoinCheck } from '@/api/generated/model'
 import { failure, gone, refusal } from '@/testing/answers'
 import { confirmQuestion, openQuestion, renderApp } from '@/testing/app'
@@ -232,6 +233,25 @@ describe('page with input whose record disappears', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
+  it('keeps who is invited on /gatherings/5/invite when the deleted gathering answers after its empty list of invitations', async () => {
+    const deleted = serveRecords(server)
+    const invitation = { id: 40, memberId: 2, firstName: 'Clara', lastName: 'Schumann', linkActive: true, notified: true }
+    server.use(http.get('*/api/gatherings/5/invitations', () => HttpResponse.json(deleted.has('gathering') ? [] : [invitation])))
+    const { queryClient } = renderApp('/gatherings/5/invite')
+    await screen.findByText('invited')
+    const gathering = heldRequest('*/api/gatherings/5')
+    server.use(gathering.handler)
+    deleted.add('gathering')
+    const reload = act(() => queryClient.invalidateQueries())
+    await gathering.asked()
+    await waitFor(() => expect(queryClient.getQueryData(getListInvitationsQueryKey(5))).toMatchObject({ data: [] }))
+    gathering.answer(gone())
+    await reload
+    await waitFor(() => expect(textsAbout(ofGathering.text)).toHaveLength(1))
+    expect(screen.getByText('invited')).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: /Clara/ })).toBeNull()
+  })
+
   it('does not call an invitation missing when the session has ended', async () => {
     serveRecords(server)
     const { router, queryClient } = renderApp('/gatherings/5/invitations/40')
@@ -254,7 +274,6 @@ describe('record that data below it finds gone', () => {
     ['/gatherings/5/invitations/40', '*/api/gatherings/5/overview', 'gathering'],
     ['/projects/7', '*/api/projects/7/asked', 'project'],
     ['/projects/7/members/2', '*/api/projects/7/gatherings', 'project'],
-    ['/gatherings/5/invite', '*/api/gatherings/5/invitations', 'gathering'],
     ['/projects/7/invite', '*/api/projects/7/gatherings', 'project'],
     ['/projects/7/invite', '*/api/projects/7/line-up', 'project'],
     ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
