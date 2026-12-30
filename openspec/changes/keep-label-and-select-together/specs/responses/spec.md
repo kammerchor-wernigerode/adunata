@@ -18,11 +18,11 @@ On the overview, "Sort by", in German "Sortieren nach", and "Group by", in Germa
 - **THEN** the label "Sort by", its select, the label "Group by" and its select stand on one line in this order
 
 ### Requirement: Select below its label without enough room
-Where a label "Sort by" or "Group by" and its select do not fit on one line, the select SHALL stand directly below its own label, and both SHALL start at the left edge of the pair. Label and select SHALL be complete, and the page SHALL scroll only vertically.
+Where a label "Sort by" or "Group by" and its select do not fit on one line, the select SHALL stand directly below its own label, and both SHALL start at the left edge of the pair. Label and select SHALL be complete, and neither SHALL reach beyond the edge of the page.
 
 #### Scenario: Text at 200 % on a phone
 - **WHEN** an organizer with the client in German opens the overview at 320 px and at 390 px with the text enlarged to 200 %
-- **THEN** from top to bottom the page shows "Sortieren nach", in English "Sort by", its select, "Gruppieren nach", in English "Group by", and its select, all four have the same left edge within 1 px, none is cut off and the page scrolls only vertically
+- **THEN** from top to bottom the page shows "Sortieren nach", in English "Sort by", its select, "Gruppieren nach", in English "Group by", and its select, all four have the same left edge within 1 px, none is cut off, none reaches beyond the edge of the page and at 390 px the page scrolls only vertically
 
 ### Requirement: Skeleton of sorting and grouping
 The skeleton of the overview SHALL show the bars for "Sort by" and "Group by" and their selects in two pairs, below each other on a page narrower than 34rem and on one line on a wider page.

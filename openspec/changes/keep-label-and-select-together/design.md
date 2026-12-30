@@ -45,6 +45,8 @@ Alternatives:
 
 The issue leaves open how a pair breaks at 320 px and with text at 200 %. The select moves directly below its own label, at the left edge of the pair. At 320 px with text at 100 % both languages still fit on one line.
 
+At 320 px with text at 200 % the button "Edit gathering", in German "Treffen bearbeiten", is wider than the page and makes it scroll sideways. That button is no part of this change, so the requirement there holds for the two pairs and not for the whole page.
+
 Each pair breaks on its own, because the first decision of the issue holds for each label and its select. The two selects differ a little in width, so in a narrow range of widths one pair may stand on one line while the other breaks. Each select is still next to its own label there.
 
 ### Architecture documentation
