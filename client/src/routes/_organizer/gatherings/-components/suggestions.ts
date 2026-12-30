@@ -21,8 +21,8 @@ function countValues(values: string[], locale: string): UsedValue[] {
   return [...joined.values()].toSorted(byCount)
 }
 
-export function usedValues({ upcoming, past }: Pick<GatheringList, 'upcoming' | 'past'>, locale: string): { titles: UsedValue[]; places: UsedValue[] } {
-  const gatherings = [...upcoming, ...past].map(({ gathering }) => gathering)
+export function usedValues({ upcoming, past }: Pick<GatheringList, 'upcoming' | 'past'>, locale: string, editedId?: number): { titles: UsedValue[]; places: UsedValue[] } {
+  const gatherings = [...upcoming, ...past].map(({ gathering }) => gathering).filter(({ id }) => id !== editedId)
   return {
     titles: countValues(gatherings.map(({ title }) => title), locale),
     places: countValues(

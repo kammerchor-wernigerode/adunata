@@ -101,7 +101,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const projectsQuery = useListProjects()
   const projects = useLast(availableData(projectsQuery)) ?? []
   const gatheringsQuery = useListGatherings()
-  const used = usedValues(availableData(gatheringsQuery) ?? { upcoming: [], past: [] }, locale)
+  const used = usedValues(availableData(gatheringsQuery) ?? { upcoming: [], past: [] }, locale, gathering?.id)
   const [firstProjects] = useState(projects)
   const [firstProject] = useState(project)
   const [deletedProjects, setDeletedProjects] = useState<number[]>([])

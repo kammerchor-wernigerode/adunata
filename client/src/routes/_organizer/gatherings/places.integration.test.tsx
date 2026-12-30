@@ -334,6 +334,17 @@ describe('suggestions of the field of the places', () => {
     expect(await screen.findByRole('option', { name: 'Düsseldorf' })).toBeTruthy()
   })
 
+  it('leave out a place that only the edited gathering has', async () => {
+    const past = [twoPlaces, { ...twoPlaces, id: 30, places: ['Dresden'] }].map((gathering): ListedGathering => ({ gathering, counts: pendingInvitations(0) }))
+    server.use(getListGatheringsMockHandler({ upcoming: [], past, projects: [] }))
+    await editTwoPlaces()
+    await userEvent.click(screen.getByRole('button', { name: 'Change Düsseldorf' }))
+    await userEvent.clear(input())
+    await userEvent.type(input(), 'd')
+    await screen.findByRole('option', { name: 'Dresden' })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Dresden'])
+  })
+
   it('leave the text and the focus on Escape and open again with the next character', async () => {
     usedPlaces('Wernigerode')
     await newGathering()

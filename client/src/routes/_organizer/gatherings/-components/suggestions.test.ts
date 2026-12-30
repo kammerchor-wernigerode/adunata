@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { ListedGathering } from '@/api/generated/model'
 import { suggestionsFor, usedValues } from './suggestions'
 
-function listed(title: string, places: string[] = []) {
-  return { gathering: { title, places } } as ListedGathering
+function listed(title: string, places: string[] = [], id = 1) {
+  return { gathering: { id, title, places } } as ListedGathering
 }
 
 function titlesFor(typed: string, titles: string[]) {
@@ -29,6 +29,13 @@ describe('suggestions for a typed text', () => {
   ])('follows the alphabet of the given language %s and not that of the browser', (locale, ordered) => {
     const { titles } = usedValues({ upcoming: [listed('Probe Zelt'), listed('Probe Öl')], past: [] }, locale)
     expect(suggestionsFor('probe', titles, [])).toEqual(ordered)
+  })
+
+  it('leaves out the edited gathering, also from the count of the spellings', () => {
+    const past = [listed('Prob', ['köln'], 1), listed('Probe', ['köln'], 2), listed('Probe', ['Köln'], 3)]
+    const { titles, places } = usedValues({ upcoming: [], past }, 'en', 1)
+    expect(suggestionsFor('pro', titles, [])).toEqual(['Probe'])
+    expect(suggestionsFor('k', places, [])).toEqual(['Köln'])
   })
 
   it.each([
