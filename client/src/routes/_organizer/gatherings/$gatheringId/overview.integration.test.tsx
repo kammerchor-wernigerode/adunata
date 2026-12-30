@@ -2025,6 +2025,23 @@ describe('notify members', () => {
     expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitwirkender benachrichtigt.')
   })
 
+  it('keeps the focus on the notice when the closing dialog returns it to the button right before that is gone', async () => {
+    const calls = notifyCalls()
+    projectPage()
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(calls.length > 0 ? afterNotifying() : notifyRows(4)))))
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (4)' })
+    const returnFocus = vi.fn<() => void>(() => trigger.focus())
+    summary().addEventListener('focusin', ({ target }) => {
+      if (target !== trigger && trigger.isConnected) returnFocus()
+    })
+    await userEvent.click(trigger)
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    const notice = within(summary()).getByText('4 members of the line-up notified.')
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+    expect(returnFocus).toHaveBeenCalledOnce()
+  })
+
   it('shows the notice as soon as its button is gone, while the list of invitations still loads', async () => {
     const calls = notifyCalls()
     projectPage()
