@@ -31,7 +31,7 @@ import { RecordGone } from '@/components/RecordGone'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useLast } from '@/hooks/useLast'
 import { useTranslate } from '@/l10n/translate'
-import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
+import { dataUnlessGone, isGone, loadAgain, loadedData } from '@/lib/source'
 import { finished, orFallback } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
@@ -91,10 +91,12 @@ function InvitePage() {
   const shownStep = useRef<string | undefined>(undefined)
 
   const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
-  const loadFailed = lists.some((list) => !isGone(list) && failedToLoad(list))
-  const data = useLast(dataUnlessGone(project))
-  const gatheringsOfProject = useLast(isGone(projectGatherings) || failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings))
   const [foundOpenGathering, setFoundOpenGathering] = useState(false)
+  const listedGatherings = isGone(projectGatherings) || failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
+  const mayMissOpenGathering = !foundOpenGathering && projectGatherings.isError && listedGatherings !== undefined && !takesResponses(listedGatherings)
+  const loadFailed = mayMissOpenGathering || lists.some((list) => !isGone(list) && failedToLoad(list))
+  const data = useLast(dataUnlessGone(project))
+  const gatheringsOfProject = useLast(mayMissOpenGathering ? undefined : listedGatherings)
   if (!foundOpenGathering && gatheringsOfProject && takesResponses(gatheringsOfProject)) setFoundOpenGathering(true)
   const opensProject = !foundOpenGathering && gatheringsOfProject !== undefined && !takesResponses(gatheringsOfProject)
   const upcoming = loadFailed || opensProject ? undefined : gatheringsOfProject?.upcoming
@@ -226,7 +228,7 @@ function InvitePage() {
   }
 
   function retry() {
-    return Promise.all(lists.filter(failedToLoad).map((list) => list.refetch()))
+    return loadAgain(lists)
   }
 
   const title = shown === 'check' ? translate('invite-check-title') : translate('invite-title')
