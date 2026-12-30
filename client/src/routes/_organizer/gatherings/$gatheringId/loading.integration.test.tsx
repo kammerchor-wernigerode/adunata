@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http, type RequestHandler } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListGatheringsQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -125,6 +125,7 @@ const invitations = () => screen.getByRole('region', { name: /Invitations|Nobody
 const alerts = () => screen.getAllByRole('alert').map((region) => region.textContent).filter(Boolean)
 const deletion = () => screen.getByRole('heading', { level: 2, name: 'Delete gathering' }).closest('section')!
 const neighbourLinks = () => within(screen.getByRole('navigation', { name: 'Previous and next gathering' })).getAllByRole('link')
+const neighbourTargets = () => neighbourLinks().map((link) => link.getAttribute('href'))
 const lockedNeighbours = () => neighbourLinks().map((link) => [link.textContent, link.getAttribute('aria-disabled'), link.getAttribute('href')])
 const bothLocked = [['Previous gathering', 'true', null], ['Next gathering', 'true', null]]
 const remembered = () => JSON.parse(localStorage.getItem(shapeKey)!) as { state?: unknown }
@@ -373,7 +374,7 @@ describe('links to the neighbours while the list of gatherings is missing', () =
     expect(lockedNeighbours()).toEqual(bothLocked)
     expect(skeletons()).toHaveLength(0)
     list.answer(HttpResponse.json(threeGatherings))
-    await waitFor(() => expect(neighbourLinks().map((link) => link.getAttribute('href'))).toEqual(['/gatherings/4', '/gatherings/6']))
+    await waitFor(() => expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6']))
   })
 
   it('hold back neither the end of a cancellation nor the list without the gathering after a deletion while the list loads again', async () => {
@@ -410,6 +411,17 @@ describe('links to the neighbours while the list of gatherings is missing', () =
     expect(await screen.findByText('Ben Adler stands at this gathering again, not notified yet.')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'At this gathering' })))
     expect(list.count()).toBe(1)
+  })
+
+  it('keep their targets without a failure or a warning when the list fails to load again', async () => {
+    serve(getListGatheringsMockHandler(threeGatherings))
+    const { queryClient } = renderApp('/gatherings/5')
+    await waitFor(() => expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6']))
+    server.use(http.get('*/api/gatherings', failure))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() }))
+    expect(queryClient.getQueryState(getListGatheringsQueryKey())?.status).toBe('error')
+    expect(neighbourTargets()).toEqual(['/gatherings/4', '/gatherings/6'])
+    expect(alerts()).toEqual([])
   })
 
   it('are disabled without a failure when the list fails, and the rest of the page stays', async () => {
