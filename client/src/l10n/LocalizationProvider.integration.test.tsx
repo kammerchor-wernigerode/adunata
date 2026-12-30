@@ -72,7 +72,7 @@ describe('language of the client', () => {
     openClient()
     const switcher = await screen.findByLabelText('Sprache')
     expect(switcher.getAttribute('data-size')).toBe('default')
-    expect(document.documentElement.lang).toBe('de')
+    await waitFor(() => expect(document.documentElement.lang).toBe('de'))
   })
 
   it('shows English text in a browser that prefers only French', async () => {
@@ -93,7 +93,7 @@ describe('language of the client', () => {
     expect(document.documentElement.lang).toBe('en')
     german.answer(HttpResponse.text(readFileSync(path.join(import.meta.dirname, '../../../server/locales/de.ftl'), 'utf8')))
     expect(await screen.findByLabelText('Sprache')).toBe(switcher)
-    expect(document.documentElement.lang).toBe('de')
+    await waitFor(() => expect(document.documentElement.lang).toBe('de'))
   })
 
   it('takes back a chosen language whose texts have not loaded', async () => {
