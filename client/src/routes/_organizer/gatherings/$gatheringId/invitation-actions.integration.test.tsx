@@ -22,7 +22,7 @@ import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { gone } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, loadingRegion, openQuestion, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
@@ -499,18 +499,17 @@ describe('gathering in a project', () => {
     expect(await screen.findByText('This gathering no longer exists.')).toBeTruthy()
   })
 
-  it('names an ended session and opens the sign-in page once the session is checked', async () => {
+  it('opens the sign-in page without an alert or a check of the session when "Take back" shows the end of the session', async () => {
     projectPage()
     withTakenOut([takenOut(42, 'Ben', 'Adler')])
-    const session = heldRequest('*/api/session')
     server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 401 })))
     const takeBack = await screen.findByRole('button', { name: 'Take back Ben Adler' })
+    const session = heldRequest('*/api/session')
     server.use(session.handler)
+    const alerts = recordAlerts()
     await userEvent.click(takeBack)
-    expect(await screen.findByText('You are signed out. Sign in again.')).toBeTruthy()
-    await session.asked()
-    session.answer(new HttpResponse(null, { status: 401 }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+    expect(await screen.findByText('Your last change is not saved.')).toBeTruthy()
+    expect([...alerts]).toEqual([])
   })
 
   it('states a take back in the language chosen afterwards', async () => {

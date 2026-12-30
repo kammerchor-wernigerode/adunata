@@ -42,7 +42,7 @@ export function useChangeMailQuestion() {
       show({ ...asked, mail: result.data })
       return { id: 'gathering-change-mail-left' }
     }
-    if (result.status !== 200 && result.status !== 401 && result.status !== 422) return messageOfAnswer(result, gatheringTexts)
+    if (result.status !== 200 && result.status !== 422) return messageOfAnswer(result, gatheringTexts)
     if (result.status === 422) {
       setOpen(false)
       await closed.current

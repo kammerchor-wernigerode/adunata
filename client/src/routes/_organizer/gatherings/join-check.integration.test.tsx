@@ -5,12 +5,12 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { rememberedPage } from '@/access/pageAfterSignIn'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
-  getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListLineUpMockHandler,
   getListMembersMockHandler,
@@ -709,8 +709,9 @@ describe('saving from the step "Check the change"', () => {
     expect(checks).toHaveLength(1)
   })
 
-  it('leaves a usable step when the organizer comes back after the session ended during the save from the step', async () => {
+  it('opens the sign-in page and then the page the organizer went to when the save shows that the session ended', async () => {
     signedIn()
+    storeChoice('entry', { ticked: ['3'], search: 'ada', view: 'all' })
     checking(checked(withResponses))
     const saves = heldBack('put', '*/api/gatherings/:id', () => new HttpResponse(null, { status: 401 }))
     const gatherings = gatheringsHeldBack()
@@ -720,33 +721,13 @@ describe('saving from the step "Check the change"', () => {
     await waitFor(() => expect(saves).toHaveLength(1))
     await leaveForGatherings()
     await waitFor(() => expect(gatherings.length).toBeGreaterThan(0))
-    for (const answer of saves) answer()
-    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Save and add to the project' }))).toBe(false))
-    act(() => router.history.back())
-    await waitFor(() => expect(router.state.status).toBe('idle'))
-    for (const answer of gatherings) answer()
-    expect(router.state.location.pathname).toBe('/gatherings/1/edit')
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save and add to the project' }).disabled).toBe(false)
-  })
-
-  it('keeps the organizer who left on the new page and clears the stored choices when the save shows that the session ended', async () => {
-    signedIn()
-    storeChoice('entry', { ticked: ['3'], search: 'ada', view: 'all' })
-    checking(checked(withResponses))
-    const saves = heldBack('put', '*/api/gatherings/:id', () => new HttpResponse(null, { status: 401 }))
-    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
-    const { router } = renderApp('/gatherings/1/edit')
-    await join('Weihnachtsoratorium')
-    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
-    await waitFor(() => expect(saves).toHaveLength(1))
-    await leaveForGatherings()
-    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
     server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
-    const requests = recordRequests(server)
-    await settledAfter(saves)
+    for (const answer of saves) answer()
+    expect(await screen.findByText('Your last change is not saved.')).toBeTruthy()
+    for (const answer of gatherings) answer()
+    expect(router.state.location.pathname).toBe('/sign-in')
     expect(storedChoice('entry')).toBeUndefined()
-    expect(requests).not.toContain('GET /api/session')
-    expect(router.state.location.pathname).toBe('/gatherings')
+    expect(rememberedPage(router)).toBe('/gatherings')
   })
 
   it('opens the step when the organizer comes back after its check answered while away', async () => {

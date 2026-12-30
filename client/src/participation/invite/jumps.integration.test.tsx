@@ -15,9 +15,10 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, Member } from '@/api/generated/model'
+import { useActions } from '@/hooks/actionStore'
 import { recordSent } from './sentInvitations'
 import { renderApp } from '@/testing/app'
-import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
+import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
@@ -309,9 +310,8 @@ describe('send of an invitation that still runs', () => {
 
   it.each(pairs)('shows a failure that arrived while the other one of $pair was open only on its own page', async ({ first, second }) => {
     const { router, release } = await sendAndJumpAway(first, second, 500)
-    const requests = recordRequests(server)
     release()
-    await waitFor(() => expect(requests).toContain('GET /api/session'))
+    await waitFor(() => expect(Object.values(useActions.getState()).some((action) => action.failure)).toBe(true))
     expect(screen.queryByText(failure)).toBeNull()
     expect(sendButton().disabled).toBe(false)
     act(() => router.history.go(-2))

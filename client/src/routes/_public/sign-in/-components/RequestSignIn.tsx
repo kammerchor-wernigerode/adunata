@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useSessionEnd } from '@/access/sessionEnd'
 import { requestSignIn } from '@/api/generated/api'
 import { ActionButton } from '@/components/ActionButton'
 import { PageTitle } from '@/components/PageTitle'
@@ -45,6 +46,8 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
   const [sent, setSent] = useState(false)
   const [returned, setReturned] = useState(false)
   const section = useRef<HTMLElement>(null)
+  const { cause, changeLost } = useSessionEnd()
+  const expired = cause === 'expired'
   const { action, pending, failure, submit, reset } = useSubmission()
 
   useEffect(() => {
@@ -82,6 +85,14 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
         <p id={`${id}-intro`} className="mt-2 mb-4">
           {translate('sign-in-intro')}
         </p>
+        {expired && (
+          <Alert id={`${id}-expired`} variant="warning" className="mb-4">
+            <p>{translate('error-signed-out')}</p>
+            <div role="status" className="mt-2 empty:mt-0">
+              {changeLost && <p>{translate('sign-in-change-lost')}</p>}
+            </div>
+          </Alert>
+        )}
         <FieldGroup>
           <Field data-invalid={problem ? true : undefined}>
             <FieldLabel htmlFor={`${id}-mail`}>{translate('sign-in-mail')}</FieldLabel>
@@ -89,7 +100,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
               id={`${id}-mail`}
               data-arrival-focus
               aria-invalid={problem ? true : undefined}
-              aria-describedby={`${id}-title ${id}-intro${problem ? ` ${id}-mail-error` : ''}`}
+              aria-describedby={`${id}-title ${id}-intro${expired ? ` ${id}-expired` : ''}${problem ? ` ${id}-mail-error` : ''}`}
               type="email"
               name="email"
               autoComplete="email"

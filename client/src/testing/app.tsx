@@ -99,6 +99,16 @@ export async function followDestination(name: string) {
   await userEvent.click(within(await screen.findByRole('dialog', { name: 'Menu' })).getByRole('link', { name }))
 }
 
+export function recordAlerts() {
+  const texts = new Set<string>()
+  const observer = new MutationObserver(() => {
+    for (const alert of screen.queryAllByRole('alert')) if (alert.textContent) texts.add(alert.textContent)
+  })
+  observer.observe(document.body, { childList: true, characterData: true, subtree: true })
+  onTestFinished(() => observer.disconnect())
+  return texts
+}
+
 export function loadingRegion(): HTMLElement {
   const region = document.querySelector<HTMLElement>('[role="status"][data-slot="loading-status"]')
   if (!region) throw new Error('The page has no region about its loading')
