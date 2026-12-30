@@ -842,7 +842,7 @@ mod integration {
             .unwrap();
         let named = [empty, requiem, passion, planned];
         let with_rows = Tables
-            .projects_with_line_up_or_links(&mut connection, &named)
+            .projects_with_rows(&mut connection, &named)
             .await
             .unwrap();
         assert_eq!(with_rows, [passion, requiem, planned]);

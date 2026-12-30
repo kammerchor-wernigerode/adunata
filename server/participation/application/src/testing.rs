@@ -1011,7 +1011,7 @@ impl LineUpQueries<Connection> for Ports {
         }))
     }
 
-    async fn projects_with_line_up_or_links(
+    async fn projects_with_rows(
         &self,
         _: &mut Connection,
         among: &[ProjectId],

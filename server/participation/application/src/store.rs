@@ -161,7 +161,7 @@ pub trait LineUpQueries<C>: Sync {
         member: MemberId,
     ) -> impl Future<Output = Result<Vec<ProjectId>, Failure>> + Send;
 
-    fn projects_with_line_up_or_links(
+    fn projects_with_rows(
         &self,
         connection: &mut C,
         among: &[ProjectId],

@@ -506,7 +506,7 @@ impl LineUpQueries<PgConnection> for Tables {
         Ok(found.into_iter().map(ProjectId).collect())
     }
 
-    async fn projects_with_line_up_or_links(
+    async fn projects_with_rows(
         &self,
         connection: &mut PgConnection,
         among: &[ProjectId],

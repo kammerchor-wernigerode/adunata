@@ -87,9 +87,7 @@ async fn hold_expired_projects<C: Send, S: Store<C>, P: Suppliers<C>>(
     day: Date,
 ) -> Result<Vec<ProjectId>, Failure> {
     let ended = suppliers.projects_ended_before(connection, day).await?;
-    let with_rows = store
-        .projects_with_line_up_or_links(connection, &ended)
-        .await?;
+    let with_rows = store.projects_with_rows(connection, &ended).await?;
     let about: Vec<MailSubject> = ended.iter().copied().map(MailSubject::Project).collect();
     let mails = suppliers.newest(connection, &about).await?;
     let with_mails = mails.iter().filter_map(|mail| match mail.about {
