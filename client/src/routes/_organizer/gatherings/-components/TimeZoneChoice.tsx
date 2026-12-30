@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { cityOf } from '@/l10n/dates'
 import { useTranslate } from '@/l10n/translate'
+import { CheckboxWithHint } from './CheckboxWithHint'
 import { TimeZoneField } from './TimeZoneField'
 
 export type ZoneName = 'startZone' | 'endZone'
@@ -60,17 +60,13 @@ export function TimeZoneChoice({ id, instanceTimeZone, otherZones, onOtherZones,
 
   return (
     <>
-      <div>
-        <div className="flex items-center gap-3">
-          <Checkbox id={`${id}-otherZones`} checked={otherZones} onCheckedChange={(checked) => onOtherZones(checked === true)} aria-describedby={`${id}-otherZones-hint`} />
-          <label htmlFor={`${id}-otherZones`} className="flex min-h-11 min-w-0 flex-1 items-center py-2 wrap-anywhere">
-            {translate('gathering-other-time-zone')}
-          </label>
-        </div>
-        <FieldDescription id={`${id}-otherZones-hint`} className="pl-8">
-          {translate('gathering-other-time-zone-hint', { zone: cityOf(instanceTimeZone, translate) })}
-        </FieldDescription>
-      </div>
+      <CheckboxWithHint
+        id={`${id}-otherZones`}
+        label={translate('gathering-other-time-zone')}
+        hint={translate('gathering-other-time-zone-hint', { zone: cityOf(instanceTimeZone, translate) })}
+        checked={otherZones}
+        onChange={onOtherZones}
+      />
       {otherZones && (
         <div className="grid items-start gap-4 @field/field-group:grid-cols-2">
           {field('startZone', translate('gathering-start-time-zone'), start, chooseStart)}

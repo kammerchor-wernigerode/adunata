@@ -54,7 +54,8 @@ const emptyOverview = { rows: [], totals: { accepted: 0, tentative: 0, declined:
 const start = () => screen.getByLabelText<HTMLInputElement>('Start (optional)')
 const end = () => screen.getByLabelText<HTMLInputElement>('End (optional)')
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }))
-const tick = () => screen.getByRole('checkbox', { name: 'Start or end in another time zone' })
+const otherZone = { name: 'Start or end in another time zone' }
+const tick = () => screen.getByRole('checkbox', otherZone)
 const zone = (name: 'start' | 'end') => screen.getByRole('button', { name: new RegExp(`^Time zone of the ${name}`) })
 const errorOf = (field: HTMLElement) => (field.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)[0]
 
@@ -129,7 +130,7 @@ describe('time fields in the form of a gathering', () => {
     const { container } = await openNew()
     expect([start().value, end().value]).toEqual(['', ''])
     for (const field of [start(), end()]) expect(errorOf(field)).toBe('Without start and end, only the days count.')
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('checkbox', otherZone)).toBeNull()
     expect(await violations(container)).toEqual([])
   })
 
@@ -153,7 +154,7 @@ describe('time fields in the form of a gathering', () => {
     const requests = storing()
     await openNew()
     enter(start(), '18:00')
-    expect((await screen.findByRole('checkbox')).getAttribute('aria-checked')).toBe('false')
+    expect((await screen.findByRole('checkbox', otherZone)).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText('Without the tick, both are in Berlin time.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Time zone/ })).toBeNull()
     enter(end(), '21:30')
@@ -180,7 +181,7 @@ describe('other time zones', () => {
     await openNew()
     enter(start(), '18:00')
     enter(end(), '21:30')
-    await userEvent.click(await screen.findByRole('checkbox'))
+    await userEvent.click(await screen.findByRole('checkbox', otherZone))
     expect(document.activeElement).toBe(tick())
     expect(zone('start').textContent).toBe('Berlin (UTC+1)')
     await choose('start', 'hel', /^Helsinki/)
@@ -201,14 +202,14 @@ describe('other time zones', () => {
 
   it('leave the end alone once it was chosen on its own', async () => {
     await openStored({ ...weekend, end: { dateTime: '2027-03-14T15:00:00+02:00', timeZone: 'Europe/Tallinn' } })
-    await screen.findByRole('checkbox', { checked: true })
+    await screen.findByRole('checkbox', { ...otherZone, checked: true })
     await choose('start', 'Europe/Hel', /^Helsinki/)
     expect(zone('end').textContent).toBe('Tallinn (UTC+2)')
   })
 
   it('are ticked for a stored zone that differs from the instance and show the offset of the chosen day', async () => {
     await openStored({ ...weekend, end: { dateTime: '2027-03-14T15:00:00+02:00', timeZone: helsinki } })
-    await screen.findByRole('checkbox', { checked: true })
+    await screen.findByRole('checkbox', { ...otherZone, checked: true })
     expect([zone('start').textContent, zone('end').textContent]).toEqual(['Berlin (UTC+1)', 'Helsinki (UTC+2)'])
     enter(screen.getByLabelText('Last day'), '2027-07-05')
     expect(zone('end').textContent).toBe('Helsinki (UTC+3)')
@@ -216,7 +217,7 @@ describe('other time zones', () => {
 
   it('are not ticked for a stored gathering in the zone of the instance', async () => {
     await openStored()
-    expect(await screen.findByRole('checkbox', { checked: false })).toBeTruthy()
+    expect(await screen.findByRole('checkbox', { ...otherZone, checked: false })).toBeTruthy()
   })
 
   it('stay with the times after save and add another', async () => {
@@ -224,7 +225,7 @@ describe('other time zones', () => {
     await openNew()
     enter(start(), '18:00')
     enter(end(), '21:30')
-    await userEvent.click(await screen.findByRole('checkbox'))
+    await userEvent.click(await screen.findByRole('checkbox', otherZone))
     await choose('start', 'UTC+2', /^Helsinki/)
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
     const notice = (await screen.findByRole('link', { name: 'Rehearsal weekend' })).closest('p')
@@ -246,7 +247,7 @@ describe('times that cannot be saved', () => {
     const { container } = await openNew()
     enter(start(), from)
     enter(end(), to)
-    await screen.findByRole('checkbox')
+    await screen.findByRole('checkbox', otherZone)
     await save()
     const refused = screen.getByLabelText(label)
     await waitFor(() => expect(document.activeElement).toBe(refused))
@@ -260,7 +261,7 @@ describe('times that cannot be saved', () => {
     const requests = storing()
     await openNew()
     enter(start(), '18:00')
-    await screen.findByRole('checkbox')
+    await screen.findByRole('checkbox', otherZone)
     Object.defineProperty(end(), 'validity', { value: { badInput: true } })
     await save()
     await waitFor(() => expect(document.activeElement).toBe(end()))
@@ -271,7 +272,7 @@ describe('times that cannot be saved', () => {
   it('the advice of a message removes it', async () => {
     await openNew()
     enter(start(), '18:00')
-    await screen.findByRole('checkbox')
+    await screen.findByRole('checkbox', otherZone)
     await save()
     await screen.findByText('Enter the end too, or clear the start.')
     enter(start(), '')
@@ -312,7 +313,7 @@ describe('times that cannot be saved', () => {
     await save()
     await waitFor(() => expect(screen.getByLabelText('Title').ariaInvalid).toBe('true'))
     enter(start(), '18:00')
-    await screen.findByRole('checkbox')
+    await screen.findByRole('checkbox', otherZone)
     enter(end(), '15:00')
     const text = 'The end must lie after the start. Choose a later time or a later day.'
     await screen.findByText(text)
@@ -334,7 +335,7 @@ describe('times that cannot be saved', () => {
   it('the order in two time zones is compared as moments and another zone removes the message', async () => {
     const requests = storing()
     await openStored({ ...weekend, start: { dateTime: '2027-03-12T18:00:00+00:00', timeZone: 'Europe/Lisbon' }, end: { dateTime: '2027-03-12T18:30:00+01:00', timeZone: berlin } })
-    await screen.findByRole('checkbox', { checked: true })
+    await screen.findByRole('checkbox', { ...otherZone, checked: true })
     const text = 'With these time zones the end does not lie after the start. Check the times and the time zones.'
     for (const change of [() => choose('start', 'hel', /^Helsinki/), () => userEvent.click(tick()), async () => enter(end(), '23:00')]) {
       await save()
@@ -350,7 +351,7 @@ describe('times that cannot be saved', () => {
   it('a zone that the server refuses is named at its own field', async () => {
     storing({ field: 'end', code: 'unknownTimeZone' })
     await openStored({ ...weekend, end: { dateTime: '2027-03-14T15:00:00+02:00', timeZone: helsinki } })
-    await screen.findByRole('checkbox', { checked: true })
+    await screen.findByRole('checkbox', { ...otherZone, checked: true })
     await save()
     await waitFor(() => expect(document.activeElement).toBe(zone('end')))
     expect(errorOf(zone('end'))).toBe('Adunata does not know this time zone. Choose another one.')
@@ -364,7 +365,7 @@ describe('times that cannot be saved', () => {
     await openNew('Europe/Wernigerode')
     enter(start(), '18:00')
     enter(end(), '15:00')
-    await userEvent.click(await screen.findByRole('checkbox'))
+    await userEvent.click(await screen.findByRole('checkbox', otherZone))
     expect(zone('start').textContent).toBe('Wernigerode')
     await save()
     await screen.findByText('The end must lie after the start. Choose a later time or a later day.')
@@ -396,7 +397,7 @@ describe('times that cannot be saved', () => {
   it('a refused zone does not block the next save without the tick', async () => {
     const requests = storing({ field: 'end', code: 'unknownTimeZone' })
     await openStored({ ...weekend, end: { dateTime: '2027-03-14T15:00:00+02:00', timeZone: helsinki } })
-    await screen.findByRole('checkbox', { checked: true })
+    await screen.findByRole('checkbox', { ...otherZone, checked: true })
     await save()
     await waitFor(() => expect(errorOf(zone('end'))).toMatch(/^Adunata does not know this time zone/))
     await userEvent.click(tick())
@@ -617,7 +618,7 @@ describe('refused times of a gathering', () => {
     const { switchTo } = await openNew()
     enter(start(), '18:00')
     enter(end(), '20:00')
-    await userEvent.click(await screen.findByRole('checkbox'))
+    await userEvent.click(await screen.findByRole('checkbox', otherZone))
     await choose('start', 'Athen', /Athens/)
     const status = await screen.findByText('Time zone of the end set to Athens')
     switchTo('de')

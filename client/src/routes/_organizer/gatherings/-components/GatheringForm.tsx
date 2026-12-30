@@ -49,6 +49,7 @@ import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAn
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished, orFallback } from '@/lib/succeeded'
 import { ChangeMailQuestion } from './ChangeMailQuestion'
+import { CheckboxWithHint } from './CheckboxWithHint'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
@@ -130,6 +131,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
   const chosenLastDay = useWatch({ control: form.control, name: 'lastDay' })
   const [startTime, endTime, startZone, endZone] = useWatch({ control: form.control, name: ['startTime', 'endTime', 'startZone', 'endZone'] })
+  const [placesProbable, daysProbable] = useWatch({ control: form.control, name: ['placesProbable', 'daysProbable'] })
   const { startZone: storedStart, endZone: storedEnd } = form.formState.defaultValues ?? {}
   const storedZones = gathering && storedStart && storedEnd ? { start: storedStart, end: storedEnd } : undefined
   const timed = startTime !== '' || endTime !== ''
@@ -497,7 +499,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   function startNext(stored: Gathering) {
     changeDeadline(deadlineAmount, deadlineUnit)
-    form.reset({ ...form.getValues(), title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: '', lastDay: '', projectIds: stored.projectIds })
+    form.reset({ ...form.getValues(), title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: '', lastDay: '', daysProbable: false, projectIds: stored.projectIds })
     setPreviousFirstDay(dayOf(stored.start))
     setSaved(stored)
   }
@@ -812,7 +814,16 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                         control={form.control}
                         name="places"
                         render={({ field: { value, onChange } }) => (
-                          <PlacesField ref={places} id={`${id}-places`} value={value} used={used.places} onChange={onChange} error={textOfError('places')} />
+                          <PlacesField
+                            ref={places}
+                            id={`${id}-places`}
+                            value={value}
+                            used={used.places}
+                            onChange={onChange}
+                            probable={placesProbable}
+                            onProbableChange={(probable) => form.setValue('placesProbable', probable)}
+                            error={textOfError('places')}
+                          />
                         )}
                       />
                       {field(
@@ -824,6 +835,13 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                       {dayAndTime('lastDay', translate('gathering-last-day'), 'endTime', translate('gathering-end-time'))}
                       <FieldDescription id={`${id}-times-hint`}>{translate('gathering-times-hint')}</FieldDescription>
                       {timeZones()}
+                      <CheckboxWithHint
+                        id={`${id}-daysProbable`}
+                        label={translate('gathering-days-probable')}
+                        hint={translate('gathering-days-probable-hint')}
+                        checked={daysProbable}
+                        onChange={(probable) => form.setValue('daysProbable', probable)}
+                      />
                       {chosenFirstDay && chosenLastDay && chosenLastDay >= chosenFirstDay && <DayStrip firstDay={chosenFirstDay} lastDay={chosenLastDay} />}
                       {deadline()}
                     </fieldset>

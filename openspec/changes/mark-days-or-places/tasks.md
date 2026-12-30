@@ -22,9 +22,9 @@
 
 ## 4. Form of a gathering
 
-- [ ] 4.1 Add both checkboxes with their hints to the form, that of the places inside `PlacesField.tsx`, and send the marks with every save, also from the step "Check the change" and from the dialog about the mail. Verify with integration tests that names and descriptions are right, that stored marks show as ticks and that a save sends them
-- [ ] 4.2 Disable the checkbox of the places without a place, count typed text as a place and bring the tick back with the next place. Verify with integration tests for an empty field, typed text, a replaced place and the only place opened for changes
-- [ ] 4.3 Keep the mark of the places and clear that of start and end after "Save & add another". Verify with an integration test that also covers a refused save
+- [x] 4.1 Add both checkboxes with their hints to the form, that of the places inside `PlacesField.tsx`, and send the marks with every save, also from the step "Check the change" and from the dialog about the mail. Verify with integration tests that names and descriptions are right, that stored marks show as ticks and that a save sends them
+- [x] 4.2 Disable the checkbox of the places without a place, count typed text as a place and bring the tick back with the next place. Verify with integration tests for an empty field, typed text, a replaced place and the only place opened for changes
+- [x] 4.3 Keep the mark of the places and clear that of start and end after "Save & add another". Verify with an integration test that also covers a refused save
 
 ## 5. Pages
 
