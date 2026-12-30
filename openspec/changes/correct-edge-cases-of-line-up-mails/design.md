@@ -38,7 +38,7 @@ The rule asks whether the newest mail was sent. A failed mail reached nobody eit
 
 ### The state of the mail is read under its lock
 
-Only the state read after a delivery in flight has ended says whether the mail arrived. `send` therefore locks the waiting messages of every recipient with `hold_waiting`, member by member in ascending order, before it calls `newest` and decides. Rows of line-ups and invitations are locked before that, as the order of locks in section 8 demands. So the invitations are loaded for the open gatherings and for the possible repeats together, and the line-up is stored before the messages are locked and a second time only if a gathering is repeated. The gatherings that the earlier mail named have to be kept before `LineUp::remind` replaces them.
+Only the state read after a delivery in flight has ended says whether the mail arrived. `send` therefore locks the waiting messages of every recipient with `hold_waiting`, member by member in ascending order, before it calls `newest` and decides. It does so only when a reminder would drop a gathering for at least one of them, because otherwise nothing depends on that state and the withdrawal takes the same locks in the same order. Rows of line-ups and invitations are locked before that, as the order of locks in section 8 demands. So the invitations are loaded for the open gatherings and for the possible repeats together, and the line-up is stored before the messages are locked and a second time only if a gathering is repeated. The gatherings that the earlier mail named have to be kept before `LineUp::remind` replaces them.
 
 ### Texts for begun gatherings live in the letter
 
