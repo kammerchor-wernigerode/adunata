@@ -98,8 +98,15 @@ When the list of projects fails to load and the form does not show it yet, the f
 - **WHEN** the list of projects fails on the form of a new gathering at 1280 px
 - **THEN** the field "Projects" with the notice stands right of "Title" in the same card, and "Try again" comes before "Title" in the order of the focus
 
+### Requirement: Older list without the project of origin
+When the client holds an older list that lacks the project the form was opened from and that list fails to load again as the form opens, the form SHALL show the notice of "Projects that fail to load in the form of a gathering" in place of that list. Such a list SHALL count neither as the first list of projects nor as a usable one.
+
+#### Scenario: Older list lacks the project of origin
+- **WHEN** the client holds an older list of projects without Sommer, an organizer opens the form of a new gathering from the page of Sommer, the list fails to load again and the organizer presses "Save"
+- **THEN** the field "Projects" shows "Try again", nothing is saved, and Sommer is ticked once the list has loaded
+
 ### Requirement: Projects that show and fail to load again
-A list of projects that the form of a gathering already shows SHALL keep its checkboxes and ticks without a notice when it fails to load again, except as "Error at a field whose projects fail to load" says.
+A list of projects that the form of a gathering already shows SHALL keep its checkboxes and ticks without a notice when it fails to load again, except as "Older list without the project of origin" and "Error at a field whose projects fail to load" say.
 
 #### Scenario: List of projects that shows fails to load again
 - **WHEN** the form shows the projects with Sommer ticked, the list loads again and gets no answer

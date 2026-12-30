@@ -163,17 +163,25 @@ A page that opens after a request for its data failed since the press SHALL not 
 - **THEN** the page shows the older data after one request
 
 ### Requirement: Refused section while the sections fail to load
-When the server refuses the section of a member and the form shows the notice of sections that failed to load, the error of the section SHALL stand below that notice and SHALL have the focus.
+When the server refuses the section of a member and the form shows the notice of sections that failed to load, the error of the section SHALL stand below that notice and SHALL have the focus. This SHALL also hold when the sections fail while the save runs or after the refusal. While the sections still load after a refusal, the error SHALL stand without the select.
 
 #### Scenario: Section refused without a list
 - **WHEN** an organizer saves a member with a section that was deleted meanwhile, the server refuses it and the form shows no sections because they failed to load
 - **THEN** the field "Section" shows "Try again" and "This section no longer exists. Choose another one.", in German "Dieses Register gibt es nicht mehr. Wähle ein anderes.", and this error has the focus
 
+#### Scenario: Sections fail during the save
+- **WHEN** an organizer presses "Save" while the sections still load, the sections then fail to load and the server refuses the section
+- **THEN** the error of the section stands below "Try again" and has the focus
+
+#### Scenario: Sections fail after the refusal
+- **WHEN** the server refuses the section while the sections still load, and the sections then fail to load
+- **THEN** the error of the section keeps the focus below "Try again"
+
 ### Requirement: Saved response whose overview does not load again
-When a response is saved and the data of the invitation then fail to load again, the page SHALL show the answer of the server to the save. An answer to an earlier save SHALL not replace that of a later one. The next page that uses these data SHALL load them again.
+When a response is saved and the data of the invitation then fail to load again, the page SHALL show the answer of the server to the save. When several saves are answered in the order in which they were sent, the answer to the last one SHALL stay. The next page that uses these data SHALL load them again.
 
 #### Scenario: Two saves without a reload
-- **WHEN** two saves of a response succeed one after the other and no reload succeeds
+- **WHEN** two saves of a response succeed, their answers arrive in the order of the saves and no reload succeeds
 - **THEN** the page shows the later response
 
 #### Scenario: Gathering after the save
