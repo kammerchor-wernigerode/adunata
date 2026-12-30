@@ -197,7 +197,7 @@ describe('retry from the warning about the last state of a page that gives way t
     state: 'begun',
     response: null,
     attendees: null,
-    calendar: false,
+    calendar: true,
     instanceTimeZone: 'Europe/Berlin',
   }
   const byProject: ProjectPage = { name: 'Weihnachtsoratorium', description: null, firstName: 'Clara', inLineUp: true, gatherings: [], instanceTimeZone: 'Europe/Berlin' }

@@ -155,7 +155,7 @@ function ResponsePage() {
 
   return (
     <>
-      <LastState key={secret} queries={[page]} />
+      <LastState key={`last-state-${secret}`} queries={[page]} />
       <Section>
         <p className="font-heading font-medium text-muted-foreground italic">
           {gathering.places.length > 0 ? joinPlaces(gathering.places, locale) : translate('place-to-follow')}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
