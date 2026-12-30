@@ -418,7 +418,7 @@ The loader of a page starts all its requests together and waits for them, so tha
 
 A link loads the data of its page before the press. Nobody has asked for that page yet, so a failure of such a request leaves the data and the failure notices that the open page shows as they were, and the press loads them again. The same holds for the answer that the session has ended. The next navigation, also one that the client starts on its own, and the next press on "Try again" end this protection for every request that still runs. A value that was saved meanwhile stays. A page that opens after the press waits for that load, so a form never starts with outdated values.
 
-No request for data repeats on its own, and none waits for a connection. A person therefore sees a failure at once and decides about the next attempt. The request for the interface texts is the exception, because no page can show without them.
+No request for data repeats on its own, and none waits for a connection. A person therefore sees a failure at once and decides about the next attempt. Two requests are exceptions and repeat a few times. The one for the interface texts also waits for a connection, because no page can show without them. The one for the legal links repeats, because no page shows that it failed.
 
 ## Process model
 
