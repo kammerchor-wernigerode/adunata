@@ -499,7 +499,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   function startNext(stored: Gathering) {
     changeDeadline(deadlineAmount, deadlineUnit)
-    form.reset({ ...form.getValues(), title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: '', lastDay: '', daysProbable: false, projectIds: stored.projectIds })
+    form.reset({ ...form.getValues(), title: stored.title, places: stored.places, placesProbable: stored.placesProbable, description: stored.description ?? '', firstDay: '', lastDay: '', daysProbable: false, projectIds: stored.projectIds })
     setPreviousFirstDay(dayOf(stored.start))
     setSaved(stored)
   }

@@ -238,6 +238,18 @@ describe('marks after "Save & add another"', () => {
     expect(ticks()).toEqual({ places: 'true', days: 'false' })
   })
 
+  it('do not bring back a tick for the places that the save did not store', async () => {
+    const requests = answering((sent) => HttpResponse.json({ ...tour, places: sent.places, placesProbable: false }))
+    await openNew()
+    await fillIn()
+    await press('Remove Harz')
+    await press('Save & add another')
+    await screen.findByRole('link', { name: 'Tour' })
+    expect(marksOf(requests)).toEqual([[false, true]])
+    await userEvent.type(input(), 'Celle')
+    expect([mark('places').disabled, mark('places').ariaChecked]).toEqual([false, 'false'])
+  })
+
   it('both stay when the save is refused', async () => {
     const requests = answering(refused)
     await openNew()
