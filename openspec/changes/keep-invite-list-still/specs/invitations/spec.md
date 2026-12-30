@@ -3,11 +3,15 @@
 ## ADDED Requirements
 
 ### Requirement: Head of the list in the step "Choice"
-While the step "Choice" shows at least one row, a head SHALL stand directly above the rows with the checkbox "Select all shown", in German "Alle angezeigten auswählen", whether or not a member is ticked. The text SHALL be visible and be the label of the checkbox. A tick SHALL move neither the head nor a row. The step SHALL offer no button "Clear all ticks".
+While the step "Choice" shows at least one row, a head SHALL stand directly above the rows with the checkbox "Select all shown", in German "Alle angezeigten auswählen", whether or not a member is ticked. The text SHALL be visible and be the label of the checkbox. A tick, on a row or through the checkbox in the head, SHALL move neither the head nor a row, also when the sentence about an applied preselection goes with it. The step SHALL offer no button "Clear all ticks".
 
 #### Scenario: First tick moves nothing
 - **WHEN** an organizer ticks the first member on the invite page of a gathering, and once more on that of a project, at 1280 px and at 390 px
 - **THEN** the head and every row keep their position on the page and no button "Clear all ticks" shows
+
+#### Scenario: Tick after a preselection
+- **WHEN** an organizer applies a preselection at 390 px, so that the status line takes more than one line, and then ticks or clears a member
+- **THEN** the sentence about the applied preselection is gone and the head and every row keep their position on the page
 
 #### Scenario: No row
 - **WHEN** the step "Choice" shows a text in place of the rows, because no member is active, nobody is selected in the view "Selected" or the search matches nobody

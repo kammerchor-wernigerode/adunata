@@ -25,6 +25,7 @@ The issue and the answers of its author settle that a checkbox in the head repla
 - **No shown row with a check box disables the checkbox.** Leaving the head out would let the list start at another height depending on the search.
 - **The focus stays on the checkbox.** The button had to send the focus to the status line because it vanished. The checkbox stays, so that focus move and the `tabIndex` and `ref` of the status line go. The status region announces the count as after a single tick.
 - **A press is one update of the choice.** Ticking the rows one by one would spend the limited history writes while the session storage refuses writes.
+- **A text above or in a row takes the room of the longest text it can change to.** A tick drops the sentence about an applied preselection from the status line, changes the number in it and turns "asked" into the longer "invited again". Each could change the number of lines at 390 px and move the rows. So the status line keeps the room of the last applied sentences with the highest number until the search, the view, the entry of the history or the preselection changes, and the note keeps the room of "invited again". The room is an invisible copy of the text in a pseudo-element, which a screen reader does not read. A fixed height was rejected, because it depends on the language and the font size. The status line below the list was rejected, because the organizer would no longer see the count beside the search.
 - **The mixed state is drawn in the shared `Checkbox`.** It gets the fill of the ticked state and a minus sign from `lucide-react`. No other page passes `indeterminate`, so no other page changes.
 
 ### Architecture documentation
@@ -34,4 +35,5 @@ No section of `docs/arc42/` changes. The building blocks, the runtime and the co
 ## Risks / Trade-offs
 
 - [A press on the page of a project ticks asked members, who then get a second mail] → Their rows say "invited again", and the step "Check" counts them before anything is sent.
+- [After a preselection and a tick, an empty line can stay below the status line] → It goes with the next search, view or preselection, and an empty line disturbs less than a list that moves under the pointer.
 - [Existing tests count or index every checkbox of the page] → The tasks name the files, and those tests address the rows of the list instead.
