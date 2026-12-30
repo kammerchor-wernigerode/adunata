@@ -148,8 +148,8 @@ impl Texts for Catalogs {
         localization::localizer().short_weekday(language, day)
     }
 
-    fn place(&self, language: &str, places: &[String], first_day: Date) -> String {
-        localization::localizer().place(language, places, first_day)
+    fn place(&self, language: &str, places: &[String], first_day: Date, probable: bool) -> String {
+        localization::localizer().place(language, places, first_day, probable)
     }
 
     fn enumeration(&self, language: &str, names: &[String]) -> String {
@@ -425,8 +425,12 @@ pub mod testing {
             .expect("the gathering must exist")
     }
 
+    pub fn calendar_in(language: &str, gatherings: &[PlannedGathering]) -> String {
+        calendar_with(&super::Catalogs, language, gatherings)
+    }
+
     pub async fn calendar_file_of(pool: &PgPool, gathering: i64) -> String {
-        calendar_with(&[planned(pool, gathering).await])
+        calendar_in("en", &[planned(pool, gathering).await])
     }
 
     pub fn uid_in(calendar: &str) -> String {

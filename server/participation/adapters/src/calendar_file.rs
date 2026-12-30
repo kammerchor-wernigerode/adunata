@@ -4,11 +4,17 @@ use participation_application::{PlannedGathering, PlannedTime, ZoneRule};
 use time::{Date, OffsetDateTime, PrimitiveDateTime, UtcOffset};
 use uuid::Uuid;
 
+use crate::{Probable, Texts};
+
 const NAMESPACE: Uuid = Uuid::from_u128(0x81aa_7074_4fe3_41aa_8af7_5d34_430b_dd9d);
 const MAX_LINE_OCTETS: usize = 75;
 
 #[must_use]
-pub fn calendar_with(gatherings: &[PlannedGathering]) -> String {
+pub fn calendar_with<T: Texts>(
+    texts: &T,
+    language: &str,
+    gatherings: &[PlannedGathering],
+) -> String {
     let mut lines = vec![
         "BEGIN:VCALENDAR".to_owned(),
         "VERSION:2.0".to_owned(),
@@ -17,13 +23,13 @@ pub fn calendar_with(gatherings: &[PlannedGathering]) -> String {
     ];
     lines.extend(time_zones(gatherings));
     for gathering in gatherings {
-        lines.extend(event(gathering));
+        lines.extend(event(texts, language, gathering));
     }
     lines.push("END:VCALENDAR".to_owned());
     lines.iter().map(|line| folded(line)).collect()
 }
 
-fn event(planned: &PlannedGathering) -> Vec<String> {
+fn event<T: Texts>(texts: &T, language: &str, planned: &PlannedGathering) -> Vec<String> {
     let (gathering, revision) = (&planned.gathering, planned.revision);
     let changed = timestamp(revision.changed_at);
     let mut lines = vec![
@@ -34,13 +40,17 @@ fn event(planned: &PlannedGathering) -> Vec<String> {
     lines.extend(start_and_end(planned));
     lines.push(format!("SUMMARY:{}", escaped(&planned.title)));
     if !planned.places.is_empty() {
-        lines.push(format!("LOCATION:{}", escaped(&planned.places.join(", "))));
+        let places = planned.places.join(", ");
+        let location = texts.marked(language, Probable::AtStart, planned.places_probable, places);
+        lines.push(format!("LOCATION:{}", escaped(&location)));
     }
     if let Some(description) = &planned.description {
         lines.push(format!("DESCRIPTION:{}", escaped(description)));
     }
     let status = if gathering.cancelled {
         "CANCELLED"
+    } else if planned.days_probable {
+        "TENTATIVE"
     } else {
         "CONFIRMED"
     };
@@ -194,10 +204,57 @@ mod tests {
     use participation_application::{Gathering, GatheringId, Phase, PlannedTimes, Revision};
 
     use super::*;
+    use crate::{TextValue, TimesForm};
+
+    #[derive(Clone)]
+    struct EnglishWord;
+
+    impl Texts for EnglishWord {
+        fn text(&self, _: &str, id: &str, values: &[(&str, TextValue)]) -> String {
+            let [("value", TextValue::Text(value))] = values else {
+                panic!("the file holds only a marked value, not {id}");
+            };
+            assert_eq!(id, "probable-at-start");
+            format!("Probably {value}")
+        }
+
+        fn date_span(&self, _: &str, _: Date, _: Date) -> String {
+            unreachable!()
+        }
+
+        fn full_date(&self, _: &str, _: Date, _: Date) -> String {
+            unreachable!()
+        }
+
+        fn times(
+            &self,
+            _: &str,
+            _: TimesForm,
+            _: (Date, Date),
+            _: &PlannedTimes,
+            _: &str,
+        ) -> String {
+            unreachable!()
+        }
+
+        fn short_weekday(&self, _: &str, _: Date) -> String {
+            unreachable!()
+        }
+
+        fn place(&self, _: &str, _: &[String], _: Date, _: bool) -> String {
+            unreachable!()
+        }
+
+        fn enumeration(&self, _: &str, _: &[String]) -> String {
+            unreachable!()
+        }
+    }
 
     fn rehearsal_weekend() -> PlannedGathering {
         PlannedGathering {
             times: None,
+            days_probable: false,
+            places_probable: false,
             gathering: Gathering {
                 id: GatheringId(7),
                 first_day: date!(2027 - 03 - 12),
@@ -226,7 +283,7 @@ mod tests {
     }
 
     fn file(gathering: &PlannedGathering) -> String {
-        calendar_with(std::slice::from_ref(gathering))
+        calendar_with(&EnglishWord, "en", std::slice::from_ref(gathering))
     }
 
     fn lines(gathering: &PlannedGathering) -> Vec<String> {
@@ -327,6 +384,27 @@ mod tests {
     }
 
     #[test]
+    fn marks_change_the_status_and_the_places_each_on_its_own() {
+        let plain = "LOCATION:Music academy\\, Town hall Springfield";
+        let marked = "LOCATION:Probably Music academy\\, Town hall Springfield";
+        for (days, places, cancelled, status, location) in [
+            (true, false, false, "STATUS:TENTATIVE", plain),
+            (false, true, false, "STATUS:CONFIRMED", marked),
+            (true, true, false, "STATUS:TENTATIVE", marked),
+            (true, true, true, "STATUS:CANCELLED", marked),
+        ] {
+            let mut gathering = rehearsal_weekend();
+            gathering.days_probable = days;
+            gathering.places_probable = places;
+            gathering.gathering.cancelled = cancelled;
+            let lines = lines(&gathering);
+            for line in [status, location] {
+                assert!(lines.contains(&line.to_owned()), "{line} in {lines:?}");
+            }
+        }
+    }
+
+    #[test]
     fn escapes_text() {
         assert_eq!(escaped("a\\b;c,d\r\ne\nf\rg"), "a\\\\b\\;c\\,d\\ne\\nf\\ng");
     }
@@ -366,7 +444,7 @@ mod tests {
         third.gathering.cancelled = true;
         second.revision.version = 5;
         let gatherings = [first, second, third];
-        let text = calendar_with(&gatherings);
+        let text = calendar_with(&EnglishWord, "en", &gatherings);
         let header = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Adunata//Adunata//EN\r\nCALSCALE:GREGORIAN\r\n";
         let events: String = gatherings
             .iter()
@@ -521,7 +599,7 @@ mod tests {
         };
         let summer = single(date!(2027 - 07 - 05), &rules[1..]);
         let winter = single(date!(2027 - 03 - 12), &rules[..2]);
-        let text = calendar_with(&[summer, rehearsal_weekend(), winter]);
+        let text = calendar_with(&EnglishWord, "en", &[summer, rehearsal_weekend(), winter]);
         let project: Vec<String> = text.split("\r\n").map(str::to_owned).collect();
         assert_eq!(starts_of_parts(&project), expected);
         assert_eq!(text.matches("BEGIN:VTIMEZONE").count(), 1);

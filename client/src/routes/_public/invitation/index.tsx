@@ -13,7 +13,7 @@ import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { useProjectPage } from '@/participation/useProjectPage'
 import { formatDay } from '@/l10n/dates'
-import { joinPlaces } from '@/l10n/places'
+import { joinPlaces, placesWithMonth } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { loadedData } from '@/lib/source'
 import { ownAnswer } from '@/participation/ownAnswer'
@@ -92,6 +92,7 @@ function ResponsePage() {
           changeable={changeable}
           firstDay={firstDay}
           lastDay={lastDay}
+          daysProbable={gathering.daysProbable}
           times={times}
           initial={response}
           focusQuestion={view === 'form'}
@@ -131,6 +132,7 @@ function ResponsePage() {
           }
           firstDay={firstDay}
           lastDay={lastDay}
+          daysProbable={gathering.daysProbable}
           times={times}
           initial={response}
           declineOnly
@@ -158,7 +160,7 @@ function ResponsePage() {
       <LastState key={`last-state-${secret}`} queries={[page]} />
       <Section>
         <p className="font-heading font-medium text-muted-foreground italic">
-          {gathering.places.length > 0 ? joinPlaces(gathering.places, locale) : translate('place-to-follow')}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
+          {placesWithMonth(gathering, firstDay, locale, translate, translate('place-to-follow'))}
         </p>
         <PageTitle
           title={gathering.title}

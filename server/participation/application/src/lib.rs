@@ -39,8 +39,8 @@ pub use lists::{
 pub use old_address::{links_to_old_address_in, stop_links_to_old_address_in};
 pub use organizer::OrganizerProof;
 pub use pages::{
-    Attendee, Attendees, InvitationPage, ProjectPage, ProjectPageGathering, calendar_in_project,
-    calendar_of_invitation, invitation_page, project_page,
+    Attendee, Attendees, CalendarFile, InvitationPage, ProjectPage, ProjectPageGathering,
+    calendar_in_project, calendar_of_invitation, invitation_page, project_page,
 };
 pub use participation_domain::{
     Answer, Beds, BedsAnswer, Car, CarAnswer, ChangedBy, ChangedParts, Closed, CommentRefusal,

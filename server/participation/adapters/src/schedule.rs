@@ -89,11 +89,13 @@ fn planned(view: GatheringView) -> PlannedGathering {
         },
         title: record.details.title.as_str().to_owned(),
         places: record.details.places.as_slice().to_vec(),
+        places_probable: record.details.places_probable,
         description: record
             .details
             .description
             .map(|description| description.as_str().to_owned()),
         times: view.times.map(times),
+        days_probable: record.details.days_probable,
         deadline_days: record.details.deadline.map(|deadline| deadline.days()),
         last_day_to_answer: view.last_day_to_answer,
         deadline_passed: view.deadline_passed,

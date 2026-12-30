@@ -33,6 +33,8 @@ function gathering(id: number, overrides: Partial<ProjectPageGathering> = {}): P
     id,
     title: `Probe ${id}`,
     places: ['Drübeck'],
+    placesProbable: false,
+    daysProbable: false,
     start: { date: `2027-${month}-12` },
     end: { date: `2027-${month}-14` },
     lastDayToAnswer: null,
@@ -578,6 +580,24 @@ describe('times of a gathering on the page of a project', () => {
     openLink(() => HttpResponse.json(lineUp([gathering(1, { ...times, state: 'ended' }), gathering(2, { state: 'ended' })])))
     await userEvent.click(await screen.findByRole('button', { name: 'Past (2)' }))
     expect(screen.getAllByText(/2027$|15:00$/).map((line) => plain(line.textContent))).toEqual(expect.arrayContaining(['Fri, March 12, 18:00 – Sun, March 14, 2027, 15:00', 'Mon, April 12 – Wed, April 14, 2027']))
+  })
+})
+
+describe('days and places that are not fixed yet on the page of a project', () => {
+  const marks = { places: ['Harz'], placesProbable: true, daysProbable: true }
+
+  it('stand in the card, and the span of the project carries no mark', async () => {
+    openLink(() => HttpResponse.json({ ...asked, gatherings: [gathering(1, marks)] }))
+    const shown = within(await card('Probe 1'))
+    expect(shown.getByText('March 2027, probably Harz')).toBeTruthy()
+    expect(plain(shown.getByRole('img', { name: /March 12/ }).parentElement!.nextElementSibling?.textContent)).toBe('Probably March 12 to 14')
+    expect(plain(screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent)).toBe('Fri, March 12 – Sun, March 14, 2027, 1 gathering')
+  })
+
+  it('stand in the line of a past gathering', async () => {
+    openLink(() => HttpResponse.json(lineUp([gathering(1, { ...marks, state: 'ended' })])))
+    await userEvent.click(await screen.findByRole('button', { name: 'Past (1)' }))
+    expect(plain(screen.getByText(/^Probably/).textContent)).toBe('Probably Fri, March 12 – Sun, March 14, 2027')
   })
 })
 

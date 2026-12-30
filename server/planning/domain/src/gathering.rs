@@ -11,9 +11,11 @@ use crate::{PlanningEvent, Refusal};
 pub struct GatheringProposal {
     pub title: String,
     pub places: Vec<String>,
+    pub places_probable: bool,
     pub description: Option<String>,
     pub first_day: Date,
     pub last_day: Date,
+    pub days_probable: bool,
     pub start: Option<ProposedTime>,
     pub end: Option<ProposedTime>,
     pub response_deadline_days: Option<i32>,
@@ -64,9 +66,11 @@ impl GatheringProposal {
             {
                 Ok(GatheringDetails {
                     title,
+                    places_probable: self.places_probable && !places.as_slice().is_empty(),
                     places,
                     description,
                     days,
+                    days_probable: self.days_probable,
                     deadline,
                 })
             }
@@ -323,9 +327,11 @@ mod tests {
         GatheringProposal {
             title: "Rehearsal weekend".to_owned(),
             places: vec!["Drübeck Abbey".to_owned()],
+            places_probable: false,
             description: None,
             first_day,
             last_day,
+            days_probable: false,
             start: None,
             end: None,
             response_deadline_days: None,
@@ -347,8 +353,10 @@ mod tests {
         GatheringDetails {
             title: Title::restored("Rehearsal weekend"),
             places: Places::restored(vec!["Drübeck Abbey".to_owned()]),
+            places_probable: false,
             description: None,
             days: Days::restored(first_day, last_day, None),
+            days_probable: false,
             deadline: days.map(ResponseDeadline::restored),
         }
     }
@@ -793,6 +801,42 @@ mod tests {
         }
     }
 
+    fn marked(days_probable: bool, places_probable: bool) -> GatheringProposal {
+        GatheringProposal {
+            places_probable,
+            days_probable,
+            ..in_projects(&[])
+        }
+    }
+
+    #[test]
+    fn each_mark_set_or_cleared_announces_the_schedule_before() {
+        for (stored, saved) in [
+            ((false, false), (true, false)),
+            ((true, false), (false, false)),
+            ((false, false), (false, true)),
+            ((false, true), (false, false)),
+        ] {
+            let mut gathering = open_gathering(&[]);
+            announced_schedule(&mut gathering, marked(stored.0, stored.1));
+            let before = gathering.details().schedule();
+            let announced = announced_schedule(&mut gathering, marked(saved.0, saved.1));
+            assert_eq!(announced, Some((before, false)), "{stored:?} to {saved:?}");
+        }
+    }
+
+    #[test]
+    fn a_save_without_a_place_keeps_no_mark_of_the_places() {
+        let mut gathering = open_gathering(&[]);
+        let proposal = GatheringProposal {
+            places: vec![],
+            ..marked(true, true)
+        };
+        announced_schedule(&mut gathering, proposal);
+        assert!(gathering.details().days_probable);
+        assert!(!gathering.details().places_probable);
+    }
+
     #[test]
     fn a_new_title_description_or_deadline_announces_no_changed_schedule() {
         let today = date!(2027 - 03 - 01);
@@ -822,14 +866,16 @@ mod tests {
 
     #[test]
     fn a_cancelled_gathering_announces_no_changed_schedule() {
-        let proposal = GatheringProposal {
+        let elsewhere = GatheringProposal {
             places: vec!["Köln".to_owned()],
             ..in_projects(&[])
         };
-        assert_eq!(
-            announced_schedule(&mut cancelled_gathering(&[]), proposal),
-            None
-        );
+        for proposal in [elsewhere, marked(true, false), marked(false, true)] {
+            assert_eq!(
+                announced_schedule(&mut cancelled_gathering(&[]), proposal),
+                None
+            );
+        }
     }
 
     #[test]

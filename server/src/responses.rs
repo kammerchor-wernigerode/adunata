@@ -2519,10 +2519,12 @@ mod integration {
         assert_eq!(
             gathering.keys().collect::<Vec<_>>(),
             [
+                "daysProbable",
                 "description",
                 "end",
                 "lastDayToAnswer",
                 "places",
+                "placesProbable",
                 "projectNames",
                 "start",
                 "title"
@@ -2614,6 +2616,45 @@ mod integration {
             !file.contains("Clara"),
             "the file holds nothing of the member"
         );
+    }
+
+    #[tokio::test]
+    async fn marked_places_read_german_in_the_file_of_the_mail_and_of_the_page() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let clara = member(&pool, "Clara", "de").await;
+        let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+        sqlx::query(
+            "UPDATE planning.gatherings SET places = '{Hannover,Celle}', places_probable = true WHERE id = $1",
+        )
+        .bind(weekend)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let (status, _) = send(
+            api::testing::state(pool.clone()),
+            &cookie,
+            "POST",
+            &format!("/api/gatherings/{weekend}/invitations"),
+            &json!({ "memberIds": [clara] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let (text, attached): (String, String) =
+            sqlx::query_as("SELECT text_body, calendar FROM delivery.messages")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let start = text.find("/invitation#").unwrap() + "/invitation#".len();
+        let secret = &text[start..start + 64];
+        respond(&pool, secret, "accepted").await;
+        let file = download_calendar(&pool, Some(secret)).await.2;
+        assert!(
+            file.contains("LOCATION:Voraussichtlich Hannover\\, Celle\r\n"),
+            "{file}"
+        );
+        assert_eq!(attached, file);
     }
 
     #[tokio::test]

@@ -2,6 +2,8 @@ import type { DayOrTime, ZonedTime } from '@/api/generated/model'
 
 export type StartAndEnd = { start: DayOrTime; end: DayOrTime }
 
+export type MarkedDays = StartAndEnd & { daysProbable: boolean }
+
 export function dayOf(value: DayOrTime): string {
   return 'date' in value ? value.date : value.dateTime.slice(0, 10)
 }

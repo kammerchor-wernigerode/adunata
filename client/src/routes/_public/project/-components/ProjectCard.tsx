@@ -14,7 +14,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { useSubmission } from '@/hooks/useSubmission'
 import { projectQueryKey } from '@/participation/useProjectPage'
 import { formatDay } from '@/l10n/dates'
-import { joinPlaces } from '@/l10n/places'
+import { joinPlaces, placesWithMonth } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { ownAnswer } from '@/participation/ownAnswer'
 import { authorization } from '@/participation/personalLink'
@@ -36,7 +36,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, out
   const summary = useRef<HTMLParagraphElement>(null)
   const joining = useRef(false)
   const [view, setView] = useState<View | null>(null)
-  const { id, title, places, start, end, state, response, attendees } = gathering
+  const { id, title, start, end, state, response, attendees } = gathering
   const calendarSubmission = useSubmission({ sharedKey: `calendar-download/${secret}/${id}` })
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
   const times = hasTimes(gathering) ? { start: gathering.start, end: gathering.end, instanceTimeZone } : undefined
@@ -86,6 +86,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, out
         visibility={translate('response-visibility')}
         firstDay={firstDay}
         lastDay={lastDay}
+        daysProbable={gathering.daysProbable}
         times={times}
         initial={response}
         focusChosen={view === 'form'}
@@ -161,6 +162,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, out
         }
         firstDay={firstDay}
         lastDay={lastDay}
+        daysProbable={gathering.daysProbable}
         times={times}
         initial={response}
         declineOnly
@@ -185,7 +187,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, out
   return (
     <Section aria-labelledby={titleId} className={cn(state === 'cancelled' && 'bg-transparent')}>
       <p className="font-heading font-medium wrap-anywhere text-muted-foreground italic">
-        {places.length > 0 ? joinPlaces(places, locale) : translate('place-to-follow')}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
+        {placesWithMonth(gathering, firstDay, locale, translate, translate('place-to-follow'))}
       </p>
       <h2 id={titleId} className="wrap-anywhere">
         {title}

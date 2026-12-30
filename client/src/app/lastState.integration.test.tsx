@@ -193,7 +193,7 @@ describe('retry from the warning about the last state of a page that gives way t
   const [link, otherLink] = ['f'.repeat(64), 'e'.repeat(64)]
   const byInvitation: InvitationPage = {
     firstName: 'Clara',
-    gathering: { title: 'Concert', places: [], description: null, start: { date: '2099-03-12' }, end: { date: '2099-03-14' }, projectNames: [] },
+    gathering: { title: 'Concert', places: [], placesProbable: false, daysProbable: false, description: null, start: { date: '2099-03-12' }, end: { date: '2099-03-14' }, projectNames: [] },
     state: 'begun',
     response: null,
     attendees: null,

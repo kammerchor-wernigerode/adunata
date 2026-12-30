@@ -4,7 +4,7 @@ use time::Date;
 
 use crate::gathering_head::{GatheringHead, Strip};
 use crate::letters::{Content, Letters, first_name, subject_of_invitation};
-use crate::{TextValue, Texts};
+use crate::{Probable, TextValue, Texts};
 
 #[derive(Clone, Copy)]
 enum Situation {
@@ -110,7 +110,7 @@ impl<T: Texts> Letters<T> {
         let head = GatheringHead {
             texts: self.texts.clone(),
             gathering: planned.clone(),
-            full_date: self.full_span(language, planned),
+            full_date: self.full_span(language, planned, Probable::AtStart),
             heading: planned.title.clone(),
             language: language.to_owned(),
         };
@@ -166,12 +166,12 @@ impl<T: Texts> Letters<T> {
         let head = GatheringHead {
             texts: self.texts.clone(),
             gathering: planned.clone(),
-            full_date: self.full_span(language, planned),
+            full_date: self.full_span(language, planned, Probable::AtStart),
             heading: text("invitation-cancelled-tab"),
             language: language.to_owned(),
         };
         let greeting = text("invitation-mail-greeting");
-        let body = text(if planned.places.is_empty() {
+        let body = text(if planned.places.is_empty() || planned.places_probable {
             "cancellation-mail-body-without-place"
         } else {
             "cancellation-mail-body"

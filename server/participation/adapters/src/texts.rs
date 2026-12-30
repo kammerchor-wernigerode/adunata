@@ -20,6 +20,12 @@ pub enum TimesForm {
     Full,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Probable {
+    AtStart,
+    Within,
+}
+
 pub trait Texts: Clone + Sync {
     fn text(&self, language: &str, id: &str, values: &[(&str, TextValue)]) -> String;
 
@@ -38,7 +44,18 @@ pub trait Texts: Clone + Sync {
 
     fn short_weekday(&self, language: &str, day: Date) -> String;
 
-    fn place(&self, language: &str, places: &[String], first_day: Date) -> String;
+    fn place(&self, language: &str, places: &[String], first_day: Date, probable: bool) -> String;
 
     fn enumeration(&self, language: &str, names: &[String]) -> String;
+
+    fn marked(&self, language: &str, form: Probable, probable: bool, value: String) -> String {
+        if !probable {
+            return value;
+        }
+        let id = match form {
+            Probable::AtStart => "probable-at-start",
+            Probable::Within => "probable-within",
+        };
+        self.text(language, id, &[("value", TextValue::Text(value))])
+    }
 }

@@ -18,7 +18,7 @@ Adunata stores all of this data in its PostgreSQL database, unless this section 
 |Part in a project|Whether the member is in the line-up or is asked to join, the hash of the link to the project and its time of creation|
 |Stored decline of an asked member|The gathering, a comment and the time of the last change|
 |Records behind a link to a project|The gatherings that mails of the project named to the member and the hashes of old links to gatherings that joined the project|
-|Change of a gathering that a member has yet to hear|The member, the gathering and the days, times and places of the gathering that the last mail told the member and whether a mail about the change waits|
+|Change of a gathering that a member has yet to hear|The member, the gathering and the days, times and places of the gathering that the last mail told the member, whether that mail named the days or the places as not fixed yet, and whether a mail about the change waits|
 |Waiting mail|Name and address of the recipient, subject, content and the calendar file. The content holds the personal link or the sign-in link.|
 |Delivery record of a mail that was sent or failed for good|The member, the invitation or the project if the mail belongs to one, the number of attempts and the times of queueing, of the last planned attempt and of delivery or failure. The record of a sign-in mail also holds the time at which its link expires.|
 

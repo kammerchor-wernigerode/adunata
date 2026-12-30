@@ -11,6 +11,8 @@ export const concert: Gathering = {
   id: 5,
   title: 'Concert',
   places: ['Wernigerode'],
+  placesProbable: false,
+  daysProbable: false,
   description: null,
   start: { date: '2099-03-12' },
   end: { date: '2099-03-14' },

@@ -230,7 +230,9 @@ mod integration {
                     "firstDay": "2027-03-07", "lastDay": "2027-03-09",
                     "start": { "time": "18:00", "timeZone": "Europe/Berlin" },
                     "end": { "time": "13:00", "timeZone": "Europe/Lisbon" },
+                    "daysProbable": true,
                     "places": ["Community hall"],
+                    "placesProbable": true,
                 },
                 "mailWaits": true,
             }],
@@ -580,7 +582,7 @@ mod integration {
 
         use super::*;
 
-        const EXPORTED: [(&str, &str); 58] = [
+        const EXPORTED: [(&str, &str); 60] = [
             ("roster.members.id", "/member/id"),
             ("roster.members.first_name", "/member/firstName"),
             ("roster.members.last_name", "/member/lastName"),
@@ -743,8 +745,16 @@ mod integration {
                 "/changesToHear/0/heard/end/timeZone",
             ),
             (
+                "participation.heard_schedules.days_probable",
+                "/changesToHear/0/heard/daysProbable",
+            ),
+            (
                 "participation.heard_schedules.places",
                 "/changesToHear/0/heard/places/0",
+            ),
+            (
+                "participation.heard_schedules.places_probable",
+                "/changesToHear/0/heard/placesProbable",
             ),
             (
                 "participation.heard_schedules.mail_waits",

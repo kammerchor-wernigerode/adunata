@@ -41,6 +41,8 @@ function gathering(id: number): Gathering {
     id,
     title: `Gathering ${id}`,
     places: ['Wernigerode'],
+    placesProbable: false,
+    daysProbable: false,
     description: null,
     start: { date: '2027-03-12' },
     end: { date: '2027-03-12' },

@@ -7,6 +7,8 @@ const base: Gathering = {
   id: 0,
   title: '',
   places: ['Wernigerode'],
+  placesProbable: false,
+  daysProbable: false,
   description: null,
   start: { date: '2027-03-12' },
   end: { date: '2027-03-12' },

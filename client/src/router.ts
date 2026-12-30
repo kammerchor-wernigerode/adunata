@@ -7,7 +7,7 @@ import { currentDestination } from '@/app/destinations'
 import { onExpiredSession } from '@/app/expiredSession'
 import { announceLoadingOf, forgetLoadingOfLeftPage } from '@/hooks/loadingAnnouncement'
 import { countPress } from '@/lib/aheadOfPress'
-import type { StartAndEnd } from '@/lib/dayOrTime'
+import type { MarkedDays } from '@/lib/dayOrTime'
 import { startPageClock } from '@/lib/pageClock'
 import { type ShownPage, shownPageOf } from '@/lib/shownPage'
 import { resetOverviewViewOutside } from '@/participation/overviewStore'
@@ -74,7 +74,7 @@ declare module '@tanstack/react-router' {
     deletedMembers?: number
     /** The name of a section or project just saved, which the page it opens names in its alert. */
     saved?: string
-    savedGathering?: StartAndEnd & { title: string; invitationCount?: number }
+    savedGathering?: MarkedDays & { title: string; invitationCount?: number }
     /** The ticks, search and view that an entry of the choice of members to invite starts with. Later changes live in the session storage, or here when the browser refuses to write to it. */
     invite?: { ticked: string[]; search: string; view: 'all' | 'selected' }
     /** Whether the step "Check" of the invitation was opened from the step "Choice", so that going back returns to that entry. */

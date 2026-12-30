@@ -9,6 +9,8 @@ function listed(id: number, firstDay: string, lastDay: string, projectIds: numbe
     id,
     title: `Gathering ${id}`,
     places: [],
+    placesProbable: false,
+    daysProbable: false,
     description: null,
     start: { date: firstDay },
     end: { date: lastDay },

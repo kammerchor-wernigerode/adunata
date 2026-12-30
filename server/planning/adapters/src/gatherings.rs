@@ -39,11 +39,15 @@ pub struct Gathering {
     pub title: String,
     /// The places in the order the organizer entered them.
     pub places: Vec<String>,
+    /// Whether the places are not fixed yet. Always false without a place.
+    pub places_probable: bool,
     pub description: Option<String>,
     /// The first day, with the start time for a gathering that has times.
     pub start: DayOrTime,
     /// The last day itself, with the end time for a gathering that has times.
     pub end: DayOrTime,
+    /// Whether start and end are not fixed yet.
+    pub days_probable: bool,
     /// Days from the last day to answer to the first day, or null without a deadline.
     pub response_deadline_days: Option<i32>,
     /// The first day minus the deadline, or null without a deadline.
@@ -92,11 +96,13 @@ impl From<GatheringView> for Gathering {
             id: view.record.id.0,
             title: details.title.as_str().to_owned(),
             places: details.places.as_slice().to_vec(),
+            places_probable: details.places_probable,
             description: details
                 .description
                 .map(|description| description.as_str().to_owned()),
             start,
             end,
+            days_probable: details.days_probable,
             response_deadline_days: details.deadline.map(|deadline| deadline.days()),
             last_day_to_answer: view.last_day_to_answer,
             deadline_passed: view.deadline_passed,
@@ -124,6 +130,9 @@ pub struct GatheringInput {
     pub title: String,
     #[schema(schema_with = web::distinct_lines::<{ Places::MAX_COUNT }, { Places::MAX_PLACE_LENGTH }>)]
     pub places: Vec<String>,
+    /// Whether the places are not fixed yet. Absent means false. Without a place the mark is not kept.
+    #[serde(default)]
+    pub places_probable: bool,
     #[serde(default)]
     #[schema(schema_with = web::optional_lines::<{ GatheringDescription::MAX_LENGTH }>)]
     pub description: Option<String>,
@@ -131,6 +140,9 @@ pub struct GatheringInput {
     pub start: DayOrTimeInput,
     /// The last day itself, with the end time for a gathering that has times.
     pub end: DayOrTimeInput,
+    /// Whether start and end are not fixed yet. Absent means false.
+    #[serde(default)]
+    pub days_probable: bool,
     /// Days from the last day to answer to the first day. Null or absent means no deadline.
     #[serde(default)]
     #[schema(minimum = 1)]
@@ -141,7 +153,7 @@ pub struct GatheringInput {
     /// The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.
     #[serde(default)]
     pub join_confirmation: Option<String>,
-    /// Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it.
+    /// Whether the members get a mail about changed days, times or places or about a changed mark of them. A change that would tell at least one member needs the decision. Every other save ignores it.
     #[serde(default)]
     pub notify_members: Option<bool>,
     /// The value `replaces` of the answer that the decision follows. A decision against a mail is asked again when no mail waits any more.
@@ -173,9 +185,11 @@ impl GatheringInput {
         Ok(GatheringProposal {
             title: self.title,
             places: self.places,
+            places_probable: self.places_probable,
             description: self.description,
             first_day: start.day,
             last_day: end.day,
+            days_probable: self.days_probable,
             start: start.time,
             end: end.time,
             response_deadline_days: self.response_deadline_days,

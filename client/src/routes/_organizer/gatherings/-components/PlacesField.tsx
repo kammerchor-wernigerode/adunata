@@ -4,6 +4,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { commit, endsPlace, open, remove, type PlaceEntries } from './placeEntries'
+import { CheckboxWithHint } from './CheckboxWithHint'
 import { SuggestionList } from './SuggestionList'
 import type { UsedValue } from './suggestions'
 import { useSuggestions } from './useSuggestions'
@@ -16,6 +17,8 @@ type Props = {
   value: string[]
   used: UsedValue[]
   onChange: (places: string[]) => void
+  probable: boolean
+  onProbableChange: (probable: boolean) => void
   error?: string
   ref?: Ref<PlacesFieldHandle>
 }
@@ -23,7 +26,7 @@ type Props = {
 type Focus = { remove: number } | 'input' | 'box'
 
 /** The places of a gathering as entries in one field. Comma, Enter, paste, leaving the field and saving turn typed text into entries. */
-export function PlacesField({ id, value, used, onChange, error, ref }: Props) {
+export function PlacesField({ id, value, used, onChange, probable, onProbableChange, error, ref }: Props) {
   const translate = useTranslate()
   const [typed, setTyped] = useState('')
   const [openedAt, setOpenedAt] = useState<number | null>(null)
@@ -125,105 +128,116 @@ export function PlacesField({ id, value, used, onChange, error, ref }: Props) {
     focus.current = entries.places.length ? { remove: Math.min(index, entries.places.length - 1) } : event.detail === 0 ? 'input' : 'box'
   }
 
+  const hasPlace = value.length > 0 || typed.trim() !== ''
   const described = [`${id}-hint`, `${id}-keys`, error ? `${id}-error` : ''].filter(Boolean).join(' ')
 
   return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel id={`${id}-label`} htmlFor={id}>
-        {translate('gathering-places')}
-      </FieldLabel>
-      <SuggestionList suggestions={list.suggestions}>
-        <div
-          ref={box}
-          role="group"
-          aria-labelledby={`${id}-label`}
-          tabIndex={-1}
-          className="flex min-h-11 min-w-0 cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.25 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring has-[input:disabled]:cursor-not-allowed has-[input:disabled]:border-border has-[input:disabled]:bg-border forced-colors:has-[input:disabled]:border-[GrayText] has-aria-invalid:border-2 has-aria-invalid:border-destructive"
-        >
-          <ul aria-label={translate('gathering-places-chosen')} className="contents">
-            {value.map((place) => (
-              <li
-                key={place}
-                className="inline-flex max-w-full min-w-0 items-start rounded-md border border-input bg-selected pl-2 forced-colors:border-[CanvasText]"
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  aria-label={translate('gathering-place-change', { place })}
-                  onClick={() => reopen(place)}
-                  className="h-auto min-h-8 min-w-8 shrink cursor-text justify-start rounded-sm border-0 px-0 py-1 text-left font-normal whitespace-normal wrap-anywhere hover:bg-transparent disabled:bg-transparent disabled:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+    <>
+      <Field data-invalid={error ? true : undefined}>
+        <FieldLabel id={`${id}-label`} htmlFor={id}>
+          {translate('gathering-places')}
+        </FieldLabel>
+        <SuggestionList suggestions={list.suggestions}>
+          <div
+            ref={box}
+            role="group"
+            aria-labelledby={`${id}-label`}
+            tabIndex={-1}
+            className="flex min-h-11 min-w-0 cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.25 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring has-[input:disabled]:cursor-not-allowed has-[input:disabled]:border-border has-[input:disabled]:bg-border forced-colors:has-[input:disabled]:border-[GrayText] has-aria-invalid:border-2 has-aria-invalid:border-destructive"
+          >
+            <ul aria-label={translate('gathering-places-chosen')} className="contents">
+              {value.map((place) => (
+                <li
+                  key={place}
+                  className="inline-flex max-w-full min-w-0 items-start rounded-md border border-input bg-selected pl-2 forced-colors:border-[CanvasText]"
                 >
-                  {place}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  data-remove
-                  aria-label={translate('gathering-place-remove', { place })}
-                  onClick={(event) => removePlace(place, event)}
-                  className="rounded-md text-lg leading-none text-muted-foreground hover:bg-transparent hover:text-foreground disabled:border-transparent disabled:bg-transparent pointer-coarse:size-11"
-                >
-                  ×
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <Input
-            ref={input}
-            {...list.comboboxProps}
-            id={id}
-            autoComplete="off"
-            enterKeyHint="enter"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={described}
-            value={typed}
-            onChange={(event) => {
-              setNote(undefined)
-              list.open()
-              const entries = { ...latest.current, typed: event.target.value }
-              latest.current = entries
-              setTyped(entries.typed)
-              if (endsPlace(entries)) commitTyped()
-              else onChange(entries.places)
-            }}
-            onKeyDown={(event) => {
-              if (list.takeKey(event)) return
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing && typed.trim()) {
-                event.preventDefault()
-                commitTyped()
-              }
-              const last = value.at(-1)
-              if (event.key === 'Backspace' && !event.repeat && !typed && last !== undefined) {
-                event.preventDefault()
-                reopen(last)
-              }
-            }}
-            onBlur={() => {
-              list.close()
-              if (!document.hasFocus()) return
-              if (pointer.current.down) pointer.current.commitWaits = true
-              else commitTyped()
-            }}
-            className="h-8 min-w-32 flex-[1_1_8rem] rounded-none border-0 bg-transparent px-1 py-0 read-only:bg-transparent focus-visible:outline-none aria-invalid:border-0"
-          />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={translate('gathering-place-change', { place })}
+                    onClick={() => reopen(place)}
+                    className="h-auto min-h-8 min-w-8 shrink cursor-text justify-start rounded-sm border-0 px-0 py-1 text-left font-normal whitespace-normal wrap-anywhere hover:bg-transparent disabled:bg-transparent disabled:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                  >
+                    {place}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    data-remove
+                    aria-label={translate('gathering-place-remove', { place })}
+                    onClick={(event) => removePlace(place, event)}
+                    className="rounded-md text-lg leading-none text-muted-foreground hover:bg-transparent hover:text-foreground disabled:border-transparent disabled:bg-transparent pointer-coarse:size-11"
+                  >
+                    ×
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <Input
+              ref={input}
+              {...list.comboboxProps}
+              id={id}
+              autoComplete="off"
+              enterKeyHint="enter"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={described}
+              value={typed}
+              onChange={(event) => {
+                setNote(undefined)
+                list.open()
+                const entries = { ...latest.current, typed: event.target.value }
+                latest.current = entries
+                setTyped(entries.typed)
+                if (endsPlace(entries)) commitTyped()
+                else onChange(entries.places)
+              }}
+              onKeyDown={(event) => {
+                if (list.takeKey(event)) return
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing && typed.trim()) {
+                  event.preventDefault()
+                  commitTyped()
+                }
+                const last = value.at(-1)
+                if (event.key === 'Backspace' && !event.repeat && !typed && last !== undefined) {
+                  event.preventDefault()
+                  reopen(last)
+                }
+              }}
+              onBlur={() => {
+                list.close()
+                if (!document.hasFocus()) return
+                if (pointer.current.down) pointer.current.commitWaits = true
+                else commitTyped()
+              }}
+              className="h-8 min-w-32 flex-[1_1_8rem] rounded-none border-0 bg-transparent px-1 py-0 read-only:bg-transparent focus-visible:outline-none aria-invalid:border-0"
+            />
+          </div>
+        </SuggestionList>
+        <FieldDescription id={`${id}-hint`}>{translate('gathering-places-hint')}</FieldDescription>
+        {note && (
+          <p aria-hidden="true" className="text-sm text-muted-foreground">
+            {translate(note.id, note.args)}
+          </p>
+        )}
+        <div className="contents">
+          <p id={`${id}-keys`} className="sr-only">
+            {translate('gathering-places-keys')}
+          </p>
+          <p role="status" className="sr-only">
+            {status && translate(status.id, status.args)}
+          </p>
         </div>
-      </SuggestionList>
-      <FieldDescription id={`${id}-hint`}>{translate('gathering-places-hint')}</FieldDescription>
-      {note && (
-        <p aria-hidden="true" className="text-sm text-muted-foreground">
-          {translate(note.id, note.args)}
-        </p>
-      )}
-      <div className="contents">
-        <p id={`${id}-keys`} className="sr-only">
-          {translate('gathering-places-keys')}
-        </p>
-        <p role="status" className="sr-only">
-          {status && translate(status.id, status.args)}
-        </p>
-      </div>
-      <FieldError id={`${id}-error`} errors={error ? [{ message: error }] : []} />
-    </Field>
+        <FieldError id={`${id}-error`} errors={error ? [{ message: error }] : []} />
+      </Field>
+      <CheckboxWithHint
+        id={`${id}-probable`}
+        label={translate('gathering-places-probable')}
+        hint={translate('gathering-places-probable-hint')}
+        checked={hasPlace && probable}
+        disabled={!hasPlace}
+        onChange={onProbableChange}
+      />
+    </>
   )
 }

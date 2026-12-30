@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { settingsUntilFailure } from '@/hooks/useInstanceTimeZone'
 import { formatDay } from '@/l10n/dates'
-import { joinPlaces } from '@/l10n/places'
+import { placesWithMonth } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
 import { loadPage } from '@/lib/loadPage'
@@ -89,7 +89,7 @@ function GatheringPage() {
   if ([gathering, overview, ...needed].some(isGone)) return <NotFound data="gathering" />
   const data = loadedData(gathering)
   if (!data) return null
-  const { title, start, end, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
+  const { title, start, end, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
   const responsesShow = showsResponses(availableData(overview))
   const above = queriesAbovePage(responsesShow ? [gathering] : [gathering, overview], responsesShow ? [[overview], needed] : [needed], retriedAbove)
   const warnedAbove = above.length > 0
@@ -100,10 +100,7 @@ function GatheringPage() {
       <LastState queries={above} areas={['overview-answered', 'invitations-heading']} onRetryChange={setRetriedAbove} />
       <div className="flex min-w-0 flex-col gap-3">
         <NeighbourLinks gatheringId={data.id} deleted={deleted} />
-        <p className="font-heading font-medium text-muted-foreground italic">
-          {places.length > 0 && `${joinPlaces(places, locale)}, `}
-          {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
-        </p>
+        <p className="font-heading font-medium text-muted-foreground italic">{placesWithMonth(data, firstDay, locale, translate)}</p>
         <PageTitle
           title={title}
           action={

@@ -51,6 +51,8 @@ const weekend: Gathering = {
   id: 5,
   title: 'Rehearsal weekend',
   places: ['Drübeck Abbey'],
+  placesProbable: false,
+  daysProbable: false,
   description: null,
   start: { date: '2027-03-12' },
   end: { date: '2027-03-14' },

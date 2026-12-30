@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
+    use crate::participation::testing::calendar_in;
     use delivery_application::{NewMessage, Reference};
-    use participation_adapters::calendar_with;
     use participation_application::{
         ChangedParts, Gathering, GatheringId, HeardSchedule, HeardTime, HeardTimes, InvitationId,
         KeptAnswer, Mail, Member, MemberId, NamedProject, Phase, PlannedGathering, ProjectId,
@@ -39,7 +39,9 @@ mod tests {
                 start: at(start),
                 end: at(time!(13:00)),
             }),
+            days_probable: false,
             places: vec!["Gemeindehaus Musterstadt".to_owned()],
+            places_probable: false,
         }
     }
 
@@ -66,8 +68,10 @@ mod tests {
                 projects: vec![],
             },
             times: None,
+            days_probable: false,
             title: "Probenwochenende".to_owned(),
             places: vec![],
+            places_probable: false,
             description: Some("Bring a stand".to_owned()),
             deadline_days: None,
             last_day_to_answer: None,
@@ -208,7 +212,7 @@ mod tests {
         assert_eq!(mail.reference, Some(Reference("invitation/11".to_owned())));
         assert_eq!(
             mail.calendar,
-            Some(calendar_with(std::slice::from_ref(&change.now)))
+            Some(calendar_in("de", std::slice::from_ref(&change.now)))
         );
     }
 
@@ -270,6 +274,15 @@ mod tests {
                 "New place: Gemeindehaus Musterstadt.",
             ),
             (
+                change_to(&HeardSchedule {
+                    places_probable: true,
+                    ..place(&["Hannover", "Celle"])
+                }),
+                "the place has changed.",
+                "Previously: Gemeindehaus Musterstadt",
+                "New places: probably Hannover and Celle.",
+            ),
+            (
                 change_to(&moved()),
                 "the date has changed.",
                 "Previously: Friday, March 12, 18:00 to Sunday, March 14, 2027, 13:00",
@@ -281,6 +294,80 @@ mod tests {
             assert_paragraphs(&text, &[sentence, earlier, "Your response stays."]);
             assert_eq!(text.matches("Previously:").count(), 1, "{text}");
             assert_eq!(mail.preheader, preheader);
+        }
+    }
+
+    #[test]
+    fn a_cleared_mark_of_the_days_stands_only_in_the_earlier_value() {
+        for (language, sentence, earlier, days) in [
+            (
+                "en",
+                "the date has changed.",
+                "Previously: probably Friday, March 12 to Sunday, March 14, 2027",
+                "Friday, March 12 to Sunday, March 14, 2027",
+            ),
+            (
+                "de",
+                "der Termin hat sich geändert.",
+                "Bisher: voraussichtlich Freitag, 12. bis Sonntag, 14. März 2027",
+                "Freitag, 12. bis Sonntag, 14. März 2027",
+            ),
+        ] {
+            let fixed = HeardSchedule {
+                times: None,
+                ..before()
+            };
+            let change = Change {
+                heard: HeardSchedule {
+                    days_probable: true,
+                    ..fixed.clone()
+                },
+                language,
+                ..change_to(&fixed)
+            };
+            let text = change.text();
+            assert_paragraphs(&text, &[sentence, earlier]);
+            assert!(text.contains(&format!("\n{days}\n")), "{text}");
+            let subject = change.mail().subject.to_lowercase();
+            assert!(!subject.contains("probably"), "{subject}");
+            assert!(!subject.contains("voraussichtlich"), "{subject}");
+        }
+    }
+
+    #[test]
+    fn a_new_mark_of_the_places_stands_only_in_the_place_line() {
+        for (language, place, sentence, earlier, preheader) in [
+            (
+                "en",
+                "March 2027, probably Harz",
+                "the place has changed.",
+                "Previously: Harz",
+                "Place changed.",
+            ),
+            (
+                "de",
+                "März 2027, voraussichtlich Harz",
+                "der Ort hat sich geändert.",
+                "Bisher: Harz",
+                "Ort geändert.",
+            ),
+        ] {
+            let fixed = HeardSchedule {
+                places: places(&["Harz"]),
+                ..before()
+            };
+            let change = Change {
+                heard: fixed.clone(),
+                language,
+                ..change_to(&HeardSchedule {
+                    places_probable: true,
+                    ..fixed
+                })
+            };
+            let text = change.text();
+            assert!(text.starts_with(&format!("{place}\n")), "{text}");
+            assert_paragraphs(&text, &[sentence, earlier]);
+            assert_eq!(change.mail().preheader, preheader);
         }
     }
 
@@ -778,7 +865,7 @@ mod integration {
             json!({
                 "firstDay": api::testing::day(20).to_string(),
                 "lastDay": api::testing::day(22).to_string(),
-                "start": null, "end": null, "places": ["Drübeck Abbey"],
+                "start": null, "end": null, "daysProbable": false, "places": ["Drübeck Abbey"], "placesProbable": false,
             })
         );
     }

@@ -11,6 +11,8 @@ export interface AskedDecline {
   start: DayOrTime;
   /** The last day itself, with the end time for a gathering that has times. */
   end: DayOrTime;
+  /** Whether start and end are not fixed yet. */
+  daysProbable: boolean;
   /** @nullable */
   comment?: string | null;
 }

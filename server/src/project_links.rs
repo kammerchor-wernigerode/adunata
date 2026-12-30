@@ -1,8 +1,8 @@
 #[cfg(test)]
 mod tests {
+    use crate::participation::testing::calendar_in;
     use delivery_application::{NewMessage, Reference};
     use fluent_bundle::FluentArgs;
-    use participation_adapters::calendar_with;
     use participation_application::{
         Gathering, GatheringId, Mail, Member, MemberId, Phase, PlannedGathering, PlannedTime,
         PlannedTimes, ProjectId, ProjectMailKind as MailKind, Revision,
@@ -17,6 +17,8 @@ mod tests {
     fn gathering(id: i64, title: &str, place: &str, days: (Date, Date)) -> PlannedGathering {
         PlannedGathering {
             times: None,
+            days_probable: false,
+            places_probable: false,
             gathering: Gathering {
                 id: GatheringId(id),
                 first_day: days.0,
@@ -138,6 +140,39 @@ mod tests {
             let text = mail.text.replace('\u{a0}', " ");
             let html = mail.html.replace('\u{a0}', " ");
             for line in [entry, whole_day, span] {
+                assert!(text.contains(&format!("\n{line}\n")), "{text}");
+                assert!(html.contains(&format!(">{line}</p>")), "{html}");
+            }
+        }
+    }
+
+    #[test]
+    fn marks_stand_in_the_entry_and_never_in_the_span_of_the_project() {
+        let mut gatherings = oratorio();
+        gatherings[0].days_probable = true;
+        gatherings[0].places_probable = true;
+        for (language, place, date, span) in [
+            (
+                "de",
+                "März 2027, voraussichtlich Kloster Drübeck",
+                "Voraussichtlich Freitag, 12. bis Sonntag, 14. März 2027",
+                "12. März – 17. Dezember 2027, 2 Treffen",
+            ),
+            (
+                "en",
+                "March 2027, probably Kloster Drübeck",
+                "Probably Friday, March 12 to Sunday, March 14, 2027",
+                "March 12 – December 17, 2027, 2 gatherings",
+            ),
+        ] {
+            let mail = mail_of(language, &gatherings);
+            let text = mail.text.replace('\u{a0}', " ");
+            let html = mail.html.replace('\u{a0}', " ");
+            assert!(
+                text.contains(&format!("\n{place}\nProbenwochenende Frühjahr\n{date}\n")),
+                "{text}"
+            );
+            for line in [place, date, span] {
                 assert!(text.contains(&format!("\n{line}\n")), "{text}");
                 assert!(html.contains(&format!(">{line}</p>")), "{html}");
             }
@@ -390,7 +425,7 @@ mod tests {
     fn calendar_file_holds_every_gathering() {
         let gatherings = oratorio();
         let mail = mail_of("en", &gatherings);
-        assert_eq!(mail.calendar, Some(calendar_with(&gatherings)));
+        assert_eq!(mail.calendar, Some(calendar_in("en", &gatherings)));
     }
 
     fn again_of(
@@ -474,7 +509,7 @@ mod tests {
             mail.text
                 .contains("Answer through the link. A reply to this mail does not arrive.")
         );
-        assert_eq!(mail.calendar, Some(calendar_with(&oratorio())));
+        assert_eq!(mail.calendar, Some(calendar_in("en", &oratorio())));
     }
 
     #[test]
@@ -651,7 +686,7 @@ mod tests {
             "",
         ];
         assert_eq!(mail.text, lines.join("\n"));
-        assert_eq!(mail.calendar, Some(calendar_with(&oratorio())));
+        assert_eq!(mail.calendar, Some(calendar_in("en", &oratorio())));
     }
 
     #[test]
@@ -802,7 +837,7 @@ mod tests {
             mail.html
                 .contains("Answer with the button. A reply to this mail does not reach Adunata.")
         );
-        assert_eq!(mail.calendar, Some(calendar_with(&oratorio()[1..])));
+        assert_eq!(mail.calendar, Some(calendar_in("en", &oratorio()[1..])));
     }
 
     #[test]
@@ -1185,9 +1220,11 @@ pub mod testing {
             json!({
                 "title": stored["title"],
                 "places": stored["places"],
+                "placesProbable": stored["placesProbable"],
                 "description": stored["description"],
                 "start": stored["start"],
                 "end": stored["end"],
+                "daysProbable": stored["daysProbable"],
                 "responseDeadlineDays": stored["responseDeadlineDays"],
                 "projectIds": projects,
             })
@@ -1370,9 +1407,9 @@ mod integration {
     use crate::api;
     use crate::database::testing::until_requests_wait;
     use crate::invitations::testing::gathering;
+    use crate::participation::testing::calendar_in;
     use crate::participation::testing::{calendar_file_of, planned, uid_in};
     use crate::secret;
-    use participation_adapters::calendar_with;
 
     fn ids(page: &Value) -> Vec<i64> {
         page["gatherings"]
@@ -3234,9 +3271,9 @@ mod integration {
         for id in [begun, rehearsal, concert] {
             named.push(planned(&instance.pool, id).await);
         }
-        assert_eq!(calendar, calendar_with(&named));
+        assert_eq!(calendar, calendar_in("de", &named));
         for gathering in named {
-            let single = calendar_with(&[gathering]);
+            let single = calendar_in("de", &[gathering]);
             for line in single
                 .lines()
                 .filter(|line| line.starts_with("UID:") || line.starts_with("SEQUENCE:"))

@@ -38,7 +38,9 @@ fn heard(schedule: &GatheringSchedule) -> HeardSchedule {
             start: time(&times.start),
             end: time(&times.end),
         }),
+        days_probable: schedule.days_probable,
         places: schedule.places.as_slice().to_vec(),
+        places_probable: schedule.places_probable,
     }
 }
 

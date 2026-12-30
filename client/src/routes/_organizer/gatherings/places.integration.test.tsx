@@ -26,6 +26,8 @@ const twoPlaces: Gathering = {
   id: 1,
   title: 'Rehearsal weekend',
   places: ['Köln', 'Düsseldorf'],
+  placesProbable: false,
+  daysProbable: false,
   description: null,
   start: { date: '2027-03-12' },
   end: { date: '2027-03-14' },

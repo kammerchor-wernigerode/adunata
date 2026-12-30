@@ -19,6 +19,7 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
 import { dayCount, formatDay, formatPeriod, formatTimes, wallClock } from '@/l10n/dates'
+import { withProbable } from '@/l10n/probable'
 import { useLocale, useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { clockOf } from '@/lib/dayOrTime'
 import { trimmed } from '@/lib/invisibleCharacter'
@@ -109,6 +110,7 @@ export function ResponseForm({
   changeable,
   firstDay,
   lastDay,
+  daysProbable,
   times,
   initial,
   saveNotice,
@@ -127,6 +129,7 @@ export function ResponseForm({
   changeable?: string
   firstDay: string
   lastDay: string
+  daysProbable: boolean
   times?: Times
   initial: ResponseValues | null | undefined
   saveNotice?: string
@@ -490,7 +493,7 @@ export function ResponseForm({
                 onValueChange={choosePartial}
                 className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
               >
-                <RadioGroupChoice value="whole" detail={wholeDetail()}>
+                <RadioGroupChoice value="whole" detail={withProbable(wholeDetail(), daysProbable, 'at-start', translate)}>
                   {translate('response-when-whole')}
                 </RadioGroupChoice>
                 <RadioGroupChoice value="partial" detail={translate(oneDay ? 'response-when-partial-one-day-hint' : 'response-when-partial-hint')}>

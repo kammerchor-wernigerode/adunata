@@ -49,11 +49,15 @@ pub struct Gathering {
     pub title: String,
     /// The places in the order the organizer entered them.
     pub places: Vec<String>,
+    /// Whether the places are not fixed yet. Always false without a place.
+    pub places_probable: bool,
     pub description: Option<String>,
     /// The first day, with the start time for a gathering that has times.
     pub start: DayOrTime,
     /// The last day itself, with the end time for a gathering that has times.
     pub end: DayOrTime,
+    /// Whether start and end are not fixed yet.
+    pub days_probable: bool,
     /// Days from the last day to answer to the first day, or null without a deadline.
     pub response_deadline_days: Option<i32>,
     /// The first day minus the deadline, or null without a deadline.
@@ -82,9 +86,11 @@ impl From<PlannedGathering> for Gathering {
             id: planned.gathering.id.0,
             title: planned.title,
             places: planned.places,
+            places_probable: planned.places_probable,
             description: planned.description,
             start,
             end,
+            days_probable: planned.days_probable,
             response_deadline_days: planned.deadline_days,
             last_day_to_answer: planned.last_day_to_answer,
             deadline_passed: planned.deadline_passed,

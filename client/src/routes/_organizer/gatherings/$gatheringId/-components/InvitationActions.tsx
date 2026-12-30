@@ -50,7 +50,7 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
   const takenOff = useArrivalNotice('takenOff')
   const gatheringLineUpSaved = useArrivalNotice('gatheringLineUpSaved')
   const savedGathering = useArrivalNotice('savedGathering')
-  const savedSpan = useGatheringSpan(savedGathering)
+  const savedSpan = useGatheringSpan(savedGathering, 'within')
   const focusAfterCancellation = useFocusAfterSave(!gathering.cancelled)
   const [asking, setAsking] = useState(false)
   const offersCancellation = open || asking

@@ -109,9 +109,9 @@ pub mod testing {
 
 #[cfg(test)]
 mod tests {
+    use crate::participation::testing::calendar_in;
     use axum::http::StatusCode;
     use delivery_application::{NewMessage, Reference};
-    use participation_adapters::calendar_with;
     use participation_application::{
         Gathering, GatheringId, InvitationId, InvitationMailKind as MailKind, Mail, Member,
         MemberId, NamedProject, Phase, PlannedGathering, PlannedTime, PlannedTimes, ProjectId,
@@ -170,7 +170,7 @@ mod tests {
     }
 
     fn calendar_of(gathering: &PlannedGathering) -> String {
-        calendar_with(std::slice::from_ref(gathering))
+        calendar_in("de", std::slice::from_ref(gathering))
     }
 
     #[test]
@@ -581,6 +581,8 @@ mod tests {
         };
         let gathering = PlannedGathering {
             times: None,
+            days_probable: false,
+            places_probable: false,
             gathering: Gathering {
                 id: GatheringId(3),
                 first_day: time::macros::date!(2027 - 03 - 12),
@@ -733,6 +735,84 @@ mod tests {
             "Invitation: Concert tour, Mon, July 5, 18:00 (Berlin time) – Sun, July 18, 2027, 14:00 (Helsinki time)",
             "Monday, July 5, 18:00 (Berlin time) to Sunday, July 18, 2027, 14:00 (Helsinki time)",
         );
+    }
+
+    #[test]
+    fn marks_stand_in_subject_place_and_full_date_of_every_mail() {
+        let (mut member, mut gathering) = sample();
+        gathering.title = "Probenwochenende".to_owned();
+        gathering.places = vec!["Harz".to_owned()];
+        gathering.days_probable = true;
+        gathering.places_probable = true;
+        for (language, prefixes, days, place, full, sentence) in [
+            (
+                "en",
+                ["Invitation", "Reminder", "Cancelled"],
+                "probably March 12–14, 2027",
+                "March 2027, probably Harz",
+                "Probably Friday, March 12 to Sunday, March 14, 2027",
+                "Probenwochenende, probably March 12–14, 2027, does not take place. There is nothing more for you to do.",
+            ),
+            (
+                "de",
+                ["Einladung", "Erinnerung", "Abgesagt"],
+                "voraussichtlich 12.–14. März 2027",
+                "März 2027, voraussichtlich Harz",
+                "Voraussichtlich Freitag, 12. bis Sonntag, 14. März 2027",
+                "Probenwochenende, voraussichtlich 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.",
+            ),
+        ] {
+            member.language = language.to_owned();
+            let mails = mails_about(&member, &gathering);
+            for ((mail, _), prefix) in mails.iter().zip(prefixes) {
+                assert_times(mail, &format!("{prefix}: Probenwochenende, {days}"), full);
+                assert!(
+                    mail.text.starts_with(&format!("{place}\n")),
+                    "{}",
+                    mail.text
+                );
+                assert!(
+                    mail.html.contains(&format!(">{place}</p>")),
+                    "{}",
+                    mail.html
+                );
+            }
+            let cancellation = &mails[2].0;
+            assert!(
+                with_plain_spaces(&cancellation.text).contains(sentence),
+                "{}",
+                cancellation.text
+            );
+        }
+    }
+
+    #[test]
+    fn reminder_names_marked_days_with_their_times() {
+        let (mut member, mut gathering) = sample();
+        gathering.title = "Stimmprobe".to_owned();
+        gathering.gathering.first_day = time::macros::date!(2027 - 06 - 19);
+        gathering.gathering.last_day = time::macros::date!(2027 - 06 - 19);
+        gathering.times = Some(times_in(
+            "Europe/Berlin",
+            "Europe/Berlin",
+            time!(10:00),
+            time!(17:00),
+        ));
+        gathering.days_probable = true;
+        for (language, subject) in [
+            (
+                "en",
+                "Reminder: Stimmprobe, probably Sat, June 19, 2027, 10:00–\u{2060}17:00",
+            ),
+            (
+                "de",
+                "Erinnerung: Stimmprobe, voraussichtlich Sa., 19. Juni 2027, 10:00–\u{2060}17:00",
+            ),
+        ] {
+            member.language = language.to_owned();
+            let [_, (reminder, _), _] = mails_about(&member, &gathering);
+            assert_eq!(with_plain_spaces(&reminder.subject), subject);
+        }
     }
 
     #[test]

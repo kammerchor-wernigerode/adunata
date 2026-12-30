@@ -211,15 +211,19 @@ impl ResponseDeadline {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GatheringSchedule {
     pub days: Days,
+    pub days_probable: bool,
     pub places: Places,
+    pub places_probable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GatheringDetails {
     pub title: Title,
     pub places: Places,
+    pub places_probable: bool,
     pub description: Option<GatheringDescription>,
     pub days: Days,
+    pub days_probable: bool,
     pub deadline: Option<ResponseDeadline>,
 }
 
@@ -233,7 +237,9 @@ impl GatheringDetails {
     pub fn schedule(&self) -> GatheringSchedule {
         GatheringSchedule {
             days: self.days.clone(),
+            days_probable: self.days_probable,
             places: self.places.clone(),
+            places_probable: self.places_probable,
         }
     }
 }

@@ -20,6 +20,8 @@ export interface GatheringInput {
      * @items.pattern ^[^\x00-\x1F\x7F-\x9F]*$
      */
   places: string[];
+  /** Whether the places are not fixed yet. Absent means false. Without a place the mark is not kept. */
+  placesProbable?: boolean;
   /**
      * Several lines without control characters other than line breaks and tabs. The server drops white space at both ends before it counts the length.
      * @maxLength 5000
@@ -31,6 +33,8 @@ export interface GatheringInput {
   start: DayOrTimeInput;
   /** The last day itself, with the end time for a gathering that has times. */
   end: DayOrTimeInput;
+  /** Whether start and end are not fixed yet. Absent means false. */
+  daysProbable?: boolean;
   /**
      * Days from the last day to answer to the first day. Null or absent means no deadline.
      * @minimum 1
@@ -45,7 +49,7 @@ export interface GatheringInput {
      */
   joinConfirmation?: string | null;
   /**
-     * Whether the members get a mail about changed days, times or places. A change that would tell at least one member needs the decision. Every other save ignores it.
+     * Whether the members get a mail about changed days, times or places or about a changed mark of them. A change that would tell at least one member needs the decision. Every other save ignores it.
      * @nullable
      */
   notifyMembers?: boolean | null;

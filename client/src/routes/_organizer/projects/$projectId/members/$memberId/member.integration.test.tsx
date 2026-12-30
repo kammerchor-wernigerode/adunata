@@ -38,6 +38,7 @@ function gathering(id: number, title: string, changes: Partial<MemberGathering> 
     title,
     start: { date: '2027-03-12' },
     end: { date: '2027-03-14' },
+    daysProbable: false,
     cancelled: false,
     ended: false,
     invitationId: 100 + id,
@@ -299,6 +300,8 @@ const probe: Gathering = {
   id: 6,
   title: 'Probe',
   places: ['Wernigerode'],
+  placesProbable: false,
+  daysProbable: false,
   description: null,
   start: { date: '2027-03-12' },
   end: { date: '2027-03-14' },
@@ -320,8 +323,8 @@ const mia: LineUpEntry = {
   notifiable: false,
   remindable: false,
   declines: [
-    { gatheringId: 6, title: 'Probe', start: { date: '2027-03-12' }, end: { date: '2027-03-14' }, comment: 'Bin im Urlaub' },
-    { gatheringId: 8, title: 'Konzert', start: { date: '2027-04-02' }, end: { date: '2027-04-02' }, comment: null },
+    { gatheringId: 6, title: 'Probe', start: { date: '2027-03-12' }, end: { date: '2027-03-14' }, daysProbable: false, comment: 'Bin im Urlaub' },
+    { gatheringId: 8, title: 'Konzert', start: { date: '2027-04-02' }, end: { date: '2027-04-02' }, daysProbable: false, comment: null },
   ],
   gatherings: [],
 }
@@ -409,6 +412,13 @@ describe('page of an asked member in a project', () => {
     expect(deutsch('asked-add-consequence', { firstName: 'Mia' })).toBe('Von Hand eingetragen steht Mia an jedem Treffen.')
     expect(deutsch('asked-stop')).toBe('Nicht mehr anfragen')
     expect(deutsch('asked-stop-consequence')).toBe('Der Link zum Projekt gilt danach nicht mehr.')
+  })
+
+  it('names declined days that are not fixed yet with the mark', async () => {
+    serveAsked({ ...mia, declines: [{ ...mia.declines[0]!, daysProbable: true }] })
+    renderApp('/projects/7/members/4')
+    const row = within(await screen.findByRole('region', { name: 'Gatherings' })).getByRole('listitem')
+    expect(row.textContent).toMatch(/^ProbeProbably Fri, March 12/)
   })
 
   it('says that an asked member has no decline yet', async () => {

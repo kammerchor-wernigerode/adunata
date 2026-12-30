@@ -37,6 +37,8 @@ const advent: Gathering = {
   id: 1,
   title: 'Adventssingen',
   places: ['Wernigerode'],
+  placesProbable: false,
+  daysProbable: false,
   description: null,
   start: { date: '2027-12-06' },
   end: { date: '2027-12-07' },

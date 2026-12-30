@@ -4,7 +4,8 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use participation_application as application;
 use participation_application::{
-    AnswerRefusal, CommentRefusal, GatheringId, InvitationId, PlannedGathering, ResponseRefusal,
+    AnswerRefusal, CalendarFile, CommentRefusal, GatheringId, InvitationId, PlannedGathering,
+    ResponseRefusal,
 };
 use serde::{Deserialize, Serialize};
 use time::Date;
@@ -17,7 +18,7 @@ use web::{DayOrTime, ErrorCode, FieldError, Wired, action, field_error, invalid}
 use crate::personal_link::LinkSecret;
 use crate::representation::{ResponseStatus, ResponseValues, edges};
 use crate::wiring::{answered, found};
-use crate::{Organizer, Tables, Wiring, calendar_with};
+use crate::{Organizer, Tables, Texts, Wiring, calendar_with};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
@@ -58,11 +59,15 @@ pub struct InvitedGathering {
     pub title: String,
     /// The places in the order the organizer entered them.
     pub places: Vec<String>,
+    /// Whether the places are not fixed yet. Always false without a place.
+    pub places_probable: bool,
     pub description: Option<String>,
     /// The first day, with the start time for a gathering that has times.
     pub start: DayOrTime,
     /// The last day itself, with the end time for a gathering that has times.
     pub end: DayOrTime,
+    /// Whether start and end are not fixed yet.
+    pub days_probable: bool,
     /// The last day on which the member can answer, or null without a deadline.
     #[serde(with = "iso_date::option")]
     #[schema(value_type = Option<String>, format = Date)]
@@ -77,9 +82,11 @@ impl From<PlannedGathering> for InvitedGathering {
         Self {
             title: planned.title,
             places: planned.places,
+            places_probable: planned.places_probable,
             description: planned.description,
             start,
             end,
+            days_probable: planned.days_probable,
             last_day_to_answer: planned.last_day_to_answer,
             project_names: planned
                 .projects_by_name
@@ -160,10 +167,14 @@ pub struct ProjectPageGathering {
     pub title: String,
     /// The places in the order the organizer entered them.
     pub places: Vec<String>,
+    /// Whether the places are not fixed yet. Always false without a place.
+    pub places_probable: bool,
     /// The first day, with the start time for a gathering that has times.
     pub start: DayOrTime,
     /// The last day itself, with the end time for a gathering that has times.
     pub end: DayOrTime,
+    /// Whether start and end are not fixed yet.
+    pub days_probable: bool,
     /// The last day on which the member can answer, or null without a deadline.
     #[serde(with = "iso_date::option")]
     #[schema(value_type = Option<String>, format = Date)]
@@ -187,8 +198,10 @@ impl From<application::ProjectPageGathering> for ProjectPageGathering {
             id: planned.gathering.id.0,
             title: planned.title,
             places: planned.places,
+            places_probable: planned.places_probable,
             start,
             end,
+            days_probable: planned.days_probable,
             last_day_to_answer: planned.last_day_to_answer,
             state: shown.state.into(),
             other_projects: shown.other_projects,
@@ -286,7 +299,7 @@ fn stored(outcome: Result<Result<application::Response, AnswerRefusal>, Failure>
     })
 }
 
-fn calendar_response(planned: &PlannedGathering) -> Response {
+fn calendar_response<T: Texts>(texts: &T, file: &CalendarFile) -> Response {
     (
         [
             (header::CONTENT_TYPE, "text/calendar; charset=utf-8"),
@@ -295,7 +308,7 @@ fn calendar_response(planned: &PlannedGathering) -> Response {
                 "attachment; filename=\"gathering.ics\"",
             ),
         ],
-        calendar_with(std::slice::from_ref(planned)),
+        calendar_with(texts, &file.language, std::slice::from_ref(&file.gathering)),
     )
         .into_response()
 }
@@ -409,7 +422,7 @@ async fn calendar_file<S: Wiring>(
     .await;
     action(
         "read the calendar file of an invitation",
-        found(offered, |planned| calendar_response(&planned)),
+        found(offered, |file| calendar_response(&state.texts(), &file)),
     )
 }
 
@@ -497,6 +510,6 @@ async fn project_calendar_file<S: Wiring>(
     .await;
     action(
         "read a calendar file through a link to a project",
-        found(offered, |planned| calendar_response(&planned)),
+        found(offered, |file| calendar_response(&state.texts(), &file)),
     )
 }

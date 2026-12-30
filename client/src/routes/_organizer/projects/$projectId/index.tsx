@@ -41,7 +41,7 @@ function ProjectPage() {
   const { projectId } = Route.useParams()
   const saved = useArrivalNotice('saved')
   const savedGathering = useArrivalNotice('savedGathering')
-  const savedSpan = useGatheringSpan(savedGathering)
+  const savedSpan = useGatheringSpan(savedGathering, 'within')
   const lineUpSaved = useArrivalNotice('lineUpSaved')
   const lineUpRemoved = useArrivalNotice('lineUpRemoved')
   const askedStopped = useArrivalNotice('askedStopped')

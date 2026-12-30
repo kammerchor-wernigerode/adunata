@@ -15,6 +15,8 @@ export interface MemberGathering {
   start: DayOrTime;
   /** The last day itself, with the end time for a gathering that has times. */
   end: DayOrTime;
+  /** Whether start and end are not fixed yet. */
+  daysProbable: boolean;
   cancelled: boolean;
   /** Whether the last day has passed in the time zone of the instance. */
   ended: boolean;
