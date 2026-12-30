@@ -395,10 +395,10 @@ describe('links to the neighbours while the list of gatherings is missing', () =
     await userEvent.click(within(question).getByRole('button', { name: 'Delete gathering' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(screen.getByText('Rehearsal weekend was deleted.')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Gathering 4/ })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /Gathering 5/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Gathering 4' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Gathering 5' })).toBeNull()
     list.answer(HttpResponse.json({ ...threeGatherings, upcoming: threeGatherings.upcoming.slice(2) }))
-    await waitFor(() => expect(screen.queryByRole('link', { name: /Gathering 4/ })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Gathering 4' })).toBeNull())
   })
 
   it('keep their targets after a deletion until the list of gatherings opens', async () => {
