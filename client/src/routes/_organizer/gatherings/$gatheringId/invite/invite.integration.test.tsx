@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getCurrentSessionQueryKey, getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getGetGatheringQueryKey, getListInvitationsQueryKey, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getGetGatheringQueryKey, getListInvitationsQueryKey, getListProjectGatheringsQueryOptions, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -679,6 +679,28 @@ describe('choice of members to invite', () => {
     expect(screen.queryByRole('link', { name: /^Invite/ })?.textContent).toBe(linkAfterwards)
     expect(screen.queryByText('Every active member is invited.') === null).toBe(linkAfterwards !== undefined)
     overview.answer(HttpResponse.json({ ...noResponses, leftToInvite: leftToInvite - chosen.length }))
+  })
+
+  it.each([
+    ['is out of date', '/gatherings/5'],
+    ['has never loaded', '/gatherings/5/invite'],
+  ])('counts the invited members once when the overview %s and loads on the way to the page of the gathering', async (_, path) => {
+    recordInvite()
+    const { router, queryClient } = openChoice({}, path)
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }))
+    if (path === '/gatherings/5') await userEvent.click(await screen.findByRole('link', { name: 'Invite members' }))
+    for (const name of [/Ada Lovelace/, /Miriam Çelik/]) await userEvent.click(await screen.findByRole('checkbox', { name }))
+    await continueToCheck()
+    await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(5), refetchType: 'none' })
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ ...noResponses, rows: [hannahRow], leftToInvite: 1 }), { once: true }), reload.handler)
+    await userEvent.click(screen.getByRole('button', { name: /^Send/ }))
+    await screen.findByText('2 members invited.')
+    await reload.asked()
+    expect(router.state.location.pathname).toBe('/gatherings/5')
+    expect(screen.getByRole('link', { name: 'Invite more members' })).toBeTruthy()
+    expect(screen.queryByText('Every active member is invited.')).toBeNull()
+    reload.answer(HttpResponse.json({ ...noResponses, rows: [hannahRow], leftToInvite: 1 }))
   })
 
   it('refetches the gathering and the gatherings of its projects after sending', async () => {

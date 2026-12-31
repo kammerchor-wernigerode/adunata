@@ -144,25 +144,34 @@ function InvitePage() {
   }
 
   function send() {
+    const overviewBeforeSend = queryClient.getQueryData<overviewResponse>(getOverviewQueryKey(id))
     return start({
       ticked: choice.ticked,
       gone: 'error-gathering-gone',
       request: () => invite(id, { memberIds: chosen.map((member) => member.id) }),
-      openNextPage: (count) => navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } }),
+      openNextPage: (count) => {
+        lowerLeftToInvite(overviewBeforeSend)
+        return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } })
+      },
       refreshLists,
     })
   }
 
-  function showInvited() {
-    const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: 0, memberId, firstName, lastName, linkActive: true, notified: true }))
-    changeCached<listInvitationsResponse>(queryClient, getListInvitationsQueryKey(id), (cached) => (cached.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
+  function lowerLeftToInvite(overviewBeforeSend: overviewResponse | undefined) {
     changeCached<overviewResponse>(queryClient, getOverviewQueryKey(id), (cached) =>
-      cached.status === 200 ? { ...cached, data: { ...cached.data, leftToInvite: Math.max(0, cached.data.leftToInvite - chosen.length) } } : cached,
+      cached === overviewBeforeSend && cached.status === 200
+        ? { ...cached, data: { ...cached.data, leftToInvite: Math.max(0, cached.data.leftToInvite - chosen.length) } }
+        : cached,
     )
   }
 
+  function addInvitedToList() {
+    const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: 0, memberId, firstName, lastName, linkActive: true, notified: true }))
+    changeCached<listInvitationsResponse>(queryClient, getListInvitationsQueryKey(id), (cached) => (cached.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
+  }
+
   function refreshLists() {
-    showInvited()
+    addInvitedToList()
     const queryKeys = [getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)]
     for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey, refetchType: 'all' })
     void queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' })
