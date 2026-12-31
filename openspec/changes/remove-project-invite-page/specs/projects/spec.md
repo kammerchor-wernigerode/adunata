@@ -100,7 +100,7 @@ The dialog SHALL place the focus and close as "Focus and closing of the dialog "
 - **THEN** the dialog closes and the main heading has the focus
 
 ### Requirement: Notice after inviting asked members again
-"Invite again" in the dialog SHALL send `POST /api/projects/{id}/invitations` with exactly the ticked members. After a successful send the dialog SHALL close, the page SHALL read its data again, and the alert `invitations-sent` with the count of the server SHALL show and take the focus as "Notice after a send from the shortlist" describes.
+"Invite again" in the dialog SHALL send `POST /api/projects/{id}/invitations` with exactly the ticked members. After a successful send the dialog SHALL close, the page SHALL read its data again, and the alert `invitations-sent` with the count of the server SHALL show and take the focus as "Notice after a send from the shortlist" describes. With the count 0 the alert SHALL read "No invitation went out.", in German "Es ging keine Einladung hinaus.", in place of the text of `invitations-sent`.
 
 #### Scenario: Sent without one member
 - **WHEN** the dialog lists Ben, Mia and Pia, and an organizer clears the tick of Pia and presses "Invite again"
@@ -113,6 +113,10 @@ The dialog SHALL place the focus and close as "Focus and closing of the dialog "
 #### Scenario: Member who joined meanwhile
 - **WHEN** Mia joined the line-up after the dialog opened and the organizer sends to Ben and Mia
 - **THEN** Mia gets no mail and the notice reads "One member invited."
+
+#### Scenario: Only member joined meanwhile
+- **WHEN** the dialog lists only Mia, she joins the line-up after it opened and the organizer presses "Invite again"
+- **THEN** Mia gets no mail, the dialog closes and the notice "No invitation went out." holds the focus
 
 ### Requirement: Failed send of the dialog "Invite asked members again?"
 When the send fails, the dialog SHALL stay open with its ticks and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"`. An unknown project SHALL give "This project no longer exists.". A send that Adunata refuses or that fails before it is stored SHALL change nothing.

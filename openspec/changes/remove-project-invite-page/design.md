@@ -45,6 +45,10 @@ The list stays the one the dialog opened with, as in "Send invitations?". The re
 
 The text says "0 members receive", because the issue lets the number follow the ticks. A sentence of its own was rejected. The disabled button already says that nothing goes out.
 
+### A notice of its own when nobody was invited
+
+The server can skip every ticked member, for example when the only one joined the line-up meanwhile. `invitations-sent` then says "Nobody new to invite.", which fits new invitations and does not tell that no mail went out. So the dialog shows "No invitation went out." for the count 0. The shortlist keeps `invitations-sent`.
+
 ### Checkboxes locked during the send
 
 The checkboxes are disabled while the send runs, so that the ticks beside an error are those of the failed request.
