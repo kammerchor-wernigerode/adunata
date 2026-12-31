@@ -264,7 +264,7 @@ The pictures of the application in `site/src/assets/app/` are PNG files cut from
 
 `pnpm run build` writes `client/dist/licenses.txt` with the license texts of every package in the client. Most texts come from the bundle. [`client/notices.json`](client/notices.json) adds what the bundle does not show. Each copy of third-party code needs an entry under `copied` with its path, source, version, license and a text under `client/licenses/`, and copies of components go into `client/src/components/ui/`, which already has one. A package that reaches the browser only through the stylesheet goes under `stylesheetPackages`. Vite and rolldown add runtime code of their own to the bundle, so they are under `bundlerPackages`. A package that ships no license file gets a text under `licenseTexts`. The build fails when a bundled package has no license text or an entry names a path that does not exist.
 
-The release archive and the image also carry an SBOM in CycloneDX, `sbom.cdx.json`. The flake builds it with [`dev/sbom.py`](dev/sbom.py) from the sources of the notices, so a new dependency needs no entry of its own. `cargo about` lists the crates and `pnpm sbom` the packages of the client. The SBOM of the image adds `imagePackages` in `flake.nix`. `pnpm run build` writes the names and versions of the packages in the bundle, under `stylesheetPackages` and under `bundlerPackages` to `client/node_modules/.bundled-packages.json`. It does so only for a build into `client/dist`, so a build with another `--outDir` leaves the file of an earlier build as it is. These packages get the scope `required` in the SBOM and every other package of the client gets `excluded`. The build of the SBOM fails when `pnpm sbom` does not list a bundled package. `nix build .#packages.<system>.imageSbom` builds the SBOM of the image alone, for a Linux system.
+The release archive and the image also carry an SBOM in CycloneDX, `sbom.cdx.json`. The flake builds it with [`dev/sbom.py`](dev/sbom.py) from the sources of the notices, so a new dependency needs no entry of its own. `cargo about` lists the crates and `pnpm sbom` the packages of the client. The SBOM of the image adds `imagePackages` in `nix/compliance.nix`. `pnpm run build` writes the names and versions of the packages in the bundle, under `stylesheetPackages` and under `bundlerPackages` to `client/node_modules/.bundled-packages.json`. It does so only for a build into `client/dist`, so a build with another `--outDir` leaves the file of an earlier build as it is. These packages get the scope `required` in the SBOM and every other package of the client gets `excluded`. The build of the SBOM fails when `pnpm sbom` does not list a bundled package. `nix build .#packages.<system>.imageSbom` builds the SBOM of the image alone, for a Linux system.
 
 ## Checks before a push
 
@@ -289,21 +289,23 @@ factory/checks.sh
 
 With Nix it builds `.#checks.<system>.integration` for the local system. Without Nix it runs the checks of that target that need no Nix, one by one in the order of the lifecycle, and needs the services running. It skips the checks that need Nix, which the next paragraph names, so CI may still fail on one of them.
 
-The rows `lint` and `build` of the table below hold the checks that the script skips without Nix, such as the formatting of Nix files, zizmor over the workflows, the comparison of the versions, the linkage of the release binary, the closure of the image and the schema of the SBOMs. The row `integration` holds three more, `oldestPostgresqlTests`, `nextReleaseSchema` and `previousReleaseTests`. [Continuous integration](docs/maintenance/ci.md) says which checks CI runs for which change.
+The [targets](#targets-of-the-flake) `lint` and `build` hold the checks that the script skips without Nix, such as the formatting of Nix files, zizmor over the workflows, the comparison of the versions, the licenses of the tools and of the packages in the image, the match of the license lists in `server/about.toml` and `server/deny.toml`, the descriptions of the targets and, on Linux, the linkage of the release binary, the closure of the image and the schema of the SBOMs. The target `integration` holds three more, `oldestPostgresqlTests`, `nextReleaseSchema` and `previousReleaseTests`. [Continuous integration](docs/maintenance/ci.md) says which checks CI runs for which change.
 
 ### Targets of the flake
 
-The flake groups its checks into targets that build on each other like the phases of a build lifecycle. Each target contains the one before it, so `nix build .#checks.<system>.integration` runs lint, build, unit and integration tests together.
+The flake groups its checks into targets that build on each other like the phases of a build lifecycle. They are `lint`, `build`, `test`, `integration` and, on Linux, `nixos`. Each target contains the one before it, so `nix build .#checks.<system>.integration` runs lint, build, unit and integration tests together. `flake.nix` names the checks of each target, and the files in `nix/` build them.
 
-|Target|Contains|Builds on|
-|-|-|-|
-|`lint`|Formatting of Rust, Nix and every file per `.editorconfig`, the links between Markdown files, the comment check, the structure of the crates of the server, the release that each waiting migration names, the tests of the scripts in `dev/`, Clippy, oxlint, the types of the client and its tests, the peer dependencies of the installed client packages, the licenses of crates and installed client packages against the approved list in `server/deny.toml` and the exceptions for client packages in `client/license-exceptions.json`, the licenses of the tools from nixpkgs and of the packages in the OCI image against that list and a few licenses allowed only for them, crates only from crates.io and with a version requirement, zizmor over the GitHub workflows and the Dependabot configuration, the tests of the scripts in `.github/scripts/`, whether `server/Cargo.toml` and `server/Cargo.lock` name the same version without build metadata, whether `server/about.toml` accepts the same licenses for the notices, whether the notices of the Rust standard library come from the version that builds the server and whether the versions of Rust, pnpm, `editorconfig-checker`, `cargo-deny` and `cargo-about` pinned for work without Nix match the flake|nothing|
-|`build`|The server with the embedded client and its license notices and, on Linux, the linkage of the release binary and whether the packages from nixpkgs in the OCI image match the list of packages whose notices the image carries and whether the SBOMs of the archive and the image match the CycloneDX schema|`lint`|
-|`test`|Unit tests of server and client|`build`|
-|`integration`|Integration tests of server and client, startup tests of the binary, the integration and startup tests of the server again on the oldest supported version of PostgreSQL in the check `oldestPostgresqlTests`, the contract and the integration tests on [the schema of a newer release](#tests-on-the-schema-of-a-newer-release)|`test`|
-|`nixos`|The NixOS VM test, Linux only|`integration`|
+This command lists every check with a sentence that says what it checks:
+
+```sh
+nix eval --json .#checks.<system> --apply 'builtins.mapAttrs (_: check: check.meta.description)' | python3 -m json.tool
+```
+
+A new check or package needs a `meta.description`. The check `targetDescriptions` names each one without it.
 
 The check `planning` belongs to no target, because `integration` already runs its tests. CI evaluates it and does not build it, so build it yourself after a change of its services, of `nix/context.nix` or of what the crates of Planning read or depend on. `server/planning/default.nix` describes it and names the services that its tests need. `nix/context.nix` builds it and reads the crates that Planning uses from the `Cargo.toml` files.
+
+The checks that start PostgreSQL or Mailpit set `__darwinAllowLocalNetworking`, because the sandbox of Nix on macOS otherwise forbids their tests to use the loopback address. No job of CI runs on macOS, so CI does not notice when the attribute is missing.
 
 The target `quick` stands beside them. It holds the checks of `lint` that read files without a build, and CI runs it alone when [no build reads the changed files](docs/maintenance/ci.md#quick-checks).
 
